@@ -942,6 +942,34 @@ aio_child_containers() {
 # ============================================================================
 valid_domain() { [[ "$1" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$ ]]; }
 
+# Пароль администратора с повторным вводом. Пусто — сгенерировать;
+# при повторной установке Enter оставляет прежний пароль.
+ask_admin_password() {
+  local old="$ADMIN_PASSWORD" p1 p2 hint
+  if [[ -n "$old" ]]; then hint="(Enter — оставить прежний)"; else hint="(пусто — сгенерировать)"; fi
+  while true; do
+    read -r -s -p "Пароль администратора, от 8 символов $hint: " p1 </dev/tty || die "Ввод прерван."
+    printf '\n' >/dev/tty
+    if [[ -z "$p1" ]]; then
+      ADMIN_PASSWORD="$old"
+      if [[ -z "$old" ]]; then log "Пароль будет сгенерирован и показан в конце установки."; fi
+      return 0
+    fi
+    if [[ ${#p1} -lt 8 ]]; then
+      warn "Пароль короче 8 символов, попробуйте ещё раз."
+      continue
+    fi
+    read -r -s -p "Повторите пароль: " p2 </dev/tty || die "Ввод прерван."
+    printf '\n' >/dev/tty
+    if [[ "$p1" == "$p2" ]]; then
+      ADMIN_PASSWORD="$p1"
+      ok "Пароль принят."
+      return 0
+    fi
+    warn "Пароли не совпадают, попробуйте ещё раз."
+  done
+}
+
 collect_install_params() {
   local d
   if [[ -z "${ENV_OVERRIDE[NC_DOMAIN]:-}" || -z "${ENV_OVERRIDE[MAIL_DOMAIN]:-}" ]] && has_tty; then
@@ -950,7 +978,7 @@ collect_install_params() {
     ask MAIL_HOSTNAME "Имя почтового сервера" "${MAIL_HOSTNAME:-mail.$MAIL_DOMAIN}"
     ask NPM_DOMAIN "Домен панели Nginx Proxy Manager" "${NPM_DOMAIN:-npm.$MAIL_DOMAIN}"
     ask ADMIN_EMAIL "Email администратора" "${ADMIN_EMAIL:-admin@$MAIL_DOMAIN}"
-    ask_secret ADMIN_PASSWORD "Пароль администратора, от 8 символов (пусто — сгенерировать)" "$ADMIN_PASSWORD"
+    ask_admin_password
   fi
   [[ -n "$MAIL_DOMAIN" && -n "$NC_DOMAIN" ]] || die "Задайте MAIL_DOMAIN и NC_DOMAIN."
   MAIL_HOSTNAME="${MAIL_HOSTNAME:-mail.$MAIL_DOMAIN}"
