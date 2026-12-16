@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.4.1"
+JS_VERSION="1.4.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1757,7 +1757,7 @@ do_install() (
   exec 1>&3 2>&4 3>&- 4>&-
   sleep 0.2
   do_info
-  notify "✅ js-mail: установка на $MAIL_HOSTNAME завершена."
+  notify "$(mx_msg "✅" "Установка завершена" "☁️ Облако: $(h "https://$NC_DOMAIN")" "📮 Почта: $(h "$MAIL_HOSTNAME")" "" "🔑 Адреса и пароли: <code>js-mail info</code>")"
 )
 
 # ----------------------------------------------------------------------------
@@ -2114,13 +2114,42 @@ max_api() {
   printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - "${args[@]}" "$MAX_API$path"
 }
 
-max_send() {
-  local text="${1:0:3900}" code
-  [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]] || return 1
+# max_post JSON — 0, если MAX принял сообщение (превью ссылок отключено: иначе под
+# каждым сообщением появлялась бы карточка сайта)
+max_post() {
+  local code
   code=$(printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" \
     | curl -K - -sS -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-      --data "$(jq -n --arg t "$text" '{text:$t}')" "$MAX_API/messages?chat_id=$MAX_CHAT_ID" 2>/dev/null || true)
+      --data "$1" "$MAX_API/messages?chat_id=$MAX_CHAT_ID&disable_link_preview=true" 2>/dev/null || true)
   [[ "$code" == "200" ]]
+}
+
+# max_send ТЕКСТ — текст в HTML-разметке MAX (<b>, <i>, <code>…); если MAX не примет
+# разметку, сообщение уходит простым текстом
+max_send() {
+  local text="${1:0:3900}" plain
+  [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]] || return 1
+  max_post "$(jq -cn --arg t "$text" '{text: $t, format: "html"}')" && return 0
+  plain=$(sed -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&amp;/\&/g' <<<"$text")
+  max_post "$(jq -cn --arg t "$plain" '{text: $t}')"
+}
+
+# Экранирование для HTML-разметки MAX
+h() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+# mx_msg ЭМОДЗИ ЗАГОЛОВОК [строка...] — оформленное сообщение:
+#   ✅ Заголовок (жирный)
+#   🖥 JS Mail · сервер (курсив)
+#   (пустая строка, затем строки текста — уже в HTML, данные экранируйте через h)
+mx_msg() {
+  local icon="$1" title="$2" out l
+  shift 2
+  out="$icon <b>$(h "$title")</b>"$'\n'"<i>🖥 JS Mail · $(h "${MAIL_HOSTNAME:-$(hostname)}")</i>"
+  if (( $# > 0 )); then
+    out+=$'\n'
+    for l in "$@"; do out+=$'\n'"$l"; done
+  fi
+  printf '%s' "$out"
 }
 
 # Уведомление, которое никогда не прерывает основную операцию
@@ -2177,9 +2206,18 @@ do_notify_setup() (
   MAX_CHAT_ID="$found"
   save_notify
   ok "chat_id: $MAX_CHAT_ID"
-  max_send "🔔 js-mail: оповещения настроены для $(hostname)." \
+  max_send "$(mx_msg "🔔" "Оповещения подключены" "Сюда будут приходить:" "🩺 проблемы на сервере и их устранение" "💾 результаты бэкапов и их проверки" "🔄 обновления, откаты и смена IP" "📊 сводка по понедельникам в 9:00")" \
     && ok "Тестовое сообщение отправлено." \
     || die "Настройки сохранены, но тестовое сообщение не отправилось."
+)
+
+do_notify_test() (
+  max_configured || die "MAX не настроен: js-mail notify-setup"
+  if max_send "$(mx_msg "🧪" "Проверка оформления" "<b>Жирный</b>, <i>курсив</i>, <code>команда</code>" "" "Каждая строка — с новой строки:" "✅ строка 1" "✅ строка 2" "" "Превью ссылок отключено: $(h "https://$NC_DOMAIN")")"; then
+    ok "Сообщение отправлено — посмотрите, как оно выглядит в MAX."
+  else
+    die "MAX не принял сообщение."
+  fi
 )
 
 # ============================================================================
@@ -2316,7 +2354,7 @@ do_backup() (
     set +e
     restart_services
     if [[ $success -ne 1 ]]; then
-      notify "❌ js-mail: бэкап на $(hostname) НЕ выполнен (код $rc). Лог: /var/log/js-mail-backup.log"
+      notify "$(mx_msg "❌" "Бэкап НЕ выполнен" "⚠️ Код ошибки: <code>$rc</code>" "📄 Журнал: <code>/var/log/js-mail-backup.log</code>")"
     fi
   }
   trap on_exit EXIT
@@ -2361,7 +2399,7 @@ do_backup() (
   total=$(jq -r '.total_bytes_processed // 0' <<<"$summary" | numfmt --to=iec)
   sid=$(jq -r '.snapshot_id // "?" | .[0:8]' <<<"$summary")
   ok "💾 Снимок $sid: данных ${total}B, загружено новых ${added}B, сервисы стояли ${down} с."
-  notify "✅ js-mail: бэкап $(hostname) выполнен. Снимок $sid, всего ${total}B, новых ${added}B, простой ${down} с."
+  notify "$(mx_msg "💾" "Бэкап выполнен" "📸 Снимок: <code>$(h "$sid")</code>" "📦 Данных: <b>${total}B</b>, загружено новых: <b>${added}B</b>" "⏱️ Сервисы стояли: ${down} с")"
 )
 
 # Еженедельная проверка: целостность структуры, чтение 5% данных и пробное
@@ -2395,10 +2433,10 @@ do_backup_check() (
   fi
   if [[ "$status" == "OK" ]]; then
     ok "Бэкапы в порядке: структура цела, данные читаются, восстановление работает."
-    notify "🔍 js-mail: проверка бэкапов $(hostname) пройдена."
+    notify "$(mx_msg "🔍" "Проверка бэкапов пройдена" "✅ Структура хранилища цела" "✅ Данные читаются" "✅ Пробное восстановление работает")"
   else
     err "Проверка бэкапов не пройдена: $msg"
-    notify "🚨 js-mail: проверка бэкапов $(hostname) НЕ пройдена: $msg"
+    notify "$(mx_msg "🚨" "Проверка бэкапов НЕ пройдена" "$(h "$msg")" "" "🔁 Повторить: <code>js-mail backup-check</code>")"
     exit 1
   fi
 )
@@ -2510,7 +2548,7 @@ do_restore() (
 
   ok "♻️  Восстановление завершено. Прежние каталоги сохранены с суффиксом .pre-restore-$ts."
   warn "Если IP сервера сменился — обновите A-записи и PTR (js-mail info)."
-  notify "♻️ js-mail: сервер $(hostname) восстановлен из снимка $choice."
+  notify "$(mx_msg "♻️" "Сервер восстановлен из бэкапа" "📸 Снимок: <code>$(h "$choice")</code>" "🌐 Если IP сменился — обновите A-записи и PTR")"
 )
 
 prepare_packages_for_restore() {
@@ -2584,7 +2622,7 @@ EOF
   log "Для больших ящиков запускайте внутри tmux, чтобы обрыв SSH не прервал перенос."
   if "${base[@]}" --automap --addheader "${extra[@]}" </dev/null 2>&1 | tee -a /var/log/imapsync.log; then
     ok "Перенос $user1 → $user2 завершён."
-    notify "📥 js-mail: почта $user1 перенесена в $user2."
+    notify "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$user1")" "📮 Куда: $(h "$user2")")"
   else
     die "Перенос завершился с ошибками: /var/log/imapsync.log"
   fi
@@ -2636,9 +2674,9 @@ update_service() {
   fi
   err "$svc не запустился после обновления — откатываю на прежнюю версию."
   if rollback_service "$svc"; then
-    notify "⚠️ js-mail: обновление $svc на $(hostname) не удалось, выполнен откат на прежнюю версию."
+    notify "$(mx_msg "⚠️" "Обновление не удалось — откат выполнен" "📦 Сервис: <b>$(h "$svc")</b>" "↩️ Работает прежняя версия")"
   else
-    notify "🚨 js-mail: $svc на $(hostname) не запустился после обновления, откат не удался!"
+    notify "$(mx_msg "🚨" "Сервис не запускается!" "📦 $(h "$svc") не стартовал после обновления, откат тоже не удался." "🩺 Проверьте: <code>js-mail health</code>")"
   fi
   return 1
 }
@@ -2700,7 +2738,7 @@ do_update() (
   refresh_container_updates || true
   if [[ $failed -eq 0 ]]; then
     ok "Обновление завершено. Откатиться можно командой: js-mail rollback"
-    notify "🔄 js-mail: контейнеры на $(hostname) обновлены."
+    notify "$(mx_msg "🔄" "Контейнеры обновлены" "📦 Stalwart, Nginx Proxy Manager, Nextcloud AIO" "↩️ Откатить: <code>js-mail rollback</code>")"
   else
     warn "Часть сервисов не обновилась и была возвращена на прежнюю версию."
     exit 1
@@ -2719,7 +2757,7 @@ do_rollback() (
   fi
   rollback_service npm && npm_wait soft && ok "NPM возвращён к прежней версии."
   rollback_service stalwart && stalwart_wait soft && ok "Stalwart возвращён к прежней версии."
-  notify "↩️ js-mail: на $(hostname) выполнен откат NPM и Stalwart к прежним версиям."
+  notify "$(mx_msg "↩️" "Откат выполнен" "📦 NPM и Stalwart возвращены к прежним версиям")"
 )
 
 do_uninstall() (
@@ -2887,7 +2925,7 @@ aio_post_deploy() {
   ufw delete allow 8080/tcp >/dev/null 2>&1 || true
   setup_docker_firewall >/dev/null 2>&1 || warn "Не удалось обновить правила портов Docker."
   ok "Мастер AIO (порт 8080) закрыт из интернета; он доступен из локальной сети и через SSH-туннель."
-  notify "☁️ js-mail: Nextcloud на https://$NC_DOMAIN запущен. Веб-почта подключена, мастер AIO закрыт из интернета."
+  notify "$(mx_msg "☁️" "Nextcloud запущен" "🌐 $(h "https://$NC_DOMAIN")" "✉️ Веб-почта подключена" "🔒 Мастер AIO закрыт из интернета")"
 }
 
 # ============================================================================
@@ -3084,51 +3122,71 @@ do_report() (
   set +e
   set +o pipefail
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
-  local text accounts n used top disk mem q days last cts cst blocked probs
-  text="📊 js-mail $(hostname) — сводка за неделю"$'\n'
+  local -a L=()
+  local accounts n used top disk mem q days last cts cst blocked probs np newv cu
   if container_running stalwart-mail && st_has_auth; then
     accounts=$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null)
     n=$(jq -s 'length' <<<"$accounts" 2>/dev/null)
     used=$(jq -s 'map(.usedDiskQuota // 0) | add // 0' <<<"$accounts" 2>/dev/null)
-    top=$(jq -rs 'sort_by(-(.usedDiskQuota // 0)) | .[0:3][] | "\(.emailAddress // "?")\t\(.usedDiskQuota // 0)"' <<<"$accounts" 2>/dev/null \
-      | while IFS=$'\t' read -r a b; do printf '   %s — %s\n' "$a" "$(human_bytes "$b")"; done)
-    text+="📮 Ящиков: ${n:-0}, почта занимает $(human_bytes "${used:-0}")"$'\n'
-    [[ -n "$top" ]] && text+="$top"$'\n'
     q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . )
-    text+="📬 В очереди отправки: ${q:-0}"$'\n'
     blocked=$(st_cli query blockedip --fields id --json 2>/dev/null | grep -c . )
-    text+="🛡️ Заблокировано IP (подбор паролей, сканирование): ${blocked:-0}"$'\n'
+    L+=("<b>📮 Почта</b>")
+    L+=("Ящиков: <b>${n:-0}</b> · занято $(human_bytes "${used:-0}")")
+    top=$(jq -rs 'sort_by(-(.usedDiskQuota // 0)) | .[0:3][] | "\(.emailAddress // "?")\t\(.usedDiskQuota // 0)"' <<<"$accounts" 2>/dev/null)
+    while IFS=$'\t' read -r a bb; do
+      [[ -n "$a" ]] && L+=("   ▫️ $(h "$a") — $(human_bytes "$bb")")
+    done <<<"$top"
+    if (( ${q:-0} > 0 )); then L+=("📬 В очереди отправки: <b>$q</b>"); else L+=("📬 Очередь отправки пуста"); fi
+    L+=("🛡️ Заблокировано IP: ${blocked:-0}")
+    L+=("🌐 Домены: $(h "$(mail_domains | paste -sd' ' -)")")
+    L+=("")
   fi
-  text+="🌐 Домены: $(mail_domains | paste -sd' ' -)"$'\n'
   disk=$(df -k / | awk 'NR==2{printf "%.0f из %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d%%", (t-a)*100/t}' /proc/meminfo)
-  text+="💽 Диск: $disk · 🧠 RAM: $mem"$'\n'
+  L+=("<b>🖥 Сервер</b>")
+  L+=("💽 Диск: $disk")
+  L+=("🧠 Память: $mem")
   days=$(mail_cert_days)
-  [[ -n "$days" ]] && text+="🔐 Сертификат $MAIL_HOSTNAME: ещё $days дн."$'\n'
+  if [[ -n "$days" ]]; then
+    if (( days < 14 )); then L+=("🔐 Сертификат почты: ⚠️ <b>ещё $days дн.</b>"); else L+=("🔐 Сертификат почты: ещё $days дн."); fi
+  fi
+  relay_configured && L+=("📤 Исходящая почта через релей $(h "$RELAY_HOST")")
+  L+=("")
+  L+=("<b>💾 Бэкапы</b>")
   if s3_configured; then
     last=0; [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
-    if (( last > 0 )); then text+="💾 Последний бэкап: $(date -d "@$last" '+%d.%m %H:%M')"; else text+="💾 Бэкапов ещё не было"; fi
+    if (( last > 0 )); then L+=("Последний: $(date -d "@$last" '+%d.%m в %H:%M')"); else L+=("⚠️ Бэкапов ещё не было"); fi
     cts=0; cst=""
     [[ -r "$BACKUP_CHECK_STATE" ]] && read -r cts cst <"$BACKUP_CHECK_STATE"
-    [[ -n "$cst" ]] && text+=", проверка: $cst $(date -d "@$cts" '+%d.%m')"
-    text+=$'\n'
+    if [[ "$cst" == "OK" ]]; then
+      L+=("Проверка: ✅ $(date -d "@$cts" '+%d.%m')")
+    elif [[ -n "$cst" ]]; then
+      L+=("Проверка: ❌ $(h "$cst") $(date -d "@$cts" '+%d.%m')")
+    fi
   else
-    text+="💾 Бэкапы не настроены"$'\n'
+    L+=("⚠️ Не настроены — пункт 5 меню")
   fi
+  L+=("")
   probs=$(do_health 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^\[FAIL\] //p')
   if [[ -n "$probs" ]]; then
-    text+="⚠️ Проблемы ($(grep -c . <<<"$probs")):"$'\n'"$(sed 's/^/• /' <<<"$probs" | head -n 10)"$'\n'
+    np=$(grep -c . <<<"$probs")
+    L+=("<b>⚠️ Проблемы: $np</b>")
+    while IFS= read -r a; do L+=("• $(h "$a")"); done < <(head -n 10 <<<"$probs")
   else
-    text+="✅ Проблем не найдено"$'\n'
+    L+=("<b>✅ Проблем не найдено</b>")
   fi
-  local newv
   newv=$(newer_version)
-  [[ -n "$newv" ]] && text+="🆕 Доступна версия js-mail $newv (у вас $JS_VERSION)"$'\n'
-  local cu
   refresh_container_updates
   cu=$(container_updates)
-  [[ -n "$cu" ]] && text+="📦 Доступны обновления: ${cu//,/, } (js-mail update)"$'\n'
-  printf '%s' "$text"
+  if [[ -n "$newv" || -n "$cu" ]]; then
+    L+=("")
+    L+=("<b>🆕 Обновления</b>")
+    [[ -n "$newv" ]] && L+=("JS Mail $newv (у вас $JS_VERSION) — <code>js-mail self-update</code>")
+    [[ -n "$cu" ]] && L+=("$(h "${cu//,/, }") — <code>js-mail update</code>")
+  fi
+  local text
+  text=$(mx_msg "📊" "Сводка за неделю" "${L[@]}")
+  sed -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' <<<"$text"
   if [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; then
     if max_send "$text"; then ok "Сводка отправлена в MAX."; else warn "Не удалось отправить сводку в MAX."; fi
   fi
@@ -3152,15 +3210,15 @@ check_ip_change() {
       if out=$(ddns_sync "$cur" "${synced:-$prev}" 2>&1); then
         printf '%s\n' "$cur" >"$DDNS_STATE"
         if [[ -n "$prev" && "$prev" != "$cur" ]]; then
-          notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. A-записи в reg.ru обновлены автоматически. Не забудьте: PTR у провайдера и hairpin-правило на роутере (js-mail ports)."
+          notify "$(mx_msg "🔄" "Сменился внешний IP" "🌍 <code>$prev</code> → <code>$cur</code>" "✅ A-записи в reg.ru обновлены автоматически" "" "Не забудьте:" "• PTR для нового IP — у провайдера" "• hairpin-правило на роутере — <code>js-mail ports</code>")"
         fi
       elif [[ "$prev" != "$cur" ]]; then
         # Об ошибке сообщаем один раз на каждый новый IP; повторная попытка — при следующей проверке
-        notify "⚠️ js-mail ($(hostname)): внешний IP сменился ${prev:-?} → $cur, но обновить DNS в reg.ru не удалось: $(sed 's/\x1b\[[0-9;]*m//g' <<<"$out" | tail -n 3 | tr '\n' ' ')"
+        notify "$(mx_msg "⚠️" "IP сменился, DNS не обновлён" "🌍 <code>${prev:-?}</code> → <code>$cur</code>" "❌ reg.ru: $(h "$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out" | tail -n 3 | tr '\n' ' ')")" "🔁 Повторить: <code>js-mail ddns run</code>")"
       fi
     fi
   elif [[ -n "$prev" && "$prev" != "$cur" ]]; then
-    notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. Обновите у регистратора A-записи $NC_DOMAIN, $MAIL_HOSTNAME, $NPM_DOMAIN на $cur (или настройте автообновление: js-mail ddns) и попросите провайдера настроить PTR для $cur → $MAIL_HOSTNAME."
+    notify "$(mx_msg "🔄" "Сменился внешний IP" "🌍 <code>$prev</code> → <code>$cur</code>" "" "Что сделать:" "• у регистратора A-записи $(h "$NC_DOMAIN"), $(h "$MAIL_HOSTNAME"), $(h "$NPM_DOMAIN") → <code>$cur</code>" "• у провайдера PTR <code>$cur</code> → $(h "$MAIL_HOSTNAME")" "" "🤖 Автоматически для reg.ru: <code>js-mail ddns setup</code>")"
   fi
   printf '%s\n' "$cur" >"$LAST_IP_FILE"
 }
@@ -4171,13 +4229,13 @@ do_health() (
     cu=$(container_updates)
     [[ -r "$BASE_DIR/updates-notified" ]] && cu_told=$(<"$BASE_DIR/updates-notified")
     if [[ -n "$cu" && "$cu" != "$cu_told" ]] \
-       && max_send "📦 js-mail ($(hostname)): доступны обновления — ${cu//,/, }. Установить: js-mail update (пункт 8 меню)"; then
+       && max_send "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 8 меню)")"; then
       echo "$cu" >"$BASE_DIR/updates-notified"
     elif [[ -z "$cu" ]]; then
       rm -f "$BASE_DIR/updates-notified"
     fi
     if [[ -n "$newv" && "$newv" != "$told" ]] \
-       && max_send "🆕 js-mail ($(hostname)): вышла версия $newv (у вас $JS_VERSION). Обновить: js-mail self-update"; then
+       && max_send "$(mx_msg "🆕" "Вышла новая версия JS Mail" "🏷️ <b>$newv</b> (у вас $JS_VERSION)" "" "▶️ Обновить: <code>js-mail self-update</code>")"; then
       echo "$newv" >"$BASE_DIR/latest-notified"
     fi
     # Сообщаем при изменении списка проблем и напоминаем раз в сутки
@@ -4188,10 +4246,10 @@ do_health() (
     if [[ ${#problems[@]} -gt 0 ]]; then
       printf '%s проблем: %s\n%s\n' "$(date -Is)" "${#problems[@]}" "$text"
       if [[ "$sig" != "$prev" ]] || (( now - prev_ts >= 86400 )); then
-        if max_send "⚠️ js-mail ($(hostname)):"$'\n'"$text"; then echo "$sig $now" >"$HEALTH_STATE"; fi
+        if max_send "$(mx_msg "⚠️" "Найдены проблемы: ${#problems[@]}" "$(h "$text")" "" "🩺 Подробно: <code>js-mail health</code>")"; then echo "$sig $now" >"$HEALTH_STATE"; fi
       fi
     elif [[ -n "$prev" ]]; then
-      max_send "✅ js-mail ($(hostname)): все проблемы устранены."
+      max_send "$(mx_msg "✅" "Все проблемы устранены" "🎉 Сервер снова в полном порядке")"
       rm -f "$HEALTH_STATE"
     fi
   else
@@ -4477,6 +4535,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   ddns setup|run|status|off     автообновление A-записей в reg.ru при смене IP
   monitor setup|<URL>|test|off  внешний мониторинг (healthchecks.io, Uptime Kuma)
   notify-setup [токен]  настройка оповещений MAX
+  notify-test      пример оформленного сообщения в MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
@@ -4511,6 +4570,7 @@ main() {
     report)       do_report ;;
     unban)        do_unban "${2:-}" ;;
     notify-setup) do_notify_setup "${2:-}" ;;
+    notify-test)  do_notify_test ;;
     mailbox|mb)   shift; do_mailbox "$@" ;;
     test-send)    do_test_send "${2:-}" ;;
     relay)        do_relay "${2:-status}" ;;
