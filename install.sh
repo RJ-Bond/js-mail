@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.2.3"
+JS_VERSION="1.3.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -464,6 +464,7 @@ EOF
   chmod 644 /etc/fail2ban/jail.local
   systemctl enable fail2ban >/dev/null 2>&1 || true
   systemctl restart fail2ban || warn "Fail2ban не запустился: journalctl -u fail2ban"
+  if [[ -f "$AIO_READY_FLAG" ]]; then setup_nextcloud_fail2ban || true; fi
 }
 
 setup_logrotate() {
@@ -493,6 +494,7 @@ check_port25() {
 prepare_system() {
   install_packages
   setup_hostname
+  setup_guest_agent
   setup_swap
   setup_auto_updates
   setup_sysctl
@@ -509,6 +511,7 @@ SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
+0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 EOF
   chmod 644 /etc/cron.d/js-mail
   systemctl enable --now cron >/dev/null 2>&1 || warn "Не удалось включить cron."
@@ -631,7 +634,7 @@ EOF
 setup_firewall() {
   step "UFW"
   local p
-  for p in $(ssh_ports) 22 80 443 8080 25 465 587 993 4190 3478; do
+  for p in $(ssh_ports) 22 $(public_tcp_ports); do
     ufw allow "${p}/tcp" >/dev/null || warn "ufw: не удалось открыть порт $p"
   done
   for p in $PUBLIC_UDP_PORTS; do
@@ -648,7 +651,7 @@ setup_docker_firewall() {
   step "Защита портов Docker"
   cat >"$FW_SCRIPT" <<EOF
 #!/bin/sh
-# Создано js-mail. Разрешает внешний доступ к контейнерам только на порты: ${PUBLIC_CONTAINER_PORTS}
+# Создано js-mail. Разрешает внешний доступ к контейнерам только на порты: TCP $(public_tcp_ports); UDP ${PUBLIC_UDP_PORTS}
 set -e
 CHAIN=JS-MAIL-DOCKER
 if [ "\${1:-}" = "stop" ]; then
@@ -664,7 +667,7 @@ iptables -A \$CHAIN -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
 for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8; do
   iptables -A \$CHAIN -s "\$net" -j RETURN
 done
-for port in ${PUBLIC_CONTAINER_PORTS}; do
+for port in $(public_tcp_ports); do
   iptables -A \$CHAIN -p tcp -m conntrack --ctorigdstport "\$port" --ctdir ORIGINAL -j RETURN
 done
 for port in ${PUBLIC_UDP_PORTS}; do
@@ -694,7 +697,9 @@ EOF
   systemctl daemon-reload
   systemctl enable js-mail-docker-fw.service >/dev/null 2>&1 || true
   if systemctl restart js-mail-docker-fw.service; then
-    ok "Снаружи к контейнерам открыты только порты: TCP ${PUBLIC_CONTAINER_PORTS// /, }; UDP ${PUBLIC_UDP_PORTS// /, }."
+    local tcp
+    tcp=$(public_tcp_ports)
+    ok "Снаружи к контейнерам открыты только порты: TCP ${tcp// /, }; UDP ${PUBLIC_UDP_PORTS// /, }."
   else
     warn "Не удалось применить правила для портов Docker: journalctl -u js-mail-docker-fw"
   fi
@@ -946,7 +951,7 @@ npm_cleanup_domain() {
   done < <(jq -r --arg o "$old" --arg k " $NC_DOMAIN $MAIL_HOSTNAME $NPM_DOMAIN " '.[]
       | select(.forward_host == "stalwart-mail" or .forward_host == "nextcloud-aio-apache" or .forward_host == "npm")
       | select(any(.domain_names[]; . == $o or endswith("." + $o)))
-      | select(all(.domain_names[]; ($k | contains(" " + . + " ")) | not))
+      | select(all(.domain_names[]; . as $n | ($k | contains(" " + $n + " ")) | not))
       | [.id, (.domain_names | join(","))] | @tsv' <<<"$hosts" 2>/dev/null || true)
 }
 
@@ -979,8 +984,11 @@ ${extra}
       - ./data:/var/lib/stalwart
       - ./certs:/etc/stalwart/certs:ro
     networks:
-      - proxy-net
-      - nextcloud-aio
+      proxy-net: {}
+      nextcloud-aio:
+        # Nextcloud (веб-почта) подключается к почте по этому имени напрямую, без выхода в интернет
+        aliases:
+          - ${MAIL_HOSTNAME}
 networks:
   proxy-net:
     external: true
@@ -1097,6 +1105,7 @@ st_configure() {
     st_cli update mtaroute "$route_id" --field ipLookupStrategy=v4Only >/dev/null \
       || warn "Stalwart: не удалось включить доставку только по IPv4."
   fi
+  st_security
   proxy_subnet=$(docker network inspect proxy-net -f '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)
   if [[ -n "$proxy_subnet" ]]; then
     ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
@@ -1578,8 +1587,9 @@ do_install() (
   fi
   collect_install_params
   save_cluster
-  step "Проверка места на диске"
+  step "Проверка места на диске и памяти"
   check_disk_space
+  check_memory
 
   # Полный журнал установки (без экрана с паролями в конце)
   touch "$INSTALL_LOG"
@@ -1607,6 +1617,7 @@ do_install() (
   setup_aio
   step "Синхронизация SSL-сертификата в Stalwart"
   do_sync_certs
+  if [[ -f "$AIO_READY_FLAG" ]]; then nc_webmail_setup || true; else aio_post_deploy || true; fi
   step "Установка завершена"
   log "Журнал установки: $INSTALL_LOG"
 
@@ -1882,7 +1893,15 @@ do_info() {
   printf '\n   %s☁️  Nextcloud%s\n' "$C_B" "$C_0"
   kv "🌐" "Адрес" "https://$NC_DOMAIN"
   kv "🧭" "Мастер AIO" "$(aio_master_url)"
-  if behind_nat; then note "     (адрес для домашней сети; из интернета — https://$ip:8080, если порт 8080 проброшен)"; fi
+  if [[ -f "$AIO_READY_FLAG" ]]; then
+    note "     (из интернета закрыт; из локальной сети — по адресу выше, с VPS — через туннель:"
+    note "      ssh -L 8080:127.0.0.1:8080 root@$ip  →  https://localhost:8080)"
+  elif behind_nat; then
+    note "     (адрес для домашней сети; из интернета — https://$ip:8080, если порт 8080 проброшен)"
+  fi
+  if [[ $deployed -eq 1 ]]; then
+    kv "✉️ " "Веб-почта" "приложение «Почта» в Nextcloud (js-mail webmail — подробности)"
+  fi
   note "     (браузер предупредит о самоподписанном сертификате — это нормально)"
   if [[ -n "$aio_pass" ]]; then kv "🔐" "Пароль-фраза" "$aio_pass"; fi
   if [[ $deployed -eq 0 ]]; then
@@ -2457,6 +2476,12 @@ do_update() (
   update_service npm || failed=1
   step "📮 Stalwart"
   update_service stalwart || failed=1
+  # Compose не пересоздаёт контейнер из-за смены псевдонимов сети — проверяем сами
+  if container_running stalwart-mail && ! grep -qwF "$MAIL_HOSTNAME" < <(docker inspect stalwart-mail \
+      -f '{{range .NetworkSettings.Networks}}{{range .Aliases}}{{.}} {{end}}{{end}}' 2>/dev/null); then
+    compose "$STALWART_DIR" up -d --force-recreate
+    stalwart_wait soft || true
+  fi
   if container_running stalwart-mail && st_has_auth; then
     st_ensure_api_key || true
     st_configure || true
@@ -2475,6 +2500,14 @@ do_update() (
   step "🔐 Сертификаты"
   npm_wait soft || true
   do_sync_certs
+  step "✉️  Веб-почта и защита Nextcloud"
+  if [[ -f "$AIO_READY_FLAG" ]]; then
+    nc_webmail_setup || true
+    setup_nextcloud_fail2ban || true
+  else
+    aio_post_deploy || true
+  fi
+  setup_cron_jobs
   step "🧹 Очистка неиспользуемых образов"
   # Метка от версий js-mail до 1.1 (теперь NPM закреплён на ветке 2.x)
   if [[ "$NPM_IMAGE" != "jc21/nginx-proxy-manager:latest" ]]; then
@@ -2583,6 +2616,387 @@ do_self_update() (
 )
 
 # ============================================================================
+# Nextcloud: веб-почта и действия после первого запуска
+# ============================================================================
+nc_occ() { docker exec --user www-data nextcloud-aio-nextcloud php occ "$@"; }
+
+# Nextcloud развёрнут через мастер AIO и установлен
+nc_ready() {
+  command -v docker >/dev/null 2>&1 && container_running nextcloud-aio-nextcloud || return 1
+  nc_occ status --output=json 2>/dev/null | jq -e '.installed == true' >/dev/null 2>&1
+}
+
+# Приложение «Почта» и автоподключение ящиков: пользователь Nextcloud с email
+# name@домен видит свой ящик, если пароль в Nextcloud совпадает с паролем ящика.
+nc_webmail_setup() {
+  if ! nc_ready; then
+    log "Nextcloud ещё не запущен — веб-почта подключится автоматически после его запуска."
+    return 0
+  fi
+  local list d id args
+  if ! nc_occ app:list --output=json 2>/dev/null | jq -e '.enabled.mail' >/dev/null 2>&1; then
+    if nc_occ app:install mail >/dev/null 2>&1 || nc_occ app:enable mail >/dev/null 2>&1; then
+      ok "Nextcloud: установлено приложение «Почта»."
+    else
+      warn "Nextcloud: не удалось установить приложение «Почта» (нет доступа к магазину приложений?)."
+      return 1
+    fi
+  fi
+  list=$(nc_occ mail:provisioning:list --json 2>/dev/null || true)
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$list" || list='[]'
+  while read -r d; do
+    [[ -n "$d" ]] || continue
+    args=(--email-template='%EMAIL%'
+      --imap-user='%EMAIL%' --imap-host="$MAIL_HOSTNAME" --imap-port=993 --imap-ssl-mode=ssl
+      --smtp-user='%EMAIL%' --smtp-host="$MAIL_HOSTNAME" --smtp-port=465 --smtp-ssl-mode=ssl
+      --sieve-user='%EMAIL%' --sieve-host="$MAIL_HOSTNAME" --sieve-port=4190 --sieve-ssl-mode=tls
+      --no-master-password)
+    id=$(jq -r --arg d "$d" '.[] | select(.provisioningDomain == $d) | .id' <<<"$list" | head -n 1)
+    if [[ -z "$id" ]]; then
+      if nc_occ mail:provisioning:create --provisioning-domain="$d" "${args[@]}" >/dev/null 2>&1; then
+        ok "Nextcloud: веб-почта для @$d подключена."
+      else
+        warn "Nextcloud: не удалось настроить веб-почту для @$d."
+      fi
+    else
+      nc_occ mail:provisioning:update "$id" "${args[@]}" >/dev/null 2>&1 || true
+    fi
+  done < <(mail_domains)
+  # Настройки для доменов, которых больше нет
+  while read -r id; do
+    [[ -n "$id" ]] && nc_occ mail:provisioning:delete "$id" --force >/dev/null 2>&1 || true
+  done < <(jq -r --arg l " $(mail_domains | tr '\n' ' ') " \
+    '.[] | .provisioningDomain as $p | select(($l | contains(" " + $p + " ")) | not) | .id' <<<"$list" 2>/dev/null)
+}
+
+do_webmail() (
+  [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
+  nc_webmail_setup
+  if nc_ready; then
+    note "Как пользоваться: пользователю Nextcloud укажите email вида имя@${MAIL_DOMAIN}"
+    note "(«Пользователи» → email) и тот же пароль, что у почтового ящика. Ящик появится"
+    note "в приложении «Почта» при следующем входе в Nextcloud."
+  fi
+)
+
+AIO_READY_FLAG="$BASE_DIR/aio-ready"
+
+# Порты, открытые снаружи к контейнерам: после запуска Nextcloud мастер AIO (8080)
+# доступен только из локальной сети и через SSH-туннель
+public_tcp_ports() {
+  local p out=""
+  for p in $PUBLIC_CONTAINER_PORTS; do
+    if [[ "$p" == "8080" && -f "$AIO_READY_FLAG" ]]; then continue; fi
+    out+="$p "
+  done
+  printf '%s' "${out% }"
+}
+
+# Однократно после того, как Nextcloud запущен в мастере AIO
+aio_post_deploy() {
+  [[ -f "$AIO_READY_FLAG" ]] && return 0
+  nc_ready || return 0
+  log "Nextcloud запущен — завершаю настройку."
+  nc_webmail_setup || true
+  touch "$AIO_READY_FLAG"
+  setup_nextcloud_fail2ban || true
+  ufw delete allow 8080/tcp >/dev/null 2>&1 || true
+  setup_docker_firewall >/dev/null 2>&1 || warn "Не удалось обновить правила портов Docker."
+  ok "Мастер AIO (порт 8080) закрыт из интернета; он доступен из локальной сети и через SSH-туннель."
+  notify "☁️ js-mail: Nextcloud на https://$NC_DOMAIN запущен. Веб-почта подключена, мастер AIO закрыт из интернета."
+}
+
+# ============================================================================
+# Fail2ban для Nextcloud и защита почты от подбора паролей
+# ============================================================================
+NC_LOG="/var/lib/docker/volumes/nextcloud_aio_nextcloud_data/_data/nextcloud.log"
+
+# Неудачные входы в Nextcloud → бан в цепочке DOCKER-USER (трафик идёт в контейнер NPM,
+# поэтому обычный бан в INPUT не сработал бы)
+setup_nextcloud_fail2ban() {
+  [[ -f "$NC_LOG" ]] || return 0
+  cat >/etc/fail2ban/filter.d/js-mail-nextcloud.conf <<'EOF'
+# Создано js-mail
+[Definition]
+_groupsre = (?:(?:,?\s*"\w+":(?:"[^"]+"|\w+))*)
+failregex = ^\{%(_groupsre)s,?\s*"remoteAddr":"<HOST>"%(_groupsre)s,?\s*"message":"Login failed:
+            ^\{%(_groupsre)s,?\s*"remoteAddr":"<HOST>"%(_groupsre)s,?\s*"message":"Two-factor challenge failed:
+            ^\{%(_groupsre)s,?\s*"remoteAddr":"<HOST>"%(_groupsre)s,?\s*"message":"Trusted domain error.
+datepattern = ,?\s*"time"\s*:\s*"%%Y-%%m-%%d[T ]%%H:%%M:%%S(%%z)?"
+EOF
+  cat >/etc/fail2ban/jail.d/js-mail-nextcloud.local <<EOF
+# Создано js-mail
+[js-mail-nextcloud]
+enabled  = true
+backend  = auto
+logpath  = $NC_LOG
+filter   = js-mail-nextcloud
+maxretry = 5
+findtime = 1h
+bantime  = 1d
+ignoreip = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+banaction = iptables-multiport
+chain    = DOCKER-USER
+port     = 80,443
+protocol = tcp
+EOF
+  chmod 644 /etc/fail2ban/filter.d/js-mail-nextcloud.conf /etc/fail2ban/jail.d/js-mail-nextcloud.local
+  if systemctl restart fail2ban; then
+    ok "Fail2ban: защита входа в Nextcloud включена (5 ошибок за час → бан на сутки)."
+  else
+    warn "Fail2ban не перезапустился с правилом для Nextcloud — правило отключено."
+    rm -f /etc/fail2ban/jail.d/js-mail-nextcloud.local
+    systemctl restart fail2ban || true
+  fi
+}
+
+# Встроенная защита Stalwart: бан IP после неудачных входов в IMAP/SMTP/админку
+st_security() {
+  local net ips
+  st_cli update security \
+    --field 'authBanRate={"count":15,"period":3600000}' --field authBanPeriod=86400000 \
+    --field scanBanPeriod=604800000 --field abuseBanPeriod=86400000 >/dev/null 2>&1 \
+    || { warn "Stalwart: не удалось настроить защиту от подбора паролей."; return 0; }
+  # Локальная сеть и сети Docker никогда не банятся (иначе за роутером можно забанить всю сеть)
+  ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
+  for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
+    if ! grep -qF "\"$net\"" <<<"$ips"; then
+      st_cli create allowedip --field address="$net" --field 'reason=js-mail: local network' >/dev/null 2>&1 || true
+    fi
+  done
+}
+
+# Снять блокировку IP: в Stalwart и в Fail2ban
+do_unban() (
+  local ip="${1:-}" ids jail found=0
+  if [[ -z "$ip" ]]; then
+    if container_running stalwart-mail && st_has_auth; then
+      log "Заблокированные Stalwart адреса:"
+      st_cli query blockedip --fields address,reason,expiresAt --json 2>/dev/null \
+        | jq -r '"  \(.address)  \(.reason // "")  до \(.expiresAt // "бессрочно")"' || true
+    fi
+    for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+      log "Fail2ban, $jail: $(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p')"
+    done
+    has_tty || { note "Разблокировать: js-mail unban <IP>"; return 0; }
+    ask ip "IP для разблокировки (Enter — отмена)" ""
+    [[ -n "$ip" ]] || return 0
+  fi
+  if container_running stalwart-mail && st_has_auth; then
+    ids=$(st_cli query blockedip --fields id,address --json 2>/dev/null \
+      | jq -r --arg ip "$ip" 'select(.address == $ip or (.address | startswith($ip + "/"))) | .id' | paste -sd, - || true)
+    if [[ -n "$ids" ]] && st_cli delete blockedip --ids "$ids" >/dev/null 2>&1; then
+      ok "Stalwart: $ip разблокирован."; found=1
+    fi
+  fi
+  for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+    if grep -qwF "$ip" < <(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p') \
+       && fail2ban-client set "$jail" unbanip "$ip" >/dev/null 2>&1; then
+      ok "Fail2ban ($jail): $ip разблокирован."; found=1
+    fi
+  done
+  [[ $found -eq 1 ]] || warn "$ip нигде не заблокирован."
+)
+
+# ============================================================================
+# Почтовые домены
+# ============================================================================
+domain_list() {
+  local d id n role
+  hdr "🌐 ПОЧТОВЫЕ ДОМЕНЫ"
+  while read -r d; do
+    role="дополнительный"; [[ "$d" == "$MAIL_DOMAIN" ]] && role="основной"
+    n="?"
+    if container_running stalwart-mail && st_has_auth; then
+      id=$(st_domain_id "$d")
+      if [[ -n "$id" ]]; then n=$(st_domain_accounts "$id" | grep -c . || true); else n="нет в Stalwart"; fi
+    fi
+    kv "📮" "$d" "$role · ящиков: $n"
+  done < <(mail_domains)
+  note "Добавить: js-mail domain add example.org   Удалить: js-mail domain remove example.org"
+}
+
+domain_add() {
+  local d="${1:-}"
+  if [[ -z "$d" ]]; then has_tty || die "Укажите домен: js-mail domain add example.org"; ask d "Новый почтовый домен (то, что после @)"; fi
+  d="${d,,}"
+  valid_domain "$d" || die "Некорректный домен: $d"
+  if is_mail_domain "$d"; then ok "Домен $d уже подключён."; return 0; fi
+  container_running stalwart-mail && st_has_auth || die "Stalwart недоступен — сначала js-mail install."
+  st_ensure_domain "$d" >/dev/null || die "Не удалось добавить домен в Stalwart."
+  EXTRA_DOMAINS="${EXTRA_DOMAINS:+$EXTRA_DOMAINS }$d"
+  save_cluster
+  if container_running npm && npm_authenticate; then npm_mail_domain_hosts "$d"; fi
+  nc_webmail_setup || true
+  st_export_dns
+  ok "Домен $d добавлен. Внесите DNS-записи из таблицы ниже у регистратора домена $d."
+  print_dns_table
+}
+
+domain_remove() {
+  local d="${1:-}" id acc
+  if [[ -z "$d" ]]; then has_tty || die "Укажите домен: js-mail domain remove example.org"; ask d "Какой домен удалить"; fi
+  d="${d,,}"
+  [[ "$d" != "$MAIL_DOMAIN" ]] || die "$d — основной домен. Он меняется через «js-mail install»."
+  is_mail_domain "$d" || die "Домен $d не подключён."
+  container_running stalwart-mail && st_has_auth || die "Stalwart недоступен."
+  id=$(st_domain_id "$d")
+  if [[ -n "$id" ]]; then
+    acc=$(st_domain_accounts "$id" | cut -f2 | paste -sd' ' - || true)
+    [[ -z "$acc" ]] || die "В домене есть ящики: $acc. Удалите их в админке Stalwart и повторите."
+    if [[ "${ASSUME_YES:-0}" != "1" ]]; then confirm "Удалить домен $d вместе с его ключами DKIM?" || return 0; fi
+    st_delete_domain "$id" || die "Stalwart не удалил домен $d."
+  fi
+  EXTRA_DOMAINS=$(for x in $EXTRA_DOMAINS; do [[ "$x" != "$d" ]] && printf '%s ' "$x"; done || true)
+  EXTRA_DOMAINS="${EXTRA_DOMAINS% }"
+  save_cluster
+  if container_running npm && npm_authenticate; then npm_cleanup_domain "$d"; fi
+  nc_webmail_setup || true
+  rm -f "$DNS_DIR/$d.zone"
+  ok "Домен $d удалён. DNS-записи у регистратора можно удалить."
+}
+
+do_domain() (
+  local sub="${1:-list}"
+  case "$sub" in
+    list|ls) domain_list ;;
+    add)     acquire_lock; domain_add "${2:-}" ;;
+    remove|rm|del) acquire_lock; domain_remove "${2:-}" ;;
+    *) die "Использование: js-mail domain list | add <домен> | remove <домен>" ;;
+  esac
+)
+
+domain_submenu() {
+  local c d
+  SUBMENU_BACK=0
+  printf '\n🌐 Почтовые домены\n'
+  printf '  1) 📋 Список доменов\n  2) ➕ Добавить домен\n  3) ➖ Удалить домен\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_domain list ;;
+    2) ask d "Новый почтовый домен"; run_action do_domain add "$d" ;;
+    3) ask d "Какой домен удалить"; run_action do_domain remove "$d" ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+
+# ============================================================================
+# Еженедельная сводка в MAX
+# ============================================================================
+# Дней до окончания сертификата почтового сервера
+mail_cert_days() {
+  local f="$STALWART_DIR/certs/fullchain.pem" end
+  [[ -f "$f" ]] || return 0
+  end=$(date -d "$(openssl x509 -in "$f" -noout -enddate | cut -d= -f2)" +%s 2>/dev/null) || return 0
+  printf '%s' $(( (end - $(date +%s)) / 86400 ))
+}
+
+human_bytes() {
+  awk -v b="${1:-0}" 'BEGIN { split("Б КБ МБ ГБ ТБ", u, " "); i = 1
+    while (b >= 1024 && i < 5) { b /= 1024; i++ } printf (i == 1 ? "%d %s" : "%.1f %s"), b, u[i] }'
+}
+
+do_report() (
+  set +e
+  set +o pipefail
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  local text accounts n used top disk mem q days last cts cst blocked probs
+  text="📊 js-mail $(hostname) — сводка за неделю"$'\n'
+  if container_running stalwart-mail && st_has_auth; then
+    accounts=$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null)
+    n=$(jq -s 'length' <<<"$accounts" 2>/dev/null)
+    used=$(jq -s 'map(.usedDiskQuota // 0) | add // 0' <<<"$accounts" 2>/dev/null)
+    top=$(jq -rs 'sort_by(-(.usedDiskQuota // 0)) | .[0:3][] | "\(.emailAddress // "?")\t\(.usedDiskQuota // 0)"' <<<"$accounts" 2>/dev/null \
+      | while IFS=$'\t' read -r a b; do printf '   %s — %s\n' "$a" "$(human_bytes "$b")"; done)
+    text+="📮 Ящиков: ${n:-0}, почта занимает $(human_bytes "${used:-0}")"$'\n'
+    [[ -n "$top" ]] && text+="$top"$'\n'
+    q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . )
+    text+="📬 В очереди отправки: ${q:-0}"$'\n'
+    blocked=$(st_cli query blockedip --fields id --json 2>/dev/null | grep -c . )
+    text+="🛡️ Заблокировано IP (подбор паролей, сканирование): ${blocked:-0}"$'\n'
+  fi
+  text+="🌐 Домены: $(mail_domains | paste -sd' ' -)"$'\n'
+  disk=$(df -k / | awk 'NR==2{printf "%.0f из %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
+  mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d%%", (t-a)*100/t}' /proc/meminfo)
+  text+="💽 Диск: $disk · 🧠 RAM: $mem"$'\n'
+  days=$(mail_cert_days)
+  [[ -n "$days" ]] && text+="🔐 Сертификат $MAIL_HOSTNAME: ещё $days дн."$'\n'
+  if s3_configured; then
+    last=0; [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
+    if (( last > 0 )); then text+="💾 Последний бэкап: $(date -d "@$last" '+%d.%m %H:%M')"; else text+="💾 Бэкапов ещё не было"; fi
+    cts=0; cst=""
+    [[ -r "$BACKUP_CHECK_STATE" ]] && read -r cts cst <"$BACKUP_CHECK_STATE"
+    [[ -n "$cst" ]] && text+=", проверка: $cst $(date -d "@$cts" '+%d.%m')"
+    text+=$'\n'
+  else
+    text+="💾 Бэкапы не настроены"$'\n'
+  fi
+  probs=$(do_health 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^\[FAIL\] //p')
+  if [[ -n "$probs" ]]; then
+    text+="⚠️ Проблемы ($(grep -c . <<<"$probs")):"$'\n'"$(sed 's/^/• /' <<<"$probs" | head -n 10)"$'\n'
+  else
+    text+="✅ Проблем не найдено"$'\n'
+  fi
+  local newv
+  newv=$(newer_version)
+  [[ -n "$newv" ]] && text+="🆕 Доступна версия js-mail $newv (у вас $JS_VERSION)"$'\n'
+  printf '%s' "$text"
+  if [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; then
+    if max_send "$text"; then ok "Сводка отправлена в MAX."; else warn "Не удалось отправить сводку в MAX."; fi
+  fi
+  return 0
+)
+
+# ============================================================================
+# Контроль внешнего IP (домашний сервер)
+# ============================================================================
+LAST_IP_FILE="$BASE_DIR/last-ip"
+
+# Сообщает в MAX, если внешний IP сменился
+check_ip_change() {
+  local cur prev=""
+  cur=$(public_ip)
+  [[ "$cur" =~ ^[0-9.]+$ ]] || return 0
+  [[ -r "$LAST_IP_FILE" ]] && prev=$(<"$LAST_IP_FILE")
+  if [[ -n "$prev" && "$prev" != "$cur" ]]; then
+    notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. Обновите у регистратора A-записи $NC_DOMAIN, $MAIL_HOSTNAME, $NPM_DOMAIN на $cur и попросите провайдера настроить PTR для $cur → $MAIL_HOSTNAME."
+  fi
+  printf '%s\n' "$cur" >"$LAST_IP_FILE"
+}
+
+# ============================================================================
+# Память и виртуализация
+# ============================================================================
+check_memory() {
+  local mem_mb
+  mem_mb=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo)
+  if (( mem_mb < 3500 )); then
+    warn "RAM ${mem_mb} МБ. Для почты и Nextcloud рекомендуется от 4 ГБ."
+    warn "  В мастере AIO отключите офисный пакет (Collabora/OnlyOffice), ClamAV, Fulltextsearch"
+    warn "  и Talk Recording — каждый требует около 1 ГБ."
+  else
+    ok "RAM ${mem_mb} МБ."
+  fi
+}
+
+# Виртуальная машина KVM (Proxmox и др.): агент для корректного выключения и показа IP
+setup_guest_agent() {
+  local virt
+  virt=$(systemd-detect-virt 2>/dev/null || true)
+  [[ "$virt" == "kvm" || "$virt" == "qemu" ]] || return 0
+  step "Гостевой агент QEMU ($virt)"
+  if ! dpkg -s qemu-guest-agent >/dev/null 2>&1; then
+    apt_install qemu-guest-agent >/dev/null || { warn "Не удалось установить qemu-guest-agent."; return 0; }
+  fi
+  if systemctl start qemu-guest-agent >/dev/null 2>&1; then
+    ok "qemu-guest-agent работает."
+  else
+    warn "qemu-guest-agent установлен, но не запущен: включите его в Proxmox"
+    warn "  (ВМ → Options → QEMU Guest Agent → Use QEMU Guest Agent), затем полностью выключите и включите ВМ."
+  fi
+}
+
+# ============================================================================
 # Диагностика
 # ============================================================================
 do_health() (
@@ -2625,6 +3039,14 @@ do_health() (
     good "Порт 11000 Nextcloud доступен только локально"
   fi
   if [[ -n "$STALWART_API_KEY" ]]; then good "Stalwart: API-ключ автоматизации есть"; else bad stkey "Stalwart: нет API-ключа (выполните js-mail update)"; fi
+  if container_running stalwart-mail && st_has_auth; then
+    local nblocked
+    nblocked=$(st_cli query blockedip --fields id --json 2>/dev/null | grep -c . || true)
+    good "Stalwart: заблокировано IP за подбор паролей и сканирование: ${nblocked:-0} (js-mail unban)"
+  fi
+  if [[ -f "$AIO_READY_FLAG" ]]; then
+    if fail2ban-client status js-mail-nextcloud >/dev/null 2>&1; then good "Fail2ban защищает вход в Nextcloud"; else bad f2bnc "Нет защиты входа в Nextcloud (выполните js-mail update)"; fi
+  fi
 
   section "🧠 Ресурсы"
   local disk mem
@@ -2687,6 +3109,45 @@ do_health() (
     done
   fi
 
+  section "🏠 Сеть"
+  if behind_nat; then good "Сервер за роутером: внутренний IP $(local_ipv4), внешний $ip (js-mail ports)"; fi
+  if ping -4 -c 1 -W 2 -s 1200 1.1.1.1 >/dev/null 2>&1; then
+    if ping -4 -c 1 -W 2 -M "do" -s 1472 1.1.1.1 >/dev/null 2>&1; then
+      good "MTU 1500: большие пакеты проходят"
+    else
+      bad mtu "Большие пакеты не проходят (MTU < 1500) — включите на роутере MSS clamping (README, «Решение проблем»)"
+    fi
+  fi
+  if behind_nat; then
+    local hp
+    hp=$(curl -4 -sk -m 6 -o /dev/null -w '%{http_code}' --resolve "$NPM_DOMAIN:443:$ip" "https://$NPM_DOMAIN/" 2>/dev/null || true)
+    if [[ "$hp" == "000" || -z "$hp" ]]; then
+      [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети сайты по внешнему IP не открываются (нет hairpin NAT на роутере) — снаружи всё работает. См. README."
+    else
+      good "Hairpin NAT работает: сайты открываются по домену и из локальной сети"
+    fi
+  fi
+
+  section "📬 Почтовая очередь"
+  if container_running stalwart-mail && st_has_auth; then
+    local q qn qold qerr
+    q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
+    qn=$(grep -c . <<<"$q" || true)
+    qold=$(jq -r 'select((now - (.createdAt | fromdateiso8601)) > 7200) | .id' <<<"$q" 2>/dev/null | grep -c . || true)
+    qerr=$(jq -r '.recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
+        | "\(.key): \(.value.status.errorMessage // .value.status.reason // (.value.status | del(.["@type"]) | tostring))"' <<<"$q" 2>/dev/null | head -n 3 | cut -c1-160 || true)
+    if (( ${qold:-0} > 0 )); then
+      bad queue "В очереди $qold писем ждут отправки дольше 2 часов${qerr:+: $(head -n 1 <<<"$qerr")}"
+    elif (( ${qn:-0} > 50 )); then
+      bad queue "В очереди $qn писем"
+    else
+      good "Очередь отправки: писем — ${qn:-0}"
+    fi
+    if [[ -n "$qerr" && "$cron_mode" != "--cron" ]]; then
+      while read -r l; do warn "  $l"; done <<<"$qerr"
+    fi
+  fi
+
   section "🔌 Порты"
   local port listening
   listening=$(ss -H -ltn | awk '{print $4}')
@@ -2740,6 +3201,8 @@ do_health() (
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
+    check_ip_change
+    aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз
     local newv told=""
     refresh_latest_version
@@ -2867,6 +3330,9 @@ draw_dashboard() {
   row "  ДОПОЛНИТЕЛЬНО"
   row "   10) ↩️  Откатить последнее обновление контейнеров"
   row "   11) 🗑️  Удалить js-mail с сервера"
+  row "   12) 🌐 Почтовые домены (список / добавить / удалить)"
+  row "   13) 🔓 Разблокировать IP (подбор паролей)"
+  row "   14) 📊 Отправить сводку в MAX сейчас"
   row
   row "    0) 🚪 Выход"
   bar "╚" "╝"
@@ -2925,6 +3391,9 @@ menu() {
       10) run_action do_rollback ;;
       11) run_action do_uninstall
           if [[ ! -e "$LINK_PATH" ]]; then exit 0; fi ;;
+      12) domain_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      13) run_action do_unban ;;
+      14) run_action do_report ;;
       0) printf 'До встречи!\n'; exit 0 ;;
       *) warn "Нет такого пункта." ;;
     esac
@@ -2942,6 +3411,10 @@ js-mail $JS_VERSION — управление почтой и облаком
   info             адреса, пароли, DNS-записи
   dns              только таблица DNS-записей с проверкой
   ports            какие порты (TCP/UDP) открыть или пробросить на роутере
+  domain list|add|remove <домен>   почтовые домены
+  webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
+  report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
+  unban [IP]       снять блокировку IP (Stalwart и Fail2ban)
   notify-setup     настройка оповещений MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
@@ -2972,6 +3445,10 @@ main() {
     info)         do_info ;;
     dns)          do_dns ;;
     ports)        do_ports ;;
+    domain)       do_domain "${2:-list}" "${3:-}" ;;
+    webmail)      do_webmail ;;
+    report)       do_report ;;
+    unban)        do_unban "${2:-}" ;;
     notify-setup) do_notify_setup ;;
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
