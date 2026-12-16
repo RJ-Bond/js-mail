@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.2"
+JS_VERSION="1.3.3"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1850,11 +1850,23 @@ print_dns_table() {
     fi
   done
 
-  printf '\n   %s🏢 У хостинг-провайдера сервера%s %s— не у регистратора!%s\n' "$C_B" "$C_0" "$C_D" "$C_0"
-  local ptr_icon="❌"
+  local ptr_icon="❌" nat=0
+  behind_nat && nat=1
+  if [[ $nat -eq 1 ]]; then
+    printf '\n   %s🏠 У интернет-провайдера (владельца IP %s)%s %s— не у регистратора!%s\n' "$C_B" "$ip" "$C_0" "$C_D" "$C_0"
+  else
+    printf '\n   %s🏢 У хостинг-провайдера сервера%s %s— не у регистратора!%s\n' "$C_B" "$C_0" "$C_D" "$C_0"
+  fi
   if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then ptr_icon="✅"; else DNS_MISSING=$((DNS_MISSING + 1)); fi
   printf '   %s  PTR   %s  →  %s%s%s\n' "$ptr_icon" "$ip" "$C_V" "$MAIL_HOSTNAME" "$C_0"
-  note "     Обратная запись (rDNS): в панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку."
+  if [[ $nat -eq 1 ]]; then
+    note "     Обратную запись для вашего IP делает интернет-провайдер: напишите в поддержку"
+    note "     «Прошу настроить PTR (обратную DNS-запись) для IP $ip на имя $MAIL_HOSTNAME»."
+    note "     Нужен статический («белый») IP; часто это услуга для юрлиц и ИП."
+    note "     Если провайдер отказывает — отправляйте почту через SMTP-релей (README, «Домашний сервер»)."
+  else
+    note "     Обратная запись (rDNS): в панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку."
+  fi
   note "     Без неё Gmail, Mail.ru и Яндекс отправляют письма в спам или отклоняют их."
 
   for f in "$DNS_DIR"/import-*.zone.tmp; do
