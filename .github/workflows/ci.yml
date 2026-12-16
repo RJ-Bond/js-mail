@@ -18,7 +18,10 @@ jobs:
       - name: bash -n
         run: bash -n install.sh
       - name: ShellCheck
-        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:stable -S warning /mnt/install.sh
+        # ShellCheck предустановлен на раннерах GitHub (без лимитов Docker Hub)
+        run: |
+          shellcheck --version | head -n 2
+          shellcheck -S warning install.sh
       - name: Окончания строк LF
         run: |
           if grep -q $'\r' install.sh; then echo "install.sh содержит CRLF"; exit 1; fi
