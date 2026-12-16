@@ -119,7 +119,28 @@ pause() {
 # ============================================================================
 # Общие функции
 # ============================================================================
-require_root() { [[ $EUID -eq 0 ]] || die "Запустите от root: sudo js-mail"; }
+require_root() {
+  [[ $EUID -eq 0 ]] || die "Запустите от root: sudo js-mail (или войдите как root: su -)"
+}
+
+# На минимальном Debian может не быть curl, sudo, jq и т. д. — ставим то,
+# без чего не работают ни меню, ни отдельные команды.
+bootstrap_deps() {
+  local -A need=([curl]=curl [jq]=jq [openssl]=openssl [ip]=iproute2 [ss]=iproute2
+    [flock]=util-linux [awk]=gawk [sudo]=sudo [update-ca-certificates]=ca-certificates)
+  local cmd pkgs=()
+  for cmd in "${!need[@]}"; do
+    command -v "$cmd" >/dev/null 2>&1 || pkgs+=("${need[$cmd]}")
+  done
+  [[ -f /etc/ssl/certs/ca-certificates.crt ]] || pkgs+=(ca-certificates)
+  [[ ${#pkgs[@]} -gt 0 ]] || return 0
+  mapfile -t pkgs < <(printf '%s\n' "${pkgs[@]}" | sort -u)
+  command -v apt-get >/dev/null 2>&1 || die "Нет apt-get. Нужна Debian 13 (Trixie)."
+  log "Установка базовых утилит: ${pkgs[*]}"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq || die "apt-get update завершился с ошибкой. Проверьте интернет и /etc/apt/sources.list."
+  apt_install "${pkgs[@]}" >/dev/null || die "Не удалось установить: ${pkgs[*]}"
+}
 
 require_debian13() {
   local id="" ver=""
@@ -267,7 +288,7 @@ install_packages() {
   apt-get purge -y 'exim4*' || warn "Не удалось удалить exim4."
   apt_install curl ca-certificates gnupg ufw fail2ban python3-systemd jq dnsutils openssl tmux \
     rclone tar zstd netcat-openbsd logrotate unattended-upgrades apt-listchanges \
-    cron procps iproute2 util-linux
+    cron procps iproute2 util-linux sudo wget
 }
 
 setup_hostname() {
@@ -1731,6 +1752,7 @@ main() {
     help|-h|--help) usage; return 0 ;;
   esac
   require_root
+  bootstrap_deps
   load_env
   ensure_self_installed
   case "$cmd" in

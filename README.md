@@ -36,7 +36,7 @@
 
 ## Требования
 
-- Чистый VPS с **Debian 13 (Trixie)**, доступ по SSH под `root` или через `sudo`.
+- Чистый VPS с **Debian 13 (Trixie)**, доступ по SSH под `root` (или пароль root для `su -`). `sudo` и `curl` заранее ставить не нужно.
 - Минимум **4 ГБ RAM** (при 2 ГБ Nextcloud будет работать медленно) и **40 ГБ диска**.
 - Публичный IPv4-адрес.
 - **Открытый исходящий порт 25.** Многие хостеры закрывают его по умолчанию; без него письма не будут уходить. Установщик проверит порт и предупредит. Если он закрыт, откройте его через поддержку хостера.
@@ -81,6 +81,14 @@ dig +short MX example.com
 
 ### Вариант А. Интерактивно
 
+Войдите на сервер как **root** (если вы зашли обычным пользователем — выполните `su -` и введите пароль root) и выполните:
+
+```bash
+apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh | bash
+```
+
+Первая часть ставит `curl`, которого нет на минимальном Debian; всё остальное (`sudo`, `jq`, Docker и т. д.) скрипт установит сам. Если `curl` уже есть и вы работаете через `sudo`:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh | sudo bash
 ```
@@ -101,6 +109,7 @@ Email администратора [admin@example.com]: you@example.com
 ### Вариант Б. Без вопросов (для автоматизации)
 
 ```bash
+apt-get update && apt-get install -y curl
 curl -fsSL https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh -o install.sh
 sudo MAIL_DOMAIN=example.com NC_DOMAIN=cloud.example.com \
      ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='Надёжный-пароль-123' \
@@ -440,7 +449,7 @@ sudo js-mail backup
 2. Скачайте и запустите скрипт:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh | sudo bash
+   apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh | bash
    ```
 
 3. В меню выберите **6) Восстановить сервер из S3-бэкапа**. Скрипт спросит параметры S3 и **ключ шифрования**.
