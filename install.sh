@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.1.0"
+JS_VERSION="1.2.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -31,9 +31,13 @@ LINK_PATH="/usr/local/bin/js-mail"
 CLUSTER_ENV="$BASE_DIR/cluster.env"
 NOTIFY_ENV="$BASE_DIR/notify.env"
 BACKUP_ENV="$BASE_DIR/backup.env"
-DNS_ZONE_FILE="$BASE_DIR/dns-zone.txt"
+# Зоны DNS почтовых доменов из Stalwart (<домен>.zone) и файлы для импорта (import-<зона>.zone)
+DNS_DIR="$BASE_DIR/dns"
+# Файлы версий до 1.2 (удаляются при обновлении)
+LEGACY_DNS_FILES=("$BASE_DIR/dns-zone.txt" "$BASE_DIR/dns-import.zone")
 HEALTH_STATE="$BASE_DIR/health.state"
-DNS_IMPORT_FILE="$BASE_DIR/dns-import.zone"
+# Последняя версия js-mail на GitHub: "время_проверки версия"
+LATEST_STATE="$BASE_DIR/latest-version"
 BACKUP_CHECK_STATE="$BASE_DIR/last-backup-check"
 INSTALL_LOG="/var/log/js-mail-install.log"
 FW_SCRIPT="/usr/local/sbin/js-mail-docker-fw"
@@ -68,7 +72,7 @@ RU_SUB_URL="https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt"
 
 # Переменные, которые можно передать через окружение (приоритетнее файлов .env)
 ENV_KEYS=(NC_DOMAIN MAIL_DOMAIN MAIL_HOSTNAME NPM_DOMAIN ADMIN_EMAIL ADMIN_PASSWORD
-  APACHE_IP_BINDING GITHUB_REPO_URL MAX_BOT_TOKEN MAX_CHAT_ID
+  EXTRA_DOMAINS APACHE_IP_BINDING GITHUB_REPO_URL MAX_BOT_TOKEN MAX_CHAT_ID
   S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY S3_SECRET_KEY
   BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME)
 declare -A ENV_OVERRIDE=()
@@ -78,6 +82,8 @@ done
 unset _k
 
 PUBLIC_IP_CACHE=""
+# Почтовые домены, удалённые из Stalwart в этом запуске (их прокси-хосты убирает setup_npm)
+REMOVED_DOMAINS=""
 
 # ============================================================================
 # Вывод и ввод
@@ -188,7 +194,7 @@ load_env() {
   for k in "${!ENV_OVERRIDE[@]}"; do printf -v "$k" '%s' "${ENV_OVERRIDE[$k]}"; done
   : "${NC_DOMAIN:=}" "${MAIL_DOMAIN:=}" "${MAIL_HOSTNAME:=}" "${NPM_DOMAIN:=}"
   : "${ADMIN_EMAIL:=}" "${ADMIN_PASSWORD:=}" "${STALWART_ADMIN_USER:=}" "${STALWART_INIT_PASS:=}"
-  : "${STALWART_API_KEY:=}"
+  : "${STALWART_API_KEY:=}" "${EXTRA_DOMAINS:=}" "${PREV_MAIL_DOMAIN:=}"
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
@@ -210,6 +216,7 @@ save_env() {
 
 save_cluster() {
   local keys=(NC_DOMAIN MAIL_DOMAIN MAIL_HOSTNAME NPM_DOMAIN ADMIN_EMAIL ADMIN_PASSWORD
+    EXTRA_DOMAINS PREV_MAIL_DOMAIN
     STALWART_ADMIN_USER STALWART_INIT_PASS STALWART_API_KEY APACHE_IP_BINDING)
   # Шаблонный URL не сохраняем, иначе он перекрыл бы настоящий после self-update
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
@@ -256,6 +263,18 @@ compose() {
   shift
   docker compose --project-directory "$dir" -f "$dir/compose.yaml" "$@"
 }
+
+# Все почтовые домены: основной первым, затем дополнительные (по одному в строке)
+mail_domains() {
+  local d
+  [[ -n "$MAIL_DOMAIN" ]] && printf '%s\n' "$MAIL_DOMAIN"
+  for d in $EXTRA_DOMAINS; do
+    [[ "$d" != "$MAIL_DOMAIN" ]] && printf '%s\n' "$d"
+  done
+  return 0
+}
+
+is_mail_domain() { grep -qxF -- "$1" < <(mail_domains); }
 
 # Строка для YAML внутри compose ($ экранируется как $$)
 yaml_q() {
@@ -766,12 +785,37 @@ setup_npm() {
   npm_ensure_host "$MAIL_HOSTNAME" stalwart-mail 8080 ""
   npm_ensure_host "$NPM_DOMAIN" npm 81 ""
 
-  # Автонастройка почтовых программ (Thunderbird, Outlook) и политика MTA-STS:
-  # Stalwart сам отдаёт эти файлы, нужны только HTTPS-хосты
+  local d
+  while read -r d; do npm_mail_domain_hosts "$d"; done < <(mail_domains)
+  for d in $REMOVED_DOMAINS; do npm_cleanup_domain "$d"; done
+  REMOVED_DOMAINS=""
+}
+
+# Автонастройка почтовых программ (Thunderbird, Outlook) и политика MTA-STS:
+# Stalwart сам отдаёт эти файлы, нужны только HTTPS-хосты
+npm_mail_domain_hosts() {
   local h
   for h in mta-sts autoconfig autodiscover ua-auto-config; do
-    npm_ensure_host "$h.$MAIL_DOMAIN" stalwart-mail 8080 "" optional
+    npm_ensure_host "$h.$1" stalwart-mail 8080 "" optional
   done
+}
+
+# Удаляет прокси-хосты js-mail для домена, который больше не используется
+# (только те, что ведут в контейнеры js-mail; чужие хосты не трогаем)
+npm_cleanup_domain() {
+  local old="$1" hosts id name
+  [[ -n "$old" && -n "${NPM_TOKEN:-}" ]] || return 0
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || return 0
+  while IFS=$'\t' read -r id name; do
+    [[ -n "$id" ]] || continue
+    npm_api DELETE "/nginx/proxy-hosts/$id" >/dev/null 2>&1 \
+      && ok "NPM: удалён прокси-хост старого домена $name" \
+      || warn "NPM: не удалось удалить прокси-хост $name"
+  done < <(jq -r --arg o "$old" --arg k " $NC_DOMAIN $MAIL_HOSTNAME $NPM_DOMAIN " '.[]
+      | select(.forward_host == "stalwart-mail" or .forward_host == "nextcloud-aio-apache" or .forward_host == "npm")
+      | select(any(.domain_names[]; . == $o or endswith("." + $o)))
+      | select(all(.domain_names[]; ($k | contains(" " + . + " ")) | not))
+      | [.id, (.domain_names | join(","))] | @tsv' <<<"$hosts" 2>/dev/null || true)
 }
 
 # ============================================================================
@@ -931,17 +975,134 @@ st_configure() {
   fi
 }
 
-# Сохраняет DNS-зону домена (в том числе DKIM) в файл
-st_export_dns() {
-  local list id zone
-  list=$(st_cli query domain --fields id,name --json 2>/dev/null) || return 0
-  id=$(jq -r --arg d "$MAIL_DOMAIN" 'select(.name==$d) | .id' <<<"$list" 2>/dev/null || true)
-  [[ -n "$id" ]] || return 0
-  zone=$(st_cli get domain "$id" --json 2>/dev/null | jq -r '.dnsZoneFile // empty' || true)
-  if [[ -n "$zone" ]]; then
-    printf '%s\n' "$zone" >"$DNS_ZONE_FILE"
-    chmod 600 "$DNS_ZONE_FILE"
+# Домены Stalwart: строки "id<TAB>имя"
+st_domains() {
+  st_cli query domain --fields id,name --json 2>/dev/null | jq -r '[.id, .name] | @tsv' 2>/dev/null
+}
+
+st_domain_id() {
+  st_domains | awk -F'\t' -v d="$1" '$2 == d { print $1; exit }'
+}
+
+# Создаёт домен, если его нет (Stalwart сразу генерирует ключи DKIM)
+st_ensure_domain() {
+  local id
+  id=$(st_domain_id "$1")
+  if [[ -z "$id" ]]; then
+    st_cli create domain --field name="$1" >/dev/null 2>&1 || { warn "Stalwart: не удалось добавить домен $1."; return 1; }
+    id=$(st_domain_id "$1")
+    [[ -n "$id" ]] || return 1
+    ok "Stalwart: добавлен домен $1 (ключи DKIM созданы)." >&2
   fi
+  printf '%s' "$id"
+}
+
+# Учётные записи домена: строки "id<TAB>адрес"
+st_domain_accounts() {
+  st_cli query account --where domainId="$1" --fields id,emailAddress --json 2>/dev/null \
+    | jq -r '[.id, (.emailAddress // "")] | @tsv' 2>/dev/null
+}
+
+# Удаляет домен вместе с его ключами DKIM; домены с ящиками не удаляются
+st_delete_domain() {
+  local id="$1" ids
+  if [[ -n "$(st_domain_accounts "$id")" ]]; then return 2; fi
+  ids=$(st_cli query dkimsignature --where domainId="$id" --fields id --json 2>/dev/null \
+    | jq -r '.id' 2>/dev/null | paste -sd, - || true)
+  if [[ -n "$ids" ]]; then st_cli delete dkimsignature --ids "$ids" >/dev/null 2>&1 || return 1; fi
+  st_cli delete domain --ids "$id" >/dev/null 2>&1
+}
+
+# Приводит Stalwart в соответствие с настройками js-mail:
+#  * все почтовые домены существуют, основной — MAIL_DOMAIN, имя сервера — MAIL_HOSTNAME;
+#  * при смене домена администратор переезжает в новый домен, а пустой старый домен удаляется;
+#  * домены, созданные в веб-интерфейсе Stalwart, попадают в EXTRA_DOMAINS.
+# Возвращает 0, если что-то поменялось и нужен перезапуск Stalwart.
+st_sync_domains() {
+  local d id main_id="" settings changed=1 admin_dom admin_dom_id old_doms acc_id=""
+  while read -r d; do
+    id=$(st_ensure_domain "$d") || continue
+    if [[ "$d" == "$MAIL_DOMAIN" ]]; then main_id="$id"; fi
+  done < <(mail_domains)
+  [[ -n "$main_id" ]] || { warn "Stalwart: домен $MAIL_DOMAIN недоступен."; return 1; }
+
+  settings=$(st_cli get systemsettings --json 2>/dev/null) || return 1
+  if [[ "$(jq -r '.defaultDomainId // empty' <<<"$settings")" != "$main_id" \
+     || "$(jq -r '.defaultHostname // empty' <<<"$settings")" != "$MAIL_HOSTNAME" ]]; then
+    if st_cli update systemsettings --field defaultDomainId="$main_id" \
+         --field defaultHostname="$MAIL_HOSTNAME" >/dev/null 2>&1; then
+      ok "Stalwart: основной домен $MAIL_DOMAIN, имя сервера $MAIL_HOSTNAME."
+      changed=0
+    else
+      warn "Stalwart: не удалось сменить основной домен."
+    fi
+  fi
+
+  # Администратор, созданный при установке, живёт в домене, который ввели тогда
+  admin_dom="${STALWART_ADMIN_USER#*@}"
+  [[ "$STALWART_ADMIN_USER" == *@* ]] || admin_dom=""
+  old_doms=" $PREV_MAIL_DOMAIN "
+  if [[ -n "$admin_dom" ]] && ! is_mail_domain "$admin_dom"; then
+    old_doms+=" $admin_dom "
+    admin_dom_id=$(st_domain_id "$admin_dom")
+    if [[ -n "$admin_dom_id" ]]; then
+      acc_id=$(st_domain_accounts "$admin_dom_id" \
+        | awk -F'\t' -v a="$STALWART_ADMIN_USER" '$2 == a { print $1; exit }')
+    fi
+    if [[ -n "$acc_id" ]] && st_cli update account "$acc_id" --field domainId="$main_id" >/dev/null 2>&1; then
+      STALWART_ADMIN_USER="${STALWART_ADMIN_USER%@*}@$MAIL_DOMAIN"
+      save_cluster
+      ok "Stalwart: администратор теперь $STALWART_ADMIN_USER"
+      changed=0
+    fi
+  fi
+
+  # Домены, о которых js-mail не знает
+  local name rc
+  while IFS=$'\t' read -r id name; do
+    [[ -n "$name" ]] && ! is_mail_domain "$name" || continue
+    if [[ "$old_doms" == *" $name "* ]]; then
+      rc=0; st_delete_domain "$id" || rc=$?
+      if [[ $rc -eq 0 ]]; then
+        ok "Stalwart: удалён старый домен $name (ящиков в нём не было)."
+        REMOVED_DOMAINS+=" $name"
+        changed=0
+        continue
+      fi
+      [[ $rc -eq 2 ]] && warn "Stalwart: в старом домене $name есть ящики — он оставлен как дополнительный."
+    fi
+    EXTRA_DOMAINS="${EXTRA_DOMAINS:+$EXTRA_DOMAINS }$name"
+    log "Stalwart: домен $name добавлен в список дополнительных доменов js-mail."
+  done < <(st_domains)
+  PREV_MAIL_DOMAIN=""
+  save_cluster
+  return $changed
+}
+
+# Сохраняет DNS-зоны почтовых доменов (DKIM, SRV, MTA-STS…) в $DNS_DIR
+st_export_dns() {
+  local list d id zone f
+  list=$(st_domains) || return 0
+  [[ -n "$list" ]] || return 0
+  mkdir -p "$DNS_DIR"
+  chmod 700 "$DNS_DIR"
+  rm -f "${LEGACY_DNS_FILES[@]}"
+  # Зоны доменов, которых больше нет, удаляем — иначе в таблице всплывут старые ключи DKIM
+  for f in "$DNS_DIR"/*.zone; do
+    [[ -e "$f" ]] || continue
+    d=$(basename "$f" .zone)
+    [[ "$d" == import-* ]] && continue
+    is_mail_domain "$d" || rm -f "$f"
+  done
+  while read -r d; do
+    id=$(awk -F'\t' -v d="$d" '$2 == d { print $1; exit }' <<<"$list")
+    [[ -n "$id" ]] || continue
+    zone=$(st_cli get domain "$id" --json 2>/dev/null | jq -r '.dnsZoneFile // empty' || true)
+    if [[ -n "$zone" ]]; then
+      printf '%s\n' "$zone" >"$DNS_DIR/$d.zone"
+      chmod 600 "$DNS_DIR/$d.zone"
+    fi
+  done < <(mail_domains)
 }
 
 setup_stalwart() {
@@ -956,6 +1117,7 @@ setup_stalwart() {
   stalwart_wait
   if st_has_auth && st_ensure_api_key; then
     st_configure
+    st_sync_domains || true
     docker restart stalwart-mail >/dev/null
     stalwart_wait
     st_export_dns
@@ -987,8 +1149,12 @@ find_mail_cert_dir() {
 st_register_cert() {
   st_has_auth || return 1
   local list id
-  list=$(st_cli query certificate --fields id,subjectAlternativeNames --json 2>/dev/null) || return 1
-  id=$(jq -r --arg h "$MAIL_HOSTNAME" 'select(.subjectAlternativeNames[$h]) | .id' <<<"$list" 2>/dev/null | head -n 1 || true)
+  list=$(st_cli query certificate --fields id,certificate,subjectAlternativeNames --json 2>/dev/null) || return 1
+  # Объект, читающий файл из certs/, переиспользуем — даже если имя сервера сменилось
+  id=$(jq -r 'select(.certificate.filePath? == "/etc/stalwart/certs/fullchain.pem") | .id' <<<"$list" 2>/dev/null | head -n 1 || true)
+  if [[ -z "$id" ]]; then
+    id=$(jq -r --arg h "$MAIL_HOSTNAME" 'select(.subjectAlternativeNames[$h]) | .id' <<<"$list" 2>/dev/null | head -n 1 || true)
+  fi
   if [[ -z "$id" ]]; then
     st_cli create certificate \
       --field 'certificate={"@type":"File","filePath":"/etc/stalwart/certs/fullchain.pem"}' \
@@ -1143,10 +1309,45 @@ ask_admin_password() {
   done
 }
 
+# Прежние почтовые домены: из прошлой установки и из логина администратора Stalwart
+previous_domains() {
+  local d
+  for d in "$PREV_MAIL_DOMAIN" "${INSTALLED_MAIL_DOMAIN:-}" "${STALWART_ADMIN_USER#*@}"; do
+    [[ -n "$d" && "$d" == *.* && "$d" != "$MAIL_DOMAIN" ]] && printf '%s\n' "$d"
+  done | sort -u
+}
+
+# При смене почтового домена имена вида mail.<старый домен> переводятся на новый,
+# если их не задали явно через переменные окружения
+retarget_names() {
+  local old var val
+  while read -r old; do
+    [[ -n "$old" ]] || continue
+    for var in NC_DOMAIN MAIL_HOSTNAME NPM_DOMAIN; do
+      [[ -z "${ENV_OVERRIDE[$var]:-}" ]] || continue
+      val="${!var}"
+      if [[ "$val" == *".$old" && "${val%".$old"}" != *.* ]]; then
+        printf -v "$var" '%s' "${val%".$old"}.$MAIL_DOMAIN"
+      fi
+    done
+  done < <(previous_domains)
+}
+
+# Домен, на котором Nextcloud AIO уже развёрнут (пусто, если ещё нет)
+aio_configured_domain() {
+  command -v docker >/dev/null 2>&1 && container_running nextcloud-aio-mastercontainer || return 0
+  docker exec nextcloud-aio-mastercontainer cat /mnt/docker-aio-config/data/configuration.json 2>/dev/null \
+    | jq -r '.domain // empty' 2>/dev/null || true
+}
+
 collect_install_params() {
   local d
+  # Домен прошлой установки берём из файла: переменная окружения уже могла его заменить
+  INSTALLED_MAIL_DOMAIN=$(sed -n 's/^MAIL_DOMAIN=//p' "$CLUSTER_ENV" 2>/dev/null | head -n 1 || true)
   if [[ -z "${ENV_OVERRIDE[NC_DOMAIN]:-}" || -z "${ENV_OVERRIDE[MAIL_DOMAIN]:-}" ]] && has_tty; then
     ask MAIL_DOMAIN "Почтовый домен (то, что после @), например example.com" "$MAIL_DOMAIN"
+    MAIL_DOMAIN="${MAIL_DOMAIN,,}"
+    retarget_names
     ask NC_DOMAIN "Домен Nextcloud" "${NC_DOMAIN:-cloud.$MAIL_DOMAIN}"
     ask MAIL_HOSTNAME "Имя почтового сервера" "${MAIL_HOSTNAME:-mail.$MAIL_DOMAIN}"
     ask NPM_DOMAIN "Домен панели Nginx Proxy Manager" "${NPM_DOMAIN:-npm.$MAIL_DOMAIN}"
@@ -1154,6 +1355,20 @@ collect_install_params() {
     ask_admin_password
   fi
   [[ -n "$MAIL_DOMAIN" && -n "$NC_DOMAIN" ]] || die "Задайте MAIL_DOMAIN и NC_DOMAIN."
+  MAIL_DOMAIN="${MAIL_DOMAIN,,}"
+  retarget_names
+  if [[ -n "$INSTALLED_MAIL_DOMAIN" && "$INSTALLED_MAIL_DOMAIN" != "$MAIL_DOMAIN" ]]; then
+    PREV_MAIL_DOMAIN="$INSTALLED_MAIL_DOMAIN"
+    log "Почтовый домен меняется: $INSTALLED_MAIL_DOMAIN → $MAIL_DOMAIN"
+  fi
+  # Удалённый из списка основной домен не должен остаться среди дополнительных
+  EXTRA_DOMAINS=$(mail_domains | tail -n +2 | paste -sd' ' - || true)
+  local aio_dom
+  aio_dom=$(aio_configured_domain)
+  if [[ -n "$aio_dom" && "$aio_dom" != "${NC_DOMAIN,,}" ]]; then
+    warn "Nextcloud уже развёрнут на домене $aio_dom, а вы указали ${NC_DOMAIN,,}."
+    warn "  Сам Nextcloud AIO про новый домен не узнает — см. README, раздел «Смена домена»."
+  fi
   MAIL_HOSTNAME="${MAIL_HOSTNAME:-mail.$MAIL_DOMAIN}"
   NPM_DOMAIN="${NPM_DOMAIN:-npm.$MAIL_DOMAIN}"
   ADMIN_EMAIL="${ADMIN_EMAIL:-admin@$MAIL_DOMAIN}"
@@ -1271,7 +1486,7 @@ note() { printf '   %s%s%s\n' "$C_D" "$*" "$C_0"; }
 # Зона из Stalwart → строки "имя<TAB>тип<TAB>значение": многострочные записи
 # склеиваются, части TXT в кавычках объединяются в одну строку.
 zone_records() {
-  [[ -s "$DNS_ZONE_FILE" ]] || return 0
+  [[ -s "$1" ]] || return 0
   awk '
     function flush() {
       if (buf == "") return
@@ -1282,7 +1497,7 @@ zone_records() {
       if (type == "TXT") { gsub(/"[ \t]*"/, "", val); gsub(/"/, "", val) }
       gsub(/^[ \t]+|[ \t]+$/, "", val)
       sub(/\.$/, "", name)
-      print name "\t" type "\t" val
+      print tolower(name) "\t" type "\t" val
       buf = ""
     }
     {
@@ -1292,7 +1507,7 @@ zone_records() {
       if (depth <= 0) { depth = 0; flush() }
     }
     END { flush() }
-  ' "$DNS_ZONE_FILE"
+  ' "$1"
 }
 
 # dns_present ТИП ИМЯ ОЖИДАЕМОЕ — есть ли в публичном DNS запись с таким содержимым
@@ -1321,9 +1536,47 @@ dns_expect() {
   esac
 }
 
-# dns_row обязательна(1/0) тип имя значение
-dns_row() {
-  local req="$1" t="$2" n="$3" v="$4" icon
+# Домен у регистратора по виду имени (если спросить DNS не получилось)
+zone_guess() {
+  local n="$1" two
+  two=$(awk -F. 'NF >= 2 { print $(NF-1) "." $NF }' <<<"$n")
+  case "$two" in
+    com.ru|net.ru|org.ru|pp.ru|msk.ru|spb.ru|msk.su|spb.su|com.ua|kiev.ua|org.ua|com.kz|org.kz|\
+    com.by|co.uk|org.uk|com.tr|com.au|com.br|co.il|co.jp|com.cn)
+      awk -F. 'NF >= 3 { print $(NF-2) "." $(NF-1) "." $NF; next } { print }' <<<"$n" ;;
+    *) printf '%s\n' "${two:-$n}" ;;
+  esac
+}
+
+declare -A DNS_ZONE_CACHE=()
+# Зона DNS (домен у регистратора), в которой редактируются записи этого имени
+dns_zone_of() {
+  local n="$1" z
+  if [[ -z "${DNS_ZONE_CACHE[$n]:-}" ]]; then
+    z=$(dig +noall +answer +authority +time=2 +tries=1 SOA "$n" @1.1.1.1 2>/dev/null \
+      | awk '$4 == "SOA" { print $1; exit }' || true)
+    z="${z%.}"; z="${z,,}"
+    if [[ "$z" != *.* || ( "$n" != "$z" && "$n" != *".$z" ) ]]; then z=$(zone_guess "$n"); fi
+    DNS_ZONE_CACHE[$n]="$z"
+  fi
+  printf '%s' "${DNS_ZONE_CACHE[$n]}"
+}
+
+# dns_add обязательна(1/0) тип полное_имя значение — запись в общий список
+dns_add() {
+  local req="$1" t="$2" n="$3" v="$4" z best=""
+  for z in "${DNS_ZONES[@]}"; do
+    if [[ "$n" == "$z" || "$n" == *".$z" ]] && (( ${#z} > ${#best} )); then best="$z"; fi
+  done
+  [[ -n "$best" ]] || { best=$(zone_guess "$n"); DNS_ZONES+=("$best"); }
+  [[ -z "${DNS_SEEN[$t $n]:-}" ]] || return 0
+  DNS_SEEN[$t $n]=1
+  DNS_ROWS+=("$req"$'\t'"$best"$'\t'"$n"$'\t'"$t"$'\t'"$v")
+}
+
+# Строка таблицы: статус, тип, имя относительно зоны, значение и отдельные поля
+dns_show() {
+  local req="$1" zone="$2" n="$3" t="$4" v="$5" icon rel val hint="" pad p w port
   if dns_present "$t" "$n" "$(dns_expect "$t" "$v")"; then
     icon="✅"; DNS_OK=$((DNS_OK + 1))
   elif [[ "$req" == "1" ]]; then
@@ -1331,73 +1584,129 @@ dns_row() {
   else
     icon="⬜"
   fi
-  if (( ${#v} <= 46 && ${#n} <= 40 )); then
-    printf '   %s %-6s %-40s %s\n' "$icon" "$t" "$n" "$v"
-  else
-    printf '   %s %-6s %s\n' "$icon" "$t" "$n"
-    printf '      %s%s%s\n' "$C_V" "$v" "$C_0"
-  fi
-  # Файл для импорта в DNS-панели, поддерживающие формат BIND
+  if [[ "$n" == "$zone" ]]; then rel="@"; else rel="${n%".$zone"}"; fi
+  val="$v"
   case "$t" in
-    PTR) ;;
-    TXT) printf '%s.\t3600\tIN\tTXT\t"%s"\n' "$n" "$v" >>"$DNS_IMPORT_FILE.tmp" ;;
-    *)   printf '%s.\t3600\tIN\t%s\t%s\n' "$n" "$t" "$v" >>"$DNS_IMPORT_FILE.tmp" ;;
+    MX)    read -r p val <<<"$v"; hint="приоритет $p" ;;
+    SRV)   read -r p w port val <<<"$v"; hint="приоритет $p · вес $w · порт $port" ;;
   esac
+  val="${val%.}"
+  pad=$(( 30 - ${#rel} ))
+  if (( pad >= 1 && ${#val} + ${#hint} <= 52 )); then
+    printf '   %s  %-5s %s%*s %s%s%s%s\n' "$icon" "$t" "$rel" "$pad" "" "$C_V" "$val" "$C_0" \
+      "${hint:+   $C_D$hint$C_0}"
+  else
+    printf '   %s  %-5s %s%s\n' "$icon" "$t" "$rel" "${hint:+   $C_D$hint$C_0}"
+    printf '          %s%s%s\n' "$C_V" "$val" "$C_0"
+  fi
+  # Файл зоны в формате BIND — для панелей с импортом
+  case "$t" in
+    TXT) printf '%s.\t3600\tIN\tTXT\t"%s"\n' "$n" "$v" ;;
+    *)   printf '%s.\t3600\tIN\t%s\t%s\n' "$n" "$t" "$v" ;;
+  esac >>"$DNS_DIR/import-$zone.zone.tmp"
 }
 
 print_dns_table() {
-  local ip name type val r
+  local ip d n z r name type val zone req t v f p
   local -a recs=()
   ip=$(public_ip)
   DNS_OK=0; DNS_MISSING=0
-  : >"$DNS_IMPORT_FILE.tmp"
-  mapfile -t recs < <(zone_records)
+  DNS_ROWS=(); DNS_ZONES=()
+  declare -gA DNS_SEEN=()
+  mkdir -p "$DNS_DIR"
+  chmod 700 "$DNS_DIR"
+  rm -f "$DNS_DIR"/import-*.zone "$DNS_DIR"/import-*.zone.tmp
 
-  hdr "🌍 DNS-ЗАПИСИ"
-  note "✅ — уже видна в интернете   ❌ — нужно создать   ⬜ — необязательная, ещё не создана"
-  note "Проверка через 1.1.1.1; новые записи появляются в течение 5–60 минут."
-
-  printf '\n   %s📌 Обязательные%s\n' "$C_B" "$C_0"
-  dns_row 1 A "$NC_DOMAIN" "$ip"
-  dns_row 1 A "$MAIL_HOSTNAME" "$ip"
-  dns_row 1 A "$NPM_DOMAIN" "$ip"
-  dns_row 1 MX "$MAIL_DOMAIN" "10 $MAIL_HOSTNAME."
-  dns_row 1 TXT "$MAIL_DOMAIN" "v=spf1 mx -all"
-  dns_row 1 TXT "_dmarc.$MAIL_DOMAIN" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$MAIL_DOMAIN"
-  local dkim=0
-  for r in "${recs[@]}"; do
-    IFS=$'\t' read -r name type val <<<"$r"
-    if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_row 1 TXT "$name" "$val"; dkim=1; fi
+  # Зоны у регистратора: основной домен первым
+  for n in $(mail_domains) "$NC_DOMAIN" "$MAIL_HOSTNAME" "$NPM_DOMAIN"; do
+    z=$(dns_zone_of "$n")
+    [[ " ${DNS_ZONES[*]} " == *" $z "* ]] || DNS_ZONES+=("$z")
   done
-  [[ $dkim -eq 1 ]] || note "   DKIM появится после установки Stalwart (js-mail info)."
-  local ptr_icon="❌"
-  if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then ptr_icon="✅"; else DNS_MISSING=$((DNS_MISSING + 1)); fi
-  printf '   %s %-6s %-40s %s  %s(в панели хостера)%s\n' "$ptr_icon" PTR "$ip" "$MAIL_HOSTNAME" "$C_D" "$C_0"
 
-  if [[ ${#recs[@]} -gt 0 ]]; then
-    printf '\n   %s🪄 Автонастройка почтовых программ и защита почты (рекомендуется)%s\n' "$C_B" "$C_0"
+  dns_add 1 A "$NC_DOMAIN" "$ip"
+  dns_add 1 A "$MAIL_HOSTNAME" "$ip"
+  dns_add 1 A "$NPM_DOMAIN" "$ip"
+  while read -r d; do
+    dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
+    dns_add 1 TXT "$d" "v=spf1 mx -all"
+    dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
+    mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
+    for r in "${recs[@]}"; do
+      IFS=$'\t' read -r name type val <<<"$r"
+      if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_add 1 TXT "$name" "$val"; fi
+    done
     for r in "${recs[@]}"; do
       IFS=$'\t' read -r name type val <<<"$r"
       case "$type:$name" in
-        TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*) continue ;;
-        MX:*|TXT:"$MAIL_DOMAIN") continue ;;
-        TXT:"$MAIL_HOSTNAME") dns_row 0 TXT "$name" "$val" ;;
-        SRV:*|CNAME:*|TXT:*) dns_row 0 "$type" "$name" "$val" ;;
+        TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*|MX:*) continue ;;
+        TXT:"$d") continue ;;
+        SRV:*|CNAME:*|TXT:*) dns_add 0 "$type" "$name" "$val" ;;
       esac
     done
-  fi
+  done < <(mail_domains)
 
-  mv -f "$DNS_IMPORT_FILE.tmp" "$DNS_IMPORT_FILE"
-  chmod 600 "$DNS_IMPORT_FILE"
+  hdr "🌍 DNS-ЗАПИСИ"
+  note "Как вносить: панель регистратора домена → «DNS» / «Управление зоной» → «Добавить запись»."
+  note " • Имя (хост, поддомен) — как в таблице; @ — сам домен. Домен к имени дописывать не нужно."
+  note " • Значение — целиком, без кавычек; точка в конце не нужна (если панель требует — поставьте)."
+  note " • У MX и SRV приоритет, вес и порт вводятся в отдельные поля. TTL — любой."
+  note "Статус: ✅ уже работает   ❌ нужно добавить   ⬜ по желанию (пока нет)"
+  note "Проверка через 1.1.1.1; новые записи становятся видны через 5–60 минут."
+
+  local has_opt has_any row
+  for zone in "${DNS_ZONES[@]}"; do
+    has_opt=0; has_any=0
+    for row in "${DNS_ROWS[@]}"; do
+      IFS=$'\t' read -r req z n t v <<<"$row"
+      [[ "$z" == "$zone" ]] || continue
+      has_any=1
+      if [[ "$req" == "0" ]]; then has_opt=1; fi
+    done
+    [[ $has_any -eq 1 ]] || continue
+    printf '\n   %s📌 Домен %s%s %s— записи вносятся у регистратора этого домена%s\n' \
+      "$C_B" "$zone" "$C_0" "$C_D" "$C_0"
+    printf '   %s    Тип   Имя                            Значение%s\n' "$C_D" "$C_0"
+    for row in "${DNS_ROWS[@]}"; do
+      IFS=$'\t' read -r req z n t v <<<"$row"
+      [[ "$z" == "$zone" && "$req" == "1" ]] && dns_show "$req" "$z" "$n" "$t" "$v"
+    done
+    if [[ $has_opt -eq 1 ]]; then
+      printf '   %s   🪄 по желанию: автонастройка почтовых программ, MTA-STS, отчёты%s\n' "$C_D" "$C_0"
+      for row in "${DNS_ROWS[@]}"; do
+        IFS=$'\t' read -r req z n t v <<<"$row"
+        [[ "$z" == "$zone" && "$req" == "0" ]] && dns_show "$req" "$z" "$n" "$t" "$v"
+      done
+    fi
+  done
+
+  printf '\n   %s🏢 У хостинг-провайдера сервера%s %s— не у регистратора!%s\n' "$C_B" "$C_0" "$C_D" "$C_0"
+  local ptr_icon="❌"
+  if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then ptr_icon="✅"; else DNS_MISSING=$((DNS_MISSING + 1)); fi
+  printf '   %s  PTR   %s  →  %s%s%s\n' "$ptr_icon" "$ip" "$C_V" "$MAIL_HOSTNAME" "$C_0"
+  note "     Обратная запись (rDNS): в панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку."
+  note "     Без неё Gmail, Mail.ru и Яндекс отправляют письма в спам или отклоняют их."
+
+  for f in "$DNS_DIR"/import-*.zone.tmp; do
+    [[ -e "$f" ]] || continue
+    mv -f "$f" "${f%.tmp}"
+    chmod 600 "${f%.tmp}"
+  done
   printf '\n'
   note "⛔ Не создавайте AAAA-запись для $MAIL_HOSTNAME: почта работает только по IPv4."
-  note "ℹ️  Записи TLSA (DANE) не публикуются: ключ сертификата меняется при каждом продлении."
-  note "📄 Все записи в формате BIND для импорта: $DNS_IMPORT_FILE"
+  note "ℹ️  Записи TLSA (DANE) не нужны: ключ сертификата меняется при каждом продлении."
+  note "📄 Файлы для импорта зоны (формат BIND): $DNS_DIR/import-<домен>.zone"
+  note "🔁 Проверить снова: js-mail dns"
   if (( DNS_MISSING > 0 )); then
     printf '\n   %s⚠️  Не хватает обязательных записей: %d%s\n' "$C_Y" "$DNS_MISSING" "$C_0"
   else
     printf '\n   %s🎉 Все обязательные записи на месте%s\n' "$C_G" "$C_0"
   fi
+}
+
+do_dns() {
+  [[ -n "$MAIL_HOSTNAME" ]] || { warn "Данных нет — сначала выполните установку."; return 0; }
+  st_export_dns_if_possible
+  print_dns_table
 }
 
 do_info() {
@@ -2099,7 +2408,10 @@ do_self_update() (
   install -m 755 "$tmp" "$SELF_PATH.new"
   mv -f "$SELF_PATH.new" "$SELF_PATH"
   ln -sfn "$SELF_PATH" "$LINK_PATH"
-  ok "js-mail обновлён. Прежняя версия: $SELF_PATH.bak"
+  local newv
+  newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH" | head -n 1)
+  if [[ -n "$newv" ]]; then printf '%s %s\n' "$(date +%s)" "$newv" >"$LATEST_STATE"; fi
+  ok "js-mail обновлён до версии ${newv:-?}. Прежняя версия: $SELF_PATH.bak"
 )
 
 # ============================================================================
@@ -2159,20 +2471,22 @@ do_health() (
     res=$(dig +short +time=3 +tries=2 A "$d" @1.1.1.1)
     if grep -qxF "$ip" <<<"$res"; then good "A $d → $ip"; else bad "a-$d" "A-запись $d не указывает на $ip"; fi
   done
-  res=$(dig +short +time=3 MX "$MAIL_DOMAIN" @1.1.1.1)
-  if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX настроен"; else bad mx "MX $MAIL_DOMAIN не указывает на $MAIL_HOSTNAME"; fi
-  res=$(dig +short +time=3 TXT "$MAIL_DOMAIN" @1.1.1.1)
-  if grep -q 'v=spf1' <<<"$res"; then good "SPF есть"; else bad spf "Нет SPF-записи"; fi
-  res=$(dig +short +time=3 TXT "_dmarc.$MAIL_DOMAIN" @1.1.1.1)
-  if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC есть"; else bad dmarc "Нет DMARC-записи"; fi
+  local md dk
+  while read -r md; do
+    res=$(dig +short +time=3 MX "$md" @1.1.1.1)
+    if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"; else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
+    res=$(dig +short +time=3 TXT "$md" @1.1.1.1)
+    if grep -q 'v=spf1' <<<"$res"; then good "SPF $md есть"; else bad "spf-$md" "Нет SPF-записи для $md"; fi
+    res=$(dig +short +time=3 TXT "_dmarc.$md" @1.1.1.1)
+    if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
+    dk=$(zone_records "$DNS_DIR/$md.zone" | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
+    if [[ -n "$dk" ]]; then
+      res=$(dig +short +time=3 TXT "$dk" @1.1.1.1)
+      if grep -q 'DKIM1' <<<"$res"; then good "DKIM $md опубликован"; else bad "dkim-$md" "Нет DKIM-записи $dk (js-mail dns)"; fi
+    fi
+  done < <(mail_domains)
   res=$(dig +short +time=3 -x "$ip" @1.1.1.1)
-  if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "PTR настроен"; else bad ptr "PTR для $ip не равен $MAIL_HOSTNAME"; fi
-  local dk
-  dk=$(zone_records | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
-  if [[ -n "$dk" ]]; then
-    res=$(dig +short +time=3 TXT "$dk" @1.1.1.1)
-    if grep -q 'DKIM1' <<<"$res"; then good "DKIM опубликован"; else bad dkim "Нет DKIM-записи $dk (js-mail info)"; fi
-  fi
+  if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "PTR настроен"; else bad ptr "PTR для $ip не равен $MAIL_HOSTNAME (настраивается у хостера)"; fi
   res=$(dig +short +time=3 AAAA "$MAIL_HOSTNAME" @1.1.1.1)
   if [[ -n "$res" ]]; then
     bad aaaa "У $MAIL_HOSTNAME есть AAAA-запись — удалите её: почта по IPv6 теряет IP отправителя"
@@ -2249,6 +2563,15 @@ do_health() (
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
+    # О новой версии js-mail сообщаем один раз
+    local newv told=""
+    refresh_latest_version
+    newv=$(newer_version)
+    [[ -r "$BASE_DIR/latest-notified" ]] && told=$(<"$BASE_DIR/latest-notified")
+    if [[ -n "$newv" && "$newv" != "$told" ]] \
+       && max_send "🆕 js-mail ($(hostname)): вышла версия $newv (у вас $JS_VERSION). Обновить: js-mail self-update"; then
+      echo "$newv" >"$BASE_DIR/latest-notified"
+    fi
     # Сообщаем при изменении списка проблем и напоминаем раз в сутки
     local sig prev="" prev_ts=0 now
     now=$(date +%s)
@@ -2280,11 +2603,47 @@ row() { printf '║%s\e[68G║\n' "${1:-}"; }
 bar() { printf '%s══════════════════════════════════════════════════════════════════%s\n' "$1" "$2"; }
 
 configured_word() { if "$@"; then echo "Настроен"; else echo "Не настроен"; fi; }
+
+# --- Проверка новой версии js-mail -----------------------------------------
+# В файле LATEST_STATE хранится "время_проверки версия"; меню читает его мгновенно,
+# а свежую версию узнаёт фоновый процесс не чаще раза в 6 часов.
+version_gt() {
+  [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]
+}
+
+remote_version() {
+  curl -fsSL -m 8 "$GITHUB_REPO_URL" 2>/dev/null \
+    | sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' | head -n 1 || true
+}
+
+refresh_latest_version() {
+  local v tmp
+  [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] || return 0
+  v=$(remote_version)
+  [[ -n "$v" ]] || return 0
+  tmp=$(mktemp "$BASE_DIR/.latest.XXXXXX") || return 0
+  printf '%s %s\n' "$(date +%s)" "$v" >"$tmp"
+  mv -f "$tmp" "$LATEST_STATE"
+}
+
+# Версия на GitHub, если она новее установленной (иначе пусто)
+newer_version() {
+  local ts=0 v=""
+  if [[ ! -e "$LATEST_STATE" ]]; then refresh_latest_version; fi
+  if [[ -r "$LATEST_STATE" ]]; then read -r ts v <"$LATEST_STATE" || true; fi
+  if (( $(date +%s) - ${ts:-0} > 21600 )); then
+    ( refresh_latest_version ) >/dev/null 2>&1 </dev/null &
+    disown 2>/dev/null || true
+  fi
+  if [[ -n "$v" ]] && version_gt "$v" "$JS_VERSION"; then printf '%s' "$v"; fi
+}
 max_configured() { [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; }
 
 draw_dashboard() {
-  local mem disk domain
+  local mem disk domain newv upd_mark=""
   load_env
+  newv=$(newer_version)
+  if [[ -n "$newv" ]]; then upd_mark="  $C_Y★ доступна $newv$C_0"; fi
   public_ip >/dev/null
   PUBLIC_IP_CACHE=$(public_ip)
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2}
@@ -2301,6 +2660,11 @@ draw_dashboard() {
   row "  🧠 RAM: $mem    💽 Диск: $disk"
   row "  📦 NPM $(dot container_running npm) | Stalwart $(dot container_running stalwart-mail) | Nextcloud AIO $(dot container_running nextcloud-aio-mastercontainer) | Fail2ban $(dot systemctl is-active --quiet fail2ban)"
   row "  🔔 MAX-бот: $(configured_word max_configured) $(dot max_configured)      💾 S3-бэкап: $(configured_word s3_configured) $(dot s3_configured)"
+  if [[ -n "$newv" ]]; then
+    row "  🆕 ${C_Y}Вышла новая версия js-mail $newv${C_0} (у вас $JS_VERSION) — пункт 9"
+  else
+    row "  🏷️  js-mail $JS_VERSION — последняя версия"
+  fi
   bar "╠" "╣"
   row "  УСТАНОВКА И МИГРАЦИЯ"
   row "    1) 🚀 Полная установка (NPM + Nextcloud + Stalwart + Fail2ban)"
@@ -2315,7 +2679,7 @@ draw_dashboard() {
   row "  ОБСЛУЖИВАНИЕ И ДИАГНОСТИКА"
   row "    7) 🩺 Проверить здоровье системы (DNS, DNSBL, SSL, порты)"
   row "    8) 🔄 Обновить контейнеры (NPM + Stalwart) и очистить образы"
-  row "    9) ⚡ Обновить сам скрипт js-mail с GitHub (self-update)"
+  row "    9) ⚡ Обновить сам скрипт js-mail с GitHub${upd_mark}"
   row
   row "  ДОПОЛНИТЕЛЬНО"
   row "   10) ↩️  Откатить последнее обновление контейнеров"
@@ -2393,6 +2757,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   (без команды)    интерактивное меню
   install          полная установка
   info             адреса, пароли, DNS-записи
+  dns              только таблица DNS-записей с проверкой
   notify-setup     настройка оповещений MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
@@ -2421,6 +2786,7 @@ main() {
     menu)         menu ;;
     install)      do_install ;;
     info)         do_info ;;
+    dns)          do_dns ;;
     notify-setup) do_notify_setup ;;
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;

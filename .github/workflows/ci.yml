@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: ShellCheck и синтаксис
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n
+        run: bash -n install.sh
+      - name: ShellCheck
+        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:stable -S warning /mnt/install.sh
+      - name: Окончания строк LF
+        run: |
+          if grep -q $'\r' install.sh; then echo "install.sh содержит CRLF"; exit 1; fi
+      - name: Версия и справка
+        run: |
+          grep -q '^JS_VERSION="[0-9]*\.[0-9]*\.[0-9]*"' install.sh
+          bash install.sh help
+
+  smoke:
+    name: Установка в Debian 13
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Освободить место на раннере
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Образ Debian 13 с systemd
+        run: |
+          cat > Dockerfile.ci <<'EOF'
+          FROM debian:trixie
+          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus curl && apt-get clean
+          STOPSIGNAL SIGRTMIN+3
+          CMD ["/sbin/init"]
+          EOF
+          docker build -t js-mail-ci -f Dockerfile.ci .
+
+      - name: Запуск «сервера»
+        run: |
+          docker run -d --name vps --hostname vps --privileged \
+            --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            -v "$PWD:/src:ro" js-mail-ci
+          sleep 5
+          docker exec vps systemctl is-system-running --wait || true
+
+      - name: Установка
+        run: |
+          docker exec -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 \
+            -e MAIL_DOMAIN=example.org -e NC_DOMAIN=cloud.example.org \
+            -e ADMIN_PASSWORD=CiAdminPass_123 \
+            vps bash /src/install.sh install
+
+      - name: Повторная установка (идемпотентность)
+        run: |
+          docker exec -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 vps js-mail install
+
+      - name: Смена почтового домена
+        run: |
+          docker exec -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 -e MAIL_DOMAIN=example.net \
+            vps js-mail install
+          docker exec vps grep -q '^MAIL_HOSTNAME=mail.example.net$' /opt/js-mail/cluster.env
+          docker exec vps test -s /opt/js-mail/dns/example.net.zone
+          docker exec vps test ! -e /opt/js-mail/dns/example.org.zone
+
+      - name: Проверки
+        run: |
+          docker exec vps js-mail dns
+          docker exec vps js-mail health || true
+          for c in npm stalwart-mail nextcloud-aio-mastercontainer; do
+            test "$(docker exec vps docker inspect -f '{{.State.Running}}' "$c")" = true
+          done
+          docker exec vps systemctl is-active js-mail-docker-fw.service
+
+      - name: Журналы при ошибке
+        if: failure()
+        run: |
+          docker exec vps tail -n 200 /var/log/js-mail-install.log || true
+          docker exec vps docker logs --tail 100 stalwart-mail || true
+          docker exec vps docker logs --tail 100 npm || true
