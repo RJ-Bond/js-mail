@@ -14,7 +14,7 @@ jobs:
     name: ShellCheck и синтаксис
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: bash -n
         run: bash -n install.sh
       - name: ShellCheck
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Освободить место на раннере
         run: |
@@ -54,6 +54,7 @@ jobs:
         run: |
           docker run -d --name vps --hostname vps --privileged \
             --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            -v vps-docker:/var/lib/docker -v vps-containerd:/var/lib/containerd \
             -v "$PWD:/src:ro" js-mail-ci
           sleep 5
           docker exec vps systemctl is-system-running --wait || true
