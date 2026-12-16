@@ -48,7 +48,7 @@ jobs:
       - name: Образ Debian 13 с systemd
         run: |
           cat > Dockerfile.ci <<'EOF'
-          FROM debian:trixie
+          FROM public.ecr.aws/docker/library/debian:trixie
           RUN apt-get update && apt-get install -y systemd systemd-sysv dbus curl && apt-get clean
           STOPSIGNAL SIGRTMIN+3
           CMD ["/sbin/init"]
