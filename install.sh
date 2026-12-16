@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.4"
+JS_VERSION="1.3.5"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -307,11 +307,29 @@ yaml_q() {
 # ============================================================================
 # Самоустановка: /opt/js-mail/install.sh и команда js-mail
 # ============================================================================
+# Адрес скрипта, привязанный к последнему коммиту: raw.githubusercontent.com кэширует
+# файл по ветке до 5 минут, а ссылка на конкретный коммит всегда свежая.
+# Если API GitHub недоступен или адрес не с GitHub — возвращает адрес как есть.
+script_fresh_url() {
+  local url="$GITHUB_REPO_URL" owner repo branch path sha
+  if [[ "$url" =~ ^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"; repo="${BASH_REMATCH[2]}"; branch="${BASH_REMATCH[3]}"; path="${BASH_REMATCH[4]}"
+    sha=$(curl -fsSL -m 10 -H 'Accept: application/vnd.github.sha' \
+      "https://api.github.com/repos/$owner/$repo/commits/$branch" 2>/dev/null || true)
+    if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+      printf 'https://raw.githubusercontent.com/%s/%s/%s/%s' "$owner" "$repo" "$sha" "$path"
+      return 0
+    fi
+  fi
+  printf '%s' "$url"
+}
+
 download_script() {
-  local dest="$1"
+  local dest="$1" url
   [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] \
     || { err "GITHUB_REPO_URL не настроен: замените <USER> на ник GitHub (в скрипте или в $CLUSTER_ENV)."; return 1; }
-  curl -fsSL -m 60 "$GITHUB_REPO_URL" -o "$dest" || { err "Не удалось скачать $GITHUB_REPO_URL"; return 1; }
+  url=$(script_fresh_url)
+  curl -fsSL -m 60 "$url" -o "$dest" || { err "Не удалось скачать $url"; return 1; }
   grep -q '^# JS-MAIL-SCRIPT' "$dest" || { err "Скачанный файл не похож на js-mail."; return 1; }
   bash -n "$dest" || { err "Скачанный скрипт содержит синтаксические ошибки."; return 1; }
 }
@@ -3312,7 +3330,7 @@ version_gt() {
 }
 
 remote_version() {
-  curl -fsSL -m 8 "$GITHUB_REPO_URL" 2>/dev/null \
+  curl -fsSL -m 8 "$(script_fresh_url)" 2>/dev/null \
     | sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' | head -n 1 || true
 }
 
