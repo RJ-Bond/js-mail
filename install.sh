@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.6.1"
+JS_VERSION="1.7.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -104,12 +104,117 @@ else
   C_R=""; C_G=""; C_Y=""; C_C=""; C_B=""; C_0=""
 fi
 
-log()  { printf '%s[INFO]%s %s\n' "$C_C" "$C_0" "$*"; }
-ok()   { printf '%s[ OK ]%s %s\n' "$C_G" "$C_0" "$*"; }
-warn() { printf '%s[WARN]%s %s\n' "$C_Y" "$C_0" "$*" >&2; }
-err()  { printf '%s[FAIL]%s %s\n' "$C_R" "$C_0" "$*" >&2; }
+log()  { printf ' %s›%s %s\n' "$C_C" "$C_0" "$*"; }
+ok()   { printf ' %s✔%s %s\n' "$C_G" "$C_0" "$*"; }
+warn() { printf ' %s⚠%s %s\n' "$C_Y" "$C_0" "$*" >&2; }
+err()  { printf ' %s✖%s %s\n' "$C_R" "$C_0" "$*" >&2; }
 die()  { err "$*"; exit 1; }
-step() { printf '\n%s==> %s%s\n' "$C_B" "$*" "$C_0"; }
+
+# Шаги долгих операций: «[3/8] Stalwart», время каждого шага и итог
+STEP_N=0; STEP_TOTAL=0; STEP_T0=0; STEP_START=0
+dur() {
+  local t="${1:-0}"
+  if (( t < 60 )); then printf '%d с' "$t"; else printf '%d мин %d с' "$(( t / 60 ))" "$(( t % 60 ))"; fi
+}
+steps_begin() { STEP_TOTAL="$1"; STEP_N=0; STEP_T0=0; STEP_START=$(date +%s); }
+step_took() {
+  local now
+  now=$(date +%s)
+  if (( STEP_T0 > 0 && now - STEP_T0 >= 3 )); then printf '   %s⏱ %s%s\n' "${C_D:-}" "$(dur $(( now - STEP_T0 )))" "$C_0"; fi
+  STEP_T0=$now
+}
+step() {
+  local n=""
+  step_took
+  if (( STEP_TOTAL > 0 )); then
+    STEP_N=$(( STEP_N + 1 ))
+    (( STEP_N <= STEP_TOTAL )) || STEP_TOTAL=$STEP_N
+    n="[$STEP_N/$STEP_TOTAL] "
+  fi
+  printf '\n%s▶%s %s%s%s%s\n' "$C_C" "$C_0" "$C_B" "$n" "$*" "$C_0"
+}
+steps_end() {
+  step_took
+  if (( STEP_START > 0 )); then ok "${1:-Готово} за $(dur $(( $(date +%s) - STEP_START )))."; fi
+  STEP_TOTAL=0; STEP_T0=0; STEP_START=0
+}
+
+# Красная рамка перед необратимым действием: danger "Заголовок" "строка"...
+danger() {
+  local t="$1" l
+  shift
+  printf '\n%s┌──────────────────────────────────────────────────────────────────┐%s\n' "$C_R" "$C_0"
+  printf '%s│%s %s⛔ %s%s\e[68G%s│%s\n' "$C_R" "$C_0" "$C_R$C_B" "$t" "$C_0" "$C_R" "$C_0"
+  for l in "$@"; do printf '%s│%s   %s\e[68G%s│%s\n' "$C_R" "$C_0" "$l" "$C_R" "$C_0"; done
+  printf '%s└──────────────────────────────────────────────────────────────────┘%s\n' "$C_R" "$C_0"
+}
+
+# Простой режим для консоли без эмодзи (текстовая консоль Linux: TERM=linux) или JS_THEME=plain:
+# весь вывод проходит через фильтр, который заменяет эмодзи и редкие символы на ASCII.
+JS_PLAIN=0
+PLAIN_PL='use utf8; $|=1; binmode STDOUT;
+my %m = ("✔"=>"+","✖"=>"x","⚠"=>"!","●"=>"*","○"=>"o","★"=>"*","→"=>"->","←"=>"<-","━"=>"=","…"=>"...",
+  "›"=>">","▶"=>">","✅"=>"[+]","❌"=>"[x]","⬜"=>"[ ]","—"=>"-","–"=>"-","⏱"=>"t","⛔"=>"!!","✗"=>"x","┌"=>"+","┐"=>"+","└"=>"+","┘"=>"+","│"=>"|","─"=>"-");
+my $re = join("|", map { quotemeta } sort { length($b) <=> length($a) } keys %m);
+my $r = "";
+while (sysread(STDIN, my $b, 8192)) {
+  $r .= $b; my $cut = length($r);
+  for my $i (1 .. 3) { last if $i > length($r); my $c = ord(substr($r, -$i, 1));
+    if (($c & 0xC0) == 0xC0) { my $need = $c >= 0xF0 ? 4 : $c >= 0xE0 ? 3 : 2; $cut = length($r) - $i if $need > $i; last }
+    last if ($c & 0x80) == 0 }
+  my $s = substr($r, 0, $cut); $r = substr($r, $cut);
+  utf8::decode($s); $s =~ s/($re)/$m{$1}/g;
+  $s =~ s/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{2300}-\x{23FF}\x{2190}-\x{21FF}\x{2800}-\x{28FF}\x{FE0F}\x{200D}]//g;
+  utf8::encode($s); print $s }'
+PLAIN_PID=""
+theme_detect() {
+  local t="${JS_THEME:-}"
+  [[ -n "$t" || ! -r "$BASE_DIR/theme" ]] || t=$(<"$BASE_DIR/theme")
+  case "${t:-auto}" in
+    plain) JS_PLAIN=1 ;;
+    color) JS_PLAIN=0 ;;
+    *) if [[ "${TERM:-}" == "linux" ]]; then JS_PLAIN=1; fi ;;
+  esac
+}
+plain_filter_on() {
+  (( JS_PLAIN )) && [[ -t 1 && -z "$PLAIN_PID" ]] || return 0
+  command -v perl >/dev/null 2>&1 || return 0
+  exec 7>&1 8>&2
+  exec > >(perl -e "$PLAIN_PL") 2>&1
+  PLAIN_PID=$!
+  trap plain_filter_off EXIT
+}
+plain_filter_off() {
+  [[ -n "$PLAIN_PID" ]] || return 0
+  exec 1>&7 2>&8 7>&- 8>&-
+  wait "$PLAIN_PID" 2>/dev/null || true
+  PLAIN_PID=""
+}
+
+# Индикатор хода: spin_start "текст" … spin_stop (только в терминале)
+SPIN_PID=""
+spin_start() {
+  spin_stop
+  [[ -t 1 ]] || [[ -n "$PLAIN_PID" ]] || return 0
+  has_tty || return 0
+  local frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' text="$1"
+  (( JS_PLAIN )) && frames='|/-\'
+  (( JS_PLAIN )) && text="${text//…/...}"
+  ( trap 'exit 0' TERM
+    while :; do
+      for (( i = 0; i < ${#frames}; i++ )); do
+        printf '\r\e[K  %s%s%s %s' "$C_C" "${frames:i:1}" "$C_0" "$text" >/dev/tty; sleep 0.1
+      done
+    done ) 2>/dev/null &
+  SPIN_PID=$!
+}
+spin_stop() {
+  [[ -n "$SPIN_PID" ]] || return 0
+  kill "$SPIN_PID" 2>/dev/null || true
+  wait "$SPIN_PID" 2>/dev/null || true
+  SPIN_PID=""
+  printf '\r\e[K' >/dev/tty 2>/dev/null || true
+}
 
 has_tty() { { : </dev/tty; } 2>/dev/null; }
 
@@ -175,7 +280,7 @@ fix_broken_ipv6() {
   for addr in 2606:4700:4700::1111 2001:4860:4860::8888; do
     if timeout 5 bash -c "exec 3<>/dev/tcp/$addr/443" 2>/dev/null; then return 0; fi
   done
-  printf '%s[WARN]%s %s\n' "$C_Y" "$C_0" "IPv6 на сервере настроен, но не выходит в интернет — переключаю apt и систему на IPv4." >&2
+  printf ' %s⚠%s %s\n' "$C_Y" "$C_0" "IPv6 на сервере настроен, но не выходит в интернет — переключаю apt и систему на IPv4." >&2
   printf 'Acquire::ForceIPv4 "true";\n' >/etc/apt/apt.conf.d/99js-mail-ipv4
   if ! grep -qs '^precedence ::ffff:0:0/96' /etc/gai.conf; then
     printf '# js-mail: IPv4 в приоритете (IPv6 наружу не работает)\nprecedence ::ffff:0:0/96  100\n' >>/etc/gai.conf
@@ -1727,6 +1832,11 @@ do_install() (
   fi
   collect_install_params
   save_cluster
+  # Шагов обычно 17; +1 за роутером, +1 в ВМ KVM (гостевой агент)
+  local nsteps=17
+  if behind_nat; then nsteps=$(( nsteps + 1 )); fi
+  case "$(systemd-detect-virt 2>/dev/null || true)" in kvm|qemu) nsteps=$(( nsteps + 1 )) ;; esac
+  steps_begin "$nsteps"
   step "Проверка места на диске и памяти"
   check_disk_space
   check_memory
@@ -1758,7 +1868,7 @@ do_install() (
   step "Синхронизация SSL-сертификата в Stalwart"
   do_sync_certs
   if [[ -f "$AIO_READY_FLAG" ]]; then nc_webmail_setup || true; else aio_post_deploy || true; fi
-  step "Установка завершена"
+  steps_end "Установка завершена"
   log "Журнал установки: $INSTALL_LOG"
 
   exec 1>&3 2>&4 3>&- 4>&-
@@ -2371,7 +2481,9 @@ do_backup() (
   # Проход 2 — после остановки: досылаются только изменения, поэтому простой короткий.
   # Снимок первого прохода может быть несогласованным и удаляется после второго.
   mapfile -t paths < <(backup_paths)
-  log "📦 Проход 1: копирование без остановки сервисов..."
+  # Внутри update бэкап — один из его шагов, поэтому свою нумерацию не ведём
+  if (( STEP_TOTAL == 0 )); then steps_begin 4; fi
+  step "📦 Проход 1: копирование без остановки сервисов"
   local pre rc=0
   pre=$(rs backup --json --tag js-mail-pre --host "$host" --exclude-caches \
     --exclude "$RESTIC_CACHE" "${paths[@]}" | grep '"message_type":"summary"' | tail -n 1) || rc=$?
@@ -2382,7 +2494,7 @@ do_backup() (
   fi
 
   t0=$(date +%s)
-  log "⏸️  Остановка сервисов на время копирования изменений..."
+  step "⏸️  Остановка сервисов"
   if aio_deployed; then
     mapfile -t aio_running < <(aio_child_containers)
     if [[ ${#aio_running[@]} -gt 0 ]]; then
@@ -2397,7 +2509,7 @@ do_backup() (
   if container_running npm; then stopped_npm=1; compose "$NPM_DIR" stop; fi
 
   mapfile -t paths < <(backup_paths)
-  log "📦 Проход 2: копирование изменений в $(restic_repo) ..."
+  step "📦 Проход 2: изменения в $(restic_repo)"
   local summary
   rc=0
   summary=$(rs backup --json --tag js-mail --host "$host" --exclude-caches ${pre_id:+--parent "$pre_id"} \
@@ -2412,7 +2524,7 @@ do_backup() (
   success=1
   date +%s >"$BASE_DIR/last-backup"
 
-  log "🧹 Очистка старых копий..."
+  step "🧹 Очистка старых копий"
   local -a pres=()
   mapfile -t pres < <(rs snapshots --json --tag js-mail-pre --host "$host" 2>/dev/null | jq -r '.[].id' 2>/dev/null || true)
   if [[ ${#pres[@]} -gt 0 ]]; then rs forget "${pres[@]}" >/dev/null || warn "Не удалось удалить промежуточный снимок."; fi
@@ -2424,6 +2536,7 @@ do_backup() (
   added=$(jq -r '.data_added // 0' <<<"$summary" | numfmt --to=iec)
   total=$(jq -r '.total_bytes_processed // 0' <<<"$summary" | numfmt --to=iec)
   sid=$(jq -r '.snapshot_id // "?" | .[0:8]' <<<"$summary")
+  step_took
   ok "💾 Снимок $sid: данных ${total}B, загружено новых ${added}B, сервисы стояли ${down} с."
   notify "$(mx_msg "💾" "Бэкап выполнен" "📸 Снимок: <code>$(h "$sid")</code>" "📦 Данных: <b>${total}B</b>, загружено новых: <b>${added}B</b>" "⏱️ Сервисы стояли: ${down} с")"
 )
@@ -2508,7 +2621,12 @@ do_restore() (
   mapfile -t vols < <(rs ls "$choice" /var/lib/docker/volumes 2>/dev/null \
     | sed -n 's#^/var/lib/docker/volumes/\([^/]*\)$#\1#p' | sort -u)
 
-  warn "Текущие данные NPM, Stalwart и тома Nextcloud на этом сервере будут ЗАМЕНЕНЫ данными из снимка $choice."
+  danger "ВОССТАНОВЛЕНИЕ ИЗ СНИМКА $choice" \
+    "Будут ЗАМЕНЕНЫ данными из снимка:" \
+    "• почта Stalwart — письма, пришедшие после снимка, пропадут" \
+    "• настройки и сертификаты Nginx Proxy Manager" \
+    "• файлы и база Nextcloud" \
+    "Сервисы на время восстановления остановятся."
   if [[ "${ASSUME_YES:-0}" != "1" ]]; then
     local answer
     ask answer "Для продолжения введите ДА"
@@ -2800,6 +2918,9 @@ do_update() (
   [[ -f "$NPM_DIR/compose.yaml" && -f "$STALWART_DIR/compose.yaml" ]] || die "Сначала выполните установку."
   # Свежий бэкап перед обновлением: если что-то пойдёт не так, есть к чему вернуться
   if [[ "${1:-}" == "--no-backup" ]]; then UPDATE_NO_BACKUP=1; fi
+  local nsteps=10
+  if s3_configured && [[ "${UPDATE_NO_BACKUP:-0}" != "1" ]]; then nsteps=11; fi
+  steps_begin "$nsteps"
   if s3_configured && [[ "${UPDATE_NO_BACKUP:-0}" != "1" ]]; then
     step "💾 Бэкап перед обновлением"
     if ! do_backup; then
@@ -2867,7 +2988,8 @@ do_update() (
   docker image prune -f
   refresh_container_updates || true
   if [[ $failed -eq 0 ]]; then
-    ok "Обновление завершено. Откатиться можно командой: js-mail rollback"
+    steps_end "Обновление завершено"
+    note "Откатиться можно командой: js-mail rollback"
     notify "$(mx_msg "🔄" "Контейнеры обновлены" "📦 Stalwart, Nginx Proxy Manager, Nextcloud AIO" "↩️ Откатить: <code>js-mail rollback</code>")"
   else
     warn "Часть сервисов не обновилась и была возвращена на прежнюю версию."
@@ -2905,7 +3027,12 @@ EOF
   [[ -n "$mode" ]] || ask mode "Выбор" "0"
   case "$mode" in
     1) ;;
-    2) warn "ВСЕ письма, файлы и настройки будут удалены безвозвратно."
+    2) danger "ПОЛНОЕ УДАЛЕНИЕ" \
+         "Безвозвратно удалятся:" \
+         "• все письма, календари и контакты" \
+         "• все файлы и база Nextcloud" \
+         "• сертификаты, настройки и ключи DKIM" \
+         "Бэкапы в S3 останутся — из них можно восстановиться."
        if [[ "${ASSUME_YES:-0}" != "1" ]]; then
          ask answer "Для подтверждения введите почтовый домен ($MAIL_DOMAIN)"
          [[ -n "$MAIL_DOMAIN" && "$answer" == "$MAIL_DOMAIN" ]] || die "Отменено."
@@ -3221,7 +3348,11 @@ domain_remove() {
   if [[ -n "$id" ]]; then
     acc=$(st_domain_accounts "$id" | cut -f2 | paste -sd' ' - || true)
     [[ -z "$acc" ]] || die "В домене есть ящики: $acc. Удалите их в админке Stalwart и повторите."
-    if [[ "${ASSUME_YES:-0}" != "1" ]]; then confirm "Удалить домен $d вместе с его ключами DKIM?" || return 0; fi
+    if [[ "${ASSUME_YES:-0}" != "1" ]]; then
+      danger "УДАЛЕНИЕ ДОМЕНА $d" "Удалятся домен и его ключи DKIM: письма с @$d перестанут" \
+        "приниматься и подписываться. При повторном добавлении DKIM-записи придётся" "заново внести у регистратора."
+      confirm "Удалить домен $d?" || return 0
+    fi
     st_delete_domain "$id" || die "Stalwart не удалил домен $d."
   fi
   EXTRA_DOMAINS=$(for x in $EXTRA_DOMAINS; do [[ "$x" != "$d" ]] && printf '%s ' "$x"; done || true)
@@ -3295,6 +3426,14 @@ do_report() (
     L+=("🛡️ Заблокировано IP: ${blocked:-0}")
     L+=("🌐 Домены: $(h "$(mail_domains | paste -sd' ' -)")")
     L+=("")
+    local st_in st_out st_spam st_rej st_from st_top
+    if IFS=$'\t' read -r st_in st_out st_spam st_rej st_from st_top < <(mail_stats 168); then
+      L+=("<b>📈 Почта за неделю</b>$( [[ -n "$st_from" ]] && printf ' <i>(журнал с %s)</i>' "$st_from")")
+      L+=("📥 Принято извне: <b>$st_in</b> · 📤 отправлено: <b>$st_out</b>")
+      L+=("🗑️ В «Спам»: <b>$st_spam</b> · ⛔ отклонено: <b>$st_rej</b>")
+      [[ -z "$st_top" ]] || L+=("Чаще всего в «Спам»: $(h "$st_top")")
+      L+=("")
+    fi
   fi
   disk=$(df -k / | awk 'NR==2{printf "%.0f из %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d%%", (t-a)*100/t}' /proc/meminfo)
@@ -3322,7 +3461,8 @@ do_report() (
     L+=("⚠️ Не настроены — пункт 11 меню")
   fi
   L+=("")
-  probs=$(do_health 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^\[FAIL\] //p')
+  HEALTH_QUIET=1 do_health >/dev/null 2>&1 || true
+  probs=$(grep . "$BASE_DIR/health-problems" 2>/dev/null || true)
   if [[ -n "$probs" ]]; then
     np=$(grep -c . <<<"$probs")
     L+=("<b>⚠️ Проблемы: $np</b>")
@@ -3773,21 +3913,62 @@ mb_client_hint() {
   fi
 }
 
+# meter ЗАНЯТО ВСЕГО [ширина] — шкала ▓▓▓░░░ с цветом по заполнению
+meter() {
+  local used="$1" total="$2" w="${3:-10}" f pct col i on="" off=""
+  (( total > 0 )) || return 0
+  pct=$(( used * 100 / total ))
+  f=$(( (used * w + total - 1) / total )); (( f <= w )) || f=$w
+  col="$C_G"; (( pct >= 80 )) && col="$C_Y"; (( pct >= 95 )) && col="$C_R"
+  for (( i = 0; i < w; i++ )); do if (( i < f )); then on+="▓"; else off+="░"; fi; done
+  printf '%s%s%s%s%s' "$col" "$on" "${C_D:-}" "$off" "$C_0"
+}
+
 mb_list() {
-  local doms acc
+  local doms acc a id desc used q al info fw vac junk
+  local -a extra=()
   mb_need_stalwart
   hdr "📮 ПОЧТОВЫЕ ЯЩИКИ"
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   acc=$(st_cli query account --fields id,emailAddress,description,usedDiskQuota,quotas,aliases --json 2>/dev/null) \
     || die "Stalwart не вернул список ящиков."
   if [[ -z "$acc" ]]; then note "Ящиков пока нет: js-mail mailbox add"; return 0; fi
-  jq -r --argjson d "$doms" '[(.emailAddress // "?"), (.description // ""), (.usedDiskQuota // 0),
-      (.quotas.maxDiskQuota // 0), ([.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(" "))] | map(tostring) | join("\u001f")' <<<"$acc" \
-    | sort | while IFS=$'\x1f' read -r a desc used q al; do
-      printf '   📮 %s%s%s%s\n' "$C_V" "$a" "$C_0" "${desc:+  — $desc}"
-      if (( q > 0 )); then q=" из $(human_bytes "$q")"; else q=""; fi
-      note "      занято $(human_bytes "$used")$q${al:+ · псевдонимы: $al}"
-    done
+  spin_start "читаю ящики…"
+  local out=""
+  while IFS=$'\x1f' read -r a id desc used q al; do
+    [[ -n "$a" ]] || continue
+    # Пересылка, автоответ и число писем в «Спаме» — одним JMAP-запросом
+    info=$(jm "$(jq -cn --arg i "$id" --arg n "$FWD_RULE" '[
+        ["x:MailRule/get", {accountId: $i}, "0"],
+        ["VacationResponse/get", {accountId: $i}, "1"],
+        ["Mailbox/query", {accountId: $i, filter: {role: "junk"}}, "2"],
+        ["Mailbox/get", {accountId: $i, "#ids": {resultOf: "2", name: "Mailbox/query", path: "/ids"}, properties: ["totalEmails"]}, "3"]]')" 2>/dev/null || true)
+    fw=""; vac=""; junk=0
+    if [[ -n "$info" ]]; then
+      fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null || true)
+      vac=$(jq -r '.methodResponses[1][1].list[0] // {} | select(.isEnabled == true) | if .toDate then "до " + (.toDate | .[8:10] + "." + .[5:7]) else "включён" end' <<<"$info" 2>/dev/null || true)
+      junk=$(jq -r '.methodResponses[3][1].list[0].totalEmails // 0' <<<"$info" 2>/dev/null || echo 0)
+    fi
+    out+=$(printf '   %s📮 %s%s%s%s\n' "" "$C_V" "$a" "$C_0" "${desc:+  ${C_D}— $desc${C_0}}")$'\n'
+    if (( q > 0 )); then
+      out+=$(printf '      %s %s из %s %s(%d%%)%s' "$(meter "$used" "$q")" "$(human_bytes "$used")" "$(human_bytes "$q")" "$C_D" "$(( used * 100 / q ))" "$C_0")$'\n'
+    else
+      out+=$(printf '      %sзанято %s · без квоты%s' "$C_D" "$(human_bytes "$used")" "$C_0")$'\n'
+    fi
+    extra=()
+    [[ -z "$al" ]] || extra+=("🏷️  ${al}")
+    [[ -z "$fw" ]] || extra+=("${C_C}↪️  → $fw${C_0}")
+    [[ -z "$vac" ]] || extra+=("${C_Y}🏖️  автоответ $vac${C_0}")
+    (( junk == 0 )) || extra+=("🗑️  в «Спаме»: $junk")
+    if [[ ${#extra[@]} -gt 0 ]]; then
+      local e line="      "
+      for e in "${extra[@]}"; do line+="$e   "; done
+      out+="${line%   }"$'\n'
+    fi
+  done < <(jq -r --argjson d "$doms" '[(.emailAddress // "?"), .id, (.description // ""), (.usedDiskQuota // 0),
+      (.quotas.maxDiskQuota // 0), ([.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(" "))] | map(tostring) | join("\u001f")' <<<"$acc" | sort)
+  spin_stop
+  printf '%s' "$out"
   note "Команды: js-mail mailbox add | passwd | alias | quota | forward | vacation | del <адрес>  (или пункт 1 меню)"
   note "Журнал писем: js-mail maillog <адрес> · спам: js-mail spam"
 }
@@ -3855,7 +4036,8 @@ mb_del() {
   mb_need_stalwart
   id=$(mb_find "$addr")
   if [[ "${ASSUME_YES:-0}" != "1" ]]; then
-    warn "Все письма, календари и контакты ящика $addr будут удалены безвозвратно."
+    danger "УДАЛЕНИЕ ЯЩИКА $addr" "Безвозвратно удалятся все письма, папки, календари и контакты" \
+      "ящика и его псевдонимы. Восстановить можно только из бэкапа целиком."
     confirm "Удалить ящик $addr?" || { log "Отменено."; return 0; }
   fi
   st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
@@ -4289,6 +4471,33 @@ do_maillog() (
   fi
 )
 
+# Письма, попавшие в «Спам»: «messageId<TAB>отправитель», копии (пересылка, несколько получателей) — один раз
+spam_msgs() {
+  grep -F '(message-ingest.spam)' "$1" | sed -n 's/.* from = "\([^"]*\)".* messageId = "\([^"]*\)".*/\2\t\1/p' | sort -u -t$'\t' -k1,1
+}
+
+# mail_stats ЧАСОВ — «принято<TAB>отправлено<TAB>спам<TAB>отклонено<TAB>журнал_с<TAB>топ спама»
+# Журнал контейнера ограничен 30 МБ: если он короче периода, «журнал_с» — его начало.
+mail_stats() {
+  local tmp hours="${1:-168}" first from=""
+  container_running stalwart-mail || return 1
+  tmp=$(mktemp)
+  docker logs --since "${hours}h" stalwart-mail >"$tmp" 2>&1 || true
+  first=$(head -n 1 "$tmp" | cut -d' ' -f1)
+  if [[ -n "$first" ]] && (( $(date -d "$first" +%s 2>/dev/null || date +%s) > $(date +%s) - hours * 3600 + 7200 )); then
+    from=$(date -d "$first" '+%d.%m %H:%M' 2>/dev/null || true)
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(grep -F '(queue.message-queued)' "$tmp" | grep -cF 'listenerId = "smtp"')" \
+    "$(grep -cF '(queue.authenticated-message-queued)' "$tmp")" \
+    "$(spam_msgs "$tmp" | wc -l)" \
+    "$(maillog_parse "" "$tmp" | grep -c '⛔')" \
+    "$from" \
+    "$(spam_msgs "$tmp" | cut -f2 | sort | uniq -c | sort -rn | head -n 3 \
+       | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }')"
+  rm -f "$tmp"
+}
+
 # Последнее письмо, принятое на порт 25 с внешнего (не частного) адреса: «unix-время IP» или пусто
 last_inbound_external() {
   docker logs --since "${1:-168}h" stalwart-mail 2>&1 \
@@ -4585,12 +4794,63 @@ do_health() (
   set +e
   set +o pipefail
 
-  good() { [[ "$cron_mode" == "--cron" ]] || ok "$*"; }
+  # На экране раздел копится и выводится целиком: если всё в порядке — одной строкой
+  # (--full — все проверки). Пока раздел проверяется, крутится индикатор.
+  local full=0 h_title="" h_ok=0 h_iss=0 h_gap=1
+  local -a h_lines=() warns=()
+  [[ "$cron_mode" == "--full" || "${HEALTH_FULL:-0}" == "1" ]] && { full=1; cron_mode=""; }
+  quiet() { [[ "$cron_mode" == "--cron" || "${HEALTH_QUIET:-0}" == "1" ]]; }
+  hflush() {
+    [[ -n "$h_title" ]] || return 0
+    spin_stop
+    if (( h_iss == 0 && full == 0 && h_ok > 0 )); then
+      h_gap=0
+      if (( h_ok == 1 )); then
+        printf ' %s✔%s %s%s%s %s· %s%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "${h_lines[0]#*$'\t'}" "$C_0"
+      else
+        printf ' %s✔%s %s%s%s %s· в порядке: %d из %d%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "$h_ok" "$h_ok" "$C_0"
+      fi
+    else
+      (( h_gap )) || printf '\n'
+      printf ' %s%s%s\n' "$C_B" "$h_title" "$C_0"
+      h_gap=1
+      local l
+      for l in "${h_lines[@]}"; do
+        case "${l%%$'\t'*}" in
+          ok)   printf '   %s✔%s %s\n' "$C_G" "$C_0" "${l#*$'\t'}" ;;
+          bad)  printf '   %s✖%s %s\n' "$C_R" "$C_0" "${l#*$'\t'}" ;;
+          warn) printf '   %s⚠%s %s\n' "$C_Y" "$C_0" "${l#*$'\t'}" ;;
+          *)    printf '     %s%s%s\n' "$C_D" "${l#*$'\t'}" "$C_0" ;;
+        esac
+      done
+      printf '\n'
+    fi
+    h_lines=(); h_title=""; h_ok=0; h_iss=0
+  }
+  good() { quiet && return 0; h_lines+=("ok"$'\t'"$*"); h_ok=$(( h_ok + 1 )); }
   bad() { # bad ключ сообщение
     keys+=("$1"); problems+=("$2")
-    [[ "$cron_mode" == "--cron" ]] || err "$2" 2>&1
+    quiet && return 0
+    h_lines+=("bad"$'\t'"$2"); h_iss=$(( h_iss + 1 ))
   }
-  section() { [[ "$cron_mode" == "--cron" ]] || step "$1"; }
+  warn() {
+    if quiet; then return 0; fi
+    if [[ -z "$h_title" ]]; then printf ' %s⚠%s %s\n' "$C_Y" "$C_0" "$*" >&2; return 0; fi
+    h_lines+=("warn"$'\t'"$*"); h_iss=$(( h_iss + 1 )); warns+=("$*")
+  }
+  note() {
+    quiet && return 0
+    if [[ -z "$h_title" ]]; then printf '   %s%s%s\n' "$C_D" "$*" "$C_0"; return 0; fi
+    h_lines+=("note"$'\t'"$*")
+  }
+  section() {
+    quiet && return 0
+    hflush
+    h_title="$1"
+    spin_start "проверяю: ${1#* }…"
+  }
+  trap 'spin_stop' EXIT
+  if ! quiet; then printf '\n %s🩺 Проверка здоровья%s %s· %s%s\n\n' "$C_B" "$C_0" "$C_D" "$MAIL_HOSTNAME" "$C_0"; fi
 
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
   local ip c hq="-"
@@ -4737,7 +4997,7 @@ do_health() (
     fi
     hq="${qn:-0}"
     if [[ -n "$qerr" && "$cron_mode" != "--cron" ]]; then
-      while read -r l; do warn "  $l"; done <<<"$qerr"
+      while read -r l; do note "$l"; done <<<"$qerr"
     fi
   fi
 
@@ -4836,6 +5096,7 @@ do_health() (
   fi
 
   printf '%s %s %s\t%s\n' "$(date +%s)" "${#problems[@]}" "$hq" "${problems[0]:-}" >"$HEALTH_LAST" 2>/dev/null || true
+  printf '%s\n' "${problems[@]}" >"$BASE_DIR/health-problems" 2>/dev/null || true
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
@@ -4881,12 +5142,53 @@ do_health() (
       max_send "$(mx_msg "✅" "Все проблемы устранены" "🎉 Сервер снова в полном порядке")"
       rm -f "$HEALTH_STATE"
     fi
-  else
-    printf '\n'
-    if [[ ${#problems[@]} -eq 0 ]]; then ok "🎉 Проблем не найдено."; else warn "Найдено проблем: ${#problems[@]}"; fi
+  elif ! quiet; then
+    hflush
+    health_card
   fi
   [[ ${#problems[@]} -eq 0 ]]
 )
+
+# Итоговая карточка проверки здоровья: проблемы и чем их исправить
+health_hint() {
+  local k="$1" m="$2"
+  [[ "$m" != *"js-mail "* ]] || return 0
+  case "$k" in
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|aaaa) echo "js-mail dns — какие записи создать у регистратора" ;;
+    ssl-*)   echo "js-mail sync-certs; если не помогло — проверьте A-записи (js-mail dns)" ;;
+    c-*|p-*) echo "js-mail update (перезапустит контейнеры)" ;;
+    f2b*)    echo "systemctl restart fail2ban" ;;
+    backup)  echo "js-mail backup" ;;
+    bcheck)  echo "js-mail backup-check" ;;
+    queue)   echo "js-mail maillog — почему письма не уходят" ;;
+    bl-*)    echo "проверьте IP на сайте спам-листа и запросите удаление" ;;
+    disk|logs) echo "освободите место: docker system df, du -sh /var/log" ;;
+    ram)     echo "добавьте памяти ВМ или swap" ;;
+    mtu)     echo "проверьте MTU на роутере" ;;
+    *) ;;
+  esac
+}
+
+health_card() {
+  local i n=${#problems[@]} w=${#warns[@]} hint prev=""
+  (( h_gap )) || printf '\n'
+  if (( n == 0 )); then
+    printf ' %s┌──────────────────────────────────────────────────────────────────┐%s\n' "$C_G" "$C_0"
+    printf ' %s│%s %s🎉 Проблем не найдено%s%s\e[69G%s│%s\n' "$C_G" "$C_0" "$C_G$C_B" "$C_0" "$( (( w > 0 )) && printf ' · предупреждений: %d' "$w")" "$C_G" "$C_0"
+    printf ' %s└──────────────────────────────────────────────────────────────────┘%s\n' "$C_G" "$C_0"
+    return 0
+  fi
+  printf ' %s┌──────────────────────────────────────────────────────────────────┐%s\n' "$C_R" "$C_0"
+  printf ' %s│%s %s✖ Проблем: %d%s%s\e[69G%s│%s\n' "$C_R" "$C_0" "$C_R$C_B" "$n" "$C_0" "$( (( w > 0 )) && printf '  ⚠ предупреждений: %d' "$w")" "$C_R" "$C_0"
+  printf ' %s└──────────────────────────────────────────────────────────────────┘%s\n' "$C_R" "$C_0"
+  for (( i = 0; i < n; i++ )); do
+    printf '  %s%2d.%s %s\n' "$C_R" "$(( i + 1 ))" "$C_0" "${problems[i]}"
+    hint=$(health_hint "${keys[i]}" "${problems[i]}")
+    if [[ -n "$hint" && "$hint" != "$prev" ]]; then printf '      %s→ %s%s\n' "$C_C" "$hint" "$C_0"; fi
+    prev="$hint"
+  done
+  printf '\n   %sВсе проверки подробно: js-mail health --full%s\n' "$C_D" "$C_0"
+}
 
 # ============================================================================
 # Меню
@@ -4989,7 +5291,7 @@ fi
 ic() { printf '%s%s%s' "$1" "$2" "$C_0"; }
 # mi ЦВЕТ НОМЕР ЗНАЧОК ТЕКСТ — пункт меню
 mi() { printf '%s%3s)%s %s %s' "$C_B$1" "$2" "$C_0" "$(ic "$1" "$3")" "$4"; }
-row2() { printf '║ %s\e[37G%s\e[68G║\n' "$1" "${2:-}"; }
+row2() { printf '║   %s\e[38G%s\e[68G║\n' "$1" "${2:-}"; }
 # sec ЦВЕТ ЗАГОЛОВОК
 sec() { row "  $1▌$C_0 $C_B$1$2$C_0"; }
 
@@ -5111,18 +5413,18 @@ draw_dashboard() {
   row2 "$(mi "$M_STAT" 5 "🩺" "Проверка здоровья")" "$(mi "$M_STAT" 6 "🔑" "Адреса, пароли, DNS")"
   row2 "$(mi "$M_STAT" 7 "🔓" "Разблокировать IP")" "$(mi "$M_STAT" 8 "📊" "Сводка в MAX")"
   sec "$M_NET" "СЕТЬ И УВЕДОМЛЕНИЯ"
-  row " $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты и MikroTik")"
-  row " $(mi "$M_NET" 10 "🔔" "Оповещения в MAX (настройка, пример сообщения)")"
+  row "   $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты и MikroTik")"
+  row "   $(mi "$M_NET" 10 "🔔" "Оповещения в MAX (настройка, пример сообщения)")"
   sec "$M_BAK" "БЭКАПЫ"
   row2 "$(mi "$M_BAK" 11 "💾" "Бэкапы в S3")" "$(mi "$M_BAK" 12 "♻️ " "Восстановить из бэкапа")"
   sec "$M_UPD" "ОБНОВЛЕНИЯ"
   row2 "$(mi "$M_UPD" 13 "🔄" "Обновить контейнеры$s13")" "$(mi "$M_UPD" 14 "⚡" "$t14$s14")"
-  row " $(mi "$M_UPD" 15 "↩️ " "Откатить обновление контейнеров")"
+  row "   $(mi "$M_UPD" 15 "↩️ " "Откатить обновление контейнеров")"
   sec "$M_SRV" "СЕРВЕР"
   if [[ -n "$MAIL_DOMAIN" ]]; then
-    row " $(mi "$M_SRV" 16 "🚀" "Переустановить / применить настройки")"
+    row "   $(mi "$M_SRV" 16 "🚀" "Переустановить / применить настройки")"
   else
-    row " $(mi "$M_SRV" 16 "🚀" "${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}")"
+    row "   $(mi "$M_SRV" 16 "🚀" "${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}")"
   fi
   row2 "$(mi "$M_RED" 99 "🗑️ " "Удалить JS Mail")" "$(mi "$M_SRV" 0 "🚪" "Выход")"
   bar "╚" "╝"
@@ -5225,7 +5527,7 @@ menu() {
       12) run_action do_restore ;;
       13|u|U) run_action do_update ;;
       14|s|S) run_action do_self_update
-          if [[ $ACTION_RC -eq 0 ]]; then pause; exec "$SELF_PATH"; fi ;;
+          if [[ $ACTION_RC -eq 0 ]]; then pause; plain_filter_off; exec "$SELF_PATH"; fi ;;
       15) run_action do_rollback ;;
       16) run_action do_install ;;
       99) run_action do_uninstall
@@ -5237,6 +5539,20 @@ menu() {
     pause
   done
 }
+
+do_theme() (
+  case "${1:-}" in
+    auto|plain|color)
+      printf '%s\n' "$1" >"$BASE_DIR/theme"
+      case "$1" in
+        auto)  ok "Оформление: авто — в текстовой консоли (TERM=linux) без эмодзи, иначе цветное." ;;
+        plain) ok "Оформление: простое, без эмодзи." ;;
+        color) ok "Оформление: цветное с эмодзи." ;;
+      esac ;;
+    "") note "Сейчас: $(cat "$BASE_DIR/theme" 2>/dev/null || echo auto) (TERM=${TERM:-?}). Сменить: js-mail theme auto|plain|color" ;;
+    *) die "Использование: js-mail theme auto|plain|color" ;;
+  esac
+)
 
 usage() {
   cat <<EOF
@@ -5273,7 +5589,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
   sync-certs       передать SSL-сертификат из NPM в Stalwart
-  health [--cron]  диагностика
+  health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
+  theme auto|plain|color   оформление: plain — без эмодзи (для текстовой консоли)
   uninstall        удаление js-mail (с сохранением данных или полностью)
 EOF
 }
@@ -5287,6 +5604,8 @@ main() {
   bootstrap_deps
   load_env
   ensure_self_installed
+  theme_detect
+  plain_filter_on
   case "$cmd" in
     menu)         menu ;;
     install)      do_install ;;
@@ -5321,6 +5640,7 @@ main() {
     uninstall)    do_uninstall ;;
     self-update)  do_self_update ;;
     sync-certs)   cmd_sync_certs ;;
+    theme)        do_theme "${2:-}" ;;
     health)       do_health "${2:-}" ;;
     *)            usage; return 1 ;;
   esac
