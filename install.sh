@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.2.0"
+JS_VERSION="1.2.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -60,7 +60,9 @@ ROLLBACK_NPM="js-mail-rollback:npm"
 ROLLBACK_STALWART="js-mail-rollback:stalwart"
 
 # Порты, которые снаружи могут достучаться до контейнеров (остальное режет js-mail-docker-fw)
-PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080"
+PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080 3478"
+# UDP-порты контейнеров (3478 — звонки Nextcloud Talk)
+PUBLIC_UDP_PORTS="3478"
 
 NPM_API="http://127.0.0.1:81/api"
 MAX_API="https://platform-api2.max.ru"
@@ -492,6 +494,77 @@ EOF
   systemctl enable --now cron >/dev/null 2>&1 || warn "Не удалось включить cron."
 }
 
+# --- Порты -------------------------------------------------------------------
+# Порты, которые должны быть доступны из интернета: "протокол порт обязательность назначение"
+PORT_TABLE=(
+  "TCP|80|1|сайты и выпуск сертификатов Let's Encrypt"
+  "TCP|443|1|Nextcloud, админка почты, NPM (HTTPS)"
+  "TCP|25|1|приём почты от других почтовых серверов"
+  "TCP|465|1|отправка почты из программ (SSL/TLS)"
+  "TCP|587|0|отправка почты из программ (STARTTLS)"
+  "TCP|993|1|IMAP — чтение почты в программах"
+  "TCP|4190|0|фильтры и автоответы (ManageSieve)"
+  "TCP|8080|0|мастер Nextcloud AIO — только на время настройки"
+  "TCP+UDP|3478|0|звонки Nextcloud Talk (если включены)"
+)
+
+# Локальный IPv4 сервера (через который он ходит в интернет)
+local_ipv4() {
+  ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1 || true
+}
+
+# Сервер за роутером (NAT): внешнего IP нет на сетевых интерфейсах
+behind_nat() {
+  local ip
+  ip=$(public_ip)
+  [[ "$ip" =~ ^[0-9.]+$ ]] || return 1
+  ! grep -qF " $ip/" < <(ip -4 -o addr show 2>/dev/null)
+}
+
+# MAC-адрес интерфейса, через который сервер выходит в интернет
+local_mac() {
+  local dev
+  dev=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1 || true)
+  [[ -n "$dev" && -r "/sys/class/net/$dev/address" ]] && cat "/sys/class/net/$dev/address"
+  return 0
+}
+
+print_ports_table() {
+  local row proto port req what mark lip nat=0 target
+  lip=$(local_ipv4)
+  if behind_nat; then nat=1; fi
+  if [[ $nat -eq 1 ]]; then
+    printf '   %s🏠 Сервер за роутером — нужен проброс портов%s\n' "$C_Y" "$C_0"
+    kv "🌍" "Внешний IP" "$(public_ip)  (адрес роутера в интернете)"
+    kv "🎯" "Куда" "${lip:-?}  ← внутренний IP этого сервера: его и указывайте на роутере"
+    kv "🔖" "MAC сервера" "$(local_mac)"
+    note "     Где на роутере: «Переадресация портов» / «Port forwarding» / «Виртуальные серверы» / «NAT»."
+    note "     Закрепите за сервером IP ${lip:-} по MAC-адресу («Резервирование DHCP», «Статический IP»),"
+    note "     иначе после перезагрузки роутер может выдать другой адрес и проброс перестанет работать."
+    note "     Внешний и внутренний порт одинаковые; протокол — как в таблице (TCP+UDP = оба или «Все»)."
+  else
+    note "Внешний IP назначен самому серверу — роутер не нужен, порты уже открыты в UFW."
+    note "Если у хостера есть свой фаервол («Группы безопасности», «Firewall») — откройте там:"
+  fi
+  local col=""
+  if [[ $nat -eq 1 ]]; then col="Пробросить на           "; fi
+  printf '   %s    Протокол  Порт   %sНазначение%s\n' "$C_D" "$col" "$C_0"
+  for row in "${PORT_TABLE[@]}"; do
+    IFS='|' read -r proto port req what <<<"$row"
+    if [[ "$req" == "1" ]]; then mark="${C_R}●${C_0}"; else mark="${C_D}○${C_0}"; fi
+    target=""
+    if [[ $nat -eq 1 ]]; then target=$(printf '→ %-22s' "${lip:-?}:$port"); fi
+    printf '   %s  %-8s  %s%-5s%s  %s%s\n' "$mark" "$proto" "$C_V" "$port" "$C_0" "$target" "$what"
+  done
+  note "● обязательно   ○ по желанию"
+  note "⚠️  Порт 25 часто закрыт у домашних провайдеров и у некоторых хостеров (уточните в поддержке)."
+}
+
+do_ports() {
+  hdr "🔌 ПОРТЫ"
+  print_ports_table
+}
+
 # ============================================================================
 # Docker и UFW
 # ============================================================================
@@ -538,8 +611,11 @@ EOF
 setup_firewall() {
   step "UFW"
   local p
-  for p in $(ssh_ports) 22 80 443 8080 25 465 587 993 4190; do
+  for p in $(ssh_ports) 22 80 443 8080 25 465 587 993 4190 3478; do
     ufw allow "${p}/tcp" >/dev/null || warn "ufw: не удалось открыть порт $p"
+  done
+  for p in $PUBLIC_UDP_PORTS; do
+    ufw allow "${p}/udp" >/dev/null || warn "ufw: не удалось открыть порт $p/udp"
   done
   ufw --force enable >/dev/null || warn "Не удалось включить ufw."
   setup_docker_firewall
@@ -571,6 +647,9 @@ done
 for port in ${PUBLIC_CONTAINER_PORTS}; do
   iptables -A \$CHAIN -p tcp -m conntrack --ctorigdstport "\$port" --ctdir ORIGINAL -j RETURN
 done
+for port in ${PUBLIC_UDP_PORTS}; do
+  iptables -A \$CHAIN -p udp -m conntrack --ctorigdstport "\$port" --ctdir ORIGINAL -j RETURN
+done
 iptables -A \$CHAIN -o docker0 -j DROP
 iptables -A \$CHAIN -o br-+ -j DROP
 iptables -C DOCKER-USER -j \$CHAIN 2>/dev/null || iptables -I DOCKER-USER 1 -j \$CHAIN
@@ -595,7 +674,7 @@ EOF
   systemctl daemon-reload
   systemctl enable js-mail-docker-fw.service >/dev/null 2>&1 || true
   if systemctl restart js-mail-docker-fw.service; then
-    ok "Снаружи к контейнерам открыты только порты: ${PUBLIC_CONTAINER_PORTS// /, }."
+    ok "Снаружи к контейнерам открыты только порты: TCP ${PUBLIC_CONTAINER_PORTS// /, }; UDP ${PUBLIC_UDP_PORTS// /, }."
   else
     warn "Не удалось применить правила для портов Docker: journalctl -u js-mail-docker-fw"
   fi
@@ -699,10 +778,43 @@ npm_authenticate() {
   return 1
 }
 
+# --- DNS-запросы ---------------------------------------------------------------
+# Публичные DNS бывают недоступны с сервера (провайдер режет порт 53 или теряет пакеты),
+# поэтому запрос идёт к первому ответившему: 1.1.1.1, 8.8.8.8, 77.88.8.8, затем системный.
+# Таймаут никогда не считается «записи нет».
+DNS_SERVERS="${DNS_SERVERS:-1.1.1.1 8.8.8.8 77.88.8.8}"
+DNS_LIVE=""
+
+# Выбирает работающий DNS-сервер (вызывать не в подоболочке, чтобы выбор запомнился)
+dns_init() {
+  local s
+  [[ -z "$DNS_LIVE" ]] || return 0
+  for s in $DNS_SERVERS; do
+    if dig +short +time=2 +tries=2 NS . "@$s" >/dev/null 2>&1; then DNS_LIVE="$s"; return 0; fi
+  done
+  DNS_LIVE="system"
+}
+
+# dnsq аргументы_dig... — ответ без служебных строк; код 1, если не ответил ни один сервер
+dnsq() {
+  local s out
+  for s in $DNS_LIVE $DNS_SERVERS system; do
+    if [[ "$s" == "system" ]]; then
+      out=$(dig +time=2 +tries=1 "$@" 2>/dev/null) || continue
+    else
+      out=$(dig +time=2 +tries=1 "$@" "@$s" 2>/dev/null) || continue
+    fi
+    grep -v '^;' <<<"$out" | sed '/^[[:space:]]*$/d' || true
+    return 0
+  done
+  return 1
+}
+
 domain_points_here() {
   local d="$1" ips
   if [[ "${FORCE_SSL:-0}" == "1" ]]; then return 0; fi
-  ips=$(dig +short +time=3 +tries=2 A "$d" @1.1.1.1 2>/dev/null || true)
+  dns_init
+  ips=$(dnsq +short A "$d" || true)
   grep -qxF "$(public_ip)" <<<"$ips"
 }
 
@@ -1444,6 +1556,11 @@ do_install() (
   setup_docker
   check_ports_free
   setup_firewall
+  if behind_nat; then
+    step "Сервер за роутером"
+    warn "Внешний IP $(public_ip) не назначен серверу — нужен проброс портов на роутере:"
+    print_ports_table
+  fi
   ensure_networks
   check_ipv6
   # AIO стартует после NPM и Stalwart; NPM разрешает имена контейнеров в момент запроса
@@ -1514,9 +1631,9 @@ zone_records() {
 dns_present() {
   local t="$1" n="$2" e="$3" r
   if [[ "$t" == "PTR" ]]; then
-    r=$(dig +short +time=2 +tries=1 -x "$n" @1.1.1.1 2>/dev/null || true)
+    r=$(dnsq +short -x "$n" || true)
   else
-    r=$(dig +short +time=2 +tries=1 "$t" "$n" @1.1.1.1 2>/dev/null || true)
+    r=$(dnsq +short "$t" "$n" || true)
   fi
   r=$(sed 's/" "//g; s/"//g' <<<"$r")
   [[ -n "$r" ]] && grep -qiF -- "$e" <<<"$r"
@@ -1553,7 +1670,7 @@ declare -A DNS_ZONE_CACHE=()
 dns_zone_of() {
   local n="$1" z
   if [[ -z "${DNS_ZONE_CACHE[$n]:-}" ]]; then
-    z=$(dig +noall +answer +authority +time=2 +tries=1 SOA "$n" @1.1.1.1 2>/dev/null \
+    z=$(dnsq +noall +answer +authority SOA "$n" \
       | awk '$4 == "SOA" { print $1; exit }' || true)
     z="${z%.}"; z="${z,,}"
     if [[ "$z" != *.* || ( "$n" != "$z" && "$n" != *".$z" ) ]]; then z=$(zone_guess "$n"); fi
@@ -1610,6 +1727,7 @@ print_dns_table() {
   local ip d n z r name type val zone req t v f p
   local -a recs=()
   ip=$(public_ip)
+  dns_init
   DNS_OK=0; DNS_MISSING=0
   DNS_ROWS=(); DNS_ZONES=()
   declare -gA DNS_SEEN=()
@@ -1651,7 +1769,11 @@ print_dns_table() {
   note " • Значение — целиком, без кавычек; точка в конце не нужна (если панель требует — поставьте)."
   note " • У MX и SRV приоритет, вес и порт вводятся в отдельные поля. TTL — любой."
   note "Статус: ✅ уже работает   ❌ нужно добавить   ⬜ по желанию (пока нет)"
-  note "Проверка через 1.1.1.1; новые записи становятся видны через 5–60 минут."
+  if [[ "$DNS_LIVE" == "system" ]]; then
+    note "Проверка через системный DNS (публичные DNS с сервера недоступны); новые записи видны через 5–60 минут."
+  else
+    note "Проверка через $DNS_LIVE; новые записи становятся видны через 5–60 минут."
+  fi
 
   local has_opt has_any row
   for zone in "${DNS_ZONES[@]}"; do
@@ -1751,6 +1873,8 @@ do_info() {
     kv "🗝️ " "Ключ" "$BACKUP_KEY"
     printf '   %s⚠️  Храните ключ ВНЕ сервера: без него восстановление невозможно.%s\n' "$C_Y" "$C_0"
   fi
+  hdr "🔌 ПОРТЫ"
+  print_ports_table
   print_dns_table
 }
 
@@ -2467,27 +2591,33 @@ do_health() (
 
   section "🌍 DNS"
   local d res
+  dns_init
+  if [[ "$DNS_LIVE" == "system" ]]; then
+    warn "Публичные DNS (${DNS_SERVERS// /, }) не отвечают с сервера — проверка через системный DNS."
+  else
+    good "DNS-проверки идут через $DNS_LIVE"
+  fi
   for d in "$NC_DOMAIN" "$MAIL_HOSTNAME" "$NPM_DOMAIN"; do
-    res=$(dig +short +time=3 +tries=2 A "$d" @1.1.1.1)
+    res=$(dnsq +short A "$d" || true)
     if grep -qxF "$ip" <<<"$res"; then good "A $d → $ip"; else bad "a-$d" "A-запись $d не указывает на $ip"; fi
   done
   local md dk
   while read -r md; do
-    res=$(dig +short +time=3 MX "$md" @1.1.1.1)
+    res=$(dnsq +short MX "$md" || true)
     if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"; else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
-    res=$(dig +short +time=3 TXT "$md" @1.1.1.1)
+    res=$(dnsq +short TXT "$md" || true)
     if grep -q 'v=spf1' <<<"$res"; then good "SPF $md есть"; else bad "spf-$md" "Нет SPF-записи для $md"; fi
-    res=$(dig +short +time=3 TXT "_dmarc.$md" @1.1.1.1)
+    res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
     dk=$(zone_records "$DNS_DIR/$md.zone" | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
     if [[ -n "$dk" ]]; then
-      res=$(dig +short +time=3 TXT "$dk" @1.1.1.1)
+      res=$(dnsq +short TXT "$dk" || true)
       if grep -q 'DKIM1' <<<"$res"; then good "DKIM $md опубликован"; else bad "dkim-$md" "Нет DKIM-записи $dk (js-mail dns)"; fi
     fi
   done < <(mail_domains)
-  res=$(dig +short +time=3 -x "$ip" @1.1.1.1)
+  res=$(dnsq +short -x "$ip" || true)
   if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "PTR настроен"; else bad ptr "PTR для $ip не равен $MAIL_HOSTNAME (настраивается у хостера)"; fi
-  res=$(dig +short +time=3 AAAA "$MAIL_HOSTNAME" @1.1.1.1)
+  res=$(dnsq +short AAAA "$MAIL_HOSTNAME" || true)
   if [[ -n "$res" ]]; then
     bad aaaa "У $MAIL_HOSTNAME есть AAAA-запись — удалите её: почта по IPv6 теряет IP отправителя"
   else
@@ -2499,7 +2629,10 @@ do_health() (
     local rev bl
     rev="${BASH_REMATCH[4]}.${BASH_REMATCH[3]}.${BASH_REMATCH[2]}.${BASH_REMATCH[1]}"
     for bl in zen.spamhaus.org b.barracudacentral.org bl.spamcop.net psbl.surriel.com dnsbl.dronebl.org; do
-      res=$(dig +short +time=3 +tries=1 A "$rev.$bl")
+      if ! res=$(dig +short +time=3 +tries=2 A "$rev.$bl" 2>/dev/null); then
+        [[ "$cron_mode" == "--cron" ]] || warn "$bl: DNS не ответил, проверка пропущена"
+        continue
+      fi
       if grep -q '^127\.255\.255\.' <<<"$res"; then
         [[ "$cron_mode" == "--cron" ]] || warn "$bl: запрос отклонён (публичный DNS-резолвер), проверьте вручную"
       elif grep -q '^127\.' <<<"$res"; then
@@ -2758,6 +2891,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   install          полная установка
   info             адреса, пароли, DNS-записи
   dns              только таблица DNS-записей с проверкой
+  ports            какие порты (TCP/UDP) открыть или пробросить на роутере
   notify-setup     настройка оповещений MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
@@ -2787,6 +2921,7 @@ main() {
     install)      do_install ;;
     info)         do_info ;;
     dns)          do_dns ;;
+    ports)        do_ports ;;
     notify-setup) do_notify_setup ;;
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
