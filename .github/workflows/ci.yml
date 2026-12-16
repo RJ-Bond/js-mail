@@ -25,6 +25,8 @@ jobs:
       - name: Версия и справка
         run: |
           grep -q '^JS_VERSION="[0-9]*\.[0-9]*\.[0-9]*"' install.sh
+          v=$(sed -n 's/^JS_VERSION="\(.*\)"/\1/p' install.sh)
+          grep -q "^## $v\$" CHANGELOG.md || { echo "В CHANGELOG.md нет раздела ## $v"; exit 1; }
           bash install.sh help
 
   smoke:
@@ -97,7 +99,27 @@ jobs:
           docker exec -e MB_PASSWORD=CiBox_Pass_456 vps js-mail mailbox passwd ci
           docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
             --user 'ci@example.net:CiBox_Pass_456' 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
+          docker exec -e MB_PASSWORD=CiBox_Pass_789 vps js-mail mailbox add ci2@example.net
+          docker exec vps js-mail mailbox forward ci ci2@example.net
+          docker exec vps js-mail mailbox forward ci | grep -q 'ci2@example.net'
+          docker exec vps js-mail mailbox vacation ci on "CI vacation" 2099-01-01
+          docker exec vps js-mail mailbox vacation ci status | grep -q 'включён'
+          docker exec vps sh -c 'printf "From: ci2@example.net\r\nTo: ci@example.net\r\nSubject: ci\r\n\r\nhello\r\n" > /tmp/ci.eml'
+          docker exec vps curl -sS -k --resolve mail.example.net:465:127.0.0.1 --url smtps://mail.example.net:465 \
+            --user 'ci2@example.net:CiBox_Pass_789' --mail-from ci2@example.net --mail-rcpt ci@example.net \
+            -T /tmp/ci.eml
+          sleep 5
+          docker exec vps js-mail maillog ci | tee /tmp/maillog.txt
+          grep -q 'отправлено: ci2@example.net → ci@example.net' /tmp/maillog.txt
+          grep -q 'пересылка/автоответ' /tmp/maillog.txt
+          docker exec vps js-mail mailbox forward ci off
+          docker exec vps js-mail mailbox vacation ci off
+          docker exec vps js-mail spam allow ci @example.org
+          docker exec vps js-mail spam allowed | grep -q '@example.org'
+          docker exec vps js-mail spam disallow ci @example.org
+          docker exec vps js-mail spam
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
+          docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci2
           ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
 
       - name: Журналы при ошибке

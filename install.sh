@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.5.0"
+JS_VERSION="1.6.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -336,11 +336,13 @@ script_fresh_url() {
   printf '%s' "$url"
 }
 
+DL_URL=""
 download_script() {
   local dest="$1" url
   [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] \
     || { err "GITHUB_REPO_URL не настроен: замените <USER> на ник GitHub (в скрипте или в $CLUSTER_ENV)."; return 1; }
   url=$(script_fresh_url)
+  DL_URL="$url"
   curl -fsSL -m 60 "$url" -o "$dest" || { err "Не удалось скачать $url"; return 1; }
   grep -q '^# JS-MAIL-SCRIPT' "$dest" || { err "Скачанный файл не похож на js-mail."; return 1; }
   bash -n "$dest" || { err "Скачанный скрипт содержит синтаксические ошибки."; return 1; }
@@ -1224,6 +1226,9 @@ st_configure() {
       || warn "Stalwart: не удалось включить доставку только по IPv4."
   fi
   st_security
+  # Пересылка на несколько адресов и автоответ одновременно (по умолчанию — 1 пересылка)
+  { st_cli update sieveuserinterpreter --field maxRedirects=5 --field maxOutMessages=6 >/dev/null 2>&1 && st_reload; } \
+    || warn "Stalwart: не удалось поднять лимит пересылок."
   st_relay_apply || true
   proxy_subnet=$(docker network inspect proxy-net -f '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)
   if [[ -n "$proxy_subnet" ]]; then
@@ -2336,9 +2341,9 @@ do_backup() (
   acquire_lock
   restic_ensure_repo
 
-  local stopped_aio=0 stopped_stalwart=0 stopped_npm=0 success=0 t0
+  local stopped_aio=0 stopped_stalwart=0 stopped_npm=0 success=0 t0 pre_id="" host
   local -a paths=() aio_running=()
-  t0=$(date +%s)
+  host=$(hostname -s)
 
   restart_services() {
     local c
@@ -2362,7 +2367,22 @@ do_backup() (
   trap on_exit EXIT
   trap 'exit 130' INT TERM HUP
 
-  log "⏸️  Остановка сервисов на время копирования..."
+  # Проход 1 — на работающих сервисах: в хранилище уходит почти всё, сервисы не стоят.
+  # Проход 2 — после остановки: досылаются только изменения, поэтому простой короткий.
+  # Снимок первого прохода может быть несогласованным и удаляется после второго.
+  mapfile -t paths < <(backup_paths)
+  log "📦 Проход 1: копирование без остановки сервисов..."
+  local pre rc=0
+  pre=$(rs backup --json --tag js-mail-pre --host "$host" --exclude-caches \
+    --exclude "$RESTIC_CACHE" "${paths[@]}" | grep '"message_type":"summary"' | tail -n 1) || rc=$?
+  if [[ $rc -eq 0 || $rc -eq 3 ]]; then
+    pre_id=$(jq -r '.snapshot_id // empty' <<<"$pre" 2>/dev/null || true)
+  else
+    warn "Проход 1 не удался (код $rc) — всё будет скопировано при остановленных сервисах."
+  fi
+
+  t0=$(date +%s)
+  log "⏸️  Остановка сервисов на время копирования изменений..."
   if aio_deployed; then
     mapfile -t aio_running < <(aio_child_containers)
     if [[ ${#aio_running[@]} -gt 0 ]]; then
@@ -2377,9 +2397,10 @@ do_backup() (
   if container_running npm; then stopped_npm=1; compose "$NPM_DIR" stop; fi
 
   mapfile -t paths < <(backup_paths)
-  log "📦 Копирование изменений в $(restic_repo) ..."
-  local summary rc=0
-  summary=$(rs backup --json --tag js-mail --host "$(hostname -s)" --exclude-caches \
+  log "📦 Проход 2: копирование изменений в $(restic_repo) ..."
+  local summary
+  rc=0
+  summary=$(rs backup --json --tag js-mail --host "$host" --exclude-caches ${pre_id:+--parent "$pre_id"} \
     --exclude "$RESTIC_CACHE" "${paths[@]}" | grep '"message_type":"summary"' | tail -n 1) || rc=$?
   # 3 = часть файлов не прочитана (снимок создан, но неполный)
   if [[ $rc -ne 0 && $rc -ne 3 ]]; then die "restic backup завершился с кодом $rc."; fi
@@ -2392,7 +2413,10 @@ do_backup() (
   date +%s >"$BASE_DIR/last-backup"
 
   log "🧹 Очистка старых копий..."
-  rs forget --tag js-mail --host "$(hostname -s)" --keep-daily "$BACKUP_KEEP" \
+  local -a pres=()
+  mapfile -t pres < <(rs snapshots --json --tag js-mail-pre --host "$host" 2>/dev/null | jq -r '.[].id' 2>/dev/null || true)
+  if [[ ${#pres[@]} -gt 0 ]]; then rs forget "${pres[@]}" >/dev/null || warn "Не удалось удалить промежуточный снимок."; fi
+  rs forget --tag js-mail --host "$host" --keep-daily "$BACKUP_KEEP" \
     --keep-weekly "$BACKUP_KEEP_WEEKLY" --keep-monthly "$BACKUP_KEEP_MONTHLY" --prune >/dev/null \
     || warn "Не удалось удалить старые копии (проверьте право на удаление в бакете)."
 
@@ -2598,7 +2622,7 @@ EOF
   local -a base=(docker run --rm --network proxy-net -e IMAPSYNC_PASSWORD1 -e IMAPSYNC_PASSWORD2
     "$IMAPSYNC_IMAGE" imapsync
     --host1 "$host1" --port1 993 --ssl1 --user1 "$user1"
-    --host2 stalwart-mail --port2 993 --ssl2 --user2 "$user2" --nolog)
+    --host2 stalwart-mail --port2 993 --ssl2 --user2 "$user2" --nolog --noreleasecheck)
 
   if [[ "$pass1" == "$pass2" ]]; then
     warn "Пароли старого и нового ящика совпадают. Обычно это ошибка: для старого нужен пароль приложения"
@@ -2620,15 +2644,104 @@ EOF
     die "Не удалось войти. Подробности: tail -n 40 /var/log/imapsync.log"
   fi
   printf '%s\n' "$login_out" >>/var/log/imapsync.log
-  ok "Вход успешен. Начинаю перенос (повторный запуск докачает только новое)."
-  log "Для больших ящиков запускайте внутри tmux, чтобы обрыв SSH не прервал перенос."
-  if "${base[@]}" --automap --addheader "${extra[@]}" </dev/null 2>&1 | tee -a /var/log/imapsync.log; then
-    ok "Перенос $user1 → $user2 завершён."
-    notify "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$user1")" "📮 Куда: $(h "$user2")")"
-  else
-    die "Перенос завершился с ошибками: /var/log/imapsync.log"
+  ok "Вход успешен."
+
+  # Перенос идёт в фоне: обрыв SSH или закрытие консоли его не прерывают
+  local job pid
+  job="$MIGRATE_DIR/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$MIGRATE_DIR"
+  chmod 700 "$MIGRATE_DIR"
+  ( umask 077
+    { printf 'M_HOST1=%q\nM_USER1=%q\nM_USER2=%q\n' "$host1" "$user1" "$user2"
+      printf 'IMAPSYNC_PASSWORD1=%q\nIMAPSYNC_PASSWORD2=%q\n' "$pass1" "$pass2"
+      printf 'M_EXTRA=(%s)\n' "$( ((${#extra[@]})) && printf '%q ' "${extra[@]}")"
+    } >"$job.env"
+    printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$user1" "$host1" "$user2" >"$job.info" )
+  setsid "$SELF_PATH" migrate-run "$job" </dev/null >/dev/null 2>&1 &
+  pid=$!
+  ok "Перенос $user1 → $user2 запущен в фоне — SSH можно закрыть."
+  note "Ход переноса: js-mail migrate status · журнал: $job.log"
+  if max_configured; then note "Когда перенос закончится, придёт сообщение в MAX."; fi
+  note "Повторный перенос докачает только новые письма."
+  if has_tty && confirm "Показать ход переноса сейчас? (Ctrl+C — выйти, перенос продолжится)"; then
+    for _ in 1 2 3 4 5; do [[ -f "$job.log" ]] && break; sleep 1; done
+    trap ':' INT
+    tail -n 5 -f "$job.log" --pid="$pid" 2>/dev/null || true
+    trap - INT
+    printf '\n'
+    migrate_status 1
   fi
 )
+
+MIGRATE_DIR="$BASE_DIR/migrate"
+
+# Фоновое задание переноса (запускает do_migrate): пароли читаются из файла и сразу удаляются
+do_migrate_run() (
+  local job="$1" rc=0 moved skipped errs size id
+  [[ -f "$job.env" ]] || die "Нет задания $job"
+  # shellcheck disable=SC1090
+  . "$job.env"
+  rm -f "$job.env"
+  export IMAPSYNC_PASSWORD1 IMAPSYNC_PASSWORD2
+  printf '%s\n' "$BASHPID" >"$job.pid"
+  id="js-mail-migrate-${job##*/}"
+  {
+    printf '=== %s: %s (%s) → %s\n' "$(date '+%d.%m.%Y %H:%M:%S')" "$M_USER1" "$M_HOST1" "$M_USER2"
+    docker run --rm --name "$id" --network proxy-net -e IMAPSYNC_PASSWORD1 -e IMAPSYNC_PASSWORD2 \
+      "$IMAPSYNC_IMAGE" imapsync \
+      --host1 "$M_HOST1" --port1 993 --ssl1 --user1 "$M_USER1" \
+      --host2 stalwart-mail --port2 993 --ssl2 --user2 "$M_USER2" --nolog --noreleasecheck \
+      --automap --addheader "${M_EXTRA[@]}" </dev/null 2>&1 || rc=$?
+  } >>"$job.log"
+  cat "$job.log" >>/var/log/imapsync.log 2>/dev/null || true
+  moved=$(sed -n 's/^Messages transferred *: *\([0-9]*\).*/\1/p' "$job.log" | tail -n 1)
+  skipped=$(sed -n 's/^Messages skipped *: *\([0-9]*\).*/\1/p' "$job.log" | tail -n 1)
+  size=$(sed -n 's/^Total bytes transferred *: *[0-9]* *(\(.*\))/\1/p' "$job.log" | tail -n 1)
+  errs=$(sed -n 's/^Detected \([0-9]*\) errors.*/\1/p' "$job.log" | tail -n 1)
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$rc" "${moved:-0}" "${skipped:-0}" "${errs:-0}" >"$job.done"
+  rm -f "$job.pid"
+  if [[ $rc -eq 0 ]]; then
+    notify "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$M_USER1")" "📮 Куда: $(h "$M_USER2")" \
+      "✉️ Перенесено писем: <b>${moved:-0}</b>${size:+ ($(h "$size"))}" "⏭️ Уже были на месте: ${skipped:-0}")"
+  else
+    notify "$(mx_msg "⚠️" "Перенос почты завершился с ошибками" "📤 $(h "$M_USER1") → 📮 $(h "$M_USER2")" \
+      "✉️ Перенесено: ${moved:-0}, ошибок: ${errs:-?}" "🔁 Повторный запуск докачает остальное" "📄 <code>$(h "$job.log")</code>")"
+  fi
+  # Храним журналы десяти последних переносов
+  find "$MIGRATE_DIR" -maxdepth 1 -name '*.info' -printf '%f\n' 2>/dev/null | sort -r | tail -n +11 \
+    | while read -r f; do rm -f "$MIGRATE_DIR/${f%.info}".*; done
+)
+
+# migrate_status [N] — последние N переносов (по умолчанию 5)
+migrate_status() {
+  local n="${1:-5}" f base ts u1 h1 u2 pid st moved skipped errs rc dts prog
+  hdr "📥 ПЕРЕНОС ПОЧТЫ"
+  if ! compgen -G "$MIGRATE_DIR/*.info" >/dev/null; then note "Переносов ещё не было: js-mail migrate"; return 0; fi
+  while read -r f; do
+    base="${f%.info}"
+    IFS=$'\t' read -r ts u1 h1 u2 <"$f"
+    printf '   %s%s%s → %s%s%s  %s(%s, %s)%s\n' "$C_V" "$u1" "$C_0" "$C_V" "$u2" "$C_0" "$C_D" "$h1" "$(date -d "@$ts" '+%d.%m %H:%M')" "$C_0"
+    if [[ -f "$base.done" ]]; then
+      IFS=$'\t' read -r dts rc moved skipped errs <"$base.done"
+      if [[ "$rc" == "0" ]]; then st="✅ завершён"; else st="⚠️  завершён с ошибками ($errs)"; fi
+      note "   $st $(date -d "@$dts" '+%d.%m %H:%M'): перенесено $moved, уже были $skipped"
+    elif pid=$(cat "$base.pid" 2>/dev/null) && kill -0 "$pid" 2>/dev/null; then
+      prog=$(grep -aoE '[0-9]+/[0-9]+ msgs left' "$base.log" 2>/dev/null | tail -n 1 || true)
+      note "   ⏳ идёт${prog:+: осталось ${prog% msgs left} писем}. Журнал: tail -f $base.log"
+      note "   Остановить: js-mail migrate stop"
+    else
+      note "   ❓ прерван (сервер перезагружался?) — запустите перенос ещё раз, он докачает остальное"
+    fi
+  done < <(find "$MIGRATE_DIR" -maxdepth 1 -name '*.info' | sort -r | head -n "$n")
+}
+
+migrate_stop() {
+  local c
+  c=$(docker ps --format '{{.Names}}' | grep '^js-mail-migrate-' || true)
+  [[ -n "$c" ]] || { ok "Сейчас перенос не идёт."; return 0; }
+  # shellcheck disable=SC2086
+  docker stop $c >/dev/null && ok "Перенос остановлен. Повторный запуск продолжит с того же места."
+}
 
 # ============================================================================
 # Обновления
@@ -2685,6 +2798,21 @@ update_service() {
 
 do_update() (
   [[ -f "$NPM_DIR/compose.yaml" && -f "$STALWART_DIR/compose.yaml" ]] || die "Сначала выполните установку."
+  # Свежий бэкап перед обновлением: если что-то пойдёт не так, есть к чему вернуться
+  if [[ "${1:-}" == "--no-backup" ]]; then UPDATE_NO_BACKUP=1; fi
+  if s3_configured && [[ "${UPDATE_NO_BACKUP:-0}" != "1" ]]; then
+    step "💾 Бэкап перед обновлением"
+    if ! do_backup; then
+      warn "Бэкап перед обновлением не выполнен."
+      if has_tty && confirm "Обновлять без свежего бэкапа?"; then
+        warn "Продолжаю без бэкапа."
+      else
+        die "Обновление отменено. Обновить без бэкапа: js-mail update --no-backup"
+      fi
+    fi
+  elif ! s3_configured; then
+    note "Бэкапы не настроены — обновление идёт без страховочной копии (настроить: js-mail backup-setup)."
+  fi
   acquire_lock
   local failed=0
   install_ru_ca
@@ -2820,21 +2948,46 @@ EOF
   note "Бэкапы в S3 не тронуты."
 )
 
+# changelog_since ВЕРСИЯ ФАЙЛ — разделы «## X.Y.Z» CHANGELOG.md новее указанной версии
+changelog_since() {
+  awk -v cur="$1" '
+    function newer(a, b,   x, y, i, n) {
+      n = split(a, x, "."); split(b, y, ".")
+      for (i = 1; i <= 3; i++) { if ((x[i] + 0) > (y[i] + 0)) return 1; if ((x[i] + 0) < (y[i] + 0)) return 0 }
+      return 0
+    }
+    /^## / { show = newer($2, cur) }
+    /^# / { next }
+    show' "$2"
+}
+
 do_self_update() (
-  local tmp
+  local tmp chl newv
   tmp=$(mktemp)
-  trap 'rm -f "$tmp"' EXIT
+  chl=$(mktemp)
+  trap 'rm -f "$tmp" "$chl"' EXIT
   download_script "$tmp" || die "Обновление отменено."
   if cmp -s "$tmp" "$SELF_PATH"; then
     ok "У вас уже последняя версия ($JS_VERSION)."
     exit 0
   fi
+  newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -n 1)
+  # Что нового: CHANGELOG.md из того же коммита, что и скачанный скрипт
+  if [[ "$DL_URL" == */install.sh ]] && curl -fsSL -m 20 "${DL_URL%/*}/CHANGELOG.md" -o "$chl" 2>/dev/null \
+      && [[ -n "$(changelog_since "$JS_VERSION" "$chl")" ]]; then
+    hdr "🆕 ЧТО НОВОГО: $JS_VERSION → ${newv:-?}"
+    changelog_since "$JS_VERSION" "$chl" | sed -e 's/^## \(.*\)/\n   ▶ \1/' -e '/^$/d' -e 's/`//g' -e 's/^- /     • /' -e 's/^  - /       – /'
+    printf '\n'
+  else
+    log "Доступна версия ${newv:-?} (у вас $JS_VERSION)."
+  fi
+  if has_tty && [[ "${ASSUME_YES:-0}" != "1" ]]; then
+    confirm "Обновить js-mail до ${newv:-новой версии}?" || { log "Отменено."; exit 0; }
+  fi
   if [[ -f "$SELF_PATH" ]]; then cp -p "$SELF_PATH" "$SELF_PATH.bak"; fi
   install -m 755 "$tmp" "$SELF_PATH.new"
   mv -f "$SELF_PATH.new" "$SELF_PATH"
   ln -sfn "$SELF_PATH" "$LINK_PATH"
-  local newv
-  newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH" | head -n 1)
   if [[ -n "$newv" ]]; then printf '%s %s\n' "$(date +%s)" "$newv" >"$LATEST_STATE"; fi
   ok "js-mail обновлён до версии ${newv:-?}. Прежняя версия: $SELF_PATH.bak"
 )
@@ -3616,7 +3769,7 @@ mb_ask_password() {
 mb_client_hint() {
   note "Почтовые программы: IMAP $MAIL_HOSTNAME:993 SSL/TLS · SMTP $MAIL_HOSTNAME:465 SSL/TLS · логин $1"
   if nc_ready; then
-    note "Веб-почта: у пользователя Nextcloud укажите email $1 и тот же пароль (js-mail webmail)."
+    note "Веб-почта: https://$NC_DOMAIN — вход под $1 с тем же паролем, приложение «Почта»."
   fi
 }
 
@@ -3635,7 +3788,8 @@ mb_list() {
       if (( q > 0 )); then q=" из $(human_bytes "$q")"; else q=""; fi
       note "      занято $(human_bytes "$used")$q${al:+ · псевдонимы: $al}"
     done
-  note "Команды: js-mail mailbox add | passwd | alias | quota | del <адрес>  (или пункт 1 меню)"
+  note "Команды: js-mail mailbox add | passwd | alias | quota | forward | vacation | del <адрес>  (или пункт 1 меню)"
+  note "Журнал писем: js-mail maillog <адрес> · спам: js-mail spam"
 }
 
 mb_add() {
@@ -3665,6 +3819,7 @@ mb_add() {
   out=$(st_cli "${args[@]}" 2>&1) || die "Stalwart не создал ящик: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   ok "Ящик $addr создан."
   if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
+  [[ "${MB_NC:-1}" == "0" ]] || nc_user_add "$addr" "$name" "$pass"
   mb_client_hint "$addr"
 }
 
@@ -3687,7 +3842,8 @@ mb_passwd() {
     save_cluster
     note "Это администратор Stalwart: новый пароль показан и в js-mail info."
   fi
-  note "Обновите пароль в почтовых программах и, если есть, у пользователя Nextcloud (веб-почта)."
+  nc_user_passwd "$addr" "$pass"
+  note "Обновите пароль в почтовых программах (телефон, Thunderbird, Outlook)."
 }
 
 mb_del() {
@@ -3704,6 +3860,7 @@ mb_del() {
   fi
   st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
   ok "Ящик $addr удалён."
+  nc_user_del "$addr"
 }
 
 # mb_alias АДРЕС add|del ПСЕВДОНИМ
@@ -3762,6 +3919,442 @@ mb_quota() {
   if (( gb == 0 )); then ok "Квота $addr снята."; else ok "Квота $addr: $gb ГБ."; fi
 }
 
+# ----------------------------------------------------------------------------
+# JMAP: пересылка, автоответ, спам. Администратор (API-ключ) работает с любым ящиком,
+# передавая его accountId — это id учётной записи из stalwart-cli.
+# ----------------------------------------------------------------------------
+JMAP_USING='["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:vacationresponse","urn:stalwart:jmap"]'
+
+# st_jmap ЗАПРОС — сырой JMAP-запрос; curl из контейнера Stalwart, секреты только через stdin
+st_jmap() {
+  local auth
+  if [[ -n "$STALWART_API_KEY" ]]; then
+    auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
+  else
+    auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"
+  fi
+  # По имени, а не 127.0.0.1: с адреса loopback Stalwart ключ не принимает
+  printf '%s\nheader = "Content-Type: application/json"\ndata-binary = %s\n' "$auth" "$(curl_cfg_q "$1")" \
+    | docker exec -i stalwart-mail curl -sS -m 60 -K - http://stalwart-mail:8080/jmap
+}
+
+# jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
+jm() {
+  local out e
+  out=$(st_jmap "$(jq -cn --argjson u "$JMAP_USING" --argjson c "$1" '{using: $u, methodCalls: $c}')" 2>&1) || {
+    printf 'JMAP: %s\n' "$out" >&2; return 1; }
+  if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then
+    printf 'JMAP: %s\n' "$(jq -r '.detail // .title // .' <<<"$out" 2>/dev/null | head -c 300)" >&2
+    return 1
+  fi
+  e=$(jq -r '[.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
+      + [.methodResponses[] | .[1] | (.notCreated, .notUpdated, .notDestroyed) // {} | to_entries[]
+         | (.value.type + ": " + (.value.description // "") + " " + ((.value.properties // []) | join(",")))]
+      | join("; ")' <<<"$out")
+  if [[ -n "$e" ]]; then printf 'JMAP: %s\n' "$e" >&2; return 1; fi
+  printf '%s' "$out"
+}
+
+# Ответ метода № N (по порядку в запросе)
+jr() { jq -c ".methodResponses[$1][1]"; }
+
+mb_ask_addr() {
+  local __v="$1" usage="$2" cur="${!1}"
+  if [[ -z "$cur" ]]; then
+    has_tty || die "Использование: $usage"
+    ask cur "Адрес ящика"
+  fi
+  printf -v "$__v" '%s' "$(mb_addr "$cur")"
+}
+
+valid_email() { [[ "$1" =~ ^[^@[:space:],\"\<\>]+@[^@[:space:],\"\<\>]+\.[^@[:space:],\"\<\>]+$ ]]; }
+
+FWD_RULE="js-mail: пересылка"
+
+# mb_forward АДРЕС [куда[,куда2] [copy|move] | off]
+mb_forward() {
+  local addr="${1:-}" to="${2:-}" mode="${3:-copy}" id rules cur keep a list='{}'
+  mb_ask_addr addr "js-mail mailbox forward <ящик> <куда>|off [copy|move]"
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  rules=$(jm "$(jq -cn --arg a "$id" '[["x:MailRule/get", {accountId: $a}, "0"]]')" | jr 0) \
+    || die "Stalwart не вернул правила ящика."
+  cur=$(jq -c --arg n "$FWD_RULE" '[.list[] | select(.name == $n)]' <<<"$rules")
+  if [[ -z "$to" ]]; then
+    if jq -e 'length > 0' >/dev/null <<<"$cur"; then
+      kv "↪️ " "Пересылка" "$(jq -r '.[0].actions.redirect.addresses | keys | join(", ")' <<<"$cur")"
+      if jq -e '.[0].actions.redirect.keepCopy' >/dev/null <<<"$cur"; then note "Копия остаётся в ящике $addr."
+      else note "В ящике $addr письма не остаются."; fi
+    else
+      kv "↪️ " "Пересылка" "выключена"
+    fi
+    has_tty || return 0
+    ask to "Куда пересылать (адреса через запятую; off — выключить; Enter — не менять)" ""
+    [[ -n "$to" ]] || return 0
+    if [[ "$to" != "off" ]]; then
+      ask keep "Оставлять копию в ящике $addr? (y/n)" "y"
+      if [[ "$keep" =~ ^[nNнН] ]]; then mode=move; else mode=copy; fi
+    fi
+  fi
+  case "$mode" in copy) keep=true ;; move) keep=false ;; *) die "Режим — copy (с копией) или move (без копии)." ;; esac
+  if [[ "$to" != "off" ]]; then
+    to="${to//[[:space:]]/}"
+    local -a addrs=()
+    IFS=',' read -r -a addrs <<<"${to,,}"
+    for a in "${addrs[@]}"; do
+      [[ -n "$a" ]] || continue
+      valid_email "$a" || die "Некорректный адрес: $a"
+      [[ "$a" != "$addr" ]] || die "Пересылка в тот же ящик зациклит почту."
+      list=$(jq -c --arg a "$a" '. + {($a): true}' <<<"$list")
+    done
+    [[ "$list" != "{}" ]] || die "Не указан адрес для пересылки."
+  fi
+  # Сначала новое правило, затем удаление старого: при ошибке прежняя пересылка остаётся
+  if [[ "$list" != "{}" ]]; then
+    jm "$(jq -cn --arg acc "$id" --arg n "$FWD_RULE" --argjson l "$list" --argjson k "$keep" \
+        '[["x:MailRule/set", {accountId: $acc, create: {f: {name: $n, actions: {redirect: {addresses: $l, keepCopy: $k}}}}}, "0"]]')" >/dev/null \
+      || die "Stalwart не сохранил пересылку (не больше 5 адресов; после обновления js-mail выполните js-mail update)."
+  fi
+  if jq -e 'length > 0' >/dev/null <<<"$cur"; then
+    jm "$(jq -cn --arg acc "$id" --argjson old "$cur" '[["x:MailRule/set", {accountId: $acc, destroy: [$old[].id]}, "0"]]')" >/dev/null \
+      || die "Stalwart не удалил прежнее правило пересылки."
+  fi
+  if [[ "$to" == "off" ]]; then
+    ok "Пересылка с $addr выключена."
+  else
+    ok "Письма на $addr пересылаются: $(jq -r 'keys | join(", ")' <<<"$list")$([[ $keep == true ]] && printf ' (копия остаётся в ящике)')"
+    note "Выключить: js-mail mailbox forward $addr off"
+  fi
+}
+
+# mb_vacation АДРЕС on|off|status [текст] [до ГГГГ-ММ-ДД]
+mb_vacation() {
+  local addr="${1:-}" act="${2:-}" text="${3:-}" till="${4:-}" id v subj="${VACATION_SUBJECT:-}" upd
+  mb_ask_addr addr "js-mail mailbox vacation <ящик> on \"текст\" [до ГГГГ-ММ-ДД] | off | status"
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  v=$(jm "$(jq -cn --arg a "$id" '[["VacationResponse/get", {accountId: $a}, "0"]]')" | jr 0 | jq -c '.list[0] // {}') \
+    || die "Stalwart не вернул настройки автоответа."
+  if [[ -z "$act" || "$act" == "status" ]]; then
+    if jq -e '.isEnabled == true' >/dev/null <<<"$v"; then
+      kv "🏖️ " "Автоответ" "включён$(jq -r 'if .toDate then " до " + (.toDate | .[0:10]) else "" end' <<<"$v")"
+      note "Тема: $(jq -r '.subject // "(как у письма)"' <<<"$v")"
+      jq -r '.textBody // ""' <<<"$v" | sed 's/^/      /'
+    else
+      kv "🏖️ " "Автоответ" "выключен"
+    fi
+    [[ -z "$act" ]] && has_tty || return 0
+    ask act "on — включить, off — выключить, Enter — не менять" ""
+    [[ -n "$act" ]] || return 0
+  fi
+  case "$act" in
+    off)
+      jm "$(jq -cn --arg a "$id" '[["VacationResponse/set", {accountId: $a, update: {singleton: {isEnabled: false}}}, "0"]]')" >/dev/null \
+        || die "Stalwart не выключил автоответ."
+      ok "Автоответ $addr выключен." ;;
+    on)
+      if [[ -z "$text" ]]; then
+        has_tty || die "Укажите текст автоответа."
+        ask subj "Тема ответа" "${subj:-Автоответ}"
+        ask text "Текст (например: Я в отпуске до 10 января, по срочным вопросам — info@$MAIL_DOMAIN)"
+        ask till "Действует до (ГГГГ-ММ-ДД; Enter — пока не выключите)" ""
+      fi
+      [[ -n "$text" ]] || die "Пустой текст автоответа."
+      local to_date=null
+      if [[ -n "$till" ]]; then
+        [[ "$till" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && to_date=$(date -u -d "$till 23:59:59" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) \
+          || die "Дата — в формате ГГГГ-ММ-ДД."
+        (( $(date -d "$till 23:59:59" +%s) > $(date +%s) )) || die "Дата $till уже прошла."
+        to_date="\"$to_date\""
+      fi
+      upd=$(jq -cn --arg s "${subj:-Автоответ}" --arg t "$text" --argjson d "$to_date" \
+        '{isEnabled: true, fromDate: null, toDate: $d, subject: $s, textBody: $t}')
+      jm "$(jq -cn --arg a "$id" --argjson u "$upd" '[["VacationResponse/set", {accountId: $a, update: {singleton: $u}}, "0"]]')" >/dev/null \
+        || die "Stalwart не включил автоответ."
+      ok "Автоответ $addr включён${till:+ до $till}. Одному отправителю он уходит не чаще раза в неделю."
+      note "Выключить: js-mail mailbox vacation $addr off" ;;
+    *) die "Действие — on, off или status." ;;
+  esac
+}
+
+# ----------------------------------------------------------------------------
+# Спам: что попало в «Спам», доверенные отправители
+# ----------------------------------------------------------------------------
+# id папки по роли (junk, inbox)
+jm_role_box() {
+  jm "$(jq -cn --arg a "$1" --arg r "$2" '[["Mailbox/query", {accountId: $a, filter: {role: $r}}, "0"]]')" \
+    | jr 0 | jq -r '.ids[0] // empty'
+}
+
+# «адрес<TAB>id» всех ящиков или одного
+spam_accounts() {
+  local who="$1"
+  if [[ -n "$who" && "$who" != "all" ]]; then
+    who=$(mb_addr "$who")
+    printf '%s\t%s\n' "$who" "$(mb_find "$who")"
+  else
+    st_cli query account --fields id,emailAddress --json 2>/dev/null \
+      | jq -r 'select(.emailAddress != null) | [.emailAddress, .id] | @tsv' | sort
+  fi
+}
+
+spam_list() {
+  local who="${1:-}" hours="${2:-24}" addr id junk since out n total=0
+  [[ "$hours" =~ ^[0-9]+$ && "$hours" -gt 0 ]] || die "Период — число часов."
+  mb_need_stalwart
+  since=$(date -u -d "-$hours hours" +%Y-%m-%dT%H:%M:%SZ)
+  hdr "🗑️  СПАМ ЗА $hours Ч"
+  while IFS=$'\t' read -r addr id; do
+    [[ -n "$id" ]] || continue
+    junk=$(jm_role_box "$id" junk) || continue
+    [[ -n "$junk" ]] || continue
+    out=$(jm "$(jq -cn --arg a "$id" --arg j "$junk" --arg s "$since" '[
+        ["Email/query", {accountId: $a, filter: {inMailbox: $j, after: $s}, sort: [{property: "receivedAt", isAscending: false}], limit: 50}, "0"],
+        ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt"]}, "1"]]')" | jr 1) \
+      || { warn "$addr: не удалось прочитать папку «Спам»."; continue; }
+    n=$(jq '.list | length' <<<"$out")
+    (( n > 0 )) || continue
+    total=$(( total + n ))
+    printf '   📮 %s%s%s — %s\n' "$C_V" "$addr" "$C_0" "$n"
+    jq -r '.list[] | [.receivedAt, ((.from // [])[0].email // "?"), ((.subject // "(без темы)") | .[0:60])] | @tsv' <<<"$out" \
+      | while IFS=$'\t' read -r t f s; do
+          printf '      %s  %-32s %s\n' "$(date -d "$t" '+%d.%m %H:%M')" "$f" "$s"
+        done
+  done < <(spam_accounts "$who")
+  if (( total == 0 )); then ok "В папках «Спам» нет писем за $hours ч."; return 0; fi
+  note "Письмо не спам? js-mail spam allow <ящик> <отправитель или @домен> — отправитель станет"
+  note "доверенным, а его письма из «Спама» вернутся во «Входящие»."
+}
+
+# spam_allow ЯЩИК|all ОТПРАВИТЕЛЬ|@домен
+spam_allow() {
+  local who="${1:-}" snd="${2:-}" addr id cur junk inbox found moved
+  if [[ -z "$who" ]]; then has_tty || die "Использование: js-mail spam allow <ящик|all> <адрес|@домен>"; ask who "Для какого ящика (all — для всех)" "all"; fi
+  if [[ -z "$snd" ]]; then has_tty || die "Укажите отправителя."; ask snd "Отправитель (адрес или @домен)"; fi
+  snd="${snd,,}"
+  [[ "$snd" =~ ^@[^@[:space:]]+\.[^@[:space:]]+$ ]] || valid_email "$snd" || die "Укажите адрес или @домен: $snd"
+  mb_need_stalwart
+  while IFS=$'\t' read -r addr id; do
+    [[ -n "$id" ]] || continue
+    cur=$(jm "$(jq -cn --arg a "$id" '[["x:SafeSender/get", {accountId: $a}, "0"]]')" | jr 0) \
+      || { warn "$addr: не удалось прочитать доверенных отправителей."; continue; }
+    if ! jq -e --arg s "$snd" 'any(.list[]; (.address | ascii_downcase) == $s)' >/dev/null <<<"$cur"; then
+      jm "$(jq -cn --arg a "$id" --arg s "$snd" '[["x:SafeSender/set", {accountId: $a, create: {s: {address: $s}}}, "0"]]')" >/dev/null \
+        || { warn "$addr: Stalwart не добавил доверенного отправителя."; continue; }
+    fi
+    moved=0
+    junk=$(jm_role_box "$id" junk || true)
+    inbox=$(jm_role_box "$id" inbox || true)
+    if [[ -n "$junk" && -n "$inbox" ]]; then
+      found=$(jm "$(jq -cn --arg a "$id" --arg j "$junk" --arg s "$snd" \
+          '[["Email/query", {accountId: $a, filter: {inMailbox: $j, from: $s}, limit: 500}, "0"]]')" | jr 0 | jq -c '.ids // []' || echo '[]')
+      moved=$(jq 'length' <<<"$found")
+      if (( moved > 0 )); then
+        jm "$(jq -cn --arg a "$id" --arg i "$inbox" --argjson ids "$found" \
+            '[["Email/set", {accountId: $a, update: ([$ids[] | {(.): {mailboxIds: {($i): true}}}] | add)}, "0"]]')" >/dev/null \
+          || { warn "$addr: не удалось вернуть письма во «Входящие»."; moved=0; }
+      fi
+    fi
+    if (( moved > 0 )); then
+      ok "$addr: $snd — доверенный отправитель, во «Входящие» возвращено писем: $moved."
+    else
+      ok "$addr: $snd — доверенный отправитель."
+    fi
+  done < <(spam_accounts "$who")
+}
+
+spam_allowed() {
+  local who="${1:-}" addr id l any=0
+  mb_need_stalwart
+  hdr "✅ ДОВЕРЕННЫЕ ОТПРАВИТЕЛИ"
+  while IFS=$'\t' read -r addr id; do
+    [[ -n "$id" ]] || continue
+    l=$(jm "$(jq -cn --arg a "$id" '[["x:SafeSender/get", {accountId: $a}, "0"]]')" | jr 0 | jq -r '[.list[].address] | join(", ")' || true)
+    [[ -n "$l" ]] || continue
+    any=1
+    printf '   📮 %s%s%s: %s\n' "$C_V" "$addr" "$C_0" "$l"
+  done < <(spam_accounts "$who")
+  if (( any )); then note "Убрать: js-mail spam disallow <ящик|all> <отправитель>"
+  else note "Доверенных отправителей нет. Добавить: js-mail spam allow <ящик|all> <адрес|@домен>"; fi
+}
+
+spam_disallow() {
+  local who="${1:-}" snd="${2,,}" addr id ids
+  [[ -n "$who" && -n "$snd" ]] || die "Использование: js-mail spam disallow <ящик|all> <адрес|@домен>"
+  mb_need_stalwart
+  while IFS=$'\t' read -r addr id; do
+    [[ -n "$id" ]] || continue
+    ids=$(jm "$(jq -cn --arg a "$id" '[["x:SafeSender/get", {accountId: $a}, "0"]]')" | jr 0 \
+      | jq -c --arg s "$snd" '[.list[] | select((.address | ascii_downcase) == $s) | .id]') || continue
+    [[ "$ids" != "[]" ]] || continue
+    jm "$(jq -cn --arg a "$id" --argjson d "$ids" '[["x:SafeSender/set", {accountId: $a, destroy: $d}, "0"]]')" >/dev/null \
+      && ok "$addr: $snd больше не доверенный."
+  done < <(spam_accounts "$who")
+}
+
+do_spam() (
+  local sub="${1:-list}"
+  [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
+  shift || true
+  case "$sub" in
+    list|ls)  spam_list "$@" ;;
+    allow)    spam_allow "$@" ;;
+    allowed)  spam_allowed "$@" ;;
+    disallow) spam_disallow "$@" ;;
+    help|-h)  note "js-mail spam [ящик|all] [часов] | allow <ящик|all> <адрес|@домен> | allowed | disallow <ящик|all> <адрес>" ;;
+    [0-9]*)   spam_list "" "$sub" ;;
+    *)        spam_list "$sub" "$@" ;;
+  esac
+)
+
+# ----------------------------------------------------------------------------
+# Журнал писем из логов Stalwart: принято, отклонено (и почему), спам, доставка
+# ----------------------------------------------------------------------------
+# maillog_parse АДРЕС|"" ФАЙЛ — читает журнал Stalwart (файл дважды), печатает «время<TAB>значок<TAB>текст»
+maillog_parse() {
+  awk -v who="${1,,}" '
+    function fld(k,   r) {
+      if (match(L, " " k " = \"[^\"]*\"")) { r = substr(L, RSTART, RLENGTH); sub(/^[^"]*"/, "", r); sub(/"$/, "", r); return r }
+      if (match(L, " " k " = \\[[^]]*\\]")) { r = substr(L, RSTART, RLENGTH); sub(/^[^[]*\[/, "", r); sub(/\]$/, "", r); gsub(/"/, "", r); gsub(/,/, ", ", r); return r }
+      if (match(L, " " k " = [^,]*")) { r = substr(L, RSTART, RLENGTH); sub(/^[^=]*= /, "", r); return r }
+      return ""
+    }
+    function ev(   r) {
+      if (match(L, /\([a-z0-9-]+\.[a-z0-9.-]+\) /)) { r = substr(L, RSTART + 1, RLENGTH - 3); return r }
+      return ""
+    }
+    function desc(   r) { r = L; sub(/^[^ ]+ [A-Z]+ /, "", r); sub(/ \([a-z0-9-]+\.[a-z0-9.-]+\) .*$/, "", r); return r }
+    function ip() { r0 = fld("remoteIp"); return (r0 == "" ? "" : " [" r0 "]") }
+    { L = $0 }
+    # Первый проход: сеансы и письма, где встречается адрес
+    NR == FNR {
+      if (who == "" || index(tolower(L), "\"" who "\"") == 0) next
+      s = fld("remoteIp") ":" fld("remotePort"); if (s != ":") sess[s] = 1
+      q = fld("queueId"); if (q != "") qid[q] = 1
+      next
+    }
+    {
+      e = ev(); if (e == "") next
+      if (who != "") {
+        s = fld("remoteIp") ":" fld("remotePort"); q = fld("queueId")
+        if (!((s != ":" && s in sess) || (q != "" && q in qid))) next
+      }
+      t = $1; ln = fld("listenerId")
+      if (e == "queue.message-queued")                 out = "📥\tпринято: " fld("from") " → " fld("to") ip()
+      else if (e == "queue.authenticated-message-queued") out = "📤\tотправлено: " fld("from") " → " fld("to")
+      else if (e == "queue.autogenerated-queued")      out = "↪️\tпересылка/автоответ/уведомление: " fld("from") " → " fld("to")
+      else if (e == "message-ingest.ham")              out = "✅\tво «Входящие»: " fld("from") " → " fld("to")
+      else if (e == "message-ingest.spam")             out = "🗑️\tв «Спам»: " fld("from") " → " fld("to")
+      else if (e ~ /^message-ingest\./)                out = "⚠️\t" desc() ": " fld("from") " → " fld("to")
+      else if (e == "delivery.delivered")              out = "✅\tдоставлено на " fld("hostname") ": " fld("to") " (" fld("code") ")"
+      else if (e ~ /^delivery\./ && e ~ /fail|error|refus|reject|timeout|expired|unavailable|dsn/) out = "⏳\t" desc() ": " fld("to") " — " fld("details")
+      else if (e == "smtp.mailbox-does-not-exist")     out = "⛔\tотклонено — нет такого ящика: " fld("to") ip()
+      else if (e ~ /^smtp\./ && e !~ /^smtp\.(ehlo|mail-from|rcpt-to|(spf|dkim|dmarc|arc|iprev)[a-z-]*|starttls|connection-start|connection-end|helo|data|quit|noop|rset|auth|vrfy|expn|lhlo|request-body|raw-input|raw-output|command)$/ \
+               && (ln == "smtp" || who != "") && e ~ /reject|denied|block|dnsbl|rate|greylist|not-allowed|too-many|invalid|fail|spam|limit|loop|relay|unsupported|mismatch|exceed/)
+                                                       out = "⛔\t" desc() ": " fld("from") fld("to") fld("reason") ip()
+      else if (e ~ /^security\./ && (ln == "smtp" || ln == "submissions" || ln == "submission")) out = "🚫\t" desc() ip()
+      else next
+      print t "\t" out
+    }' "$2" "$2"
+}
+
+do_maillog() (
+  local who="${1:-}" hours="${2:-}" tmp rows n
+  [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
+  container_running stalwart-mail || die "Stalwart не запущен."
+  if [[ "$who" =~ ^[0-9]+$ ]]; then hours="$who"; who=""; fi
+  if [[ -z "$who" ]] && has_tty && [[ -z "$hours" ]]; then
+    ask who "Адрес (Enter — все письма)" ""
+  fi
+  [[ -z "$who" ]] || who=$(mb_addr "$who")
+  hours="${hours:-24}"
+  [[ "$hours" =~ ^[0-9]+$ && "$hours" -gt 0 ]] || die "Период — число часов."
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"' EXIT
+  docker logs --since "${hours}h" stalwart-mail >"$tmp" 2>&1 || true
+  rows=$(maillog_parse "$who" "$tmp" | tail -n "${MAILLOG_LINES:-60}")
+  hdr "📜 ЖУРНАЛ ПИСЕМ${who:+ · $who} · $hours ч"
+  if [[ -z "$rows" ]]; then
+    note "Событий нет${who:+ для $who}."
+  else
+    n=$(wc -l <<<"$rows")
+    paste <(cut -f1 <<<"$rows" | date -f - '+%d.%m %H:%M:%S' 2>/dev/null) <(cut -f2- <<<"$rows") \
+      | while IFS=$'\t' read -r t ic tx; do printf '   %s%s%s  %s %s\n' "$C_D" "$t" "$C_0" "$ic" "$tx"; done
+    (( n < ${MAILLOG_LINES:-60} )) || note "Показаны последние ${MAILLOG_LINES:-60} событий (больше: MAILLOG_LINES=200 js-mail maillog ...)."
+  fi
+  note "📥 принято · ✅ доставлено · 🗑️ спам · ⛔ отклонено · ⏳ не доставлено (повтор) · ↪️ пересылка/автоответ"
+  if [[ -n "$who" ]]; then
+    note "Письмо не пришло, а в журнале его нет? Отправитель не дошёл до сервера: проверьте MX-запись"
+    note "(js-mail dns), проброс порта 25 на роутере (js-mail ports) и попросите отправителя повторить."
+  fi
+)
+
+# Последнее письмо, принятое на порт 25 с внешнего (не частного) адреса: «unix-время IP» или пусто
+last_inbound_external() {
+  docker logs --since "${1:-168}h" stalwart-mail 2>&1 \
+    | grep -F '(queue.message-queued)' | grep -F 'listenerId = "smtp"' \
+    | grep -vE 'remoteIp = (127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|::1|f[cd]|fe80)' \
+    | tail -n 1 | sed -nE 's/^([^ ]+) .*remoteIp = ([^,]+),.*/\1 \2/p' \
+    | while read -r t a; do printf '%s %s\n' "$(date -d "$t" +%s 2>/dev/null || echo 0)" "$a"; done
+}
+
+# ----------------------------------------------------------------------------
+# Пользователи Nextcloud для ящиков (веб-почта подключается по email и паролю)
+# ----------------------------------------------------------------------------
+# uid пользователей Nextcloud, у которых указан этот email
+nc_users_by_email() {
+  nc_occ user:list --info --output=json 2>/dev/null \
+    | jq -r --arg e "${1,,}" 'to_entries[] | select((.value.email // "" | ascii_downcase) == $e) | .key' 2>/dev/null || true
+}
+
+nc_occ_pass() {
+  local pass="$1"
+  shift
+  OC_PASS="$pass" docker exec -e OC_PASS --user www-data nextcloud-aio-nextcloud php occ "$@"
+}
+
+nc_user_add() {
+  local addr="$1" name="$2" pass="$3" out
+  nc_ready || return 0
+  if [[ -n "$(nc_users_by_email "$addr")" ]] || nc_occ user:info "$addr" >/dev/null 2>&1; then
+    note "Пользователь Nextcloud с адресом $addr уже есть — его не трогаю."
+    return 0
+  fi
+  if ! out=$(nc_occ_pass "$pass" user:add --password-from-env --display-name="${name:-$addr}" "$addr" 2>&1); then
+    warn "Nextcloud не создал пользователя $addr: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
+    note "Частая причина — политика паролей Nextcloud. Создайте пользователя в Nextcloud вручную с email $addr."
+    return 0
+  fi
+  nc_occ user:setting "$addr" settings email "$addr" >/dev/null 2>&1 || warn "Nextcloud: не удалось указать email у $addr."
+  ok "Nextcloud: пользователь $addr создан — тот же пароль, почта откроется в приложении «Почта»."
+}
+
+nc_user_passwd() {
+  local addr="$1" pass="$2" u out
+  nc_ready || return 0
+  while read -r u; do
+    [[ -n "$u" ]] || continue
+    if out=$(nc_occ_pass "$pass" user:resetpassword --password-from-env "$u" 2>&1); then
+      ok "Nextcloud: пароль пользователя $u тоже изменён (веб-почта продолжит работать)."
+    else
+      warn "Nextcloud не сменил пароль $u: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
+    fi
+  done < <(nc_users_by_email "$addr")
+}
+
+nc_user_del() {
+  local addr="$1" u
+  nc_ready || return 0
+  while read -r u; do
+    [[ -n "$u" ]] || continue
+    if [[ "${MB_DEL_NC:-}" == "1" ]] || confirm "Удалить и пользователя Nextcloud «$u» вместе с его файлами?"; then
+      nc_occ user:delete "$u" >/dev/null 2>&1 && ok "Nextcloud: пользователь $u удалён." || warn "Nextcloud не удалил $u."
+    else
+      note "Пользователь Nextcloud «$u» оставлен (его файлы сохранены)."
+    fi
+  done < <(nc_users_by_email "$addr")
+}
+
 do_mailbox() (
   local sub="${1:-list}"
   [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
@@ -3773,7 +4366,9 @@ do_mailbox() (
     del|delete|rm|remove) mb_del "$@" ;;
     alias)          mb_alias "$@" ;;
     quota)          mb_quota "$@" ;;
-    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | del <адрес>" ;;
+    forward|fwd)    mb_forward "$@" ;;
+    vacation|away)  mb_vacation "$@" ;;
+    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | forward <адрес> <куда>|off | vacation <адрес> on|off | del <адрес>" ;;
   esac
 )
 
@@ -3782,7 +4377,8 @@ mailbox_submenu() {
   SUBMENU_BACK=0
   printf '\n📮 Почтовые ящики\n'
   printf '  1) 📋 Список ящиков\n  2) ➕ Создать ящик\n  3) 🔐 Сменить пароль\n'
-  printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ➖ Удалить ящик\n  0) ↩️  Назад\n'
+  printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ↪️  Пересылка\n  7) 🏖️  Автоответ (отпуск)\n'
+  printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n 10) 📜 Журнал писем ящика\n 11) ➖ Удалить ящик\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_mailbox list ;;
@@ -3790,7 +4386,12 @@ mailbox_submenu() {
     3) run_action do_mailbox passwd ;;
     4) run_action do_mailbox alias ;;
     5) run_action do_mailbox quota ;;
-    6) run_action do_mailbox del ;;
+    6) run_action do_mailbox forward ;;
+    7) run_action do_mailbox vacation ;;
+    8) run_action do_spam list ;;
+    9) run_action do_spam allow ;;
+    10) run_action do_maillog ;;
+    11) run_action do_mailbox del ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -4160,6 +4761,24 @@ do_health() (
       intercepted*) bad out25 "Исходящий порт 25 перехватывает провайдер (${p25#intercepted }) — нужен релей: js-mail relay" ;;
       *) bad out25 "Исходящий порт 25 закрыт — письма наружу не уйдут. Откройте его у провайдера или настройте релей: js-mail relay" ;;
     esac
+  fi
+  # Входящая почта: письмо извне на порт 25 доказывает, что MX, DNS и проброс порта работают.
+  # Только подсказка, не сбой: на тихом ящике писем может не быть и при исправной настройке.
+  if [[ "$cron_mode" != "--cron" ]] && container_running stalwart-mail; then
+    local inb up_s started
+    inb=$(last_inbound_external 168 || true)
+    if [[ -n "$inb" ]]; then
+      good "Входящий порт 25: последнее письмо извне $(ago "${inb%% *}") (с ${inb#* })"
+    else
+      started=$(docker inspect -f '{{.State.StartedAt}}' stalwart-mail 2>/dev/null || true)
+      up_s=$(( $(date +%s) - $(date -d "${started:-now}" +%s 2>/dev/null || date +%s) ))
+      if (( up_s > 3 * 86400 )); then
+        warn "За 7 дней ни одного письма извне на порт 25 — возможно, входящая почта не доходит."
+      else
+        note "Писем извне на порт 25 с запуска Stalwart ещё не было."
+      fi
+      note "Проверить входящую: js-mail test-send (ответ port25.com приходит входящим письмом) · журнал: js-mail maillog"
+    fi
   fi
 
   section "🔐 SSL-сертификаты"
@@ -4609,8 +5228,12 @@ js-mail $JS_VERSION — управление почтой и облаком
   webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
   report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
   unban [IP]       снять блокировку IP (Stalwart и Fail2ban)
-  mailbox list|add|passwd|alias|quota|del ...   почтовые ящики
-                   (alias <ящик> add|del <псевдоним>, quota <ящик> <ГБ>)
+  mailbox list|add|passwd|alias|quota|forward|vacation|del ...   почтовые ящики
+                   (alias <ящик> add|del <псевдоним>, quota <ящик> <ГБ>,
+                    forward <ящик> <куда>|off [copy|move], vacation <ящик> on "текст" [ГГГГ-ММ-ДД]|off)
+  maillog [ящик] [часов]   журнал писем: принято, отклонено и почему, спам, доставка
+  spam [ящик] [часов]      что попало в «Спам» (по умолчанию за сутки, все ящики)
+  spam allow <ящик|all> <адрес|@домен>   не спам: доверять отправителю, вернуть его письма
   test-send [адрес]  тестовое письмо: очередь, отказы, отчёт SPF/DKIM (без адреса — port25.com)
   relay setup|status|test|off   SMTP-релей для исходящей почты (порт 25 закрыт / нет PTR)
   ddns setup|run|status|off     автообновление A-записей в reg.ru при смене IP
@@ -4621,8 +5244,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
   restore          восстановление из S3
-  migrate          перенос писем (imapsync)
-  update           обновление контейнеров и сертификатов (с автооткатом)
+  migrate [status|stop]   перенос писем (imapsync) в фоне; ход переноса; остановить
+  update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
   rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
   sync-certs       передать SSL-сертификат из NPM в Stalwart
@@ -4654,6 +5277,8 @@ main() {
     notify-test)  do_notify_test ;;
     mailbox|mb)   shift; do_mailbox "$@" ;;
     test-send)    do_test_send "${2:-}" ;;
+    maillog|log)  do_maillog "${2:-}" "${3:-}" ;;
+    spam)         shift; do_spam "$@" ;;
     relay)        do_relay "${2:-status}" ;;
     ddns)         do_ddns "${2:-status}" ;;
     monitor)      do_monitor "${2:-status}" ;;
@@ -4661,8 +5286,13 @@ main() {
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
     restore)      do_restore ;;
-    migrate)      do_migrate ;;
-    update)       do_update ;;
+    migrate)      case "${2:-}" in
+                    status) migrate_status ;;
+                    stop)   migrate_stop ;;
+                    *)      do_migrate ;;
+                  esac ;;
+    migrate-run)  do_migrate_run "${2:-}" ;;
+    update)       do_update "${2:-}" ;;
     rollback)     do_rollback ;;
     uninstall)    do_uninstall ;;
     self-update)  do_self_update ;;
