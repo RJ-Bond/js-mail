@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.1"
+JS_VERSION="1.3.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2986,18 +2986,25 @@ check_memory() {
 
 # Виртуальная машина KVM (Proxmox и др.): агент для корректного выключения и показа IP
 setup_guest_agent() {
-  local virt
+  local virt dev=/dev/virtio-ports/org.qemu.guest_agent.0
   virt=$(systemd-detect-virt 2>/dev/null || true)
   [[ "$virt" == "kvm" || "$virt" == "qemu" ]] || return 0
   step "Гостевой агент QEMU ($virt)"
-  if ! dpkg -s qemu-guest-agent >/dev/null 2>&1; then
-    apt_install qemu-guest-agent >/dev/null || { warn "Не удалось установить qemu-guest-agent."; return 0; }
+  # Без канала агента служба до 90 секунд ждёт устройство (и при установке пакета тоже),
+  # поэтому без него ничего не ставим, а только подсказываем
+  if [[ ! -e "$dev" ]]; then
+    warn "В ВМ нет канала гостевого агента — пропускаю. Чтобы Proxmox видел IP и корректно выключал ВМ:"
+    warn "  ВМ → Options → QEMU Guest Agent → Use QEMU Guest Agent, затем выключите и включите ВМ"
+    warn "  и повторите «js-mail install» (или: apt install qemu-guest-agent)."
+    return 0
   fi
-  if systemctl start qemu-guest-agent >/dev/null 2>&1; then
+  if ! dpkg -s qemu-guest-agent >/dev/null 2>&1; then
+    timeout 300 apt-get install -y qemu-guest-agent >/dev/null 2>&1 || { warn "Не удалось установить qemu-guest-agent."; return 0; }
+  fi
+  if timeout 30 systemctl start qemu-guest-agent >/dev/null 2>&1; then
     ok "qemu-guest-agent работает."
   else
-    warn "qemu-guest-agent установлен, но не запущен: включите его в Proxmox"
-    warn "  (ВМ → Options → QEMU Guest Agent → Use QEMU Guest Agent), затем полностью выключите и включите ВМ."
+    warn "qemu-guest-agent не запустился: journalctl -u qemu-guest-agent"
   fi
 }
 
