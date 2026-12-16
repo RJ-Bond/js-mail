@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.4.2"
+JS_VERSION="1.5.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -41,6 +41,8 @@ DNS_DIR="$BASE_DIR/dns"
 # Файлы версий до 1.2 (удаляются при обновлении)
 LEGACY_DNS_FILES=("$BASE_DIR/dns-zone.txt" "$BASE_DIR/dns-import.zone")
 HEALTH_STATE="$BASE_DIR/health.state"
+# Итог последней проверки для шапки меню: "время число_проблем очередь<TAB>первая проблема"
+HEALTH_LAST="$BASE_DIR/health-last"
 # Последняя версия js-mail на GitHub: "время_проверки версия"
 LATEST_STATE="$BASE_DIR/latest-version"
 BACKUP_CHECK_STATE="$BASE_DIR/last-backup-check"
@@ -3164,7 +3166,7 @@ do_report() (
       L+=("Проверка: ❌ $(h "$cst") $(date -d "@$cts" '+%d.%m')")
     fi
   else
-    L+=("⚠️ Не настроены — пункт 5 меню")
+    L+=("⚠️ Не настроены — пункт 11 меню")
   fi
   L+=("")
   probs=$(do_health 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^\[FAIL\] //p')
@@ -3633,7 +3635,7 @@ mb_list() {
       if (( q > 0 )); then q=" из $(human_bytes "$q")"; else q=""; fi
       note "      занято $(human_bytes "$used")$q${al:+ · псевдонимы: $al}"
     done
-  note "Команды: js-mail mailbox add | passwd | alias | quota | del <адрес>  (или пункт 15 меню)"
+  note "Команды: js-mail mailbox add | passwd | alias | quota | del <адрес>  (или пункт 1 меню)"
 }
 
 mb_add() {
@@ -3990,7 +3992,7 @@ do_health() (
   section() { [[ "$cron_mode" == "--cron" ]] || step "$1"; }
 
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
-  local ip c
+  local ip c hq="-"
   ip=$(public_ip)
 
   section "📦 Контейнеры и службы"
@@ -4132,6 +4134,7 @@ do_health() (
     else
       good "Очередь отправки: писем — ${qn:-0}"
     fi
+    hq="${qn:-0}"
     if [[ -n "$qerr" && "$cron_mode" != "--cron" ]]; then
       while read -r l; do warn "  $l"; done <<<"$qerr"
     fi
@@ -4213,6 +4216,7 @@ do_health() (
     [[ "$cron_mode" == "--cron" ]] || warn "Бэкапы не настроены."
   fi
 
+  printf '%s %s %s\t%s\n' "$(date +%s)" "${#problems[@]}" "$hq" "${problems[0]:-}" >"$HEALTH_LAST" 2>/dev/null || true
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
@@ -4229,7 +4233,7 @@ do_health() (
     cu=$(container_updates)
     [[ -r "$BASE_DIR/updates-notified" ]] && cu_told=$(<"$BASE_DIR/updates-notified")
     if [[ -n "$cu" && "$cu" != "$cu_told" ]] \
-       && max_send "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 8 меню)")"; then
+       && max_send "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 13 меню)")"; then
       echo "$cu" >"$BASE_DIR/updates-notified"
     elif [[ -z "$cu" ]]; then
       rm -f "$BASE_DIR/updates-notified"
@@ -4269,7 +4273,7 @@ row() { printf '║%s\e[68G║\n' "${1:-}"; }
 bar() { printf '%s══════════════════════════════════════════════════════════════════%s\n' "$1" "$2"; }
 
 configured_word() { if "$@"; then echo "Настроен"; else echo "Не настроен"; fi; }
-onoff() { if "$@"; then printf 'вкл \e[32m●\e[0m'; else printf 'выкл \e[2m○\e[0m'; fi; }
+onoff() { if "$@"; then printf '\e[32m●\e[0m'; else printf '\e[2m○\e[0m'; fi; }
 monitor_configured() { [[ -n "$MONITOR_URL" ]]; }
 
 # --- Проверка новой версии js-mail -----------------------------------------
@@ -4348,75 +4352,138 @@ container_updates() {
 }
 max_configured() { [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; }
 
+# Две колонки пунктов: вторая начинается с 37-й позиции (позиционированием курсора)
+row2() {
+  local pad="    "
+  [[ "$1" =~ ^[0-9][0-9] ]] && pad="   "
+  printf '║%s%s\e[37G%s\e[68G║\n' "$pad" "$1" "${2:-}"
+}
+sec() { row "  $C_B$1$C_0${2:+  $2}"; }
+
+# «5 мин назад», «3 ч назад»
+ago() {
+  local d=$(( $(date +%s) - ${1:-0} ))
+  if (( d < 90 )); then echo "только что"
+  elif (( d < 3600 )); then echo "$(( d / 60 )) мин назад"
+  elif (( d < 172800 )); then echo "$(( d / 3600 )) ч назад"
+  else echo "$(( d / 86400 )) дн. назад"; fi
+}
+
+# «сегодня 03:30», «вчера 03:30», «14.12 03:30»
+when() {
+  local t="$1"
+  if [[ "$(date -d "@$t" +%F)" == "$(date +%F)" ]]; then date -d "@$t" '+сегодня %H:%M'
+  elif [[ "$(date -d "@$t" +%F)" == "$(date -d yesterday +%F)" ]]; then date -d "@$t" '+вчера %H:%M'
+  else date -d "@$t" '+%d.%m %H:%M'; fi
+}
+
 draw_dashboard() {
-  local mem disk domain newv upd_mark="" cupd cupd_mark=""
+  local mem disk newv cupd="" pub lip="" st=""
   load_env
   newv=$(newer_version)
-  if [[ -n "$newv" ]]; then upd_mark="  $C_Y★ доступна $newv$C_0"; fi
-  cupd=""
   if command -v docker >/dev/null 2>&1 && [[ -n "$MAIL_DOMAIN" ]]; then cupd=$(container_updates); fi
-  if [[ -n "$cupd" ]]; then cupd_mark="  $C_Y★ есть обновления$C_0"; fi
   public_ip >/dev/null
   PUBLIC_IP_CACHE=$(public_ip)
+  pub="$PUBLIC_IP_CACHE"
+  if behind_nat; then lip=$(local_ipv4); fi
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2}
     END{printf "%.1f / %.1f ГБ (%d%%)", (t-a)/1048576, t/1048576, (t-a)*100/t}' /proc/meminfo)
   disk=$(df -k / | awk 'NR==2{printf "%.0f / %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
-  if [[ -n "$MAIL_DOMAIN" ]]; then domain="https://$NC_DOMAIN"; else domain="не настроен"; fi
 
   clear 2>/dev/null || printf '\033c'
   bar "╔" "╗"
-  row "   🚀 JS-MAIL :: ПАНЕЛЬ УПРАВЛЕНИЯ ПОЧТОЙ И ОБЛАКОМ (Debian 13)"
+  printf '║   %s🚀 JS Mail%s · %s\e[57G%sv%s%s\e[68G║\n' "$C_B" "$C_0" "${MAIL_HOSTNAME:-почта и облако на Debian 13}" "$C_D" "$JS_VERSION" "$C_0"
   bar "╠" "╣"
-  row "  🌐 Домен: ${domain:0:36}"
-  row "  📍 IP: $PUBLIC_IP_CACHE"
+  if [[ -n "$MAIL_DOMAIN" ]]; then
+    row "  ☁️  $NC_DOMAIN   ✉️  $MAIL_HOSTNAME"
+  else
+    row "  ${C_Y}⚙️  Сервер ещё не установлен — выберите пункт 16${C_0}"
+  fi
+  row "  🌍 IP: $pub${lip:+  → 🏠 $lip}"
   row "  🧠 RAM: $mem    💽 Диск: $disk"
-  row "  📦 NPM $(dot container_running npm) | Stalwart $(dot container_running stalwart-mail) | Nextcloud AIO $(dot container_running nextcloud-aio-mastercontainer) | Fail2ban $(dot systemctl is-active --quiet fail2ban)"
-  row "  🔔 MAX-бот: $(configured_word max_configured) $(dot max_configured)      💾 S3-бэкап: $(configured_word s3_configured) $(dot s3_configured)"
-  row "  📤 Релей: $(onoff relay_configured)   🔄 DNS reg.ru: $(onoff ddns_configured)   🛰️  Мониторинг: $(onoff monitor_configured)"
+  row "  📦 NPM $(dot container_running npm)  Stalwart $(dot container_running stalwart-mail)  Nextcloud $(dot container_running nextcloud-aio-mastercontainer)  Fail2ban $(dot systemctl is-active --quiet fail2ban)"
+
+  if [[ -n "$MAIL_DOMAIN" ]]; then
+    # Итог последней проверки (cron каждые 30 минут)
+    local hts=0 hn="" hq="" hfirst="" stale=""
+    if [[ -r "$HEALTH_LAST" ]]; then IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST" || true; fi
+    if [[ -z "$hn" ]]; then
+      row "  🩺 Проверка ещё не выполнялась — пункт 5"
+    else
+      (( $(date +%s) - hts > 7200 )) && stale=" ${C_Y}(давно)${C_0}"
+      if (( hn == 0 )); then
+        row "  🩺 ${C_G}Проблем нет${C_0} · проверка $(ago "$hts")$stale"
+      else
+        row "  🩺 ${C_R}Проблем: $hn${C_0} — ${hfirst:0:34}$( (( ${#hfirst} > 34 )) && echo "…") · пункт 5"
+      fi
+    fi
+    # Бэкап, сертификат, очередь
+    local last=0 cts=0 cst="" days
+    if s3_configured; then
+      [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
+      [[ -r "$BACKUP_CHECK_STATE" ]] && read -r cts cst <"$BACKUP_CHECK_STATE"
+      if (( last > 0 )); then
+        st="💾 Бэкап: $(when "$last")"
+        if (( $(date +%s) - last > 172800 )); then st="💾 ${C_R}Бэкап: $(when "$last")${C_0}"; fi
+        if [[ "$cst" == "OK" ]]; then st+=" ✅"; elif [[ -n "$cst" ]]; then st+=" ${C_R}проверка ✗${C_0}"; fi
+      else
+        st="💾 ${C_Y}Бэкапов ещё не было${C_0}"
+      fi
+    else
+      st="💾 ${C_Y}Бэкапы не настроены${C_0}"
+    fi
+    days=$(mail_cert_days)
+    if [[ -n "$days" ]]; then
+      if (( days < 14 )); then st+="  🔐 ${C_R}SSL: $days дн.${C_0}"; else st+="  🔐 SSL: $days дн."; fi
+    fi
+    if [[ "$hq" =~ ^[0-9]+$ ]]; then
+      if (( hq > 0 )); then st+="  📬 ${C_Y}Очередь: $hq${C_0}"; else st+="  📬 Очередь: 0"; fi
+    fi
+    row "  $st"
+  fi
+  row "  📤 Релей $(onoff relay_configured)  🔄 DNS reg.ru $(onoff ddns_configured)  🛰️  Монитор $(onoff monitor_configured)  🔔 MAX $(onoff max_configured)"
   if [[ -n "$MAIL_DOMAIN" ]] && container_running nextcloud-aio-mastercontainer && ! aio_deployed; then
     local aio_pass
     aio_pass=$(aio_passphrase)
     row "  ☁️  ${C_Y}Nextcloud не запущен${C_0} → мастер AIO: $(aio_master_url)"
     if [[ -n "$aio_pass" ]]; then row "  🔐 Пароль-фраза: ${C_V}${aio_pass}${C_0}"; fi
   fi
-  if [[ -n "$newv" ]]; then
-    row "  🆕 ${C_Y}Вышла новая версия js-mail $newv${C_0} (у вас $JS_VERSION) — пункт 9"
-  else
-    row "  🏷️  js-mail $JS_VERSION — последняя версия"
+  if [[ -n "$newv" || -n "$cupd" ]]; then
+    local u="" c="$cupd"
+    c="${c//Stalwart (почта)/Stalwart}"; c="${c//Nginx Proxy Manager/NPM}"; c="${c//Nextcloud AIO/AIO}"
+    [[ -n "$newv" ]] && u+="JS Mail $newv (п. 14)"
+    [[ -n "$newv" && -n "$c" ]] && u+=" · "
+    [[ -n "$c" ]] && u+="${c//,/, } (п. 13)"
+    row "  🆕 ${C_Y}Обновления: ${u}${C_0}"
   fi
-  if [[ -n "$cupd" ]]; then
-    row "  📦 ${C_Y}Обновления: ${cupd//,/, }${C_0} — пункт 8"
-  elif [[ -r "$UPDATES_STATE" ]]; then
-    row "  📦 Контейнеры: последние версии"
-  fi
+
+  local s13="" s14=""
+  [[ -n "$cupd" ]] && s13=" $C_Y★$C_0"
+  [[ -n "$newv" ]] && s14=" $C_Y★$C_0"
   bar "╠" "╣"
-  row "  УСТАНОВКА И МИГРАЦИЯ"
-  row "    1) 🚀 Полная установка (NPM + Nextcloud + Stalwart + Fail2ban)"
-  row "    2) 📥 Перенести старую почту (Яндекс / Mail.ru / Gmail)"
-  row "    3) 🔑 Показать сохранённые пароли, URL и DNS-шпаргалку"
-  row
-  row "  УВЕДОМЛЕНИЯ И РЕЗЕРВНОЕ КОПИРОВАНИЕ"
-  row "    4) 🔔 Настроить оповещения в мессенджер MAX (и тест)"
-  row "    5) 💾 Бэкапы в S3 (Настройка S3 / Запустить бэкап сейчас)"
-  row "    6) ♻️  Восстановить сервер из S3-бэкапа"
-  row
-  row "  ОБСЛУЖИВАНИЕ И ДИАГНОСТИКА"
-  row "    7) 🩺 Проверить здоровье системы (DNS, DNSBL, SSL, порты)"
-  row "    8) 🔄 Обновить контейнеры (NPM + Stalwart + AIO)${cupd_mark}"
-  row "    9) ⚡ Обновить сам скрипт js-mail с GitHub${upd_mark}"
-  row
-  row "  ДОПОЛНИТЕЛЬНО"
-  row "   10) ↩️  Откатить последнее обновление контейнеров"
-  row "   11) 🗑️  Удалить js-mail с сервера"
-  row "   12) 🌐 Почтовые домены (список / добавить / удалить)"
-  row "   13) 🔓 Разблокировать IP (подбор паролей)"
-  row "   14) 📊 Отправить сводку в MAX сейчас"
-  row "   15) 📮 Почтовые ящики (создать / пароль / псевдонимы / квота)"
-  row "   16) ✉️  Тест доставки письма (очередь, SPF, DKIM)"
-  row "   17) 📡 Доставка и сеть (релей, DNS reg.ru, мониторинг, MikroTik)"
-  row
-  row "    0) 🚪 Выход"
+  sec "📮 ПОЧТА"
+  row2 "1) 📮 Почтовые ящики" "2) 🌐 Почтовые домены"
+  row2 "3) 📥 Перенос старой почты" "4) ✉️  Тест доставки"
+  sec "🩺 СОСТОЯНИЕ"
+  row2 "5) 🩺 Проверка здоровья" "6) 🔑 Адреса, пароли, DNS"
+  row2 "7) 🔓 Разблокировать IP" "8) 📊 Сводка в MAX"
+  sec "📡 СЕТЬ И УВЕДОМЛЕНИЯ"
+  row "    9) 📡 Релей, DNS reg.ru, мониторинг, порты и MikroTik"
+  row "   10) 🔔 Оповещения в MAX (настройка, пример сообщения)"
+  sec "💾 БЭКАПЫ"
+  row2 "11) 💾 Бэкапы в S3" "12) ♻️  Восстановить из бэкапа"
+  sec "🔄 ОБНОВЛЕНИЯ"
+  row2 "13) 🔄 Обновить контейнеры$s13" "14) ⚡ Обновить JS Mail$s14"
+  row "   15) ↩️  Откатить обновление контейнеров"
+  sec "⚙️  СЕРВЕР"
+  if [[ -n "$MAIL_DOMAIN" ]]; then
+    row "   16) 🚀 Переустановить / применить настройки"
+  else
+    row "   16) 🚀 ${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}"
+  fi
+  row2 "99) 🗑️  Удалить JS Mail" "0) 🚪 Выход"
   bar "╚" "╝"
+  printf '  %sБыстрые клавиши: m — ящики · h — здоровье · i — пароли · u — обновить%s\n' "$C_D" "$C_0"
 }
 
 # Ошибка внутри действия не должна закрывать меню. Код возврата — в ACTION_RC.
@@ -4450,6 +4517,19 @@ backup_submenu() {
       *) warn "Нет такого пункта." ;;
     esac
   done
+}
+
+notify_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n🔔 Оповещения в MAX\n'
+  printf '  1) ⚙️  Подключить бота (токен, chat_id)\n  2) 🧪 Отправить пример сообщения\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_notify_setup ;;
+    2) run_action do_notify_test ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
 }
 
 delivery_submenu() {
@@ -4488,26 +4568,27 @@ menu() {
     draw_dashboard
     read -r -p "Выберите пункт: " choice </dev/tty || exit 0
     case "$choice" in
-      1) run_action do_install ;;
-      2) run_action do_migrate ;;
-      3) run_action do_info ;;
-      4) run_action do_notify_setup ;;
-      5) backup_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
-      6) run_action do_restore ;;
-      7) run_action do_health ;;
-      8) run_action do_update ;;
-      9) run_action do_self_update
-         if [[ $ACTION_RC -eq 0 ]]; then pause; exec "$SELF_PATH"; fi ;;
-      10) run_action do_rollback ;;
-      11) run_action do_uninstall
+      1|m|M) mailbox_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      2) domain_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      3) run_action do_migrate ;;
+      4) run_action do_test_send ;;
+      5|h|H) run_action do_health ;;
+      6|i|I) run_action do_info ;;
+      7) run_action do_unban ;;
+      8) run_action do_report ;;
+      9) delivery_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      10) notify_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      11) backup_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      12) run_action do_restore ;;
+      13|u|U) run_action do_update ;;
+      14) run_action do_self_update
+          if [[ $ACTION_RC -eq 0 ]]; then pause; exec "$SELF_PATH"; fi ;;
+      15) run_action do_rollback ;;
+      16) run_action do_install ;;
+      99) run_action do_uninstall
           if [[ ! -e "$LINK_PATH" ]]; then exit 0; fi ;;
-      12) domain_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
-      13) run_action do_unban ;;
-      14) run_action do_report ;;
-      15) mailbox_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
-      16) run_action do_test_send ;;
-      17) delivery_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
-      0) printf 'До встречи!\n'; exit 0 ;;
+      0|q|Q) printf 'До встречи!\n'; exit 0 ;;
+      "") continue ;;
       *) warn "Нет такого пункта." ;;
     esac
     pause
