@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.0.0"
+JS_VERSION="1.1.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -33,17 +33,30 @@ NOTIFY_ENV="$BASE_DIR/notify.env"
 BACKUP_ENV="$BASE_DIR/backup.env"
 DNS_ZONE_FILE="$BASE_DIR/dns-zone.txt"
 HEALTH_STATE="$BASE_DIR/health.state"
+DNS_IMPORT_FILE="$BASE_DIR/dns-import.zone"
+BACKUP_CHECK_STATE="$BASE_DIR/last-backup-check"
+INSTALL_LOG="/var/log/js-mail-install.log"
+FW_SCRIPT="/usr/local/sbin/js-mail-docker-fw"
+FW_UNIT="/etc/systemd/system/js-mail-docker-fw.service"
 LOCK_FILE="/run/js-mail.lock"
 
 NPM_DIR="/opt/npm"
 STALWART_DIR="/opt/stalwart"
 AIO_DIR="/opt/nextcloud-aio"
 
-NPM_IMAGE="jc21/nginx-proxy-manager:latest"
+# Тег "2" — последние версии ветки 2.x; защищает от несовместимого перехода на v3
+NPM_IMAGE="jc21/nginx-proxy-manager:2"
 STALWART_IMAGE="stalwartlabs/stalwart:v1"
 STALWART_CLI_IMAGE="ghcr.io/stalwartlabs/cli:2"
 AIO_IMAGE="ghcr.io/nextcloud-releases/all-in-one:latest"
 IMAPSYNC_IMAGE="gilleslamiral/imapsync:latest"
+
+# Локальные теги образов, к которым откатывается «js-mail rollback»
+ROLLBACK_NPM="js-mail-rollback:npm"
+ROLLBACK_STALWART="js-mail-rollback:stalwart"
+
+# Порты, которые снаружи могут достучаться до контейнеров (остальное режет js-mail-docker-fw)
+PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080"
 
 NPM_API="http://127.0.0.1:81/api"
 MAX_API="https://platform-api2.max.ru"
@@ -57,7 +70,7 @@ RU_SUB_URL="https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt"
 ENV_KEYS=(NC_DOMAIN MAIL_DOMAIN MAIL_HOSTNAME NPM_DOMAIN ADMIN_EMAIL ADMIN_PASSWORD
   APACHE_IP_BINDING GITHUB_REPO_URL MAX_BOT_TOKEN MAX_CHAT_ID
   S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY S3_SECRET_KEY
-  BACKUP_KEY BACKUP_KEEP BACKUP_TIME)
+  BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME)
 declare -A ENV_OVERRIDE=()
 for _k in "${ENV_KEYS[@]}"; do
   if [[ -n "${!_k:-}" ]]; then ENV_OVERRIDE[$_k]="${!_k}"; fi
@@ -98,8 +111,17 @@ ask_secret() {
   local __var="$1" __prompt="$2" __def="${3:-}" __ans=""
   has_tty || die "Нет терминала для ввода: «$__prompt». Передайте значение переменной окружения."
   if [[ -n "$__def" ]]; then __prompt="$__prompt [Enter — оставить прежнее]"; fi
+  printf '%s   (ввод скрыт: вставьте — правой кнопкой мыши, Shift+Insert или Ctrl+Shift+V — и нажмите Enter)%s\n' \
+    "$C_D" "$C_0" >/dev/tty
   read -r -s -p "$__prompt: " __ans </dev/tty || die "Ввод прерван."
-  printf '\n' >/dev/tty
+  # Убираем случайные пробелы и переводы строк по краям вставленного текста
+  __ans="${__ans#"${__ans%%[![:space:]]*}"}"
+  __ans="${__ans%"${__ans##*[![:space:]]}"}"
+  if [[ -n "$__ans" ]]; then
+    printf ' ✔ получено %d симв. (…%s)\n' "${#__ans}" "${__ans: -4}" >/dev/tty
+  else
+    printf '\n' >/dev/tty
+  fi
   printf -v "$__var" '%s' "${__ans:-$__def}"
 }
 
@@ -166,11 +188,13 @@ load_env() {
   for k in "${!ENV_OVERRIDE[@]}"; do printf -v "$k" '%s' "${ENV_OVERRIDE[$k]}"; done
   : "${NC_DOMAIN:=}" "${MAIL_DOMAIN:=}" "${MAIL_HOSTNAME:=}" "${NPM_DOMAIN:=}"
   : "${ADMIN_EMAIL:=}" "${ADMIN_PASSWORD:=}" "${STALWART_ADMIN_USER:=}" "${STALWART_INIT_PASS:=}"
-  : "${APACHE_IP_BINDING:=0.0.0.0}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
+  : "${STALWART_API_KEY:=}"
+  : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
-  : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_TIME:=03:30}"
+  : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
+  : "${BACKUP_TIME:=03:30}"
 }
 
 # save_env ФАЙЛ КЛЮЧ...
@@ -186,7 +210,7 @@ save_env() {
 
 save_cluster() {
   local keys=(NC_DOMAIN MAIL_DOMAIN MAIL_HOSTNAME NPM_DOMAIN ADMIN_EMAIL ADMIN_PASSWORD
-    STALWART_ADMIN_USER STALWART_INIT_PASS APACHE_IP_BINDING)
+    STALWART_ADMIN_USER STALWART_INIT_PASS STALWART_API_KEY APACHE_IP_BINDING)
   # Шаблонный URL не сохраняем, иначе он перекрыл бы настоящий после self-update
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
@@ -194,7 +218,7 @@ save_cluster() {
 save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID; }
 save_backup() {
   save_env "$BACKUP_ENV" S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY \
-    S3_SECRET_KEY BACKUP_KEY BACKUP_KEEP BACKUP_TIME
+    S3_SECRET_KEY BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME
 }
 
 gen_password() {
@@ -287,8 +311,8 @@ install_packages() {
   apt-get update
   apt-get purge -y 'exim4*' || warn "Не удалось удалить exim4."
   apt_install curl ca-certificates gnupg ufw fail2ban python3-systemd jq dnsutils openssl tmux \
-    rclone tar zstd netcat-openbsd logrotate unattended-upgrades apt-listchanges \
-    cron procps iproute2 util-linux sudo wget
+    rclone restic tar zstd netcat-openbsd logrotate unattended-upgrades apt-listchanges \
+    cron procps iproute2 iptables util-linux sudo wget
 }
 
 setup_hostname() {
@@ -499,6 +523,67 @@ setup_firewall() {
     ufw allow "${p}/tcp" >/dev/null || warn "ufw: не удалось открыть порт $p"
   done
   ufw --force enable >/dev/null || warn "Не удалось включить ufw."
+  setup_docker_firewall
+}
+
+# Docker публикует порты в обход UFW. Цепочка JS-MAIL-DOCKER в DOCKER-USER
+# пропускает к контейнерам снаружи только нужные порты; systemd-юнит
+# восстанавливает правила после перезапуска Docker и перезагрузки.
+setup_docker_firewall() {
+  step "Защита портов Docker"
+  cat >"$FW_SCRIPT" <<EOF
+#!/bin/sh
+# Создано js-mail. Разрешает внешний доступ к контейнерам только на порты: ${PUBLIC_CONTAINER_PORTS}
+set -e
+CHAIN=JS-MAIL-DOCKER
+if [ "\${1:-}" = "stop" ]; then
+  iptables -D DOCKER-USER -j \$CHAIN 2>/dev/null || true
+  iptables -F \$CHAIN 2>/dev/null || true
+  iptables -X \$CHAIN 2>/dev/null || true
+  exit 0
+fi
+iptables -N DOCKER-USER 2>/dev/null || true
+iptables -N \$CHAIN 2>/dev/null || true
+iptables -F \$CHAIN
+iptables -A \$CHAIN -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8; do
+  iptables -A \$CHAIN -s "\$net" -j RETURN
+done
+for port in ${PUBLIC_CONTAINER_PORTS}; do
+  iptables -A \$CHAIN -p tcp -m conntrack --ctorigdstport "\$port" --ctdir ORIGINAL -j RETURN
+done
+iptables -A \$CHAIN -o docker0 -j DROP
+iptables -A \$CHAIN -o br-+ -j DROP
+iptables -C DOCKER-USER -j \$CHAIN 2>/dev/null || iptables -I DOCKER-USER 1 -j \$CHAIN
+EOF
+  chmod 755 "$FW_SCRIPT"
+  cat >"$FW_UNIT" <<EOF
+[Unit]
+Description=js-mail: firewall rules for Docker published ports
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=$FW_SCRIPT
+ExecStop=$FW_SCRIPT stop
+
+[Install]
+WantedBy=docker.service
+EOF
+  chmod 644 "$FW_UNIT"
+  systemctl daemon-reload
+  systemctl enable js-mail-docker-fw.service >/dev/null 2>&1 || true
+  if systemctl restart js-mail-docker-fw.service; then
+    ok "Снаружи к контейнерам открыты только порты: ${PUBLIC_CONTAINER_PORTS// /, }."
+  else
+    warn "Не удалось применить правила для портов Docker: journalctl -u js-mail-docker-fw"
+  fi
+}
+
+docker_firewall_active() {
+  iptables -C DOCKER-USER -j JS-MAIL-DOCKER >/dev/null 2>&1
 }
 
 ensure_networks() {
@@ -554,12 +639,14 @@ EOF
 
 NPM_TOKEN=""
 
+# npm_wait [soft] — в режиме soft при таймауте возвращает 1 вместо выхода
 npm_wait() {
   local i
   for i in $(seq 1 90); do
     if curl -fsS -m 3 "$NPM_API/" >/dev/null 2>&1; then return 0; fi
     sleep 2
   done
+  [[ "${1:-}" == "soft" ]] && return 1
   die "Nginx Proxy Manager не ответил за 3 минуты: docker logs npm"
 }
 
@@ -600,9 +687,10 @@ domain_points_here() {
   grep -qxF "$(public_ip)" <<<"$ips"
 }
 
-# npm_ensure_host домен хост порт advanced_config
+# npm_ensure_host домен хост порт advanced_config [optional]
+# optional — запись DNS необязательная: если её нет, без предупреждения
 npm_ensure_host() {
-  local domain="$1" fhost="$2" fport="$3" adv="$4"
+  local domain="$1" fhost="$2" fport="$3" adv="$4" optional="${5:-}"
   local hosts id cert_id resp certs payload
   payload=$(jq -n --arg d "$domain" --arg h "$fhost" --argjson p "$fport" --arg a "$adv" \
     '{domain_names:[$d],forward_scheme:"http",forward_host:$h,forward_port:$p,
@@ -614,9 +702,9 @@ npm_ensure_host() {
     resp=$(npm_api POST /nginx/proxy-hosts "$payload")
     id=$(jq -r '.id // empty' <<<"$resp")
     [[ -n "$id" ]] || { warn "NPM: не удалось создать прокси-хост $domain: $resp"; return 0; }
-    ok "NPM: прокси-хост $domain -> $fhost:$fport"
+    [[ -n "$optional" ]] || ok "NPM: прокси-хост $domain -> $fhost:$fport"
   else
-    ok "NPM: прокси-хост $domain уже есть."
+    [[ -n "$optional" ]] || ok "NPM: прокси-хост $domain уже есть."
   fi
 
   cert_id=$(jq -r --arg d "$domain" '[.[] | select(.domain_names | index($d))][0].certificate_id // 0' <<<"$hosts")
@@ -627,7 +715,11 @@ npm_ensure_host() {
     '[.[] | select(.provider=="letsencrypt" and (.domain_names | index($d)))][0].id // empty' <<<"$certs")
   if [[ -z "$cert_id" ]]; then
     if ! domain_points_here "$domain"; then
-      warn "SSL для $domain пропущен: A-запись не указывает на $(public_ip). После настройки DNS повторите «js-mail install»."
+      if [[ -n "$optional" ]]; then
+        log "Автонастройка: $domain появится после добавления DNS-записи (js-mail info)."
+      else
+        warn "SSL для $domain пропущен: A-запись не указывает на $(public_ip). После настройки DNS повторите «js-mail install»."
+      fi
       return 0
     fi
     log "Выпуск сертификата Let's Encrypt для $domain..."
@@ -673,6 +765,13 @@ setup_npm() {
   npm_ensure_host "$NC_DOMAIN" nextcloud-aio-apache 11000 "$nc_adv"
   npm_ensure_host "$MAIL_HOSTNAME" stalwart-mail 8080 ""
   npm_ensure_host "$NPM_DOMAIN" npm 81 ""
+
+  # Автонастройка почтовых программ (Thunderbird, Outlook) и политика MTA-STS:
+  # Stalwart сам отдаёт эти файлы, нужны только HTTPS-хосты
+  local h
+  for h in mta-sts autoconfig autodiscover ua-auto-config; do
+    npm_ensure_host "$h.$MAIL_DOMAIN" stalwart-mail 8080 "" optional
+  done
 }
 
 # ============================================================================
@@ -715,6 +814,7 @@ EOF
   chmod 600 "$STALWART_DIR/compose.yaml"
 }
 
+# stalwart_wait [soft]
 stalwart_wait() {
   local i code
   for i in $(seq 1 90); do
@@ -723,6 +823,7 @@ stalwart_wait() {
     if [[ -n "$code" && "$code" != "000" ]]; then return 0; fi
     sleep 2
   done
+  [[ "${1:-}" == "soft" ]] && return 1
   die "Stalwart не ответил за 3 минуты: docker logs stalwart-mail"
 }
 
@@ -736,7 +837,50 @@ st_cli_as() {
     "$STALWART_CLI_IMAGE" "$@" </dev/null
 }
 
-st_cli() { st_cli_as "$STALWART_ADMIN_USER" "$STALWART_INIT_PASS" "$@"; }
+# Автоматизация работает через API-ключ: он не зависит от пароля администратора,
+# который пользователь меняет в веб-интерфейсе. Пароль — только запасной путь.
+st_cli() {
+  if [[ -n "$STALWART_API_KEY" ]]; then
+    STALWART_URL="http://stalwart-mail:8080" STALWART_TOKEN="$STALWART_API_KEY" \
+      docker run --rm -i --network proxy-net -e STALWART_URL -e STALWART_TOKEN \
+      "$STALWART_CLI_IMAGE" "$@" </dev/null
+  else
+    st_cli_as "$STALWART_ADMIN_USER" "$STALWART_INIT_PASS" "$@"
+  fi
+}
+
+st_has_auth() { [[ -n "$STALWART_API_KEY" || -n "$STALWART_INIT_PASS" ]]; }
+
+# Создаёт (или пересоздаёт) API-ключ для автоматизации.
+# Ключ принимается только из частных сетей Docker: запросы из интернета идут через NPM
+# с заголовком X-Forwarded-For и получают внешний IP, поэтому ключ снаружи не сработает.
+st_ensure_api_key() {
+  local out key old
+  if [[ -n "$STALWART_API_KEY" ]] && st_cli query domain --fields id >/dev/null 2>&1; then return 0; fi
+  if [[ -z "$STALWART_INIT_PASS" ]]; then
+    warn "Stalwart: нет ни рабочего API-ключа, ни начального пароля — автоматизация недоступна."
+    return 1
+  fi
+  out=$(st_cli_as "$STALWART_ADMIN_USER" "$STALWART_INIT_PASS" create apikey \
+    --field 'description=js-mail automation' \
+    --field 'allowedIps={"10.0.0.0/8":true,"172.16.0.0/12":true,"192.168.0.0/16":true}' 2>&1) || {
+    warn "Stalwart: не удалось создать API-ключ (начальный пароль администратора уже изменён?)."
+    return 1
+  }
+  key=$(sed -n 's/.*Secret: *\([^[:space:]]*\).*/\1/p' <<<"$out" | head -n 1)
+  [[ -n "$key" ]] || { warn "Stalwart: ключ создан, но не прочитан: $out"; return 1; }
+  # Удаляем прежние ключи js-mail, чтобы не копились
+  old=$(st_cli_as "$STALWART_ADMIN_USER" "$STALWART_INIT_PASS" query apikey --fields id,description --json 2>/dev/null \
+    | jq -r 'select(.description=="js-mail automation") | .id' 2>/dev/null || true)
+  STALWART_API_KEY="$key"
+  save_cluster
+  local newid id
+  newid=$(st_cli query apikey --fields id,description --json 2>/dev/null | jq -r 'select(.description=="js-mail automation") | .id' | sort | tail -n 1 || true)
+  for id in $old; do
+    if [[ "$id" != "$newid" ]]; then st_cli delete apikey --ids "$id" >/dev/null 2>&1 || true; fi
+  done
+  ok "Stalwart: создан API-ключ для автоматизации (пароль администратора теперь можно менять)."
+}
 
 st_bootstrap() {
   local tmp_pass out payload
@@ -769,6 +913,14 @@ st_configure() {
   fi
   st_cli update http --field clientIpSource=xForwardedFor >/dev/null \
     || warn "Stalwart: не удалось включить X-Forwarded-For."
+  # Контейнеры живут в IPv4-сетях Docker, поэтому исходящая почта идёт только по IPv4.
+  # Явно запрещаем попытки IPv6, чтобы не ждать таймаутов и не зависеть от PTR для IPv6.
+  local route_id
+  route_id=$(st_cli query mtaroute --json 2>/dev/null | jq -r 'select(.name=="mx") | .id' 2>/dev/null | head -n 1 || true)
+  if [[ -n "$route_id" ]]; then
+    st_cli update mtaroute "$route_id" --field ipLookupStrategy=v4Only >/dev/null \
+      || warn "Stalwart: не удалось включить доставку только по IPv4."
+  fi
   proxy_subnet=$(docker network inspect proxy-net -f '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)
   if [[ -n "$proxy_subnet" ]]; then
     ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
@@ -802,13 +954,13 @@ setup_stalwart() {
   write_stalwart_compose ""
   compose "$STALWART_DIR" up -d --force-recreate
   stalwart_wait
-  if [[ -n "$STALWART_INIT_PASS" ]]; then
+  if st_has_auth && st_ensure_api_key; then
     st_configure
     docker restart stalwart-mail >/dev/null
     stalwart_wait
     st_export_dns
   else
-    warn "Пароль администратора Stalwart неизвестен — автонастройка пропущена."
+    warn "Нет доступа к API Stalwart — автонастройка пропущена."
   fi
 }
 
@@ -833,7 +985,7 @@ find_mail_cert_dir() {
 }
 
 st_register_cert() {
-  [[ -n "$STALWART_INIT_PASS" ]] || return 1
+  st_has_auth || return 1
   local list id
   list=$(st_cli query certificate --fields id,subjectAlternativeNames --json 2>/dev/null) || return 1
   id=$(jq -r --arg h "$MAIL_HOSTNAME" 'select(.subjectAlternativeNames[$h]) | .id' <<<"$list" 2>/dev/null | head -n 1 || true)
@@ -873,7 +1025,7 @@ do_sync_certs() {
   if st_register_cert; then
     touch "$STALWART_DIR/certs/.registered"
   elif [[ ! -f "$STALWART_DIR/certs/.registered" ]]; then
-    warn "Не удалось зарегистрировать сертификат в Stalwart (пароль администратора изменён?)."
+    warn "Не удалось зарегистрировать сертификат в Stalwart (нет доступа к API)."
     warn "Добавьте его в веб-интерфейсе: файлы /etc/stalwart/certs/fullchain.pem и privkey.pem."
   fi
   docker restart stalwart-mail >/dev/null
@@ -920,10 +1072,31 @@ EOF
   chmod 600 "$AIO_DIR/compose.yaml"
 }
 
+# Порт 11000 контейнера Apache, опубликованный на хосте ("0.0.0.0", "127.0.0.1" или пусто)
+aio_apache_binding() {
+  docker inspect nextcloud-aio-apache -f '{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostIP}} {{end}}{{end}}' 2>/dev/null \
+    | awk '{print $1}' || true
+}
+
 setup_aio() {
   step "Nextcloud All-in-One"
   write_aio_compose
   compose "$AIO_DIR" up -d
+  # Контейнеры Nextcloud создаёт сам AIO; привязка порта меняется только при их пересоздании
+  local current
+  current=$(aio_apache_binding)
+  if aio_deployed && [[ -n "$current" && "${current:-0.0.0.0}" != "$APACHE_IP_BINDING" ]]; then
+    log "Nextcloud: перевожу порт 11000 на $APACHE_IP_BINDING (контейнеры перезапустятся, около минуты)..."
+    sleep 15
+    if aio_script --env STOP_CONTAINERS=1 && aio_script --env STOP_CONTAINERS=0 --env START_CONTAINERS=1; then
+      current=$(aio_apache_binding)
+    fi
+    if [[ "$current" == "$APACHE_IP_BINDING" ]]; then
+      ok "Порт 11000 Nextcloud теперь доступен только с $APACHE_IP_BINDING."
+    else
+      warn "Порт 11000 всё ещё на ${current:-?}: в мастере AIO (https://$(public_ip):8080) нажмите «Stop containers», затем «Start containers»."
+    fi
+  fi
 }
 
 # Есть ли уже контейнеры самого Nextcloud (создаются из веб-интерфейса AIO)
@@ -996,10 +1169,60 @@ collect_install_params() {
   [[ ${#ADMIN_PASSWORD} -ge 8 ]] || die "Пароль администратора должен быть не короче 8 символов."
 }
 
+# Свободное место (ГБ) в разделе, где Docker хранит данные
+free_space_gb() {
+  local dir=/var/lib/docker
+  [[ -d "$dir" ]] || dir=/var/lib
+  df -BG --output=avail "$dir" | tail -n 1 | tr -dc '0-9'
+}
+
+check_disk_space() {
+  local free
+  free=$(free_space_gb)
+  if (( free < 10 )); then
+    [[ "${FORCE_LOW_DISK:-0}" == "1" ]] \
+      || die "Свободно ${free} ГБ, нужно минимум 10 ГБ (рекомендуется 25+). Обход: FORCE_LOW_DISK=1"
+    warn "Свободно всего ${free} ГБ — продолжаю по FORCE_LOW_DISK=1."
+  elif (( free < 25 )); then
+    warn "Свободно ${free} ГБ. Для почты и файлов Nextcloud рекомендуется от 25 ГБ."
+  else
+    ok "Свободно ${free} ГБ."
+  fi
+}
+
+# Глобальный IPv6 на сервере: контейнеры работают по IPv4, поэтому для mail-хоста
+# нельзя заводить AAAA (входящая почта по IPv6 потеряла бы IP отправителя)
+server_ipv6() {
+  ip -6 addr show scope global 2>/dev/null | awk '/inet6/{sub(/\/.*/,"",$2); print $2; exit}' || true
+}
+
+check_ipv6() {
+  local v6
+  v6=$(server_ipv6)
+  if [[ -n "$v6" ]]; then
+    warn "У сервера есть IPv6 ($v6). Почта будет работать только по IPv4:"
+    warn "  не создавайте AAAA-запись для $MAIL_HOSTNAME; исходящие письма уходят по IPv4 (PTR для IPv6 не нужен)."
+  fi
+}
+
 do_install() (
   require_debian13
+  # Старые версии ставили Nextcloud на 0.0.0.0:11000 — переводим на localhost
+  if [[ -z "${ENV_OVERRIDE[APACHE_IP_BINDING]:-}" && "$APACHE_IP_BINDING" == "0.0.0.0" ]]; then
+    APACHE_IP_BINDING="127.0.0.1"
+  fi
   collect_install_params
   save_cluster
+  step "Проверка места на диске"
+  check_disk_space
+
+  # Полный журнал установки (без экрана с паролями в конце)
+  touch "$INSTALL_LOG"
+  chmod 600 "$INSTALL_LOG"
+  printf '\n===== %s js-mail %s install =====\n' "$(date -Is)" "$JS_VERSION" >>"$INSTALL_LOG"
+  exec 3>&1 4>&2
+  exec > >(tee -a "$INSTALL_LOG") 2>&1
+
   export DEBIAN_FRONTEND=noninteractive
   prepare_system
   acquire_lock
@@ -1007,6 +1230,7 @@ do_install() (
   check_ports_free
   setup_firewall
   ensure_networks
+  check_ipv6
   # AIO стартует после NPM и Stalwart; NPM разрешает имена контейнеров в момент запроса
   setup_stalwart
   setup_npm
@@ -1014,27 +1238,165 @@ do_install() (
   step "Синхронизация SSL-сертификата в Stalwart"
   do_sync_certs
   step "Установка завершена"
+  log "Журнал установки: $INSTALL_LOG"
+
+  exec 1>&3 2>&4 3>&- 4>&-
+  sleep 0.2
   do_info
   notify "✅ js-mail: установка на $MAIL_HOSTNAME завершена."
 )
 
-print_dns_table() {
-  local ip
-  ip=$(public_ip)
-  printf '\n%sDNS-записи, которые нужно создать:%s\n' "$C_B" "$C_0"
-  printf '  %-6s %-34s %s\n' "Тип" "Имя" "Значение"
-  printf '  %-6s %-34s %s\n' A "$NC_DOMAIN" "$ip"
-  printf '  %-6s %-34s %s\n' A "$MAIL_HOSTNAME" "$ip"
-  printf '  %-6s %-34s %s\n' A "$NPM_DOMAIN" "$ip"
-  printf '  %-6s %-34s %s\n' MX "$MAIL_DOMAIN" "10 $MAIL_HOSTNAME."
-  printf '  %-6s %-34s %s\n' TXT "$MAIL_DOMAIN" "v=spf1 mx -all"
-  printf '  %-6s %-34s %s\n' TXT "_dmarc.$MAIL_DOMAIN" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$MAIL_DOMAIN"
-  printf '  %-6s %-34s %s\n' PTR "$ip" "$MAIL_HOSTNAME  (настраивается в панели хостера)"
-  if [[ -s "$DNS_ZONE_FILE" ]]; then
-    printf '\n%sDKIM (скопируйте значения целиком, части в кавычках склеиваются):%s\n' "$C_B" "$C_0"
-    awk '/_domainkey/{p=1; multi=index($0,"(")>0} p{print "  "$0; if(!multi || index($0,")")>0) p=0}' "$DNS_ZONE_FILE"
+# ----------------------------------------------------------------------------
+# Оформление экранов
+# ----------------------------------------------------------------------------
+C_D=""; C_V=""
+if [[ -t 1 ]]; then C_D=$'\e[2m'; C_V=$'\e[1;32m'; fi
+
+# Заголовок раздела: ━━━ 🔑 ТЕКСТ ━━━━━━
+hdr() {
+  printf '\n%s━━━ %s %s%s\n' "$C_B$C_C" "$1" "$(printf '━%.0s' $(seq 1 $((52 - ${#1}))))" "$C_0"
+}
+# Строка «иконка подпись значение»
+# (ширину считаем в символах: printf %-Ns считает байты и сбивает кириллицу)
+kv() {
+  local label="$2" pad
+  pad=$(( 13 - ${#label} )); (( pad < 1 )) && pad=1
+  printf '   %s %s%s%*s%s%s%s%s\n' "$1" "$C_D" "$label" "$pad" "" "$C_0" "$C_V" "$3" "$C_0"
+}
+note() { printf '   %s%s%s\n' "$C_D" "$*" "$C_0"; }
+
+# ----------------------------------------------------------------------------
+# DNS-шпаргалка
+# ----------------------------------------------------------------------------
+# Зона из Stalwart → строки "имя<TAB>тип<TAB>значение": многострочные записи
+# склеиваются, части TXT в кавычках объединяются в одну строку.
+zone_records() {
+  [[ -s "$DNS_ZONE_FILE" ]] || return 0
+  awk '
+    function flush() {
+      if (buf == "") return
+      n = split(buf, f, /[ \t]+/)
+      name = f[1]; type = f[3]; val = ""
+      for (i = 4; i <= n; i++) val = val (i > 4 ? " " : "") f[i]
+      gsub(/[()]/, "", val)
+      if (type == "TXT") { gsub(/"[ \t]*"/, "", val); gsub(/"/, "", val) }
+      gsub(/^[ \t]+|[ \t]+$/, "", val)
+      sub(/\.$/, "", name)
+      print name "\t" type "\t" val
+      buf = ""
+    }
+    {
+      line = $0
+      if (depth > 0) { buf = buf " " line } else { flush(); buf = line }
+      depth += gsub(/\(/, "(", line) - gsub(/\)/, ")", line)
+      if (depth <= 0) { depth = 0; flush() }
+    }
+    END { flush() }
+  ' "$DNS_ZONE_FILE"
+}
+
+# dns_present ТИП ИМЯ ОЖИДАЕМОЕ — есть ли в публичном DNS запись с таким содержимым
+dns_present() {
+  local t="$1" n="$2" e="$3" r
+  if [[ "$t" == "PTR" ]]; then
+    r=$(dig +short +time=2 +tries=1 -x "$n" @1.1.1.1 2>/dev/null || true)
   else
-    printf '\n  DKIM: возьмите в веб-интерфейсе Stalwart (Domains → DNS records).\n'
+    r=$(dig +short +time=2 +tries=1 "$t" "$n" @1.1.1.1 2>/dev/null || true)
+  fi
+  r=$(sed 's/" "//g; s/"//g' <<<"$r")
+  [[ -n "$r" ]] && grep -qiF -- "$e" <<<"$r"
+}
+
+# Что искать в ответе DNS: для известных TXT — только тег (у вас может быть свой SPF/DMARC)
+dns_expect() {
+  local t="$1" v="$2"
+  case "$t:$v" in
+    TXT:v=spf1*)     echo "v=spf1" ;;
+    TXT:v=DMARC1*)   echo "v=DMARC1" ;;
+    TXT:v=TLSRPTv1*) echo "v=TLSRPTv1" ;;
+    TXT:v=STSv1*)    echo "v=STSv1" ;;
+    TXT:*)           echo "${v: -30}" ;;
+    MX:*|SRV:*|CNAME:*) echo "${v##* }" ;;
+    *)               echo "$v" ;;
+  esac
+}
+
+# dns_row обязательна(1/0) тип имя значение
+dns_row() {
+  local req="$1" t="$2" n="$3" v="$4" icon
+  if dns_present "$t" "$n" "$(dns_expect "$t" "$v")"; then
+    icon="✅"; DNS_OK=$((DNS_OK + 1))
+  elif [[ "$req" == "1" ]]; then
+    icon="❌"; DNS_MISSING=$((DNS_MISSING + 1))
+  else
+    icon="⬜"
+  fi
+  if (( ${#v} <= 46 && ${#n} <= 40 )); then
+    printf '   %s %-6s %-40s %s\n' "$icon" "$t" "$n" "$v"
+  else
+    printf '   %s %-6s %s\n' "$icon" "$t" "$n"
+    printf '      %s%s%s\n' "$C_V" "$v" "$C_0"
+  fi
+  # Файл для импорта в DNS-панели, поддерживающие формат BIND
+  case "$t" in
+    PTR) ;;
+    TXT) printf '%s.\t3600\tIN\tTXT\t"%s"\n' "$n" "$v" >>"$DNS_IMPORT_FILE.tmp" ;;
+    *)   printf '%s.\t3600\tIN\t%s\t%s\n' "$n" "$t" "$v" >>"$DNS_IMPORT_FILE.tmp" ;;
+  esac
+}
+
+print_dns_table() {
+  local ip name type val r
+  local -a recs=()
+  ip=$(public_ip)
+  DNS_OK=0; DNS_MISSING=0
+  : >"$DNS_IMPORT_FILE.tmp"
+  mapfile -t recs < <(zone_records)
+
+  hdr "🌍 DNS-ЗАПИСИ"
+  note "✅ — уже видна в интернете   ❌ — нужно создать   ⬜ — необязательная, ещё не создана"
+  note "Проверка через 1.1.1.1; новые записи появляются в течение 5–60 минут."
+
+  printf '\n   %s📌 Обязательные%s\n' "$C_B" "$C_0"
+  dns_row 1 A "$NC_DOMAIN" "$ip"
+  dns_row 1 A "$MAIL_HOSTNAME" "$ip"
+  dns_row 1 A "$NPM_DOMAIN" "$ip"
+  dns_row 1 MX "$MAIL_DOMAIN" "10 $MAIL_HOSTNAME."
+  dns_row 1 TXT "$MAIL_DOMAIN" "v=spf1 mx -all"
+  dns_row 1 TXT "_dmarc.$MAIL_DOMAIN" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$MAIL_DOMAIN"
+  local dkim=0
+  for r in "${recs[@]}"; do
+    IFS=$'\t' read -r name type val <<<"$r"
+    if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_row 1 TXT "$name" "$val"; dkim=1; fi
+  done
+  [[ $dkim -eq 1 ]] || note "   DKIM появится после установки Stalwart (js-mail info)."
+  local ptr_icon="❌"
+  if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then ptr_icon="✅"; else DNS_MISSING=$((DNS_MISSING + 1)); fi
+  printf '   %s %-6s %-40s %s  %s(в панели хостера)%s\n' "$ptr_icon" PTR "$ip" "$MAIL_HOSTNAME" "$C_D" "$C_0"
+
+  if [[ ${#recs[@]} -gt 0 ]]; then
+    printf '\n   %s🪄 Автонастройка почтовых программ и защита почты (рекомендуется)%s\n' "$C_B" "$C_0"
+    for r in "${recs[@]}"; do
+      IFS=$'\t' read -r name type val <<<"$r"
+      case "$type:$name" in
+        TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*) continue ;;
+        MX:*|TXT:"$MAIL_DOMAIN") continue ;;
+        TXT:"$MAIL_HOSTNAME") dns_row 0 TXT "$name" "$val" ;;
+        SRV:*|CNAME:*|TXT:*) dns_row 0 "$type" "$name" "$val" ;;
+      esac
+    done
+  fi
+
+  mv -f "$DNS_IMPORT_FILE.tmp" "$DNS_IMPORT_FILE"
+  chmod 600 "$DNS_IMPORT_FILE"
+  printf '\n'
+  note "⛔ Не создавайте AAAA-запись для $MAIL_HOSTNAME: почта работает только по IPv4."
+  note "ℹ️  Записи TLSA (DANE) не публикуются: ключ сертификата меняется при каждом продлении."
+  note "📄 Все записи в формате BIND для импорта: $DNS_IMPORT_FILE"
+  if (( DNS_MISSING > 0 )); then
+    printf '\n   %s⚠️  Не хватает обязательных записей: %d%s\n' "$C_Y" "$DNS_MISSING" "$C_0"
+  else
+    printf '\n   %s🎉 Все обязательные записи на месте%s\n' "$C_G" "$C_0"
   fi
 }
 
@@ -1047,27 +1409,44 @@ do_info() {
       | jq -r '.password // empty' 2>/dev/null || true)
   fi
   st_export_dns_if_possible
-  printf '\n%s──────── Адреса и доступы ────────%s\n' "$C_B" "$C_0"
-  printf 'Nextcloud:            https://%s\n' "$NC_DOMAIN"
-  printf 'Мастер Nextcloud AIO: https://%s:8080  (самоподписанный сертификат — это нормально)\n' "$ip"
-  if [[ -n "$aio_pass" ]]; then printf '  пароль-фраза AIO:   %s\n' "$aio_pass"; fi
-  printf 'Stalwart (админка):   https://%s/admin\n' "$MAIL_HOSTNAME"
-  printf '  логин:              %s\n' "${STALWART_ADMIN_USER:-—}"
-  printf '  начальный пароль:   %s\n' "${STALWART_INIT_PASS:-—}"
-  printf 'Nginx Proxy Manager:  https://%s\n' "$NPM_DOMAIN"
-  printf '  логин:              %s\n' "$ADMIN_EMAIL"
-  printf '  пароль:             %s\n' "$ADMIN_PASSWORD"
-  printf '  без DNS:            ssh -L 8181:127.0.0.1:81 root@%s → http://localhost:8181\n' "$ip"
-  printf '\nПочта для клиентов:   сервер %s, IMAP 993 (SSL), SMTP 465 (SSL) или 587 (STARTTLS)\n' "$MAIL_HOSTNAME"
+
+  hdr "🔑 АДРЕСА И ДОСТУПЫ"
+
+  printf '\n   %s☁️  Nextcloud%s\n' "$C_B" "$C_0"
+  kv "🌐" "Адрес" "https://$NC_DOMAIN"
+  kv "🧭" "Мастер AIO" "https://$ip:8080"
+  note "     (браузер предупредит о самоподписанном сертификате — это нормально)"
+  if [[ -n "$aio_pass" ]]; then kv "🔐" "Пароль-фраза" "$aio_pass"; fi
+
+  printf '\n   %s📮 Почтовый сервер Stalwart%s\n' "$C_B" "$C_0"
+  kv "🌐" "Админка" "https://$MAIL_HOSTNAME/admin"
+  kv "👤" "Логин" "${STALWART_ADMIN_USER:-—}"
+  kv "🔐" "Нач. пароль" "${STALWART_INIT_PASS:-—}"
+  if [[ -n "$STALWART_API_KEY" ]]; then
+    note "     Смените пароль в админке — автоматизация js-mail работает через API-ключ."
+  fi
+
+  printf '\n   %s🔀 Nginx Proxy Manager%s\n' "$C_B" "$C_0"
+  kv "🌐" "Адрес" "https://$NPM_DOMAIN"
+  kv "👤" "Логин" "$ADMIN_EMAIL"
+  kv "🔐" "Пароль" "$ADMIN_PASSWORD"
+  kv "🛟" "Без DNS" "ssh -L 8181:127.0.0.1:81 root@$ip  →  http://localhost:8181"
+
+  printf '\n   %s📱 Почтовые программы (iPhone, Android, Outlook, Thunderbird)%s\n' "$C_B" "$C_0"
+  kv "📥" "IMAP" "$MAIL_HOSTNAME · порт 993 · SSL/TLS"
+  kv "📤" "SMTP" "$MAIL_HOSTNAME · порт 465 · SSL/TLS  (или 587 · STARTTLS)"
+  kv "👤" "Логин" "полный адрес ящика, например ivan@$MAIL_DOMAIN"
+
   if [[ -n "$BACKUP_KEY" ]]; then
-    printf '\n%sКлюч шифрования бэкапов:%s %s\n' "$C_Y" "$C_0" "$BACKUP_KEY"
-    printf '  Сохраните его вне этого сервера: без ключа восстановление невозможно.\n'
+    printf '\n   %s💾 Бэкапы%s\n' "$C_B" "$C_0"
+    kv "🗝️ " "Ключ" "$BACKUP_KEY"
+    printf '   %s⚠️  Храните ключ ВНЕ сервера: без него восстановление невозможно.%s\n' "$C_Y" "$C_0"
   fi
   print_dns_table
 }
 
 st_export_dns_if_possible() {
-  if command -v docker >/dev/null && container_running stalwart-mail && [[ -n "$STALWART_INIT_PASS" ]]; then
+  if command -v docker >/dev/null && container_running stalwart-mail && st_has_auth; then
     st_export_dns || true
   fi
 }
@@ -1143,28 +1522,37 @@ do_notify_setup() (
 )
 
 # ============================================================================
-# S3-бэкапы
+# S3-бэкапы (restic: шифрование AES-256, дедупликация, только изменения)
 # ============================================================================
-rclone_s3() {
-  local provider="Other"
-  if [[ "$S3_ENDPOINT" == *amazonaws.com* ]]; then provider="AWS"; fi
-  RCLONE_CONFIG_S3_TYPE=s3 \
-  RCLONE_CONFIG_S3_PROVIDER="$provider" \
-  RCLONE_CONFIG_S3_ENDPOINT="$S3_ENDPOINT" \
-  RCLONE_CONFIG_S3_REGION="$S3_REGION" \
-  RCLONE_CONFIG_S3_ACCESS_KEY_ID="$S3_ACCESS_KEY" \
-  RCLONE_CONFIG_S3_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
-  RCLONE_S3_NO_CHECK_BUCKET=true \
-  rclone --config /dev/null "$@"
+RESTIC_CACHE="/var/cache/restic"
+
+restic_repo() {
+  local ep="${S3_ENDPOINT%/}" p="${S3_PREFIX#/}"
+  p="${p%/}"
+  [[ -n "$ep" ]] || ep="https://s3.amazonaws.com"
+  [[ "$ep" == http://* || "$ep" == https://* ]] || ep="https://$ep"
+  printf 's3:%s/%s/%srestic' "$ep" "$S3_BUCKET" "${p:+$p/}"
 }
 
-s3_path() {
-  local p="${S3_PREFIX#/}"
-  p="${p%/}"
-  printf 's3:%s%s' "$S3_BUCKET" "${p:+/$p}"
+# rs аргументы... — restic с параметрами из backup.env (секреты только в окружении)
+rs() {
+  AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" \
+  AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
+  AWS_DEFAULT_REGION="${S3_REGION:-us-east-1}" \
+  RESTIC_REPOSITORY="$(restic_repo)" \
+  RESTIC_PASSWORD="$BACKUP_KEY" \
+  RESTIC_CACHE_DIR="$RESTIC_CACHE" \
+  restic -o "s3.region=${S3_REGION:-us-east-1}" "$@"
 }
 
 s3_configured() { [[ -n "$S3_BUCKET" && -n "$S3_ACCESS_KEY" && -n "$S3_SECRET_KEY" && -n "$BACKUP_KEY" ]]; }
+
+ensure_backup_tools() {
+  if ! command -v restic >/dev/null; then
+    apt-get update -qq
+    apt_install restic cron >/dev/null
+  fi
+}
 
 ask_s3_params() {
   ask S3_ENDPOINT "S3 endpoint (например https://storage.yandexcloud.net)" "${S3_ENDPOINT:-https://storage.yandexcloud.net}"
@@ -1182,44 +1570,74 @@ write_backup_cron() {
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 $((10#$mm)) $((10#$hh)) * * * root /usr/local/bin/js-mail backup >> /var/log/js-mail-backup.log 2>&1
+40 5 * * 0 root /usr/local/bin/js-mail backup-check >> /var/log/js-mail-backup.log 2>&1
 EOF
   chmod 644 /etc/cron.d/js-mail-backup
 }
 
+# Проверяет доступ к репозиторию; при отсутствии создаёт его. 0 — готов.
+restic_ensure_repo() {
+  local rc=0 out
+  out=$(rs cat config 2>&1 >/dev/null) || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    10) log "Создаю репозиторий бэкапов в $(restic_repo) ..."
+        rs init >/dev/null || die "Не удалось создать репозиторий restic. Проверьте права ключа на запись." ;;
+    12) die "Неверный ключ шифрования: в $(restic_repo) уже есть бэкапы с другим ключом." ;;
+    *)  die "Нет доступа к $(restic_repo): $(tail -n 3 <<<"$out")" ;;
+  esac
+}
+
 do_backup_setup() (
-  command -v rclone >/dev/null || { apt-get update && apt_install rclone gnupg zstd cron; }
+  ensure_backup_tools
   if has_tty && [[ -z "${ENV_OVERRIDE[S3_BUCKET]:-}" ]]; then
     ask_s3_params
-    ask BACKUP_TIME "Время ночного бэкапа (ЧЧ:ММ, время сервера)" "$BACKUP_TIME"
-    ask BACKUP_KEEP "Сколько копий хранить" "$BACKUP_KEEP"
+    ask BACKUP_TIME "⏰ Время ночного бэкапа (ЧЧ:ММ, время сервера)" "$BACKUP_TIME"
+    ask BACKUP_KEEP "📅 Сколько ежедневных копий хранить" "$BACKUP_KEEP"
+    ask BACKUP_KEEP_WEEKLY "🗓️  Сколько еженедельных копий хранить" "$BACKUP_KEEP_WEEKLY"
+    ask BACKUP_KEEP_MONTHLY "📆 Сколько ежемесячных копий хранить" "$BACKUP_KEEP_MONTHLY"
   fi
   [[ "$BACKUP_TIME" =~ ^([01]?[0-9]|2[0-3]):[0-5][0-9]$ ]] || die "Время должно быть в формате ЧЧ:ММ."
-  [[ "$BACKUP_KEEP" =~ ^[1-9][0-9]*$ ]] || die "Количество копий должно быть положительным числом."
+  local n
+  for n in "$BACKUP_KEEP" "$BACKUP_KEEP_WEEKLY" "$BACKUP_KEEP_MONTHLY"; do
+    [[ "$n" =~ ^[0-9]+$ ]] || die "Количество копий должно быть числом."
+  done
+  [[ "$BACKUP_KEEP" -ge 1 ]] || die "Храните хотя бы одну ежедневную копию."
   local new_key=0
   if [[ -z "$BACKUP_KEY" ]]; then BACKUP_KEY=$(openssl rand -hex 32); new_key=1; fi
 
-  log "Проверка доступа к бакету..."
-  local probe
-  probe="$(s3_path)/.js-mail-probe"
-  echo ok | rclone_s3 rcat "$probe" || die "Нет доступа на запись в $(s3_path). Проверьте endpoint, ключи и бакет."
-  rclone_s3 deletefile "$probe" </dev/null || warn "Нет права на удаление — старые копии не будут очищаться."
+  log "Проверка доступа к хранилищу..."
+  restic_ensure_repo
   save_backup
   write_backup_cron
-  ok "S3 настроен, бэкап ежедневно в $BACKUP_TIME."
+  ok "S3 настроен: бэкап ежедневно в $BACKUP_TIME, проверка целостности по воскресеньям."
+  ok "Храним: $BACKUP_KEEP ежедневных, $BACKUP_KEEP_WEEKLY еженедельных, $BACKUP_KEEP_MONTHLY ежемесячных копий."
   if [[ $new_key -eq 1 ]]; then
-    printf '\n%sКлюч шифрования бэкапов (запишите и храните ВНЕ сервера):%s\n%s\n' "$C_Y" "$C_0" "$BACKUP_KEY"
+    printf '\n%s🗝️  Ключ шифрования бэкапов (запишите и храните ВНЕ сервера):%s\n%s\n' "$C_Y" "$C_0" "$BACKUP_KEY"
   fi
 )
+
+backup_paths() {
+  local p v mount
+  for p in "$BASE_DIR" "$NPM_DIR" "$STALWART_DIR" "$AIO_DIR"; do
+    if [[ -d "$p" ]]; then printf '%s\n' "$p"; fi
+  done
+  for v in $(docker volume ls -q --filter name=nextcloud_aio 2>/dev/null); do
+    mount=$(docker volume inspect -f '{{.Mountpoint}}' "$v")
+    if [[ -d "$mount" ]]; then printf '%s\n' "$mount"; fi
+  done
+}
 
 do_backup() (
   require_root
   s3_configured || die "Сначала настройте S3: js-mail backup-setup"
+  ensure_backup_tools
   acquire_lock
+  restic_ensure_repo
 
-  local name target stopped_aio=0 stopped_stalwart=0 stopped_npm=0 uploaded=0 success=0
+  local stopped_aio=0 stopped_stalwart=0 stopped_npm=0 success=0 t0
   local -a paths=() aio_running=()
-  name="js-mail-$(hostname -s)-$(date -u +%Y%m%d-%H%M%S).tar.zst.gpg"
-  target="$(s3_path)/$name"
+  t0=$(date +%s)
 
   restart_services() {
     local c
@@ -1237,14 +1655,13 @@ do_backup() (
     set +e
     restart_services
     if [[ $success -ne 1 ]]; then
-      if [[ $uploaded -eq 1 ]]; then rclone_s3 deletefile "$target" </dev/null 2>/dev/null; fi
       notify "❌ js-mail: бэкап на $(hostname) НЕ выполнен (код $rc). Лог: /var/log/js-mail-backup.log"
     fi
   }
   trap on_exit EXIT
   trap 'exit 130' INT TERM HUP
 
-  log "Остановка сервисов на время копирования..."
+  log "⏸️  Остановка сервисов на время копирования..."
   if aio_deployed; then
     mapfile -t aio_running < <(aio_child_containers)
     if [[ ${#aio_running[@]} -gt 0 ]]; then
@@ -1258,62 +1675,80 @@ do_backup() (
   if container_running stalwart-mail; then stopped_stalwart=1; compose "$STALWART_DIR" stop; fi
   if container_running npm; then stopped_npm=1; compose "$NPM_DIR" stop; fi
 
-  local p v mount
-  for p in "$BASE_DIR" "$NPM_DIR" "$STALWART_DIR" "$AIO_DIR"; do
-    if [[ -d "$p" ]]; then paths+=("${p#/}"); fi
-  done
-  for v in $(docker volume ls -q --filter name=nextcloud_aio); do
-    mount=$(docker volume inspect -f '{{.Mountpoint}}' "$v")
-    paths+=("${mount#/}")
-  done
-
-  log "Архивирование, шифрование и загрузка в $target ..."
-  uploaded=1
-  # tar возвращает 1, если файл изменился во время чтения — это не фатально
-  { tar -C / --numeric-owner --acls --xattrs -cf - "${paths[@]}" || [[ $? -eq 1 ]]; } \
-    | zstd -q -T0 -3 \
-    | gpg --batch --quiet --pinentry-mode loopback --symmetric --cipher-algo AES256 --compress-algo none \
-        --passphrase-file <(printf '%s' "$BACKUP_KEY") \
-    | rclone_s3 rcat --s3-chunk-size 64M "$target"
+  mapfile -t paths < <(backup_paths)
+  log "📦 Копирование изменений в $(restic_repo) ..."
+  local summary rc=0
+  summary=$(rs backup --json --tag js-mail --host "$(hostname -s)" --exclude-caches \
+    --exclude "$RESTIC_CACHE" "${paths[@]}" | grep '"message_type":"summary"' | tail -n 1) || rc=$?
+  # 3 = часть файлов не прочитана (снимок создан, но неполный)
+  if [[ $rc -ne 0 && $rc -ne 3 ]]; then die "restic backup завершился с кодом $rc."; fi
+  if [[ $rc -eq 3 ]]; then warn "Часть файлов не удалось прочитать — снимок неполный (подробности выше)."; fi
 
   restart_services
-
-  local size
-  size=$(rclone_s3 size --json "$target" </dev/null | jq -r '.bytes // 0')
-  [[ "$size" -gt 0 ]] || die "Загруженный файл пуст."
+  local down=$(( $(date +%s) - t0 ))
+  [[ -n "$summary" ]] || die "restic не сообщил итог резервного копирования."
   success=1
   date +%s >"$BASE_DIR/last-backup"
 
-  log "Очистка старых копий (храним $BACKUP_KEEP)..."
-  local -a old=()
-  mapfile -t old < <(rclone_s3 lsf --files-only "$(s3_path)" </dev/null \
-    | grep -E "^js-mail-$(hostname -s)-[0-9]{8}-[0-9]{6}\.tar\.zst\.gpg$" | sort -r | tail -n +$((BACKUP_KEEP + 1)))
-  for p in "${old[@]}"; do
-    rclone_s3 deletefile "$(s3_path)/$p" </dev/null || warn "Не удалось удалить $p"
-  done
+  log "🧹 Очистка старых копий..."
+  rs forget --tag js-mail --host "$(hostname -s)" --keep-daily "$BACKUP_KEEP" \
+    --keep-weekly "$BACKUP_KEEP_WEEKLY" --keep-monthly "$BACKUP_KEEP_MONTHLY" --prune >/dev/null \
+    || warn "Не удалось удалить старые копии (проверьте право на удаление в бакете)."
 
-  local human
-  human=$(numfmt --to=iec "$size")
-  ok "Бэкап загружен: $name (${human}B)"
-  notify "✅ js-mail: бэкап $(hostname) выполнен, ${human}B."
+  local added total sid
+  added=$(jq -r '.data_added // 0' <<<"$summary" | numfmt --to=iec)
+  total=$(jq -r '.total_bytes_processed // 0' <<<"$summary" | numfmt --to=iec)
+  sid=$(jq -r '.snapshot_id // "?" | .[0:8]' <<<"$summary")
+  ok "💾 Снимок $sid: данных ${total}B, загружено новых ${added}B, сервисы стояли ${down} с."
+  notify "✅ js-mail: бэкап $(hostname) выполнен. Снимок $sid, всего ${total}B, новых ${added}B, простой ${down} с."
+)
+
+# Еженедельная проверка: целостность структуры, чтение 5% данных и пробное
+# восстановление файла настроек из последнего снимка
+do_backup_check() (
+  require_root
+  s3_configured || die "Сначала настройте S3: js-mail backup-check"
+  ensure_backup_tools
+  local tmp age latest_ts status="FAIL" msg=""
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"; printf "%s %s\n" "$(date +%s)" "$status" >"$BACKUP_CHECK_STATE"' EXIT
+
+  step "🔍 Проверка бэкапов"
+  latest_ts=$(rs snapshots --json --tag js-mail --latest 1 2>/dev/null | jq -r '[.[].time] | max // empty' || true)
+  if [[ -z "$latest_ts" ]]; then
+    msg="в хранилище нет ни одного снимка"
+  else
+    age=$(( ( $(date +%s) - $(date -d "$latest_ts" +%s) ) / 3600 ))
+    log "Последний снимок: $(date -d "$latest_ts" '+%d.%m.%Y %H:%M') ($age ч назад)"
+    log "Проверка структуры и чтение 5% данных (может занять несколько минут)..."
+    if ! rs check --read-data-subset=5% >"$tmp/check.log" 2>&1; then
+      msg="restic check нашёл ошибки: $(tail -n 3 "$tmp/check.log" | tr '\n' ' ')"
+    elif ! rs restore latest --tag js-mail --target "$tmp/r" --include "$CLUSTER_ENV" >/dev/null 2>&1 \
+         || [[ ! -s "$tmp/r$CLUSTER_ENV" ]]; then
+      msg="пробное восстановление файла настроек не удалось"
+    elif (( age > 48 )); then
+      msg="последний снимок старше 48 часов"
+    else
+      status="OK"
+    fi
+  fi
+  if [[ "$status" == "OK" ]]; then
+    ok "Бэкапы в порядке: структура цела, данные читаются, восстановление работает."
+    notify "🔍 js-mail: проверка бэкапов $(hostname) пройдена."
+  else
+    err "Проверка бэкапов не пройдена: $msg"
+    notify "🚨 js-mail: проверка бэкапов $(hostname) НЕ пройдена: $msg"
+    exit 1
+  fi
 )
 
 # ============================================================================
 # Восстановление из S3
 # ============================================================================
-s3_decrypt_stream() {
-  rclone_s3 cat "$1" </dev/null \
-    | gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-file <(printf '%s' "$BACKUP_KEY") \
-    | zstd -q -d
-}
-
 do_restore() (
   require_debian13
   export DEBIAN_FRONTEND=noninteractive
-  if ! command -v rclone >/dev/null || ! command -v gpg >/dev/null || ! command -v jq >/dev/null; then
-    apt-get update
-    apt_install rclone gnupg zstd jq curl ca-certificates tar util-linux openssl
-  fi
+  ensure_backup_tools
   # Параметры можно передать окружением (S3_*, BACKUP_KEY) — тогда вопросов не будет
   if ! s3_configured && has_tty; then
     ask_s3_params
@@ -1321,32 +1756,34 @@ do_restore() (
   fi
   s3_configured || die "Укажите S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY и BACKUP_KEY."
 
-  local -a files=()
-  mapfile -t files < <(rclone_s3 lsf --files-only "$(s3_path)" </dev/null | grep -E '\.tar\.zst\.gpg$' | sort -r)
-  [[ ${#files[@]} -gt 0 ]] || die "В $(s3_path) нет бэкапов."
-
-  local choice="${RESTORE_FILE:-}" i num
-  if [[ -z "$choice" ]]; then
-    printf '\nДоступные копии (сначала новые):\n'
-    for i in "${!files[@]}"; do
-      if (( i >= 20 )); then break; fi
-      printf '  %2d) %s\n' "$((i + 1))" "${files[$i]}"
-    done
-    ask num "Номер копии" "1"
-    [[ "$num" =~ ^[1-9][0-9]*$ && $num -le ${#files[@]} ]] || die "Неверный номер."
-    choice="${files[$((num - 1))]}"
+  local snaps
+  if ! snaps=$(rs snapshots --json --tag js-mail 2>&1); then
+    die "Не удалось прочитать бэкапы — неверный ключ шифрования или параметры S3. ($(jq -r '.message // empty' <<<"$snaps" 2>/dev/null | head -n 1 || true))"
   fi
-  local src
-  src="$(s3_path)/$choice"
+  local -a ids=()
+  mapfile -t ids < <(jq -r 'sort_by(.time) | reverse | .[] | "\(.short_id)\t\(.time)\t\(.hostname)"' <<<"$snaps")
+  [[ ${#ids[@]} -gt 0 ]] || die "В $(restic_repo) нет снимков js-mail."
 
-  local workdir list
-  workdir=$(mktemp -d /var/tmp/js-mail-restore.XXXXXX)
-  trap 'rm -rf "$workdir"' EXIT
-  list="$workdir/list"
-  log "Проверка копии (расшифровка и чтение оглавления, без изменений на диске)..."
-  s3_decrypt_stream "$src" | tar -tf - >"$list" || die "Копия повреждена или ключ неверен. Ничего не изменено."
+  local choice="${RESTORE_SNAPSHOT:-}" i num sid stime shost
+  if [[ -z "$choice" ]]; then
+    printf '\n📚 Доступные снимки (сначала новые):\n'
+    for i in "${!ids[@]}"; do
+      if (( i >= 20 )); then break; fi
+      IFS=$'\t' read -r sid stime shost <<<"${ids[$i]}"
+      printf '  %2d) %s  %s  %s\n' "$((i + 1))" "$sid" "$(date -d "$stime" '+%d.%m.%Y %H:%M')" "$shost"
+    done
+    ask num "Номер снимка" "1"
+    [[ "$num" =~ ^[1-9][0-9]*$ && $num -le ${#ids[@]} ]] || die "Неверный номер."
+    choice=$(cut -f1 <<<"${ids[$((num - 1))]}")
+  fi
 
-  warn "Текущие данные NPM, Stalwart и тома Nextcloud на этом сервере будут ЗАМЕНЕНЫ данными из $choice."
+  log "Проверка целостности хранилища (без изменений на диске)..."
+  rs check >/dev/null 2>&1 || die "Хранилище повреждено (restic check). Ничего не изменено."
+  local -a vols=()
+  mapfile -t vols < <(rs ls "$choice" /var/lib/docker/volumes 2>/dev/null \
+    | sed -n 's#^/var/lib/docker/volumes/\([^/]*\)$#\1#p' | sort -u)
+
+  warn "Текущие данные NPM, Stalwart и тома Nextcloud на этом сервере будут ЗАМЕНЕНЫ данными из снимка $choice."
   if [[ "${ASSUME_YES:-0}" != "1" ]]; then
     local answer
     ask answer "Для продолжения введите ДА"
@@ -1372,19 +1809,23 @@ do_restore() (
   for d in "$NPM_DIR" "$STALWART_DIR" "$AIO_DIR"; do
     if [[ -d "$d" ]]; then mv "$d" "$d.pre-restore-$ts"; fi
   done
-  while IFS= read -r v; do
+  for v in "${vols[@]}"; do
     if docker volume inspect "$v" >/dev/null 2>&1; then docker volume rm -f "$v" >/dev/null; fi
     docker volume create "$v" >/dev/null
-  done < <(sed -n 's#^var/lib/docker/volumes/\([^/]*\)/.*#\1#p' "$list" | sort -u)
+  done
 
-  log "Распаковка..."
-  s3_decrypt_stream "$src" | tar -C / --numeric-owner --acls --xattrs -xpf - \
-    --exclude="${SELF_PATH#/}" --exclude="${BACKUP_ENV#/}"
+  log "📥 Восстановление файлов..."
+  rs restore "$choice" --target / --exclude "$SELF_PATH" --exclude "$BACKUP_ENV" \
+    || die "restic restore завершился с ошибкой. Прежние каталоги: *.pre-restore-$ts"
 
   # Настройки берём из восстановленных файлов
+  local keep_endpoint="$S3_ENDPOINT" keep_region="$S3_REGION" keep_bucket="$S3_BUCKET" keep_prefix="$S3_PREFIX"
+  local keep_ak="$S3_ACCESS_KEY" keep_sk="$S3_SECRET_KEY" keep_key="$BACKUP_KEY"
   load_env
+  S3_ENDPOINT="$keep_endpoint"; S3_REGION="$keep_region"; S3_BUCKET="$keep_bucket"; S3_PREFIX="$keep_prefix"
+  S3_ACCESS_KEY="$keep_ak"; S3_SECRET_KEY="$keep_sk"; BACKUP_KEY="$keep_key"
   save_backup
-  [[ -n "$MAIL_HOSTNAME" ]] || die "В копии нет $CLUSTER_ENV."
+  [[ -n "$MAIL_HOSTNAME" ]] || die "В снимке нет $CLUSTER_ENV."
   prepare_system
   write_backup_cron
 
@@ -1392,6 +1833,10 @@ do_restore() (
   compose "$STALWART_DIR" up -d
   compose "$NPM_DIR" up -d
   compose "$AIO_DIR" up -d
+  if stalwart_wait soft && st_has_auth; then
+    st_ensure_api_key || true
+    st_configure || true
+  fi
   log "Жду готовности Nextcloud AIO..."
   local started=0
   for i in $(seq 1 12); do
@@ -1402,15 +1847,14 @@ do_restore() (
     warn "Контейнеры Nextcloud не запущены автоматически: откройте https://$(public_ip):8080 и нажмите «Start containers»."
   fi
 
-  ok "Восстановление завершено. Прежние каталоги сохранены с суффиксом .pre-restore-$ts."
+  ok "♻️  Восстановление завершено. Прежние каталоги сохранены с суффиксом .pre-restore-$ts."
   warn "Если IP сервера сменился — обновите A-записи и PTR (js-mail info)."
-  notify "♻️ js-mail: сервер $(hostname) восстановлен из копии $choice."
+  notify "♻️ js-mail: сервер $(hostname) восстановлен из снимка $choice."
 )
 
 prepare_packages_for_restore() {
-  if [[ -r "$CLUSTER_ENV" ]]; then load_env; fi
   apt-get update
-  apt_install curl ca-certificates gnupg ufw jq openssl rclone tar zstd util-linux
+  apt_install curl ca-certificates gnupg ufw jq openssl restic tar zstd util-linux iptables
 }
 
 # ============================================================================
@@ -1471,34 +1915,175 @@ EOF
 # ============================================================================
 # Обновления
 # ============================================================================
+# Запоминаем образы работающих контейнеров, чтобы можно было откатиться
+save_rollback_images() {
+  local id
+  id=$(docker inspect -f '{{.Image}}' npm 2>/dev/null || true)
+  if [[ -n "$id" ]]; then docker tag "$id" "$ROLLBACK_NPM"; fi
+  id=$(docker inspect -f '{{.Image}}' stalwart-mail 2>/dev/null || true)
+  if [[ -n "$id" ]]; then docker tag "$id" "$ROLLBACK_STALWART"; fi
+  date +%s >"$BASE_DIR/rollback-ts"
+}
+
+# rollback_service npm|stalwart — вернуть образ, сохранённый перед обновлением
+rollback_service() {
+  local svc="$1" saved image dir
+  case "$svc" in
+    npm)      saved="$ROLLBACK_NPM"; image="$NPM_IMAGE"; dir="$NPM_DIR" ;;
+    stalwart) saved="$ROLLBACK_STALWART"; image="$STALWART_IMAGE"; dir="$STALWART_DIR" ;;
+  esac
+  docker image inspect "$saved" >/dev/null 2>&1 || { warn "Нет сохранённой версии $svc для отката."; return 1; }
+  docker tag "$saved" "$image"
+  compose "$dir" up -d --pull never --force-recreate
+}
+
+# update_service npm|stalwart — обновить, проверить и при сбое откатить
+update_service() {
+  local svc="$1" dir before after
+  case "$svc" in
+    npm) dir="$NPM_DIR" ;;
+    stalwart) dir="$STALWART_DIR" ;;
+  esac
+  before=$(docker inspect -f '{{.Image}}' "$([[ $svc == npm ]] && echo npm || echo stalwart-mail)" 2>/dev/null || true)
+  compose "$dir" pull
+  compose "$dir" up -d
+  after=$(docker inspect -f '{{.Image}}' "$([[ $svc == npm ]] && echo npm || echo stalwart-mail)" 2>/dev/null || true)
+  if [[ "$before" == "$after" ]]; then
+    ok "$svc: уже последняя версия."
+    return 0
+  fi
+  if { [[ $svc == npm ]] && npm_wait soft; } || { [[ $svc == stalwart ]] && stalwart_wait soft; }; then
+    ok "$svc обновлён."
+    return 0
+  fi
+  err "$svc не запустился после обновления — откатываю на прежнюю версию."
+  if rollback_service "$svc"; then
+    notify "⚠️ js-mail: обновление $svc на $(hostname) не удалось, выполнен откат на прежнюю версию."
+  else
+    notify "🚨 js-mail: $svc на $(hostname) не запустился после обновления, откат не удался!"
+  fi
+  return 1
+}
+
 do_update() (
   [[ -f "$NPM_DIR/compose.yaml" && -f "$STALWART_DIR/compose.yaml" ]] || die "Сначала выполните установку."
   acquire_lock
+  local failed=0
   install_ru_ca
-  step "Nginx Proxy Manager"
-  compose "$NPM_DIR" pull
-  compose "$NPM_DIR" up -d
-  step "Stalwart"
-  compose "$STALWART_DIR" pull
-  compose "$STALWART_DIR" up -d
-  stalwart_wait
-  step "Служебные образы"
+  step "🛡️  Защита и настройки"
+  setup_docker_firewall
+  # Переход на закреплённую ветку NPM 2.x и прочие изменения compose
+  write_npm_compose 0
+  write_stalwart_compose ""
+  save_rollback_images
+  step "🔀 Nginx Proxy Manager"
+  update_service npm || failed=1
+  step "📮 Stalwart"
+  update_service stalwart || failed=1
+  if container_running stalwart-mail && st_has_auth; then
+    st_ensure_api_key || true
+    st_configure || true
+  fi
+  step "🧰 Служебные образы"
   docker pull -q "$STALWART_CLI_IMAGE" >/dev/null || warn "Не удалось обновить stalwart-cli."
-  step "Nextcloud AIO"
+  step "☁️  Nextcloud AIO"
   if aio_deployed; then
     aio_script --env AUTOMATIC_UPDATES=1 \
       || warn "AIO обновляется сам или вернул ошибку — проверьте https://$(public_ip):8080"
   elif [[ -f "$AIO_DIR/compose.yaml" ]]; then
+    write_aio_compose
     compose "$AIO_DIR" pull
     compose "$AIO_DIR" up -d
   fi
-  step "Сертификаты"
-  npm_wait
+  step "🔐 Сертификаты"
+  npm_wait soft || true
   do_sync_certs
-  step "Очистка неиспользуемых образов"
+  step "🧹 Очистка неиспользуемых образов"
+  # Метка от версий js-mail до 1.1 (теперь NPM закреплён на ветке 2.x)
+  if [[ "$NPM_IMAGE" != "jc21/nginx-proxy-manager:latest" ]]; then
+    docker image rm jc21/nginx-proxy-manager:latest >/dev/null 2>&1 || true
+  fi
   docker image prune -f
-  ok "Обновление завершено."
-  notify "🔄 js-mail: контейнеры на $(hostname) обновлены."
+  if [[ $failed -eq 0 ]]; then
+    ok "Обновление завершено. Откатиться можно командой: js-mail rollback"
+    notify "🔄 js-mail: контейнеры на $(hostname) обновлены."
+  else
+    warn "Часть сервисов не обновилась и была возвращена на прежнюю версию."
+    exit 1
+  fi
+)
+
+do_rollback() (
+  acquire_lock
+  local ts
+  [[ -r "$BASE_DIR/rollback-ts" ]] || die "Обновлений через js-mail ещё не было — откатываться не к чему."
+  ts=$(<"$BASE_DIR/rollback-ts")
+  warn "NPM и Stalwart будут возвращены к версиям до обновления от $(date -d "@$ts" '+%d.%m.%Y %H:%M')."
+  warn "Данные не меняются; при следующем «js-mail update» версии снова обновятся."
+  if [[ "${ASSUME_YES:-0}" != "1" ]]; then
+    confirm "Выполнить откат?" || die "Отменено."
+  fi
+  rollback_service npm && npm_wait soft && ok "NPM возвращён к прежней версии."
+  rollback_service stalwart && stalwart_wait soft && ok "Stalwart возвращён к прежней версии."
+  notify "↩️ js-mail: на $(hostname) выполнен откат NPM и Stalwart к прежним версиям."
+)
+
+do_uninstall() (
+  require_root
+  local mode answer
+  cat <<EOF
+
+🗑  Удаление js-mail
+  1) Удалить контейнеры и служебные файлы, СОХРАНИТЬ данные
+     (почта, файлы Nextcloud, настройки остаются в /opt и томах Docker — можно установить заново)
+  2) Удалить ВСЁ, включая почту, файлы Nextcloud и сертификаты (необратимо!)
+  0) Отмена
+EOF
+  mode="${UNINSTALL_MODE:-}"
+  [[ -n "$mode" ]] || ask mode "Выбор" "0"
+  case "$mode" in
+    1) ;;
+    2) warn "ВСЕ письма, файлы и настройки будут удалены безвозвратно."
+       if [[ "${ASSUME_YES:-0}" != "1" ]]; then
+         ask answer "Для подтверждения введите почтовый домен ($MAIL_DOMAIN)"
+         [[ -n "$MAIL_DOMAIN" && "$answer" == "$MAIL_DOMAIN" ]] || die "Отменено."
+       fi ;;
+    *) die "Отменено." ;;
+  esac
+  acquire_lock
+
+  step "Остановка и удаление контейнеров"
+  local -a children=()
+  if [[ -f "$NPM_DIR/compose.yaml" ]]; then compose "$NPM_DIR" down || true; fi
+  if [[ -f "$STALWART_DIR/compose.yaml" ]]; then compose "$STALWART_DIR" down || true; fi
+  if [[ -f "$AIO_DIR/compose.yaml" ]]; then compose "$AIO_DIR" down || true; fi
+  mapfile -t children < <(docker ps -a --format '{{.Names}}' 2>/dev/null | grep '^nextcloud-aio-' || true)
+  if [[ ${#children[@]} -gt 0 ]]; then docker rm -f "${children[@]}" >/dev/null; fi
+
+  step "Удаление заданий и служб"
+  rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/logrotate.d/js-mail
+  systemctl disable --now js-mail-docker-fw.service >/dev/null 2>&1 || true
+  rm -f "$FW_UNIT" "$FW_SCRIPT"
+  systemctl daemon-reload || true
+
+  if [[ "$mode" == "2" ]]; then
+    step "Удаление данных"
+    local v
+    for v in $(docker volume ls -q --filter name=nextcloud_aio 2>/dev/null); do docker volume rm -f "$v" >/dev/null || true; done
+    rm -rf "$NPM_DIR" "$STALWART_DIR" "$AIO_DIR" "$RESTIC_CACHE"
+    docker network rm proxy-net nextcloud-aio >/dev/null 2>&1 || true
+    docker rmi "$NPM_IMAGE" "$STALWART_IMAGE" "$STALWART_CLI_IMAGE" "$AIO_IMAGE" "$IMAPSYNC_IMAGE" \
+      "$ROLLBACK_NPM" "$ROLLBACK_STALWART" >/dev/null 2>&1 || true
+    rm -rf "$BASE_DIR"
+    rm -f "$LINK_PATH"
+    ok "js-mail и все его данные удалены."
+  else
+    rm -f "$LINK_PATH"
+    ok "Контейнеры удалены, данные сохранены в $NPM_DIR, $STALWART_DIR, $BASE_DIR и томах nextcloud_aio_*."
+    note "Чтобы вернуть всё как было: sudo bash $SELF_PATH install"
+  fi
+  note "Docker, UFW, Fail2ban и системные настройки оставлены как есть."
+  note "Бэкапы в S3 не тронуты."
 )
 
 do_self_update() (
@@ -1537,7 +2122,7 @@ do_health() (
   local ip c
   ip=$(public_ip)
 
-  section "Контейнеры и службы"
+  section "📦 Контейнеры и службы"
   for c in npm stalwart-mail nextcloud-aio-mastercontainer; do
     if container_running "$c"; then good "$c работает"; else bad "c-$c" "Контейнер $c не работает"; fi
   done
@@ -1546,14 +2131,29 @@ do_health() (
   fi
   if systemctl is-active --quiet fail2ban; then good "fail2ban активен"; else bad f2b "fail2ban не работает"; fi
 
-  section "Ресурсы"
+  section "🛡️  Безопасность"
+  if docker_firewall_active; then
+    good "Порты Docker закрыты, кроме нужных"
+  else
+    bad dfw "Нет защиты портов Docker (выполните js-mail update)"
+  fi
+  local b11
+  b11=$(aio_apache_binding)
+  if [[ "$b11" == "0.0.0.0" ]]; then
+    bad p11000 "Nextcloud открыт напрямую на порту 11000 (выполните js-mail install)"
+  elif [[ -n "$b11" ]]; then
+    good "Порт 11000 Nextcloud доступен только локально"
+  fi
+  if [[ -n "$STALWART_API_KEY" ]]; then good "Stalwart: API-ключ автоматизации есть"; else bad stkey "Stalwart: нет API-ключа (выполните js-mail update)"; fi
+
+  section "🧠 Ресурсы"
   local disk mem
   disk=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
   if (( disk < 90 )); then good "Диск занят на ${disk}%"; else bad disk "Диск заполнен на ${disk}%"; fi
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t-a)*100/t}' /proc/meminfo)
   if (( mem < 95 )); then good "RAM занята на ${mem}%"; else bad ram "RAM занята на ${mem}%"; fi
 
-  section "DNS"
+  section "🌍 DNS"
   local d res
   for d in "$NC_DOMAIN" "$MAIL_HOSTNAME" "$NPM_DOMAIN"; do
     res=$(dig +short +time=3 +tries=2 A "$d" @1.1.1.1)
@@ -1567,8 +2167,20 @@ do_health() (
   if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC есть"; else bad dmarc "Нет DMARC-записи"; fi
   res=$(dig +short +time=3 -x "$ip" @1.1.1.1)
   if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "PTR настроен"; else bad ptr "PTR для $ip не равен $MAIL_HOSTNAME"; fi
+  local dk
+  dk=$(zone_records | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
+  if [[ -n "$dk" ]]; then
+    res=$(dig +short +time=3 TXT "$dk" @1.1.1.1)
+    if grep -q 'DKIM1' <<<"$res"; then good "DKIM опубликован"; else bad dkim "Нет DKIM-записи $dk (js-mail info)"; fi
+  fi
+  res=$(dig +short +time=3 AAAA "$MAIL_HOSTNAME" @1.1.1.1)
+  if [[ -n "$res" ]]; then
+    bad aaaa "У $MAIL_HOSTNAME есть AAAA-запись — удалите её: почта по IPv6 теряет IP отправителя"
+  else
+    good "AAAA для $MAIL_HOSTNAME нет (почта только по IPv4)"
+  fi
 
-  section "Спам-листы (DNSBL)"
+  section "🚫 Спам-листы (DNSBL)"
   if [[ "$ip" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
     local rev bl
     rev="${BASH_REMATCH[4]}.${BASH_REMATCH[3]}.${BASH_REMATCH[2]}.${BASH_REMATCH[1]}"
@@ -1584,7 +2196,7 @@ do_health() (
     done
   fi
 
-  section "Порты"
+  section "🔌 Порты"
   local port listening
   listening=$(ss -H -ltn | awk '{print $4}')
   for port in 25 80 443 465 587 993 4190 8080; do
@@ -1596,7 +2208,7 @@ do_health() (
     bad out25 "Исходящий порт 25 закрыт"
   fi
 
-  section "SSL-сертификаты"
+  section "🔐 SSL-сертификаты"
   local pair host cert
   for pair in "$NC_DOMAIN:443" "$MAIL_HOSTNAME:443" "$NPM_DOMAIN:443" "$MAIL_HOSTNAME:993" "$MAIL_HOSTNAME:465"; do
     host="${pair%:*}"; port="${pair#*:}"
@@ -1615,11 +2227,21 @@ do_health() (
     fi
   done
 
-  section "Бэкапы"
+  section "💾 Бэкапы"
   if s3_configured; then
-    local last=0
+    local last=0 cts=0 cstatus=""
     [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
     if (( $(date +%s) - last < 2 * 86400 )); then good "Бэкап свежий"; else bad backup "Нет успешного бэкапа за последние 48 часов"; fi
+    [[ -r "$BACKUP_CHECK_STATE" ]] && read -r cts cstatus <"$BACKUP_CHECK_STATE"
+    if [[ -z "$cstatus" ]]; then
+      [[ "$cron_mode" == "--cron" ]] || warn "Проверка бэкапов ещё не выполнялась (js-mail backup-check)."
+    elif [[ "$cstatus" != "OK" ]]; then
+      bad bcheck "Последняя проверка бэкапов не пройдена (js-mail backup-check)"
+    elif (( $(date +%s) - cts > 8 * 86400 )); then
+      bad bcheck "Бэкапы не проверялись больше 8 дней"
+    else
+      good "Проверка бэкапов пройдена $(date -d "@$cts" '+%d.%m')"
+    fi
   else
     [[ "$cron_mode" == "--cron" ]] || warn "Бэкапы не настроены."
   fi
@@ -1643,7 +2265,7 @@ do_health() (
     fi
   else
     printf '\n'
-    if [[ ${#problems[@]} -eq 0 ]]; then ok "Проблем не найдено."; else warn "Найдено проблем: ${#problems[@]}"; fi
+    if [[ ${#problems[@]} -eq 0 ]]; then ok "🎉 Проблем не найдено."; else warn "Найдено проблем: ${#problems[@]}"; fi
   fi
   [[ ${#problems[@]} -eq 0 ]]
 )
@@ -1695,6 +2317,10 @@ draw_dashboard() {
   row "    8) 🔄 Обновить контейнеры (NPM + Stalwart) и очистить образы"
   row "    9) ⚡ Обновить сам скрипт js-mail с GitHub (self-update)"
   row
+  row "  ДОПОЛНИТЕЛЬНО"
+  row "   10) ↩️  Откатить последнее обновление контейнеров"
+  row "   11) 🗑️  Удалить js-mail с сервера"
+  row
   row "    0) 🚪 Выход"
   bar "╚" "╝"
 }
@@ -1719,11 +2345,13 @@ backup_submenu() {
     printf '\n💾 Бэкапы в S3\n'
     printf '  1) ⚙️  Настроить S3-хранилище и ночное расписание (cron)\n'
     printf '  2) ▶️  Запустить зашифрованный бэкап прямо сейчас\n'
+    printf '  3) 🔍 Проверить целостность бэкапов (и пробное восстановление)\n'
     printf '  0) ↩️  Назад в главное меню\n'
     read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
     case "$c" in
       1) run_action do_backup_setup; return 0 ;;
       2) run_action do_backup; return 0 ;;
+      3) run_action do_backup_check; return 0 ;;
       0) SUBMENU_BACK=1; return 0 ;;
       *) warn "Нет такого пункта." ;;
     esac
@@ -1747,6 +2375,9 @@ menu() {
       8) run_action do_update ;;
       9) run_action do_self_update
          if [[ $ACTION_RC -eq 0 ]]; then pause; exec "$SELF_PATH"; fi ;;
+      10) run_action do_rollback ;;
+      11) run_action do_uninstall
+          if [[ ! -e "$LINK_PATH" ]]; then exit 0; fi ;;
       0) printf 'До встречи!\n'; exit 0 ;;
       *) warn "Нет такого пункта." ;;
     esac
@@ -1765,12 +2396,15 @@ js-mail $JS_VERSION — управление почтой и облаком
   notify-setup     настройка оповещений MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
+  backup-check     проверка целостности бэкапов и пробное восстановление
   restore          восстановление из S3
   migrate          перенос писем (imapsync)
-  update           обновление контейнеров и сертификатов
+  update           обновление контейнеров и сертификатов (с автооткатом)
+  rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   health [--cron]  диагностика
+  uninstall        удаление js-mail (с сохранением данных или полностью)
 EOF
 }
 
@@ -1790,9 +2424,12 @@ main() {
     notify-setup) do_notify_setup ;;
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
+    backup-check) do_backup_check ;;
     restore)      do_restore ;;
     migrate)      do_migrate ;;
     update)       do_update ;;
+    rollback)     do_rollback ;;
+    uninstall)    do_uninstall ;;
     self-update)  do_self_update ;;
     sync-certs)   cmd_sync_certs ;;
     health)       do_health "${2:-}" ;;
