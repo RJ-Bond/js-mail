@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.6.0"
+JS_VERSION="1.6.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4857,8 +4857,14 @@ do_health() (
     elif [[ -z "$cu" ]]; then
       rm -f "$BASE_DIR/updates-notified"
     fi
+    local -a whatsnew=()
+    if [[ -n "$newv" && "$newv" != "$told" && -r "$LATEST_CHANGELOG" ]]; then
+      mapfile -t whatsnew < <(changelog_since "$JS_VERSION" "$LATEST_CHANGELOG" | grep '^- ' | head -n 10 \
+        | sed -e 's/`//g' -e 's/^- //' | while IFS= read -r l; do printf '• %s\n' "$(h "$l")"; done)
+      if [[ ${#whatsnew[@]} -gt 0 ]]; then whatsnew=("" "<b>Что нового:</b>" "${whatsnew[@]}"); fi
+    fi
     if [[ -n "$newv" && "$newv" != "$told" ]] \
-       && max_send "$(mx_msg "🆕" "Вышла новая версия JS Mail" "🏷️ <b>$newv</b> (у вас $JS_VERSION)" "" "▶️ Обновить: <code>js-mail self-update</code>")"; then
+       && max_send "$(mx_msg "🆕" "Вышла новая версия JS Mail" "🏷️ <b>$newv</b> (у вас $JS_VERSION)" "${whatsnew[@]}" "" "▶️ Обновить: <code>js-mail self-update</code> (пункт 14 меню)")"; then
       echo "$newv" >"$BASE_DIR/latest-notified"
     fi
     # Сообщаем при изменении списка проблем и напоминаем раз в сутки
@@ -4897,21 +4903,22 @@ monitor_configured() { [[ -n "$MONITOR_URL" ]]; }
 
 # --- Проверка новой версии js-mail -----------------------------------------
 # В файле LATEST_STATE хранится "время_проверки версия"; меню читает его мгновенно,
-# а свежую версию узнаёт фоновый процесс не чаще раза в 6 часов.
+# а свежую версию узнаёт фоновый процесс не чаще раза в час. Рядом — CHANGELOG.md той же версии.
+LATEST_CHANGELOG="$BASE_DIR/latest-changelog.md"
 version_gt() {
   [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]
 }
 
-remote_version() {
-  curl -fsSL -m 8 "$(script_fresh_url)" 2>/dev/null \
-    | sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' | head -n 1 || true
-}
-
 refresh_latest_version() {
-  local v tmp
+  local v tmp url
   [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] || return 0
-  v=$(remote_version)
+  url=$(script_fresh_url)
+  v=$(curl -fsSL -m 8 "$url" 2>/dev/null | sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' | head -n 1 || true)
   [[ -n "$v" ]] || return 0
+  if [[ "$url" == */install.sh ]] && version_gt "$v" "$JS_VERSION"; then
+    tmp=$(mktemp "$BASE_DIR/.chl.XXXXXX") || return 0
+    if curl -fsSL -m 8 "${url%/*}/CHANGELOG.md" -o "$tmp" 2>/dev/null; then mv -f "$tmp" "$LATEST_CHANGELOG"; else rm -f "$tmp"; fi
+  fi
   tmp=$(mktemp "$BASE_DIR/.latest.XXXXXX") || return 0
   printf '%s %s\n' "$(date +%s)" "$v" >"$tmp"
   mv -f "$tmp" "$LATEST_STATE"
@@ -4922,7 +4929,7 @@ newer_version() {
   local ts=0 v=""
   if [[ ! -e "$LATEST_STATE" ]]; then refresh_latest_version; fi
   if [[ -r "$LATEST_STATE" ]]; then read -r ts v <"$LATEST_STATE" || true; fi
-  if (( $(date +%s) - ${ts:-0} > 21600 )); then
+  if (( $(date +%s) - ${ts:-0} > 3600 )); then
     ( trap '' HUP; refresh_latest_version ) >/dev/null 2>&1 </dev/null &
     disown 2>/dev/null || true
   fi
@@ -4972,12 +4979,19 @@ container_updates() {
 max_configured() { [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; }
 
 # Две колонки пунктов: вторая начинается с 37-й позиции (позиционированием курсора)
-row2() {
-  local pad="    "
-  [[ "$1" =~ ^[0-9][0-9] ]] && pad="   "
-  printf '║%s%s\e[37G%s\e[68G║\n' "$pad" "$1" "${2:-}"
-}
-sec() { row "  $C_B$1$C_0${2:+  $2}"; }
+# Цвета меню. Значки красятся цветом раздела: в терминалах без цветных эмодзи
+# (консоль Proxmox, PuTTY) они рисуются одноцветными символами и так становятся цветными.
+M_MAIL=""; M_STAT=""; M_NET=""; M_BAK=""; M_UPD=""; M_SRV=""; M_RED=""
+if [[ -n "$C_0" ]]; then
+  M_MAIL=$'\e[94m'; M_STAT=$'\e[92m'; M_NET=$'\e[96m'; M_BAK=$'\e[95m'; M_UPD=$'\e[93m'; M_SRV=$'\e[37m'; M_RED=$'\e[91m'
+fi
+# ic ЦВЕТ ЗНАЧОК
+ic() { printf '%s%s%s' "$1" "$2" "$C_0"; }
+# mi ЦВЕТ НОМЕР ЗНАЧОК ТЕКСТ — пункт меню
+mi() { printf '%s%3s)%s %s %s' "$C_B$1" "$2" "$C_0" "$(ic "$1" "$3")" "$4"; }
+row2() { printf '║ %s\e[37G%s\e[68G║\n' "$1" "${2:-}"; }
+# sec ЦВЕТ ЗАГОЛОВОК
+sec() { row "  $1▌$C_0 $C_B$1$2$C_0"; }
 
 # «5 мин назад», «3 ч назад»
 ago() {
@@ -5010,99 +5024,109 @@ draw_dashboard() {
   disk=$(df -k / | awk 'NR==2{printf "%.0f / %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
 
   clear 2>/dev/null || printf '\033c'
+  local vcol="$C_D"
+  [[ -n "$newv" ]] && vcol="$C_Y$C_B"
   bar "╔" "╗"
-  printf '║   %s🚀 JS Mail%s · %s\e[57G%sv%s%s\e[68G║\n' "$C_B" "$C_0" "${MAIL_HOSTNAME:-почта и облако на Debian 13}" "$C_D" "$JS_VERSION" "$C_0"
+  printf '║   %s %sJS Mail%s · %s\e[57G%sv%s%s\e[68G║\n' "$(ic "$M_UPD" "🚀")" "$C_B" "$C_0" "${MAIL_HOSTNAME:-почта и облако на Debian 13}" "$vcol" "$JS_VERSION" "$C_0"
   bar "╠" "╣"
   if [[ -n "$MAIL_DOMAIN" ]]; then
-    row "  ☁️  $NC_DOMAIN   ✉️  $MAIL_HOSTNAME"
+    row "  $(ic "$M_NET" "☁️ ") $NC_DOMAIN   $(ic "$M_MAIL" "✉️ ") $MAIL_HOSTNAME"
   else
     row "  ${C_Y}⚙️  Сервер ещё не установлен — выберите пункт 16${C_0}"
   fi
-  row "  🌍 IP: $pub${lip:+  → 🏠 $lip}"
-  row "  🧠 RAM: $mem    💽 Диск: $disk"
-  row "  📦 NPM $(dot container_running npm)  Stalwart $(dot container_running stalwart-mail)  Nextcloud $(dot container_running nextcloud-aio-mastercontainer)  Fail2ban $(dot systemctl is-active --quiet fail2ban)"
+  row "  $(ic "$M_NET" "🌍") ${C_D}IP:${C_0} $C_V$pub$C_0${lip:+  ${C_D}→ 🏠${C_0} $lip}"
+  row "  $(ic "$M_BAK" "🧠") ${C_D}RAM:${C_0} $mem    $(ic "$M_BAK" "💽") ${C_D}Диск:${C_0} $disk"
+  row "  $(ic "$M_MAIL" "📦") NPM $(dot container_running npm)  Stalwart $(dot container_running stalwart-mail)  Nextcloud $(dot container_running nextcloud-aio-mastercontainer)  Fail2ban $(dot systemctl is-active --quiet fail2ban)"
 
   if [[ -n "$MAIL_DOMAIN" ]]; then
     # Итог последней проверки (cron каждые 30 минут)
     local hts=0 hn="" hq="" hfirst="" stale=""
     if [[ -r "$HEALTH_LAST" ]]; then IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST" || true; fi
     if [[ -z "$hn" ]]; then
-      row "  🩺 Проверка ещё не выполнялась — пункт 5"
+      row "  $(ic "$M_STAT" "🩺") Проверка ещё не выполнялась — пункт 5"
     else
       (( $(date +%s) - hts > 7200 )) && stale=" ${C_Y}(давно)${C_0}"
       if (( hn == 0 )); then
-        row "  🩺 ${C_G}Проблем нет${C_0} · проверка $(ago "$hts")$stale"
+        row "  $(ic "$M_STAT" "🩺") ${C_G}Проблем нет${C_0} ${C_D}· проверка $(ago "$hts")${C_0}$stale"
       else
-        row "  🩺 ${C_R}Проблем: $hn${C_0} — ${hfirst:0:34}$( (( ${#hfirst} > 34 )) && echo "…") · пункт 5"
+        row "  $(ic "$M_RED" "🩺") ${C_R}Проблем: $hn${C_0} — ${hfirst:0:34}$( (( ${#hfirst} > 34 )) && echo "…") · пункт 5"
       fi
     fi
     # Бэкап, сертификат, очередь
-    local last=0 cts=0 cst="" days
+    local last=0 cts=0 cst="" days bi
+    bi=$(ic "$M_BAK" "💾")
     if s3_configured; then
       [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
       [[ -r "$BACKUP_CHECK_STATE" ]] && read -r cts cst <"$BACKUP_CHECK_STATE"
       if (( last > 0 )); then
-        st="💾 Бэкап: $(when "$last")"
-        if (( $(date +%s) - last > 172800 )); then st="💾 ${C_R}Бэкап: $(when "$last")${C_0}"; fi
-        if [[ "$cst" == "OK" ]]; then st+=" ✅"; elif [[ -n "$cst" ]]; then st+=" ${C_R}проверка ✗${C_0}"; fi
+        st="$bi Бэкап: $(when "$last")"
+        if (( $(date +%s) - last > 172800 )); then st="$bi ${C_R}Бэкап: $(when "$last")${C_0}"; fi
+        if [[ "$cst" == "OK" ]]; then st+=" ${C_G}✔${C_0}"; elif [[ -n "$cst" ]]; then st+=" ${C_R}проверка ✗${C_0}"; fi
       else
-        st="💾 ${C_Y}Бэкапов ещё не было${C_0}"
+        st="$bi ${C_Y}Бэкапов ещё не было${C_0}"
       fi
     else
-      st="💾 ${C_Y}Бэкапы не настроены${C_0}"
+      st="$bi ${C_Y}Бэкапы не настроены${C_0}"
     fi
     days=$(mail_cert_days)
     if [[ -n "$days" ]]; then
-      if (( days < 14 )); then st+="  🔐 ${C_R}SSL: $days дн.${C_0}"; else st+="  🔐 SSL: $days дн."; fi
+      if (( days < 14 )); then st+="  $(ic "$M_RED" "🔐") ${C_R}SSL: $days дн.${C_0}"; else st+="  $(ic "$M_STAT" "🔐") SSL: $days дн."; fi
     fi
     if [[ "$hq" =~ ^[0-9]+$ ]]; then
-      if (( hq > 0 )); then st+="  📬 ${C_Y}Очередь: $hq${C_0}"; else st+="  📬 Очередь: 0"; fi
+      if (( hq > 0 )); then st+="  $(ic "$M_UPD" "📬") ${C_Y}Очередь: $hq${C_0}"; else st+="  $(ic "$M_MAIL" "📬") Очередь: 0"; fi
     fi
     row "  $st"
   fi
-  row "  📤 Релей $(onoff relay_configured)  🔄 DNS reg.ru $(onoff ddns_configured)  🛰️  Монитор $(onoff monitor_configured)  🔔 MAX $(onoff max_configured)"
+  row "  $(ic "$M_NET" "📤") Релей $(onoff relay_configured)  $(ic "$M_NET" "🔄") DNS reg.ru $(onoff ddns_configured)  $(ic "$M_NET" "🛰️ ") Монитор $(onoff monitor_configured)  $(ic "$M_UPD" "🔔") MAX $(onoff max_configured)"
   if [[ -n "$MAIL_DOMAIN" ]] && container_running nextcloud-aio-mastercontainer && ! aio_deployed; then
     local aio_pass
     aio_pass=$(aio_passphrase)
     row "  ☁️  ${C_Y}Nextcloud не запущен${C_0} → мастер AIO: $(aio_master_url)"
     if [[ -n "$aio_pass" ]]; then row "  🔐 Пароль-фраза: ${C_V}${aio_pass}${C_0}"; fi
   fi
-  if [[ -n "$newv" || -n "$cupd" ]]; then
-    local u="" c="$cupd"
+  # Версия JS Mail — всегда: последняя или доступна новая
+  local lts=0
+  [[ -r "$LATEST_STATE" ]] && read -r lts _ <"$LATEST_STATE" 2>/dev/null
+  if [[ -n "$newv" ]]; then
+    row "  $(ic "$M_UPD" "⚡") ${C_Y}${C_B}Вышла JS Mail $newv${C_0}${C_Y} (у вас $JS_VERSION) → пункт 14 или «s»${C_0}"
+  elif (( ${lts:-0} > 0 )); then
+    row "  $(ic "$M_UPD" "⚡") JS Mail ${C_G}v$JS_VERSION — последняя версия${C_0} ${C_D}· проверено $(ago "$lts")${C_0}"
+  else
+    row "  $(ic "$M_UPD" "⚡") JS Mail v$JS_VERSION ${C_D}· проверяю, есть ли новая версия…${C_0}"
+  fi
+  if [[ -n "$cupd" ]]; then
+    local c="$cupd"
     c="${c//Stalwart (почта)/Stalwart}"; c="${c//Nginx Proxy Manager/NPM}"; c="${c//Nextcloud AIO/AIO}"
-    [[ -n "$newv" ]] && u+="JS Mail $newv (п. 14)"
-    [[ -n "$newv" && -n "$c" ]] && u+=" · "
-    [[ -n "$c" ]] && u+="${c//,/, } (п. 13)"
-    row "  🆕 ${C_Y}Обновления: ${u}${C_0}"
+    row "  $(ic "$M_UPD" "📦") ${C_Y}Обновления контейнеров: ${c//,/, } → пункт 13${C_0}"
   fi
 
-  local s13="" s14=""
+  local s13="" s14="" t14="Обновить JS Mail"
   [[ -n "$cupd" ]] && s13=" $C_Y★$C_0"
-  [[ -n "$newv" ]] && s14=" $C_Y★$C_0"
+  [[ -n "$newv" ]] && { s14=" $C_Y★$C_0"; t14="${C_Y}${C_B}Обновить до $newv${C_0}"; }
   bar "╠" "╣"
-  sec "📮 ПОЧТА"
-  row2 "1) 📮 Почтовые ящики" "2) 🌐 Почтовые домены"
-  row2 "3) 📥 Перенос старой почты" "4) ✉️  Тест доставки"
-  sec "🩺 СОСТОЯНИЕ"
-  row2 "5) 🩺 Проверка здоровья" "6) 🔑 Адреса, пароли, DNS"
-  row2 "7) 🔓 Разблокировать IP" "8) 📊 Сводка в MAX"
-  sec "📡 СЕТЬ И УВЕДОМЛЕНИЯ"
-  row "    9) 📡 Релей, DNS reg.ru, мониторинг, порты и MikroTik"
-  row "   10) 🔔 Оповещения в MAX (настройка, пример сообщения)"
-  sec "💾 БЭКАПЫ"
-  row2 "11) 💾 Бэкапы в S3" "12) ♻️  Восстановить из бэкапа"
-  sec "🔄 ОБНОВЛЕНИЯ"
-  row2 "13) 🔄 Обновить контейнеры$s13" "14) ⚡ Обновить JS Mail$s14"
-  row "   15) ↩️  Откатить обновление контейнеров"
-  sec "⚙️  СЕРВЕР"
+  sec "$M_MAIL" "ПОЧТА"
+  row2 "$(mi "$M_MAIL" 1 "📮" "Почтовые ящики")" "$(mi "$M_MAIL" 2 "🌐" "Почтовые домены")"
+  row2 "$(mi "$M_MAIL" 3 "📥" "Перенос старой почты")" "$(mi "$M_MAIL" 4 "✉️ " "Тест доставки")"
+  sec "$M_STAT" "СОСТОЯНИЕ"
+  row2 "$(mi "$M_STAT" 5 "🩺" "Проверка здоровья")" "$(mi "$M_STAT" 6 "🔑" "Адреса, пароли, DNS")"
+  row2 "$(mi "$M_STAT" 7 "🔓" "Разблокировать IP")" "$(mi "$M_STAT" 8 "📊" "Сводка в MAX")"
+  sec "$M_NET" "СЕТЬ И УВЕДОМЛЕНИЯ"
+  row " $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты и MikroTik")"
+  row " $(mi "$M_NET" 10 "🔔" "Оповещения в MAX (настройка, пример сообщения)")"
+  sec "$M_BAK" "БЭКАПЫ"
+  row2 "$(mi "$M_BAK" 11 "💾" "Бэкапы в S3")" "$(mi "$M_BAK" 12 "♻️ " "Восстановить из бэкапа")"
+  sec "$M_UPD" "ОБНОВЛЕНИЯ"
+  row2 "$(mi "$M_UPD" 13 "🔄" "Обновить контейнеры$s13")" "$(mi "$M_UPD" 14 "⚡" "$t14$s14")"
+  row " $(mi "$M_UPD" 15 "↩️ " "Откатить обновление контейнеров")"
+  sec "$M_SRV" "СЕРВЕР"
   if [[ -n "$MAIL_DOMAIN" ]]; then
-    row "   16) 🚀 Переустановить / применить настройки"
+    row " $(mi "$M_SRV" 16 "🚀" "Переустановить / применить настройки")"
   else
-    row "   16) 🚀 ${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}"
+    row " $(mi "$M_SRV" 16 "🚀" "${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}")"
   fi
-  row2 "99) 🗑️  Удалить JS Mail" "0) 🚪 Выход"
+  row2 "$(mi "$M_RED" 99 "🗑️ " "Удалить JS Mail")" "$(mi "$M_SRV" 0 "🚪" "Выход")"
   bar "╚" "╝"
-  printf '  %sБыстрые клавиши: m — ящики · h — здоровье · i — пароли · u — обновить%s\n' "$C_D" "$C_0"
+  printf '  %sКлавиши: m — ящики · h — здоровье · i — пароли · u — контейнеры · s — JS Mail%s\n' "$C_D" "$C_0"
 }
 
 # Ошибка внутри действия не должна закрывать меню. Код возврата — в ACTION_RC.
@@ -5200,7 +5224,7 @@ menu() {
       11) backup_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       12) run_action do_restore ;;
       13|u|U) run_action do_update ;;
-      14) run_action do_self_update
+      14|s|S) run_action do_self_update
           if [[ $ACTION_RC -eq 0 ]]; then pause; exec "$SELF_PATH"; fi ;;
       15) run_action do_rollback ;;
       16) run_action do_install ;;
