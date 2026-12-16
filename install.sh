@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.3"
+JS_VERSION="1.3.4"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1416,6 +1416,22 @@ aio_passphrase() {
     | jq -r '.password // empty' 2>/dev/null || true
 }
 
+# Начальный пароль пользователя admin в Nextcloud (его создаёт мастер AIO)
+aio_nc_admin_password() {
+  local p=""
+  command -v docker >/dev/null 2>&1 || return 0
+  if container_running nextcloud-aio-mastercontainer; then
+    p=$(docker exec nextcloud-aio-mastercontainer cat /mnt/docker-aio-config/data/configuration.json 2>/dev/null \
+      | jq -r '.secrets.NEXTCLOUD_PASSWORD // empty' 2>/dev/null || true)
+  fi
+  # Запасной путь: AIO передаёт пароль контейнеру Nextcloud в переменной ADMIN_PASSWORD
+  if [[ -z "$p" ]] && docker inspect nextcloud-aio-nextcloud >/dev/null 2>&1; then
+    p=$(docker inspect nextcloud-aio-nextcloud -f '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+      | sed -n 's/^ADMIN_PASSWORD=//p' | head -n 1 || true)
+  fi
+  printf '%s' "$p"
+}
+
 # Адрес мастера AIO: за роутером — по внутреннему IP (из домашней сети)
 aio_master_url() {
   local lip
@@ -1912,6 +1928,16 @@ do_info() {
     note "     (адрес для домашней сети; из интернета — https://$ip:8080, если порт 8080 проброшен)"
   fi
   if [[ $deployed -eq 1 ]]; then
+    local nc_pass
+    nc_pass=$(aio_nc_admin_password)
+    kv "👤" "Логин" "admin"
+    if [[ -n "$nc_pass" ]]; then
+      kv "🔐" "Нач. пароль" "$nc_pass"
+    else
+      kv "🔐" "Нач. пароль" "— (показан в мастере AIO)"
+    fi
+    note "     Если пароль уже меняли или забыли — задать новый:"
+    note "     docker exec -it --user www-data nextcloud-aio-nextcloud php occ user:resetpassword admin"
     kv "✉️ " "Веб-почта" "приложение «Почта» в Nextcloud (js-mail webmail — подробности)"
   fi
   note "     (браузер предупредит о самоподписанном сертификате — это нормально)"
