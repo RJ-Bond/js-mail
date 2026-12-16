@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.0"
+JS_VERSION="1.3.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2514,6 +2514,7 @@ do_update() (
     docker image rm jc21/nginx-proxy-manager:latest >/dev/null 2>&1 || true
   fi
   docker image prune -f
+  refresh_container_updates || true
   if [[ $failed -eq 0 ]]; then
     ok "Обновление завершено. Откатиться можно командой: js-mail rollback"
     notify "🔄 js-mail: контейнеры на $(hostname) обновлены."
@@ -2940,6 +2941,10 @@ do_report() (
   local newv
   newv=$(newer_version)
   [[ -n "$newv" ]] && text+="🆕 Доступна версия js-mail $newv (у вас $JS_VERSION)"$'\n'
+  local cu
+  refresh_container_updates
+  cu=$(container_updates)
+  [[ -n "$cu" ]] && text+="📦 Доступны обновления: ${cu//,/, } (js-mail update)"$'\n'
   printf '%s' "$text"
   if [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; then
     if max_send "$text"; then ok "Сводка отправлена в MAX."; else warn "Не удалось отправить сводку в MAX."; fi
@@ -3208,6 +3213,16 @@ do_health() (
     refresh_latest_version
     newv=$(newer_version)
     [[ -r "$BASE_DIR/latest-notified" ]] && told=$(<"$BASE_DIR/latest-notified")
+    local cu cu_told=""
+    refresh_container_updates
+    cu=$(container_updates)
+    [[ -r "$BASE_DIR/updates-notified" ]] && cu_told=$(<"$BASE_DIR/updates-notified")
+    if [[ -n "$cu" && "$cu" != "$cu_told" ]] \
+       && max_send "📦 js-mail ($(hostname)): доступны обновления — ${cu//,/, }. Установить: js-mail update (пункт 8 меню)"; then
+      echo "$cu" >"$BASE_DIR/updates-notified"
+    elif [[ -z "$cu" ]]; then
+      rm -f "$BASE_DIR/updates-notified"
+    fi
     if [[ -n "$newv" && "$newv" != "$told" ]] \
        && max_send "🆕 js-mail ($(hostname)): вышла версия $newv (у вас $JS_VERSION). Обновить: js-mail self-update"; then
       echo "$newv" >"$BASE_DIR/latest-notified"
@@ -3272,18 +3287,62 @@ newer_version() {
   if [[ ! -e "$LATEST_STATE" ]]; then refresh_latest_version; fi
   if [[ -r "$LATEST_STATE" ]]; then read -r ts v <"$LATEST_STATE" || true; fi
   if (( $(date +%s) - ${ts:-0} > 21600 )); then
-    ( refresh_latest_version ) >/dev/null 2>&1 </dev/null &
+    ( trap '' HUP; refresh_latest_version ) >/dev/null 2>&1 </dev/null &
     disown 2>/dev/null || true
   fi
   if [[ -n "$v" ]] && version_gt "$v" "$JS_VERSION"; then printf '%s' "$v"; fi
 }
+
+# --- Новые версии контейнеров -------------------------------------------------
+# Сравниваем дайджест образа в реестре с локальным, ничего не скачивая.
+# Результат — в UPDATES_STATE: "время_проверки Имя1,Имя2" (пусто — всё актуально).
+UPDATES_STATE="$BASE_DIR/updates-available"
+
+# image_has_update ОБРАЗ: 0 — есть новее, 1 — актуален, 2 — не удалось проверить
+image_has_update() {
+  local img="$1" remote digests
+  remote=$(timeout 30 docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$img" 2>/dev/null) || return 2
+  [[ "$remote" == sha256:* ]] || return 2
+  digests=$(docker image inspect -f '{{range .RepoDigests}}{{.}} {{end}}' "$img" 2>/dev/null) || return 2
+  [[ " $digests" == *"@$remote"* ]] && return 1
+  return 0
+}
+
+refresh_container_updates() {
+  local pair name img rc out="" tmp
+  command -v docker >/dev/null 2>&1 || return 0
+  for pair in "Stalwart (почта)|$STALWART_IMAGE" "Nginx Proxy Manager|$NPM_IMAGE" "Nextcloud AIO|$AIO_IMAGE"; do
+    name="${pair%%|*}"; img="${pair#*|}"
+    docker image inspect "$img" >/dev/null 2>&1 || continue
+    rc=0; image_has_update "$img" || rc=$?
+    if [[ $rc -eq 0 ]]; then out+="$name,"; fi
+  done
+  tmp=$(mktemp "$BASE_DIR/.updates.XXXXXX") || return 0
+  printf '%s %s\n' "$(date +%s)" "${out%,}" >"$tmp"
+  mv -f "$tmp" "$UPDATES_STATE"
+}
+
+# Список контейнеров с доступным обновлением через запятую (пусто — всё актуально);
+# устаревшие данные обновляются в фоне не чаще раза в 6 часов
+container_updates() {
+  local ts=0 list=""
+  if [[ -r "$UPDATES_STATE" ]]; then read -r ts list <"$UPDATES_STATE" || true; fi
+  if (( $(date +%s) - ${ts:-0} > 21600 )); then
+    ( trap '' HUP; refresh_container_updates ) >/dev/null 2>&1 </dev/null &
+    disown 2>/dev/null || true
+  fi
+  printf '%s' "$list"
+}
 max_configured() { [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]]; }
 
 draw_dashboard() {
-  local mem disk domain newv upd_mark=""
+  local mem disk domain newv upd_mark="" cupd cupd_mark=""
   load_env
   newv=$(newer_version)
   if [[ -n "$newv" ]]; then upd_mark="  $C_Y★ доступна $newv$C_0"; fi
+  cupd=""
+  if command -v docker >/dev/null 2>&1 && [[ -n "$MAIL_DOMAIN" ]]; then cupd=$(container_updates); fi
+  if [[ -n "$cupd" ]]; then cupd_mark="  $C_Y★ есть обновления$C_0"; fi
   public_ip >/dev/null
   PUBLIC_IP_CACHE=$(public_ip)
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2}
@@ -3311,6 +3370,11 @@ draw_dashboard() {
   else
     row "  🏷️  js-mail $JS_VERSION — последняя версия"
   fi
+  if [[ -n "$cupd" ]]; then
+    row "  📦 ${C_Y}Обновления: ${cupd//,/, }${C_0} — пункт 8"
+  elif [[ -r "$UPDATES_STATE" ]]; then
+    row "  📦 Контейнеры: последние версии"
+  fi
   bar "╠" "╣"
   row "  УСТАНОВКА И МИГРАЦИЯ"
   row "    1) 🚀 Полная установка (NPM + Nextcloud + Stalwart + Fail2ban)"
@@ -3324,7 +3388,7 @@ draw_dashboard() {
   row
   row "  ОБСЛУЖИВАНИЕ И ДИАГНОСТИКА"
   row "    7) 🩺 Проверить здоровье системы (DNS, DNSBL, SSL, порты)"
-  row "    8) 🔄 Обновить контейнеры (NPM + Stalwart) и очистить образы"
+  row "    8) 🔄 Обновить контейнеры (NPM + Stalwart + AIO)${cupd_mark}"
   row "    9) ⚡ Обновить сам скрипт js-mail с GitHub${upd_mark}"
   row
   row "  ДОПОЛНИТЕЛЬНО"
