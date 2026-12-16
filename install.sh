@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.4.0"
+JS_VERSION="1.4.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2560,9 +2560,26 @@ EOF
     --host1 "$host1" --port1 993 --ssl1 --user1 "$user1"
     --host2 stalwart-mail --port2 993 --ssl2 --user2 "$user2" --nolog)
 
+  if [[ "$pass1" == "$pass2" ]]; then
+    warn "Пароли старого и нового ящика совпадают. Обычно это ошибка: для старого нужен пароль приложения"
+    warn "(Яндекс, Mail.ru, Gmail), для нового — пароль ящика на вашем сервере (js-mail mailbox passwd $user2)."
+  fi
   log "Проверка входа в оба ящика..."
-  "${base[@]}" --justlogin </dev/null >>/var/log/imapsync.log 2>&1 \
-    || die "Не удалось войти. Подробности: tail -n 40 /var/log/imapsync.log"
+  local login_out
+  if ! login_out=$("${base[@]}" --justlogin </dev/null 2>&1); then
+    printf '%s\n' "$login_out" >>/var/log/imapsync.log
+    if grep -q 'Host1 failure' <<<"$login_out"; then
+      err "Старый ящик $user1 ($host1) не принял логин или пароль."
+      note "Нужен пароль приложения, а не обычный, и включённый доступ по IMAP в настройках старой почты."
+    fi
+    if grep -q 'Host2 failure' <<<"$login_out"; then
+      err "Новый ящик $user2 на вашем сервере не принял логин или пароль."
+      note "Это пароль ящика в Stalwart (как в почтовой программе). Задать новый: js-mail mailbox passwd $user2"
+      note "Нет такого ящика? Создайте: js-mail mailbox add $user2"
+    fi
+    die "Не удалось войти. Подробности: tail -n 40 /var/log/imapsync.log"
+  fi
+  printf '%s\n' "$login_out" >>/var/log/imapsync.log
   ok "Вход успешен. Начинаю перенос (повторный запуск докачает только новое)."
   log "Для больших ящиков запускайте внутри tmux, чтобы обрыв SSH не прервал перенос."
   if "${base[@]}" --automap --addheader "${extra[@]}" </dev/null 2>&1 | tee -a /var/log/imapsync.log; then
