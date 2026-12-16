@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.3.5"
+JS_VERSION="1.4.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -31,6 +31,11 @@ LINK_PATH="/usr/local/bin/js-mail"
 CLUSTER_ENV="$BASE_DIR/cluster.env"
 NOTIFY_ENV="$BASE_DIR/notify.env"
 BACKUP_ENV="$BASE_DIR/backup.env"
+# SMTP-релей для исходящей почты и автообновление DNS в reg.ru
+RELAY_ENV="$BASE_DIR/relay.env"
+DDNS_ENV="$BASE_DIR/ddns.env"
+# Последний IP, успешно записанный в DNS reg.ru
+DDNS_STATE="$BASE_DIR/ddns-ip"
 # Зоны DNS почтовых доменов из Stalwart (<домен>.zone) и файлы для импорта (import-<зона>.zone)
 DNS_DIR="$BASE_DIR/dns"
 # Файлы версий до 1.2 (удаляются при обновлении)
@@ -76,7 +81,8 @@ RU_SUB_URL="https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt"
 ENV_KEYS=(NC_DOMAIN MAIL_DOMAIN MAIL_HOSTNAME NPM_DOMAIN ADMIN_EMAIL ADMIN_PASSWORD
   EXTRA_DOMAINS APACHE_IP_BINDING GITHUB_REPO_URL MAX_BOT_TOKEN MAX_CHAT_ID
   S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY S3_SECRET_KEY
-  BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME)
+  BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME
+  RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF REGRU_USER REGRU_PASS MONITOR_URL)
 declare -A ENV_OVERRIDE=()
 for _k in "${ENV_KEYS[@]}"; do
   if [[ -n "${!_k:-}" ]]; then ENV_OVERRIDE[$_k]="${!_k}"; fi
@@ -207,7 +213,7 @@ require_debian13() {
 
 load_env() {
   local f k
-  for f in "$CLUSTER_ENV" "$NOTIFY_ENV" "$BACKUP_ENV"; do
+  for f in "$CLUSTER_ENV" "$NOTIFY_ENV" "$BACKUP_ENV" "$RELAY_ENV" "$DDNS_ENV"; do
     if [[ -r "$f" ]]; then
       # shellcheck disable=SC1090
       . "$f"
@@ -223,6 +229,8 @@ load_env() {
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
   : "${BACKUP_TIME:=03:30}"
+  : "${RELAY_HOST:=}" "${RELAY_PORT:=587}" "${RELAY_USER:=}" "${RELAY_PASS:=}" "${RELAY_SPF:=}"
+  : "${REGRU_USER:=}" "${REGRU_PASS:=}" "${MONITOR_URL:=}"
 }
 
 # save_env ФАЙЛ КЛЮЧ...
@@ -244,7 +252,9 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL; }
+save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
+save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
   save_env "$BACKUP_ENV" S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY \
     S3_SECRET_KEY BACKUP_KEY BACKUP_KEEP BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_TIME
@@ -500,12 +510,57 @@ EOF
   chmod 644 /etc/logrotate.d/js-mail
 }
 
+# Исходящий порт 25: «open», «blocked» или «intercepted ПРИВЕТСТВИЕ» — соединение
+# устанавливается, но отвечает не почтовый сервер Google/Mail.ru, а прокси провайдера.
+port25_status() {
+  local pair host want ip banner
+  for pair in "gmail-smtp-in.l.google.com|google" "mxs.mail.ru|mail.ru"; do
+    host="${pair%%|*}"; want="${pair#*|}"
+    ip=$(getent ahostsv4 "$host" 2>/dev/null | awk 'NR == 1 { print $1 }')
+    [[ -n "$ip" ]] || continue
+    banner=$(timeout 12 bash -c 'exec 3<>"/dev/tcp/$1/25" && IFS= read -r -t 10 l <&3 && printf "%s" "$l"' _ "$ip" 2>/dev/null || true)
+    banner="${banner%$'\r'}"
+    [[ -n "$banner" ]] || continue
+    if [[ "$banner" == 220* && "${banner,,}" == *"$want"* ]]; then echo open; else echo "intercepted ${banner:0:80}"; fi
+    return 0
+  done
+  echo blocked
+}
+
+relay_configured() { [[ -n "$RELAY_HOST" ]]; }
+
+# SPF почтовых доменов: свой сервер (mx) и, если есть, SMTP-релей
+spf_value() { printf 'v=spf1 mx%s -all' "${RELAY_SPF:+ include:$RELAY_SPF}"; }
+
 check_port25() {
   step "Проверка исходящего порта 25"
-  if nc -zw5 gmail-smtp-in.l.google.com 25 2>/dev/null || nc -zw5 mxs.mail.ru 25 2>/dev/null; then
-    ok "Исходящий порт 25 открыт."
-  else
-    warn "Исходящий порт 25 закрыт — письма не будут уходить. Напишите в поддержку хостера."
+  local st
+  st=$(port25_status)
+  if relay_configured; then
+    ok "Исходящая почта идёт через SMTP-релей $RELAY_HOST:$RELAY_PORT (порт 25 не нужен)."
+    return 0
+  fi
+  case "$st" in
+    open) ok "Исходящий порт 25 открыт." ;;
+    intercepted*)
+      warn "Порт 25 перехватывает провайдер (отвечает «${st#intercepted }») — письма могут не доходить."
+      warn "  Попросите провайдера снять ограничение или настройте релей: js-mail relay" ;;
+    *)
+      warn "Исходящий порт 25 закрыт — письма не будут уходить."
+      warn "  Попросите хостера/провайдера открыть порт 25 или настройте SMTP-релей: js-mail relay" ;;
+  esac
+}
+
+# Журнал systemd не больше 500 МБ (логи контейнеров Docker ограничены в setup_docker)
+setup_journald() {
+  local f=/etc/systemd/journald.conf.d/js-mail.conf want
+  want=$'# Создано js-mail\n[Journal]\nSystemMaxUse=500M\nSystemKeepFree=1G\nMaxRetentionSec=1month'
+  mkdir -p /etc/systemd/journald.conf.d
+  if [[ "$(cat "$f" 2>/dev/null || true)" != "$want" ]]; then
+    printf '%s\n' "$want" >"$f"
+    chmod 644 "$f"
+    systemctl restart systemd-journald >/dev/null 2>&1 || true
+    ok "Журнал systemd ограничен 500 МБ."
   fi
 }
 
@@ -519,6 +574,7 @@ prepare_system() {
   install_ru_ca
   setup_fail2ban
   setup_logrotate
+  setup_journald
   setup_cron_jobs
   check_port25
 }
@@ -583,6 +639,7 @@ print_ports_table() {
     note "     Закрепите за сервером IP ${lip:-} по MAC-адресу («Резервирование DHCP», «Статический IP»),"
     note "     иначе после перезагрузки роутер может выдать другой адрес и проброс перестанет работать."
     note "     Внешний и внутренний порт одинаковые; протокол — как в таблице (TCP+UDP = оба или «Все»)."
+    note "     Роутер MikroTik — готовые команды с hairpin NAT: js-mail ports"
   else
     note "Внешний IP назначен самому серверу — роутер не нужен, порты уже открыты в UFW."
     note "Если у хостера есть свой фаервол («Группы безопасности», «Firewall») — откройте там:"
@@ -601,9 +658,50 @@ print_ports_table() {
   note "⚠️  Порт 25 часто закрыт у домашних провайдеров и у некоторых хостеров (уточните в поддержке)."
 }
 
+# Локальная сеть сервера в виде 192.168.88.0/24
+local_subnet() {
+  local lip cidr n pfx mask
+  lip=$(local_ipv4)
+  cidr=$(ip -4 -o addr show 2>/dev/null | awk -v ip="$lip" '{ split($4, x, "/"); if (x[1] == ip) { print $4; exit } }')
+  [[ "$cidr" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)/([0-9]+)$ ]] || return 0
+  n=$(( (${BASH_REMATCH[1]} << 24) | (${BASH_REMATCH[2]} << 16) | (${BASH_REMATCH[3]} << 8) | ${BASH_REMATCH[4]} ))
+  pfx=${BASH_REMATCH[5]}
+  mask=$(( pfx == 0 ? 0 : (0xFFFFFFFF << (32 - pfx)) & 0xFFFFFFFF ))
+  n=$(( n & mask ))
+  printf '%d.%d.%d.%d/%d' $(( n >> 24 & 255 )) $(( n >> 16 & 255 )) $(( n >> 8 & 255 )) $(( n & 255 )) "$pfx"
+}
+
+# Готовые команды для роутера MikroTik (RouterOS 7, Terminal / New Terminal)
+print_mikrotik() {
+  local pub lip lan tcp udp mac
+  pub=$(public_ip); lip=$(local_ipv4); lan=$(local_subnet); mac=$(local_mac)
+  tcp=$(public_tcp_ports | tr ' ' ',')
+  udp=$(printf '%s' "$PUBLIC_UDP_PORTS" | tr ' ' ',')
+  [[ -n "$lip" && -n "$lan" && "$pub" =~ ^[0-9.]+$ ]] || return 0
+  hdr "🧰 MIKROTIK: ГОТОВЫЕ КОМАНДЫ"
+  note "Winbox / WebFig → New Terminal: вставьте нужные блоки целиком."
+  note "Если проброс уже настроен вручную — блок 1 пропустите, нужен только блок 2."
+  printf '\n   %s1. Проброс портов из интернета на сервер%s\n' "$C_B" "$C_0"
+  printf '%s/ip firewall nat add chain=dstnat in-interface-list=WAN protocol=tcp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail"\n' "$C_V" "$tcp" "$lip"
+  printf '/ip firewall nat add chain=dstnat in-interface-list=WAN protocol=udp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail"%s\n' "$udp" "$lip" "$C_0"
+  printf '\n   %s2. Hairpin NAT — чтобы из домашней сети (Wi-Fi) работали почта и сайты по домену%s\n' "$C_B" "$C_0"
+  printf '%s/ip firewall nat add chain=dstnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail hairpin"\n' "$C_V" "$lan" "$pub" "$tcp" "$lip"
+  printf '/ip firewall nat add chain=srcnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=masquerade comment="js-mail hairpin"%s\n' "$lan" "$lip" "$tcp" "$C_0"
+  note "Для WireGuard повторите обе строки блока 2, заменив $lan на подсеть WireGuard"
+  note "(её показывает /ip address print — строка с интерфейсом wireguard)."
+  note "⚠️  Если внешний IP $pub сменится — обновите его в первой строке блока 2:"
+  note "    /ip firewall nat set [find comment=\"js-mail hairpin\" chain=dstnat] dst-address=НОВЫЙ_IP"
+  printf '\n   %s3. Закрепить IP %s за сервером%s\n' "$C_B" "$lip" "$C_0"
+  if [[ -n "$mac" ]]; then
+    printf '%s/ip dhcp-server lease make-static [find mac-address="%s"]%s\n' "$C_V" "${mac^^}" "$C_0"
+  fi
+  note "Проверить: /ip firewall nat print stats  — счётчики правил js-mail растут при подключениях."
+}
+
 do_ports() {
   hdr "🔌 ПОРТЫ"
   print_ports_table
+  if behind_nat; then print_mikrotik; fi
 }
 
 # ============================================================================
@@ -1124,6 +1222,7 @@ st_configure() {
       || warn "Stalwart: не удалось включить доставку только по IPv4."
   fi
   st_security
+  st_relay_apply || true
   proxy_subnet=$(docker network inspect proxy-net -f '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)
   if [[ -n "$proxy_subnet" ]]; then
     ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
@@ -1726,6 +1825,7 @@ dns_present() {
 dns_expect() {
   local t="$1" v="$2"
   case "$t:$v" in
+    TXT:v=spf1*include:*) v="${v#*include:}"; echo "include:${v%% *}" ;;
     TXT:v=spf1*)     echo "v=spf1" ;;
     TXT:v=DMARC1*)   echo "v=DMARC1" ;;
     TXT:v=TLSRPTv1*) echo "v=TLSRPTv1" ;;
@@ -1829,7 +1929,7 @@ print_dns_table() {
   dns_add 1 A "$NPM_DOMAIN" "$ip"
   while read -r d; do
     dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
-    dns_add 1 TXT "$d" "v=spf1 mx -all"
+    dns_add 1 TXT "$d" "$(spf_value)"
     dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
     mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
     for r in "${recs[@]}"; do
@@ -2034,9 +2134,18 @@ do_notify_setup() (
   command -v jq >/dev/null || { apt-get update && apt_install jq curl ca-certificates; }
   if [[ ! -f /usr/local/share/ca-certificates/russian_trusted_root_ca.crt ]]; then install_ru_ca; fi
 
-  if [[ -z "${ENV_OVERRIDE[MAX_BOT_TOKEN]:-}" ]]; then
-    ask_secret MAX_BOT_TOKEN "Токен бота MAX" "$MAX_BOT_TOKEN"
+  local tok="${1:-}"
+  if [[ -n "$tok" ]]; then
+    MAX_BOT_TOKEN="$tok"
+  elif [[ -z "${ENV_OVERRIDE[MAX_BOT_TOKEN]:-}" ]]; then
+    # Ввод видимый: так сразу понятно, вставился ли токен (консоль Proxmox/noVNC вставку не поддерживает)
+    note "Вставьте токен: правая кнопка мыши, Shift+Insert или Ctrl+Shift+V, затем Enter."
+    note "Не вставляется? Консоль Proxmox (noVNC) не умеет вставлять текст — подключитесь по SSH"
+    note "(Windows Terminal, PuTTY) или передайте токен командой: js-mail notify-setup ТОКЕН"
+    ask tok "Токен бота MAX" "${MAX_BOT_TOKEN:+оставить прежний}"
+    [[ "$tok" == "оставить прежний" ]] || MAX_BOT_TOKEN="$tok"
   fi
+  MAX_BOT_TOKEN="${MAX_BOT_TOKEN//[[:space:]]/}"
   [[ "$MAX_BOT_TOKEN" =~ ^[A-Za-z0-9._=+/-]+$ ]] || die "Токен пустой или содержит недопустимые символы."
 
   local me name marker="" resp found="" i q
@@ -2524,6 +2633,7 @@ do_update() (
   install_ru_ca
   step "🛡️  Защита и настройки"
   setup_docker_firewall
+  setup_journald
   # Переход на закреплённую ветку NPM 2.x и прочие изменения compose
   write_npm_compose 0
   write_stalwart_compose ""
@@ -3013,17 +3123,741 @@ do_report() (
 # ============================================================================
 LAST_IP_FILE="$BASE_DIR/last-ip"
 
-# Сообщает в MAX, если внешний IP сменился
+# Сообщает в MAX, если внешний IP сменился; с настроенным reg.ru сам обновляет A-записи
 check_ip_change() {
-  local cur prev=""
+  local cur prev="" synced="" out
   cur=$(public_ip)
   [[ "$cur" =~ ^[0-9.]+$ ]] || return 0
   [[ -r "$LAST_IP_FILE" ]] && prev=$(<"$LAST_IP_FILE")
-  if [[ -n "$prev" && "$prev" != "$cur" ]]; then
-    notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. Обновите у регистратора A-записи $NC_DOMAIN, $MAIL_HOSTNAME, $NPM_DOMAIN на $cur и попросите провайдера настроить PTR для $cur → $MAIL_HOSTNAME."
+  if ddns_configured; then
+    [[ -r "$DDNS_STATE" ]] && synced=$(<"$DDNS_STATE")
+    if [[ "$synced" != "$cur" ]]; then
+      if out=$(ddns_sync "$cur" "${synced:-$prev}" 2>&1); then
+        printf '%s\n' "$cur" >"$DDNS_STATE"
+        if [[ -n "$prev" && "$prev" != "$cur" ]]; then
+          notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. A-записи в reg.ru обновлены автоматически. Не забудьте: PTR у провайдера и hairpin-правило на роутере (js-mail ports)."
+        fi
+      elif [[ "$prev" != "$cur" ]]; then
+        # Об ошибке сообщаем один раз на каждый новый IP; повторная попытка — при следующей проверке
+        notify "⚠️ js-mail ($(hostname)): внешний IP сменился ${prev:-?} → $cur, но обновить DNS в reg.ru не удалось: $(sed 's/\x1b\[[0-9;]*m//g' <<<"$out" | tail -n 3 | tr '\n' ' ')"
+      fi
+    fi
+  elif [[ -n "$prev" && "$prev" != "$cur" ]]; then
+    notify "🔄 js-mail ($(hostname)): внешний IP сменился $prev → $cur. Обновите у регистратора A-записи $NC_DOMAIN, $MAIL_HOSTNAME, $NPM_DOMAIN на $cur (или настройте автообновление: js-mail ddns) и попросите провайдера настроить PTR для $cur → $MAIL_HOSTNAME."
   fi
   printf '%s\n' "$cur" >"$LAST_IP_FILE"
 }
+
+# ============================================================================
+# Автообновление DNS в reg.ru (REG.API 2) при смене внешнего IP
+# ============================================================================
+REGRU_API="https://api.reg.ru/api/regru2"
+
+ddns_configured() { [[ -n "$REGRU_USER" && -n "$REGRU_PASS" ]]; }
+
+# regru_api МЕТОД JSON — логин и пароль добавляются сюда и уходят в теле POST-запроса,
+# а не в аргументах команды (их не видно в списке процессов)
+regru_api() {
+  local data
+  data=$(jq -c --arg u "$REGRU_USER" --arg p "$REGRU_PASS" '. + {username: $u, password: $p, output_content_type: "plain"}' <<<"$2") || return 1
+  printf '%s' "$data" | curl -sS -m 30 -d input_format=json --data-urlencode 'input_data@-' "$REGRU_API/$1"
+}
+
+# Текст ошибки REG.API (пусто — успех)
+regru_error() {
+  jq -r 'if .result != "success" then "\(.error_code // "ERROR"): \(.error_text // "нет ответа")"
+         elif (.answer.domains // [] | map(select(.result != "success")) | length) > 0 then
+           (.answer.domains[] | select(.result != "success") | "\(.dname): \(.error_code // "") \(.error_text // "")")
+         else empty end' <<<"$1" 2>/dev/null || echo "непонятный ответ reg.ru: ${1:0:200}"
+}
+
+regru_hint() {
+  case "$1" in
+    *ACCESS_DENIED_FROM_IP*)
+      note "     reg.ru не пускает к API с IP $(public_ip). Личный кабинет reg.ru → «Настройки» → «Настройки API»:"
+      note "     добавьте этот IP в «Диапазоны IP-адресов». Если IP домашний и меняется — укажите диапазон"
+      note "     провайдера (например, $(public_ip | awk -F. '{print $1"."$2".0.0/16"}')), иначе после смены IP доступ пропадёт." ;;
+    *PASSWORD_AUTH_FAILED*|*NO_SUCH_USER*|*INVALID_*AUTH*)
+      note "     Неверный логин или пароль. Для API лучше задать «Альтернативный пароль» в «Настройках API»." ;;
+    *DOMAIN_NOT_FOUND*|*NO_DOMAIN*|*SERVICE_NOT_FOUND*|*NOT_FOUND*)
+      note "     Домен не найден в этом аккаунте reg.ru или его DNS обслуживает не reg.ru (NS не ns1/ns2.reg.ru)." ;;
+  esac
+}
+
+# Имена, которые должны указывать на сервер
+ddns_names() { printf '%s\n' "$NC_DOMAIN" "$MAIL_HOSTNAME" "$NPM_DOMAIN" | awk 'NF && !seen[$0]++'; }
+
+# ddns_sync НОВЫЙ_IP [СТАРЫЙ_IP] — меняет в зонах reg.ru A-записи наших имён и все A-записи
+# со старым IP; недостающие A-записи наших имён добавляет
+ddns_sync() {
+  local ip="$1" old="${2:-}" z n res e actions want failed=0
+  local -a zones=()
+  [[ "$ip" =~ ^[0-9.]+$ ]] || { err "Не удалось определить внешний IP."; return 1; }
+  dns_init
+  while read -r n; do
+    z=$(dns_zone_of "$n")
+    [[ " ${zones[*]} " == *" $z "* ]] || zones+=("$z")
+  done < <(ddns_names)
+  want=$(ddns_names | jq -R . | jq -sc .)
+  for z in "${zones[@]}"; do
+    res=$(regru_api zone/get_resource_records "$(jq -cn --arg d "$z" '{domains: [{dname: $d}]}')" 2>&1) || true
+    e=$(regru_error "$res")
+    if [[ -n "$e" ]]; then err "reg.ru, зона $z: $e"; regru_hint "$e"; failed=1; continue; fi
+    actions=$(jq -c --arg ip "$ip" --arg old "$old" --arg z "$z" --argjson want "$want" '
+      def fq: if .subname == "@" then $z else .subname + "." + $z end;
+      def rel: if . == $z then "@" else rtrimstr("." + $z) end;
+      ([.answer.domains[0].rrs[]? | select(.rectype == "A")]) as $a
+      | [$a[] | select(.content != $ip and ((($old != "") and .content == $old) or (fq as $f | $want | index($f)) != null))] as $bad
+      | [$want[] | select(. == $z or endswith("." + $z)) | rel] as $mine
+      | ($bad | map({action: "remove_record", subdomain: .subname, record_type: "A", content: .content}))
+        + ((($bad | map(.subname)) + $mine) | unique
+           | map(. as $s | select(($a | map(select(.subname == $s and .content == $ip)) | length) == 0))
+           | map({action: "add_alias", subdomain: ., ipaddr: $ip}))' <<<"$res") || { err "reg.ru, зона $z: не разобран ответ."; failed=1; continue; }
+    if [[ "$actions" == "[]" ]]; then
+      ok "reg.ru, $z: A-записи уже указывают на $ip."
+      continue
+    fi
+    res=$(regru_api zone/update_records "$(jq -cn --arg d "$z" --argjson l "$actions" '{domains: [{dname: $d, action_list: $l}]}')" 2>&1) || true
+    e=$(regru_error "$res")
+    if [[ -z "$e" ]]; then
+      e=$(jq -r '.answer.domains[0].action_list[]? | select(.result != "success") | "\(.action): \(.error_text // .error_code // "ошибка")"' <<<"$res" 2>/dev/null || true)
+    fi
+    if [[ -n "$e" ]]; then err "reg.ru, зона $z: $e"; regru_hint "$e"; failed=1; continue; fi
+    n=$(jq -r '[.[] | select(.action == "add_alias") | .subdomain] | join(", ")' <<<"$actions")
+    ok "reg.ru, $z: A-записи ($n) → $ip"
+  done
+  [[ $failed -eq 0 ]]
+}
+
+do_ddns() (
+  local sub="${1:-status}" ip synced=""
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  case "$sub" in
+    setup)
+      hdr "🔄 АВТООБНОВЛЕНИЕ DNS В REG.RU"
+      note "При смене внешнего IP js-mail сам поменяет A-записи $(ddns_names | paste -sd' ' -)"
+      note "(проверка каждые 30 минут). Нужен доступ к API reg.ru:"
+      note " 1. Личный кабинет reg.ru → «Настройки» → «Настройки API»."
+      note " 2. Задайте «Альтернативный пароль» — он работает только для API, основной пароль не нужен."
+      note " 3. В «Диапазоны IP-адресов» добавьте $(public_ip). Если IP меняется — добавьте диапазон"
+      note "    провайдера (например, $(public_ip | awk -F. '{print $1"."$2".0.0/16"}')), иначе после смены IP доступ пропадёт."
+      note " DNS доменов должен обслуживать reg.ru (NS ns1.reg.ru и ns2.reg.ru)."
+      printf '\n'
+      if [[ -z "${ENV_OVERRIDE[REGRU_USER]:-}" ]]; then ask REGRU_USER "Логин reg.ru (email или имя договора)" "$REGRU_USER"; fi
+      if [[ -z "${ENV_OVERRIDE[REGRU_PASS]:-}" ]]; then ask_secret REGRU_PASS "Пароль API (альтернативный)" "$REGRU_PASS"; fi
+      ddns_configured || die "Логин и пароль обязательны."
+      ip=$(public_ip)
+      if ! ddns_sync "$ip" "$( [[ -r "$LAST_IP_FILE" ]] && cat "$LAST_IP_FILE" )"; then
+        die "Проверка не прошла — настройки не сохранены. Исправьте и повторите: js-mail ddns setup"
+      fi
+      save_ddns
+      printf '%s\n' "$ip" >"$DDNS_STATE"
+      ok "Автообновление DNS включено. Отключить: js-mail ddns off"
+      ;;
+    run|sync)
+      ddns_configured || die "Не настроено: js-mail ddns setup"
+      ip=$(public_ip)
+      [[ -r "$DDNS_STATE" ]] && synced=$(<"$DDNS_STATE")
+      ddns_sync "$ip" "$synced" || exit 1
+      printf '%s\n' "$ip" >"$DDNS_STATE"
+      ;;
+    off)
+      REGRU_USER=""; REGRU_PASS=""
+      rm -f "$DDNS_ENV" "$DDNS_STATE"
+      ok "Автообновление DNS отключено, логин и пароль reg.ru удалены с сервера."
+      ;;
+    status)
+      if ddns_configured; then
+        [[ -r "$DDNS_STATE" ]] && synced=$(<"$DDNS_STATE")
+        ok "Автообновление DNS в reg.ru включено (логин $REGRU_USER), последний записанный IP: ${synced:-—}"
+        note "Обновить сейчас: js-mail ddns run   Отключить: js-mail ddns off"
+      else
+        log "Автообновление DNS не настроено. Включить: js-mail ddns setup"
+      fi
+      ;;
+    *) die "Использование: js-mail ddns setup | run | status | off" ;;
+  esac
+)
+
+# ============================================================================
+# SMTP-релей: исходящая почта через внешний сервис (порт 25 закрыт или нет PTR)
+# ============================================================================
+# "Название|сервер|порт|SPF include"
+RELAY_PRESETS=(
+  "SMTP2GO|mail.smtp2go.com|587|spf.smtp2go.com"
+  "Brevo (бывш. Sendinblue)|smtp-relay.brevo.com|587|spf.brevo.com"
+  "Mailgun (США)|smtp.mailgun.org|587|mailgun.org"
+  "Mailgun (Европа)|smtp.eu.mailgun.org|587|mailgun.org"
+  "SendPulse|smtp-pulse.com|465|mxsmtp.sendpulse.com"
+)
+RELAY_ROUTE="js-relay"
+
+# Строка для файла настроек curl (-K): экранируем \ и "
+curl_cfg_q() { local s="${1//\\/\\\\}"; printf '"%s"' "${s//\"/\\\"}"; }
+
+# Вход на релей: 0 — логин и пароль приняты
+relay_test_login() {
+  local proto=smtp
+  [[ "$RELAY_PORT" == "465" ]] && proto=smtps
+  curl -sS -m 25 --ssl-reqd --url "$proto://$RELAY_HOST:$RELAY_PORT" -X NOOP \
+    -K <(printf 'user = %s\n' "$(curl_cfg_q "$RELAY_USER:$RELAY_PASS")") -o /dev/null
+}
+
+# Куда Stalwart отправляет письма на внешние адреса: маршрут ИМЯ (mx — напрямую)
+st_set_outbound_route() {
+  local want="$1" cur new
+  cur=$(st_cli get mtaoutboundstrategy --json 2>/dev/null | jq -c '.route' 2>/dev/null) || return 1
+  [[ -n "$cur" && "$cur" != "null" ]] || return 1
+  [[ "$(jq -r '.else' <<<"$cur")" == "'$want'" ]] && return 0
+  new=$(jq -c --arg r "'$want'" '.else = $r' <<<"$cur")
+  st_cli update mtaoutboundstrategy --field "route=$new" >/dev/null 2>&1
+}
+
+# Применить изменённые настройки без перезапуска (маршруты очереди иначе не перечитываются)
+st_reload() {
+  st_cli create action --field '@type=ReloadSettings' >/dev/null 2>&1
+}
+
+# Приводит маршрут релея в Stalwart в соответствие с relay.env
+st_relay_apply() {
+  st_relay_sync || return 1
+  st_reload || warn "Stalwart: не удалось перечитать настройки — перезапустите: docker restart stalwart-mail"
+}
+
+st_relay_sync() {
+  local id auth tls=false cur
+  id=$(st_cli query mtaroute --where name="$RELAY_ROUTE" --fields id --json 2>/dev/null | jq -r '.id' 2>/dev/null | head -n 1 || true)
+  if relay_configured; then
+    [[ "$RELAY_PORT" == "465" ]] && tls=true
+    auth=$(jq -cn --arg u "$RELAY_USER" --arg p "$RELAY_PASS" \
+      'if $u == "" then {"@type": "None"} else {"@type": "Basic", username: $u, secret: {"@type": "Value", secret: $p}} end')
+    if [[ -z "$id" ]]; then
+      st_cli create mtaroute --field '@type=Relay' --field name="$RELAY_ROUTE" \
+        --field 'description=js-mail: SMTP-релей' --field host="$RELAY_HOST" --field port="$RELAY_PORT" \
+        --field implicitTls="$tls" --field protocol=smtp --field "auth=$auth" >/dev/null 2>&1 \
+        || { warn "Stalwart: не удалось создать маршрут через релей."; return 1; }
+    else
+      st_cli update mtaroute "$id" --field host="$RELAY_HOST" --field port="$RELAY_PORT" \
+        --field implicitTls="$tls" --field "auth=$auth" >/dev/null 2>&1 \
+        || { warn "Stalwart: не удалось обновить маршрут релея."; return 1; }
+    fi
+    st_set_outbound_route "$RELAY_ROUTE" || { warn "Stalwart: не удалось направить почту через релей."; return 1; }
+  else
+    cur=$(st_cli get mtaoutboundstrategy --json 2>/dev/null | jq -r '.route.else // empty' 2>/dev/null || true)
+    if [[ "$cur" == "'$RELAY_ROUTE'" ]]; then
+      st_set_outbound_route mx || { warn "Stalwart: не удалось вернуть прямую отправку."; return 1; }
+    fi
+    if [[ -n "$id" ]]; then st_cli delete mtaroute --ids "$id" >/dev/null 2>&1 || true; fi
+  fi
+  return 0
+}
+
+do_relay() (
+  local sub="${1:-status}" c i n row name host port spf
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  case "$sub" in
+    setup)
+      container_running stalwart-mail && st_has_auth || die "Stalwart недоступен — сначала js-mail install."
+      hdr "📤 SMTP-РЕЛЕЙ"
+      note "Письма на внешние адреса пойдут через почтовый сервис, а не напрямую с вашего IP."
+      note "Нужно, если провайдер закрыл порт 25, не даёт PTR или письма попадают в спам."
+      note "Входящая почта по-прежнему приходит прямо на сервер."
+      note "В сервисе: зарегистрируйтесь, подтвердите домен $MAIL_DOMAIN (внесите DNS-записи, которые он"
+      note "покажет) и создайте SMTP-логин. Бесплатных тарифов хватает для личной почты."
+      if [[ -z "${ENV_OVERRIDE[RELAY_HOST]:-}" ]]; then
+        printf '\n'
+        n=0
+        for row in "${RELAY_PRESETS[@]}"; do
+          n=$((n + 1))
+          IFS='|' read -r name host port spf <<<"$row"
+          printf '  %d) %s — %s:%s\n' "$n" "$name" "$host" "$port"
+        done
+        printf '  %d) Другой сервис (ввести вручную)\n' $((n + 1))
+        ask c "Выбор" "1"
+        host="$RELAY_HOST"; port="$RELAY_PORT"; spf="$RELAY_SPF"
+        if [[ "$c" =~ ^[0-9]+$ ]] && (( c >= 1 && c <= n )); then
+          IFS='|' read -r name host port spf <<<"${RELAY_PRESETS[$((c - 1))]}"
+        fi
+        ask RELAY_HOST "SMTP-сервер" "$host"
+        ask RELAY_PORT "Порт (587 — STARTTLS, 465 — SSL/TLS)" "${port:-587}"
+        ask RELAY_USER "SMTP-логин" "$RELAY_USER"
+        ask_secret RELAY_PASS "SMTP-пароль (или API-ключ)" "$RELAY_PASS"
+        ask RELAY_SPF "Домен для SPF из инструкции сервиса («include:…»; «-» — не добавлять)" "$spf"
+      fi
+      RELAY_SPF="${RELAY_SPF#include:}"
+      [[ "$RELAY_SPF" == "-" ]] && RELAY_SPF=""
+      valid_domain "$RELAY_HOST" || die "Некорректный адрес сервера: $RELAY_HOST"
+      [[ "$RELAY_PORT" =~ ^[0-9]+$ ]] || die "Некорректный порт: $RELAY_PORT"
+      [[ -z "$RELAY_SPF" ]] || valid_domain "$RELAY_SPF" || die "Некорректный домен SPF: $RELAY_SPF"
+      log "Проверяю вход на $RELAY_HOST:$RELAY_PORT..."
+      if ! relay_test_login; then
+        die "Не удалось войти на релей (сервер, порт, логин или пароль). Настройки не сохранены."
+      fi
+      ok "Логин и пароль приняты."
+      save_relay
+      st_relay_apply || die "Настройки сохранены, но Stalwart не переключился. Повторите: js-mail relay setup"
+      ok "Исходящая почта теперь идёт через $RELAY_HOST:$RELAY_PORT."
+      if [[ -n "$RELAY_SPF" ]]; then
+        warn "Обновите SPF у регистратора: $(spf_value)   (для каждого почтового домена; js-mail dns)"
+      fi
+      note "Проверить отправку: js-mail test-send"
+      ;;
+    off)
+      container_running stalwart-mail && st_has_auth || die "Stalwart недоступен."
+      RELAY_HOST=""; RELAY_USER=""; RELAY_PASS=""; RELAY_SPF=""
+      st_relay_apply || die "Stalwart не переключился на прямую отправку."
+      rm -f "$RELAY_ENV"
+      ok "Релей отключён: письма снова уходят напрямую (нужен открытый порт 25 и PTR)."
+      note "Уберите include из SPF у регистратора: $(spf_value)"
+      ;;
+    test)
+      relay_configured || die "Релей не настроен: js-mail relay setup"
+      if relay_test_login; then ok "Релей $RELAY_HOST:$RELAY_PORT: вход успешен."; else die "Релей $RELAY_HOST:$RELAY_PORT: вход не удался."; fi
+      ;;
+    status)
+      if relay_configured; then
+        ok "Исходящая почта идёт через релей $RELAY_HOST:$RELAY_PORT (логин $RELAY_USER)."
+        note "SPF: $(spf_value)"
+        note "Проверить: js-mail relay test   Отключить: js-mail relay off"
+      else
+        log "Релей не настроен: письма уходят напрямую через порт 25. Настроить: js-mail relay setup"
+      fi
+      ;;
+    *) die "Использование: js-mail relay setup | status | test | off" ;;
+  esac
+)
+
+# ============================================================================
+# Внешний мониторинг: сигнал «я жив» в healthchecks.io / Uptime Kuma каждые 30 минут
+# ============================================================================
+# monitor_ping ЧИСЛО_ПРОБЛЕМ [ТЕКСТ]
+monitor_ping() {
+  [[ -n "$MONITOR_URL" ]] || return 0
+  local n="${1:-0}" msg="${2:-}" url="$MONITOR_URL" state=up
+  if (( n == 0 )); then msg="OK"; else state=down; fi
+  if [[ "$url" == */api/push/* ]]; then
+    # Uptime Kuma (Push-монитор)
+    url="${url%%\?*}?status=$state&msg=$(jq -rn --arg m "${msg:0:200}" '$m | @uri')&ping="
+    curl -fsS -m 15 --retry 2 -o /dev/null "$url" 2>/dev/null
+  else
+    # healthchecks.io и совместимые: /fail — «есть проблемы», тело запроса попадает в журнал
+    if [[ "$state" == "down" ]]; then url="${url%/}/fail"; fi
+    curl -fsS -m 15 --retry 2 -o /dev/null --data-raw "${msg:0:10000}" "$url" 2>/dev/null
+  fi
+}
+
+do_monitor() (
+  local arg="${1:-}" url=""
+  case "$arg" in
+    off)
+      MONITOR_URL=""; save_notify
+      ok "Внешний мониторинг отключён."
+      note "Удалите проверку и в самом сервисе, иначе он сообщит, что сервер пропал."
+      return 0 ;;
+    test)
+      [[ -n "$MONITOR_URL" ]] || die "Мониторинг не настроен: js-mail monitor setup"
+      if monitor_ping 0; then ok "Сигнал отправлен: $MONITOR_URL"; else die "Сервис мониторинга не ответил."; fi
+      return 0 ;;
+    status)
+      if [[ -n "$MONITOR_URL" ]]; then ok "Сигнал «я жив» уходит каждые 30 минут: $MONITOR_URL"; else log "Внешний мониторинг не настроен: js-mail monitor setup"; fi
+      return 0 ;;
+    ""|setup)
+      hdr "🛰️  ВНЕШНИЙ МОНИТОРИНГ"
+      note "Если пропадут сервер, питание или интернет, сам сервер ничего сообщить не сможет."
+      note "Внешний сервис ждёт от него сигнал каждые 30 минут и сам пришлёт оповещение, если сигнала нет."
+      note "Также он получает «есть проблемы», когда js-mail health находит неполадки."
+      note " • healthchecks.io (бесплатно): New Check → Period 30 minutes, Grace Time 30 minutes →"
+      note "   скопируйте Ping URL (https://hc-ping.com/…). Куда слать оповещения — в разделе Integrations"
+      note "   (Telegram, email и др.)."
+      note " • Свой Uptime Kuma: новый монитор типа «Push», интервал 1800 секунд → Push URL."
+      has_tty || die "Укажите адрес: js-mail monitor <Ping URL>"
+      ask url "Ping URL" "$MONITOR_URL" ;;
+    *) url="$arg" ;;
+  esac
+  [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || die "Нужен адрес вида https://hc-ping.com/…"
+  MONITOR_URL="$url"
+  monitor_ping 0 || die "Сервис не ответил на $MONITOR_URL — проверьте адрес. Настройки не сохранены."
+  save_notify
+  ok "Мониторинг включён: первый сигнал отправлен, дальше — каждые 30 минут (вместе с js-mail health)."
+)
+
+# ============================================================================
+# Почтовые ящики
+# ============================================================================
+mb_need_stalwart() {
+  container_running stalwart-mail && st_has_auth || die "Stalwart недоступен — сначала js-mail install."
+}
+
+# Полный адрес: «ivan» → ivan@основной_домен
+mb_addr() {
+  local a="${1,,}"
+  [[ "$a" == *@* ]] || a="$a@$MAIL_DOMAIN"
+  printf '%s' "$a"
+}
+
+# Адрес → id учётной записи в Stalwart (пусто, если нет)
+mb_resolve() {
+  local addr="$1" did
+  [[ "$addr" == ?*@?* ]] || return 0
+  did=$(st_domain_id "${addr#*@}")
+  [[ -n "$did" ]] || return 0
+  st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
+    | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1
+}
+
+mb_find() {
+  local id
+  id=$(mb_resolve "$1")
+  [[ -n "$id" ]] || die "Ящика $1 нет (список: js-mail mailbox list)."
+  printf '%s' "$id"
+}
+
+# mb_ask_password ПЕРЕМЕННАЯ — дважды, или сгенерировать (MB_GENERATED=1); без терминала — из MB_PASSWORD
+MB_GENERATED=0
+mb_ask_password() {
+  local __v="$1" p1 p2
+  MB_GENERATED=0
+  if [[ -n "${MB_PASSWORD:-}" ]]; then printf -v "$__v" '%s' "$MB_PASSWORD"; return 0; fi
+  has_tty || die "Нет терминала: передайте пароль в переменной MB_PASSWORD."
+  while true; do
+    read -r -s -p "Пароль ящика, от 8 символов (Enter — сгенерировать): " p1 </dev/tty || die "Ввод прерван."
+    printf '\n' >/dev/tty
+    if [[ -z "$p1" ]]; then
+      printf -v "$__v" '%s' "$(gen_password)"
+      MB_GENERATED=1
+      return 0
+    fi
+    if (( ${#p1} < 8 )); then warn "Пароль короче 8 символов."; continue; fi
+    read -r -s -p "Повторите пароль: " p2 </dev/tty || die "Ввод прерван."
+    printf '\n' >/dev/tty
+    if [[ "$p1" != "$p2" ]]; then warn "Пароли не совпадают, попробуйте ещё раз."; continue; fi
+    printf -v "$__v" '%s' "$p1"
+    return 0
+  done
+}
+
+mb_client_hint() {
+  note "Почтовые программы: IMAP $MAIL_HOSTNAME:993 SSL/TLS · SMTP $MAIL_HOSTNAME:465 SSL/TLS · логин $1"
+  if nc_ready; then
+    note "Веб-почта: у пользователя Nextcloud укажите email $1 и тот же пароль (js-mail webmail)."
+  fi
+}
+
+mb_list() {
+  local doms acc
+  mb_need_stalwart
+  hdr "📮 ПОЧТОВЫЕ ЯЩИКИ"
+  doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
+  acc=$(st_cli query account --fields id,emailAddress,description,usedDiskQuota,quotas,aliases --json 2>/dev/null) \
+    || die "Stalwart не вернул список ящиков."
+  if [[ -z "$acc" ]]; then note "Ящиков пока нет: js-mail mailbox add"; return 0; fi
+  jq -r --argjson d "$doms" '[(.emailAddress // "?"), (.description // ""), (.usedDiskQuota // 0),
+      (.quotas.maxDiskQuota // 0), ([.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(" "))] | map(tostring) | join("\u001f")' <<<"$acc" \
+    | sort | while IFS=$'\x1f' read -r a desc used q al; do
+      printf '   📮 %s%s%s%s\n' "$C_V" "$a" "$C_0" "${desc:+  — $desc}"
+      if (( q > 0 )); then q=" из $(human_bytes "$q")"; else q=""; fi
+      note "      занято $(human_bytes "$used")$q${al:+ · псевдонимы: $al}"
+    done
+  note "Команды: js-mail mailbox add | passwd | alias | quota | del <адрес>  (или пункт 15 меню)"
+}
+
+mb_add() {
+  local addr="${1:-}" name="${2:-}" l d did pass q out
+  if [[ -z "$addr" ]]; then
+    has_tty || die "Укажите адрес: js-mail mailbox add ivan@$MAIL_DOMAIN"
+    ask addr "Адрес нового ящика (например, ivan@$MAIL_DOMAIN)"
+  fi
+  addr=$(mb_addr "$addr")
+  l="${addr%@*}"; d="${addr#*@}"
+  [[ "$l" =~ ^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$ ]] \
+    || die "Недопустимое имя ящика «$l»: латиница, цифры, точка, дефис и подчёркивание."
+  is_mail_domain "$d" || die "Домен $d не подключён (js-mail domain add $d)."
+  mb_need_stalwart
+  [[ -z "$(mb_resolve "$addr")" ]] || die "Ящик $addr уже есть."
+  did=$(st_domain_id "$d")
+  [[ -n "$did" ]] || die "Домена $d нет в Stalwart."
+  if [[ -z "$name" ]] && has_tty; then ask name "Имя владельца (например, Иван Петров; можно пусто)" ""; fi
+  mb_ask_password pass
+  q="${MB_QUOTA_GB:-}"
+  if [[ -z "$q" ]] && has_tty; then ask q "Квота, ГБ (Enter — без ограничения)" ""; fi
+  [[ -z "$q" || "$q" =~ ^[0-9]+$ ]] || die "Квота — целое число гигабайт."
+  local -a args=(create account --field '@type=User' --field name="$l" --field domainId="$did"
+    --field "credentials=$(jq -cn --arg p "$pass" '{"0": {"@type": "Password", secret: $p}}')")
+  [[ -n "$name" ]] && args+=(--field "description=$name")
+  if [[ -n "$q" && "$q" != "0" ]]; then args+=(--field "quotas={\"maxDiskQuota\":$(( q * 1073741824 ))}"); fi
+  out=$(st_cli "${args[@]}" 2>&1) || die "Stalwart не создал ящик: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
+  ok "Ящик $addr создан."
+  if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
+  mb_client_hint "$addr"
+}
+
+mb_passwd() {
+  local addr="${1:-}" id k pass out
+  if [[ -z "$addr" ]]; then has_tty || die "Укажите адрес: js-mail mailbox passwd ivan@$MAIL_DOMAIN"; ask addr "Адрес ящика"; fi
+  addr=$(mb_addr "$addr")
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  k=$(st_cli get account "$id" --json 2>/dev/null \
+    | jq -r '.credentials // {} | to_entries[] | select(.value["@type"] == "Password") | .key' 2>/dev/null | head -n 1 || true)
+  [[ -n "$k" ]] || die "У $addr нет входа по паролю — задайте его в админке Stalwart."
+  mb_ask_password pass
+  out=$(st_cli update account "$id" --field "credentials/$k/secret=$pass" 2>&1) \
+    || die "Stalwart не сменил пароль: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
+  ok "Пароль $addr изменён."
+  if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
+  if [[ "$addr" == "${STALWART_ADMIN_USER,,}" ]]; then
+    STALWART_INIT_PASS="$pass"
+    save_cluster
+    note "Это администратор Stalwart: новый пароль показан и в js-mail info."
+  fi
+  note "Обновите пароль в почтовых программах и, если есть, у пользователя Nextcloud (веб-почта)."
+}
+
+mb_del() {
+  local addr="${1:-}" id
+  if [[ -z "$addr" ]]; then has_tty || die "Укажите адрес: js-mail mailbox del ivan@$MAIL_DOMAIN"; ask addr "Какой ящик удалить"; fi
+  addr=$(mb_addr "$addr")
+  [[ "$addr" != "${STALWART_ADMIN_USER,,}" ]] \
+    || die "$addr — администратор Stalwart, через него работает автоматизация js-mail. Его удалять нельзя."
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  if [[ "${ASSUME_YES:-0}" != "1" ]]; then
+    warn "Все письма, календари и контакты ящика $addr будут удалены безвозвратно."
+    confirm "Удалить ящик $addr?" || { log "Отменено."; return 0; }
+  fi
+  st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
+  ok "Ящик $addr удалён."
+}
+
+# mb_alias АДРЕС add|del ПСЕВДОНИМ
+mb_alias() {
+  local addr="${1:-}" act="${2:-}" al="${3:-}" id ad did an cur new
+  if [[ -z "$addr" ]]; then has_tty || die "Использование: js-mail mailbox alias <ящик> add|del <псевдоним>"; ask addr "Адрес ящика"; fi
+  addr=$(mb_addr "$addr")
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  if [[ -z "$act" ]]; then has_tty || die "Укажите add или del."; ask act "add — добавить псевдоним, del — удалить" "add"; fi
+  [[ "$act" == "add" || "$act" == "del" ]] || die "Действие — add или del."
+  if [[ -z "$al" ]]; then has_tty || die "Укажите псевдоним."; ask al "Псевдоним (например, info@${addr#*@})"; fi
+  al="${al,,}"
+  [[ "$al" == *@* ]] || al="$al@${addr#*@}"
+  an="${al%@*}"; ad="${al#*@}"
+  [[ "$an" =~ ^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$ ]] || die "Недопустимый псевдоним: $al"
+  is_mail_domain "$ad" || die "Домен $ad не подключён (js-mail domain add $ad)."
+  did=$(st_domain_id "$ad")
+  [[ -n "$did" ]] || die "Домена $ad нет в Stalwart."
+  cur=$(st_cli get account "$id" --json 2>/dev/null \
+    | jq -c '[.aliases // {} | to_entries | sort_by(.key | tonumber? // 0)[] | .value
+              | {name, domainId, enable: (.enable // true), description: (.description // null)}]') \
+    || die "Stalwart не вернул псевдонимы."
+  if [[ "$act" == "add" ]]; then
+    if jq -e --arg n "$an" --arg d "$did" 'any(.[]; .name == $n and .domainId == $d)' <<<"$cur" >/dev/null; then
+      ok "Псевдоним $al уже есть у $addr."; return 0
+    fi
+    [[ -z "$(mb_resolve "$al")" ]] || die "$al — это отдельный ящик, псевдонимом он быть не может."
+    local owner
+    owner=$(st_cli query account --where text="$an" --fields emailAddress,aliases --json 2>/dev/null \
+      | jq -r --arg n "$an" --arg d "$did" 'select(any(.aliases // {} | .[]; .name == $n and .domainId == $d)) | .emailAddress' 2>/dev/null | head -n 1 || true)
+    [[ -z "$owner" ]] || die "$al уже псевдоним ящика $owner (снять: js-mail mailbox alias $owner del $al)."
+    new=$(jq -c --arg n "$an" --arg d "$did" '. + [{name: $n, domainId: $d, enable: true, description: null}]' <<<"$cur")
+  else
+    jq -e --arg n "$an" --arg d "$did" 'any(.[]; .name == $n and .domainId == $d)' <<<"$cur" >/dev/null \
+      || die "У $addr нет псевдонима $al."
+    new=$(jq -c --arg n "$an" --arg d "$did" 'map(select(.name != $n or .domainId != $d))' <<<"$cur")
+  fi
+  new=$(jq -c '[to_entries[] | {(.key | tostring): .value}] | add // {}' <<<"$new")
+  st_cli update account "$id" --field "aliases=$new" >/dev/null 2>&1 \
+    || die "Stalwart не сохранил псевдонимы (возможно, $al уже занят другим ящиком)."
+  if [[ "$act" == "add" ]]; then ok "Письма на $al теперь приходят в $addr."; else ok "Псевдоним $al удалён."; fi
+}
+
+# mb_quota АДРЕС ГБ (0 — без ограничения)
+mb_quota() {
+  local addr="${1:-}" gb="${2:-}" id val
+  if [[ -z "$addr" ]]; then has_tty || die "Использование: js-mail mailbox quota <ящик> <ГБ>"; ask addr "Адрес ящика"; fi
+  addr=$(mb_addr "$addr")
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  if [[ -z "$gb" ]]; then has_tty || die "Укажите квоту в ГБ (0 — без ограничения)."; ask gb "Квота, ГБ (0 — без ограничения)" "0"; fi
+  [[ "$gb" =~ ^[0-9]+$ ]] || die "Квота — целое число гигабайт."
+  if (( gb == 0 )); then val='{}'; else val="{\"maxDiskQuota\":$(( gb * 1073741824 ))}"; fi
+  st_cli update account "$id" --field "quotas=$val" >/dev/null 2>&1 || die "Stalwart не изменил квоту."
+  if (( gb == 0 )); then ok "Квота $addr снята."; else ok "Квота $addr: $gb ГБ."; fi
+}
+
+do_mailbox() (
+  local sub="${1:-list}"
+  [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
+  shift || true
+  case "$sub" in
+    list|ls)        mb_list ;;
+    add|create)     mb_add "$@" ;;
+    passwd|password) mb_passwd "$@" ;;
+    del|delete|rm|remove) mb_del "$@" ;;
+    alias)          mb_alias "$@" ;;
+    quota)          mb_quota "$@" ;;
+    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | del <адрес>" ;;
+  esac
+)
+
+mailbox_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n📮 Почтовые ящики\n'
+  printf '  1) 📋 Список ящиков\n  2) ➕ Создать ящик\n  3) 🔐 Сменить пароль\n'
+  printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ➖ Удалить ящик\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_mailbox list ;;
+    2) run_action do_mailbox add ;;
+    3) run_action do_mailbox passwd ;;
+    4) run_action do_mailbox alias ;;
+    5) run_action do_mailbox quota ;;
+    6) run_action do_mailbox del ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+
+# ============================================================================
+# Тест доставки: письмо с временного ящика, слежение за очередью, отчёт SPF/DKIM/DMARC
+# ============================================================================
+TEST_VERIFIER="check-auth@verifier.port25.com"
+TEST_USER="js-mail-test"
+
+# mail_curl URL ЛОГИН ПАРОЛЬ [аргументы curl] — к своему Stalwart через 127.0.0.1
+# (сертификат выписан на имя сервера, поэтому --resolve; -k — если сертификат ещё самоподписанный)
+mail_curl() {
+  local url="$1" user="$2" pass="$3" port
+  shift 3
+  port="${url#*://*:}"; port="${port%%/*}"
+  curl -sS -k -m 60 --resolve "$MAIL_HOSTNAME:$port:127.0.0.1" --url "$url" \
+    -K <(printf 'user = %s\n' "$(curl_cfg_q "$user:$pass")") "$@"
+}
+
+# UID писем во «Входящих»
+mail_uids() {
+  mail_curl "imaps://$MAIL_HOSTNAME:993/INBOX" "$1" "$2" -X 'UID SEARCH ALL' 2>/dev/null \
+    | sed -n 's/^\* SEARCH//p' | tr -s ' ' '\n' | grep -E '^[0-9]+$' || true
+}
+
+do_test_send() (
+  local to="${1:-}" verifier=0 addr did old id="" pass tmp out q st last="" i gone=0 uid body
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  mb_need_stalwart
+  if [[ -z "$to" ]] && has_tty; then
+    note "Письмо уйдёт с временного ящика $TEST_USER@$MAIL_DOMAIN (он удалится после проверки)."
+    note "Enter — автопроверка: письмо уйдёт в сервис port25.com, он пришлёт отчёт о SPF, DKIM и спаме."
+    ask to "Или адрес получателя (ваш Gmail, Яндекс…)" ""
+  fi
+  if [[ -z "$to" ]]; then to="$TEST_VERIFIER"; verifier=1; fi
+  [[ "$to" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес: $to"
+  addr="$TEST_USER@$MAIL_DOMAIN"
+  did=$(st_domain_id "$MAIL_DOMAIN")
+  [[ -n "$did" ]] || die "Домена $MAIL_DOMAIN нет в Stalwart."
+  old=$(mb_resolve "$addr")
+  if [[ -n "$old" ]]; then st_cli delete account --ids "$old" >/dev/null 2>&1 || true; fi
+  pass=$(gen_password)
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"; if [[ -n "$id" ]]; then st_cli delete account --ids "$id" >/dev/null 2>&1 || true; fi' EXIT
+  st_cli create account --field '@type=User' --field name="$TEST_USER" --field domainId="$did" \
+    --field 'description=js-mail: тест доставки (удаляется автоматически)' \
+    --field "credentials=$(jq -cn --arg p "$pass" '{"0": {"@type": "Password", secret: $p}}')" >/dev/null 2>&1 \
+    || die "Не удалось создать временный ящик $addr."
+  id=$(mb_resolve "$addr")
+  [[ -n "$id" ]] || die "Временный ящик не найден после создания."
+
+  {
+    printf 'Date: %s\r\n' "$(LC_ALL=C date -R)"
+    printf 'From: js-mail <%s>\r\n' "$addr"
+    printf 'To: <%s>\r\n' "$to"
+    printf 'Subject: =?UTF-8?B?%s?= (%s)\r\n' "$(printf '%s' 'js-mail: проверка доставки' | base64 -w0)" "$MAIL_HOSTNAME"
+    printf 'Message-ID: <js-mail-test.%s.%s@%s>\r\n' "$(date +%s)" "$RANDOM" "$MAIL_HOSTNAME"
+    printf 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'
+    printf 'Тестовое письмо js-mail %s с сервера %s.\r\n\r\n' "$JS_VERSION" "$MAIL_HOSTNAME"
+    printf 'Если вы его видите, отправка почты работает.\r\n'
+    printf 'Gmail: «⋮» → «Показать оригинал» — SPF, DKIM и DMARC должны быть PASS.\r\n'
+    printf 'Яндекс: «⋯» → «Свойства письма» — строки spf=pass, dkim=pass, dmarc=pass.\r\n'
+  } >"$tmp"
+
+  step "✉️  Отправка: $addr → $to"
+  out=$(mail_curl "smtps://$MAIL_HOSTNAME:465" "$addr" "$pass" --mail-from "$addr" --mail-rcpt "$to" --upload-file "$tmp" 2>&1) \
+    || die "Сервер не принял письмо: $out"
+  ok "Stalwart принял письмо (вход по паролю и порт 465 работают)."
+  if relay_configured; then log "Отправка идёт через релей $RELAY_HOST:$RELAY_PORT."; fi
+
+  log "Слежу за очередью отправки (до 3 минут)..."
+  for i in $(seq 1 36); do
+    q=$(st_cli query queuedmessage --where returnPath="$addr" --fields id,recipients --json 2>/dev/null || true)
+    if [[ -z "$q" ]]; then gone=1; break; fi
+    st=$(jq -r '.recipients | to_entries[0].value.status | "\(.["@type"] // "?")\t\(.errorMessage // .responseMessage // .reason // "")"' <<<"$q" 2>/dev/null | head -n 1)
+    if [[ "$st" != "$last" && "${st%%$'\t'*}" != "Scheduled" ]]; then
+      warn "Попытка не удалась: ${st#*$'\t'}"
+      last="$st"
+    fi
+    sleep 5
+  done
+  if [[ $gone -eq 0 ]]; then
+    err "За 3 минуты письмо не ушло — оно остаётся в очереди, Stalwart будет повторять попытки."
+    [[ -n "$last" ]] && err "Последняя ошибка: ${last#*$'\t'}"
+    if relay_configured; then
+      note "Проверьте релей: js-mail relay test, и что домен $MAIL_DOMAIN подтверждён в сервисе релея."
+    else
+      note "Частые причины: провайдер закрыл исходящий порт 25 (js-mail health, раздел «Порты»)"
+      note "или получатель отклоняет письма без PTR. Решение — SMTP-релей: js-mail relay setup"
+    fi
+    exit 1
+  fi
+  ok "Письмо ушло из очереди."
+
+  # Отказ (bounce) приходит во «Входящие» временного ящика почти сразу
+  sleep 5
+  uid=$(mail_uids "$addr" "$pass" | head -n 1)
+  if [[ -n "$uid" && $verifier -eq 0 ]]; then
+    body=$(mail_curl "imaps://$MAIL_HOSTNAME:993/INBOX/;UID=$uid" "$addr" "$pass" 2>/dev/null || true)
+    err "Сервер получателя вернул письмо (отказ):"
+    grep -aiE '^(Subject:|Diagnostic-Code:|Status:)|[45][0-9][0-9][ -][0-9]\.[0-9]' <<<"$body" | head -n 8 | sed 's/^/   /'
+    exit 1
+  fi
+  if [[ $verifier -eq 0 ]]; then
+    ok "Сервер получателя принял письмо. Проверьте ящик $to (и папку «Спам»)."
+    note "В заголовках письма SPF, DKIM и DMARC должны быть PASS."
+    return 0
+  fi
+
+  log "Жду отчёт от port25.com (до 3 минут)..."
+  for i in $(seq 1 18); do
+    uid=$(mail_uids "$addr" "$pass" | tail -n 1)
+    [[ -n "$uid" ]] && break
+    sleep 10
+  done
+  if [[ -z "$uid" ]]; then
+    warn "Отчёт не пришёл. Письмо ушло, но проверьте приём почты (порт 25 из интернета, MX — js-mail dns)"
+    warn "или отправьте тест на свой адрес: js-mail test-send ваш@gmail.com"
+    exit 1
+  fi
+  body=$(mail_curl "imaps://$MAIL_HOSTNAME:993/INBOX/;UID=$uid" "$addr" "$pass" 2>/dev/null || true)
+  hdr "📋 ОТЧЁТ PORT25.COM"
+  local line res name icon fails=0
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    name="${line%%check:*}"; name="${name//\"/}"; name="${name%"${name##*[![:space:]]}"}"
+    res="${line##*check:}"; res="${res//[[:space:]]/}"
+    case "$res" in
+      pass|ham|none|neutral) icon="✅" ;;
+      *) icon="❌"; fails=$((fails + 1)) ;;
+    esac
+    printf '   %s %-14s %s\n' "$icon" "$name" "$res"
+  done < <(grep -aE '^[A-Za-z"]+[A-Za-z" ]* check: +[a-z]+' <<<"$body" | head -n 8)
+  ok "Ответ пришёл — значит, и приём почты из интернета работает."
+  if (( fails > 0 )); then
+    warn "Есть непройденные проверки:"
+    note "  SPF fail — нет/неверная SPF-запись (js-mail dns); при релее — нет include сервиса."
+    note "  DKIM fail — нет DKIM-записи (js-mail dns). iprev fail — нет PTR (провайдер) → релей."
+    note "  SpamAssassin spam — подробности в отчёте; обычно из-за PTR или домена без истории."
+    exit 1
+  fi
+  ok "Все проверки пройдены 🎉"
+)
 
 # ============================================================================
 # Память и виртуализация
@@ -3140,7 +3974,13 @@ do_health() (
     res=$(dnsq +short MX "$md" || true)
     if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"; else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
     res=$(dnsq +short TXT "$md" || true)
-    if grep -q 'v=spf1' <<<"$res"; then good "SPF $md есть"; else bad "spf-$md" "Нет SPF-записи для $md"; fi
+    if ! grep -q 'v=spf1' <<<"$res"; then
+      bad "spf-$md" "Нет SPF-записи для $md"
+    elif [[ -n "$RELAY_SPF" ]] && ! grep -qF "include:$RELAY_SPF" <<<"$res"; then
+      bad "spf-$md" "В SPF $md нет include:$RELAY_SPF для релея — письма через релей попадут в спам (js-mail dns)"
+    else
+      good "SPF $md есть"
+    fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
     dk=$(zone_records "$DNS_DIR/$md.zone" | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
@@ -3150,7 +3990,13 @@ do_health() (
     fi
   done < <(mail_domains)
   res=$(dnsq +short -x "$ip" || true)
-  if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "PTR настроен"; else bad ptr "PTR для $ip не равен $MAIL_HOSTNAME (настраивается у хостера)"; fi
+  if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then
+    good "PTR настроен"
+  elif relay_configured; then
+    good "PTR не настроен, но не нужен: письма уходят через релей $RELAY_HOST"
+  else
+    bad ptr "PTR для $ip не равен $MAIL_HOSTNAME (настраивается у хостера/провайдера; без PTR — js-mail relay)"
+  fi
   res=$(dnsq +short AAAA "$MAIL_HOSTNAME" || true)
   if [[ -n "$res" ]]; then
     bad aaaa "У $MAIL_HOSTNAME есть AAAA-запись — удалите её: почта по IPv6 теряет IP отправителя"
@@ -3190,7 +4036,7 @@ do_health() (
     local hp
     hp=$(curl -4 -sk -m 6 -o /dev/null -w '%{http_code}' --resolve "$NPM_DOMAIN:443:$ip" "https://$NPM_DOMAIN/" 2>/dev/null || true)
     if [[ "$hp" == "000" || -z "$hp" ]]; then
-      [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети сайты по внешнему IP не открываются (нет hairpin NAT на роутере) — снаружи всё работает. См. README."
+      [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети (Wi-Fi) сайты и почта по домену не работают — нет hairpin NAT на роутере; снаружи всё работает. Команды для MikroTik: js-mail ports"
     else
       good "Hairpin NAT работает: сайты открываются по домену и из локальной сети"
     fi
@@ -3222,10 +4068,20 @@ do_health() (
   for port in 25 80 443 465 587 993 4190 8080; do
     if grep -qE "[:.]${port}\$" <<<"$listening"; then good "порт $port слушается"; else bad "p-$port" "Порт $port не слушается"; fi
   done
-  if nc -zw5 gmail-smtp-in.l.google.com 25 2>/dev/null || nc -zw5 mxs.mail.ru 25 2>/dev/null; then
-    good "исходящий 25 открыт"
+  if relay_configured; then
+    if nc -zw5 "$RELAY_HOST" "$RELAY_PORT" 2>/dev/null; then
+      good "Исходящая почта — через релей $RELAY_HOST:$RELAY_PORT (доступен)"
+    else
+      bad relay "SMTP-релей $RELAY_HOST:$RELAY_PORT недоступен — письма копятся в очереди"
+    fi
   else
-    bad out25 "Исходящий порт 25 закрыт"
+    local p25
+    p25=$(port25_status)
+    case "$p25" in
+      open) good "Исходящий порт 25 открыт (письма уходят напрямую)" ;;
+      intercepted*) bad out25 "Исходящий порт 25 перехватывает провайдер (${p25#intercepted }) — нужен релей: js-mail relay" ;;
+      *) bad out25 "Исходящий порт 25 закрыт — письма наружу не уйдут. Откройте его у провайдера или настройте релей: js-mail relay" ;;
+    esac
   fi
 
   section "🔐 SSL-сертификаты"
@@ -3246,6 +4102,22 @@ do_health() (
       good "SSL $pair в порядке"
     fi
   done
+
+  section "🗒️  Логи"
+  local logs_b unl jsz
+  logs_b=$(find /var/lib/docker/containers -name '*-json.log*' -type f -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { printf "%d", s }')
+  unl=$(docker ps -q 2>/dev/null | xargs -r docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}}' 2>/dev/null \
+    | awk '$2 == "json-file" && $3 == "" { sub(/^\//, "", $1); print $1 }' | paste -sd' ' - || true)
+  if (( ${logs_b:-0} > 2147483648 )); then
+    bad logs "Логи контейнеров занимают $(human_bytes "$logs_b")"
+  else
+    good "Логи контейнеров: $(human_bytes "${logs_b:-0}")"
+  fi
+  if [[ -n "$unl" ]]; then
+    [[ "$cron_mode" == "--cron" ]] || warn "Без ограничения размера лога (созданы до настройки Docker): $unl — пересоздайте их (js-mail update)."
+  fi
+  jsz=$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]?B?' | head -n 1 || true)
+  [[ -n "$jsz" ]] && good "Журнал systemd: $jsz (лимит 500 МБ)"
 
   section "💾 Бэкапы"
   if s3_configured; then
@@ -3269,6 +4141,7 @@ do_health() (
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
+    monitor_ping "${#problems[@]}" "$text"
     check_ip_change
     aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз
@@ -3321,6 +4194,8 @@ row() { printf '║%s\e[68G║\n' "${1:-}"; }
 bar() { printf '%s══════════════════════════════════════════════════════════════════%s\n' "$1" "$2"; }
 
 configured_word() { if "$@"; then echo "Настроен"; else echo "Не настроен"; fi; }
+onoff() { if "$@"; then printf 'вкл \e[32m●\e[0m'; else printf 'выкл \e[2m○\e[0m'; fi; }
+monitor_configured() { [[ -n "$MONITOR_URL" ]]; }
 
 # --- Проверка новой версии js-mail -----------------------------------------
 # В файле LATEST_STATE хранится "время_проверки версия"; меню читает его мгновенно,
@@ -3422,6 +4297,7 @@ draw_dashboard() {
   row "  🧠 RAM: $mem    💽 Диск: $disk"
   row "  📦 NPM $(dot container_running npm) | Stalwart $(dot container_running stalwart-mail) | Nextcloud AIO $(dot container_running nextcloud-aio-mastercontainer) | Fail2ban $(dot systemctl is-active --quiet fail2ban)"
   row "  🔔 MAX-бот: $(configured_word max_configured) $(dot max_configured)      💾 S3-бэкап: $(configured_word s3_configured) $(dot s3_configured)"
+  row "  📤 Релей: $(onoff relay_configured)   🔄 DNS reg.ru: $(onoff ddns_configured)   🛰️  Мониторинг: $(onoff monitor_configured)"
   if [[ -n "$MAIL_DOMAIN" ]] && container_running nextcloud-aio-mastercontainer && ! aio_deployed; then
     local aio_pass
     aio_pass=$(aio_passphrase)
@@ -3460,6 +4336,9 @@ draw_dashboard() {
   row "   12) 🌐 Почтовые домены (список / добавить / удалить)"
   row "   13) 🔓 Разблокировать IP (подбор паролей)"
   row "   14) 📊 Отправить сводку в MAX сейчас"
+  row "   15) 📮 Почтовые ящики (создать / пароль / псевдонимы / квота)"
+  row "   16) ✉️  Тест доставки письма (очередь, SPF, DKIM)"
+  row "   17) 📡 Доставка и сеть (релей, DNS reg.ru, мониторинг, MikroTik)"
   row
   row "    0) 🚪 Выход"
   bar "╚" "╝"
@@ -3498,6 +4377,35 @@ backup_submenu() {
   done
 }
 
+delivery_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n📡 Доставка и сеть\n'
+  printf '  1) 📤 SMTP-релей: настроить (порт 25 закрыт / нет PTR)\n'
+  printf '  2) 📤 SMTP-релей: состояние и проверка входа\n'
+  printf '  3) 📤 SMTP-релей: отключить\n'
+  printf '  4) 🔄 Автообновление DNS в reg.ru: настроить\n'
+  printf '  5) 🔄 Автообновление DNS: обновить сейчас / отключить\n'
+  printf '  6) 🛰️  Внешний мониторинг (healthchecks.io / Uptime Kuma)\n'
+  printf '  7) 🧰 Порты и готовые команды MikroTik\n'
+  printf '  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_relay setup ;;
+    2) run_action do_relay status; if relay_configured; then run_action do_relay test; fi ;;
+    3) run_action do_relay off ;;
+    4) run_action do_ddns setup ;;
+    5) run_action do_ddns status
+       if ddns_configured; then
+         read -r -p "r — обновить сейчас, off — отключить, Enter — назад: " c </dev/tty || c=""
+         case "$c" in r|R) run_action do_ddns run ;; off) run_action do_ddns off ;; esac
+       fi ;;
+    6) run_action do_monitor setup ;;
+    7) run_action do_ports ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+
 menu() {
   has_tty || die "Меню требует терминала. Команды: js-mail help"
   local choice
@@ -3521,6 +4429,9 @@ menu() {
       12) domain_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       13) run_action do_unban ;;
       14) run_action do_report ;;
+      15) mailbox_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      16) run_action do_test_send ;;
+      17) delivery_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       0) printf 'До встречи!\n'; exit 0 ;;
       *) warn "Нет такого пункта." ;;
     esac
@@ -3537,12 +4448,18 @@ js-mail $JS_VERSION — управление почтой и облаком
   install          полная установка
   info             адреса, пароли, DNS-записи
   dns              только таблица DNS-записей с проверкой
-  ports            какие порты (TCP/UDP) открыть или пробросить на роутере
+  ports            какие порты (TCP/UDP) открыть, команды для MikroTik (hairpin NAT)
   domain list|add|remove <домен>   почтовые домены
   webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
   report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
   unban [IP]       снять блокировку IP (Stalwart и Fail2ban)
-  notify-setup     настройка оповещений MAX
+  mailbox list|add|passwd|alias|quota|del ...   почтовые ящики
+                   (alias <ящик> add|del <псевдоним>, quota <ящик> <ГБ>)
+  test-send [адрес]  тестовое письмо: очередь, отказы, отчёт SPF/DKIM (без адреса — port25.com)
+  relay setup|status|test|off   SMTP-релей для исходящей почты (порт 25 закрыт / нет PTR)
+  ddns setup|run|status|off     автообновление A-записей в reg.ru при смене IP
+  monitor setup|<URL>|test|off  внешний мониторинг (healthchecks.io, Uptime Kuma)
+  notify-setup [токен]  настройка оповещений MAX
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
@@ -3576,7 +4493,12 @@ main() {
     webmail)      do_webmail ;;
     report)       do_report ;;
     unban)        do_unban "${2:-}" ;;
-    notify-setup) do_notify_setup ;;
+    notify-setup) do_notify_setup "${2:-}" ;;
+    mailbox|mb)   shift; do_mailbox "$@" ;;
+    test-send)    do_test_send "${2:-}" ;;
+    relay)        do_relay "${2:-status}" ;;
+    ddns)         do_ddns "${2:-status}" ;;
+    monitor)      do_monitor "${2:-status}" ;;
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
     backup-check) do_backup_check ;;

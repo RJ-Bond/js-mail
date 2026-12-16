@@ -86,6 +86,19 @@ jobs:
             test "$(docker exec vps docker inspect -f '{{.State.Running}}' "$c")" = true
           done
           docker exec vps systemctl is-active js-mail-docker-fw.service
+          docker exec vps test -s /etc/systemd/journald.conf.d/js-mail.conf
+          docker exec vps js-mail ports
+
+      - name: Почтовые ящики
+        run: |
+          docker exec -e MB_PASSWORD=CiBox_Pass_123 -e MB_QUOTA_GB=1 vps js-mail mailbox add ci@example.net "CI User"
+          docker exec vps js-mail mailbox alias ci add info
+          docker exec vps js-mail mailbox list | grep -q 'info@example.net'
+          docker exec -e MB_PASSWORD=CiBox_Pass_456 vps js-mail mailbox passwd ci
+          docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
+            --user 'ci@example.net:CiBox_Pass_456' 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
+          docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
+          ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
 
       - name: Журналы при ошибке
         if: failure()
