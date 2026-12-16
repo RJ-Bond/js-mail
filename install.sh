@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.2.2"
+JS_VERSION="1.2.3"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1400,6 +1400,24 @@ setup_aio() {
 # Есть ли уже контейнеры самого Nextcloud (создаются из веб-интерфейса AIO)
 aio_deployed() { docker inspect nextcloud-aio-nextcloud >/dev/null 2>&1; }
 
+# Пароль-фраза для входа в мастер AIO (пусто, если мастер ещё не запущен)
+aio_passphrase() {
+  command -v docker >/dev/null 2>&1 && container_running nextcloud-aio-mastercontainer || return 0
+  docker exec nextcloud-aio-mastercontainer cat /mnt/docker-aio-config/data/configuration.json 2>/dev/null \
+    | jq -r '.password // empty' 2>/dev/null || true
+}
+
+# Адрес мастера AIO: за роутером — по внутреннему IP (из домашней сети)
+aio_master_url() {
+  local lip
+  if behind_nat; then
+    lip=$(local_ipv4)
+    printf 'https://%s:8080' "${lip:-$(public_ip)}"
+  else
+    printf 'https://%s:8080' "$(public_ip)"
+  fi
+}
+
 aio_script() {
   docker exec --env DAILY_BACKUP=0 --env CHECK_BACKUP=0 "$@" nextcloud-aio-mastercontainer /daily-backup.sh
 }
@@ -1853,21 +1871,27 @@ do_dns() {
 
 do_info() {
   [[ -n "$MAIL_HOSTNAME" ]] || { warn "Данных нет — сначала выполните установку."; return 0; }
-  local ip aio_pass=""
+  local ip aio_pass="" deployed=0
   ip=$(public_ip)
-  if command -v docker >/dev/null && container_running nextcloud-aio-mastercontainer; then
-    aio_pass=$(docker exec nextcloud-aio-mastercontainer cat /mnt/docker-aio-config/data/configuration.json 2>/dev/null \
-      | jq -r '.password // empty' 2>/dev/null || true)
-  fi
+  aio_pass=$(aio_passphrase)
+  if command -v docker >/dev/null && aio_deployed; then deployed=1; fi
   st_export_dns_if_possible
 
   hdr "🔑 АДРЕСА И ДОСТУПЫ"
 
   printf '\n   %s☁️  Nextcloud%s\n' "$C_B" "$C_0"
   kv "🌐" "Адрес" "https://$NC_DOMAIN"
-  kv "🧭" "Мастер AIO" "https://$ip:8080"
+  kv "🧭" "Мастер AIO" "$(aio_master_url)"
+  if behind_nat; then note "     (адрес для домашней сети; из интернета — https://$ip:8080, если порт 8080 проброшен)"; fi
   note "     (браузер предупредит о самоподписанном сертификате — это нормально)"
   if [[ -n "$aio_pass" ]]; then kv "🔐" "Пароль-фраза" "$aio_pass"; fi
+  if [[ $deployed -eq 0 ]]; then
+    printf '   %s⏳ Nextcloud ещё не запущен (до этого %s отвечает 502). Следующий шаг:%s\n' "$C_Y" "$NC_DOMAIN" "$C_0"
+    note "     1. Откройте мастер AIO по адресу выше и войдите по пароль-фразе."
+    note "     2. Введите домен ${NC_DOMAIN} (без https://) и нажмите «Submit domain»."
+    note "     3. Отметьте компоненты, нажмите «Download and start containers» и подождите 5–15 минут."
+    note "     4. Мастер покажет пароль пользователя admin для входа в Nextcloud."
+  fi
 
   printf '\n   %s📮 Почтовый сервер Stalwart%s\n' "$C_B" "$C_0"
   kv "🌐" "Админка" "https://$MAIL_HOSTNAME/admin"
@@ -2813,6 +2837,12 @@ draw_dashboard() {
   row "  🧠 RAM: $mem    💽 Диск: $disk"
   row "  📦 NPM $(dot container_running npm) | Stalwart $(dot container_running stalwart-mail) | Nextcloud AIO $(dot container_running nextcloud-aio-mastercontainer) | Fail2ban $(dot systemctl is-active --quiet fail2ban)"
   row "  🔔 MAX-бот: $(configured_word max_configured) $(dot max_configured)      💾 S3-бэкап: $(configured_word s3_configured) $(dot s3_configured)"
+  if [[ -n "$MAIL_DOMAIN" ]] && container_running nextcloud-aio-mastercontainer && ! aio_deployed; then
+    local aio_pass
+    aio_pass=$(aio_passphrase)
+    row "  ☁️  ${C_Y}Nextcloud не запущен${C_0} → мастер AIO: $(aio_master_url)"
+    if [[ -n "$aio_pass" ]]; then row "  🔐 Пароль-фраза: ${C_V}${aio_pass}${C_0}"; fi
+  fi
   if [[ -n "$newv" ]]; then
     row "  🆕 ${C_Y}Вышла новая версия js-mail $newv${C_0} (у вас $JS_VERSION) — пункт 9"
   else
