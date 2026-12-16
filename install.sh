@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.2.1"
+JS_VERSION="1.2.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -155,10 +155,30 @@ require_root() {
 
 # На минимальном Debian может не быть curl, sudo, jq и т. д. — ставим то,
 # без чего не работают ни меню, ни отдельные команды.
+# IPv6-адрес есть, но IPv6 наружу не работает (частая история за домашним роутером):
+# apt и curl тогда подолгу висят на подключении. Переключаем систему на IPv4.
+fix_broken_ipv6() {
+  local v6 addr
+  [[ -f /etc/apt/apt.conf.d/99js-mail-ipv4 ]] && return 0
+  # /proc есть всегда, даже без iproute2: 4-е поле 00 — глобальный адрес
+  v6=$(awk '$4 == "00" && $6 != "lo" {print $1; exit}' /proc/net/if_inet6 2>/dev/null || true)
+  [[ -n "$v6" ]] || return 0
+  # Проверяем без DNS: прямое подключение к публичным DNS Cloudflare и Google по IPv6
+  for addr in 2606:4700:4700::1111 2001:4860:4860::8888; do
+    if timeout 5 bash -c "exec 3<>/dev/tcp/$addr/443" 2>/dev/null; then return 0; fi
+  done
+  printf '%s[WARN]%s %s\n' "$C_Y" "$C_0" "IPv6 на сервере настроен, но не выходит в интернет — переключаю apt и систему на IPv4." >&2
+  printf 'Acquire::ForceIPv4 "true";\n' >/etc/apt/apt.conf.d/99js-mail-ipv4
+  if ! grep -qs '^precedence ::ffff:0:0/96' /etc/gai.conf; then
+    printf '# js-mail: IPv4 в приоритете (IPv6 наружу не работает)\nprecedence ::ffff:0:0/96  100\n' >>/etc/gai.conf
+  fi
+}
+
 bootstrap_deps() {
   local -A need=([curl]=curl [jq]=jq [openssl]=openssl [ip]=iproute2 [ss]=iproute2
     [flock]=util-linux [awk]=gawk [sudo]=sudo [update-ca-certificates]=ca-certificates)
   local cmd pkgs=()
+  fix_broken_ipv6
   for cmd in "${!need[@]}"; do
     command -v "$cmd" >/dev/null 2>&1 || pkgs+=("${need[$cmd]}")
   done
