@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.7.1"
+JS_VERSION="1.7.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -748,7 +748,8 @@ print_ports_table() {
     note "     Закрепите за сервером IP ${lip:-} по MAC-адресу («Резервирование DHCP», «Статический IP»),"
     note "     иначе после перезагрузки роутер может выдать другой адрес и проброс перестанет работать."
     note "     Внешний и внутренний порт одинаковые; протокол — как в таблице (TCP+UDP = оба или «Все»)."
-    note "     Роутер MikroTik — готовые команды с hairpin NAT: js-mail ports"
+    note "     Чтобы сайты и почта по домену открывались и из домашней сети, на роутере нужен hairpin NAT"
+    note "     (NAT loopback). Готовые команды для MikroTik: js-mail ports mikrotik"
   else
     note "Внешний IP назначен самому серверу — роутер не нужен, порты уже открыты в UFW."
     note "Если у хостера есть свой фаервол («Группы безопасности», «Firewall») — откройте там:"
@@ -808,9 +809,12 @@ print_mikrotik() {
 }
 
 do_ports() {
+  if [[ "${1:-}" == "mikrotik" ]]; then print_mikrotik; return 0; fi
   hdr "🔌 ПОРТЫ"
   print_ports_table
-  if behind_nat; then print_mikrotik; fi
+  if behind_nat && has_tty && [[ -z "${1:-}" ]] && confirm "У вас роутер MikroTik? Показать готовые команды для него?"; then
+    print_mikrotik
+  fi
 }
 
 # ============================================================================
@@ -3748,6 +3752,13 @@ do_relay() (
         host="$RELAY_HOST"; port="$RELAY_PORT"; spf="$RELAY_SPF"
         if [[ "$c" =~ ^[0-9]+$ ]] && (( c >= 1 && c <= n )); then
           IFS='|' read -r name host port spf <<<"${RELAY_PRESETS[$((c - 1))]}"
+          note "Сервер, порт и SPF подставлены — просто нажимайте Enter."
+        fi
+        if [[ "$host" == "connect.smtp.bz" ]]; then
+          note "SMTP.BZ: логин и пароль — в личном кабинете smtp.bz → «Подключение и квота» → вкладка SMTP"
+          note "(логин там — адрес почты, с которым вы регистрировались; пароль — значок 👁 рядом)."
+          note "Домен $MAIL_DOMAIN нужно добавить и подтвердить в разделе «Домены отправителя»."
+          note "Бесплатный тариф: до 100 писем в час и 500 в сутки — для личной почты хватает."
         fi
         ask RELAY_HOST "SMTP-сервер" "$host"
         ask RELAY_PORT "Порт (587 — STARTTLS, 465 — SSL/TLS)" "${port:-587}"
@@ -3834,13 +3845,20 @@ do_monitor() (
       return 0 ;;
     ""|setup)
       hdr "🛰️  ВНЕШНИЙ МОНИТОРИНГ"
-      note "Если пропадут сервер, питание или интернет, сам сервер ничего сообщить не сможет."
-      note "Внешний сервис ждёт от него сигнал каждые 30 минут и сам пришлёт оповещение, если сигнала нет."
-      note "Также он получает «есть проблемы», когда js-mail health находит неполадки."
-      note " • healthchecks.io (бесплатно): New Check → Period 30 minutes, Grace Time 30 minutes →"
-      note "   скопируйте Ping URL (https://hc-ping.com/…). Куда слать оповещения — в разделе Integrations"
-      note "   (Telegram, email и др.)."
-      note " • Свой Uptime Kuma: новый монитор типа «Push», интервал 1800 секунд → Push URL."
+      printf '   %sЗачем:%s если пропадёт свет, интернет или зависнет сервер, он сам ничего сообщить\n' "$C_B" "$C_0"
+      printf '   не сможет — и MAX промолчит. Поэтому сервер каждые 30 минут отправляет сигнал «я жив»\n'
+      printf '   во внешний сервис. Нет сигнала час — сервис сам пришлёт вам письмо (или в Telegram).\n'
+      printf '   Когда js-mail health находит проблемы, сервис тоже узнаёт об этом.\n\n'
+      printf '   %sВариант 1. healthchecks.io — бесплатно, 5 минут%s\n' "$C_B" "$C_0"
+      printf '   1) Откройте %shttps://healthchecks.io%s → «Sign Up», войдите по ссылке из письма.\n' "$C_V" "$C_0"
+      printf '   2) Нажмите «Add Check». Откроется новая проверка.\n'
+      printf '   3) Справа «Change Schedule…»: Period — %s30 minutes%s, Grace Time — %s30 minutes%s → «Save».\n' "$C_V" "$C_0" "$C_V" "$C_0"
+      printf '      (Название можно сменить кнопкой с карандашом, например «JS Mail %s».)\n' "$MAIL_HOSTNAME"
+      printf '   4) Скопируйте адрес «Ping URL» вида %shttps://hc-ping.com/1a2b3c4d-…%s\n' "$C_V" "$C_0"
+      printf '   5) Вставьте его ниже. Сервер сразу отправит первый сигнал, и проверка станет зелёной (up).\n'
+      printf '   6) Оповещения на email уже включены. Telegram и другие — в разделе «Integrations».\n\n'
+      printf '   %sВариант 2. Свой Uptime Kuma%s\n' "$C_B" "$C_0"
+      printf '   «Add New Monitor» → тип «Push» → Heartbeat Interval %s1800%s → скопируйте «Push URL» → «Save».\n\n' "$C_V" "$C_0"
       has_tty || die "Укажите адрес: js-mail monitor <Ping URL>"
       ask url "Ping URL" "$MONITOR_URL" ;;
     *) url="$arg" ;;
@@ -3850,6 +3868,8 @@ do_monitor() (
   monitor_ping 0 || die "Сервис не ответил на $MONITOR_URL — проверьте адрес. Настройки не сохранены."
   save_notify
   ok "Мониторинг включён: первый сигнал отправлен, дальше — каждые 30 минут (вместе с js-mail health)."
+  note "Откройте сервис: проверка должна стать зелёной (up). Проверить ещё раз: js-mail monitor test"
+  note "Чтобы убедиться, что оповещение придёт, можно временно выключить сервер больше чем на час."
 )
 
 # ============================================================================
@@ -4975,7 +4995,7 @@ do_health() (
     local hp
     hp=$(curl -4 -sk -m 6 -o /dev/null -w '%{http_code}' --resolve "$NPM_DOMAIN:443:$ip" "https://$NPM_DOMAIN/" 2>/dev/null || true)
     if [[ "$hp" == "000" || -z "$hp" ]]; then
-      [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети (Wi-Fi) сайты и почта по домену не работают — нет hairpin NAT на роутере; снаружи всё работает. Команды для MikroTik: js-mail ports"
+      [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети (Wi-Fi) сайты и почта по домену не работают — нет hairpin NAT на роутере; снаружи всё работает. Как настроить: js-mail ports"
     else
       good "Hairpin NAT работает: сайты открываются по домену и из локальной сети"
     fi
@@ -5414,7 +5434,7 @@ draw_dashboard() {
   row2 "$(mi "$M_STAT" 5 "🩺" "Проверка здоровья")" "$(mi "$M_STAT" 6 "🔑" "Адреса, пароли, DNS")"
   row2 "$(mi "$M_STAT" 7 "🔓" "Разблокировать IP")" "$(mi "$M_STAT" 8 "📊" "Сводка в MAX")"
   sec "$M_NET" "СЕТЬ И УВЕДОМЛЕНИЯ"
-  row "   $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты и MikroTik")"
+  row "   $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты роутера")"
   row "   $(mi "$M_NET" 10 "🔔" "Оповещения в MAX (настройка, пример сообщения)")"
   sec "$M_BAK" "БЭКАПЫ"
   row2 "$(mi "$M_BAK" 11 "💾" "Бэкапы в S3")" "$(mi "$M_BAK" 12 "♻️ " "Восстановить из бэкапа")"
@@ -5488,7 +5508,7 @@ delivery_submenu() {
   printf '  4) 🔄 Автообновление DNS в reg.ru: настроить\n'
   printf '  5) 🔄 Автообновление DNS: обновить сейчас / отключить\n'
   printf '  6) 🛰️  Внешний мониторинг (healthchecks.io / Uptime Kuma)\n'
-  printf '  7) 🧰 Порты и готовые команды MikroTik\n'
+  printf '  7) 🧰 Порты и проброс на роутере\n'
   printf '  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
@@ -5564,7 +5584,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   install          полная установка
   info             адреса, пароли, DNS-записи
   dns              только таблица DNS-записей с проверкой
-  ports            какие порты (TCP/UDP) открыть, команды для MikroTik (hairpin NAT)
+  ports [mikrotik] какие порты (TCP/UDP) открыть на роутере; mikrotik — готовые команды (hairpin NAT)
   domain list|add|remove <домен>   почтовые домены
   webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
   report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
@@ -5612,7 +5632,7 @@ main() {
     install)      do_install ;;
     info)         do_info ;;
     dns)          do_dns ;;
-    ports)        do_ports ;;
+    ports)        do_ports "${2:-}" ;;
     domain)       do_domain "${2:-list}" "${3:-}" ;;
     webmail)      do_webmail ;;
     report)       do_report ;;
