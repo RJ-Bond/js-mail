@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.12.1"
+JS_VERSION="1.13.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -696,6 +696,22 @@ prepare_system() {
   check_port25
 }
 
+# Спам-фильтр учится на переносах в «Спам» и обратно; на небольшом сервере 100 примеров
+# каждого вида (по умолчанию) набираются месяцами — начинаем обучение с 30
+st_spam_threshold() {
+  if [[ "$(st_cli get spamclassifier --json 2>/dev/null | jq -r '.minSpamSamples // empty' 2>/dev/null)" == "100" ]]; then
+    st_cli update spamclassifier --field minSpamSamples=30 --field minHamSamples=30 >/dev/null 2>&1 || true
+  fi
+}
+
+# После self-update: новая версия донастраивает сервер — задания cron, служба бота,
+# лёгкие настройки Stalwart (без переустановки контейнеров)
+do_post_update() {
+  setup_logrotate >/dev/null 2>&1 || true
+  setup_cron_jobs
+  if container_running stalwart-mail; then st_spam_threshold; fi
+}
+
 setup_cron_jobs() {
   cat >/etc/cron.d/js-mail <<'EOF'
 SHELL=/bin/bash
@@ -709,6 +725,15 @@ EOF
   chmod 644 /etc/cron.d/js-mail
   systemctl enable --now cron >/dev/null 2>&1 || warn "Не удалось включить cron."
   bot_sync
+  echo "$JS_VERSION" >"$BASE_DIR/setup-version"
+}
+
+# Обновились старой версией self-update (она не донастраивает сервер) — донастраиваем
+# при первом запуске новой версии: из меню, cron или вручную
+post_update_check() {
+  case "$1" in install|uninstall|post-update|bot|restore|help) return 0 ;; esac
+  [[ -f /etc/cron.d/js-mail && "$(cat "$BASE_DIR/setup-version" 2>/dev/null)" != "$JS_VERSION" ]] || return 0
+  ( do_post_update ) >/dev/null 2>&1 || true
 }
 
 # --- Порты -------------------------------------------------------------------
@@ -1349,9 +1374,7 @@ st_configure() {
   # Пересылка на несколько адресов и автоответ одновременно (по умолчанию — 1 пересылка)
   # Спам-фильтр учится на переносах в «Спам» и обратно; на небольшом сервере 100 примеров
   # каждого вида (по умолчанию) набираются месяцами — начинаем обучение с 30
-  if [[ "$(st_cli get spamclassifier --json 2>/dev/null | jq -r '.minSpamSamples // empty' 2>/dev/null)" == "100" ]]; then
-    st_cli update spamclassifier --field minSpamSamples=30 --field minHamSamples=30 >/dev/null 2>&1 || true
-  fi
+  st_spam_threshold
   { st_cli update sieveuserinterpreter --field maxRedirects=5 --field maxOutMessages=6 >/dev/null 2>&1 && st_reload; } \
     || warn "Stalwart: не удалось поднять лимит пересылок."
   st_relay_apply || true
@@ -4720,7 +4743,8 @@ do_self_update() (
   ln -sfn "$SELF_PATH" "$LINK_PATH"
   if [[ -n "$newv" ]]; then printf '%s %s\n' "$(date +%s)" "$newv" >"$LATEST_STATE"; fi
   ok "js-mail обновлён до версии ${newv:-?}. Прежняя версия: $SELF_PATH.bak"
-  # Бот работает старым кодом, пока его не перезапустить (из задания бота — сам задание перезапустит)
+  # Новая версия донастраивает сервер (cron, служба бота) и перезапускает бота с новым кодом
+  "$SELF_PATH" post-update >/dev/null 2>&1 || warn "Не удалось обновить задания cron и службу бота: js-mail install"
   if [[ -z "${INVOCATION_ID:-}" ]] && bot_active; then systemctl restart js-mail-bot 2>/dev/null || true; fi
 )
 
@@ -7336,38 +7360,106 @@ backup_submenu() {
   done
 }
 
+# Есть ли действующий сертификат для mail. (нужен для webhook)
+mail_cert_ok() { curl -sS -m 8 -o /dev/null --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "https://$MAIL_HOSTNAME/" 2>/dev/null; }
+
+bot_settings_menu() {
+  local c next="" id nm i cert=""
+  local -a ids=()
+  while true; do
+    load_env
+    next=""
+    printf '\n%s🤖 Бот MAX — что нужно для работы%s\n' "$C_B" "$C_0"
+    if max_configured; then
+      ok "1. MAX подключён: оповещения приходят в чат $MAX_CHAT_ID"
+    else
+      err "1. MAX не подключён"
+      next="создайте бота в MAX и подключите его: пункт 10 → 1 (инструкция — README, «Настройка оповещений в MAX»)"
+    fi
+    if bot_active; then ok "2. Служба бота работает (кнопки, недоставленные и новые письма)"
+    elif [[ -f "$BOT_OFF" ]]; then err "2. Бот выключен"; [[ -n "$next" ]] || next="включите бота: пункт 1"
+    else err "2. Служба бота не запущена"; [[ -n "$next" ]] || next="запустите бота: пункт 1"; fi
+    if [[ -n "$MAX_ADMINS" ]]; then
+      for id in $MAX_ADMINS; do nm=$(bot_people_name "$id"); ok "3. Администратор: ${nm:-без имени} ($id)"; done
+    else
+      err "3. Администратора нет — кнопки никому не доступны"
+      [[ -n "$next" ]] || next="откройте бота в MAX и напишите ему «меню» из чата $MAX_CHAT_ID — вы станете администратором. Не получается (чат — группа)? Пункт 2 — код"
+    fi
+    if [[ "${MAX_HOOK:-0}" == "1" ]]; then
+      if [[ -f "$HOOK_DOWN" ]]; then err "4. Webhook не работает: $(<"$HOOK_DOWN") — бот работает опросом, включится сам"
+      else ok "4. Webhook включён: нажатия приходят мгновенно"; fi
+    else
+      [[ -n "$cert" ]] || { if mail_cert_ok; then cert=1; else cert=0; fi; }
+      if (( cert )); then
+        printf ' %s○%s 4. Webhook выключен (по желанию): сертификат %s есть — можно включить, пункт 3\n' "$C_D" "$C_0" "$MAIL_HOSTNAME"
+      else
+        printf ' %s○%s 4. Webhook выключен (по желанию): сначала нужен сертификат Let'"'"'s Encrypt для %s\n' "$C_D" "$C_0" "$MAIL_HOSTNAME"
+      fi
+    fi
+    if [[ -n "$next" ]]; then
+      printf '\n %s👉 Сейчас нужно:%s %s\n' "$C_Y" "$C_0" "$next"
+    else
+      printf '\n %s✅ Всё готово:%s напишите боту в MAX «меню» — появится панель с кнопками.\n' "$C_G" "$C_0"
+    fi
+    printf '\n'
+    kv "🔔" "Получатели" "основной чат${MAX_CHATS:+ и ещё $(wc -w <<<"$MAX_CHATS")}"
+    kv "🌙" "Тихие часы" "${MAX_QUIET:-выключены}"
+    kv "📩" "Новые письма" "${MAX_WATCH:-ни из одного ящика}"
+    printf '\n'
+    if bot_active; then printf '  1) ⏸️  Выключить бота (оповещения останутся, кнопок не будет)\n'
+    else printf '  1) ▶️  Запустить бота\n'; fi
+    printf '  2) 👑 Стать администратором по коду\n'
+    if [[ "${MAX_HOOK:-0}" == "1" ]]; then printf '  3) 📡 Выключить webhook (вернуть опрос)\n'
+    else printf '  3) ⚡ Включить webhook (кнопки срабатывают мгновенно)\n'; fi
+    printf '  4) 🌙 Тихие часы\n'
+    printf '  5) 📩 Новые письма в MAX: добавить или убрать ящик\n'
+    printf '  6) 👥 Убрать администратора или получателя\n'
+    printf '  0) ↩️  Назад\n'
+    read -r -p "Выбор: " c </dev/tty || return 0
+    case "$c" in
+      1) if bot_active; then run_action do_bot off; else run_action do_bot on; fi ;;
+      2) run_action do_bot claim ;;
+      3) if [[ "${MAX_HOOK:-0}" == "1" ]]; then run_action do_bot webhook off; else run_action do_bot webhook on; fi ;;
+      4) run_action do_notify_quiet ;;
+      5) run_action do_notify_mail list
+         read -r -p "Адрес ящика (уже есть в списке — уберу, нет — добавлю), Enter — назад: " c </dev/tty || c=""
+         if [[ -n "$c" ]]; then
+           if [[ " $MAX_WATCH " == *" $(mb_addr "$c") "* ]]; then run_action do_notify_mail del "$c"; else run_action do_notify_mail add "$c"; fi
+         fi ;;
+      6) ids=(); i=0
+         for id in $MAX_ADMINS $MAX_CHATS; do
+           i=$(( i + 1 )); ids+=("$id"); nm=$(bot_people_name "$id")
+           printf '  %d) %s %s (%s)\n' "$i" "$([[ " $MAX_ADMINS " == *" $id "* ]] && echo "👑" || echo "🔔")" "${nm:-без имени}" "$id"
+         done
+         if (( i == 0 )); then note "Никого нет: администраторы и получатели появятся, когда напишут боту."
+         else
+           read -r -p "Номер (Enter — назад): " c </dev/tty || c=""
+           if [[ "$c" =~ ^[0-9]+$ ]] && (( c >= 1 && c <= i )); then run_action do_bot remove "${ids[c-1]}"; fi
+         fi ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
 notify_submenu() {
   local c
   SUBMENU_BACK=0
   printf '\n🔔 Оповещения в MAX\n'
   printf '  1) ⚙️  Подключить бота (токен, chat_id)\n  2) 🧪 Отправить пример сообщения\n'
   printf '  3) 📏 Ширина сообщений (длина линии под заголовком)\n'
-  printf '  4) 🤖 Бот с кнопками: состояние, включить / выключить\n'
-  printf '  5) 🌙 Тихие часы (несрочное — без звука)\n'
-  printf '  6) 📩 Новые письма в MAX (выбрать ящики)\n'
-  if [[ "${MAX_HOOK:-0}" == "1" ]]; then
-    printf '  7) ⚡ Webhook для бота: %s\n' "$([[ -f "$HOOK_DOWN" ]] && echo "не работает, сейчас опрос" || echo "включён")"
-  else
-    printf '  7) ⚡ Webhook для бота: выключен (кнопки через опрос)\n'
-  fi
+  local bs
+  if ! max_configured; then bs="не подключён — сначала пункт 1"
+  elif ! bot_active; then bs="⚠ не запущен"
+  elif [[ -z "$MAX_ADMINS" ]]; then bs="⚠ нет администратора"
+  else bs="работает$([[ "${MAX_HOOK:-0}" == "1" ]] && echo ", webhook")"; fi
+  printf '  4) 🤖 Бот с кнопками и его настройки: %s\n' "$bs"
   printf '  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_notify_setup ;;
     2) run_action do_notify_test ;;
     3) run_action do_notify_width ;;
-    4) run_action do_bot status
-       read -r -p "on — включить, off — выключить, claim — код администратора, Enter — назад: " c </dev/tty || c=""
-       case "$c" in on|off|claim) run_action do_bot "$c" ;; esac ;;
-    5) run_action do_notify_quiet ;;
-    6) run_action do_notify_mail list
-       read -r -p "add <ящик> / del <ящик>, Enter — назад: " c </dev/tty || c=""
-       if [[ "$c" =~ ^(add|del)[[:space:]]+([^[:space:]]+)$ ]]; then run_action do_notify_mail "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"; fi ;;
-    7) note "Webhook: MAX сам присылает нажатия на https://$MAIL_HOSTNAME — кнопки срабатывают сразу."
-       note "Нужны сертификат Let's Encrypt для $MAIL_HOSTNAME и порт 443, открытый из интернета."
-       run_action do_bot webhook status
-       read -r -p "on — включить webhook, off — вернуть опрос, Enter — назад: " c </dev/tty || c=""
-       case "$c" in on|off) run_action do_bot webhook "$c" ;; esac ;;
+    4) bot_settings_menu; SUBMENU_BACK=1 ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -7681,6 +7773,7 @@ main() {
   bootstrap_deps
   load_env
   ensure_self_installed "$@"
+  post_update_check "$cmd"
   theme_detect
   plain_filter_on
   case "$cmd" in
@@ -7720,6 +7813,7 @@ main() {
     rollback)     do_rollback ;;
     uninstall)    do_uninstall ;;
     self-update)  do_self_update ;;
+    post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;
