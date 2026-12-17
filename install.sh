@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.25.0"
+JS_VERSION="1.26.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2336,8 +2336,10 @@ max_send() {
 }
 
 # Тихие часы (MAX_QUIET="23-8"): несрочные сообщения приходят без звука
-quiet_now() {
-  [[ "$MAX_QUIET" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] || return 1
+quiet_now() { quiet_in "$MAX_QUIET"; }
+# quiet_in «23-8» — сейчас внутри промежутка часов?
+quiet_in() {
+  [[ "${1:-}" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] || return 1
   local f=$(( 10#${BASH_REMATCH[1]} )) t=$(( 10#${BASH_REMATCH[2]} )) hr
   hr=$(( 10#$(date +%H) ))
   if (( f > t )); then (( hr >= f || hr < t )); else (( hr >= f && hr < t )); fi
@@ -3057,6 +3059,12 @@ tsv_del() {
   awk -F'\t' -v c="$2" -v v="$3" '$c != v' "$1" >"$1.tmp" && mv "$1.tmp" "$1"
   chmod 600 "$1"
 }
+# Когда менялся пароль ящика (для проверки «пароль давно не меняли»)
+PASS_TS="$BASE_DIR/pass-ts"
+pass_ts_set() { tsv_set "$PASS_TS" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || true; }
+pass_ts_get() { tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null | cut -f2; }
+# Настройки уведомлений о письмах у пользователя MAX: uid, тихие часы, начало письма (1/0), только от
+WP_FILE="$BASE_DIR/watch-prefs"
 tsv_set() { # ФАЙЛ СТРОКА — заменить строку с тем же ключом (первая колонка)
   local key="${2%%$'\t'*}"
   { [[ -r "$1" ]] && awk -F'\t' -v v="$key" '$1 != v' "$1"; printf '%s\n' "$2"; } >"$1.tmp"
@@ -4002,6 +4010,17 @@ h2+.td{border-top:0}
 .dots i.on{width:22px;background:var(--acc)}
 .onc .wide{display:block;width:100%;padding:14px;font-size:16px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 10px 22px -10px var(--glow)}
 .lbl{color:var(--mute);font-size:12.5px;font-weight:600;margin:14px 2px 8px}
+.ml[data-mid]{cursor:pointer}
+.ml .mp{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.ms .att{width:13px;height:13px;margin-right:4px;vertical-align:-2px}
+.msubj{font-size:19px;line-height:1.3;margin:0 0 10px;word-break:break-word}
+.mhd{font-size:13.5px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px;word-break:break-word}
+.mhd .k{color:var(--mute);display:inline-block;min-width:52px}
+.mbody{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
+.mbody a{color:var(--acc)}
+.li>button.sec{padding:8px 10px;flex:none}
+.li>button .ico{margin:0}
+#myspace .li>button.sec .ico{margin:0 4px 0 -2px}
 /* Заставка при запуске */
 #splash{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(700px 360px at 100% 0,rgba(168,85,247,.16),transparent 60%),radial-gradient(600px 320px at 0 100%,rgba(99,102,241,.14),transparent 60%),var(--bg);transition:opacity .35s ease,visibility .35s}
 #splash img{width:96px;height:96px;border-radius:26px;box-shadow:0 18px 40px -16px var(--glow);animation:breath 1.8s ease-in-out infinite}
@@ -4094,10 +4113,10 @@ if (location.hash) try { history.replaceState(null, "", location.pathname); } ca
 
 // Просмотр «как пользователь»: администратор видит экраны сотрудника, но ничего не меняет
 let PREVIEW = null;
-const PV_RO = ["mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile"];
+const PV_RO = ["mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "myclean", "myappdel", "mynotme", "myask", "mywprefs", "myqr"];
 const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
 async function call(action, args) {
-  if (PREVIEW && PV_RO.includes(action)) throw new Error("Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
+  if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails"].includes(action) ? "Это просмотр: письма сотрудника не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
   try { return await call0(action, args); } finally { busyOff(bs); }
 }
@@ -4506,13 +4525,13 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst"];
-const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…" };
+const QUIET = ["me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Отправляю тестовое письмо…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
 function busyOn(action, args) {
   if (QUIET.includes(action)) return null;
-  const txt = action === "adm_job" ? JOBTXT[args.job] : action === "adm_mb" ? ({ copy: "Запускаю копирование…", app_add: "Создаю пароль…", log: "Читаю журнал…", sig: "Сохраняю подпись…" }[args.op] || "Секунду…") : BUSYTXT[action];
+  const txt = action === "adm_job" ? JOBTXT[args.job] : action === "adm_mb" ? ({ copy: "Запускаю копирование…", app_add: "Создаю пароль…", log: "Читаю журнал…", sig: "Сохраняю подпись…", folders: "" }[args.op] || "Секунду…") : BUSYTXT[action];
   const st = { shown: false };
   st.tm = setTimeout(() => {
     st.shown = true; BUSYN++;
@@ -5022,6 +5041,138 @@ function myVac(d) {
   const s2 = sheet("<h3>" + ic("sun") + " Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(d.vac.text) + '</textarea><div class="btns"><button id="vs">' + (d.vac.on ? "Сохранить" : "Включить") + "</button></div>");
   s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
 }
+// Письма, папки, устройства — общие помощники экрана «Мой ящик»
+const FNAME = { inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
+const FICON = { inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: "spam", archive: "pkg" };
+const fmtDT = (iso) => { const t = isoTs(iso); if (!t) return ""; const d = new Date(t * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
+  return (t >= t0 ? "сегодня" : t >= t0 - 86400 ? "вчера" : String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + (d.getFullYear() !== n.getFullYear() ? "." + d.getFullYear() : "")) + " " + hhmm(d); };
+// HTML письма → обычный текст: разбор в «неживом» документе, ничего не загружается и не выполняется
+function html2text(h) {
+  try {
+    const doc = new DOMParser().parseFromString(String(h || "").replace(/<(br|\/p|\/div|\/tr|\/h[1-6]|\/li|\/blockquote)\b[^>]*>/gi, "$&\n").replace(/<\/t[dh]>/gi, "$& "), "text/html");
+    doc.querySelectorAll("script,style,head,title").forEach((x) => x.remove());
+    return (doc.body ? doc.body.textContent : "").replace(/[ \t ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  } catch (x) { return ""; }
+}
+const linkify = (t) => e(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)»"'\]]/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener">' + u + "</a>");
+// Одно письмо отдельным экраном
+async function mailPage(id, onSeen) {
+  if (PREVIEW) return toast("Это просмотр: письма сотрудника не открываются — это его переписка", true);
+  let m;
+  try { m = await call("mymail", { id: id }); } catch (x) { return fail(x); }
+  if (onSeen) onSeen();
+  const body = m.text && /\S/.test(m.text) ? m.text : html2text(m.html);
+  page('<div class="card"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" +
+    '<div class="mhd"><div><span class="k">От</span> ' + e(m.from || "—") + "</div>" + (m.to ? '<div><span class="k">Кому</span> ' + e(m.to) + "</div>" : "") + (m.cc ? '<div><span class="k">Копия</span> ' + e(m.cc) + "</div>" : "") +
+    '<div class="muted">' + e(fmtDT(m.ts)) + "</div></div>" +
+    '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>" +
+    (m.trunc ? '<div class="muted" style="margin-top:10px">Письмо длинное — здесь его начало. Целиком — в почтовой программе.</div>' : "") + "</div>" +
+    (m.att && m.att.length ? '<div class="card"><h2>' + ic("pkg") + " Вложения: " + m.att.length + "</h2>" + m.att.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic(/image/.test(a.type) ? "eye" : "copy") + '</span><div class="t"><div class="a">' + e(a.name) + '</div><div class="muted">' + fmtB(a.size) + "</div></div></div>").join("") +
+      '<div class="muted" style="margin-top:6px">Открыть вложения можно в почтовой программе' + (ME.nc ? " или в веб-почте" : "") + ".</div></div>" : "") +
+    (ME.nc ? '<div class="btns"><button id="rp">' + ic("send") + "Ответить в почте</button></div>" : ""), "Письмо");
+  const rp = document.querySelector(".page:last-of-type #rp");
+  if (rp) rp.onclick = () => openLink(ME.nc + "/apps/mail/");
+}
+const mailRow = (x) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '"><span class="md"></span><div class="t"><div class="mf"><span>' + e(x.from || "без отправителя") + '</span><span class="muted">' + ago(isoTs(x.ts)) + "</span></div>" +
+  '<div class="ms">' + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (x.prev ? '<div class="mp">' + e(x.prev) + "</div>" : "") + "</div></div>";
+function bindMails(root) {
+  root.querySelectorAll("[data-mid]").forEach((r) => { if (r.dataset.mid) r.onclick = () => mailPage(r.dataset.mid, () => r.classList.remove("new")); });
+}
+// Все входящие, по 25
+async function mailsPage() {
+  if (PREVIEW) return toast("Это просмотр: письма сотрудника не открываются — это его переписка", true);
+  const m = page('<div class="card" id="mlist">' + SK.list(6).replace('<div class="card">', "<div>") + "</div>", "Входящие");
+  const box = m.querySelector("#mlist");
+  let pos = 0, total = 0;
+  const more = async () => {
+    const r = await call("mymails", { pos: pos });
+    total = r.total; if (!pos) box.innerHTML = "<h2>Входящие: " + total + "</h2>";
+    const old = box.querySelector("#mm"); if (old) old.remove();
+    if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty("in", "Писем нет", "Во «Входящих» пусто."));
+    box.insertAdjacentHTML("beforeend", r.list.map(mailRow).join(""));
+    pos += r.list.length;
+    if (pos < total) { box.insertAdjacentHTML("beforeend", '<div class="btns" id="mm"><button class="sec">Показать ещё</button></div>'); box.querySelector("#mm button").onclick = () => more().catch(fail); }
+    bindMails(box);
+  };
+  try { await more(); } catch (x) { box.innerHTML = errBox(x.message); }
+}
+// Устройства: отдельный пароль на каждое
+function addDevice(after) {
+  const m = sheet("<h3>" + ic("phone") + ' Новое устройство</h3><p class="muted">Отдельный пароль для телефона или программы. Если устройство потеряется — удалите его пароль, основной менять не придётся.</p>' +
+    '<input id="dv" placeholder="Например: iPhone, рабочий ноутбук" maxlength="60"><div class="btns"><button id="dva">' + ic("plus") + "Создать пароль</button></div>");
+  m.querySelector("#dva").onclick = async () => {
+    const b = m.querySelector("#dva"); b.disabled = true;
+    try { const r = await call("myapp", { desc: m.querySelector("#dv").value.trim() }); m.close(); secretSheet("Пароль для устройства", myBox(), r.password, "Вставьте его в почтовую программу вместо основного пароля. Показывается один раз."); if (after) after(); }
+    catch (x) { fail(x); b.disabled = false; }
+  };
+}
+function askAdmin() {
+  const m = sheet("<h3>" + ic("bell") + ' Написать администратору</h3><p class="muted">Опишите, что случилось: не приходит почта, не входит на телефоне, нужен ещё ящик… Ответ придёт сюда, в MAX.</p><textarea id="qt" rows="5" maxlength="1500" placeholder="Например: с утра не отправляются письма с телефона"></textarea><div class="btns"><button id="qs">' + ic("send") + "Отправить</button></div>");
+  m.querySelector("#qs").onclick = async () => {
+    const t = m.querySelector("#qt").value.trim(); if (!t) return toast("Напишите, что случилось", true);
+    const b = m.querySelector("#qs"); b.disabled = true;
+    try { await call("myask", { text: t }); m.close(); toast("Отправлено — ответ придёт в MAX"); } catch (x) { fail(x); b.disabled = false; }
+  };
+}
+// QR-код в шторке: kind — profile | android | vcard
+async function qrShow(kind, title, text, extra) {
+  let r;
+  try { r = await call("myqr", { kind: kind }); } catch (x) { return fail(x); }
+  const svg = String(r.svg || ""), i = svg.indexOf("<svg");
+  const m = sheet("<h3>" + ic("qr") + " " + e(title) + '</h3><p class="muted">' + text + '</p><div class="qr">' + (i >= 0 ? svg.slice(i) : "") + "</div>" + (extra || ""));
+  return { m: m, r: r };
+}
+async function vCard() {
+  const a = myBox(), nm = (PREVIEW ? PREVIEW.name : ME.name) || "";
+  const o = await qrShow("vcard", "Моя визитка", "Наведите камеру телефона — адрес сохранится в контакты.",
+    '<div class="big" style="text-align:center">' + e(a) + "</div>" + (nm ? '<div class="muted" style="text-align:center">' + e(nm) + "</div>" : "") +
+    '<div class="btns" style="justify-content:center"><button id="vs">' + ic("share") + 'Поделиться адресом</button><button class="sec" id="vc">' + ic("copy") + "Скопировать</button></div>");
+  if (!o) return;
+  o.m.querySelector("#vs").onclick = () => share((nm ? nm + ", " : "") + "мой адрес: " + a);
+  o.m.querySelector("#vc").onclick = () => copyText(a, "Адрес скопирован");
+}
+// Настройки уведомлений о новых письмах
+function wpSheet(wp, after) {
+  wp = wp || { quiet: "", prev: true, from: "" };
+  const Q = [["", "Нет"], ["22-7", "22–7"], ["23-8", "23–8"], ["0-9", "0–9"]];
+  let q = Q.some((x) => x[0] === wp.quiet) ? wp.quiet : "";
+  const m = sheet("<h3>" + ic("bell") + " Уведомления о письмах</h3>" +
+    '<div class="lbl">Тихие часы — уведомления приходят без звука</div><div class="seg">' + Q.map((x) => '<button class="' + (x[0] === q ? "on" : "") + '" data-q="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" +
+    tgl("pv", "Показывать начало письма", "иначе — только от кого и тема", wp.prev !== false, "eye") +
+    '<div class="lbl">Только от этих отправителей</div><textarea id="wf" rows="3" placeholder="boss@firma.ru, @bank.ru, nalog.ru">' + e(wp.from || "") + "</textarea>" +
+    '<div class="muted" style="margin-top:6px">Адреса или домены через запятую. Пусто — обо всех письмах во «Входящих». Спам не присылается.</div><div class="btns"><button id="ws">Сохранить</button></div>');
+  m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { q = b.dataset.q; hap("s"); m.querySelectorAll("[data-q]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  m.querySelector("#ws").onclick = async () => {
+    try { await call("mywprefs", { quiet: q, prev: m.querySelector("[data-tg=pv]").checked, from: m.querySelector("#wf").value }); m.close(); toast("Сохранено"); if (after) after(); } catch (x) { fail(x); }
+  };
+}
+// Проверка ящика: что стоит поправить
+function myCheck(d, x, f) {
+  const now = Date.now() / 1000, it = [];
+  const pq = d.q > 0 ? Math.round((d.used * 100) / d.q) : 0;
+  const ext = (d.fw || "").split(/[,\s]+/).filter((a) => a.includes("@") && !(d.doms || []).includes(a.split("@")[1].toLowerCase()));
+  if (ext.length) it.push(["warn", "fwd", "Письма пересылаются наружу: " + ext.join(", "), "Если вы не включали пересылку сами — выключите её и смените пароль.", "fwd", "Проверить"]);
+  if (x && x.logins) { const ips = new Set(x.logins.filter((l) => !innerIp(l.ip)).map((l) => l.ip)); if (ips.size >= 4) it.push(["warn", "lock", "Входы с " + ips.size + " разных адресов за 3 дня", "Посмотрите, все ли они ваши.", "log", "Посмотреть"]); }
+  if (d.pts && now - d.pts > 180 * 86400) it.push(["warn", "lock", "Пароль не меняли " + Math.floor((now - d.pts) / (30 * 86400)) + " мес.", "Время от времени пароль лучше менять.", "pass", "Сменить"]);
+  if (!d.napp) it.push(["info", "phone", "Нет отдельного пароля для телефона", "Если телефон потеряется, его можно будет отключить, не меняя основной пароль.", "dev", "Создать"]);
+  if (f && f.trash && f.junk && f.trash.size + f.junk.size > 50 * 1048576) it.push(["info", "trash", "В корзине и спаме " + fmtB(f.trash.size + f.junk.size), "Их можно очистить и освободить место.", "space", "Посмотреть"]);
+  if (d.vac && d.vac.on) it.push(["info", "sun", "Включён автоответ", "Не забудьте выключить, когда вернётесь.", "vac", "Выключить"]);
+  if (!d.watch) it.push(["info", "bell", "Уведомления о письмах выключены", "Бот может сообщать о каждом новом письме.", "watch", "Включить"]);
+  if (!it.length && pq >= 90) return "";
+  if (!it.length) return '<div class="card st-ok"><div class="status"><span class="ic">✓</span><div><b>С ящиком всё в порядке</b><div class="muted">место есть, пересылок наружу нет, входы обычные</div></div></div></div>';
+  const col = { bad: "bad", warn: "warn", info: "acc" };
+  return '<div class="card"><h2>' + ic("check") + " Проверка ящика</h2>" + it.map((x) => '<div class="td"><span class="tic" style="--c:var(--' + col[x[0]] + ')">' + ic(x[1]) + '</span><div class="t"><b>' + e(x[2]) + '</b><div class="muted">' + e(x[3]) + '</div><div class="act"><button class="' + (x[0] === "info" ? "sec" : "") + '" data-fix="' + x[4] + '">' + e(x[5]) + "</button></div></div></div>").join("") + "</div>";
+}
+function spaceHtml(d, f) {
+  if (!f || !f.folders) return "";
+  const cnt = (n) => n + " " + plural(n, "письмо", "письма", "писем");
+  return '<div class="card" id="myspace"><h2>' + ic("disk") + " Место в ящике</h2>" + usage(d.used, d.q) +
+    f.folders.filter((x) => !x.sub || x.total).map((x) => {
+      const cl = x.role === "trash" ? f.trash : x.role === "junk" ? f.junk : null;
+      return '<div class="li" style="cursor:default"><span class="tic">' + ic(FICON[x.role] || "list") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
+        (cl && cl.n ? '<button class="sec" data-clean="' + x.role + '" data-n="' + cl.n + '">' + ic("trash") + "Очистить</button>" : "") + "</div>";
+    }).join("") + "</div>";
+}
 async function vMy() {
   let d;
   if (PREVIEW) {
@@ -5034,34 +5185,79 @@ async function vMy() {
   const p = d.q > 0 ? d.used / d.q : 0;
   let h = '<div class="hero">' + ring(d.q > 0 ? p : 0.02, fmtB(d.used), d.q > 0 ? "из " + fmtB(d.q) : "без лимита") +
     '<div class="a">' + e(d.a) + '</div><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + "</div></div>";
+  if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button></div></div>";
   if (d.unread !== null && d.unread !== undefined)
-    h += '<div class="tiles"><div class="card tile" style="text-align:center;cursor:default"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
+    h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
       '<div class="card tile" style="text-align:center;cursor:default"><div class="n" style="font-size:20px;line-height:1.55">' + (d.last ? ago(d.last).replace(" назад", "") : "—") + '</div><div class="l">последнее письмо' + (d.lfrom ? " · " + e(d.lfrom) : "") + "</div></div></div>";
-  h += '<div class="agrid card3"><button id="mp"><b>' + ic("lock") + '</b>Новый пароль</button><button id="ma"><b>' + ic("phone") + '</b>Пароль для телефона</button><button id="ms"><b>' + ic("sliders") + "</b>Настроить почту</button></div>";
+  h += '<div class="agrid card3"><button id="ml"><b>' + ic("in") + '</b>Все письма</button><button id="mp"><b>' + ic("lock") + '</b>Новый пароль</button><button id="ma"><b>' + ic("phone") + "</b>Новое устройство</button>" +
+    '<button id="ms"><b>' + ic("sliders") + '</b>Настроить почту</button><button id="mv"><b>' + ic("qr") + '</b>Визитка</button><button id="mh"><b>' + ic("bell") + "</b>Написать админу</button></div>";
   const vt = d.vac.text ? (d.vac.text.length > 40 ? d.vac.text.slice(0, 40) + "…" : d.vac.text) : "";
+  const wp = d.wp || { quiet: "", prev: true, from: "" };
+  const wsub = d.watch ? "бот пришлёт уведомление" + (wp.from ? " · только от выбранных" : "") + (wp.quiet ? " · тихо " + wp.quiet.replace("-", "–") : "") + ' · <a href="#" data-ed="wp">настроить</a>' : "уведомления выключены";
   h += '<div class="card">' +
     tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
     tgl("vac", "Автоответ", d.vac.on ? (vt ? "«" + e(vt) + "» · " : "включён · ") + '<a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") +
-    tgl("watch", "Новые письма в MAX", d.watch ? "бот пришлёт уведомление" : "уведомления выключены", d.watch, "bell") + sigRow(d.sig) + "</div>";
-  h += '<div id="mymore">' + SK.card(3) + "</div>";
-  h += '<div class="card"><div class="row"><span class="k">Паролей приложений</span><span class="v">' + d.napp + " из 5</span></div></div>";
+    tgl("watch", "Новые письма в MAX", wsub, d.watch, "bell") + sigRow(d.sig) + "</div>";
+  h += '<div id="mycheck"></div><div id="mymore">' + SK.card(3) + '</div><div id="myrest"></div>';
   $("#main").innerHTML = h;
-  (PREVIEW ? call("box_more", { addr: PREVIEW.a }) : call("my_more")).then((x) => {
-    const el = $("#mymore"); if (!el) return;
-    el.innerHTML = moreHtml(x, false, ME.nc ? '<div class="btns"><button id="om">' + ic("mail") + "Открыть почту</button></div>" : "");
-    if ($("#om")) $("#om").onclick = () => openLink(ME.nc + "/apps/mail/");
-  }, () => { const el = $("#mymore"); if (el) el.innerHTML = ""; });
-  $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (x) { fail(x); } };
-  $("#ma").onclick = async () => { try { const r = await call("myapp"); secretSheet("Пароль для телефона", d.a, r.password, "Вставьте его в почтовую программу вместо основного пароля."); vMy(); } catch (x) { fail(x); } };
+  const M = $("#main");
+  const pMore = (PREVIEW ? call("box_more", { addr: PREVIEW.a }) : call("my_more")).catch(() => null);
+  const pFold = (PREVIEW ? mbcall(PREVIEW.a, "folders") : call("myfolders")).catch(() => null);
+  const [x, f] = await Promise.all([pMore, pFold]);
+  if (!$("#mymore") || M !== $("#main")) return;
+  $("#mycheck").innerHTML = myCheck(d, x, f);
+  if (x) {
+    $("#mymore").innerHTML = '<div class="card"><h2>Последние письма</h2>' + (x.recent.length ? x.recent.map(mailRow).join("") : '<div class="muted">Во «Входящих» пока пусто.</div>') +
+      '<div class="btns"><button class="sec" id="ml2">' + ic("in") + "Все письма</button>" + (ME.nc ? '<button class="sec" id="om">' + ic("mail") + "Открыть веб-почту</button>" : "") + "</div></div>";
+    bindMails($("#mymore"));
+  } else $("#mymore").innerHTML = "";
+  let rest = spaceHtml(d, f);
+  if (x) {
+    rest += '<div class="card" id="mydev"><h2>' + ic("phone") + " Мои устройства</h2>" + (x.apps.length ? x.apps.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic("phone") + '</span><div class="t"><div class="a">' + e(a.desc || "без названия") + '</div><div class="muted">свой пароль' + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : "") + "</div></div>" +
+      (a.id ? '<button class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" aria-label="Удалить">' + ic("trash") + "</button>" : "") + "</div>").join("") : '<div class="muted">Своих паролей у устройств нет — все входят основным паролем.</div>') +
+      '<div class="btns"><button class="sec" id="ma2"' + (x.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Добавить устройство</button></div>" + (x.apps.length >= 5 ? '<div class="muted">Не больше 5 — удалите ненужные.</div>' : "") + "</div>";
+    rest += '<div class="card" id="mylog"><h2>' + ic("lock") + " Входы за 3 дня</h2>" + (x.logins.length ? x.logins.map((l) => '<div class="li" style="cursor:default"><span class="tic">' + ic(/sub/.test(l.via) ? "send" : /http/.test(l.via) ? "globe" : /sieve/.test(l.via) ? "sliders" : "mail") + '</span><div class="t"><div class="a">' + e(VIA[l.via] || l.via) + '</div><div class="muted">' + (innerIp(l.ip) ? "внутренний адрес " : "IP ") + e(l.ip) + " · " + ago(isoTs(l.ts)) + (l.n > 1 ? " · ×" + l.n : "") + "</div></div></div>").join("") : '<div class="muted">Входов не было.</div>') +
+      '<div class="btns"><button class="danger" id="nm">' + ic("x") + 'Это не я</button></div><div class="muted" style="margin-top:6px">Не узнаёте вход — нажмите: пароль сменится сразу, администратор получит предупреждение.</div></div>';
+  }
+  $("#myrest").innerHTML = rest;
+  // Кнопки
+  const fix = {
+    space: () => jump($("#myspace")), fwd: () => myFwd(d), log: () => jump($("#mylog")), pass: () => $("#mp").click(), dev: () => addDevice(vMy), watch: async () => { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vMy(); },
+    vac: async () => { await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); },
+  };
+  M.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => Promise.resolve().then(fix[b.dataset.fix]).catch(fail)));
+  M.querySelectorAll("[data-clean]").forEach((b) => (b.onclick = async () => {
+    const nm = FNAME[b.dataset.clean], n = Number(b.dataset.n);
+    if (!confirm("Очистить «" + nm + "»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем.")) return;
+    b.disabled = true;
+    try { const r = await call("myclean", { role: b.dataset.clean }); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
+  }));
+  M.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Удалить пароль «" + b.dataset.an + "»? Это устройство больше не войдёт в почту, остальные продолжат работать.")) return;
+    try { await call("myappdel", { id: b.dataset.ad }); toast("Устройство отключено"); vMy(); } catch (y) { fail(y); }
+  }));
+  for (const id of ["#ml", "#ml2"]) if ($(id)) $(id).onclick = () => mailsPage();
+  if ($("#tun")) $("#tun").onclick = () => mailsPage();
+  if ($("#om")) $("#om").onclick = () => openLink(ME.nc + "/apps/mail/");
+  $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (y) { fail(y); } };
+  for (const id of ["#ma", "#ma2"]) if ($(id)) $(id).onclick = () => { if (PREVIEW) return call("myapp").catch(fail); addDevice(vMy); };
   $("#ms").onclick = () => go("setup");
-  $("#main").querySelector("[data-sig]").onclick = () => sigSheet(d.sig, PREVIEW ? PREVIEW.name : ME.name, d.a, async (t) => { await call("mysig", { text: t }); vMy(); });
-  onTg($("#main"), {
+  $("#mv").onclick = () => (PREVIEW ? call("myqr").catch(fail) : vCard());
+  $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
+  if ($("#nm")) $("#nm").onclick = async () => {
+    if (PREVIEW) return call("mynotme").catch(fail);
+    const ip = x && x.logins ? (x.logins.find((l) => !innerIp(l.ip)) || {}).ip || "" : "";
+    if (!confirm("Сменить пароль и сообщить администратору? Почтовые программы на ваших устройствах попросят новый пароль.")) return;
+    try { const r = await call("mynotme", { ip: ip }); secretSheet("Новый пароль", d.a, r.password, "Администратор предупреждён. Если в «Моих устройствах» есть незнакомые — удалите их."); vMy(); } catch (y) { fail(y); }
+  };
+  M.querySelector("[data-sig]").onclick = () => sigSheet(d.sig, PREVIEW ? PREVIEW.name : ME.name, d.a, async (t) => { await call("mysig", { text: t }); vMy(); });
+  onTg(M, {
     fwd: async (on) => { if (on) { myFwd(d); return false; } await call("myfwd", { to: "off" }); toast("Пересылка выключена"); vMy(); },
     vac: async (on) => { if (on) { myVac(d); return false; } await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); },
-    watch: async (on) => { await call("mywatch"); toast(on ? "Новые письма будут приходить в MAX" : "Уведомления выключены"); },
-    ed_fwd: () => myFwd(d), ed_vac: () => myVac(d),
+    watch: async (on) => { await call("mywatch"); toast(on ? "Новые письма будут приходить в MAX" : "Уведомления выключены"); vMy(); },
+    ed_fwd: () => myFwd(d), ed_vac: () => myVac(d), ed_wp: () => (PREVIEW ? call("mywprefs").catch(fail) : wpSheet(d.wp, vMy)),
   });
-  countUp($("#main"));
+  countUp(M);
 }
 
 // ---------- Настройка почты
@@ -5092,6 +5288,12 @@ function vSetup() {
   let h = '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + t + "</button>").join("") + "</div>";
   h += howto(PLAT);
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
+  if (myBox()) {
+    const phone = /iPhone|iPad|Android/.test(navigator.userAgent);
+    h += '<div class="card"><h2>' + ic("qr") + " Телефон по QR-коду</h2>" +
+      '<div class="muted">' + (phone ? "Откройте эту вкладку на компьютере и наведите камеру телефона на QR-код — не придётся ничего вводить." : "Наведите камеру телефона на QR-код — не придётся ничего вводить.") + "</div>" +
+      '<div class="btns"><button id="qi">' + ic("phone") + 'Для iPhone</button><button class="sec" id="qa">' + ic("phone") + "Для Android</button></div></div>";
+  }
   h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", myBox() || "ваш полный адрес", !!myBox()) +
     '<div class="ports"><div><b>IMAP</b><span>993 · SSL/TLS</span></div><div><b>SMTP</b><span>465 · SSL/TLS</span></div><div><b>или SMTP</b><span>587 · STARTTLS</span></div></div></div>';
   h += '<div class="card"><h2>Оформление</h2><div class="seg">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
@@ -5109,6 +5311,8 @@ function vSetup() {
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => { PREF.fs = b.dataset.fs; savePrefs(); hap("s"); vSetup(); }));
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
   if ($("#pvs")) $("#pvs").onclick = pickPreview;
+  if ($("#qi")) $("#qi").onclick = () => qrShow("profile", "iPhone: профиль почты", "Наведите камеру iPhone → откроется Safari → «Разрешить» → в «Настройках» «Профиль загружен» → «Установить». Внутри — отдельный пароль приложения. Код одноразовый, действует 15 минут.");
+  if ($("#qa")) $("#qa").onclick = () => qrShow("android", "Android: данные для входа", "Наведите камеру — появятся сервер и логин. В Thunderbird или «Почте»: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит.");
 }
 
 const ICO = {
@@ -5390,7 +5594,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regtoggle|adm_regmode|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|myfolders|myclean|myappdel|mynotme|myask|mywprefs|myqr) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   case "$act" in
@@ -5400,7 +5604,73 @@ web_api() {
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
       jq -cn --argjson b "$(web_box "$a" full)" '{box: $b}' ;;
-    my) jq -cn --argjson b "$(web_box "$box")" '{box: $b}' ;;
+    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" '{box: ($b + {wp: $wp})}' ;;
+    mymails)
+      a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
+      web_mails "$box" "$a" ;;
+    mymail) web_mail "$box" "$(jq -r '.id // ""' <<<"$args")" ;;
+    myfolders) web_folders "$box" ;;
+    myclean)
+      a=$(jq -r '.role // ""' <<<"$args")
+      [[ "$a" == trash || "$a" == junk ]] || { werr "Очистить можно корзину или спам"; return; }
+      out=$(mb_clean "$box" "$a" 2>&1) || { werr "$(bot_out 1 <<<"$out")"; return; }
+      jq -cn --arg n "$out" '{ok: true, n: ($n | tonumber? // 0)}' ;;
+    myappdel)
+      a=$(jq -r '.id // ""' <<<"$args")
+      [[ "$a" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого пароля"; return; }
+      jm "$(jq -cn --arg i "$(mb_resolve "$box")" --arg p "$a" '[["x:AppPassword/set", {accountId: $i, destroy: [$p]}, "0"]]')" >/dev/null 2>&1 \
+        || { werr "Пароль не удалён"; return; }
+      jq -cn '{ok: true}' ;;
+    mynotme)
+      local ip
+      ip=$(jq -r '.ip // ""' <<<"$args"); [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || ip=""
+      np=$(gen_password)
+      out=$(MB_PASSWORD="$np" mb_passwd "$box" 2>&1) || { werr "Пароль не изменён: $(bot_out 2 <<<"$out" | tr '\n' ' ')"; return; }
+      max_send "$(mx_msg "⚠️" "Сотрудник сообщил о чужом входе" "👤 $(h "${nm:-$uid}") · 📮 $(h "$(nolink "$box")")" "${ip:+🌐 IP: <code>$ip</code>}" "" \
+        "Пароль ящика уже сменён из мини-приложения. Старые пароли приложений продолжают работать — при сомнении удалите их." \
+        "Проверить: <code>js-mail maillog $box</code>")" \
+        "$( [[ -n "$ip" ]] && kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "📮 Ящик|e/mb:$box")" || kb "$(kb_row "📮 Ящик|e/mb:$box")")" >/dev/null 2>&1 || true
+      jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
+    myask)
+      local af="$BASE_DIR/ask-$uid" now
+      a=$(jq -r '.text // ""' <<<"$args"); a="${a:0:1500}"
+      [[ -n "${a//[[:space:]]/}" ]] || { werr "Напишите, что случилось"; return; }
+      now=$(date +%s)
+      if [[ -r "$af" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$af" | wc -l) >= 5 )); then werr "Слишком много сообщений за час — дождитесь ответа"; return; fi
+      { [[ -r "$af" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$af"; echo "$now"; } >"$af.tmp" && mv -f "$af.tmp" "$af"
+      max_send "$(mx_msg "💬" "Вопрос от сотрудника" "👤 $(h "${nm:-без имени}") · 📮 $(h "$(nolink "$box")")" "" "$(h "$a")")" \
+        "$(kb "$(kb_row "✍️ Ответить|wait:ureply:$uid" "📮 Ящик|e/mb:$box")")" >/dev/null 2>&1 || { werr "Не удалось отправить — попробуйте позже"; return; }
+      jq -cn '{ok: true}' ;;
+    mywprefs)
+      local wq wf wp w
+      wq=$(jq -r '.quiet // ""' <<<"$args")
+      if [[ -n "$wq" ]]; then
+        [[ "$wq" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] && (( 10#${BASH_REMATCH[1]} < 24 && 10#${BASH_REMATCH[2]} < 24 )) || { werr "Тихие часы — например 23-8"; return; }
+      fi
+      wp=$(jq -r 'if .prev == false then "0" else "1" end' <<<"$args")
+      wf=""
+      for w in $(jq -r '.from // ""' <<<"$args" | tr ',;\n' '   ' | tr 'A-Z' 'a-z'); do
+        [[ "$w" =~ ^@?[a-z0-9._%+-]*@?[a-z0-9.-]+\.[a-z]{2,}$ ]] || { werr "Не похоже на адрес или домен: $w"; return; }
+        wf+="${wf:+, }$w"
+      done
+      (( $(wc -w <<<"${wf//,/ }") <= 30 )) || { werr "Не больше 30 адресов"; return; }
+      tsv_set "$WP_FILE" "$uid"$'\t'"$wq"$'\t'"$wp"$'\t'"$wf"
+      jq -cn '{ok: true}' ;;
+    myqr)
+      local t u=""
+      command -v qrencode >/dev/null 2>&1 || { werr "Нет программы qrencode — попросите администратора обновить сервер"; return; }
+      case "$(jq -r '.kind // ""' <<<"$args")" in
+        profile)
+          u=$(profile_link "$box" "$nm") || { werr "Не удалось создать профиль: у ящика уже 5 паролей приложений?"; return; }
+          t="$u" ;;
+        android)
+          t=$(printf 'Почта %s\nСервер: %s\nЛогин: %s\nIMAP: 993, SSL/TLS\nSMTP: 465, SSL/TLS' "$box" "$MAIL_HOSTNAME" "$box") ;;
+        vcard)
+          local fn="${nm:-${box%@*}}"; fn="${fn//\\/}"; fn="${fn//;/\\;}"; fn="${fn//,/\\,}"
+          t=$(printf 'BEGIN:VCARD\nVERSION:3.0\nFN:%s\nEMAIL;TYPE=INTERNET:%s\nEND:VCARD' "$fn" "$box") ;;
+        *) werr "Неизвестный QR-код"; return ;;
+      esac
+      jq -cn --arg s "$(qr_svg "$t")" --arg u "$u" '{svg: $s, url: $u}' ;;
     my_more) web_box_more "$box" ;;
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
@@ -5484,7 +5754,8 @@ web_api() {
       [[ "$a" =~ ^[0-9]+$ ]] && mu_line "$a" >/dev/null || { werr "Нет такого пользователя"; return; }
       tsv_del "$MU_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
     myapp)
-      np=$(mb_app_create "$box" "Панель $(date '+%d.%m %H:%M')") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
+      a=$(jq -r '.desc // "" | gsub("[\\r\\n\\t]"; " ")' <<<"$args"); a="${a:0:60}"
+      np=$(mb_app_create "$box" "${a:-Панель $(date '+%d.%m %H:%M')}") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
       jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
     myvac)
       if [[ "$(jq -r '.on // false' <<<"$args")" == "true" ]]; then
@@ -5526,17 +5797,19 @@ web_box() {
   vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
   napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
   sig=$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].textSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)
-  local w="" doms un="" tot="" lts="" lfrom=""
+  local w="" doms un="" tot="" lts="" lfrom="" pts
   if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
   IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   [[ -n "$doms" ]] || doms='{}'
-  jq -cn --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" \
+  pts=$(pass_ts_get "$a")
+  jq -cn --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" \
     --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" '
     {a: $a, name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
-     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig}
+     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig,
+     pts: ($pts | tonumber? // 0), doms: [$d[]]}
     + (if $full != "" then {user: $u, vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
@@ -5552,7 +5825,7 @@ web_box_more() { # АДРЕС
       ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'
   inb=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0].id // empty' <<<"$r" 2>/dev/null)
   snt=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r" 2>/dev/null)
-  apps=$(jq -c '[.methodResponses[2][1].list[]? | {desc: (.description // ""), ts: (.createdAt // "")}]' <<<"$r" 2>/dev/null) || apps='[]'
+  apps=$(jq -c '[.methodResponses[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts)' <<<"$r" 2>/dev/null) || apps='[]'
   # Границы суток — по часам сервера
   for i in 6 5 4 3 2 1 0; do
     t0=$(date -d "$(date +%F) -$i day" +%s)
@@ -5582,9 +5855,109 @@ web_box_more() { # АДРЕС
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
          in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
        recent: ([([$m[] | select(.[2] == "rg")][0][1].list // [])[]
-         | {from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""),
+         | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""),
             ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | sort_by(.ts) | reverse),
        logins: $l, apps: $ap}'
+}
+
+# ---- Мини-приложение: письма, папки, устройства, QR-коды ящика -------------------
+qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
+
+# Входящие постранично: АДРЕС С_КАКОГО
+web_mails() {
+  local id inb r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  inb=$(jm_role_box "$id" inbox 2>/dev/null) || inb=""
+  [[ -n "$inb" ]] || { werr "Нет папки «Входящие»"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --argjson p "${2:-0}" '[
+      ["Email/query", {accountId: $i, filter: {inMailbox: $b}, sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords", "preview", "hasAttachment"]}, "1"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  jq -c '{total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
+    list: ([.methodResponses[1][1].list[]? | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end),
+      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), prev: ((.preview // "") | .[0:140]),
+      att: (.hasAttachment // false)}] | sort_by(.ts) | reverse)}' <<<"$r"
+}
+
+# Одно письмо: текст, вложения списком; заодно отмечается прочитанным. АДРЕС ID_ПИСЬМА
+web_mail() {
+  local id m r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e],
+      properties: ["from", "to", "cc", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords"],
+      fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 60000}, "0"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  m=$(jq -c '.methodResponses[0][1].list[0] // empty' <<<"$r")
+  [[ -n "$m" ]] || { werr "Письмо не найдено — возможно, его уже удалили"; return; }
+  if jq -e '((.keywords // {})["$seen"] // false) | not' >/dev/null <<<"$m"; then
+    jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/set", {accountId: $i, update: {($e): {"keywords/$seen": true}}}, "0"]]')" >/dev/null 2>&1 || true
+  fi
+  jq -c 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
+    . as $m | ($m.bodyValues // {}) as $bv
+    | ([$m.textBody[]? | select(.type == "text/plain") | $bv[.partId].value // ""] | join("\n")) as $t
+    | ([$m.htmlBody[]? | select(.type == "text/html") | $bv[.partId].value // ""] | join("\n")) as $h
+    | {from: ($m.from | who), to: ($m.to | who), cc: ($m.cc | who), subj: ($m.subject // ""), ts: ($m.receivedAt // ""),
+       text: $t, html: (if ($t | test("\\S")) then "" else $h end), trunc: ([$bv[] | .isTruncated // false] | any),
+       att: [$m.attachments[]? | {name: (.name // "без имени"), size: (.size // 0), type: (.type // "")}]}' <<<"$m"
+}
+
+# Папки с числом писем; сколько весят корзина и спам. АДРЕС
+web_folders() {
+  local id r bx tr jk q
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  bx=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "totalEmails", "unreadEmails", "sortOrder", "parentId"]}, "0"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  bx=$(jq -c '.methodResponses[0][1].list // []' <<<"$bx")
+  tr=$(jq -r '[.[] | select(.role == "trash")][0].id // empty' <<<"$bx")
+  jk=$(jq -r '[.[] | select(.role == "junk")][0].id // empty' <<<"$bx")
+  q=$(jq -cn --arg i "$id" --arg t "$tr" --arg j "$jk" '[($t, $j) | select(. != "") as $b | ($b | if . == $t then "t" else "j" end) as $k
+      | ["Email/query", {accountId: $i, filter: {inMailbox: $b}, limit: 2000}, "\($k)q"],
+        ["Email/get", {accountId: $i, "#ids": {resultOf: "\($k)q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "\($k)g"]]')
+  r='{}'
+  [[ "$q" == "[]" ]] || r=$(jm "$q" 2>/dev/null) || r='{}'
+  jq -cn --argjson b "$bx" --argjson r "$r" '
+    ($r.methodResponses // []) as $m
+    | def sz($k): ([$m[] | select(.[2] == $k + "g")][0][1].list // []) | {n: length, size: (map(.size // 0) | add // 0)};
+    {folders: [$b[] | {name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null)}]
+       | sort_by(.role as $r | (["inbox", "drafts", "sent", "archive", "junk", "trash"] | map(. == $r) | index(true)) // 50, .name),
+     trash: sz("t"), junk: sz("j")}'
+}
+
+# Очистить корзину или спам: АДРЕС trash|junk → сколько писем удалено
+mb_clean() {
+  local id box ids n=0 i
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || die "Ящика $1 нет."
+  box=$(jm_role_box "$id" "$2") || box=""
+  [[ -n "$box" ]] || die "Нет такой папки."
+  for i in $(seq 1 40); do
+    ids=$(jm "$(jq -cn --arg i "$id" --arg b "$box" '[["Email/query", {accountId: $i, filter: {inMailbox: $b}, limit: 500}, "0"]]')" | jr 0 | jq -c '.ids // []') || die "Почтовый сервер не ответил."
+    [[ "$ids" != "[]" ]] || break
+    jm "$(jq -cn --arg i "$id" --argjson d "$ids" '[["Email/set", {accountId: $i, destroy: $d}, "0"]]')" >/dev/null || die "Письма не удалились."
+    n=$(( n + $(jq 'length' <<<"$ids") ))
+  done
+  echo "$n"
+}
+
+# Уведомления: строка настроек пользователя → JSON
+wp_json() { # UID
+  local q="" pv=1 fr=""
+  IFS=$'\t' read -r _ q pv fr < <(tsv_get "$WP_FILE" 1 "$1" 2>/dev/null; echo) || true
+  jq -cn --arg q "$q" --arg p "${pv:-1}" --arg f "$fr" '{quiet: $q, prev: ($p != "0"), from: $f}'
+}
+# Подходит ли отправитель под список «только от»: АДРЕС_ОТПРАВИТЕЛЯ СПИСОК
+wp_from_ok() {
+  local f="${1,,}" w
+  [[ -n "${2// /}" ]] || return 0
+  for w in ${2//,/ }; do
+    w="${w,,}"
+    case "$w" in
+      @*) [[ "$f" == *"$w" ]] && return 0 ;;
+      *@*) [[ "$f" == "$w" ]] && return 0 ;;
+      *) [[ "$f" == *"@$w" || "$f" == *".$w" ]] && return 0 ;;
+    esac
+  done
+  return 1
 }
 
 web_boxes() {
@@ -6484,6 +6857,7 @@ web_mb() {
       x=$(jm "$(jq -cn --arg i "$id" '[["VacationResponse/get", {accountId: $i}, "0"]]')" 2>/dev/null | jq -c '.methodResponses[0][1].list[0] // {}')
       [[ -n "$x" ]] || x='{}'
       jq -cn --argjson v "$x" '{on: ($v.isEnabled // false), text: ($v.textBody // "")}'; return ;;
+    folders) web_folders "$a"; return ;;
     sig)
       x=$(jq -r '.text // ""' <<<"$args"); x="${x:0:2000}"
       out=$(mb_signature "$a" "$x" </dev/null 2>&1) || rc=$? ;;
@@ -7291,6 +7665,8 @@ bot_job() {
 bot_wait_prompt() {
   case "$1" in
     mbadd)  echo "Пришлите адрес нового ящика, можно с именем владельца: ivan@$MAIL_DOMAIN Иван Петров" ;;
+    ureply) [[ "$2" =~ ^[0-9]+$ ]] && mu_line "$2" >/dev/null || return 1
+            echo "Напишите ответ для $(mu_line "$2" | cut -f4 | sed 's/^-$//') ($(mu_line "$2" | cut -f3)) — бот перешлёт его в MAX." ;;
     sendto) echo "Пришлите адрес, на который отправить тестовое письмо (ваш Gmail, Яндекс…)." ;;
     quota)  echo "Пришлите размер ящика $2 в ГБ (0 — без ограничения)." ;;
     fwd)    echo "Пришлите адреса через запятую, куда пересылать письма ящика $2 (копия остаётся в ящике). off — выключить пересылку." ;;
@@ -7352,6 +7728,13 @@ bot_wait_handle() {
     mbren)
       out=$(ASSUME_YES=1 mb_rename "$arg" "$text" 2>&1) || rc=$?
       bot_send_out "🔀" "Смена адреса" "$rc" "$out" ;;
+    ureply)
+      local uc
+      uc=$(mu_line "$arg" 2>/dev/null | cut -f2)
+      [[ "$uc" =~ ^-?[0-9]+$ ]] || { bot_send "$chat" "$(mx_msg "❌" "Человек больше не привязан к ящику")"; return 0; }
+      if bot_send "$uc" "$(mx_msg "💬" "Ответ администратора" "$(h "${text:0:3000}")" "" "Ещё вопрос — «Мой ящик» → «Написать администратору» в панели.")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1; then
+        bot_send "$chat" "$(mx_msg "✅" "Ответ отправлен" "👤 $(h "$(mu_line "$arg" | cut -f4)")")"
+      else bot_send "$chat" "$(mx_msg "❌" "Ответ не доставлен" "MAX не принял сообщение — возможно, человек остановил бота.")"; fi ;;
     *) return 1 ;;
   esac
   return 0
@@ -7762,7 +8145,7 @@ mailwatch_targets() {
 }
 
 mailwatch_tick() {
-  local key a dest id box last now r cnt from subj prev rt targets t
+  local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr
   targets=$(mailwatch_targets)
   [[ -n "$targets" ]] || return 0
   container_running stalwart-mail && st_has_auth || return 0
@@ -7781,23 +8164,29 @@ mailwatch_tick() {
     r=$(jm "$(jq -cn --arg a "$id" --arg b "$box" --arg t "$last" '[
         ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
         ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "preview", "receivedAt"]}, "1"]]')" 2>/dev/null) || continue
-    cnt=0
-    while IFS=$'\t' read -r rt from subj prev; do
+    # Свои настройки пользователя MAX: тихие часы, начало письма, только от
+    wq=""; wpv=1; wfr=""
+    if [[ "$key" == u* ]]; then IFS=$'\t' read -r _ wq wpv wfr < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null; echo) || true; fi
+    cnt=0; sent=0
+    while IFS=$'\t' read -r rt from subj prev fe; do
       [[ -n "$rt" ]] || continue
       cnt=$(( cnt + 1 ))
       last=$(date -u -d "$rt + 1 second" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "$rt")
-      (( cnt <= 5 )) || continue
-      t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>" "" "<i>$(h "${prev:0:300}")</i>")
-      mailwatch_send "$dest" "$t"
-    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // ""), ((.preview // "") | gsub("[\t\n]+"; " "))] | join("\t")' <<<"$r")
-    (( cnt <= 5 )) || mailwatch_send "$dest" "$(mx_msg "📩" "Ещё писем в $a: $(( cnt - 5 ))")"
+      wp_from_ok "$fe" "$wfr" || continue
+      sent=$(( sent + 1 ))
+      (( sent <= 5 )) || continue
+      if [[ "$wpv" == "0" ]]; then t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>")
+      else t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>" "" "<i>$(h "${prev:0:300}")</i>"); fi
+      mailwatch_send "$dest" "$t" "$wq"
+    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // ""), ((.preview // "") | gsub("[\t\n]+"; " ")), ((.from // [])[0].email // "" | ascii_downcase)] | join("\t")' <<<"$r")
+    (( sent <= 5 )) || mailwatch_send "$dest" "$(mx_msg "📩" "Ещё писем в $a: $(( sent - 5 ))")" "$wq"
     { awk -v a="$key" '$1 != a' "$WATCH_STATE"; printf '%s %s %s %s\n' "$key" "$id" "$box" "$last"; } >"$WATCH_STATE.tmp"
     mv "$WATCH_STATE.tmp" "$WATCH_STATE"
   done <<<"$targets"
 }
-mailwatch_send() { # КУДА(- или чат) ТЕКСТ
+mailwatch_send() { # КУДА(- или чат) ТЕКСТ [СВОИ_ТИХИЕ_ЧАСЫ]
   if [[ "$1" == "-" ]]; then max_info "$2" >/dev/null || true
-  elif quiet_now; then MAX_SILENT=1 max_send_to "$1" "$2" >/dev/null 2>&1 || true
+  elif quiet_now || quiet_in "${3:-}"; then MAX_SILENT=1 max_send_to "$1" "$2" >/dev/null 2>&1 || true
   else max_send_to "$1" "$2" >/dev/null 2>&1 || true; fi
 }
 
@@ -10337,6 +10726,7 @@ mb_add() {
   if [[ -n "$q" && "$q" != "0" ]]; then args+=(--field "quotas={\"maxDiskQuota\":$(( q * 1073741824 ))}"); fi
   out=$(st_cli "${args[@]}" 2>&1) || die "Stalwart не создал ящик: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   ok "Ящик $addr создан."
+  pass_ts_set "$addr"
   postmaster_ensure >/dev/null 2>&1 || true
   if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
   [[ "${MB_NC:-1}" == "0" ]] || nc_user_add "$addr" "$name" "$pass"
@@ -10356,6 +10746,7 @@ mb_passwd() {
   out=$(st_cli update account "$id" --field "credentials/$k/secret=$pass" 2>&1) \
     || die "Stalwart не сменил пароль: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   ok "Пароль $addr изменён."
+  pass_ts_set "$addr"
   if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
   if [[ "$addr" == "${STALWART_ADMIN_USER,,}" ]]; then
     STALWART_INIT_PASS="$pass"
