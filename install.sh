@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.14.0"
+JS_VERSION="1.14.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2765,10 +2765,14 @@ bot_screen_mb() {
     "$(kb_row "➖ Удалить ящик|e/ask:mbdel:$a" "⬅️ Ящики|e/boxes")")"
 }
 
+# Итог проверки сделан до последней загрузки сервера — он устарел (например, «нужна перезагрузка»)
+health_before_boot() { (( ${1:-0} < $(date +%s) - $(cut -d. -f1 /proc/uptime) )); }
+
 bot_screen_menu() {
   local hts=0 hn="" hq="" hfirst="" l
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST"
   if [[ -z "$hn" ]]; then l="🩺 Проверка ещё не выполнялась"
+  elif health_before_boot "$hts"; then l="🩺 После перезагрузки ещё не проверялось — кнопка «Проверка»"
   elif (( hn == 0 )); then l="🟢 Проблем нет · проверка $(ago "$hts")"
   else l="🔴 Проблем: $hn — $(h "$(nolink "$hfirst")")"; fi
   local disk mem last=0 newv b
@@ -7407,6 +7411,8 @@ draw_dashboard() {
     if [[ -r "$HEALTH_LAST" ]]; then IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST" || true; fi
     if [[ -z "$hn" ]]; then
       row "  $(ic "$M_STAT" "🩺") Проверка ещё не выполнялась — пункт 5"
+    elif health_before_boot "$hts"; then
+      row "  $(ic "$M_STAT" "🩺") После перезагрузки ещё не проверялось ${C_D}· сама через пару минут или пункт 5${C_0}"
     else
       (( $(date +%s) - hts > 7200 )) && stale=" ${C_Y}(давно)${C_0}"
       if (( hn == 0 )); then
