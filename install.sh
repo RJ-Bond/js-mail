@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.20.1"
+JS_VERSION="1.21.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3621,7 +3621,9 @@ web_write_app() {
 <script src="https://st.max.ru/js/max-web-app.js"></script>
 <style>
 :root{--bg:#f4f5fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:rgba(15,23,42,.08);--acc:#6366f1;--acc2:#a855f7;--ok:#16a34a;--warn:#d97706;--bad:#e11d48;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:20px;--tint:rgba(99,102,241,.1);--glass:rgba(244,245,250,.78);--sh:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.14);--glow:rgba(99,102,241,.45)}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}}
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}}
+:root[data-theme=dark]{--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:18px 18px 22px;border-radius:0 0 24px 24px}
@@ -3827,7 +3829,96 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{opacity:0;transform:translate(-50%,10px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.35)}70%{box-shadow:0 0 0 12px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
-@media (prefers-color-scheme:dark){.card{box-shadow:none}.tabs{box-shadow:0 14px 34px -10px rgba(0,0,0,.7)}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .card{box-shadow:none}html:not([data-theme=light]) .tabs{box-shadow:0 14px 34px -10px rgba(0,0,0,.7)}html:not([data-theme=light]) .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}}
+html[data-theme=dark] .card{box-shadow:none}html[data-theme=dark] .tabs{box-shadow:0 14px 34px -10px rgba(0,0,0,.7)}html[data-theme=dark] .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+
+/* Значки, плитки, переключатели, свайпы */
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:-3px;flex:none}
+button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
+.card h2 .ico{width:18px;height:18px;color:var(--acc);vertical-align:-3px;margin-right:2px}
+.sheet h3 .ico{width:22px;height:22px;color:var(--acc);vertical-align:-4px;margin-right:2px}
+.card{scroll-margin-top:72px}
+.greet{color:var(--mute);font-size:14px;margin:-4px 4px 12px}
+.tile{cursor:pointer;transition:transform .12s ease}
+.tile:active{transform:scale(.98)}
+.tile .th{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.tl{display:flex;align-items:center;gap:9px;min-width:0}
+.tic{position:relative;width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--c,var(--acc));flex:none}
+.tic:before{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:.13}
+.tic .ico{width:16px;height:16px;position:relative}
+.chev{width:16px;height:16px;color:var(--mute);opacity:.55;flex:none}
+.flash{animation:flash 1.3s ease}
+@keyframes flash{0%,100%{box-shadow:var(--sh)}25%{box-shadow:0 0 0 3px var(--acc)}}
+.sech .tl{font-weight:600}
+.rq{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.chead+.rq,.list>.rq:first-child{border-top:0}
+.rq .t{flex:1;min-width:0}
+.rq .t b{display:block}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--tint);color:var(--acc);vertical-align:1px;word-break:normal}
+.pill.bad{background:rgba(225,29,72,.12);color:var(--bad)}
+.agrid button b{display:flex;width:44px;height:44px;margin:0 auto 7px;border-radius:14px;align-items:center;justify-content:center;background:var(--tint);color:var(--acc)}
+.agrid button b .ico{width:22px;height:22px;margin:0}
+.agrid button.red b{background:rgba(225,29,72,.12);color:var(--bad)}
+.ev{align-items:center}
+.ev .i{color:var(--acc)}.ev .i.ok{color:var(--ok)}.ev .i.bad{color:var(--bad)}.ev .i.warn{color:var(--warn)}
+.ev .i .ico{width:18px;height:18px}
+.empty,.errb{text-align:center;padding:18px 8px}
+.errb{padding:28px 16px}
+.eic{width:66px;height:66px;border-radius:22px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;color:#fff;background:radial-gradient(circle at 25% 15%,rgba(255,255,255,.35),transparent 50%),linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 14px 26px -12px var(--glow)}
+.eic .ico{width:30px;height:30px}
+.eic.bad{background:radial-gradient(circle at 25% 15%,rgba(255,255,255,.35),transparent 50%),linear-gradient(135deg,#f43f5e,#f97316);box-shadow:0 14px 26px -12px rgba(244,63,94,.55)}
+.empty b,.errb b{display:block;font-size:17px;letter-spacing:-.01em;margin-bottom:4px}
+.empty .muted,.errb .muted{max-width:320px;margin:0 auto}
+.empty .btns,.errb .btns{justify-content:center}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;-webkit-user-select:none;user-select:none}
+.tg:first-child,h2+.tg{border-top:0}
+.tg .tt{min-width:0;font-weight:600}
+.tg .tt small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;word-break:break-word;margin-top:1px}
+.tg .tt small a{color:var(--acc);font-weight:600;text-decoration:none}
+.tg input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
+.tg i{flex:none;width:51px;height:31px;border-radius:16px;background:rgba(127,127,127,.28);position:relative;transition:background .2s}
+.tg i:after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.tg input:checked+i{background:var(--ok)}
+.tg input:checked+i:after{transform:translateX(20px)}
+.tg input:disabled+i{opacity:.55}
+.tgs{margin:6px 0 4px}
+.swr{position:relative;overflow:hidden}
+.swr+.swr{border-top:1px solid var(--line)}
+.swr .li{border-top:0}
+.swa{position:absolute;top:0;right:0;bottom:0;display:flex}
+.swa button{border-radius:0;width:82px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:#fff;box-shadow:none}
+.swa button .ico{margin:0;width:20px;height:20px}
+.swa .sa1{background:var(--acc)}.swa .sa2{background:var(--bad)}.swa .sa3{background:var(--ok)}
+.swc{position:relative;z-index:1;background:var(--card);transition:transform .25s cubic-bezier(.2,.8,.2,1);touch-action:pan-y}
+.steps{margin:-4px 0}
+.step{display:flex;gap:14px;padding:12px 0}
+.step+.step{border-top:1px solid var(--line)}
+.sn{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 14px -6px var(--glow)}
+.step .sc{min-width:0;flex:1}
+.step b{display:block;font-size:15.5px;margin:5px 0 2px}
+.step a{color:var(--acc);font-weight:600}
+.step .wide{display:flex;align-items:center;justify-content:center;width:100%;margin-top:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--glow);color:#fff}
+.cp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;background:var(--bg);transition:transform .12s}
+.cp[data-c]{cursor:pointer}
+.cp[data-c]:active{transform:scale(.985)}
+.cp .k{color:var(--mute);font-size:12px}
+.cp .v{font-size:16px;font-weight:700;word-break:break-all;background:none;padding:0}
+.cp .ico{color:var(--acc);width:20px;height:20px}
+.ports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.ports div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.ports b{display:block;font-size:13px}
+.ports span{font-size:12px;color:var(--mute)}
+.accs{display:flex;gap:14px;margin:4px 2px 0}
+.accs button{width:38px;height:38px;border-radius:50%;padding:0;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.accs button.on{box-shadow:0 0 0 2px var(--ink)}
+#busy{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:10px 18px 12px;font-size:13px;font-weight:600;box-shadow:0 12px 30px -12px rgba(15,23,42,.4);z-index:9;transition:opacity .2s,transform .2s;overflow:hidden;max-width:92%;white-space:nowrap;text-overflow:ellipsis}
+#busy.on{opacity:1;transform:translate(-50%,0)}
+#busy i{position:absolute;left:0;bottom:0;height:3px;width:40%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:3px;animation:busy 1.2s ease-in-out infinite}
+@keyframes busy{0%{left:-40%}100%{left:100%}}
+.rg{animation:ringin 1.1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ringin{from{stroke-dasharray:0 100}}
+.bar i{animation:barin .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes barin{from{width:0}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -3857,6 +3948,10 @@ let TOKEN = hp.get("t") || "";
 if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
 
 async function call(action, args) {
+  const bs = busyOn(action, args || {});
+  try { return await call0(action, args); } finally { busyOff(bs); }
+}
+async function call0(action, args) {
   const q = { action, args: args || {} };
   if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData; else if (TOKEN) { q.token = TOKEN; TOKEN = ""; }
   let r, o;
@@ -3958,7 +4053,7 @@ function mailChart(all) {
   days.forEach((d, i) => { s += '<rect class="hit" data-i="' + i + '" x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; });
   const t = days.reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out, spam: a.spam + d.spam }), { in: 0, out: 0, spam: 0 });
   return s + '</svg><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></div>' +
-    '<div class="cd" id="cd">За ' + RANGE + " дн.: 📥 <b>" + t.in + "</b> · 📤 <b>" + t.out + "</b> · 🗑️ <b>" + t.spam + "</b> <span>· нажмите на столбик</span></div>";
+    '<div class="cd" id="cd">За ' + RANGE + " дн.: принято <b>" + t.in + "</b> · отправлено <b>" + t.out + "</b> · спам <b>" + t.spam + "</b> <span>· нажмите на столбик</span></div>";
 }
 function bindChart(box, all) {
   const draw = () => {
@@ -3968,7 +4063,7 @@ function bindChart(box, all) {
       box.querySelectorAll("#mc .hit.on").forEach((x) => x.classList.remove("on"));
       r.classList.add("on"); hap("s");
       const d = MAILDAYS[Number(r.dataset.i)];
-      box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: 📥 принято <b>" + d.in + "</b> · 📤 отправлено <b>" + d.out + "</b> · 🗑️ спам <b>" + d.spam + "</b>";
+      box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: принято <b>" + d.in + "</b> · отправлено <b>" + d.out + "</b> · спам <b>" + d.spam + "</b>";
     }));
   };
   box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); sset(LS, "jsm_range", String(RANGE)); draw(); }));
@@ -4017,7 +4112,7 @@ function avatar(name, addr) {
 function ring(frac, t1, t2) {
   const c = 2 * Math.PI * 15, f = Math.max(0.02, Math.min(1, frac || 0));
   return '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.4"/>' +
-    '<circle cx="18" cy="18" r="15" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
+    '<circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
     '<text x="18" y="18" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fff">' + e(t1) + "</text>" +
     '<text x="18" y="23.5" text-anchor="middle" font-size="3.4" fill="#fff" opacity=".85">' + e(t2) + "</text></svg>";
 }
@@ -4029,6 +4124,145 @@ function spark(vals, color) {
   return '<svg viewBox="0 0 ' + W0 + " " + H + '" preserveAspectRatio="none"><polyline fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" points="' + pts + '"/></svg>';
 }
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+// ---------- Значки в одном стиле (линейные)
+const IC = {
+  in: '<path d="M12 3v10m-4-4 4 4 4-4"/><path d="M3 14h4l2 3h6l2-3h4v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  spam: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/>',
+  disk: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M5 13 7.5 4h9L19 13M6 17h.01M10 17h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M15 8l2 2"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  fwd: '<path d="m15 4 5 5-5 5"/><path d="M20 9H9a5 5 0 0 0-5 5v6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.5 18a10 10 0 1 1 17 0"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  server: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>',
+  cloud: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="M12 12v6m-3-3 3-3 3 3"/>',
+  cloudoff: '<path d="m3 3 18 18"/><path d="M8.6 6.4A6 6 0 0 1 19.5 10a4 4 0 0 1 1.4 7.2M16 18H7a5 5 0 0 1-1.7-9.7"/>',
+  cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  userp: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M19 8v6M16 11h6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  pkg: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  ticket: '<path d="M3 7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  ok: '<path d="m5 12 5 5 9-10"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+};
+const ic = (n, c) => '<svg class="ico' + (c ? " " + c : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || IC.more) + "</svg>";
+// Значки событий и разделов проверки приходят с сервера эмодзи — показываем линейные
+const EVI = { "✉️": "mail", "👤": "user", "💾": "cloud", "📦": "pkg", "🔄": "refresh", "🔍": "search", "🔐": "lock", "🙋": "userp", "🛡": "shield", "🩺": "check", "⚡": "zap" };
+const SECI = { dns: "globe", ssl: "lock", mail: "send", svc: "server", backup: "cloud", res: "cpu", boxes: "in", other: "sliders" };
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+// Пустой экран с картинкой и действием
+const empty = (icn, title, text, btn) => '<div class="empty"><div class="eic">' + ic(icn) + "</div><b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+// Ошибка загрузки с понятным объяснением
+const errBox = (msg, auth) => '<div class="card errb"><div class="eic bad">' + ic(auth ? "lock" : "cloudoff") + "</div><b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
+// Переключатель: подпись, пояснение (готовый HTML), значок
+const tgl = (id, title, sub, on, icn) => '<label class="tg"><span class="tl">' + (icn ? '<span class="tic">' + ic(icn) + "</span>" : "") + '<span class="tt">' + title + (sub ? "<small>" + sub + "</small>" : "") + '</span></span><input type="checkbox" data-tg="' + id + '"' + (on ? " checked" : "") + "><i></i></label>";
+function onTg(root, map) {
+  root.querySelectorAll("[data-ed]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); Promise.resolve(map["ed_" + a.dataset.ed]()).catch(fail); }));
+  root.querySelectorAll("[data-tg]").forEach((inp) => (inp.onchange = async () => {
+    const on = inp.checked; inp.disabled = true; hap("s");
+    let keep = false;
+    try { keep = (await map[inp.dataset.tg](on)) !== false; } catch (x) { fail(x); }
+    if (!keep) inp.checked = !on;
+    inp.disabled = false;
+  }));
+}
+// Числа «досчитываются», если человек не просил меньше движения
+function countUp(root) {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll("[data-n]").forEach((el) => {
+    const to = Number(el.dataset.n), suf = el.dataset.s || "";
+    if (!(to > 1)) return;
+    const t0 = performance.now(), dur = 750;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(step); };
+    el.textContent = "0" + suf; requestAnimationFrame(step);
+  });
+}
+// Плавно к карточке и подсветить её
+function jump(el) { if (!el) return; el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); hap("s"); }
+// Свайп строки влево — быстрые действия
+let SWOPEN = null;
+function swClose(el) { el.style.transform = ""; delete el.dataset.open; if (SWOPEN === el) SWOPEN = null; }
+function bindSwipe(root) {
+  root.querySelectorAll(".swc").forEach((el) => {
+    let x0 = 0, y0 = 0, dx = 0, mode = "", base = 0;
+    const W0 = () => el.previousElementSibling.offsetWidth;
+    el.addEventListener("touchstart", (ev) => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; dx = 0; mode = ""; base = el.dataset.open ? -W0() : 0; el.style.transition = "none"; if (SWOPEN && SWOPEN !== el) swClose(SWOPEN); }, { passive: true });
+    el.addEventListener("touchmove", (ev) => {
+      const mx = ev.touches[0].clientX - x0, my = ev.touches[0].clientY - y0;
+      if (!mode) mode = Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) ? "x" : Math.abs(my) > 8 ? "y" : "";
+      if (mode !== "x") return;
+      dx = mx; el.style.transform = "translateX(" + Math.max(-W0() - 24, Math.min(0, base + dx)) + "px)";
+    }, { passive: true });
+    el.addEventListener("touchend", () => {
+      el.style.transition = "";
+      if (mode !== "x") return;
+      if (base + dx < -W0() / 2) { el.style.transform = "translateX(" + -W0() + "px)"; el.dataset.open = "1"; SWOPEN = el; hap("s"); } else swClose(el);
+    });
+  });
+}
+// Оформление: тема и цвет; храним в браузере или в хранилище MAX на устройстве
+const ACC = { violet: ["#6366f1", "#a855f7"], blue: ["#2563eb", "#06b6d4"], green: ["#059669", "#22c55e"], orange: ["#f97316", "#ef4444"], pink: ["#ec4899", "#8b5cf6"] };
+let PREF = { theme: "", acc: "violet" };
+const rgba = (h, o) => "rgba(" + parseInt(h.slice(1, 3), 16) + "," + parseInt(h.slice(3, 5), 16) + "," + parseInt(h.slice(5, 7), 16) + "," + o + ")";
+function applyPrefs() {
+  const r = document.documentElement;
+  if (PREF.theme) r.dataset.theme = PREF.theme; else delete r.dataset.theme;
+  for (const k of ["--acc", "--acc2", "--tint", "--glow"]) r.style.removeProperty(k);
+  const a = ACC[PREF.acc];
+  if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
+}
+async function loadPrefs() {
+  let v = sget(LS, "jsm_pref");
+  if (!v && W && W.DeviceStorage) {
+    try { const r = await Promise.race([W.DeviceStorage.getItem("jsm_pref"), new Promise((ok) => setTimeout(ok, 800))]); v = r && typeof r === "object" ? r.value : r; } catch (x) { /* хранилища нет */ }
+  }
+  try { if (v) PREF = Object.assign(PREF, JSON.parse(v)); } catch (x) { /* испорчено — по умолчанию */ }
+  applyPrefs();
+}
+function savePrefs() {
+  const v = JSON.stringify(PREF);
+  sset(LS, "jsm_pref", v);
+  try { if (W && W.DeviceStorage) Promise.resolve(W.DeviceStorage.setItem("jsm_pref", v)).catch(() => {}); } catch (x) { /* хранилища нет */ }
+  applyPrefs();
+}
+// Полоска хода для действий, которые идут дольше секунды
+const QUIET = ["me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box"];
+const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…" };
+const JOBTXT = { health: "Проверяю сервер… обычно до двух минут", testsend: "Отправляю тестовое письмо…", backup: "Делаю бэкап…", synccerts: "Передаю сертификаты…" };
+let BUSYN = 0;
+function busyOn(action, args) {
+  if (QUIET.includes(action)) return null;
+  const txt = action === "adm_job" ? JOBTXT[args.job] : action === "adm_mb" ? ({ copy: "Запускаю копирование…", app_add: "Создаю пароль…", log: "Читаю журнал…" }[args.op] || "Секунду…") : BUSYTXT[action];
+  const st = { shown: false };
+  st.tm = setTimeout(() => {
+    st.shown = true; BUSYN++;
+    let b = $("#busy"); if (!b) { b = document.createElement("div"); b.id = "busy"; document.body.appendChild(b); }
+    b.innerHTML = "<span>" + e(txt || "Секунду…") + "</span><i></i>"; b.classList.add("on");
+  }, 600);
+  return st;
+}
+function busyOff(st) { if (!st) return; clearTimeout(st.tm); if (st.shown && --BUSYN <= 0) { BUSYN = 0; const b = $("#busy"); if (b) b.classList.remove("on"); } }
 // «Потяните вниз, чтобы обновить»
 (function () {
   let y0 = null, dy = 0;
@@ -4048,13 +4282,15 @@ const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMi
 // Нижняя шторка с кнопкой назад к предыдущей
 function subSheet(html, back) {
   const m = sheet(html);
-  if (back) { const b = document.createElement("button"); b.className = "sec"; b.textContent = "⬅️ Назад"; b.onclick = () => { m.close(); back(); }; m.querySelector(".sheet > .btns:last-child").prepend(b); }
+  if (back) { const b = document.createElement("button"); b.className = "sec"; b.textContent = "← Назад"; b.onclick = () => { m.close(); back(); }; m.querySelector(".sheet > .btns:last-child").prepend(b); }
   return m;
 }
 
 // ---------- Обзор (администратор)
+function greet() { const hr = new Date().getHours(), first = (ME.name || "").split(" ")[0]; return (hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : "Добрый вечер") + (first ? ", " + first : ""); }
 async function vDash() {
   const [d, hl] = await Promise.all([call("dash"), call("adm_health").catch(() => null)]);
+  const rq = d.people && d.people.requests ? await call("adm_users").catch(() => null) : null;
   const svc = d.services.map((x) => '<span class="chip"><span class="dot' + (x.ok ? "" : " bad") + '"></span>' + e(x.n) + "</span>").join("");
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
   const days = d.mail.days || [], last7 = days.slice(-7), today = days[days.length - 1] || { in: 0, out: 0, spam: 0 };
@@ -4062,30 +4298,42 @@ async function vDash() {
   if (d.health.stale) st = ["warn", "↻", "После перезагрузки ещё не проверялось", "проверка запустится сама через пару минут"];
   else if (d.health.n === null) st = ["none", "?", "Проверка ещё не выполнялась", "нажмите «Проверить»"];
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
-  else st = ["bad", "!", d.health.n + " " + (d.health.n % 10 === 1 && d.health.n % 100 !== 11 ? "проблема" : d.health.n % 10 >= 2 && d.health.n % 10 <= 4 && (d.health.n % 100 < 12 || d.health.n % 100 > 14) ? "проблемы" : "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
+  else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
+  const mails = today.in + today.out;
+  h += '<div class="greet">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + "</div>";
   h += '<div class="card st-' + st[0] + '"><div class="status"><span class="ic">' + st[1] + "</span><div><b>" + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div></div></div>";
-  if (d.people && d.people.requests) h += '<div class="card"><div class="switch" style="border:0;padding:0"><span>🙋 <b>Ждут решения: ' + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
-  const tile = (l, n, extra) => '<div class="card tile"><div class="l">' + l + '</div><div class="n">' + n + "</div>" + (extra || "") + "</div>";
+  // Заявки — сразу с кнопками
+  if (rq && rq.requests && rq.requests.length) {
+    h += '<div class="card" id="rqcard"><div class="chead"><h2>' + ic("userp") + " Ждут решения: " + rq.requests.length + "</h2></div>";
+    for (const r of rq.requests.slice(0, 3))
+      h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
+        '<div class="act"><button data-ok="' + e(r.id) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
+    if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Люди»</button></div>";
+    h += "</div>";
+  } else if (d.people && d.people.requests) h += '<div class="card"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
+  // Плитки: нажатие ведёт к подробностям
+  const tile = (o) => '<div class="card tile" data-to="' + o.to + '"><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
+    '<div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.x || "") + "</div>";
   h += '<div class="tiles">' +
-    tile("📥 Принято сегодня", today.in, spark(last7.map((x) => x.in), "var(--in)")) +
-    tile("📤 Отправлено", today.out, spark(last7.map((x) => x.out), "var(--out)")) +
-    tile("🗑️ Спам", today.spam, spark(last7.map((x) => x.spam), "var(--spam)")) +
-    tile("💽 Диск", dp + "%", '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>") +
-    tile("📬 Очередь", '<span style="color:var(--' + (d.queue ? "warn" : "ok") + ')">' + d.queue + "</span>", '<div class="muted">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>") +
-    tile("🔐 SSL", d.ssl === null ? "—" : d.ssl, '<div class="muted">дней до продления</div>') + "</div>";
+    tile({ to: "mailcard", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, x: spark(last7.map((x) => x.in), "var(--in)") }) +
+    tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, x: spark(last7.map((x) => x.out), "var(--out)") }) +
+    tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, x: spark(last7.map((x) => x.spam), "var(--spam)") }) +
+    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
+    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="muted">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
+    tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: '<div class="muted">дней до продления</div>' }) + "</div>";
   // Проверка по разделам
-  h += '<div class="card"><h2>Проверка</h2>';
+  h += '<div class="card" id="hcard"><h2>Проверка</h2>';
   if (hl && hl.sections) {
     for (const sc of hl.sections) {
       const n = sc.items.length;
-      h += '<div class="hsec"><div class="sech" data-sec="' + sc.id + '"><span>' + sc.icon + " " + e(sc.name) + '</span><span class="cnt ' + (n ? "bad" : "ok") + '">' + (n ? n + " ▾" : "✓") + "</span></div>";
+      h += '<div class="hsec"><div class="sech" data-sec="' + sc.id + '"><span class="tl"><span class="tic" style="--c:var(--' + (n ? "bad" : "acc") + ')">' + ic(SECI[sc.id] || "more") + "</span>" + e(sc.name) + '</span><span class="cnt ' + (n ? "bad" : "ok") + '">' + (n ? n + " ▾" : "✓") + "</span></div>";
       if (n) {
         h += '<div class="secb" data-secb="' + sc.id + '"' + (hl.sections.filter((x) => x.items.length)[0] === sc ? "" : " hidden") + ">";
         for (const it of sc.items) {
           h += '<div class="pi"><div class="pt">• ' + e(it.text) + '</div><div class="pf">' + e(it.fix) + "</div>";
-          for (const r of it.rec || []) h += '<div class="rec"><div class="rn">' + e(r.name) + " · " + e(r.type) + '</div><div class="rv">' + e(r.val) + '</div><div class="act"><button class="sec" data-cp="' + e(r.val) + '">📋 Значение</button><button class="sec" data-cp="' + e(r.name) + '">Имя</button></div></div>';
-          if (it.job) h += '<div class="act"><button data-job="' + e(it.job) + '">' + ({ synccerts: "🔐 Передать сертификаты", testsend: "✉️ Тест доставки", backup: "💾 Бэкап сейчас" }[it.job] || "Запустить") + "</button></div>";
-          if (it.box) h += '<div class="act"><button data-box="' + e(it.box) + '">📮 Открыть ящик</button></div>';
+          for (const r of it.rec || []) h += '<div class="rec"><div class="rn">' + e(r.name) + " · " + e(r.type) + '</div><div class="rv">' + e(r.val) + '</div><div class="act"><button class="sec" data-cp="' + e(r.val) + '">' + ic("copy") + 'Значение</button><button class="sec" data-cp="' + e(r.name) + '">Имя</button></div></div>';
+          if (it.job) h += '<div class="act"><button data-job="' + e(it.job) + '">' + ({ synccerts: ic("lock") + "Передать сертификаты", testsend: ic("send") + "Тест доставки", backup: ic("cloud") + "Бэкап сейчас" }[it.job] || "Запустить") + "</button></div>";
+          if (it.box) h += '<div class="act"><button data-box="' + e(it.box) + '">' + ic("in") + "Открыть ящик</button></div>";
           h += "</div>";
         }
         h += "</div>";
@@ -4093,29 +4341,35 @@ async function vDash() {
       h += "</div>";
     }
   } else if (d.health.problems && d.health.problems.length) h += d.health.problems.map((p) => '<div class="prob">• ' + e(p) + "</div>").join("");
-  h += '<div class="btns"><button data-job="health">🩺 Проверить снова</button><button class="sec" data-job="testsend">✉️ Тест доставки</button>' + (d.backup.conf ? '<button class="sec" data-job="backup">💾 Бэкап</button>' : "") + "</div></div>";
+  h += '<div class="btns"><button data-job="health">' + ic("refresh") + 'Проверить снова</button><button class="sec" data-job="testsend">' + ic("send") + "Тест доставки</button>" + (d.backup.conf ? '<button class="sec" data-job="backup">' + ic("cloud") + "Бэкап</button>" : "") + "</div></div>";
   h += '<div class="card"><h2>Службы</h2><div class="chips">' + svc + "</div></div>";
-  h += '<div class="card" id="mailcard"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v">📥 ' + d.mail.month.in + " · 📤 " + d.mail.month.out + " · 🗑️ " + d.mail.month.spam + "</span></div>" +
+  h += '<div class="card" id="mailcard"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v">принято ' + d.mail.month.in + " · отправлено " + d.mail.month.out + " · спам " + d.mail.month.spam + "</span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
-  h += '<div class="card"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total) + "</div>";
+  h += '<div class="card" id="diskcard"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total) + "</div>";
   h += '<div class="card"><h2>Сервер</h2><div class="row"><span class="k">Память</span><span class="v">' + mp + "% · " + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</span></div>" +
     '<div class="row"><span class="k">Бэкап</span><span class="v">' + (d.backup.conf ? ago(d.backup.last) : "не настроен") + "</span></div>" +
     '<div class="row"><span class="k">Работает</span><span class="v">' + e(d.uptime) + "</span></div>" +
     '<div class="row"><span class="k">JS Mail</span><span class="v">' + e(d.version) + (d.newv ? " → есть " + e(d.newv) : "") + "</span></div></div>";
   $("#main").innerHTML = h;
+  if (TAB === "dash") $("#lt").textContent = greet();
   const M = $("#main");
-  setBadge(d.people ? d.people.requests : 0);
+  setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
   if ($("#gp")) $("#gp").onclick = () => go("people");
   bindChart($("#mailcard"), d.mail.days);
+  const openSec = (id) => { const b = M.querySelector('[data-secb="' + id + '"]'); if (b) b.hidden = false; return M.querySelector('[data-sec="' + id + '"]'); };
+  M.querySelectorAll("[data-to]").forEach((t) => (t.onclick = () => { const to = t.dataset.to; if (to.startsWith("sec:")) { const x = openSec(to.slice(4)); jump(x ? x.closest(".card") : $("#hcard")); } else jump($("#" + to)); }));
   M.querySelectorAll("[data-sec]").forEach((x) => (x.onclick = () => { const b = M.querySelector('[data-secb="' + x.dataset.sec + '"]'); if (b) { b.hidden = !b.hidden; hap("s"); } }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));
   M.querySelectorAll("[data-box]").forEach((b) => (b.onclick = () => boxSheet(b.dataset.box)));
+  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
+  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if (!confirm("Отклонить заявку? Человеку придёт сообщение.")) return; b.disabled = true; try { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
   M.querySelectorAll("[data-job]").forEach((b) => (b.onclick = async () => {
     if (b.dataset.job === "backup" && !confirm("Сделать бэкап сейчас? Почта остановится примерно на минуту.")) return;
     b.disabled = true;
     try { const r = await call("adm_job", { job: b.dataset.job }); toast(r.message || "Запущено"); } catch (x) { fail(x); }
     b.disabled = false;
   }));
+  countUp(M);
 }
 
 // ---------- События (администратор)
@@ -4125,14 +4379,14 @@ async function vEvents() {
   const flt = { all: () => true, bad: (x) => x.kind === "bad" || x.kind === "warn", login: (x) => x.icon === "🔐" };
   let h = '<div class="seg">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"]].map(([k, t]) => '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + "</button>").join("") + "</div>";
   const list = d.events.filter(flt[EVF]);
-  if (!list.length) h += '<div class="card center">За три дня ничего не произошло.</div>';
+  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
     return ts >= t0 ? "Сегодня" : ts >= t0 - 86400 ? "Вчера" : String(a.getDate()).padStart(2, "0") + "." + String(a.getMonth() + 1).padStart(2, "0"); };
   let cur = "";
   for (const x of list) {
     const dn = dayName(x.ts);
     if (dn !== cur) { if (cur) h += "</div>"; h += '<div class="day">' + dn + '</div><div class="card">'; cur = dn; }
-    h += '<div class="ev"' + (x.go ? ' data-go="' + e(x.go) + '" style="cursor:pointer"' : "") + '><span class="i ' + e(x.kind) + '">' + e(x.icon) + '</span><div class="t"><div>' + e(x.title) + '</div><div class="muted">' + hhmm(new Date(x.ts * 1000)) + (x.sub ? " · " + e(x.sub) : "") + (x.go ? ' · <span class="go">открыть</span>' : "") + "</div></div></div>";
+    h += '<div class="ev"' + (x.go ? ' data-go="' + e(x.go) + '" style="cursor:pointer"' : "") + '><span class="i ' + e(x.kind) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + '</div><div class="muted">' + hhmm(new Date(x.ts * 1000)) + (x.sub ? " · " + e(x.sub) : "") + "</div></div>" + (x.go ? ic("chev", "chev") : "") + "</div>";
   }
   if (cur) h += "</div>";
   $("#main").innerHTML = h;
@@ -4143,76 +4397,91 @@ async function vEvents() {
 // ---------- Ящики (администратор)
 async function vBoxes() {
   const d = await call("boxes");
-  let h = '<div class="card"><h2>Ящики: ' + d.boxes.length + '</h2><div class="list">';
+  const touch = "ontouchstart" in window;
+  let h = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
+  if (!d.boxes.length) h += empty("in", "Ящиков пока нет", "Создайте ящик в меню сервера или откройте регистрацию во вкладке «Люди».");
   for (const b of d.boxes) {
     const p = pct(b.used, b.q);
-    h += '<div class="li" data-a="' + e(b.a) + '">' + avatar(b.name, b.a) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : " ⛔") + (b.user ? " 👤" : "") + "</div>" +
+    h += '<div class="swr"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
+      '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
+      '<div class="li swc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? ' <span class="pill">MAX</span>' : "") + "</div>" +
       (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
-      '<div class="muted">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div></div>";
+      '<div class="muted">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
   }
   $("#main").innerHTML = h + "</div></div>";
-  $("#main").querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => boxSheet(x.dataset.a)));
+  const M = $("#main");
+  M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
+  M.querySelectorAll("[data-sp]").forEach((x) => (x.onclick = async () => {
+    const a = x.dataset.sp; if (!confirm("Задать " + a + " новый пароль? Старый перестанет работать.")) return;
+    try { const r = await call("adm_pass", { addr: a }); secretSheet("Новый пароль ящика", a, r.password, "Старый пароль больше не работает."); } catch (y) { fail(y); }
+  }));
+  M.querySelectorAll("[data-ss]").forEach((x) => (x.onclick = async () => {
+    const a = x.dataset.ss, on = x.dataset.on === "1";
+    if (on && !confirm("Запретить отправку писем с " + a + "?")) return;
+    try { await call("adm_send", { addr: a, on: !on }); toast(on ? "Отправка запрещена" : "Отправка разрешена"); vBoxes(); } catch (y) { fail(y); }
+  }));
+  bindSwipe(M);
 }
 const mbcall = (a, op, extra) => call("adm_mb", Object.assign({ addr: a, op: op }, extra || {}));
 async function boxSheet(a) {
   let b;
   try { b = (await call("box", { addr: a })).box; } catch (x) { return fail(x); }
   const p = pct(b.used, b.q);
-  const m = sheet('<div style="display:flex;gap:12px;align-items:center">' + avatar(b.name, b.a) + '<div style="min-width:0"><h3 style="margin:0;word-break:break-all">' + e(b.a) + '</h3><div class="muted">' + e(b.name || "") + (b.user ? " · 👤 " + e(b.user) : "") + "</div></div></div>" +
+  const m = sheet('<div style="display:flex;gap:12px;align-items:center">' + avatar(b.name, b.a) + '<div style="min-width:0"><h3 style="margin:0;word-break:break-all">' + e(b.a) + '</h3><div class="muted">' + e(b.name || "") + (b.user ? ' <span class="pill">MAX · ' + e(b.user) + "</span>" : "") + "</div></div></div>" +
     (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
-    '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · 📥 " + b.unread + " непрочитанных" : "") + "</div>" +
+    '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · " + b.unread + " непрочитанных" : "") + "</div>" +
     '<div class="agrid">' +
-    '<button data-x="pass"><b>🔐</b>Пароль</button><button data-x="apps"><b>🔑</b>Приложения · ' + b.napp + '</button><button data-x="alias"><b>🏷️</b>Псевдонимы</button>' +
-    '<button data-x="fwd"><b>↪️</b>Пересылка' + (b.fw ? " ●" : "") + '</button><button data-x="vac"><b>🏖️</b>Автоответ' + (b.vac ? " ●" : "") + '</button><button data-x="quota"><b>📏</b>Квота</button>' +
-    '<button data-x="log"><b>📜</b>Журнал</button><button data-x="copy"><b>📦</b>Копировать</button><button data-x="send" class="' + (b.send ? "red" : "") + '"><b>' + (b.send ? "⛔" : "✉️") + "</b>" + (b.send ? "Запретить отправку" : "Разрешить отправку") + "</button></div>" +
-    '<div class="row"><span class="k">Пересылка</span><span class="v">' + e(b.fw || "выключена") + "</span></div>" +
-    '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
-    '<div class="row"><span class="k">Отправка</span><span class="v">' + (b.send ? "разрешена" : "⛔ запрещена") + "</span></div>");
+    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
+    '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
+    '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
+    tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
+    tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + "</div>" +
+    '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>");
   const again = () => boxSheet(a);
   const act = {
     pass: async () => { if (!confirm("Задать " + a + " новый пароль? Старый перестанет работать.")) return; const r = await call("adm_pass", { addr: a }); m.close(); secretSheet("Новый пароль ящика", a, r.password, "Старый пароль больше не работает."); },
     send: async () => { if (b.send && !confirm("Запретить отправку писем с " + a + "?")) return; await call("adm_send", { addr: a, on: !b.send }); m.close(); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); again(); if (TAB === "boxes") vBoxes(); },
     apps: async () => {
       const r = await mbcall(a, "apps"); m.close();
-      const s2 = subSheet("<h3>🔑 Пароли приложений</h3><p class=\"muted\">Отдельный пароль для телефона или программы. Удалите — и с ним больше не войти, основной пароль не меняется.</p>" +
+      const s2 = subSheet("<h3>" + ic("key") + " Пароли приложений</h3><p class=\"muted\">Отдельный пароль для телефона или программы. Удалите — и с ним больше не войти, основной пароль не меняется.</p>" +
         (r.apps.length ? r.apps.map((x) => '<div class="row"><span>' + e(x.desc || "без названия") + '</span><button class="sec" data-del="' + x.n + '">🗑</button></div>').join("") : '<div class="muted">Пока нет.</div>') +
-        '<input id="ad" placeholder="Для чего: Телефон Ивана" style="margin-top:10px"><div class="btns"><button id="aa"' + (r.apps.length >= 5 ? " disabled" : "") + ">➕ Создать</button></div>", again);
+        '<input id="ad" placeholder="Для чего: Телефон Ивана" style="margin-top:10px"><div class="btns"><button id="aa"' + (r.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Создать</button></div>", again);
       s2.querySelectorAll("[data-del]").forEach((x) => (x.onclick = async () => { if (!confirm("Удалить пароль?")) return; try { await mbcall(a, "app_del", { n: Number(x.dataset.del) }); toast("Удалён"); s2.close(); act.apps(); } catch (y) { fail(y); } }));
       s2.querySelector("#aa").onclick = async () => { try { const q = await mbcall(a, "app_add", { desc: s2.querySelector("#ad").value.trim() }); s2.close(); secretSheet("Пароль приложения", a, q.password, "Вставьте его в программу вместо основного пароля."); } catch (y) { fail(y); } };
     },
     alias: async () => {
       m.close();
       const list = (b.aliases || "").split(", ").filter(Boolean);
-      const s2 = subSheet("<h3>🏷️ Псевдонимы</h3><p class=\"muted\">Письма на эти адреса приходят в " + e(a) + ".</p>" +
+      const s2 = subSheet("<h3>" + ic("tag") + " Псевдонимы</h3><p class=\"muted\">Письма на эти адреса приходят в " + e(a) + ".</p>" +
         (list.length ? list.map((x) => '<div class="row"><span class="mono">' + e(x) + '</span><button class="sec" data-del="' + e(x) + '">✕</button></div>').join("") : '<div class="muted">Пока нет.</div>') +
-        '<input id="al" placeholder="info или info@' + e(a.split("@")[1]) + '" style="margin-top:10px"><div class="btns"><button id="aa">➕ Добавить</button></div>', again);
+        '<input id="al" placeholder="info или info@' + e(a.split("@")[1]) + '" style="margin-top:10px"><div class="btns"><button id="aa">' + ic("plus") + 'Добавить</button></div>', again);
       s2.querySelectorAll("[data-del]").forEach((x) => (x.onclick = async () => { try { const r = await mbcall(a, "alias_del", { alias: x.dataset.del }); toast(r.message || "Удалён"); s2.close(); again(); } catch (y) { fail(y); } }));
       s2.querySelector("#aa").onclick = async () => { const v = s2.querySelector("#al").value.trim(); if (!v) return toast("Укажите псевдоним", true); try { const r = await mbcall(a, "alias_add", { alias: v }); toast(r.message || "Добавлен"); s2.close(); again(); } catch (y) { fail(y); } };
     },
     fwd: async () => {
       m.close();
-      const s2 = subSheet("<h3>↪️ Пересылка</h3><input id=\"ft\" placeholder=\"адрес@пример.ру, через запятую\" value=\"" + e(b.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button>' + (b.fw ? '<button class="sec" id="fo">Выключить</button>' : "") + "</div>", again);
+      const s2 = subSheet("<h3>" + ic("fwd") + " Пересылка</h3><input id=\"ft\" placeholder=\"адрес@пример.ру, через запятую\" value=\"" + e(b.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button>' + (b.fw ? '<button class="sec" id="fo">Выключить</button>' : "") + "</div>", again);
       s2.querySelector("#fs").onclick = async () => { const v = s2.querySelector("#ft").value.trim(); if (!v) return toast("Укажите адрес", true); try { await mbcall(a, "fwd", { to: v }); toast("Пересылка включена"); s2.close(); again(); } catch (y) { fail(y); } };
       if (s2.querySelector("#fo")) s2.querySelector("#fo").onclick = async () => { try { await mbcall(a, "fwd", { to: "off" }); toast("Пересылка выключена"); s2.close(); again(); } catch (y) { fail(y); } };
     },
     vac: async () => {
       const v = await mbcall(a, "vac_get"); m.close();
-      const s2 = subSheet("<h3>🏖️ Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(v.text) + '</textarea><div class="btns"><button id="vs">' + (v.on ? "Сохранить" : "Включить") + "</button>" + (v.on ? '<button class="sec" id="vo">Выключить</button>' : "") + "</div>", again);
+      const s2 = subSheet("<h3>" + ic("sun") + " Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(v.text) + '</textarea><div class="btns"><button id="vs">' + (v.on ? "Сохранить" : "Включить") + "</button>" + (v.on ? '<button class="sec" id="vo">Выключить</button>' : "") + "</div>", again);
       s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст", true); try { await mbcall(a, "vac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); again(); } catch (y) { fail(y); } };
       if (s2.querySelector("#vo")) s2.querySelector("#vo").onclick = async () => { try { await mbcall(a, "vac", { on: false }); toast("Автоответ выключен"); s2.close(); again(); } catch (y) { fail(y); } };
     },
     quota: async () => {
       m.close();
-      const s2 = subSheet("<h3>📏 Квота</h3><p class=\"muted\">Сейчас: " + (b.q > 0 ? fmtB(b.q) : "без ограничения") + ", занято " + fmtB(b.used) + '.</p><input id="qg" type="number" min="0" placeholder="ГБ, 0 — без ограничения" value="' + (b.q > 0 ? Math.round(b.q / 1073741824) : 0) + '"><div class="btns"><button id="qs">Сохранить</button></div>', again);
+      const s2 = subSheet("<h3>" + ic("gauge") + " Квота</h3><p class=\"muted\">Сейчас: " + (b.q > 0 ? fmtB(b.q) : "без ограничения") + ", занято " + fmtB(b.used) + '.</p><input id="qg" type="number" min="0" placeholder="ГБ, 0 — без ограничения" value="' + (b.q > 0 ? Math.round(b.q / 1073741824) : 0) + '"><div class="btns"><button id="qs">Сохранить</button></div>', again);
       s2.querySelector("#qs").onclick = async () => { try { const r = await mbcall(a, "quota", { gb: Number(s2.querySelector("#qg").value) || 0 }); toast(r.message || "Сохранено"); s2.close(); again(); if (TAB === "boxes") vBoxes(); } catch (y) { fail(y); } };
     },
     log: async () => {
       const r = await mbcall(a, "log"); m.close();
-      subSheet("<h3>📜 Журнал за 3 дня</h3><pre class=\"log\">" + e(r.text || "Писем не было.") + "</pre>", again);
+      subSheet("<h3>" + ic("list") + " Журнал за 3 дня</h3><pre class=\"log\">" + e(r.text || "Писем не было.") + "</pre>", again);
     },
     copy: async () => {
       const all = (await call("boxes")).boxes.map((x) => x.a).filter((x) => x !== a); m.close();
-      const s2 = subSheet("<h3>📦 Скопировать письма</h3><p class=\"muted\">Все папки " + e(a) + ' (кроме «Корзины» и «Спама»). Повторный запуск докопирует новое без дублей.</p><label class="muted">Куда</label><select id="ct">' + all.map((x) => "<option>" + e(x) + "</option>").join("") +
+      const s2 = subSheet("<h3>" + ic("copy") + " Скопировать письма</h3><p class=\"muted\">Все папки " + e(a) + ' (кроме «Корзины» и «Спама»). Повторный запуск докопирует новое без дублей.</p><label class="muted">Куда</label><select id="ct">' + all.map((x) => "<option>" + e(x) + "</option>").join("") +
         '</select><div class="seg" style="margin:10px 0 0"><button class="on" data-m="0">Копировать в папку «Из ' + e(a) + '»</button><button data-m="1">Перенести (удалить здесь)</button></div><div class="btns"><button id="cs">Начать</button></div>', again);
       let mv = false;
       s2.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => { mv = x.dataset.m === "1"; s2.querySelectorAll("[data-m]").forEach((y) => y.classList.toggle("on", y === x)); }));
@@ -4220,6 +4489,12 @@ async function boxSheet(a) {
     },
   };
   m.querySelectorAll("[data-x]").forEach((x) => (x.onclick = async () => { x.disabled = true; try { await act[x.dataset.x](); } catch (y) { fail(y); } x.disabled = false; }));
+  onTg(m, {
+    fwd: async (on) => { if (on) { await act.fwd(); return false; } await mbcall(a, "fwd", { to: "off" }); toast("Пересылка выключена"); m.close(); again(); },
+    vac: async (on) => { if (on) { await act.vac(); return false; } await mbcall(a, "vac", { on: false }); toast("Автоответ выключен"); m.close(); again(); },
+    send: async (on) => { if (!on && !confirm("Запретить отправку писем с " + a + "?")) return false; await call("adm_send", { addr: a, on: on }); toast(on ? "Отправка разрешена" : "Отправка запрещена"); if (TAB === "boxes") vBoxes(); },
+    ed_fwd: () => act.fwd(), ed_vac: () => act.vac(),
+  });
 }
 
 // ---------- Люди: заявки, приглашения, пользователи MAX (администратор)
@@ -4227,48 +4502,54 @@ const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate())
 async function vPeople() {
   const d = await call("adm_users");
   setBadge(d.requests.length);
-  let h = '<div class="card"><h2>Регистрация</h2><div class="row"><span class="k">Новые ящики</span><span class="v">' + (d.reg.on ? "по заявкам" : "только по приглашениям") + "</span></div>" +
+  const touch = "ontouchstart" in window;
+  let h = '<div class="card"><h2>Регистрация</h2>' + tgl("reg", "Новые ящики по заявкам", d.reg.on ? "в боте можно попросить ящик — решаете вы" : "сейчас только по приглашениям", d.reg.on, "userp") +
     '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
-    '<div class="row"><span class="k">Квота нового ящика</span><span class="v">' + (d.reg.quota ? d.reg.quota + " ГБ" : "без ограничения") + "</span></div>" +
-    '<div class="btns"><button class="' + (d.reg.on ? "sec" : "") + '" id="rt">' + (d.reg.on ? "🔒 Закрыть регистрацию" : "📝 Открыть регистрацию") + "</button></div></div>";
+    '<div class="row"><span class="k">Квота нового ящика</span><span class="v">' + (d.reg.quota ? d.reg.quota + " ГБ" : "без ограничения") + "</span></div></div>";
   h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
-  if (!d.requests.length) h += '<div class="muted">Заявок нет.</div>';
+  if (!d.requests.length) h += empty("userp", "Заявок нет", "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре».");
   for (const r of d.requests)
-    h += '<div class="item" style="cursor:default"><div class="t"><span>' + e(r.name || "без имени") + '</span><span class="muted">' + ago(r.ts) + "</span></div>" +
-      '<div class="s">' + (r.kind === "link" ? "🔗 привязать свой: " : "📮 новый ящик: ") + e(r.addr) + "</div>" +
-      '<div class="act"><button data-ok="' + e(r.id) + '">✅ ' + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">✖ Отклонить</button></div></div>';
+    h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
+      '<div class="act"><button data-ok="' + e(r.id) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
   h += "</div></div>";
   h += '<div class="card"><h2>Приглашения</h2><div class="list">';
-  if (!d.invites.length) h += '<div class="muted">Пока нет. По приглашению ящик создаётся сразу, без вашего подтверждения.</div>';
+  if (!d.invites.length) h += empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.");
   for (const i of d.invites)
     h += '<div class="item" style="cursor:default"><div class="t"><span>@' + e(i.domain) + '</span><span class="muted">осталось ' + i.left + " · до " + fmtD(i.exp) + "</span></div>" +
       (i.link ? '<div class="link">' + e(i.link) + "</div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
-      '<div class="act">' + (i.link ? '<button data-cp="' + e(i.link) + '">📋 Копировать</button><button class="sec" data-sh="' + e(i.link) + '">📤 Поделиться</button>' : "") +
-      '<button class="sec" data-del="' + e(i.code) + '">🗑 Удалить</button></div></div>';
-  h += '</div><div class="form"><div><label>Домен</label><select id="idom">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+      '<div class="act">' + (i.link ? '<button data-cp="' + e(i.link) + '">' + ic("copy") + 'Копировать</button><button class="sec" data-sh="' + e(i.link) + '">' + ic("share") + "Поделиться</button>" : "") +
+      '<button class="sec" data-del="' + e(i.code) + '">' + ic("trash") + "Удалить</button></div></div>";
+  h += '</div><div class="form" id="invform"><div><label>Домен</label><select id="idom">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
-    '<div class="btns"><button id="ia">🎟 Создать приглашение</button></div></div>';
-  h += '<div class="card"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + '</h2><div class="list">';
-  if (!d.users.length) h += '<div class="muted">Пока никто не получил ящик через бота.</div>';
+    '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
+  h += '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
+  if (!d.users.length) h += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
   for (const u of d.users)
-    h += '<div class="item" style="cursor:default"><div class="t"><span>' + e(u.name || "без имени") + "</span><span>" + (u.watch ? "📩" : "") + "</span></div>" +
-      '<div class="s">' + e(u.addr) + " · с " + fmtD(u.ts) + '</div><div class="act"><button class="sec" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">✖ Отвязать</button></div></div>';
+    h += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
+      '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr) + '<div class="t"><div class="a">' + e(u.name || "без имени") + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + "</div></div>" + ic("chev", "chev") + "</div></div>";
   h += "</div></div>";
   $("#main").innerHTML = h;
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
-  $("#rt").onclick = () => busy($("#rt"), async () => { const r = await call("adm_regtoggle"); toast(r.on ? "Регистрация открыта" : "Регистрация закрыта"); vPeople(); });
+  const unlink = (uid, name) => { if (confirm("Отвязать " + name + " от MAX? Сам ящик останется.")) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
+  onTg(M, { reg: async () => { const r = await call("adm_regtoggle"); toast(r.on ? "Регистрация открыта" : "Регистрация закрыта"); vPeople(); } });
   M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => busy(b, async () => { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vPeople(); })));
   M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => { if (confirm("Отклонить заявку? Человеку придёт сообщение.")) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
   M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
   M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { if (confirm("Удалить приглашение? Ссылка перестанет работать.")) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
-  M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => { if (confirm("Отвязать " + b.dataset.un + " от MAX? Сам ящик останется.")) busy(b, async () => { await call("adm_unlink", { uid: b.dataset.ul }); toast("Отвязано"); vPeople(); }); }));
+  M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => unlink(b.dataset.ul, b.dataset.un)));
+  M.querySelectorAll("[data-uu]").forEach((x) => (x.onclick = () => {
+    if (x.dataset.open) return swClose(x);
+    const m = sheet('<div style="display:flex;gap:12px;align-items:center">' + avatar(x.dataset.un, x.dataset.ua) + '<div style="min-width:0"><h3 style="margin:0">' + e(x.dataset.un) + '</h3><div class="muted">' + e(x.dataset.ua) + '</div></div></div><p class="muted">Ящик привязан к MAX: человек управляет им через бота. Отвязка не удаляет ящик.</p><div class="btns"><button class="danger" id="uu">' + ic("x") + "Отвязать от MAX</button></div>");
+    m.querySelector("#uu").onclick = () => { m.close(); unlink(x.dataset.uu, x.dataset.un); };
+  }));
   $("#ia").onclick = () => busy($("#ia"), async () => {
     const r = await call("adm_invadd", { domain: $("#idom").value, n: Number($("#in").value), days: Number($("#idy").value) });
-    const m = sheet("<h3>🎟 Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку сотрудникам: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">📋 Копировать</button><button class="sec" id="s1">📤 Поделиться</button></div>' : '<p>Код приглашения: <code>' + e(r.code) + "</code> — его можно прислать боту сообщением.</p>"));
+    const m = sheet("<h3>" + ic("ticket") + " Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку сотрудникам: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать</button><button class="sec" id="s1">' + ic("share") + "Поделиться</button></div>" : "<p>Код приглашения: <code>" + e(r.code) + "</code> — его можно прислать боту сообщением.</p>"));
     if (r.link) { m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", r.link); }
     vPeople();
   });
+  bindSwipe(M);
 }
 function setBadge(n) {
   const b = document.querySelector('.tabs button[data-t="people"]'); if (!b) return;
@@ -4279,6 +4560,14 @@ function setBadge(n) {
 }
 
 // ---------- Мой ящик
+function myFwd(d) {
+  const s2 = sheet("<h3>" + ic("fwd") + " Пересылка</h3><input id=\"ft\" placeholder=\"адрес@пример.ру, через запятую\" value=\"" + e(d.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button></div>');
+  s2.querySelector("#fs").onclick = async () => { const t = s2.querySelector("#ft").value.trim(); if (!t) return toast("Укажите адрес", true); try { await call("myfwd", { to: t }); toast("Пересылка включена"); s2.close(); vMy(); } catch (x) { fail(x); } };
+}
+function myVac(d) {
+  const s2 = sheet("<h3>" + ic("sun") + " Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(d.vac.text) + '</textarea><div class="btns"><button id="vs">' + (d.vac.on ? "Сохранить" : "Включить") + "</button></div>");
+  s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
+}
 async function vMy() {
   const d = (await call("my")).box;
   const first = (ME.name || "").split(" ")[0];
@@ -4286,54 +4575,67 @@ async function vMy() {
   let h = '<div class="hero">' + ring(d.q > 0 ? p : 0.02, fmtB(d.used), d.q > 0 ? "из " + fmtB(d.q) : "без лимита") +
     '<div class="a">' + e(d.a) + '</div><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + "</div></div>";
   if (d.unread !== null && d.unread !== undefined)
-    h += '<div class="tiles"><div class="card tile" style="text-align:center"><div class="n" style="color:var(--acc)">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
-      '<div class="card tile" style="text-align:center"><div class="n" style="font-size:20px;line-height:1.55">' + (d.last ? ago(d.last).replace(" назад", "") : "—") + '</div><div class="l">последнее письмо' + (d.lfrom ? " · " + e(d.lfrom) : "") + "</div></div></div>";
-  h += '<div class="agrid card3">' +
-    '<button id="mp"><b>🔐</b>Новый пароль</button><button id="ma"><b>🔑</b>Для телефона</button><button id="mv"><b>🏖️</b>Автоответ' + (d.vac.on ? " ●" : "") + "</button>" +
-    '<button id="mf"><b>↪️</b>Пересылка' + (d.fw ? " ●" : "") + '</button><button id="mw"><b>📩</b>В MAX: ' + (d.watch ? "вкл" : "выкл") + '</button><button id="ms"><b>📲</b>Настроить</button></div>';
-  h += '<div class="card"><div class="row"><span class="k">Пересылка</span><span class="v">' + e(d.fw || "выключена") + '</span></div><div class="row"><span class="k">Автоответ</span><span class="v">' + (d.vac.on ? "включён" : "выключен") + '</span></div><div class="row"><span class="k">Паролей приложений</span><span class="v">' + d.napp + " из 5</span></div></div>";
+    h += '<div class="tiles"><div class="card tile" style="text-align:center;cursor:default"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
+      '<div class="card tile" style="text-align:center;cursor:default"><div class="n" style="font-size:20px;line-height:1.55">' + (d.last ? ago(d.last).replace(" назад", "") : "—") + '</div><div class="l">последнее письмо' + (d.lfrom ? " · " + e(d.lfrom) : "") + "</div></div></div>";
+  h += '<div class="agrid card3"><button id="mp"><b>' + ic("lock") + '</b>Новый пароль</button><button id="ma"><b>' + ic("phone") + '</b>Пароль для телефона</button><button id="ms"><b>' + ic("sliders") + "</b>Настроить почту</button></div>";
+  const vt = d.vac.text ? (d.vac.text.length > 40 ? d.vac.text.slice(0, 40) + "…" : d.vac.text) : "";
+  h += '<div class="card">' +
+    tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
+    tgl("vac", "Автоответ", d.vac.on ? "«" + e(vt) + '» · <a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") +
+    tgl("watch", "Новые письма в MAX", d.watch ? "бот пришлёт уведомление" : "уведомления выключены", d.watch, "bell") + "</div>";
+  h += '<div class="card"><div class="row"><span class="k">Паролей приложений</span><span class="v">' + d.napp + " из 5</span></div></div>";
   $("#main").innerHTML = h;
   $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (x) { fail(x); } };
   $("#ma").onclick = async () => { try { const r = await call("myapp"); secretSheet("Пароль для телефона", d.a, r.password, "Вставьте его в почтовую программу вместо основного пароля."); vMy(); } catch (x) { fail(x); } };
-  $("#mv").onclick = () => {
-    const s2 = sheet("<h3>🏖️ Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(d.vac.text) + '</textarea><div class="btns"><button id="vs">' + (d.vac.on ? "Сохранить" : "Включить") + "</button>" + (d.vac.on ? '<button class="sec" id="vo">Выключить</button>' : "") + "</div>");
-    s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
-    if (s2.querySelector("#vo")) s2.querySelector("#vo").onclick = async () => { try { await call("myvac", { on: false }); toast("Автоответ выключен"); s2.close(); vMy(); } catch (x) { fail(x); } };
-  };
-  $("#mf").onclick = () => {
-    const s2 = sheet("<h3>↪️ Пересылка</h3><input id=\"ft\" placeholder=\"адрес@пример.ру, через запятую\" value=\"" + e(d.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button>' + (d.fw ? '<button class="sec" id="fo">Выключить</button>' : "") + "</div>");
-    s2.querySelector("#fs").onclick = async () => { const t = s2.querySelector("#ft").value.trim(); if (!t) return toast("Укажите адрес", true); try { await call("myfwd", { to: t }); toast("Пересылка включена"); s2.close(); vMy(); } catch (x) { fail(x); } };
-    if (s2.querySelector("#fo")) s2.querySelector("#fo").onclick = async () => { try { await call("myfwd", { to: "off" }); toast("Пересылка выключена"); s2.close(); vMy(); } catch (x) { fail(x); } };
-  };
-  $("#mw").onclick = async () => { try { await call("mywatch"); toast(d.watch ? "Уведомления выключены" : "Новые письма будут приходить в MAX"); vMy(); } catch (x) { fail(x); } };
   $("#ms").onclick = () => go("setup");
+  onTg($("#main"), {
+    fwd: async (on) => { if (on) { myFwd(d); return false; } await call("myfwd", { to: "off" }); toast("Пересылка выключена"); vMy(); },
+    vac: async (on) => { if (on) { myVac(d); return false; } await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); },
+    watch: async (on) => { await call("mywatch"); toast(on ? "Новые письма будут приходить в MAX" : "Уведомления выключены"); },
+    ed_fwd: () => myFwd(d), ed_vac: () => myVac(d),
+  });
+  countUp($("#main"));
 }
 
 // ---------- Настройка почты
-const PL = [["android", "🤖 Android"], ["iphone", "🍏 iPhone"], ["windows", "🪟 Windows"], ["mac", "🍎 Mac"], ["web", "🌐 Браузер"]];
+const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"], ["mac", "Mac"], ["web", "Браузер"]];
 function howto(p) {
   const host = e(ME.host), login = e(ME.box || "ваш полный адрес"), tb = "https://www.thunderbird.net/ru/";
-  const prof = ME.box ? '<div class="btns"><button id="pf">📲 Установить профиль</button></div><p class="muted">Профиль содержит отдельный пароль приложения. Ссылка одноразовая и действует 15 минут.</p>' : "";
-  return {
-    android: '<p><b>1.</b> Установите <a href="https://play.google.com/store/apps/details?id=net.thunderbird.android" target="_blank" rel="noopener">Thunderbird</a> из Google Play. Нет Google Play — <a href="https://f-droid.org/packages/net.thunderbird.android/" target="_blank" rel="noopener">F-Droid</a>.</p><p><b>2.</b> «Добавить учётную запись» → адрес и пароль. Серверы обычно подставятся сами.</p><p class="muted">Подойдёт и Gmail: «Добавить аккаунт» → «Другой».</p>',
-    iphone: "<p><b>Быстрее всего — профилем:</b> откройте ссылку в Safari → «Разрешить» → «Настройки» → «Профиль загружен» → «Установить».</p>" + prof + "<p><b>Вручную:</b> «Настройки» → «Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое». Сервер входящей и исходящей почты — <code>" + host + "</code>, имя пользователя — <code>" + login + "</code>.</p>",
-    windows: '<p><b>1.</b> Скачайте <a href="' + tb + '" target="_blank" rel="noopener">Thunderbird</a>.</p><p><b>2.</b> Имя, адрес и пароль → «Продолжить» — серверы найдутся сами.</p><p class="muted">Outlook: «Файл» → «Добавить учётную запись» → «Настроить вручную» → IMAP, данные ниже.</p>',
-    mac: "<p><b>«Почта»:</b> «Добавить учётную запись» → «Другая учётная запись «Почты»» → имя, адрес, пароль. Если спросит серверы — <code>" + host + "</code>.</p>" + prof + '<p>Или <a href="' + tb + '" target="_blank" rel="noopener">Thunderbird</a>.</p>',
-    web: ME.nc ? '<p>Откройте <a href="' + e(ME.nc) + '" target="_blank" rel="noopener">' + e(ME.nc.replace("https://", "")) + "</a>. Логин — <code>" + login + "</code>, пароль — пароль ящика. Почта — в приложении «Почта».</p>" : "<p>Веб-почта на этом сервере не настроена — пользуйтесь почтовой программой.</p>",
+  const A = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + "</a>";
+  const prof = ME.box ? '<button id="pf" class="wide">' + ic("phone") + "Установить профиль</button>" : "";
+  const S = {
+    android: [["Установите Thunderbird", "Из " + A("https://play.google.com/store/apps/details?id=net.thunderbird.android", "Google Play") + ", а без него — из " + A("https://f-droid.org/packages/net.thunderbird.android/", "F-Droid") + "."],
+      ["«Добавить учётную запись»", "Введите адрес и пароль — серверы подставятся сами."], ["Готово", "Подойдёт и Gmail: «Добавить аккаунт» → «Другой»."]],
+    iphone: ME.box
+      ? [["Установите профиль", "Нажмите кнопку и откройте ссылку в Safari → «Разрешить». Ссылка одноразовая, действует 15 минут." + prof],
+        ["Подтвердите в «Настройках»", "«Профиль загружен» → «Установить». Отдельный пароль приложения уже внутри."],
+        ["Или вручную", "«Настройки» → «Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое». Сервер — <code>" + host + "</code>, логин — <code>" + login + "</code>."]]
+      : [["Откройте «Настройки»", "«Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое»."], ["Укажите сервер", "Входящей и исходящей почты — <code>" + host + "</code>, логин — <code>" + login + "</code>."]],
+    windows: [["Скачайте Thunderbird", A(tb, "С сайта Mozilla") + ", бесплатно."], ["Имя, адрес и пароль", "→ «Продолжить» — серверы найдутся сами."],
+      ["Outlook вместо Thunderbird?", "«Файл» → «Добавить учётную запись» → «Настроить вручную» → IMAP, данные ниже."]],
+    mac: [["Откройте «Почту»", "«Добавить учётную запись» → «Другая учётная запись «Почты»»."], ["Имя, адрес, пароль", "Если спросит серверы — <code>" + host + "</code>."]]
+      .concat(ME.box ? [["Или профилем", "Настроит всё сам, с отдельным паролем." + prof]] : []).concat([["Или Thunderbird", A(tb, "Скачать с сайта Mozilla") + "."]]),
+    web: ME.nc ? [["Откройте облако", A(e(ME.nc), e(ME.nc.replace("https://", ""))) + "."], ["Войдите", "Логин — <code>" + login + "</code>, пароль — пароль ящика."], ["Почта", "Приложение «Почта» в верхнем меню."]] : null,
   }[p];
+  if (!S) return '<div class="card">' + empty("globe", "Веб-почты нет", "На этом сервере веб-почта не настроена — пользуйтесь почтовой программой.") + "</div>";
+  return '<div class="card"><div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div></div>";
 }
 function vSetup() {
   PLAT = PLAT || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
   let h = '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + t + "</button>").join("") + "</div>";
-  h += '<div class="card howto">' + howto(PLAT) + "</div>";
-  const login = ME.box || "ваш полный адрес";
-  h += '<div class="card"><h2>Настройки серверов</h2>' +
-    [["Логин", login], ["IMAP (входящие)", ME.host + " · 993 · SSL/TLS"], ["SMTP (исходящие)", ME.host + " · 465 · SSL/TLS"], ["или", "порт 587 · STARTTLS"]]
-      .map(([k, v]) => '<div class="row"><span class="k">' + k + '</span><span class="v mono">' + e(v) + "</span></div>").join("") +
-    '<div class="btns"><button class="sec" id="ch">Скопировать сервер</button></div></div>';
+  h += howto(PLAT);
+  const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
+  h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", ME.box || "ваш полный адрес", !!ME.box) +
+    '<div class="ports"><div><b>IMAP</b><span>993 · SSL/TLS</span></div><div><b>SMTP</b><span>465 · SSL/TLS</span></div><div><b>или SMTP</b><span>587 · STARTTLS</span></div></div></div>';
+  h += '<div class="card"><h2>Оформление</h2><div class="seg">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет ' + k + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + ')"></button>').join("") + "</div>" +
+    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона.</div></div>';
   $("#main").innerHTML = h;
-  $("#main").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
-  $("#ch").onclick = () => copyText(ME.host);
+  const M = $("#main");
+  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
+  M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
+  M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); vSetup(); }));
+  M.querySelectorAll("[data-ac]").forEach((b) => (b.onclick = () => { PREF.acc = b.dataset.ac; savePrefs(); hap("s"); vSetup(); }));
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
 }
 
@@ -4360,23 +4662,26 @@ async function go(t) {
     await VIEWS[t][2]();
     if (TAB === t) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900); }
     if (TAB === t && t !== "setup") $("#main").insertAdjacentHTML("beforeend", '<div class="upd">Обновлено в ' + hhmm(new Date()) + (("ontouchstart" in window) ? " · потяните вниз, чтобы обновить" : "") + "</div>");
-  } catch (x) { $("#main").innerHTML = '<div class="card center">' + e(x.message === "auth" ? "Сессия закончилась — откройте панель из бота ещё раз." : x.message) + '<div class="btns" style="justify-content:center"><button id="rt">Повторить</button></div></div>'; if ($("#rt")) $("#rt").onclick = () => go(t); }
+  } catch (x) { $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
 async function start() {
   if (W && W.ready) try { W.ready(); } catch (x) { /* вне MAX */ }
+  // Жест «вниз» — обновить панель, а не свернуть её
+  try { if (W && W.disableVerticalSwipes) W.disableVerticalSwipes(); } catch (x) { /* старый MAX */ }
+  loadPrefs();
   // MAX может передать данные входа не сразу после загрузки
   for (let i = 0; W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
   const slow = setTimeout(() => { $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   try { ME = await call("me"); }
   catch (x) {
     $("#sub").textContent = "";
-    $("#main").innerHTML = '<div class="card center">' + (x.message === "auth" ? (W && !W.initData ? "MAX не передал данные входа. Обновите приложение MAX или откройте панель кнопкой «📊 Панель» в боте." : "Откройте панель из бота в MAX: кнопка «📊 Панель».") : e(x.message)) +
-      '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>';
+    $("#main").innerHTML = x.message === "auth" ? errBox(W && !W.initData ? "MAX не передал данные входа. Обновите приложение MAX или откройте панель кнопкой «📊 Панель» в боте." : "Откройте панель из бота в MAX: кнопка «📊 Панель».", true) : errBox(x.message);
+    $("#rt").onclick = () => location.reload();
     return;
   } finally { clearTimeout(slow); }
   $("#ttl").textContent = ME.role === "admin" ? "Панель сервера" : "Моя почта";
   $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
-  if (ME.role === "none") { $("#main").innerHTML = '<div class="card center">У вас пока нет почтового ящика на этом сервере. Напишите боту в MAX — там можно получить ящик или привязать свой.</div>'; return; }
+  if (ME.role === "none") { $("#main").innerHTML = '<div class="card">' + empty("mail", "Ящика пока нет", "Напишите боту в MAX — там можно получить ящик или привязать свой.") + "</div>"; return; }
   const tabs = ME.role === "admin" ? ["dash", "events", "boxes", "people"] : [];
   if (ME.box) tabs.push("my");
   tabs.push("setup");
