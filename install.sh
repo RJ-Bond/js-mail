@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.13.2"
+JS_VERSION="1.13.3"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4172,6 +4172,8 @@ EOF
   ask user2 "Новый адрес на вашем сервере" "${user1%@*}@$MAIL_DOMAIN"
   ask_secret pass2 "Пароль нового ящика"
   [[ -n "$host1" && -n "$user1" && -n "$pass1" && -n "$user2" && -n "$pass2" ]] || die "Заполнены не все поля."
+  note "«Корзину» и «Спам» обычно не переносят; к тому же Mail.ru часто не отдаёт письма из «Корзины»."
+  confirm "Переносить «Корзину» и «Спам»?" || extra+=(--exclude "$MIGRATE_SKIP_RE")
 
   export IMAPSYNC_PASSWORD1="$pass1" IMAPSYNC_PASSWORD2="$pass2"
   local -a base=(docker run --rm --network proxy-net -e IMAPSYNC_PASSWORD1 -e IMAPSYNC_PASSWORD2
@@ -4246,30 +4248,58 @@ do_migrate_run() (
       "$IMAPSYNC_IMAGE" imapsync \
       --host1 "$M_HOST1" --port1 993 --ssl1 --user1 "$M_USER1" \
       --host2 stalwart-mail --port2 993 --ssl2 --user2 "$M_USER2" --nolog --noreleasecheck \
-      --automap --addheader "${M_EXTRA[@]}" </dev/null 2>&1 || rc=$?
+      --automap --addheader --errorsmax 2000 "${M_EXTRA[@]}" </dev/null 2>&1 || rc=$?
   } >>"$job.log"
   cat "$job.log" >>/var/log/imapsync.log 2>/dev/null || true
   moved=$(sed -n 's/^Messages transferred *: *\([0-9]*\).*/\1/p' "$job.log" | tail -n 1)
   skipped=$(sed -n 's/^Messages skipped *: *\([0-9]*\).*/\1/p' "$job.log" | tail -n 1)
   size=$(sed -n 's/^Total bytes transferred *: *[0-9]* *(\(.*\))/\1/p' "$job.log" | tail -n 1)
   errs=$(sed -n 's/^Detected \([0-9]*\) errors.*/\1/p' "$job.log" | tail -n 1)
-  printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$rc" "${moved:-0}" "${skipped:-0}" "${errs:-0}" >"$job.done"
+  local errdirs; errdirs=$(migrate_err_folders "$job.log")
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$rc" "${moved:-0}" "${skipped:-0}" "${errs:-0}" "$errdirs" >"$job.done"
   rm -f "$job.pid"
   if [[ $rc -eq 0 ]]; then
     notify_info "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$M_USER1")" "📮 Куда: $(h "$M_USER2")" \
       "✉️ Перенесено писем: <b>${moved:-0}</b>${size:+ ($(h "$size"))}" "⏭️ Уже были на месте: ${skipped:-0}")"
   else
     notify "$(mx_msg "⚠️" "Перенос почты завершился с ошибками" "📤 $(h "$M_USER1") → 📮 $(h "$M_USER2")" \
-      "✉️ Перенесено: ${moved:-0}, ошибок: ${errs:-?}" "🔁 Повторный запуск докачает остальное" "📄 <code>$(h "$job.log")</code>")"
+      "✉️ Перенесено: ${moved:-0}, уже были: ${skipped:-0}, ошибок: ${errs:-?}" \
+      ${errdirs:+"❗ Старый сервер не отдал письма: $(h "$errdirs")"} \
+      "🔁 Повторный запуск докачает остальное" "📄 <code>$(h "$job.log")</code>")"
   fi
   # Храним журналы десяти последних переносов
   find "$MIGRATE_DIR" -maxdepth 1 -name '*.info' -printf '%f\n' 2>/dev/null | sort -r | tail -n +11 \
     | while read -r f; do rm -f "$MIGRATE_DIR/${f%.info}".*; done
 )
 
+# «Корзина» и «Спам» у разных почт: английские имена и русские в кодировке IMAP (UTF-7)
+MIGRATE_SKIP_RE='(^|[/.])(Trash|Spam|Junk|Junk E-mail|Bulk Mail|Deleted|Deleted Items|Deleted Messages|&BBoEPgRABDcEOAQ9BDA-|&BCEEPwQwBDw-|&BCMENAQwBDsENQQ9BD0ESwQ1-|&BCMENAQwBDsEUQQ9BD0ESwQ1-)$'
+
+# Имя папки IMAP (modified UTF-7: &BBoEPgRABDcEOAQ9BDA-) → «Корзина»
+mutf7_dec() {
+  local s="$1" out="" seg dec
+  while [[ "$s" =~ ^([^\&]*)\&([^-]*)-(.*)$ ]]; do
+    out+="${BASH_REMATCH[1]}"; seg="${BASH_REMATCH[2]}"; s="${BASH_REMATCH[3]}"
+    if [[ -z "$seg" ]]; then out+="&"
+    else dec=$(printf '+%s-' "${seg//,//}" | iconv -f UTF-7 -t UTF-8 2>/dev/null) || dec="&$seg-"; out+="$dec"; fi
+  done
+  printf '%s' "$out$s"
+}
+
+# В каких папках старый сервер не отдал письма: «Корзина — 50, Архив — 2»
+migrate_err_folders() {
+  local n f out=""
+  while read -r n f; do
+    [[ -n "$f" ]] || continue
+    out+="${out:+, }$(mutf7_dec "$f") — $n"
+  done < <(sed -n 's/^Err [0-9]*\/[0-9]*: - msg \(.*\)\/[0-9]* {[0-9]*}.*could not be fetched.*/\1/p' "$1" 2>/dev/null \
+    | sort | uniq -c | sort -rn | head -n 4)
+  printf '%s' "$out"
+}
+
 # migrate_status [N] — последние N переносов (по умолчанию 5)
 migrate_status() {
-  local n="${1:-5}" f base ts u1 h1 u2 pid st moved skipped errs rc dts prog
+  local n="${1:-5}" f base ts u1 h1 u2 pid st moved skipped errs rc dts prog edirs
   hdr "📥 ПЕРЕНОС ПОЧТЫ"
   if ! compgen -G "$MIGRATE_DIR/*.info" >/dev/null; then note "Переносов ещё не было: js-mail migrate"; return 0; fi
   while read -r f; do
@@ -4277,9 +4307,15 @@ migrate_status() {
     IFS=$'\t' read -r ts u1 h1 u2 <"$f"
     printf '   %s%s%s → %s%s%s  %s(%s, %s)%s\n' "$C_V" "$u1" "$C_0" "$C_V" "$u2" "$C_0" "$C_D" "$h1" "$(date -d "@$ts" '+%d.%m %H:%M')" "$C_0"
     if [[ -f "$base.done" ]]; then
-      IFS=$'\t' read -r dts rc moved skipped errs <"$base.done"
+      edirs=""
+      IFS=$'\t' read -r dts rc moved skipped errs edirs <"$base.done"
       if [[ "$rc" == "0" ]]; then st="✅ завершён"; else st="⚠️  завершён с ошибками ($errs)"; fi
       note "   $st $(date -d "@$dts" '+%d.%m %H:%M'): перенесено $moved, уже были $skipped"
+      [[ -z "$edirs" ]] || note "   ❗ старый сервер не отдал письма: $edirs"
+      if [[ "$rc" == "115" ]] && grep -q 'nb_errors/max_errors' "$base.log" 2>/dev/null; then
+        note "   Перенос остановился после 50 ошибок — остальные папки не перенесены. Запустите ещё раз:"
+        note "   с версии 1.13.3 ошибки в одной папке не останавливают перенос, «Корзину» и «Спам» можно пропустить."
+      fi
     elif pid=$(cat "$base.pid" 2>/dev/null) && kill -0 "$pid" 2>/dev/null; then
       prog=$(grep -aoE '[0-9]+/[0-9]+ msgs left' "$base.log" 2>/dev/null | tail -n 1 || true)
       note "   ⏳ идёт${prog:+: осталось ${prog% msgs left} писем}. Журнал: tail -f $base.log"
