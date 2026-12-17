@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.21.0"
+JS_VERSION="1.22.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3919,11 +3919,17 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 @keyframes ringin{from{stroke-dasharray:0 100}}
 .bar i{animation:barin .9s cubic-bezier(.2,.7,.2,1) both}
 @keyframes barin{from{width:0}}
+.pvb{position:sticky;top:56px;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;font-size:13px;box-shadow:0 8px 20px -12px var(--glow)}
+.pvb[hidden]{display:none}
+.pvb span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvb .ico{width:18px;height:18px}
+.pvb button{background:rgba(255,255,255,.22);color:#fff;padding:6px 12px;border-radius:10px;font-size:13px;box-shadow:none}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header id="hd"><img class="logo" alt="" src="data:image/webp;base64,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"><div class="bt"><h1 id="ttl">JS Mail</h1><div class="sub" id="sub">Загрузка…</div></div><span class="ht" id="ht"></span></header>
+<div class="pvb" id="pvb" hidden></div>
 <div class="lt" id="lt"></div>
 <main id="main"><div class="card"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk" style="width:70%"></div></div><div class="center" style="padding:10px">Загрузка…</div></main>
 <nav class="tabs" id="tabs" hidden></nav>
@@ -3947,7 +3953,12 @@ const hp = new URLSearchParams(location.hash.slice(1));
 let TOKEN = hp.get("t") || "";
 if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
 
+// Просмотр «как пользователь»: администратор видит экраны сотрудника, но ничего не меняет
+let PREVIEW = null;
+const PV_RO = ["mypass", "myapp", "myfwd", "myvac", "mywatch", "profile"];
+const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
 async function call(action, args) {
+  if (PREVIEW && PV_RO.includes(action)) throw new Error("Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
   try { return await call0(action, args); } finally { busyOff(bs); }
 }
@@ -4164,6 +4175,7 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
 };
 const ic = (n, c) => '<svg class="ico' + (c ? " " + c : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || IC.more) + "</svg>";
@@ -4436,7 +4448,9 @@ async function boxSheet(a) {
     '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
     tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + "</div>" +
-    '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>");
+    '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
+    '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button></div>");
+  m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
   const again = () => boxSheet(a);
   const act = {
     pass: async () => { if (!confirm("Задать " + a + " новый пароль? Старый перестанет работать.")) return; const r = await call("adm_pass", { addr: a }); m.close(); secretSheet("Новый пароль ящика", a, r.password, "Старый пароль больше не работает."); },
@@ -4569,8 +4583,14 @@ function myVac(d) {
   s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
 }
 async function vMy() {
-  const d = (await call("my")).box;
-  const first = (ME.name || "").split(" ")[0];
+  let d;
+  if (PREVIEW) {
+    const b = (await call("box", { addr: PREVIEW.a })).box;
+    const v = b.vac ? await mbcall(PREVIEW.a, "vac_get").catch(() => null) : null;
+    d = Object.assign({}, b, { vac: { on: !!b.vac, text: v && v.text ? v.text : "" } });
+  }
+  else d = (await call("my")).box;
+  const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
   let h = '<div class="hero">' + ring(d.q > 0 ? p : 0.02, fmtB(d.used), d.q > 0 ? "из " + fmtB(d.q) : "без лимита") +
     '<div class="a">' + e(d.a) + '</div><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + "</div></div>";
@@ -4581,7 +4601,7 @@ async function vMy() {
   const vt = d.vac.text ? (d.vac.text.length > 40 ? d.vac.text.slice(0, 40) + "…" : d.vac.text) : "";
   h += '<div class="card">' +
     tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
-    tgl("vac", "Автоответ", d.vac.on ? "«" + e(vt) + '» · <a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") +
+    tgl("vac", "Автоответ", d.vac.on ? (vt ? "«" + e(vt) + "» · " : "включён · ") + '<a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") +
     tgl("watch", "Новые письма в MAX", d.watch ? "бот пришлёт уведомление" : "уведомления выключены", d.watch, "bell") + "</div>";
   h += '<div class="card"><div class="row"><span class="k">Паролей приложений</span><span class="v">' + d.napp + " из 5</span></div></div>";
   $("#main").innerHTML = h;
@@ -4600,13 +4620,13 @@ async function vMy() {
 // ---------- Настройка почты
 const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"], ["mac", "Mac"], ["web", "Браузер"]];
 function howto(p) {
-  const host = e(ME.host), login = e(ME.box || "ваш полный адрес"), tb = "https://www.thunderbird.net/ru/";
+  const host = e(ME.host), login = e(myBox() || "ваш полный адрес"), tb = "https://www.thunderbird.net/ru/";
   const A = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + "</a>";
-  const prof = ME.box ? '<button id="pf" class="wide">' + ic("phone") + "Установить профиль</button>" : "";
+  const prof = myBox() ? '<button id="pf" class="wide">' + ic("phone") + "Установить профиль</button>" : "";
   const S = {
     android: [["Установите Thunderbird", "Из " + A("https://play.google.com/store/apps/details?id=net.thunderbird.android", "Google Play") + ", а без него — из " + A("https://f-droid.org/packages/net.thunderbird.android/", "F-Droid") + "."],
       ["«Добавить учётную запись»", "Введите адрес и пароль — серверы подставятся сами."], ["Готово", "Подойдёт и Gmail: «Добавить аккаунт» → «Другой»."]],
-    iphone: ME.box
+    iphone: myBox()
       ? [["Установите профиль", "Нажмите кнопку и откройте ссылку в Safari → «Разрешить». Ссылка одноразовая, действует 15 минут." + prof],
         ["Подтвердите в «Настройках»", "«Профиль загружен» → «Установить». Отдельный пароль приложения уже внутри."],
         ["Или вручную", "«Настройки» → «Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое». Сервер — <code>" + host + "</code>, логин — <code>" + login + "</code>."]]
@@ -4614,7 +4634,7 @@ function howto(p) {
     windows: [["Скачайте Thunderbird", A(tb, "С сайта Mozilla") + ", бесплатно."], ["Имя, адрес и пароль", "→ «Продолжить» — серверы найдутся сами."],
       ["Outlook вместо Thunderbird?", "«Файл» → «Добавить учётную запись» → «Настроить вручную» → IMAP, данные ниже."]],
     mac: [["Откройте «Почту»", "«Добавить учётную запись» → «Другая учётная запись «Почты»»."], ["Имя, адрес, пароль", "Если спросит серверы — <code>" + host + "</code>."]]
-      .concat(ME.box ? [["Или профилем", "Настроит всё сам, с отдельным паролем." + prof]] : []).concat([["Или Thunderbird", A(tb, "Скачать с сайта Mozilla") + "."]]),
+      .concat(myBox() ? [["Или профилем", "Настроит всё сам, с отдельным паролем." + prof]] : []).concat([["Или Thunderbird", A(tb, "Скачать с сайта Mozilla") + "."]]),
     web: ME.nc ? [["Откройте облако", A(e(ME.nc), e(ME.nc.replace("https://", ""))) + "."], ["Войдите", "Логин — <code>" + login + "</code>, пароль — пароль ящика."], ["Почта", "Приложение «Почта» в верхнем меню."]] : null,
   }[p];
   if (!S) return '<div class="card">' + empty("globe", "Веб-почты нет", "На этом сервере веб-почта не настроена — пользуйтесь почтовой программой.") + "</div>";
@@ -4625,11 +4645,13 @@ function vSetup() {
   let h = '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + t + "</button>").join("") + "</div>";
   h += howto(PLAT);
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
-  h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", ME.box || "ваш полный адрес", !!ME.box) +
+  h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", myBox() || "ваш полный адрес", !!myBox()) +
     '<div class="ports"><div><b>IMAP</b><span>993 · SSL/TLS</span></div><div><b>SMTP</b><span>465 · SSL/TLS</span></div><div><b>или SMTP</b><span>587 · STARTTLS</span></div></div></div>';
   h += '<div class="card"><h2>Оформление</h2><div class="seg">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет ' + k + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + ')"></button>').join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона.</div></div>';
+  if (ME.role === "admin" && !PREVIEW)
+    h += '<div class="card"><h2>Как видят сотрудники</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Настройка». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + "Смотреть как пользователь</button></div></div>";
   $("#main").innerHTML = h;
   const M = $("#main");
   M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
@@ -4637,6 +4659,7 @@ function vSetup() {
   M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-ac]").forEach((b) => (b.onclick = () => { PREF.acc = b.dataset.ac; savePrefs(); hap("s"); vSetup(); }));
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
+  if ($("#pvs")) $("#pvs").onclick = pickPreview;
 }
 
 const ICO = {
@@ -4682,16 +4705,51 @@ async function start() {
   $("#ttl").textContent = ME.role === "admin" ? "Панель сервера" : "Моя почта";
   $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
   if (ME.role === "none") { $("#main").innerHTML = '<div class="card">' + empty("mail", "Ящика пока нет", "Напишите боту в MAX — там можно получить ящик или привязать свой.") + "</div>"; return; }
+  const tabs = ownTabs();
+  setTabs(tabs);
+  setBadge(ME.requests || 0);
+  go(tabs[0]);
+}
+function ownTabs() {
   const tabs = ME.role === "admin" ? ["dash", "events", "boxes", "people"] : [];
   if (ME.box) tabs.push("my");
   tabs.push("setup");
+  return tabs;
+}
+function setTabs(tabs) {
   const nav = $("#tabs");
   nav.innerHTML = tabs.map((t) => '<button data-t="' + t + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg></b>" + VIEWS[t][1] + "</button>").join("");
   nav.hidden = false;
   nav.querySelectorAll("button").forEach((b) => (b.onclick = () => { if (b.dataset.t !== TAB) go(b.dataset.t); }));
   FIRST = tabs[0];
+}
+function previewStart(addr, name) {
+  PREVIEW = { a: addr, name: name || "" };
+  const pv = $("#pvb");
+  pv.innerHTML = ic("eye") + "<span>Как видит <b>" + e(addr) + '</b></span><button id="pvx">Выйти</button>';
+  pv.hidden = false;
+  $("#pvx").onclick = previewStop;
+  $("#ttl").textContent = "Моя почта";
+  $("#sub").textContent = ME.host + (name ? " · " + name : "");
+  setTabs(["my", "setup"]);
+  hap("n", "success");
+  go("my");
+}
+function previewStop() {
+  PREVIEW = null;
+  $("#pvb").hidden = true;
+  $("#ttl").textContent = "Панель сервера";
+  $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
+  setTabs(ownTabs());
   setBadge(ME.requests || 0);
-  go(tabs[0]);
+  go(FIRST);
+}
+async function pickPreview() {
+  let list;
+  try { list = (await call("boxes")).boxes; } catch (x) { return fail(x); }
+  if (!list.length) return toast("Ящиков пока нет", true);
+  const m = sheet("<h3>" + ic("eye") + " Чьими глазами посмотреть?</h3><div class=\"list\">" + list.map((b) => '<div class="li" data-pa="' + e(b.a) + '" data-pn="' + e(b.user || b.name || "") + '">' + avatar(b.name, b.a) + '<div class="t"><div class="a">' + e(b.a) + '</div><div class="muted">' + e(b.user || b.name || "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>");
+  m.querySelectorAll("[data-pa]").forEach((x) => (x.onclick = () => { m.close(); previewStart(x.dataset.pa, x.dataset.pn); }));
 }
 start();
 })();
