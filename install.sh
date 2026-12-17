@@ -1480,7 +1480,13 @@ st_sync_domains() {
   while IFS=$'\t' read -r id name; do
     [[ -n "$name" ]] && ! is_mail_domain "$name" || continue
     if [[ "$old_doms" == *" $name "* ]]; then
-      rc=0; st_delete_domain "$id" || rc=$?
+      # Сразу после перезапуска Stalwart удаление иногда не проходит — пробуем ещё
+      for _ in 1 2 3 4 5; do
+        rc=0; st_delete_domain "$id" || rc=$?
+        [[ $rc -eq 1 ]] || break
+        sleep 3
+      done
+      [[ $rc -ne 1 ]] || warn "Stalwart: старый домен $name удалить не удалось — он оставлен как дополнительный (js-mail domain del $name)."
       if [[ $rc -eq 0 ]]; then
         ok "Stalwart: удалён старый домен $name (ящиков в нём не было)."
         REMOVED_DOMAINS+=" $name"
