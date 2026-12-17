@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.28.0"
+JS_VERSION="1.29.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3942,7 +3942,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box
 .agrid{gap:10px}
 .agrid button{border:1px solid var(--line);border-radius:18px;padding:14px 4px;font-weight:600}
 .agrid button b{font-size:24px}
-.hero{border-radius:26px;padding:22px 18px;position:relative;overflow:hidden;background:radial-gradient(circle at 15% 0%,rgba(255,255,255,.28),transparent 45%),linear-gradient(135deg,var(--acc),var(--acc2) 65%,#ec4899);box-shadow:0 18px 40px -18px var(--glow)}
+.hero{border-radius:26px;padding:22px 18px;position:relative;overflow:hidden;background:radial-gradient(circle at 15% 0%,rgba(255,255,255,.28),transparent 45%),linear-gradient(135deg,var(--acc),var(--acc2) 65%,var(--acc3,#ec4899));box-shadow:0 18px 40px -18px var(--glow)}
 .ev .i{border-radius:13px}
 .day{letter-spacing:.04em;margin:16px 4px 8px}
 .upd{margin:10px 0 4px}
@@ -4114,6 +4114,65 @@ h2+.td{border-top:0}
 .mbody{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
 .mbody a{color:var(--acc)}
 .ms .dsn{color:var(--bad);font-weight:600;margin-right:6px}
+.lt{transform-origin:18px 100%;will-change:transform,opacity}
+@media (max-width:899px){.tabs,.fab{transition:transform .35s cubic-bezier(.2,.8,.2,1)}body.tdn .tabs{transform:translateY(calc(100% + 30px))}body.tdn .fab{transform:translateY(84px)}}
+.ml{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ml.lp{background:var(--tint);border-radius:12px}
+.mmh{padding:0 4px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.mmh b{display:block;font-size:15px}
+.mmh .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmenu{display:flex;flex-direction:column}
+.sheet .mmenu button{width:100%;background:none;color:var(--ink);justify-content:flex-start;text-align:left;padding:13px 8px;border-radius:12px;font-weight:500;font-size:15px;box-shadow:none}
+.mmenu button:active{background:var(--tint)}
+.mmenu button .ico{color:var(--acc);margin-right:6px}
+.mmenu button.dng,.mmenu button.dng .ico{color:var(--bad)}
+.rg{transition:stroke-dasharray 1.3s cubic-bezier(.2,.8,.2,1) .1s}
+.mcard{perspective:1200px;margin-bottom:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mci{position:relative;transition:transform .7s cubic-bezier(.3,.9,.3,1);transform-style:preserve-3d}
+.mcard.fl .mci{transform:rotateY(180deg)}
+.mcf,.mcb{-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:26px}
+.mcf{position:relative;overflow:hidden;color:#fff;padding:16px 18px 18px;min-height:212px;display:flex;flex-direction:column;justify-content:space-between;
+  background:radial-gradient(circle at 88% -10%,rgba(255,255,255,.34),transparent 45%),radial-gradient(circle at -10% 115%,rgba(255,255,255,.16),transparent 40%),linear-gradient(135deg,var(--acc),var(--acc2) 60%,var(--acc3,#ec4899));box-shadow:0 18px 40px -18px var(--glow)}
+.mcf::after{content:"";position:absolute;right:-50px;bottom:-70px;width:210px;height:210px;border-radius:50%;border:30px solid rgba(255,255,255,.08);pointer-events:none}
+.mcb{position:absolute;inset:0;transform:rotateY(180deg);background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;text-align:center}
+.mctop{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;opacity:.95;position:relative;z-index:1}
+.mclogo{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.22);display:inline-flex;align-items:center;justify-content:center}
+.mclogo .ico{width:15px;height:15px}
+.mcflip{margin-left:auto;display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
+.mcflip .ico{width:13px;height:13px}
+.mcrow{display:flex;align-items:center;gap:16px;margin-top:12px;position:relative;z-index:1}
+.mcrow svg{width:108px;height:108px;flex:none;margin:0}
+.mct{min-width:0}
+.mct .h{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.mct .a{font-size:14px;font-weight:600;opacity:.92;word-break:break-all;margin-top:4px}
+.mcq{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
+.mcq i{width:8px;height:8px;border-radius:50%}
+.mcqr svg{width:116px;height:116px;background:#fff;padding:6px;border-radius:12px;display:block;margin:0 auto}
+.mcba{font-weight:700;margin-top:8px;word-break:break-all;font-size:14px}
+.mcbb{display:flex;gap:8px;margin-top:10px}
+.mcbb button{padding:8px 12px;font-size:13px}
+.dense .ml{padding:7px 0;gap:10px}
+.dense .ml .mp{display:none}
+.dense .ml .av{width:32px;height:32px;font-size:12px}
+.dense .ml .md{width:10px;height:10px}
+.dense .mgrp{padding:10px 0 2px}
+.dense .li{padding-top:8px;padding-bottom:8px}
+.accs{flex-wrap:wrap}
+.seg button .ico{width:15px;height:15px;margin:0 5px -2px -2px}
+.sprog .sph{display:flex;gap:14px;align-items:center}
+.sprog .spn{width:56px;height:56px;border-radius:18px;flex:none;display:flex;align-items:baseline;justify-content:center;padding-top:13px;font-size:22px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.sprog .spn span{font-size:13px;opacity:.8;font-weight:700}
+.sprog .sph b{font-size:16px}
+.spbar{height:8px;border-radius:99px;background:var(--line);margin:14px 0 6px;overflow:hidden}
+.spbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.spi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.spi:first-of-type{border-top:0}
+.spi .t{flex:1;min-width:0;font-size:14px}
+.spi .spc{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);flex:none}
+.spi .spc .ico{width:16px;height:16px}
+.spi.ok .spc{background:#22c55e;color:#fff}
+.spi.ok .t{color:var(--mute)}
+.spi button{padding:7px 12px;font-size:13px}
 .avw{position:relative;flex:none;align-self:flex-start}
 .ml .av{width:40px;height:40px;border-radius:50%;font-size:14.5px}
 .ml .md{position:absolute;top:-1px;right:-1px;width:12px;height:12px;margin:0;border:2.5px solid var(--card);display:none}
@@ -4303,7 +4362,15 @@ let FIRST = "";
 function syncBack() {
   try { if (!W || !W.BackButton) return; if (BACK.length || (TAB && TAB !== FIRST)) W.BackButton.show(); else W.BackButton.hide(); } catch (x) { /* старый MAX */ }
 }
-window.addEventListener("scroll", () => { const h = $("#hd"); if (h) h.classList.toggle("sc", window.scrollY > 44); }, { passive: true });
+let LASTY = 0;
+window.addEventListener("scroll", () => {
+  const y = window.scrollY, h = $("#hd"), lt = $("#lt");
+  if (h) h.classList.toggle("sc", y > 44);
+  if (lt) { const k = Math.min(Math.max(y, 0), 64) / 64; lt.style.transform = "scale(" + (1 - k * 0.2).toFixed(3) + ")"; lt.style.opacity = (1 - k * 0.9).toFixed(2); }
+  if (y > LASTY + 8 && y > 140) document.body.classList.add("tdn");
+  else if (y < LASTY - 8 || y < 60) document.body.classList.remove("tdn");
+  if (Math.abs(y - LASTY) > 8) LASTY = y;
+}, { passive: true });
 function onBack() { if (BACK.length) BACK[BACK.length - 1](); else if (TAB !== FIRST) go(FIRST); }
 try { if (W && W.BackButton) W.BackButton.onClick(onBack); } catch (x) { /* старый MAX */ }
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && BACK.length) BACK[BACK.length - 1](); });
@@ -4432,11 +4499,18 @@ const SK = {
   tiles: () => '<div class="tiles">' + '<div class="card"><div class="sk" style="width:60%"></div><div class="sk" style="height:24px;width:45%"></div><div class="sk"></div></div>'.repeat(4) + "</div>",
   list: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="av sk" style="margin:0"></span><div class="t"><div class="sk" style="width:70%"></div><div class="sk" style="width:40%"></div></div></div>'.repeat(n || 5) + "</div>",
   hero: () => '<div class="hero"><div class="sk" style="width:120px;height:120px;border-radius:50%;margin:0 auto;opacity:.4"></div></div>',
+  mrows: (n) => '<div class="sk" style="width:32%;height:14px;margin-top:2px"></div>' + '<div class="ml" style="animation:none"><span class="avw"><span class="av sk" style="margin:0;border-radius:50%"></span></span><div class="t"><div class="sk" style="width:50%;margin-top:4px"></div><div class="sk" style="width:85%"></div></div></div>'.repeat(n || 6),
+  chips: (n) => '<span class="sk" style="display:inline-block;width:110px;height:36px;border-radius:99px;margin:0"></span>'.repeat(n || 4),
+  mcard: () => '<div class="mcard"><div class="mci"><div class="mcf"><div class="mctop"><span class="sk" style="width:90px;opacity:.35;margin:0"></span></div><div class="mcrow"><div class="sk" style="width:104px;height:104px;border-radius:50%;opacity:.3;margin:0;flex:none"></div><div style="flex:1"><div class="sk" style="width:75%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div></div></div><div></div></div></div></div>',
+  agrid: () => '<div class="agrid card3">' + '<button disabled style="opacity:1"><b><span class="sk" style="display:block;width:24px;height:24px;margin:0"></span></b><span class="sk" style="display:block;width:60%;margin:8px auto 0"></span></button>'.repeat(6) + "</div>",
+  rows: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="tic sk" style="margin:0"></span><div class="t"><div class="sk" style="width:40%"></div><div class="sk" style="width:65%"></div></div></div>'.repeat(n || 4) + "</div>",
+  steps: () => '<div class="card">' + '<div class="step"><span class="sk" style="width:28px;height:28px;border-radius:50%;margin:0;flex:none"></span><div class="sc" style="flex:1"><div class="sk" style="width:45%"></div><div class="sk" style="width:80%"></div></div></div>'.repeat(3) + "</div>",
 };
 const SKEL = {
   dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
   events: () => SK.list(7), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
-  my: () => SK.hero() + SK.tiles(), setup: () => SK.card(4),
+  my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + SK.agrid() + SK.rows(4),
+  setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),
 };
 // Цветной кружок с инициалами
 function avatar(name, addr) {
@@ -4447,23 +4521,29 @@ function avatar(name, addr) {
   return '<span class="av" style="background:hsl(' + h + ',55%,52%)">' + e(ini) + "</span>";
 }
 // Кольцо заполнения: доля 0..1, подписи в центре
-function ring(frac, t1, t2) {
+function ring(frac, t1, t2, col) {
   const c = 2 * Math.PI * 15, f = Math.max(0.02, Math.min(1, frac || 0));
   return '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.4"/>' +
-    '<circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
+    '<circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="' + (col || "#fff") + '" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 ' + c.toFixed(1) + '" data-da="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
     '<text x="18" y="18" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fff">' + e(t1) + "</text>" +
     '<text x="18" y="23.5" text-anchor="middle" font-size="3.4" fill="#fff" opacity=".85">' + e(t2) + "</text></svg>";
 }
-// Линия тренда для плитки
-function spark(vals, color) {
+// Кольца плавно наполняются после показа
+function ringGo(root) {
+  const rs = (root || document).querySelectorAll(".rg[data-da]");
+  requestAnimationFrame(() => requestAnimationFrame(() => rs.forEach((r) => { r.setAttribute("stroke-dasharray", r.dataset.da); r.removeAttribute("data-da"); })));
+}
+// Линия тренда для плитки; rel — от наименьшего до наибольшего (видно даже малый рост)
+function spark(vals, color, rel) {
   if (!vals || vals.length < 2) return "";
-  const mx = Math.max(1, ...vals), W0 = 100, H = 26;
-  const pts = vals.map((v, i) => ((i / (vals.length - 1)) * W0).toFixed(1) + "," + (H - 2 - (v / mx) * (H - 6)).toFixed(1)).join(" ");
+  const mn = rel ? Math.min(...vals) : 0, mx = Math.max(mn + 1, ...vals), W0 = 100, H = 26;
+  const pts = vals.map((v, i) => ((i / (vals.length - 1)) * W0).toFixed(1) + "," + (H - 2 - ((v - mn) / (mx - mn)) * (H - 6)).toFixed(1)).join(" ");
   return '<svg viewBox="0 0 ' + W0 + " " + H + '" preserveAspectRatio="none"><polyline fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" points="' + pts + '"/></svg>';
 }
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 // ---------- Значки в одном стиле (линейные)
 const IC = {
+  laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
   in: '<path d="M12 3v10m-4-4 4 4 4-4"/><path d="M3 14h4l2 3h6l2-3h4v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   spam: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/>',
@@ -4564,17 +4644,25 @@ function bindSwipe(root) {
   });
 }
 // Оформление: тема и цвет; храним в браузере или в хранилище MAX на устройстве
-const ACC = { violet: ["#6366f1", "#a855f7"], blue: ["#2563eb", "#06b6d4"], green: ["#059669", "#22c55e"], orange: ["#f97316", "#ef4444"], pink: ["#ec4899", "#8b5cf6"] };
-let PREF = { theme: "", acc: "violet", fs: "", onb: 0 };
+const ACC = { violet: ["#6366f1", "#a855f7", "#ec4899"], blue: ["#2563eb", "#06b6d4", "#0ea5e9"], teal: ["#0d9488", "#06b6d4", "#22c55e"], green: ["#059669", "#22c55e", "#84cc16"],
+  amber: ["#d97706", "#f59e0b", "#ef4444"], orange: ["#f97316", "#ef4444", "#f59e0b"], red: ["#e11d48", "#f97316", "#be123c"], pink: ["#ec4899", "#8b5cf6", "#f43f5e"],
+  indigo: ["#4338ca", "#6366f1", "#0ea5e9"], graphite: ["#334155", "#64748b", "#0f172a"] };
+const ACCN = { violet: "фиолетовый", blue: "синий", teal: "бирюзовый", green: "зелёный", amber: "янтарный", orange: "оранжевый", red: "красный", pink: "розовый", indigo: "индиго", graphite: "графит" };
+let PREF = { theme: "", acc: "violet", fs: "", dense: "", onb: 0 };
 const rgba = (h, o) => "rgba(" + parseInt(h.slice(1, 3), 16) + "," + parseInt(h.slice(3, 5), 16) + "," + parseInt(h.slice(5, 7), 16) + "," + o + ")";
 function applyPrefs() {
   const r = document.documentElement;
-  if (PREF.theme) r.dataset.theme = PREF.theme; else delete r.dataset.theme;
+  const hr = new Date().getHours(), th = PREF.theme === "time" ? (hr >= 20 || hr < 7 ? "dark" : "light") : PREF.theme;
+  if (th) r.dataset.theme = th; else delete r.dataset.theme;
+  r.classList.toggle("dense", !!PREF.dense);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
-  for (const k of ["--acc", "--acc2", "--tint", "--glow"]) r.style.removeProperty(k);
-  const a = ACC[PREF.acc];
-  if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
+  for (const k of ["--acc", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
+  const a = ACC[PREF.acc] && ACC[PREF.acc].slice();
+  const dk = th === "dark" || (!th && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (a && PREF.acc === "graphite" && dk) a[0] = "#94a3b8";
+  if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
 }
+setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
 async function loadPrefs() {
   let v = sget(LS, "jsm_pref");
   if (!v && W && W.DeviceStorage) {
@@ -4690,7 +4778,7 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const QUIET = ["myqr", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
 const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Отправляю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Отправляю тестовое письмо…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
@@ -4727,6 +4815,23 @@ function busyOff(st) { if (!st) return; clearTimeout(st.tm); if (st.shown && --B
     if (y0 !== null && dy > 80) { hap("i", "medium"); if (pg) pg.refresh(); else go(TAB); }
     y0 = null; ind.style.transform = "translate(-50%,-60px)";
   });
+})();
+// Смахнуть влево-вправо — соседняя вкладка
+(function () {
+  let x0 = null, y0 = 0, t0 = 0;
+  const skip = (el) => !!el.closest(".seg,.swc,svg,input,textarea,select,.chips,.accs,.modal,.page,.tabs,.mcard,.tiles,[data-noswipe]");
+  document.addEventListener("touchstart", (ev) => {
+    const t = ev.touches[0];
+    x0 = BACK.length || !TAB || ev.touches.length > 1 || wide() || t.clientX < 24 || t.clientX > window.innerWidth - 24 || skip(ev.target) ? null : t.clientX;
+    y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener("touchend", (ev) => {
+    if (x0 === null) return;
+    const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < order.length) { hap("s"); go(order[i]); }
+  }, { passive: true });
 })();
 // Нижняя шторка с кнопкой назад к предыдущей
 function subSheet(html, back) {
@@ -4930,7 +5035,7 @@ async function vDash() {
     tile({ to: "mailcard", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, x: spark(last7.map((x) => x.in), "var(--in)") }) +
     tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, x: spark(last7.map((x) => x.out), "var(--out)") }) +
     tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, x: spark(last7.map((x) => x.spam), "var(--spam)") }) +
-    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
+    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => x[1]), "var(--acc)", true) + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
     tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="muted">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
     tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: '<div class="muted">дней до продления</div>' }) + "</div>";
   // Проверка по разделам
@@ -5305,19 +5410,49 @@ function rowOut(r, done) {
     if (done) done();
   }, 320);
 }
-function bindMails(root, onGone, inbox) {
+function bindMails(root, onGone, role) {
+  const inbox = role === "inbox";
   root.querySelectorAll("[data-mid]").forEach((r) => {
-    if (r.dataset.mid) r.onclick = () => mailPage(r.dataset.mid, {
+    if (!r.dataset.mid) return;
+    const hk = {
       seen: () => { if (r.classList.contains("new")) { r.classList.remove("new"); if (inbox && !PREVIEW) setUnread(UNREAD - 1); } },
-      unread: () => { r.classList.add("new"); if (inbox && !PREVIEW) setUnread(UNREAD + 1); },
+      unread: () => { if (!r.classList.contains("new")) { r.classList.add("new"); if (inbox && !PREVIEW) setUnread(UNREAD + 1); } },
       gone: () => rowOut(r, onGone),
-    });
+    };
+    // Долгое нажатие (или правая кнопка мыши) — меню действий
+    let tm = 0, sx = 0, sy = 0, lp = false;
+    const menu = () => { lp = true; hap("i", "medium"); r.classList.add("lp"); setTimeout(() => r.classList.remove("lp"), 260); mailMenu(r, role || "", hk); };
+    r.addEventListener("pointerdown", (ev) => { lp = false; sx = ev.clientX; sy = ev.clientY; clearTimeout(tm); tm = setTimeout(menu, 480); });
+    r.addEventListener("pointermove", (ev) => { if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) clearTimeout(tm); });
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) r.addEventListener(t, () => clearTimeout(tm));
+    r.addEventListener("contextmenu", (ev) => { ev.preventDefault(); clearTimeout(tm); if (!lp) menu(); });
+    r.onclick = () => { if (lp) { lp = false; return; } mailPage(r.dataset.mid, hk); };
   });
+}
+function mailMenu(r, role, hk) {
+  if (PREVIEW) return toast(NOPV, true);
+  const isNew = r.classList.contains("new");
+  const sj = r.querySelector(".ms"), fr = r.querySelector(".mf span");
+  const it = [["open", "eye", "Открыть"]]
+    .concat(role === "junk" || role === "trash" ? [] : [[isNew ? "read" : "unread", "mail", isNew ? "Прочитанным" : "Непрочитанным"]])
+    .concat((MACT[role] || MACT[""]).filter((a) => a[0] !== "unread").map((a) => [a[0], a[1], a[2]]));
+  const m = sheet('<div class="mmh"><b>' + e(fr ? fr.textContent : "") + '</b><div class="muted">' + e(sj ? sj.textContent : "") + '</div></div><div class="mmenu">' +
+    it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-mo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
+  m.querySelectorAll("[data-mo]").forEach((b) => (b.onclick = async () => {
+    const op = b.dataset.mo; m.close();
+    if (op === "open") return mailPage(r.dataset.mid, hk);
+    if (op === "del" && (role === "trash" || role === "junk") && !confirm("Удалить письмо насовсем? Вернуть его не получится.")) return;
+    try {
+      const res = await call("mymailact", { id: r.dataset.mid, op: op });
+      hap("s"); toast(res.message);
+      if (res.gone) hk.gone(); else if (op === "unread") hk.unread(); else if (op === "read") hk.seen();
+    } catch (x) { fail(x); }
+  }));
 }
 // Почта по папкам, по 25 писем; fid — с какой папки начать (по умолчанию «Входящие»)
 async function mailsPage(fid) {
   if (PREVIEW) return toast(NOPV, true);
-  const m = page('<div class="seg" id="fseg"></div><div class="card" id="mlist">' + SK.list(6).replace('<div class="card">', "<div>") + "</div>", "Почта");
+  const m = page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
   const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg");
   let FL = [], cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" };
   try { FL = (await call("myfolders")).folders.filter((x) => !x.sub || x.total); } catch (x) { FL = []; }
@@ -5336,12 +5471,12 @@ async function mailsPage(fid) {
     box.insertAdjacentHTML("beforeend", mailRows(r.list, f.role === "sent" || f.role === "drafts", st));
     pos += r.list.length;
     if (pos < total) { box.insertAdjacentHTML("beforeend", '<div class="btns" id="mm"><button class="sec">Показать ещё</button></div>'); box.querySelector("#mm button").onclick = () => more().catch(fail); }
-    bindMails(box, () => { total--; pos--; head(); }, f.role === "inbox");
+    bindMails(box, () => { total--; pos--; head(); }, f.role);
   };
   const open = (id) => {
     cur = id; pos = 0; gen++;
     seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
-    box.innerHTML = SK.list(6).replace('<div class="card">', "<div>");
+    box.innerHTML = SK.mrows(6);
     more().catch((x) => { box.innerHTML = errBox(x.message); });
   };
   const chips = () => {
@@ -5382,15 +5517,6 @@ async function qrShow(kind, title, text, extra) {
   const svg = String(r.svg || ""), i = svg.indexOf("<svg");
   const m = sheet("<h3>" + ic("qr") + " " + e(title) + '</h3><p class="muted">' + text + '</p><div class="qr">' + (i >= 0 ? svg.slice(i) : "") + "</div>" + (extra || ""));
   return { m: m, r: r };
-}
-async function vCard() {
-  const a = myBox(), nm = (PREVIEW ? PREVIEW.name : ME.name) || "";
-  const o = await qrShow("vcard", "Моя визитка", "Наведите камеру телефона — адрес сохранится в контакты.",
-    '<div class="big" style="text-align:center">' + e(a) + "</div>" + (nm ? '<div class="muted" style="text-align:center">' + e(nm) + "</div>" : "") +
-    '<div class="btns" style="justify-content:center"><button id="vs">' + ic("share") + 'Поделиться адресом</button><button class="sec" id="vc">' + ic("copy") + "Скопировать</button></div>");
-  if (!o) return;
-  o.m.querySelector("#vs").onclick = () => share((nm ? nm + ", " : "") + "мой адрес: " + a);
-  o.m.querySelector("#vc").onclick = () => copyText(a, "Адрес скопирован");
 }
 // Настройки уведомлений о новых письмах
 function wpSheet(wp, after) {
@@ -5444,8 +5570,14 @@ async function vMy() {
   else { d = (await call("my")).box; if (d.unread !== null && d.unread !== undefined) setUnread(d.unread); }
   const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
-  let h = '<div class="hero">' + ring(d.q > 0 ? p : 0.02, fmtB(d.used), d.q > 0 ? "из " + fmtB(d.q) : "без лимита") +
-    '<div class="a">' + e(d.a) + '</div><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + "</div></div>";
+  const rcol = d.q > 0 ? (p >= 0.9 ? "#fda4af" : p >= 0.7 ? "#fde68a" : "#86efac") : "#fff";
+  let h = '<div class="mcard" id="mcard"><div class="mci"><div class="mcf">' +
+    '<div class="mctop"><span class="mclogo">' + ic("mail") + "</span><span>" + e(ME.host) + '</span><span class="mcflip">' + ic("qr") + "визитка</span></div>" +
+    '<div class="mcrow">' + ring(d.q > 0 ? p : 0.02, fmtB(d.used), d.q > 0 ? "из " + fmtB(d.q) : "без лимита", rcol) +
+    '<div class="mct"><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + '</div><div class="a">' + e(d.a) + "</div>" +
+    (d.q > 0 ? '<span class="mcq"><i style="background:' + rcol + '"></i>свободно ' + fmtB(Math.max(0, d.q - d.used)) + "</span>" : "") + "</div></div></div>" +
+    '<div class="mcb"><div class="mcqr" id="mcqr"><div class="sk" style="width:116px;height:116px;margin:0 auto"></div></div><div class="mcba">' + e(d.a) + "</div>" +
+    '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
   if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button></div></div>";
   if (d.unread !== null && d.unread !== undefined)
     h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
@@ -5462,6 +5594,20 @@ async function vMy() {
   h += '<div id="mycheck"></div><div id="mymore">' + SK.card(3) + '</div><div id="myrest"></div>';
   $("#main").innerHTML = h;
   const M = $("#main");
+  ringGo(M);
+  const mc = $("#mcard");
+  let qrOk = false;
+  const flip = async () => {
+    mc.classList.toggle("fl"); hap("i", "light");
+    if (!mc.classList.contains("fl") || qrOk) return;
+    qrOk = true;
+    if (PREVIEW) { $("#mcqr").innerHTML = '<div class="muted" style="padding:30px 10px">В просмотре визитка не показывается</div>'; return; }
+    try { const r = await call("myqr", { kind: "vcard" }); const sv = String(r.svg || ""), i = sv.indexOf("<svg"); $("#mcqr").innerHTML = i >= 0 ? sv.slice(i) : ""; }
+    catch (y) { qrOk = false; $("#mcqr").innerHTML = '<div class="muted">' + e(y.message) + "</div>"; }
+  };
+  mc.onclick = (ev) => { if (!ev.target.closest("button")) flip(); };
+  $("#mcs").onclick = () => share(((PREVIEW ? PREVIEW.name : ME.name) ? (PREVIEW ? PREVIEW.name : ME.name) + ", " : "") + "мой адрес: " + d.a);
+  $("#mcc").onclick = () => copyText(d.a, "Адрес скопирован");
   const pMore = (PREVIEW ? call("box_more", { addr: PREVIEW.a }) : call("my_more")).catch(() => null);
   const pFold = (PREVIEW ? mbcall(PREVIEW.a, "folders") : call("myfolders")).catch(() => null);
   const [x, f] = await Promise.all([pMore, pFold]);
@@ -5470,7 +5616,7 @@ async function vMy() {
   if (x) {
     $("#mymore").innerHTML = '<div class="card"><h2>Последние письма</h2>' + (x.recent.length ? mailRows(x.recent, false) : empty("in", "Писем пока нет", "Во «Входящих» пусто — новые письма появятся здесь.")) +
       '<div class="btns"><button class="sec" id="ml2">' + ic("in") + "Все письма</button>" + (ME.nc ? '<button class="sec" id="om">' + ic("mail") + "Открыть веб-почту</button>" : "") + "</div></div>";
-    bindMails($("#mymore"), () => vMy(), true);
+    bindMails($("#mymore"), () => vMy(), "inbox");
   } else $("#mymore").innerHTML = "";
   let rest = spaceHtml(d, f);
   if (x) {
@@ -5505,7 +5651,7 @@ async function vMy() {
   $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (y) { fail(y); } };
   for (const id of ["#ma", "#ma2"]) if ($(id)) $(id).onclick = () => { if (PREVIEW) return call("myapp").catch(fail); addDevice(vMy); };
   $("#ms").onclick = () => go("setup");
-  $("#mv").onclick = () => (PREVIEW ? call("myqr").catch(fail) : vCard());
+  $("#mv").onclick = () => { window.scrollTo({ top: 0, behavior: "smooth" }); if (!mc.classList.contains("fl")) flip(); };
   $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
   if ($("#nm")) $("#nm").onclick = async () => {
     if (PREVIEW) return call("mynotme").catch(fail);
@@ -5546,9 +5692,37 @@ function howto(p) {
   if (!S) return '<div class="card">' + empty("globe", "Веб-почты нет", "На этом сервере веб-почта не настроена — пользуйтесь почтовой программой.") + "</div>";
   return '<div class="card"><div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div></div>";
 }
+// Насколько почта настроена: по входам с устройств и настройкам ящика
+async function setupProg() {
+  if (!$("#sprog")) return;
+  let d, x;
+  try {
+    [d, x] = await Promise.all([PREVIEW ? call("box", { addr: PREVIEW.a }).then((r) => r.box) : call("my").then((r) => r.box),
+      (PREVIEW ? call("box_more", { addr: PREVIEW.a }) : call("my_more")).catch(() => null)]);
+  } catch (y) { if ($("#sprog")) $("#sprog").remove(); return; }
+  const el = $("#sprog"); if (!el) return;
+  const lg = (x && x.logins) || [], has = (re) => lg.some((l) => re.test(l.via || ""));
+  const it = [["phone", "Почта на телефоне или компьютере", has(/imap|jmap|pop/) || !!(x && x.apps.length), "dev", "Как?"],
+    ["send", "Отправка писем из программы", has(/sub|smtp/), "dev", "Как?"]]
+    .concat(ME.nc ? [["globe", "Веб-почта в облаке", has(/http/), "web", "Как?"]] : [])
+    .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить"]]);
+  const n = it.filter((i) => i[2]).length, all = n === it.length, pc = Math.round((n * 100) / it.length);
+  el.innerHTML = '<div class="card sprog"><div class="sph"><div class="spn">' + n + "<span>/" + it.length + "</span></div><div><b>" + (all ? "Всё настроено" : "Почта настроена на " + pc + "%") +
+    '</b><div class="muted">' + (all ? "Пользуйтесь на всех устройствах" : "Осталось " + (it.length - n) + " " + plural(it.length - n, "шаг", "шага", "шагов")) + '</div></div></div><div class="spbar"><i style="width:0" data-w="' + pc + '%"></i></div>' +
+    it.map((i) => '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
+  requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.querySelector(".spbar i"); if (b) b.style.width = b.dataset.w; }));
+  const act = {
+    dev: () => jump(document.querySelector(".steps")), web: () => { PLAT = "web"; vSetup(); },
+    app: () => (PREVIEW ? call("myapp").catch(fail) : addDevice(vSetup)),
+    watch: async () => { try { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vSetup(); } catch (y) { fail(y); } },
+    sig: () => (PREVIEW ? call("mysig").catch(fail) : sigSheet(d.sig, ME.name, d.a, async (t) => { await call("mysig", { text: t }); vSetup(); })),
+  };
+  el.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => act[b.dataset.sp]()));
+}
 function vSetup() {
   PLAT = PLAT || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
-  let h = '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + t + "</button>").join("") + "</div>";
+  const PLI = { android: "phone", iphone: "phone", windows: "laptop", mac: "laptop", web: "globe" };
+  let h = (myBox() ? '<div id="sprog"></div>' : "") + '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + ic(PLI[k]) + t + "</button>").join("") + "</div>";
   h += howto(PLAT);
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
   if (myBox()) {
@@ -5559,10 +5733,11 @@ function vSetup() {
   }
   h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", myBox() || "ваш полный адрес", !!myBox()) +
     '<div class="ports"><div><b>IMAP</b><span>993 · SSL/TLS</span></div><div><b>SMTP</b><span>465 · SSL/TLS</span></div><div><b>или SMTP</b><span>587 · STARTTLS</span></div></div></div>';
-  h += '<div class="card"><h2>Оформление</h2><div class="seg">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
-    '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет ' + k + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + ')"></button>').join("") + "</div>" +
+  h += '<div class="card"><h2>Оформление</h2><div class="seg">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"], ["time", "По времени"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')"></button>').join("") + "</div>" +
+    '<div class="lbl">Список писем</div><div class="seg">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Размер текста</div><div class="seg">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
-    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона.</div></div>';
+    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00.</div></div>';
   if (ME.role === "admin" && !PREVIEW)
     h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Настройка». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + "Смотреть как пользователь</button></div></div>";
   $("#main").innerHTML = h;
@@ -5572,9 +5747,11 @@ function vSetup() {
   M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-ac]").forEach((b) => (b.onclick = () => { PREF.acc = b.dataset.ac; savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => { PREF.fs = b.dataset.fs; savePrefs(); hap("s"); vSetup(); }));
+  M.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => { PREF.dense = b.dataset.dn; savePrefs(); hap("s"); vSetup(); }));
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
   if ($("#pvs")) $("#pvs").onclick = pickPreview;
   if ($("#qi")) $("#qi").onclick = () => qrShow("profile", "iPhone: профиль почты", "Наведите камеру iPhone → откроется Safari → «Разрешить» → в «Настройках» «Профиль загружен» → «Установить». Внутри — отдельный пароль приложения. Код одноразовый, действует 15 минут.");
+  setupProg();
   if ($("#qa")) $("#qa").onclick = () => qrShow("android", "Android: данные для входа", "Наведите камеру — появятся сервер и логин. В Thunderbird или «Почте»: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит.");
 }
 
@@ -5600,6 +5777,7 @@ async function go(t) {
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
   const first = !TAB;
   TAB = t;
+  document.body.classList.remove("tdn");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
