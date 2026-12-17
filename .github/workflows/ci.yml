@@ -150,8 +150,28 @@ jobs:
           docker exec vps js-mail dmarc
           docker exec vps js-mail report month
           docker exec vps test -s /opt/js-mail/disk-history
+          docker exec vps js-mail mailbox copy ci ci2
+          for i in $(seq 1 30); do docker exec vps js-mail mailbox copy status | grep -q '✅' && break; sleep 2; done
+          docker exec vps js-mail mailbox copy status | tee /tmp/copy.txt
+          grep -q '✅' /tmp/copy.txt
+          docker exec -e ASSUME_YES=1 vps js-mail mailbox rename ci2 ci3@example.net
+          docker exec vps js-mail mailbox list | tee /tmp/mbl.txt
+          grep -q 'ci3@example.net' /tmp/mbl.txt
+          grep -q 'ci2@example.net' /tmp/mbl.txt
+          docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
+            --user 'ci3@example.net:CiBox_Pass_789' 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
+          docker exec vps js-mail selfreg on
+          docker exec vps js-mail selfreg status | grep -q 'открыта'
+          docker exec vps js-mail selfreg quota 2
+          docker exec vps js-mail selfreg off
+          docker exec vps js-mail invite add example.net 3 2 | tee /tmp/inv.txt
+          INV=$(grep -o 'j[0-9a-f]\{10\}' /tmp/inv.txt | head -n 1); test -n "$INV"
+          docker exec vps js-mail invite list | grep -q "$INV"
+          docker exec vps js-mail invite del "$INV"
+          docker exec vps js-mail users
+          ! docker exec vps js-mail web on
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
-          docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci2
+          docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci3
           ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
 
       - name: Журналы при ошибке
