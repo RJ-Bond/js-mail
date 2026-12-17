@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.19.0"
+JS_VERSION="1.20.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3619,8 +3619,8 @@ web_write_app() {
 <title>JS Mail</title>
 <script src="https://st.max.ru/js/max-web-app.js"></script>
 <style>
-:root{--bg:#f2f3f7;--card:#fff;--ink:#16181d;--mute:#6b7280;--line:#e5e7eb;--acc:#4f46e5;--acc2:#7c3aed;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:16px}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#191c22;--ink:#eceef2;--mute:#9aa1ad;--line:#2a2e37;--acc:#818cf8;--acc2:#a78bfa}}
+:root{--bg:#f4f5fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:rgba(15,23,42,.08);--acc:#6366f1;--acc2:#a855f7;--ok:#16a34a;--warn:#d97706;--bad:#e11d48;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:20px;--tint:rgba(99,102,241,.1);--glass:rgba(244,245,250,.78);--sh:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.14);--glow:rgba(99,102,241,.45)}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:18px 18px 22px;border-radius:0 0 24px 24px}
@@ -3741,13 +3741,104 @@ select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px s
 .ev .go{color:var(--acc);font-weight:600}
 .day{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:14px 4px 6px}
 pre.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;white-space:pre-wrap;word-break:break-all;background:var(--bg);border-radius:10px;padding:10px;max-height:55vh;overflow:auto}
+/* Современный вид */
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.006em;min-height:100vh;padding-bottom:calc(104px + env(safe-area-inset-bottom));
+  background:radial-gradient(900px 420px at 110% -8%,rgba(168,85,247,.13),transparent 60%),radial-gradient(800px 380px at -15% -5%,rgba(99,102,241,.12),transparent 60%),var(--bg);background-attachment:fixed}
+header{position:sticky;top:0;z-index:6;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);color:var(--ink);padding:10px 16px;border-radius:0;border-bottom:1px solid transparent;transition:border-color .2s;display:flex;align-items:center;gap:10px}
+header.sc{border-bottom-color:var(--line)}
+header .logo{width:34px;height:34px;flex:none;border-radius:10px;box-shadow:0 6px 16px -6px var(--glow)}
+header .logo svg{width:100%;height:100%}
+header .bt{flex:1;min-width:0}
+header h1{font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{opacity:1;color:var(--mute);font-size:12px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .ht{font-weight:700;font-size:15px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;white-space:nowrap}
+header.sc .ht{opacity:1;transform:none}
+.lt{max-width:720px;margin:0 auto;padding:14px 18px 2px;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.lt:empty{display:none}
+main{padding:12px 14px}
+.card{border-radius:var(--r);padding:16px;margin-bottom:12px;border:1px solid var(--line);box-shadow:var(--sh)}
+.card h2{font-size:15px;text-transform:none;letter-spacing:-.01em;color:var(--ink);font-weight:700;margin-bottom:12px}
+.row{padding:9px 0}
+.v,.n,.big,.tile .n,.stat .n,.cnt,.badge{font-variant-numeric:tabular-nums}
+.chip{background:var(--bg);border:1px solid var(--line);padding:6px 11px}
+.dot{box-shadow:0 0 0 3px rgba(22,163,74,.16)}
+.dot.bad{box-shadow:0 0 0 3px rgba(225,29,72,.16)}
+.bar{height:6px;background:rgba(127,127,127,.16)}
+.bar i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+button,.btn{border-radius:14px;padding:11px 16px;font-weight:600;letter-spacing:-.005em;transition:transform .12s ease,opacity .2s,background .2s,box-shadow .2s}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+.btns>button:not(.sec):not(.danger),.btns>.btn:not(.sec),.switch>button:not(.sec){background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--glow)}
+button.sec,.btn.sec{background:var(--tint);color:var(--acc)}
+button.danger{background:var(--bad);box-shadow:0 8px 18px -8px rgba(225,29,72,.5)}
+.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;border:1px solid var(--line);border-radius:26px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);padding:6px;gap:2px;box-shadow:0 14px 34px -14px rgba(15,23,42,.35)}
+.tabs button{font-size:10.5px;padding:7px 2px 6px;border-radius:20px;font-weight:600;transition:color .2s,background .25s}
+.tabs button b{height:24px;margin-bottom:2px}
+.tabs svg{width:24px;height:24px;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{background:var(--tint);color:var(--acc)}
+.tabs button.on svg{stroke-width:2.2}
+.tabs[hidden]{display:none}
+.badge{top:3px;left:calc(50% + 4px);border:2px solid var(--card);height:20px;line-height:16px;border-radius:10px}
+.seg{gap:8px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:2px}
+.seg::-webkit-scrollbar{display:none}
+.seg button{border:1px solid var(--line);border-radius:999px;white-space:nowrap;padding:8px 14px}
+.seg button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.mini{border-radius:12px;padding:3px}
+.mini button{border-radius:9px}
+input,textarea,select{border-radius:14px;background:var(--card);transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px var(--tint)}
+.modal{background:rgba(8,10,20,.42);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:fade .2s ease}
+.sheet{border-radius:28px 28px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));animation:up .32s cubic-bezier(.2,.8,.2,1)}
+.sheet:before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:rgba(127,127,127,.35);margin:0 auto 14px}
+.sheet h3{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.toast{bottom:calc(100px + env(safe-area-inset-bottom));border-radius:999px;padding:11px 18px;font-weight:600;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);animation:pop .25s cubic-bezier(.2,.8,.2,1)}
+.secret{border:1px dashed var(--line)}
+.st-ok{background:linear-gradient(135deg,rgba(22,163,74,.14),rgba(22,163,74,.02) 70%),var(--card)}
+.st-bad{background:linear-gradient(135deg,rgba(225,29,72,.14),rgba(225,29,72,.02) 70%),var(--card)}
+.st-warn{background:linear-gradient(135deg,rgba(217,119,6,.15),rgba(217,119,6,.02) 70%),var(--card)}
+.status{gap:14px}
+.status .ic{width:46px;height:46px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;background:var(--mute)}
+.st-ok .ic{background:var(--ok);animation:pulse 2.4s ease-out infinite}
+.st-bad .ic{background:var(--bad);box-shadow:0 8px 18px -8px rgba(225,29,72,.6)}
+.st-warn .ic{background:var(--warn)}
+.status b{font-size:18px;letter-spacing:-.015em}
+.tiles{gap:10px}
+.tile{padding:14px}
+.tile .l{font-size:12.5px;font-weight:500}
+.tile .n{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:2px 0}
+.sech{padding:12px 0}
+.cnt{height:24px;border-radius:12px}
+.pi .pt{font-weight:600}
+.rec{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.av{width:40px;height:40px;border-radius:14px;font-size:15px}
+.li{padding:11px 0}
+.agrid{gap:10px}
+.agrid button{border:1px solid var(--line);border-radius:18px;padding:14px 4px;font-weight:600}
+.agrid button b{font-size:24px}
+.hero{border-radius:26px;padding:22px 18px;position:relative;overflow:hidden;background:radial-gradient(circle at 15% 0%,rgba(255,255,255,.28),transparent 45%),linear-gradient(135deg,var(--acc),var(--acc2) 65%,#ec4899);box-shadow:0 18px 40px -18px var(--glow)}
+.ev .i{border-radius:13px}
+.day{letter-spacing:.04em;margin:16px 4px 8px}
+.upd{margin:10px 0 4px}
+#ptr{border:1px solid var(--line)}
+.sk{border-radius:10px;background:linear-gradient(90deg,rgba(127,127,127,.12) 25%,rgba(127,127,127,.22) 50%,rgba(127,127,127,.12) 75%);background-size:300% 100%}
+#main.anim>*{animation:in .38s cubic-bezier(.2,.7,.2,1) both}
+#main.anim>*:nth-child(2){animation-delay:.04s}#main.anim>*:nth-child(3){animation-delay:.08s}#main.anim>*:nth-child(4){animation-delay:.12s}#main.anim>*:nth-child(5){animation-delay:.16s}#main.anim>*:nth-child(n+6){animation-delay:.2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translate(-50%,10px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.35)}70%{box-shadow:0 0 0 12px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+@media (prefers-color-scheme:dark){.card{box-shadow:none}.tabs{box-shadow:0 14px 34px -10px rgba(0,0,0,.7)}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}}
+@media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">JS Mail</h1><div class="sub" id="sub">Загрузка…</div></header>
+<header id="hd"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".65" stop-color="#a855f7"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><rect x="7.5" y="10" width="17" height="12.5" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><path d="m8.5 11.5 7.5 5.8 7.5-5.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="bt"><h1 id="ttl">JS Mail</h1><div class="sub" id="sub">Загрузка…</div></div><span class="ht" id="ht"></span></header>
+<div class="lt" id="lt"></div>
 <main id="main"><div class="card"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk" style="width:70%"></div></div><div class="center" style="padding:10px">Загрузка…</div></main>
 <nav class="tabs" id="tabs" hidden></nav>
 <script>
+// Свой код — в своей области: скрипт MAX объявляет глобальные e, d, f
+(() => {
 "use strict";
 const W = window.WebApp || null;
 const $ = (s) => document.querySelector(s);
@@ -3789,6 +3880,7 @@ let FIRST = "";
 function syncBack() {
   try { if (!W || !W.BackButton) return; if (BACK.length || (TAB && TAB !== FIRST)) W.BackButton.show(); else W.BackButton.hide(); } catch (x) { /* старый MAX */ }
 }
+window.addEventListener("scroll", () => { const h = $("#hd"); if (h) h.classList.toggle("sc", window.scrollY > 44); }, { passive: true });
 function onBack() { if (BACK.length) BACK[BACK.length - 1](); else if (TAB !== FIRST) go(FIRST); }
 try { if (W && W.BackButton) W.BackButton.onClick(onBack); } catch (x) { /* старый MAX */ }
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && BACK.length) BACK[BACK.length - 1](); });
@@ -3967,11 +4059,11 @@ async function vDash() {
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
   const days = d.mail.days || [], last7 = days.slice(-7), today = days[days.length - 1] || { in: 0, out: 0, spam: 0 };
   let h = "", st;
-  if (d.health.stale) st = ["🟡", "После перезагрузки ещё не проверялось", "проверка запустится сама через пару минут"];
-  else if (d.health.n === null) st = ["⚪", "Проверка ещё не выполнялась", "нажмите «Проверить»"];
-  else if (d.health.n === 0) st = ["🟢", "Всё в порядке", "проверка " + ago(d.health.ts)];
-  else st = ["🔴", d.health.n + " " + (d.health.n % 10 === 1 && d.health.n % 100 !== 11 ? "проблема" : d.health.n % 10 >= 2 && d.health.n % 10 <= 4 && (d.health.n % 100 < 12 || d.health.n % 100 > 14) ? "проблемы" : "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
-  h += '<div class="card"><div class="status"><span class="ic">' + st[0] + "</span><div><b>" + e(st[1]) + '</b><div class="muted">' + e(st[2]) + "</div></div></div></div>";
+  if (d.health.stale) st = ["warn", "↻", "После перезагрузки ещё не проверялось", "проверка запустится сама через пару минут"];
+  else if (d.health.n === null) st = ["none", "?", "Проверка ещё не выполнялась", "нажмите «Проверить»"];
+  else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
+  else st = ["bad", "!", d.health.n + " " + (d.health.n % 10 === 1 && d.health.n % 100 !== 11 ? "проблема" : d.health.n % 10 >= 2 && d.health.n % 10 <= 4 && (d.health.n % 100 < 12 || d.health.n % 100 > 14) ? "проблемы" : "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
+  h += '<div class="card st-' + st[0] + '"><div class="status"><span class="ic">' + st[1] + "</span><div><b>" + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div></div></div>";
   if (d.people && d.people.requests) h += '<div class="card"><div class="switch" style="border:0;padding:0"><span>🙋 <b>Ждут решения: ' + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
   const tile = (l, n, extra) => '<div class="card tile"><div class="l">' + l + '</div><div class="n">' + n + "</div>" + (extra || "") + "</div>";
   h += '<div class="tiles">' +
@@ -4245,16 +4337,28 @@ function vSetup() {
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
 }
 
+const ICO = {
+  dash: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+  events: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  boxes: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
+  people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/><path d="M16 3.5a4 4 0 0 1 0 8"/><path d="M22 21v-1a5 5 0 0 0-3.5-4.8"/>',
+  my: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
+  setup: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>',
+};
 const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], setup: ["📲", "Настройка", vSetup] };
 async function go(t) {
   TAB = t;
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  $("#main").innerHTML = (SKEL[t] || SKEL.setup)();
+  $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
+  const mn = $("#main"); mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim");
+  clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
+  mn.innerHTML = (SKEL[t] || SKEL.setup)();
   window.scrollTo(0, 0);
   try {
     await VIEWS[t][2]();
+    if (TAB === t) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900); }
     if (TAB === t && t !== "setup") $("#main").insertAdjacentHTML("beforeend", '<div class="upd">Обновлено в ' + hhmm(new Date()) + (("ontouchstart" in window) ? " · потяните вниз, чтобы обновить" : "") + "</div>");
   } catch (x) { $("#main").innerHTML = '<div class="card center">' + e(x.message === "auth" ? "Сессия закончилась — откройте панель из бота ещё раз." : x.message) + '<div class="btns" style="justify-content:center"><button id="rt">Повторить</button></div></div>'; if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
@@ -4277,7 +4381,7 @@ async function start() {
   if (ME.box) tabs.push("my");
   tabs.push("setup");
   const nav = $("#tabs");
-  nav.innerHTML = tabs.map((t) => '<button data-t="' + t + '"><b>' + VIEWS[t][0] + "</b>" + VIEWS[t][1] + "</button>").join("");
+  nav.innerHTML = tabs.map((t) => '<button data-t="' + t + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg></b>" + VIEWS[t][1] + "</button>").join("");
   nav.hidden = false;
   nav.querySelectorAll("button").forEach((b) => (b.onclick = () => { if (b.dataset.t !== TAB) go(b.dataset.t); }));
   FIRST = tabs[0];
@@ -4285,6 +4389,7 @@ async function start() {
   go(tabs[0]);
 }
 start();
+})();
 </script>
 </body>
 </html>
