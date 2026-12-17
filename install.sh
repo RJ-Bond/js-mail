@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.17.1"
+JS_VERSION="1.18.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3691,22 +3691,33 @@ select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px s
 const W = window.WebApp || null;
 const $ = (s) => document.querySelector(s);
 const e = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let SID = sessionStorage.getItem("jsm_sid") || "", ME = null, TAB = "", PLAT = "";
+// Ошибка скрипта — на экран, а не вечная «Загрузка…»
+window.addEventListener("error", (ev) => { const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>'; });
+// Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
+const store = (kind) => { try { const s = window[kind]; s.getItem("x"); return s; } catch (x) { return null; } };
+const SS = store("sessionStorage"), LS = store("localStorage");
+const sget = (st, k) => { try { return (st && st.getItem(k)) || ""; } catch (x) { return ""; } };
+const sset = (st, k, v) => { try { if (st) { if (v) st.setItem(k, v); else st.removeItem(k); } } catch (x) { /* запрещено */ } };
+const API = "/js-mail-app/api";
+let SID = sget(SS, "jsm_sid"), ME = null, TAB = "", PLAT = "";
 const hp = new URLSearchParams(location.hash.slice(1));
 let TOKEN = hp.get("t") || "";
-if (location.hash) history.replaceState(null, "", location.pathname);
+if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
 
 async function call(action, args) {
   const q = { action, args: args || {} };
   if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData; else if (TOKEN) { q.token = TOKEN; TOKEN = ""; }
   let r, o;
-  try { r = await fetch("api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q) }); o = await r.json(); }
-  catch (x) { throw new Error("Нет связи с сервером"); }
+  const ac = typeof AbortController === "function" ? new AbortController() : null;
+  const tm = setTimeout(() => { if (ac) ac.abort(); }, 70000);
+  try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q), signal: ac ? ac.signal : undefined }); o = await r.json(); }
+  catch (x) { throw new Error(x && x.name === "AbortError" ? "Сервер не ответил за минуту. На сервере: sudo js-mail web status" : "Нет связи с сервером"); }
+  finally { clearTimeout(tm); }
   if (r.status === 401) {
-    if (SID) { SID = ""; sessionStorage.removeItem("jsm_sid"); if (W && W.initData) return call(action, args); }
+    if (SID) { SID = ""; sset(SS, "jsm_sid", ""); if (W && W.initData) return call(action, args); }
     throw new Error("auth");
   }
-  if (o.sid) { SID = o.sid; sessionStorage.setItem("jsm_sid", SID); }
+  if (o.sid) { SID = o.sid; sset(SS, "jsm_sid", SID); }
   if (o.error) throw new Error(o.error);
   return o;
 }
@@ -3762,7 +3773,7 @@ function usage(u, q) {
   return '<div class="muted">' + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
 }
 
-let RANGE = Number(localStorage.getItem("jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
+let RANGE = Number(sget(LS, "jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
@@ -3807,7 +3818,7 @@ function bindChart(box, all) {
       box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: 📥 принято <b>" + d.in + "</b> · 📤 отправлено <b>" + d.out + "</b> · 🗑️ спам <b>" + d.spam + "</b>";
     }));
   };
-  box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); localStorage.setItem("jsm_range", String(RANGE)); draw(); }));
+  box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); sset(LS, "jsm_range", String(RANGE)); draw(); }));
   draw();
 }
 function diskChart(pts, total) {
@@ -4015,12 +4026,16 @@ async function go(t) {
 }
 async function start() {
   if (W && W.ready) try { W.ready(); } catch (x) { /* вне MAX */ }
+  // MAX может передать данные входа не сразу после загрузки
+  for (let i = 0; W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
+  const slow = setTimeout(() => { $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   try { ME = await call("me"); }
   catch (x) {
     $("#sub").textContent = "";
-    $("#main").innerHTML = '<div class="card center">' + (x.message === "auth" ? "Откройте панель из бота в MAX: кнопка «📊 Панель»." : e(x.message)) + "</div>";
+    $("#main").innerHTML = '<div class="card center">' + (x.message === "auth" ? (W && !W.initData ? "MAX не передал данные входа. Обновите приложение MAX или откройте панель кнопкой «📊 Панель» в боте." : "Откройте панель из бота в MAX: кнопка «📊 Панель».") : e(x.message)) +
+      '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>';
     return;
-  }
+  } finally { clearTimeout(slow); }
   $("#ttl").textContent = ME.role === "admin" ? "Панель сервера" : "Моя почта";
   $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
   if (ME.role === "none") { $("#main").innerHTML = '<div class="card center">У вас пока нет почтового ящика на этом сервере. Напишите боту в MAX — там можно получить ящик или привязать свой.</div>'; return; }
@@ -4437,7 +4452,15 @@ do_web() (
       hdr "🌐 ВЕБ-ПАНЕЛЬ И МИНИ-ПРИЛОЖЕНИЕ MAX"
       if ! web_on; then kv "⏸️ " "Панель" "выключена · включить: js-mail web on"; return 0; fi
       if web_selftest; then ok "Панель работает: $(web_url)"; else warn "$(web_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
-      if systemctl is-active --quiet js-mail-web.path; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена"; fi
+      if systemctl is-active --quiet js-mail-web.path; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
+      local stuck
+      stuck=$(find "$HOOK_DIR/req" -name '*.json' -mmin +1 2>/dev/null | wc -l)
+      (( stuck == 0 )) || warn "Запросов ждут обработки больше минуты: $stuck — смотрите журнал $WEB_LOG"
+      if [[ -s "$WEB_LOG" ]]; then
+        note "Последние запросы ($WEB_LOG):"
+        tail -n 5 "$WEB_LOG" | cut -c1-150 | sed 's/^/     /'
+      fi
+      [[ -n "$MAX_BOT_TOKEN" ]] || warn "Нет токена бота — вход из мини-приложения не проверить"
       kv "📱" "В MAX" "$([[ "${WEB_MAXAPP:-0}" == "1" ]] && echo "мини-приложение" || echo "ссылка в браузер (мини-приложение: js-mail web maxapp on)")" ;;
     *) die "Использование: js-mail web on|off|status|link [id]|maxapp on|off" ;;
   esac
@@ -4669,6 +4692,7 @@ bot_user_wait() { # ЧАТ UID ИМЯ ТЕКСТ
 bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМЯ
   local raw="${1#u/}" chat="$2" cb="$3" uid="$4" nm="$5" act arg a body="" out rc=0 np sec url dom l
   BU_NAME="$nm"
+  bot_loader_start u
   [[ "$raw" =~ ^[a-z]+(:[A-Za-z0-9@._:/+-]*)?$ ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
   act="${raw%%:*}"; arg=""; [[ "$raw" == *:* ]] && arg="${raw#*:}"
   printf '%s кнопка u/%s от %s\n' "$(date -Is)" "$raw" "$uid"
@@ -5203,10 +5227,40 @@ bot_send() { max_send_to "$@" >/dev/null 2>&1 || true; }
 # bot_answer CALLBACK_ID [СООБЩЕНИЕ_JSON] [УВЕДОМЛЕНИЕ] — ответ на нажатие:
 # заменить сообщение с кнопками и/или показать короткое уведомление
 bot_answer() {
-  local body
-  body=$(jq -cn --argjson m "${2:-null}" --arg n "${3:-}" \
+  local body m="${2:-}"
+  if bot_loader_stop && [[ -z "$m" ]]; then
+    # «⏳ Загружаю…» уже показано, а ответ без экрана — не оставлять сообщение пустым
+    if [[ "${BOT_LKIND:-e}" == "u" ]]; then m=$(scr "$(mx_msg "✔" "Готово")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+    else m=$(scr "$(mx_msg "✔" "Готово")" "$(kb "$(kb_row "📋 Меню|menu")")"); fi
+  fi
+  body=$(jq -cn --argjson m "${m:-null}" --arg n "${3:-}" \
     '(if $m then {message: $m} else {} end) + (if $n != "" then {notification: $n} else {} end)')
   bot_api POST "/answers?callback_id=$(jq -rn --arg c "$1" '$c | @uri')" "$body" >/dev/null || true
+}
+
+# Экран собирается дольше 1,5 секунды — сообщение с кнопками сразу меняется на «⏳ Загружаю…»
+# (и повторные нажатия не уходят), потом bot_answer ставит готовый экран
+bot_loader_start() { # e|u
+  BOT_LOADER=""; BOT_LKIND="${1:-e}"
+  [[ -n "${BOT_MID:-}" ]] || return 0
+  BOT_LDONE=$(mktemp); rm -f "$BOT_LDONE"
+  (
+    for _ in 1 2 3 4 5; do sleep 0.3; [[ ! -e "$BOT_LDONE" ]] || exit 0; done
+    : >"$BOT_LDONE.fired"
+    bot_api PUT "/messages?message_id=$(jq -rn --arg m "$BOT_MID" '$m | @uri')" \
+      "$(jq -cn --arg t "$(mx_msg "⏳" "Загружаю…")" '{text: $t, format: "html", attachments: []}')" >/dev/null 2>&1 || true
+  ) &
+  BOT_LOADER=$!
+}
+# 0 — «Загружаю…» успело показаться
+bot_loader_stop() {
+  [[ -n "${BOT_LOADER:-}" ]] || return 1
+  local fired=1
+  : >"$BOT_LDONE"
+  wait "$BOT_LOADER" 2>/dev/null || true
+  [[ -e "$BOT_LDONE.fired" ]] && fired=0
+  rm -f "$BOT_LDONE" "$BOT_LDONE.fired"; BOT_LOADER=""
+  return "$fired"
 }
 
 # scr ТЕКСТ [КНОПКИ] — экран бота (тело сообщения)
@@ -5371,7 +5425,8 @@ bot_screen_status() {
   if s3_configured; then
     if (( last > 0 )); then L+=("💾 Бэкап: $(when "$last")"); else L+=("💾 Бэкапов ещё не было"); fi
   else L+=("💾 Бэкапы не настроены"); fi
-  L+=("🏷️ JS Mail $JS_VERSION${newv:+ → есть $newv}${cu:+ · 📦 обновления: $(h "${cu//,/, }")}")
+  L+=("🏷️ JS Mail $JS_VERSION${newv:+ → есть $newv}")
+  [[ -z "$cu" ]] || L+=("📦 Обновления: $(h "$(cu_lines short | paste -sd',' - | sed 's/,/, /g')")")
   local dl; dl=$(disk_days_left)
   [[ -z "$dl" ]] || L+=("📈 Диска хватит примерно на $dl дн.")
   L+=("⏱ Сервер работает: $(h "${up:-?}")")
@@ -5394,15 +5449,18 @@ bot_screen_cmd() { # ЗНАЧОК ЗАГОЛОВОК ДЕЙСТВИЕ КОМАН
 }
 
 bot_screen_updates() {
-  local newv cu
+  local newv cu x
   refresh_latest_version >/dev/null 2>&1 || true
   newv=$(newer_version); cu=$(container_updates)
   local -a L=() rows=()
   if [[ -n "$newv" ]]; then L+=("⚡ JS Mail: <b>$newv</b> (у вас $JS_VERSION)"); rows+=("$(kb_row "⚡ Обновить JS Mail|e/ask:selfupdate")")
   else L+=("✅ JS Mail $JS_VERSION — последняя версия"); fi
-  if [[ -n "$cu" ]]; then L+=("📦 Контейнеры: $(h "${cu//,/, }")"); rows+=("$(kb_row "🔄 Обновить контейнеры|e/ask:update")")
+  if [[ -n "$cu" ]]; then
+    L+=("📦 <b>Обновления контейнеров:</b>")
+    while IFS= read -r x; do [[ -z "$x" ]] || L+=("   ▫️ $(h "$x")"); done < <(cu_lines)
+    rows+=("$(kb_row "🔄 Обновить контейнеры|e/ask:update")")
   else L+=("✅ Контейнеры обновлять не нужно"); fi
-  local w x
+  local w
   for w in script containers reboot; do
     if autoupdate_has "$w"; then x="✅"; else x="⬜"; fi
     case "$w" in
@@ -5531,7 +5589,61 @@ bot_send_out() {
   local icon="$1" title="$2" rc="$3" out="$4" n="${5:-25}" body
   body=$(strip_ansi <<<"$out" | grep -v -e '^[[:space:]]*$' -e '^━━━' | head -n "$n" | cut -c1-170)
   (( rc == 0 )) || icon="❌"
-  bot_send "$BOT_CHAT" "$(mx_msg "$icon" "$title" "$(pre "${body:-готово}")")" "$(kb "$(kb_row "📋 Меню|menu")")"
+  bot_progress_end
+  bot_done "$BOT_CHAT" "${BOT_PMID:-}" "$(mx_msg "$icon" "$title" "$(pre "${body:-готово}")")" "$(kb "$(kb_row "📋 Меню|menu")")"
+}
+
+# Долгие кнопки: сразу сообщение «⏳ … обычно ~1 мин 30 с», раз в 10 секунд — сколько прошло
+# и что сейчас проверяется; итог потом заменяет это сообщение (BOT_PMID)
+bot_progress_begin() { # ЧАТ ДЕЙСТВИЕ ЗАГОЛОВОК
+  local chat="$1" act="$2" title="$3" exp=60 resp
+  BOT_PACT="$act"; BOT_PT0=$(date +%s); BOT_PMID=""; BOT_TICK=""
+  case "$act" in health) exp=90 ;; testsend|sendto) exp=120 ;; report) exp=60 ;; dns|ports) exp=20 ;; *) exp=30 ;; esac
+  [[ -r "$BASE_DIR/bot-dur-$act" ]] && exp=$(<"$BASE_DIR/bot-dur-$act")
+  [[ "$exp" =~ ^[0-9]+$ ]] && (( exp >= 5 )) || exp=30
+  resp=$(bot_api POST "/messages?chat_id=$chat&disable_link_preview=true" \
+    "$(jq -cn --arg t "$(bot_progress_text "$title" 0 "$exp" "")" '{text: $t, format: "html"}')" 2>/dev/null) || resp=""
+  BOT_PMID=$(jq -r '.message.body.mid // empty' <<<"$resp" 2>/dev/null)
+  [[ -n "$BOT_PMID" ]] || return 0
+  BOT_PSTOP=$(mktemp); rm -f "$BOT_PSTOP"
+  HEALTH_STEP=$(mktemp); export HEALTH_STEP
+  (
+    local last now el step
+    last=$BOT_PT0
+    while [[ ! -e "$BOT_PSTOP" ]]; do
+      sleep 2
+      now=$(date +%s)
+      (( now - last >= 10 )) || continue
+      [[ ! -e "$BOT_PSTOP" ]] || break
+      last=$now; el=$(( now - BOT_PT0 )); step=$(cat "$HEALTH_STEP" 2>/dev/null)
+      bot_api PUT "/messages?message_id=$(jq -rn --arg m "$BOT_PMID" '$m | @uri')" \
+        "$(jq -cn --arg t "$(bot_progress_text "$title" "$el" "$exp" "$step")" '{text: $t, format: "html", attachments: []}')" >/dev/null 2>&1 || true
+    done
+  ) &
+  BOT_TICK=$!
+}
+bot_progress_text() { # ЗАГОЛОВОК ПРОШЛО ОБЫЧНО [ШАГ]
+  local -a L=()
+  if (( $2 == 0 )); then L+=("⏱ Обычно занимает ~$(dur "$3")")
+  elif (( $2 <= $3 )); then L+=("$(tbar "$2" "$3" 12) $(dur "$2") из ~$(dur "$3")")
+  else L+=("$(tbar 1 1 12) $(dur "$2") — дольше обычного, ещё немного…"); fi
+  [[ -z "${4:-}" ]] || L+=("🔎 Сейчас: $(h "${4#* }")")
+  L+=("Результат появится в этом сообщении — можно закрыть чат.")
+  mx_msg "⏳" "$1…" "${L[@]}"
+}
+# Остановить обновление «⏳» (до итога, чтобы не перезаписать его) и запомнить, сколько заняло
+bot_progress_end() {
+  [[ -n "${BOT_PACT:-}" ]] || return 0
+  if [[ -n "${BOT_TICK:-}" ]]; then : >"$BOT_PSTOP"; wait "$BOT_TICK" 2>/dev/null || true; rm -f "$BOT_PSTOP"; fi
+  rm -f "${HEALTH_STEP:-}"; unset HEALTH_STEP
+  echo $(( $(date +%s) - BOT_PT0 )) >"$BASE_DIR/bot-dur-$BOT_PACT" 2>/dev/null || true
+  BOT_PACT=""; BOT_TICK=""
+}
+# Убрать «⏳», если итог приходит отдельным сообщением (сводка, отчёт)
+bot_progress_drop() {
+  bot_progress_end
+  [[ -z "${BOT_PMID:-}" ]] || bot_api DELETE "/messages?message_id=$(jq -rn --arg m "$BOT_PMID" '$m | @uri')" >/dev/null 2>&1 || true
+  BOT_PMID=""
 }
 
 # Задание бота: ЧАТ ДЕЙСТВИЕ [АРГУМЕНТ]
@@ -5577,22 +5689,31 @@ bot_job() {
   if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
   t0=$(date +%s)
   export ASSUME_YES=1
+  local pt=""
+  case "$act" in
+    health) pt="Проверяю сервер" ;; testsend) pt="Тест доставки" ;; sendto) pt="Тест доставки на $arg" ;;
+    report) pt="Готовлю сводку" ;; monthreport) pt="Готовлю отчёт за месяц" ;; dns) pt="Проверяю DNS-записи" ;;
+    clients) pt="Проверяю автонастройку" ;; ports) pt="Проверяю порты" ;; bcheck) pt="Проверяю бэкапы" ;;
+    snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; domadd) pt="Добавляю домен $arg" ;;
+  esac
+  [[ -z "$pt" ]] || bot_progress_begin "$chat" "$act" "$pt"
   case "$act" in
     health)
       HEALTH_QUIET=1 do_health >/dev/null 2>&1 || true
-      bot_send "$chat" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "📋 Меню|menu")")"
+      bot_progress_end
+      bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "📋 Меню|menu")")"
       return 0 ;;
     testsend|sendto)
       out=$(do_test_send "$arg" 2>&1) || rc=$?
       [[ -n "$arg" ]] || echo "$(date +%s) $( (( rc == 0 )) && echo OK || echo FAIL)" >"$BASE_DIR/deltest"
       bot_send_out "✉️" "Тест доставки${arg:+ на $arg}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 30
       return 0 ;;
-    report)     out=$(do_report 2>&1) || rc=$?; (( rc == 0 )) || bot_send_out "📈" "Сводка" "$rc" "$out"; return 0 ;;
-    monthreport) out=$(REPORT_QUIET=1 report_month 2>&1) || rc=$?; (( rc == 0 )) || bot_send_out "📅" "Отчёт за месяц" "$rc" "$out"; return 0 ;;
+    report)     out=$(do_report 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📈" "Сводка" "$rc" "$out"; fi; return 0 ;;
+    monthreport) out=$(REPORT_QUIET=1 report_month 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📅" "Отчёт за месяц" "$rc" "$out"; fi; return 0 ;;
     dns)        out=$(do_dns 2>&1) || rc=$?; bot_send_out "🌍" "DNS-записи" "$rc" "$out" 45; return 0 ;;
     clients)    out=$(clients_status 2>&1) || rc=$?; bot_send_out "🪄" "Автонастройка и MTA-STS" "$rc" "$out" 45; return 0 ;;
     ports)      out=$(do_ports 2>&1) || rc=$?; bot_send_out "🧰" "Порты" "$rc" "$out" 40; return 0 ;;
-    bcheck)     out=$(do_backup_check 2>&1) || rc=$?; (( rc == 0 )) || bot_send_out "🔍" "Проверка бэкапов" "$rc" "$out"; return 0 ;;
+    bcheck)     out=$(do_backup_check 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "🔍" "Проверка бэкапов" "$rc" "$out"; fi; return 0 ;;
     snapshots)
       out=$(rs snapshots --json --tag js-mail 2>&1 | jq -r 'sort_by(.time) | reverse | .[:12][] | "\(.time[0:16] | sub("T"; " "))  \(.short_id)"' 2>&1) || rc=$?
       s3_configured || { out="Бэкапы не настроены: js-mail backup-setup"; rc=1; }
@@ -5711,6 +5832,7 @@ bot_action() {
   if [[ "$raw" == e/* ]]; then edit=1; raw="${raw#e/}"; fi
   [[ "$raw" =~ ^[a-z]+(:[A-Za-z0-9@._:/+-]*)?$ ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
   act="${raw%%:*}"; arg=""; [[ "$raw" == *:* ]] && arg="${raw#*:}"
+  (( edit == 0 )) || bot_loader_start e
   case "$act" in
     menu)    rm -f "$BASE_DIR/bot-wait-$chat"; body=$(bot_screen_menu) ;;
     ok)      bot_answer "$cb" "" "👍"; return 0 ;;
@@ -5862,12 +5984,12 @@ bot_action() {
       return 0 ;;
     health)
       bot_spawn "$chat" health
-      bot_answer "$cb" "" "⏳ Проверяю, около минуты…"
+      bot_answer "$cb" "" "⏳ Проверяю — ход будет виден в сообщении ниже"
       return 0 ;;
     job)
       case "$arg" in testsend|report|monthreport|dns|clients|ports|bcheck|snapshots|synccerts|notifytest|hookon|hookoff) ;; *) return 0 ;; esac
       bot_spawn "$chat" "$arg"
-      bot_answer "$cb" "" "⏳ Выполняю, результат придёт сообщением…"
+      bot_answer "$cb" "" "⏳ Выполняю — ход будет виден в сообщении ниже"
       return 0 ;;
     ask)
       if (( edit )); then bot_answer "$cb" "$(bot_screen_ask "$arg")" ""
@@ -8120,7 +8242,10 @@ do_report() (
     L+=("")
     L+=("<b>🆕 Обновления</b>")
     [[ -n "$newv" ]] && L+=("JS Mail $newv (у вас $JS_VERSION) — <code>js-mail self-update</code>")
-    [[ -n "$cu" ]] && L+=("$(h "${cu//,/, }") — <code>js-mail update</code>")
+    if [[ -n "$cu" ]]; then
+      while IFS= read -r x; do [[ -z "$x" ]] || L+=("📦 $(h "$x")"); done < <(cu_lines)
+      L+=("▶️ <code>js-mail update</code>")
+    fi
   fi
   local text
   text=$(mx_msg "📊" "Сводка за неделю" "${L[@]}")
@@ -9673,6 +9798,7 @@ do_health() (
     h_lines+=("note"$'\t'"$*")
   }
   section() {
+    [[ -z "${HEALTH_STEP:-}" ]] || printf '%s' "$1" >"$HEALTH_STEP" 2>/dev/null || true
     quiet && return 0
     hflush
     h_title="$1"
@@ -10054,7 +10180,7 @@ do_health() (
     cu=$(container_updates)
     [[ -r "$BASE_DIR/updates-notified" ]] && cu_told=$(<"$BASE_DIR/updates-notified")
     if [[ -n "$cu" && "$cu" != "$cu_told" ]] \
-       && max_info "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 13 меню)")" \
+       && max_info "$(mx_msg "📦" "Доступны обновления" "$(h "$(cu_lines | sed 's/^/🆕 /')")" "" "▶️ Установить: <code>js-mail update</code> (пункт 13 меню)")" \
             "$(kb "$(kb_row "🔄 Обновить контейнеры|ask:update")")"; then
       echo "$cu" >"$BASE_DIR/updates-notified"
     elif [[ -z "$cu" ]]; then
@@ -10200,18 +10326,78 @@ image_has_update() {
   return 0
 }
 
+UPDATES_VERS="$BASE_DIR/updates-versions"
+
+# Последний выпуск на GitHub (без «v»)
+gh_latest() {
+  curl -fsS -m 10 -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$1/releases/latest" 2>/dev/null \
+    | jq -r '.tag_name // empty' 2>/dev/null | sed 's/^v//'
+}
+
+# image_versions ИМЯ ОБРАЗ → «СЕЙЧАС<TAB>ВЫШЛА<TAB>ДАТА_СБОРКИ<TAB>ДОП» (пустые поля — «-»)
+image_versions() {
+  local name="$1" img="$2" cfg arch cur="" new="" bd="" ncv=""
+  arch=$(dpkg --print-architecture 2>/dev/null || echo amd64)
+  cfg=$(timeout 40 docker buildx imagetools inspect --format '{{json .Image}}' "$img" 2>/dev/null \
+    | jq -c --arg a "linux/$arch" 'if has($a) then .[$a] elif .config then . else (to_entries[0].value // {}) end' 2>/dev/null) || cfg='{}'
+  bd=$(jq -r '.created // empty' <<<"$cfg" 2>/dev/null | cut -c1-10)
+  [[ -z "$bd" ]] || bd=$(date -d "$bd" +%d.%m 2>/dev/null || echo "")
+  case "$name" in
+    Stalwart*)
+      cur=$(docker exec stalwart-mail stalwart --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
+      new=$(gh_latest stalwartlabs/stalwart)
+      # Образ закреплён на старшей версии (тег v1): выпуск другой старшей версии сюда не придёт
+      [[ -z "$cur" || -z "$new" || "${cur%%.*}" == "${new%%.*}" ]] || new="" ;;
+    Nginx*)
+      cur=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$img" 2>/dev/null | sed -n 's/^NPM_BUILD_VERSION=//p')
+      new=$(jq -r '.config.Env[]? | select(startswith("NPM_BUILD_VERSION=")) | sub("^NPM_BUILD_VERSION="; "")' <<<"$cfg" 2>/dev/null) ;;
+    Nextcloud*)
+      cur=$(docker exec nextcloud-aio-mastercontainer cat /var/www/docker-aio/php/templates/includes/aio-version.twig 2>/dev/null | tr -dc '0-9.')
+      new=$(gh_latest nextcloud/all-in-one)
+      ncv=$(docker exec nextcloud-aio-nextcloud sed -n "s/.*OC_VersionString = '\([^']*\)'.*/\1/p" /var/www/html/version.php 2>/dev/null | head -n 1) ;;
+  esac
+  printf '%s\t%s\t%s\t%s\n' "${cur:--}" "${new:--}" "${bd:--}" "${ncv:--}"
+}
+
 refresh_container_updates() {
-  local pair name img rc out="" tmp
+  local pair name img rc out="" tmp vers=""
   command -v docker >/dev/null 2>&1 || return 0
   for pair in "Stalwart (почта)|$STALWART_IMAGE" "Nginx Proxy Manager|$NPM_IMAGE" "Nextcloud AIO|$AIO_IMAGE"; do
     name="${pair%%|*}"; img="${pair#*|}"
     docker image inspect "$img" >/dev/null 2>&1 || continue
     rc=0; image_has_update "$img" || rc=$?
-    if [[ $rc -eq 0 ]]; then out+="$name,"; fi
+    if [[ $rc -eq 0 ]]; then out+="$name,"; vers+="$name"$'\t'"$(image_versions "$name" "$img")"$'\n'; fi
   done
+  printf '%s' "$vers" >"$UPDATES_VERS.tmp" 2>/dev/null && mv -f "$UPDATES_VERS.tmp" "$UPDATES_VERS"
   tmp=$(mktemp "$BASE_DIR/.updates.XXXXXX") || return 0
   printf '%s %s\n' "$(date +%s)" "${out%,}" >"$tmp"
   mv -f "$tmp" "$UPDATES_STATE"
+}
+
+# cu_lines [short] — по строке на контейнер: «Nextcloud AIO: 15.2.0 → 15.3.0 (сейчас Nextcloud 32.0.3)»;
+# short — коротко для меню: «AIO 15.2.0→15.3.0»
+cu_lines() {
+  local cu name l cur new bd ncv out
+  cu=$(container_updates)
+  [[ -n "$cu" ]] || return 0
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    l=$(awk -F'\t' -v n="$name" '$1 == n' "$UPDATES_VERS" 2>/dev/null | head -n 1)
+    IFS=$'\t' read -r _ cur new bd ncv <<<"$l"
+    [[ "$cur" != "-" ]] || cur=""; [[ "$new" != "-" ]] || new=""; [[ "$bd" != "-" ]] || bd=""; [[ "$ncv" != "-" ]] || ncv=""
+    if [[ "${1:-}" == "short" ]]; then
+      name="${name//Stalwart (почта)/Stalwart}"; name="${name//Nginx Proxy Manager/NPM}"; name="${name//Nextcloud AIO/AIO}"
+      if [[ -n "$cur" && -n "$new" && "$cur" != "$new" ]]; then out="$name $cur→$new"
+      elif [[ -n "$bd" ]]; then out="$name ${cur:+$cur }сборка $bd"
+      else out="$name"; fi
+    else
+      if [[ -n "$cur" && -n "$new" && "$cur" != "$new" ]]; then out="$name: $cur → $new"
+      elif [[ -n "$cur" ]]; then out="$name $cur: новая сборка${bd:+ от $bd}"
+      else out="$name: новая версия${bd:+ от $bd}"; fi
+      [[ -z "$ncv" ]] || out+=" (сейчас Nextcloud $ncv)"
+    fi
+    printf '%s\n' "$out"
+  done < <(tr ',' '\n' <<<"$cu")
 }
 
 # Список контейнеров с доступным обновлением через запятую (пусто — всё актуально);
@@ -10384,9 +10570,9 @@ draw_dashboard() {
     row "  $(ic "$M_UPD" "⚡") JS Mail v$JS_VERSION ${C_D}· проверяю, есть ли новая версия…${C_0}"
   fi
   if [[ -n "$cupd" ]]; then
-    local c="$cupd"
-    c="${c//Stalwart (почта)/Stalwart}"; c="${c//Nginx Proxy Manager/NPM}"; c="${c//Nextcloud AIO/AIO}"
-    row "  $(ic "$M_UPD" "📦") ${C_Y}Обновления контейнеров: ${c//,/, } → пункт 13${C_0}"
+    local c
+    c=$(cu_lines short | paste -sd',' - | sed 's/,/, /g')
+    row "  $(ic "$M_UPD" "📦") ${C_Y}Обновления: ${c:-$cupd} → пункт 13${C_0}"
   fi
 
   local s13="" s14="" t14="Обновить JS Mail"
