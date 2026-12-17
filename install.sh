@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.8.0"
+JS_VERSION="1.8.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -232,16 +232,35 @@ ask_secret() {
   local __var="$1" __prompt="$2" __def="${3:-}" __ans=""
   has_tty || die "Нет терминала для ввода: «$__prompt». Передайте значение переменной окружения."
   if [[ -n "$__def" ]]; then __prompt="$__prompt [Enter — оставить прежнее]"; fi
-  printf '%s   (ввод скрыт: вставьте — правой кнопкой мыши, Shift+Insert или Ctrl+Shift+V — и нажмите Enter)%s\n' \
+  printf '%s   (вместо символов видны звёздочки; вставить — правой кнопкой мыши, Shift+Insert или Ctrl+Shift+V)%s\n' \
     "$C_D" "$C_0" >/dev/tty
-  read -r -s -p "$__prompt: " __ans </dev/tty || die "Ввод прерван."
+  printf '%s: ' "$__prompt" >/dev/tty
+  # Посимвольное чтение со звёздочками: видно, что вставка сработала.
+  # Escape-последовательности (стрелки, скобки вставки \e[200~) пропускаем.
+  local __ch="" __esc=0
+  while IFS= read -r -s -n 1 __ch </dev/tty || { printf '\n' >/dev/tty; die "Ввод прерван."; }; do
+    if (( __esc )); then
+      [[ "$__ch" == [A-Za-z~] ]] && __esc=0
+      continue
+    fi
+    case "$__ch" in
+      "") break ;;
+      $'\e') __esc=1 ;;
+      $'\x7f'|$'\b')
+        if [[ -n "$__ans" ]]; then __ans="${__ans%?}"; printf '\b \b' >/dev/tty; fi ;;
+      $'\x15') printf '%*s' "${#__ans}" '' | tr ' ' '\b' >/dev/tty
+                printf '%*s' "${#__ans}" '' >/dev/tty
+                printf '%*s' "${#__ans}" '' | tr ' ' '\b' >/dev/tty; __ans="" ;;
+      [[:cntrl:]]) ;;
+      *) __ans+="$__ch"; printf '*' >/dev/tty ;;
+    esac
+  done
+  printf '\n' >/dev/tty
   # Убираем случайные пробелы и переводы строк по краям вставленного текста
   __ans="${__ans#"${__ans%%[![:space:]]*}"}"
   __ans="${__ans%"${__ans##*[![:space:]]}"}"
   if [[ -n "$__ans" ]]; then
     printf ' ✔ получено %d симв. (…%s)\n' "${#__ans}" "${__ans: -4}" >/dev/tty
-  else
-    printf '\n' >/dev/tty
   fi
   printf -v "$__var" '%s' "${__ans:-$__def}"
 }
