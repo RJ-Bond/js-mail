@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.9.0"
+JS_VERSION="1.10.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -72,7 +72,7 @@ PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080 3478"
 PUBLIC_UDP_PORTS="3478"
 
 NPM_API="http://127.0.0.1:81/api"
-MAX_API="https://platform-api2.max.ru"
+MAX_API="${JS_MAX_API:-https://platform-api2.max.ru}"
 
 # SHA-256 отпечаток корневого сертификата Минцифры (Russian Trusted Root CA)
 RU_ROOT_FP="D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31"
@@ -331,6 +331,7 @@ load_env() {
   : "${STALWART_API_KEY:=}" "${EXTRA_DOMAINS:=}" "${PREV_MAIL_DOMAIN:=}"
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}" "${MAX_RULE:=24}"
+  : "${MAX_ADMINS:=}" "${MAX_CHATS:=}" "${MAX_QUIET=23-8}" "${MAX_WATCH:=}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
@@ -358,7 +359,7 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH; }
 save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
@@ -706,6 +707,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 EOF
   chmod 644 /etc/cron.d/js-mail
   systemctl enable --now cron >/dev/null 2>&1 || warn "Не удалось включить cron."
+  bot_sync
 }
 
 # --- Порты -------------------------------------------------------------------
@@ -2243,25 +2245,60 @@ max_api() {
   printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - "${args[@]}" "$MAX_API$path"
 }
 
-# max_post JSON — 0, если MAX принял сообщение (превью ссылок отключено: иначе под
+# max_post ЧАТ JSON — 0, если MAX принял сообщение (превью ссылок отключено: иначе под
 # каждым сообщением появлялась бы карточка сайта)
 max_post() {
   local code
   code=$(printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" \
     | curl -K - -sS -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-      --data "$1" "$MAX_API/messages?chat_id=$MAX_CHAT_ID&disable_link_preview=true" 2>/dev/null || true)
+      --data "$2" "$MAX_API/messages?chat_id=$1&disable_link_preview=true" 2>/dev/null || true)
   [[ "$code" == "200" ]]
 }
 
-# max_send ТЕКСТ — текст в HTML-разметке MAX (<b>, <i>, <code>…); если MAX не примет
-# разметку, сообщение уходит простым текстом
-max_send() {
-  local text="${1:0:3900}" plain
-  [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]] || return 1
-  max_post "$(jq -cn --arg t "$text" '{text: $t, format: "html"}')" && return 0
+# Все получатели оповещений: основной чат и добавленные (люди, группы)
+max_chats() { printf '%s\n' $MAX_CHAT_ID $MAX_CHATS | awk 'NF && !seen[$0]++'; }
+
+# max_send_to ЧАТ ТЕКСТ [КНОПКИ] — одно сообщение в один чат; если MAX не примет
+# разметку, уходит простым текстом. MAX_SILENT=1 — без звука.
+max_send_to() {
+  local chat="$1" text="${2:0:3900}" kbd="${3:-}" plain n=true
+  [[ "${MAX_SILENT:-0}" == "1" ]] && n=false
+  [[ -n "$kbd" ]] || kbd=null
+  max_post "$chat" "$(jq -cn --arg t "$text" --argjson k "$kbd" --argjson n "$n" \
+    '{text: $t, format: "html", notify: $n} + (if $k then {attachments: $k} else {} end)')" && return 0
   plain=$(sed -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&amp;/\&/g' <<<"$text")
-  max_post "$(jq -cn --arg t "$plain" '{text: $t}')"
+  max_post "$chat" "$(jq -cn --arg t "$plain" --argjson n "$n" '{text: $t, notify: $n}')"
 }
+
+# max_send ТЕКСТ [КНОПКИ] — во все чаты оповещений; текст в HTML-разметке MAX
+# (<b>, <i>, <code>…). Кнопки прикрепляются, только если работает бот (js-mail bot).
+max_send() {
+  local text="$1" kbd="${2:-}" c rc=1
+  [[ -n "$MAX_BOT_TOKEN" && -n "$MAX_CHAT_ID" ]] || return 1
+  if [[ -n "$kbd" ]] && ! bot_active; then kbd=""; fi
+  while read -r c; do
+    if max_send_to "$c" "$text" "$kbd"; then rc=0; fi
+  done < <(max_chats)
+  return $rc
+}
+
+# Тихие часы (MAX_QUIET="23-8"): несрочные сообщения приходят без звука
+quiet_now() {
+  [[ "$MAX_QUIET" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] || return 1
+  local f=$(( 10#${BASH_REMATCH[1]} )) t=$(( 10#${BASH_REMATCH[2]} )) hr
+  hr=$(( 10#$(date +%H) ))
+  if (( f > t )); then (( hr >= f || hr < t )); else (( hr >= f && hr < t )); fi
+}
+
+# max_info ТЕКСТ [КНОПКИ] — несрочное сообщение: в тихие часы без звука
+max_info() { if quiet_now; then MAX_SILENT=1 max_send "$@"; else max_send "$@"; fi; }
+
+# kb_row "Текст|действие" ... — строка кнопок; kb СТРОКА... — клавиатура для сообщения
+kb_row() {
+  local b
+  for b in "$@"; do jq -cn --arg t "${b%%|*}" --arg p "${b#*|}" '{type: "callback", text: $t, payload: $p}'; done | jq -sc .
+}
+kb() { printf '%s\n' "$@" | jq -sc '[{type: "inline_keyboard", payload: {buttons: .}}]'; }
 
 # Экранирование для HTML-разметки MAX
 h() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
@@ -2289,10 +2326,18 @@ mx_msg() {
   printf '%s' "$out"
 }
 
-# Уведомление, которое никогда не прерывает основную операцию
+# Уведомление, которое никогда не прерывает основную операцию: notify — важное (со звуком),
+# notify_info — несрочное (в тихие часы без звука). Второй аргумент — кнопки.
 notify() {
+  local k="${2:-}"
+  if [[ -z "$k" && "${BTN_RETRY:-0}" == "1" ]]; then k=$(kb "$(kb_row "💾 Повторить бэкап|ask:backup")"); fi
   if [[ -n "${MAX_BOT_TOKEN:-}" && -n "${MAX_CHAT_ID:-}" ]]; then
-    max_send "$1" || warn "Не удалось отправить сообщение в MAX."
+    max_send "$1" "$k" || warn "Не удалось отправить сообщение в MAX."
+  fi
+}
+notify_info() {
+  if [[ -n "${MAX_BOT_TOKEN:-}" && -n "${MAX_CHAT_ID:-}" ]]; then
+    max_info "$1" "${2:-}" || warn "Не удалось отправить сообщение в MAX."
   fi
 }
 
@@ -2313,6 +2358,636 @@ do_notify_width() (
     && ok "Сохранено: $n. Пример отправлен в MAX." || warn "Сохранено: $n, но MAX не принял сообщение."
 )
 
+# ============================================================================
+# Бот MAX: панель управления кнопками (только администраторам), запросы доступа,
+# недоставленные письма, уведомления о новых письмах. Служба js-mail-bot.
+# ============================================================================
+BOT_UNIT="/etc/systemd/system/js-mail-bot.service"
+BOT_OFF="$BASE_DIR/bot-off"
+BOT_MARKER="$BASE_DIR/bot-marker"
+BOT_PEOPLE="$BASE_DIR/max-people"
+BOT_LOG="/var/log/js-mail-bot.log"
+
+bot_active() { systemctl is-active --quiet js-mail-bot 2>/dev/null; }
+
+bot_install() {
+  max_configured || return 1
+  cat >"$BOT_UNIT" <<EOF
+[Unit]
+Description=JS Mail: бот MAX (кнопки, недоставленные и новые письма)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=$LINK_PATH bot run
+Restart=always
+RestartSec=10
+StandardOutput=append:$BOT_LOG
+StandardError=append:$BOT_LOG
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable js-mail-bot >/dev/null 2>&1 || true
+  systemctl restart js-mail-bot
+}
+
+# При установке и обновлении: бот работает, если настроен MAX и его не выключали
+bot_sync() {
+  if max_configured && [[ ! -f "$BOT_OFF" ]]; then bot_install >/dev/null 2>&1 || true; fi
+}
+
+bot_api() { max_api "$@" 2>/dev/null; }
+strip_ansi() { sed -E $'s/\x1b\\[[0-9;?]*[A-Za-z]//g; s/\r//g'; }
+# Вывод команды для сообщения: без цвета, не длиннее N символов
+bot_out() {
+  strip_ansi | grep -v -e '^[[:space:]]*$' -e '^━━━' -e 'js-mail ' | sed 's/^   //' | tail -n "${1:-30}" | cut -c1-200
+}
+
+# Имя человека для списков: «Имя Фамилия (@ник)»
+bot_name_of() { jq -r '[.first_name, .last_name] | map(select(. != null and . != "")) | join(" ")' <<<"$1" 2>/dev/null; }
+bot_people_set() { # ID ВИД ИМЯ
+  { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 != i' "$BOT_PEOPLE"; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } >"$BOT_PEOPLE.tmp"
+  mv "$BOT_PEOPLE.tmp" "$BOT_PEOPLE"
+}
+bot_people_name() { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 == i { print $3; exit }' "$BOT_PEOPLE"; }
+
+words_add() { local l="$1" w="$2"; [[ " $l " == *" $w "* ]] && { printf '%s' "$l"; return; }; printf '%s' "${l:+$l }$w"; }
+words_del() { local w out=""; for w in $1; do [[ "$w" == "$2" ]] || out="${out:+$out }$w"; done; printf '%s' "$out"; }
+
+# Администратор ли нажал/написал. Пока администратора нет, им становится тот,
+# кто пишет из основного чата-диалога (это и есть владелец, подключивший бота).
+bot_is_admin() {
+  local uid="$1" chat="$2" ctype="$3"
+  [[ "$uid" =~ ^[0-9]+$ ]] || return 1
+  [[ " $MAX_ADMINS " == *" $uid "* ]] && return 0
+  if [[ -z "$MAX_ADMINS" && "$chat" == "$MAX_CHAT_ID" && "$ctype" == "dialog" ]]; then
+    MAX_ADMINS="$uid"; save_notify
+    return 0
+  fi
+  return 1
+}
+
+# bot_send ЧАТ ТЕКСТ [КНОПКИ] — ответ бота в конкретный чат
+bot_send() { max_send_to "$@" >/dev/null 2>&1 || true; }
+
+# bot_answer CALLBACK_ID [СООБЩЕНИЕ_JSON] [УВЕДОМЛЕНИЕ] — ответ на нажатие:
+# заменить сообщение с кнопками и/или показать короткое уведомление
+bot_answer() {
+  local body
+  body=$(jq -cn --argjson m "${2:-null}" --arg n "${3:-}" \
+    '(if $m then {message: $m} else {} end) + (if $n != "" then {notification: $n} else {} end)')
+  bot_api POST "/answers?callback_id=$(jq -rn --arg c "$1" '$c | @uri')" "$body" >/dev/null || true
+}
+
+# scr ТЕКСТ [КНОПКИ] — экран бота (тело сообщения)
+scr() { jq -cn --arg t "${1:0:3900}" --argjson k "${2:-[]}" '{text: $t, format: "html", attachments: $k}'; }
+back_row() { kb_row "⬅️ Меню|e/menu" "🔄 Обновить|e/$1"; }
+pre() { printf '<code>%s</code>' "$(h "$1")"; }
+
+bot_menu_kb() {
+  kb "$(kb_row "📊 Состояние|e/status" "🩺 Проверка|health")" \
+     "$(kb_row "📬 Очередь|e/queue" "📜 Журнал|e/log")" \
+     "$(kb_row "🗑️ Спам|e/spam" "📮 Ящики|e/boxes")" \
+     "$(kb_row "💾 Бэкап|e/ask:backup" "🔄 Обновления|e/updates")" \
+     "$(kb_row "🔓 Блокировки|e/unban" "🔁 Перезагрузка|e/ask:reboot")" \
+     "$(kb_row "📩 Письма в MAX|e/watch" "👥 Доступ|e/people")"
+}
+
+bot_screen_menu() {
+  local hts=0 hn="" hq="" hfirst="" l
+  [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST"
+  if [[ -z "$hn" ]]; then l="🩺 Проверка ещё не выполнялась"
+  elif (( hn == 0 )); then l="🟢 Проблем нет · проверка $(ago "$hts")"
+  else l="🔴 Проблем: $hn — $(h "$hfirst")"; fi
+  scr "$(mx_msg "🎛" "Панель управления" "$l" "" "Кнопки работают только у администраторов.")" "$(bot_menu_kb)"
+}
+
+bot_screen_status() {
+  local d mem disk days last=0 newv cu up hts=0 hn="" hq="" c
+  for c in npm stalwart-mail nextcloud-aio-mastercontainer; do
+    if container_running "$c"; then d+="🟢"; else d+="🔴"; fi
+    case "$c" in npm) d+=" NPM  " ;; stalwart-mail) d+=" Stalwart  " ;; *) d+=" Nextcloud  " ;; esac
+  done
+  if systemctl is-active --quiet fail2ban; then d+="🟢 Fail2ban"; else d+="🔴 Fail2ban"; fi
+  mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%.1f / %.1f ГБ", (t-a)/1048576, t/1048576}' /proc/meminfo)
+  disk=$(df -k / | awk 'NR==2{printf "%.0f / %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
+  days=$(mail_cert_days)
+  [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
+  [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
+  newv=$(newer_version); cu=$(container_updates)
+  up=$(awk '{ s = int($1); d = int(s / 86400); hr = int(s % 86400 / 3600); m = int(s % 3600 / 60)
+    if (d > 0) printf "%d дн. %d ч", d, hr; else if (hr > 0) printf "%d ч %d мин", hr, m; else printf "%d мин", m }' /proc/uptime)
+  local -a L=("$d" "🧠 RAM: $mem · 💽 $disk")
+  L+=("🩺 Проблем: ${hn:-?}$( [[ -n "$hn" ]] && printf ' (проверка %s)' "$(ago "$hts")")")
+  L+=("📬 Очередь: ${hq:-?} · 🔐 SSL: ${days:-?} дн.")
+  if s3_configured; then
+    if (( last > 0 )); then L+=("💾 Бэкап: $(when "$last")"); else L+=("💾 Бэкапов ещё не было"); fi
+  else L+=("💾 Бэкапы не настроены"); fi
+  L+=("🏷️ JS Mail $JS_VERSION${newv:+ → есть $newv}${cu:+ · 📦 обновления: $(h "${cu//,/, }")}")
+  L+=("⏱ Сервер работает: $(h "${up:-?}")")
+  scr "$(mx_msg "📊" "Состояние" "${L[@]}")" "$(kb "$(back_row status)")"
+}
+
+bot_screen_queue() {
+  local q n lines
+  q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
+  n=$(grep -c . <<<"$q" || true)
+  lines=$(jq -r '.recipients | to_entries[] | "• \(.key) — \(.value.status["@type"] // "?")\(if .value.status.errorMessage then ": " + .value.status.errorMessage else "" end)"' <<<"$q" 2>/dev/null | head -n 10 | cut -c1-160)
+  scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "${lines:-Пусто — все письма ушли.}")")" "$(kb "$(back_row queue)")"
+}
+
+bot_screen_cmd() { # ЗНАЧОК ЗАГОЛОВОК ДЕЙСТВИЕ КОМАНДА...
+  local icon="$1" title="$2" act="$3" out
+  shift 3
+  out=$("$@" 2>&1 | bot_out 30)
+  scr "$(mx_msg "$icon" "$title" "$(pre "${out:-нет данных}")")" "$(kb "$(back_row "$act")")"
+}
+
+bot_screen_updates() {
+  local newv cu
+  refresh_latest_version >/dev/null 2>&1 || true
+  newv=$(newer_version); cu=$(container_updates)
+  local -a L=() rows=()
+  if [[ -n "$newv" ]]; then L+=("⚡ JS Mail: <b>$newv</b> (у вас $JS_VERSION)"); rows+=("$(kb_row "⚡ Обновить JS Mail|e/ask:selfupdate")")
+  else L+=("✅ JS Mail $JS_VERSION — последняя версия"); fi
+  if [[ -n "$cu" ]]; then L+=("📦 Контейнеры: $(h "${cu//,/, }")"); rows+=("$(kb_row "🔄 Обновить контейнеры|e/ask:update")")
+  else L+=("✅ Контейнеры обновлять не нужно"); fi
+  rows+=("$(kb_row "↩️ Откатить контейнеры|e/ask:rollback")" "$(back_row updates)")
+  scr "$(mx_msg "🔄" "Обновления" "${L[@]}")" "$(kb "${rows[@]}")"
+}
+
+bot_blocked_ips() {
+  local jail
+  if container_running stalwart-mail && st_has_auth; then
+    st_cli query blockedip --fields address --json 2>/dev/null | jq -r '.address // empty' 2>/dev/null
+  fi
+  for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+    fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p' | tr ' ' '\n'
+  done
+}
+
+bot_screen_unban() {
+  local ips n ip
+  local -a rows=() pair=()
+  ips=$(bot_blocked_ips | sed 's#/32$##' | awk 'NF && !s[$0]++')
+  n=$(grep -c . <<<"$ips" || true)
+  while read -r ip; do
+    [[ -n "$ip" ]] || continue
+    pair+=("🔓 $ip|e/unban:$ip")
+    if (( ${#pair[@]} == 2 )); then rows+=("$(kb_row "${pair[@]}")"); pair=(); fi
+    (( ${#rows[@]} < 8 )) || break
+  done <<<"$ips"
+  (( ${#pair[@]} == 0 )) || rows+=("$(kb_row "${pair[@]}")")
+  rows+=("$(back_row unban)")
+  scr "$(mx_msg "🔓" "Заблокированные IP: ${n:-0}" \
+    "$( (( ${n:-0} > 0 )) && echo "Нажмите на IP, чтобы снять блокировку (Stalwart и Fail2ban)." || echo "Никто не заблокирован.")")" "$(kb "${rows[@]}")"
+}
+
+bot_mail_accounts() {
+  st_cli query account --fields emailAddress --json 2>/dev/null | jq -r '.emailAddress // empty' 2>/dev/null | sort | head -n 20
+}
+
+bot_screen_watch() {
+  local a
+  local -a rows=()
+  while read -r a; do
+    [[ -n "$a" ]] || continue
+    if [[ " $MAX_WATCH " == *" $a "* ]]; then rows+=("$(kb_row "🔔 $a|e/watch:$a")"); else rows+=("$(kb_row "🔕 $a|e/watch:$a")"); fi
+  done < <(bot_mail_accounts)
+  rows+=("$(back_row watch)")
+  scr "$(mx_msg "📩" "Новые письма в MAX" "О каждом новом письме во «Входящих» отмеченных ящиков (🔔) бот пришлёт сообщение: от кого, тема и начало текста." "Нажмите на ящик, чтобы включить или выключить.")" "$(kb "${rows[@]}")"
+}
+
+bot_screen_people() {
+  local id nm
+  local -a L=() rows=()
+  for id in $MAX_ADMINS; do
+    nm=$(bot_people_name "$id"); L+=("👑 $(h "${nm:-администратор}") · <code>$id</code>")
+    [[ $(wc -w <<<"$MAX_ADMINS") -gt 1 ]] && rows+=("$(kb_row "✖ Убрать админа ${nm:-$id}|e/rm:$id")")
+  done
+  L+=("" "🔔 Получают оповещения:")
+  L+=("• основной чат <code>$MAX_CHAT_ID</code>")
+  for id in $MAX_CHATS; do
+    nm=$(bot_people_name "$id"); L+=("• $(h "${nm:-чат}") · <code>$id</code>")
+    rows+=("$(kb_row "✖ Не присылать: ${nm:-$id}|e/rm:$id")")
+  done
+  L+=("" "Добавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками." \
+      "Группа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».")
+  rows+=("$(back_row people)")
+  scr "$(mx_msg "👥" "Доступ к боту" "${L[@]}")" "$(kb "${rows[@]}")"
+}
+
+bot_screen_ask() {
+  local what="$1" t
+  case "$what" in
+    backup)     t="Сделать бэкап сейчас? Займёт несколько минут; почта остановится примерно на минуту." ;;
+    update)     t="Обновить контейнеры? Сначала бэкап, при сбое — автооткат. Почта и сайты недоступны пару минут." ;;
+    rollback)   t="Вернуть NPM и Stalwart к версиям до последнего обновления?" ;;
+    selfupdate) t="Обновить JS Mail до новой версии?" ;;
+    reboot)     t="Перезагрузить сервер? Почта и сайты будут недоступны 1–3 минуты." ;;
+    *) return 1 ;;
+  esac
+  scr "$(mx_msg "❓" "Подтвердите" "$t")" "$(kb "$(kb_row "✅ Да|e/do:$what:$(date +%s)" "✖ Отмена|e/menu")")"
+}
+
+# Долгие действия — отдельным заданием systemd: бот продолжает отвечать,
+# а перезапуск бота (например, после самообновления) не прерывает задание
+bot_spawn() {
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --quiet --collect --unit "js-mail-job-$(date +%s%N)" ${JS_MAX_API:+--setenv=JS_MAX_API="$JS_MAX_API"} \
+      "$LINK_PATH" bot job "$@" >/dev/null 2>&1 && return 0
+  fi
+  setsid "$LINK_PATH" bot job "$@" >>"$BOT_LOG" 2>&1 </dev/null &
+}
+
+bot_health_text() {
+  local hts=0 hn="" hq="" t
+  [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
+  if [[ "$hn" == "0" ]]; then
+    mx_msg "✅" "Проблем нет" "🩺 Все проверки пройдены"
+  else
+    t=$(sed 's/^/• /' "$BASE_DIR/health-problems" 2>/dev/null | head -n 15)
+    mx_msg "⚠️" "Проблем: ${hn:-?}" "$(h "$t")"
+  fi
+}
+
+# Задание бота: ЧАТ ДЕЙСТВИЕ
+bot_job() {
+  local chat="$1" act="$2" title out rc=0 t0
+  exec 9>"$BASE_DIR/bot-job.lock"
+  if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
+  t0=$(date +%s)
+  export ASSUME_YES=1
+  case "$act" in
+    health)
+      HEALTH_QUIET=1 do_health >/dev/null 2>&1 || true
+      bot_send "$chat" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "📋 Меню|menu")")"
+      return 0 ;;
+    backup)     title="Бэкап";                  out=$(do_backup 2>&1) || rc=$? ;;
+    update)     title="Обновление контейнеров"; out=$(do_update 2>&1) || rc=$? ;;
+    rollback)   title="Откат контейнеров";      out=$(do_rollback 2>&1) || rc=$? ;;
+    selfupdate) title="Обновление JS Mail";     out=$(do_self_update 2>&1) || rc=$? ;;
+    reboot)     do_reboot --yes >/dev/null 2>&1; return 0 ;;
+    *) return 1 ;;
+  esac
+  if (( rc == 0 )); then
+    bot_send "$chat" "$(mx_msg "✅" "$title — готово" "⏱ $(dur $(( $(date +%s) - t0 )))")" "$(kb "$(kb_row "📋 Меню|menu")")"
+    if [[ "$act" == "selfupdate" ]]; then systemctl try-restart js-mail-bot 2>/dev/null || true; fi
+  else
+    bot_send "$chat" "$(mx_msg "❌" "$title — ошибка" "$(pre "$(strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 12 | cut -c1-200)")")" "$(kb "$(kb_row "📋 Меню|menu")")"
+  fi
+}
+
+# Нажатие кнопки администратором
+bot_action() {
+  local raw="$1" chat="$2" cb="$3" act edit=0 body="" arg ts
+  if [[ "$raw" == e/* ]]; then edit=1; raw="${raw#e/}"; fi
+  [[ "$raw" =~ ^[a-z]+(:[A-Za-z0-9@._:/+-]*)?$ ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
+  act="${raw%%:*}"; arg=""; [[ "$raw" == *:* ]] && arg="${raw#*:}"
+  case "$act" in
+    menu)    body=$(bot_screen_menu) ;;
+    status)  body=$(bot_screen_status) ;;
+    queue)   body=$(bot_screen_queue) ;;
+    log)     body=$(MAILLOG_LINES=25 bot_screen_cmd "📜" "Журнал писем за сутки" log do_maillog "" 24) ;;
+    spam)    body=$(bot_screen_cmd "🗑️" "Спам за сутки" spam do_spam) ;;
+    boxes)   body=$(bot_screen_cmd "📮" "Почтовые ящики" boxes mb_list) ;;
+    updates) body=$(bot_screen_updates) ;;
+    unban)
+      if [[ -n "$arg" ]]; then
+        [[ "$arg" =~ ^[0-9A-Fa-f:.]+(/[0-9]+)?$ ]] || { bot_answer "$cb" "" "Неверный IP"; return 0; }
+        ( do_unban "$arg" ) >/dev/null 2>&1 || true
+        bot_answer "$cb" "$(bot_screen_unban)" "🔓 $arg разблокирован"
+        return 0
+      fi
+      body=$(bot_screen_unban) ;;
+    watch)
+      if [[ -n "$arg" ]]; then
+        if [[ " $MAX_WATCH " == *" $arg "* ]]; then MAX_WATCH=$(words_del "$MAX_WATCH" "$arg")
+        elif grep -qxF -- "$arg" < <(bot_mail_accounts); then MAX_WATCH=$(words_add "$MAX_WATCH" "$arg"); fi
+        save_notify
+      fi
+      body=$(bot_screen_watch) ;;
+    people)  body=$(bot_screen_people) ;;
+    rm)
+      if [[ " $MAX_ADMINS " == *" $arg "* ]]; then
+        if [[ $(wc -w <<<"$MAX_ADMINS") -gt 1 ]]; then MAX_ADMINS=$(words_del "$MAX_ADMINS" "$arg"); fi
+      else
+        MAX_CHATS=$(words_del "$MAX_CHATS" "$arg")
+      fi
+      save_notify
+      body=$(bot_screen_people) ;;
+    grant)   # grant:chat|admin:ЧАТ:ПОЛЬЗОВАТЕЛЬ
+      local kind="${arg%%:*}" rest="${arg#*:}" gchat guid nm
+      gchat="${rest%%:*}"; guid="${rest#*:}"
+      [[ "$gchat" =~ ^-?[0-9]+$ && "$guid" =~ ^[0-9]+$ ]] || return 0
+      nm=$(bot_people_name "$gchat"); [[ -n "$nm" ]] || nm=$(bot_people_name "$guid")
+      MAX_CHATS=$(words_add "$MAX_CHATS" "$gchat")
+      bot_people_set "$gchat" chat "${nm:-чат $gchat}"
+      if [[ "$kind" == "admin" && "$guid" != "0" ]]; then
+        MAX_ADMINS=$(words_add "$MAX_ADMINS" "$guid"); bot_people_set "$guid" admin "${nm:-$guid}"
+      fi
+      save_notify
+      rm -f "$BASE_DIR/bot-asked-$gchat"
+      if [[ "$kind" == "admin" ]]; then
+        bot_send "$gchat" "$(mx_msg "👑" "Вы администратор сервера" "Сюда будут приходить оповещения, а кнопки ниже управляют сервером.")" "$(bot_menu_kb)"
+      else
+        bot_send "$gchat" "$(mx_msg "🔔" "Оповещения подключены" "Сюда будут приходить сообщения сервера $(h "$MAIL_HOSTNAME").")"
+      fi
+      bot_answer "$cb" "$(scr "$(mx_msg "✅" "Доступ выдан" "$(h "${nm:-$gchat}"): $( [[ $kind == admin ]] && echo "администратор" || echo "получает оповещения")")")" ""
+      return 0 ;;
+    deny)
+      [[ "$arg" =~ ^-?[0-9]+$ ]] || return 0
+      touch "$BASE_DIR/bot-denied-$arg"
+      bot_answer "$cb" "$(scr "$(mx_msg "✖" "Запрос отклонён" "Повторных запросов из этого чата не будет.")")" ""
+      return 0 ;;
+    health)
+      bot_spawn "$chat" health
+      bot_answer "$cb" "" "⏳ Проверяю, около минуты…"
+      return 0 ;;
+    ask)
+      if (( edit )); then bot_answer "$cb" "$(bot_screen_ask "$arg")" ""
+      else bot_answer "$cb" "" ""; body=$(bot_screen_ask "$arg") && bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"; fi
+      return 0 ;;
+    do)
+      ts="${arg#*:}"; arg="${arg%%:*}"
+      if [[ ! "$ts" =~ ^[0-9]+$ ]] || (( $(date +%s) - ts > 600 )); then
+        bot_answer "$cb" "$(bot_screen_menu)" "Кнопка устарела — нажмите ещё раз"; return 0
+      fi
+      case "$arg" in backup|update|rollback|selfupdate|reboot) ;; *) return 0 ;; esac
+      bot_spawn "$chat" "$arg"
+      local what
+      case "$arg" in backup) what="бэкап" ;; update) what="обновление контейнеров" ;; rollback) what="откат контейнеров" ;;
+        selfupdate) what="обновление JS Mail" ;; reboot) what="перезагрузку сервера" ;; esac
+      bot_answer "$cb" "$(scr "$(mx_msg "⏳" "Запускаю $what" "Когда закончится — придёт сообщение.")")" ""
+      return 0 ;;
+    *) bot_answer "$cb" "" "Неизвестная кнопка"; return 0 ;;
+  esac
+  if (( edit )); then
+    bot_answer "$cb" "$body" ""
+  else
+    bot_answer "$cb" "" ""
+    bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"
+  fi
+}
+
+# Незнакомый человек написал боту или нажал «Начать»: просим доступ у администратора
+bot_request_access() {
+  local chat="$1" uid="$2" nm="$3"
+  [[ -f "$BASE_DIR/bot-denied-$chat" ]] && return 0
+  if [[ -f "$BASE_DIR/bot-asked-$chat" ]] && (( $(date +%s) - $(stat -c %Y "$BASE_DIR/bot-asked-$chat") < 86400 )); then return 0; fi
+  touch "$BASE_DIR/bot-asked-$chat"
+  bot_people_set "$chat" pending "${nm:-без имени}"
+  bot_send "$chat" "$(mx_msg "🔒" "Служебный бот" "Это бот сервера $(h "$MAIL_HOSTNAME"). Запрос на доступ отправлен администратору.")"
+  max_send_to "$MAX_CHAT_ID" "$(mx_msg "🙋" "Запрос доступа к боту" "👤 $(h "${nm:-без имени}") · <code>$uid</code>" "" "Что разрешить?")" \
+    "$(kb "$(kb_row "🔔 Оповещения|grant:chat:$chat:$uid" "👑 Админ|grant:admin:$chat:$uid")" "$(kb_row "✖ Отклонить|deny:$chat")")" >/dev/null 2>&1 || true
+}
+
+bot_handle() {
+  local up="$1" type uid chat ctype text cb payload nm code
+  type=$(jq -r '.update_type // empty' <<<"$up")
+  case "$type" in
+    message_callback)
+      uid=$(jq -r '.callback.user.user_id // empty' <<<"$up")
+      cb=$(jq -r '.callback.callback_id // empty' <<<"$up")
+      payload=$(jq -r '.callback.payload // empty' <<<"$up")
+      chat=$(jq -r '.message.recipient.chat_id // empty' <<<"$up")
+      ctype=$(jq -r '.message.recipient.chat_type // empty' <<<"$up")
+      [[ -n "$cb" ]] || return 0
+      if ! bot_is_admin "$uid" "$chat" "$ctype"; then
+        # Кнопку «Присылать сюда» в группе нажимает администратор — остальные отказы
+        bot_answer "$cb" "" "⛔ Только для администратора"
+        return 0
+      fi
+      printf '%s кнопка %s от %s\n' "$(date -Is)" "$payload" "$uid"
+      bot_action "$payload" "$chat" "$cb" ;;
+    message_created)
+      [[ "$(jq -r '.message.sender.is_bot // false' <<<"$up")" == "true" ]] && return 0
+      uid=$(jq -r '.message.sender.user_id // empty' <<<"$up")
+      chat=$(jq -r '.message.recipient.chat_id // empty' <<<"$up")
+      ctype=$(jq -r '.message.recipient.chat_type // empty' <<<"$up")
+      text=$(jq -r '.message.body.text // ""' <<<"$up")
+      nm=$(bot_name_of "$(jq -c '.message.sender // {}' <<<"$up")")
+      # Код из «js-mail bot claim» делает автора администратором
+      if [[ "$text" =~ ^[[:space:]]*([0-9]{6})[[:space:]]*$ && -r "$BASE_DIR/bot-claim" ]]; then
+        read -r code _ <"$BASE_DIR/bot-claim"
+        if [[ "${BASH_REMATCH[1]}" == "$code" ]] && (( $(date +%s) - $(stat -c %Y "$BASE_DIR/bot-claim") < 900 )); then
+          rm -f "$BASE_DIR/bot-claim"
+          MAX_ADMINS=$(words_add "$MAX_ADMINS" "$uid"); MAX_CHATS=$(words_add "$MAX_CHATS" "$chat")
+          [[ "$chat" == "$MAX_CHAT_ID" ]] && MAX_CHATS=$(words_del "$MAX_CHATS" "$chat")
+          save_notify; bot_people_set "$uid" admin "${nm:-$uid}"
+          bot_send "$chat" "$(mx_msg "👑" "Вы администратор сервера" "Кнопки ниже управляют сервером.")" "$(bot_menu_kb)"
+          return 0
+        fi
+      fi
+      if bot_is_admin "$uid" "$chat" "$ctype"; then
+        [[ -n "$(bot_people_name "$uid")" ]] || bot_people_set "$uid" admin "${nm:-$uid}"
+        # В группах отвечаем только на «меню», в личном чате — на любое сообщение
+        if [[ "$ctype" == "dialog" || "${text,,}" =~ ^/?(меню|menu|start)$ ]]; then
+          local body; body=$(bot_screen_menu)
+          bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"
+        fi
+      elif [[ "$ctype" == "dialog" ]]; then
+        bot_request_access "$chat" "$uid" "$nm"
+      fi ;;
+    bot_started)
+      uid=$(jq -r '.user.user_id // empty' <<<"$up"); chat=$(jq -r '.chat_id // empty' <<<"$up")
+      nm=$(bot_name_of "$(jq -c '.user // {}' <<<"$up")")
+      if bot_is_admin "$uid" "$chat" dialog; then
+        local body; body=$(bot_screen_menu)
+        bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"
+      elif [[ -n "$chat" ]]; then
+        bot_request_access "$chat" "$uid" "$nm"
+      fi ;;
+    bot_added)
+      uid=$(jq -r '.user.user_id // empty' <<<"$up"); chat=$(jq -r '.chat_id // empty' <<<"$up")
+      [[ -n "$chat" ]] || return 0
+      bot_people_set "$chat" pending "$(jq -r '.chat.title // "группа"' <<<"$up")"
+      if [[ " $MAX_ADMINS " == *" $uid "* ]]; then
+        bot_send "$chat" "$(mx_msg "👋" "Бот сервера $(h "$MAIL_HOSTNAME")" "Присылать сюда оповещения? Нажать может только администратор.")" \
+          "$(kb "$(kb_row "🔔 Присылать сюда|grant:chat:$chat:0")")"
+      fi ;;
+    bot_removed|bot_stopped)
+      chat=$(jq -r '.chat_id // empty' <<<"$up")
+      [[ -n "$chat" && " $MAX_CHATS " == *" $chat "* ]] || return 0
+      MAX_CHATS=$(words_del "$MAX_CHATS" "$chat"); save_notify ;;
+  esac
+}
+
+# ---- Недоставленные письма (окончательный отказ сервера получателя) ----------
+BOUNCE_STATE="$BASE_DIR/bounce-since"
+log_field() { sed -n "s/.*[ ,]$1 = \"\\([^\"]*\\)\".*/\\1/p" <<<"$2" | head -n 1; }
+
+bounce_scan() {
+  local since now lines l from to host det key n=0
+  local -a L=()
+  container_running stalwart-mail || return 0
+  max_configured || return 0
+  exec 8>"$BOUNCE_STATE.lock"
+  flock -n 8 || return 0
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  since=$(cat "$BOUNCE_STATE" 2>/dev/null || true)
+  echo "$now" >"$BOUNCE_STATE"
+  [[ -n "$since" ]] || return 0
+  lines=$(docker logs --since "$since" stalwart-mail 2>&1 | grep -F '(delivery.dsn-perm-fail)' || true)
+  [[ -n "$lines" ]] || return 0
+  while IFS= read -r l; do
+    from=$(log_field from "$l"); to=$(log_field to "$l"); host=$(log_field hostname "$l"); det=$(log_field details "$l")
+    [[ -n "$to" && "$from" != "<>" && "$from" != "$TEST_USER@"* ]] || continue
+    key="$(log_field queueId "$l" || true)$to"
+    [[ -z "$key" ]] || ! grep -qxF -- "$key" "$BASE_DIR/bounce-seen" 2>/dev/null || continue
+    echo "$key" >>"$BASE_DIR/bounce-seen"
+    n=$(( n + 1 ))
+    if (( n <= 5 )); then
+      L+=("" "📤 $(h "$from") → 📮 <b>$(h "$to")</b>" "❗ $(h "${det:-отказ}")${host:+ <i>($(h "$host"))</i>}")
+    fi
+  done <<<"$lines"
+  tail -n 300 "$BASE_DIR/bounce-seen" >"$BASE_DIR/bounce-seen.tmp" 2>/dev/null && mv "$BASE_DIR/bounce-seen.tmp" "$BASE_DIR/bounce-seen"
+  (( n > 0 )) || return 0
+  (( n <= 5 )) || L+=("" "…и ещё $(( n - 5 ))")
+  max_info "$(mx_msg "📭" "Письмо не доставлено$( (( n > 1 )) && printf ': %d' "$n")" "Сервер получателя окончательно отказал; отправитель получил уведомление о недоставке." "${L[@]}")" \
+    "$(kb "$(kb_row "📜 Журнал писем|log")")" >/dev/null || true
+}
+
+# ---- Уведомления о новых письмах (MAX_WATCH) ------------------------------------
+WATCH_STATE="$BASE_DIR/mailwatch"
+
+mailwatch_tick() {
+  local a id box last now r cnt l from subj prev rt
+  [[ -n "$MAX_WATCH" ]] || return 0
+  container_running stalwart-mail && st_has_auth || return 0
+  touch "$WATCH_STATE"
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for a in $MAX_WATCH; do
+    read -r _ id box last < <(awk -v a="$a" '$1 == a' "$WATCH_STATE") || true
+    if [[ -z "$id" || -z "$box" ]]; then
+      id=$(mb_resolve "$a"); [[ -n "$id" ]] || continue
+      box=$(jm_role_box "$id" inbox 2>/dev/null) || continue
+      [[ -n "$box" ]] || continue
+      last="$now"
+    fi
+    r=$(jm "$(jq -cn --arg a "$id" --arg b "$box" --arg t "$last" '[
+        ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
+        ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "preview", "receivedAt"]}, "1"]]')" 2>/dev/null) || continue
+    cnt=0
+    while IFS=$'\t' read -r rt from subj prev; do
+      [[ -n "$rt" ]] || continue
+      cnt=$(( cnt + 1 ))
+      last=$(date -u -d "$rt + 1 second" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "$rt")
+      (( cnt <= 5 )) || continue
+      max_info "$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>" "" "<i>$(h "${prev:0:300}")</i>")" >/dev/null || true
+    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // ""), ((.preview // "") | gsub("[\t\n]+"; " "))] | join("\t")' <<<"$r")
+    (( cnt <= 5 )) || max_info "$(mx_msg "📩" "Ещё писем в $a: $(( cnt - 5 ))")" >/dev/null || true
+    { awk -v a="$a" '$1 != a' "$WATCH_STATE"; printf '%s %s %s %s\n' "$a" "$id" "$box" "$last"; } >"$WATCH_STATE.tmp"
+    mv "$WATCH_STATE.tmp" "$WATCH_STATE"
+  done
+}
+
+# Главный цикл бота (служба js-mail-bot)
+bot_run() {
+  local marker="" resp newm up tick=0
+  set +e +o pipefail
+  max_configured || { echo "MAX не настроен"; sleep 60; exit 1; }
+  [[ -r "$BOT_MARKER" ]] && marker=$(<"$BOT_MARKER")
+  printf '%s бот запущен (JS Mail %s)\n' "$(date -Is)" "$JS_VERSION"
+  while true; do
+    load_env
+    resp=$(bot_api GET "/updates?timeout=25&types=message_created,message_callback,bot_started,bot_added,bot_removed,bot_stopped${marker:+&marker=$marker}")
+    if jq -e '.updates | type == "array"' >/dev/null 2>&1 <<<"$resp"; then
+      while IFS= read -r up; do
+        [[ -n "$up" ]] && ( bot_handle "$up" )
+      done < <(jq -c '.updates[]' <<<"$resp")
+      newm=$(jq -r '.marker // empty' <<<"$resp")
+      if [[ -n "$newm" && "$newm" != "$marker" ]]; then marker="$newm"; echo "$marker" >"$BOT_MARKER"; fi
+    else
+      sleep 5
+    fi
+    if (( $(date +%s) - tick >= 60 )); then
+      tick=$(date +%s)
+      ( bounce_scan ) >/dev/null 2>&1
+      ( mailwatch_tick ) >/dev/null 2>&1
+    fi
+  done
+}
+
+do_bot() (
+  local sub="${1:-status}" arg="${2:-}" id nm code
+  case "$sub" in
+    run) bot_run ;;
+    job) shift; bot_job "$@" ;;
+    on)
+      max_configured || die "Сначала подключите MAX: js-mail notify-setup"
+      rm -f "$BOT_OFF"
+      bot_install || die "Не удалось запустить службу js-mail-bot."
+      ok "Бот запущен: напишите ему в MAX «меню» — появится панель с кнопками."
+      [[ -n "$MAX_ADMINS" ]] || note "Администратором станет тот, кто первым напишет боту из основного чата (или: js-mail bot claim)." ;;
+    off)
+      touch "$BOT_OFF"
+      systemctl disable --now js-mail-bot >/dev/null 2>&1 || true
+      rm -f "$BOT_UNIT"; systemctl daemon-reload 2>/dev/null || true
+      ok "Бот выключен: оповещения приходят, но без кнопок; уведомлений о новых и недоставленных письмах нет." ;;
+    claim)
+      max_configured || die "Сначала подключите MAX: js-mail notify-setup"
+      code=$(( RANDOM % 900000 + 100000 ))
+      echo "$code" >"$BASE_DIR/bot-claim"; chmod 600 "$BASE_DIR/bot-claim"
+      ok "Отправьте боту в MAX код $code в течение 15 минут — вы станете администратором." ;;
+    remove)
+      [[ -n "$arg" ]] || die "Использование: js-mail bot remove <id>"
+      MAX_ADMINS=$(words_del "$MAX_ADMINS" "$arg"); MAX_CHATS=$(words_del "$MAX_CHATS" "$arg")
+      save_notify; ok "Удалён: $arg" ;;
+    status|people)
+      hdr "🤖 БОТ MAX"
+      if bot_active; then ok "Служба js-mail-bot работает (журнал: $BOT_LOG)."
+      elif [[ -f "$BOT_OFF" ]]; then kv "⏸️ " "Бот" "выключен (js-mail bot on)"
+      else warn "Служба js-mail-bot не запущена: js-mail bot on"; fi
+      for id in $MAX_ADMINS; do nm=$(bot_people_name "$id"); kv "👑" "Админ" "${nm:-?} ($id)"; done
+      [[ -n "$MAX_ADMINS" ]] || kv "👑" "Админ" "ещё нет — напишите боту из основного чата или js-mail bot claim"
+      kv "🔔" "Оповещения" "основной чат $MAX_CHAT_ID$(for id in $MAX_CHATS; do printf ', %s (%s)' "$(bot_people_name "$id")" "$id"; done)"
+      kv "🌙" "Тихие часы" "${MAX_QUIET:-выключены}"
+      kv "📩" "Новые письма" "${MAX_WATCH:-ни из одного ящика}" ;;
+    *) die "Использование: js-mail bot on|off|status|claim|remove <id>" ;;
+  esac
+)
+
+do_notify_quiet() (
+  local v="${1:-}"
+  if [[ -z "$v" ]]; then
+    kv "🌙" "Тихие часы" "${MAX_QUIET:-выключены}"
+    has_tty || return 0
+    note "В это время несрочные сообщения (бэкап, обновления, новые письма) приходят без звука; аварии — со звуком."
+    ask v "Часы, например 23-8 (off — выключить)" "${MAX_QUIET:-23-8}"
+  fi
+  case "$v" in
+    off|0|no) MAX_QUIET="" ;;
+    *) [[ "$v" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] && (( 10#${BASH_REMATCH[1]} < 24 && 10#${BASH_REMATCH[2]} < 24 )) \
+         || die "Формат: 23-8 (с 23:00 до 8:00) или off."
+       MAX_QUIET="$v" ;;
+  esac
+  save_notify
+  ok "Тихие часы: ${MAX_QUIET:-выключены}."
+)
+
+do_notify_mail() (
+  local sub="${1:-list}" a="${2:-}"
+  case "$sub" in
+    list) kv "📩" "Новые письма в MAX" "${MAX_WATCH:-ни из одного ящика}"; note "Включить: js-mail notify-mail add <ящик>" ;;
+    add|del)
+      [[ -n "$a" ]] || die "Использование: js-mail notify-mail add|del <ящик>"
+      a=$(mb_addr "$a")
+      if [[ "$sub" == add ]]; then
+        mb_need_stalwart; mb_find "$a" >/dev/null
+        MAX_WATCH=$(words_add "$MAX_WATCH" "$a")
+      else
+        MAX_WATCH=$(words_del "$MAX_WATCH" "$a")
+      fi
+      save_notify
+      ok "Новые письма в MAX: ${MAX_WATCH:-ни из одного ящика}."
+      bot_active || warn "Сообщения о письмах присылает бот — включите его: js-mail bot on" ;;
+    *) die "Использование: js-mail notify-mail list|add|del <ящик>" ;;
+  esac
+)
+
 do_notify_setup() (
   command -v jq >/dev/null || { apt-get update && apt_install jq curl ca-certificates; }
   if [[ ! -f /usr/local/share/ca-certificates/russian_trusted_root_ca.crt ]]; then install_ru_ca; fi
@@ -2331,7 +3006,9 @@ do_notify_setup() (
   MAX_BOT_TOKEN="${MAX_BOT_TOKEN//[[:space:]]/}"
   [[ "$MAX_BOT_TOKEN" =~ ^[A-Za-z0-9._=+/-]+$ ]] || die "Токен пустой или содержит недопустимые символы."
 
-  local me name marker="" resp found="" i q
+  local me name marker="" resp found="" i q owner="" bot_was=0
+  # Бот (js-mail bot) читает те же обновления — на время настройки останавливаем
+  if bot_active; then bot_was=1; systemctl stop js-mail-bot 2>/dev/null || true; fi
   me=$(max_api GET /me) || die "Нет связи с $MAX_API (проверьте сертификаты Минцифры)."
   name=$(jq -r '.username // .first_name // .name // empty' <<<"$me" 2>/dev/null || true)
   [[ -n "$name" ]] || die "MAX отклонил токен: $me"
@@ -2346,6 +3023,7 @@ do_notify_setup() (
       if [[ -n "$marker" ]]; then q+="&marker=$marker"; fi
       resp=$(max_api GET "$q" || true)
       found=$(jq -r '[.updates[]? | (.chat_id // .message.recipient.chat_id // empty)] | last // empty' <<<"$resp" 2>/dev/null || true)
+      owner=$(jq -r '[.updates[]? | (.user.user_id // .message.sender.user_id // empty)] | last // empty' <<<"$resp" 2>/dev/null || true)
       [[ -z "$found" ]] || break
       marker=$(jq -r '.marker // empty' <<<"$resp" 2>/dev/null || true)
       printf '.'
@@ -2358,8 +3036,10 @@ do_notify_setup() (
   fi
   [[ "$found" =~ ^-?[0-9]+$ ]] || die "chat_id не задан."
   MAX_CHAT_ID="$found"
+  if [[ "$owner" =~ ^[0-9]+$ && " $MAX_ADMINS " != *" $owner "* ]]; then MAX_ADMINS="${MAX_ADMINS:+$MAX_ADMINS }$owner"; fi
   save_notify
-  ok "chat_id: $MAX_CHAT_ID"
+  ok "chat_id: $MAX_CHAT_ID${owner:+ · администратор бота: $owner}"
+  if [[ ! -f "$BOT_OFF" ]]; then bot_install && ok "Бот с кнопками запущен: напишите ему «меню»."; elif (( bot_was )); then systemctl start js-mail-bot 2>/dev/null || true; fi
   max_send "$(mx_msg "🔔" "Оповещения подключены" "Сюда будут приходить:" "🩺 проблемы на сервере и их устранение" "💾 результаты бэкапов и их проверки" "🔄 обновления, откаты и смена IP" "📊 сводка по понедельникам в 9:00")" \
     && ok "Тестовое сообщение отправлено." \
     || die "Настройки сохранены, но тестовое сообщение не отправилось."
@@ -2367,7 +3047,8 @@ do_notify_setup() (
 
 do_notify_test() (
   max_configured || die "MAX не настроен: js-mail notify-setup"
-  if max_send "$(mx_msg "🧪" "Проверка оформления" "<b>Жирный</b>, <i>курсив</i>, <code>команда</code>" "" "Каждая строка — с новой строки:" "✅ строка 1" "✅ строка 2" "" "Превью ссылок отключено: $(h "https://$NC_DOMAIN")")"; then
+  if max_send "$(mx_msg "🧪" "Проверка оформления" "<b>Жирный</b>, <i>курсив</i>, <code>команда</code>" "" "Каждая строка — с новой строки:" "✅ строка 1" "✅ строка 2" "" "Превью ссылок отключено: $(h "https://$NC_DOMAIN")")" \
+     "$(kb "$(kb_row "📋 Панель управления|menu")")"; then
     ok "Сообщение отправлено — посмотрите, как оно выглядит в MAX."
   else
     die "MAX не принял сообщение."
@@ -2508,7 +3189,7 @@ do_backup() (
     set +e
     restart_services
     if [[ $success -ne 1 ]]; then
-      notify "$(mx_msg "❌" "Бэкап НЕ выполнен" "⚠️ Код ошибки: <code>$rc</code>" "📄 Журнал: <code>/var/log/js-mail-backup.log</code>")"
+      BTN_RETRY=1 notify "$(mx_msg "❌" "Бэкап НЕ выполнен" "⚠️ Код ошибки: <code>$rc</code>" "📄 Журнал: <code>/var/log/js-mail-backup.log</code>")"
     fi
   }
   trap on_exit EXIT
@@ -2575,7 +3256,7 @@ do_backup() (
   sid=$(jq -r '.snapshot_id // "?" | .[0:8]' <<<"$summary")
   step_took
   ok "💾 Снимок $sid: данных ${total}B, загружено новых ${added}B, сервисы стояли ${down} с."
-  notify "$(mx_msg "💾" "Бэкап выполнен" "📸 Снимок: <code>$(h "$sid")</code>" "📦 Данных: <b>${total}B</b>, загружено новых: <b>${added}B</b>" "⏱️ Сервисы стояли: ${down} с")"
+  notify_info "$(mx_msg "💾" "Бэкап выполнен" "📸 Снимок: <code>$(h "$sid")</code>" "📦 Данных: <b>${total}B</b>, загружено новых: <b>${added}B</b>" "⏱️ Сервисы стояли: ${down} с")"
 )
 
 # Еженедельная проверка: целостность структуры, чтение 5% данных и пробное
@@ -2609,7 +3290,7 @@ do_backup_check() (
   fi
   if [[ "$status" == "OK" ]]; then
     ok "Бэкапы в порядке: структура цела, данные читаются, восстановление работает."
-    notify "$(mx_msg "🔍" "Проверка бэкапов пройдена" "✅ Структура хранилища цела" "✅ Данные читаются" "✅ Пробное восстановление работает")"
+    notify_info "$(mx_msg "🔍" "Проверка бэкапов пройдена" "✅ Структура хранилища цела" "✅ Данные читаются" "✅ Пробное восстановление работает")"
   else
     err "Проверка бэкапов не пройдена: $msg"
     notify "$(mx_msg "🚨" "Проверка бэкапов НЕ пройдена" "$(h "$msg")" "" "🔁 Повторить: <code>js-mail backup-check</code>")"
@@ -2856,7 +3537,7 @@ do_migrate_run() (
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$rc" "${moved:-0}" "${skipped:-0}" "${errs:-0}" >"$job.done"
   rm -f "$job.pid"
   if [[ $rc -eq 0 ]]; then
-    notify "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$M_USER1")" "📮 Куда: $(h "$M_USER2")" \
+    notify_info "$(mx_msg "📥" "Почта перенесена" "📤 Откуда: $(h "$M_USER1")" "📮 Куда: $(h "$M_USER2")" \
       "✉️ Перенесено писем: <b>${moved:-0}</b>${size:+ ($(h "$size"))}" "⏭️ Уже были на месте: ${skipped:-0}")"
   else
     notify "$(mx_msg "⚠️" "Перенос почты завершился с ошибками" "📤 $(h "$M_USER1") → 📮 $(h "$M_USER2")" \
@@ -3027,7 +3708,7 @@ do_update() (
   if [[ $failed -eq 0 ]]; then
     steps_end "Обновление завершено"
     note "Откатиться можно командой: js-mail rollback"
-    notify "$(mx_msg "🔄" "Контейнеры обновлены" "📦 Stalwart, Nginx Proxy Manager, Nextcloud AIO" "↩️ Откатить: <code>js-mail rollback</code>")"
+    notify_info "$(mx_msg "🔄" "Контейнеры обновлены" "📦 Stalwart, Nginx Proxy Manager, Nextcloud AIO" "↩️ Откатить: <code>js-mail rollback</code>")"
   else
     warn "Часть сервисов не обновилась и была возвращена на прежнюю версию."
     exit 1
@@ -3088,8 +3769,8 @@ EOF
 
   step "Удаление заданий и служб"
   rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail
-  systemctl disable --now js-mail-docker-fw.service >/dev/null 2>&1 || true
-  rm -f "$FW_UNIT" "$FW_SCRIPT"
+  systemctl disable --now js-mail-docker-fw.service js-mail-bot.service >/dev/null 2>&1 || true
+  rm -f "$FW_UNIT" "$FW_SCRIPT" "$BOT_UNIT"
   systemctl daemon-reload || true
 
   if [[ "$mode" == "2" ]]; then
@@ -3176,7 +3857,7 @@ boot_check() {
   rm -f "$BASE_DIR/reboot-planned"
   if (( n == 0 )); then l="✅ Все службы работают"; else l="⚠️ Проблем: $n — подробно: <code>js-mail health</code>"; fi
   if (( planned )); then
-    max_send "$(mx_msg "🔁" "Сервер перезагружен" "🧩 Ядро: $(h "$(uname -r)")" "$l")" || true
+    max_info "$(mx_msg "🔁" "Сервер перезагружен" "🧩 Ядро: $(h "$(uname -r)")" "$l")" || true
   else
     max_send "$(mx_msg "⚡" "Сервер был перезапущен" "🕒 Включился: $(date -d "@$bt" '+%d.%m %H:%M')" \
       "Перезапуск не через JS Mail: отключение питания, сбой или перезагрузка вручную." "$l")" || true
@@ -3280,7 +3961,7 @@ autoupdate_run() {
             while IFS= read -r l; do L+=("• $(h "$l")"); done <<<"$lines"
           fi
           L+=("" "↩️ Вернуть прежнюю: <code>cp $SELF_PATH.bak $SELF_PATH</code>")
-          notify "$(mx_msg "🤖" "JS Mail обновлён автоматически" "${L[@]}")"
+          notify_info "$(mx_msg "🤖" "JS Mail обновлён автоматически" "${L[@]}")"
         else
           notify "$(mx_msg "⚠️" "Автообновление JS Mail не удалось" "🏷️ $oldv → $newv" "📄 <code>$AUTOUPDATE_LOG</code>")"
         fi
@@ -3379,6 +4060,8 @@ do_self_update() (
   ln -sfn "$SELF_PATH" "$LINK_PATH"
   if [[ -n "$newv" ]]; then printf '%s %s\n' "$(date +%s)" "$newv" >"$LATEST_STATE"; fi
   ok "js-mail обновлён до версии ${newv:-?}. Прежняя версия: $SELF_PATH.bak"
+  # Бот работает старым кодом, пока его не перезапустить (из задания бота — сам задание перезапустит)
+  if [[ -z "${INVOCATION_ID:-}" ]] && bot_active; then systemctl restart js-mail-bot 2>/dev/null || true; fi
 )
 
 # ============================================================================
@@ -3469,7 +4152,7 @@ aio_post_deploy() {
   ufw delete allow 8080/tcp >/dev/null 2>&1 || true
   setup_docker_firewall >/dev/null 2>&1 || warn "Не удалось обновить правила портов Docker."
   ok "Мастер AIO (порт 8080) закрыт из интернета; он доступен из локальной сети и через SSH-туннель."
-  notify "$(mx_msg "☁️" "Nextcloud запущен" "🌐 $(h "https://$NC_DOMAIN")" "✉️ Веб-почта подключена" "🔒 Мастер AIO закрыт из интернета")"
+  notify_info "$(mx_msg "☁️" "Nextcloud запущен" "🌐 $(h "https://$NC_DOMAIN")" "✉️ Веб-почта подключена" "🔒 Мастер AIO закрыт из интернета")"
 }
 
 # ============================================================================
@@ -3985,6 +4668,23 @@ st_relay_sync() {
   return 0
 }
 
+# SPF каждого почтового домена из DNS: разрешён ли в нём релей (include:…)
+relay_spf_report() {
+  local sd scur
+  dns_init
+  while read -r sd; do
+    scur=$(dnsq +short TXT "$sd" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i '^v=spf1' | head -n 1 || true)
+    if [[ " ${scur,,} " == *" include:${RELAY_SPF,,} "* ]]; then
+      ok "SPF $sd разрешает релей: $scur"
+    elif [[ -n "$scur" ]]; then
+      warn "SPF $sd: добавьте include:$RELAY_SPF перед ~all/-all. Сейчас: $scur"
+      note "   Например: $(spf_value)   (js-mail dns — проверка)"
+    else
+      warn "SPF $sd не найден — создайте TXT @: $(spf_value)"
+    fi
+  done < <(mail_domains)
+}
+
 do_relay() (
   local sub="${1:-status}" c i n row name host port spf
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
@@ -4038,20 +4738,7 @@ do_relay() (
       st_relay_apply || die "Настройки сохранены, но Stalwart не переключился. Повторите: js-mail relay setup"
       ok "Исходящая почта теперь идёт через $RELAY_HOST:$RELAY_PORT."
       if [[ -n "$RELAY_SPF" ]]; then
-        # SPF проверяем по DNS: если include уже есть, ничего делать не нужно
-        local sd scur
-        dns_init
-        while read -r sd; do
-          scur=$(dnsq +short TXT "$sd" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i '^v=spf1' | head -n 1 || true)
-          if [[ " ${scur,,} " == *" include:${RELAY_SPF,,} "* ]]; then
-            ok "SPF $sd уже разрешает релей: $scur"
-          elif [[ -n "$scur" ]]; then
-            warn "SPF $sd: добавьте include:$RELAY_SPF перед ~all/-all. Сейчас: $scur"
-            note "   Например: $(spf_value)   (js-mail dns — проверка)"
-          else
-            warn "SPF $sd не найден — создайте TXT @: $(spf_value)"
-          fi
-        done < <(mail_domains)
+        relay_spf_report
       fi
       note "Проверить отправку: js-mail test-send"
       ;;
@@ -4070,7 +4757,7 @@ do_relay() (
     status)
       if relay_configured; then
         ok "Исходящая почта идёт через релей $RELAY_HOST:$RELAY_PORT (логин $RELAY_USER)."
-        note "SPF: $(spf_value)"
+        if [[ -n "$RELAY_SPF" ]]; then relay_spf_report; fi
         note "Проверить: js-mail relay test   Отключить: js-mail relay off"
       else
         log "Релей не настроен: письма уходят напрямую через порт 25. Настроить: js-mail relay setup"
@@ -5591,6 +6278,7 @@ do_health() (
   if [[ "$cron_mode" == "--cron" ]]; then
     monitor_ping "${#problems[@]}" "$text"
     boot_check "${#problems[@]}"
+    bounce_scan
     check_ip_change
     aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз
@@ -5603,7 +6291,8 @@ do_health() (
     cu=$(container_updates)
     [[ -r "$BASE_DIR/updates-notified" ]] && cu_told=$(<"$BASE_DIR/updates-notified")
     if [[ -n "$cu" && "$cu" != "$cu_told" ]] \
-       && max_send "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 13 меню)")"; then
+       && max_info "$(mx_msg "📦" "Доступны обновления" "🆕 $(h "${cu//,/, }")" "" "▶️ Установить: <code>js-mail update</code> (пункт 13 меню)")" \
+            "$(kb "$(kb_row "🔄 Обновить контейнеры|ask:update")")"; then
       echo "$cu" >"$BASE_DIR/updates-notified"
     elif [[ -z "$cu" ]]; then
       rm -f "$BASE_DIR/updates-notified"
@@ -5615,7 +6304,8 @@ do_health() (
       if [[ ${#whatsnew[@]} -gt 0 ]]; then whatsnew=("" "<b>Что нового:</b>" "${whatsnew[@]}"); fi
     fi
     if [[ -n "$newv" && "$newv" != "$told" ]] \
-       && max_send "$(mx_msg "🆕" "Вышла новая версия JS Mail" "🏷️ <b>$newv</b> (у вас $JS_VERSION)" "${whatsnew[@]}" "" "▶️ Обновить: <code>js-mail self-update</code> (пункт 14 меню)")"; then
+       && max_send "$(mx_msg "🆕" "Вышла новая версия JS Mail" "🏷️ <b>$newv</b> (у вас $JS_VERSION)" "${whatsnew[@]}" "" "▶️ Обновить: <code>js-mail self-update</code> (пункт 14 меню)")" \
+            "$(kb "$(kb_row "⚡ Обновить JS Mail|ask:selfupdate")")"; then
       echo "$newv" >"$BASE_DIR/latest-notified"
     fi
     # Сообщаем при изменении списка проблем и напоминаем раз в сутки
@@ -5626,10 +6316,13 @@ do_health() (
     if [[ ${#problems[@]} -gt 0 ]]; then
       printf '%s проблем: %s\n%s\n' "$(date -Is)" "${#problems[@]}" "$text"
       if [[ "$sig" != "$prev" ]] || (( now - prev_ts >= 86400 )); then
-        if max_send "$(mx_msg "⚠️" "Найдены проблемы: ${#problems[@]}" "$(h "$text")" "" "🩺 Подробно: <code>js-mail health</code>")"; then echo "$sig $now" >"$HEALTH_STATE"; fi
+        local -a hb=("🩺 Проверить снова|health" "📋 Меню|menu")
+        [[ " ${keys[*]} " == *" reboot "* ]] && hb=("🔁 Перезагрузить|ask:reboot" "${hb[@]}")
+        if max_send "$(mx_msg "⚠️" "Найдены проблемы: ${#problems[@]}" "$(h "$text")" "" "🩺 Подробно: <code>js-mail health</code>")" \
+           "$(kb "$(kb_row "${hb[@]}")")"; then echo "$sig $now" >"$HEALTH_STATE"; fi
       fi
     elif [[ -n "$prev" ]]; then
-      max_send "$(mx_msg "✅" "Все проблемы устранены" "🎉 Сервер снова в полном порядке")"
+      max_info "$(mx_msg "✅" "Все проблемы устранены" "🎉 Сервер снова в полном порядке")"
       rm -f "$HEALTH_STATE"
     fi
   elif ! quiet; then
@@ -5962,12 +6655,23 @@ notify_submenu() {
   SUBMENU_BACK=0
   printf '\n🔔 Оповещения в MAX\n'
   printf '  1) ⚙️  Подключить бота (токен, chat_id)\n  2) 🧪 Отправить пример сообщения\n'
-  printf '  3) 📏 Ширина сообщений (длина линии под заголовком)\n  0) ↩️  Назад\n'
+  printf '  3) 📏 Ширина сообщений (длина линии под заголовком)\n'
+  printf '  4) 🤖 Бот с кнопками: состояние, включить / выключить\n'
+  printf '  5) 🌙 Тихие часы (несрочное — без звука)\n'
+  printf '  6) 📩 Новые письма в MAX (выбрать ящики)\n'
+  printf '  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_notify_setup ;;
     2) run_action do_notify_test ;;
     3) run_action do_notify_width ;;
+    4) run_action do_bot status
+       read -r -p "on — включить, off — выключить, claim — код администратора, Enter — назад: " c </dev/tty || c=""
+       case "$c" in on|off|claim) run_action do_bot "$c" ;; esac ;;
+    5) run_action do_notify_quiet ;;
+    6) run_action do_notify_mail list
+       read -r -p "add <ящик> / del <ящик>, Enter — назад: " c </dev/tty || c=""
+       if [[ "$c" =~ ^(add|del)[[:space:]]+([^[:space:]]+)$ ]]; then run_action do_notify_mail "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"; fi ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -6260,6 +6964,9 @@ js-mail $JS_VERSION — управление почтой и облаком
   self-update      обновление самого js-mail
   autoupdate on|off|status | containers on|off | reboot on|off   автообновление: JS Mail ночью, контейнеры по воскресеньям, перезагрузка
   notify-width [N]        ширина сообщений MAX: длина линии под заголовком (0 — без линии)
+  notify-quiet [23-8|off] тихие часы: несрочные сообщения MAX без звука
+  notify-mail list|add|del <ящик>   сообщать в MAX о новых письмах ящика
+  bot on|off|status|claim|remove <id>   бот MAX с кнопками (только администраторам)
   reboot [--yes]          перезагрузить сервер (с сообщением в MAX до и после)
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
@@ -6293,6 +7000,9 @@ main() {
     notify-setup) do_notify_setup "${2:-}" ;;
     notify-test)  do_notify_test ;;
     notify-width) do_notify_width "${2:-}" ;;
+    notify-quiet) do_notify_quiet "${2:-}" ;;
+    notify-mail)  do_notify_mail "${2:-list}" "${3:-}" ;;
+    bot)          shift; do_bot "$@" ;;
     mailbox|mb)   shift; do_mailbox "$@" ;;
     test-send)    do_test_send "${2:-}" ;;
     maillog|log)  do_maillog "${2:-}" "${3:-}" ;;

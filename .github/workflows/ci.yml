@@ -133,6 +133,10 @@ jobs:
           docker exec vps js-mail autoupdate reboot on
           docker exec vps grep -qw reboot /opt/js-mail/autoupdate
           docker exec vps js-mail autoupdate off
+          docker exec vps js-mail notify-quiet 22-7
+          docker exec vps grep -q 'MAX_QUIET=22-7' /opt/js-mail/notify.env
+          docker exec vps js-mail notify-quiet off
+          ! docker exec vps js-mail bot on
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci2
           ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
