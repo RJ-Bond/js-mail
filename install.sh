@@ -1427,8 +1427,14 @@ st_delete_domain() {
   if [[ -n "$(st_domain_accounts "$id")" ]]; then return 2; fi
   ids=$(st_cli query dkimsignature --where domainId="$id" --fields id --json 2>/dev/null \
     | jq -r '.id' 2>/dev/null | paste -sd, - || true)
-  if [[ -n "$ids" ]]; then st_cli delete dkimsignature --ids "$ids" >/dev/null 2>&1 || return 1; fi
-  st_cli delete domain --ids "$id" >/dev/null 2>&1
+  ST_DEL_ERR=""
+  if [[ -n "$ids" ]] && ! ST_DEL_ERR=$(st_cli delete dkimsignature --ids "$ids" 2>&1); then
+    ST_DEL_ERR=$(grep -E '✗|Linked|error' <<<"$ST_DEL_ERR" | head -3 | tr '\n' ' '); return 1
+  fi
+  if ! ST_DEL_ERR=$(st_cli delete domain --ids "$id" 2>&1); then
+    ST_DEL_ERR=$(grep -E '✗|Linked|error' <<<"$ST_DEL_ERR" | head -3 | tr '\n' ' '); return 1
+  fi
+  ST_DEL_ERR=""
 }
 
 # Приводит Stalwart в соответствие с настройками js-mail:
@@ -1481,12 +1487,15 @@ st_sync_domains() {
     [[ -n "$name" ]] && ! is_mail_domain "$name" || continue
     if [[ "$old_doms" == *" $name "* ]]; then
       # Сразу после перезапуска Stalwart удаление иногда не проходит — пробуем ещё
-      for _ in 1 2 3 4 5; do
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
         rc=0; st_delete_domain "$id" || rc=$?
         [[ $rc -eq 1 ]] || break
         sleep 3
       done
-      [[ $rc -ne 1 ]] || warn "Stalwart: старый домен $name удалить не удалось — он оставлен как дополнительный (js-mail domain del $name)."
+      if [[ $rc -eq 1 ]]; then
+        warn "Stalwart: старый домен $name удалить не удалось — он оставлен как дополнительный (js-mail domain del $name)."
+        [[ -z "${ST_DEL_ERR:-}" ]] || log "Stalwart ответил: $ST_DEL_ERR"
+      fi
       if [[ $rc -eq 0 ]]; then
         ok "Stalwart: удалён старый домен $name (ящиков в нём не было)."
         REMOVED_DOMAINS+=" $name"
@@ -8541,7 +8550,7 @@ domain_remove() {
         "приниматься и подписываться. При повторном добавлении DKIM-записи придётся" "заново внести у регистратора."
       confirm "Удалить домен $d?" || return 0
     fi
-    st_delete_domain "$id" || die "Stalwart не удалил домен $d."
+    st_delete_domain "$id" || die "Stalwart не удалил домен $d. ${ST_DEL_ERR:-}"
   fi
   EXTRA_DOMAINS=$(for x in $EXTRA_DOMAINS; do [[ "$x" != "$d" ]] && printf '%s ' "$x"; done || true)
   EXTRA_DOMAINS="${EXTRA_DOMAINS% }"
