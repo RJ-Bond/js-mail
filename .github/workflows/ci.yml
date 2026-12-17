@@ -127,6 +127,11 @@ jobs:
             --user "ci@example.net:$AP" 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
           docker exec vps js-mail mailbox apppass ci list | grep -q 'CI phone'
           docker exec vps js-mail mailbox apppass ci del 1
+          docker exec vps js-mail mailbox send ci off
+          docker exec vps js-mail mailbox send ci | grep -q 'запрещена'
+          docker exec vps js-mail mailbox send ci on
+          docker exec vps js-mail mailbox send ci | grep -q 'разрешена'
+          docker exec vps js-mail mailbox list | grep -q 'postmaster@'
           ! docker exec vps js-mail mailbox apppass ci list | grep -q 'CI phone'
           docker exec vps js-mail clients | tee /tmp/clients.txt
           grep -q 'autoconfig' /tmp/clients.txt
@@ -139,6 +144,11 @@ jobs:
           ! docker exec vps js-mail bot on
           ! docker exec vps js-mail bot webhook on
           docker exec vps grep -q 'test-send --auto' /etc/cron.d/js-mail
+          docker exec vps grep -q 'dmarc --cron' /etc/cron.d/js-mail
+          docker exec vps js-mail send-limit 50
+          docker exec vps grep -qx 50 /opt/js-mail/send-limit
+          docker exec vps js-mail dmarc
+          docker exec vps js-mail report month
           docker exec vps test -s /opt/js-mail/disk-history
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci2

@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.14.1"
+JS_VERSION="1.15.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -709,7 +709,7 @@ st_spam_threshold() {
 do_post_update() {
   setup_logrotate >/dev/null 2>&1 || true
   setup_cron_jobs
-  if container_running stalwart-mail; then st_spam_threshold; fi
+  if container_running stalwart-mail; then st_spam_threshold; postmaster_ensure; fi
 }
 
 setup_cron_jobs() {
@@ -721,6 +721,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
+5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1
+10 9 1 * * root /usr/local/bin/js-mail report month >> /var/log/js-mail-report.log 2>&1
 EOF
   chmod 644 /etc/cron.d/js-mail
   systemctl enable --now cron >/dev/null 2>&1 || warn "Не удалось включить cron."
@@ -2364,7 +2366,10 @@ mx_msg() {
   shift 2
   host=$(nolink "${MAIL_HOSTNAME:-$(hostname)}")
   [[ "$rule" =~ ^[0-9]+$ ]] || rule=24
-  for l in "$@"; do [[ -z "$l" ]] || n=$(( n + 1 )); done
+  for l in "$@"; do
+    [[ -z "$l" ]] || n=$(( n + 1 ))
+    [[ "$l" != *$'\n'* ]] || n=$(( n + 1 ))
+  done
   if (( n <= 1 || rule == 0 )); then
     out="$icon <b>$(h "$title")</b> · <i>$(h "$host")</i>"
   else
@@ -2472,6 +2477,469 @@ disk_days_left() {
       if (rate <= 0) exit
       printf "%d", avail / rate
     }' "$DISK_HISTORY"
+}
+
+# ---- Статистика почты: отправлено, принято, спам (из журнала Stalwart) ---------
+# Считает и cron (раз в 30 минут), и бот (раз в минуту) — кто первый, тот и считает.
+STATS_DIR="$BASE_DIR/stats"
+SEND_LIMIT_FILE="$BASE_DIR/send-limit"
+
+# Порог «подозрительной рассылки»: писем на внешние адреса за час с одного ящика (0 — выкл)
+send_limit() {
+  local v
+  v=$(cat "$SEND_LIMIT_FILE" 2>/dev/null || true)
+  if [[ "$v" =~ ^[0-9]+$ ]]; then printf '%s' "$v"; else printf '100'; fi
+}
+
+# log_list ПОЛЕ СТРОКА — значения поля-списка из строки журнала: to = ["a", "b"]
+log_list() {
+  local v
+  v=$(sed -n "s/.*[ ,]$1 = \\[\\([^]]*\\)\\].*/\\1/p" <<<"$2" | head -n 1)
+  if [[ -n "$v" ]]; then tr ',' '\n' <<<"$v" | tr -d '" ' | sed '/^$/d'
+  else log_field "$1" "$2"; fi
+}
+
+# Снимок размеров ящиков на начало месяца (для отчёта за месяц)
+stats_boxes_snapshot() {
+  local f
+  f="$STATS_DIR/boxes-$(date +%Y-%m)"
+  [[ -s "$f" ]] && return 0
+  st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null \
+    | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' >"$f.tmp" 2>/dev/null \
+    && [[ -s "$f.tmp" ]] && mv "$f.tmp" "$f"
+  rm -f "$f.tmp"
+}
+
+mail_stats_scan() {
+  local since now l mon from t d n ext first kind nowe doms add="" recent=""
+  container_running stalwart-mail || return 0
+  mkdir -p "$STATS_DIR"; chmod 700 "$STATS_DIR"
+  exec 6>"$STATS_DIR/.lock"
+  flock -n 6 || return 0
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ); nowe=$(date +%s)
+  since=$(cat "$STATS_DIR/since" 2>/dev/null || true)
+  echo "$now" >"$STATS_DIR/since"
+  [[ -s "$STATS_DIR/started" ]] || date +%s >"$STATS_DIR/started"
+  stats_boxes_snapshot
+  [[ -n "$since" ]] || return 0
+  doms=" $(mail_domains | tr '\n' ' ' | tr '[:upper:]' '[:lower:]') "
+  while IFS= read -r l; do
+    mon="${l:0:7}"
+    [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || mon=$(date +%Y-%m)
+    case "$l" in
+      *"(queue.authenticated-message-queued)"*)
+        from=$(log_field from "$l"); from="${from,,}"
+        [[ -n "$from" && "$from" != "$TEST_USER@"* ]] || continue
+        n=0; ext=0; first=""
+        while IFS= read -r t; do
+          [[ -n "$t" ]] || continue
+          n=$(( n + 1 )); d="${t##*@}"
+          if [[ "$doms" != *" ${d,,} "* ]]; then ext=$(( ext + 1 )); [[ -n "$first" ]] || first="$t"; fi
+        done < <(log_list to "$l")
+        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'
+        (( ext == 0 )) || recent+="$nowe $from $ext $first"$'\n' ;;
+      *"(message-ingest.ham)"*|*"(message-ingest.spam)"*)
+        kind=in; [[ "$l" == *"(message-ingest.spam)"* ]] && kind=spam
+        while IFS= read -r t; do
+          [[ -n "$t" ]] || continue
+          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'
+        done < <(log_list to "$l") ;;
+      *"(security."*)
+        add+="$mon ban 1"$'\n' ;;
+    esac
+  done < <(docker logs --since "$since" stalwart-mail 2>&1 \
+    | grep -E '\((queue\.authenticated-message-queued|message-ingest\.(ham|spam)|security\.[a-z-]*(ban|block)[a-z-]*)\)' || true)
+  if [[ -n "$add" ]]; then
+    while read -r mon; do
+      grep "^$mon " <<<"$add" | cut -d' ' -f2- >>"$STATS_DIR/$mon"
+      # Сжимаем: одна строка на ключ
+      if (( $(wc -l <"$STATS_DIR/$mon") > 3000 )); then
+        awk '{ s[$1] += $2 } END { for (k in s) print k, s[k] }' "$STATS_DIR/$mon" >"$STATS_DIR/$mon.tmp" && mv "$STATS_DIR/$mon.tmp" "$STATS_DIR/$mon"
+      fi
+    done < <(cut -d' ' -f1 <<<"$add" | sort -u | grep -E '^[0-9]{4}-[0-9]{2}$')
+  fi
+  # Отправка на внешние адреса за последний час — признак взломанного ящика
+  { [[ -r "$STATS_DIR/out-recent" ]] && awk -v t=$(( nowe - 7200 )) '$1 >= t' "$STATS_DIR/out-recent"; printf '%s' "$recent"; } \
+    >"$STATS_DIR/out-recent.tmp" 2>/dev/null && mv "$STATS_DIR/out-recent.tmp" "$STATS_DIR/out-recent"
+  [[ -n "$recent" ]] && send_alert_check
+  return 0
+}
+
+send_alert_check() {
+  local lim from cnt first last=0 nowe
+  lim=$(send_limit); (( lim > 0 )) || return 0
+  nowe=$(date +%s)
+  while read -r from cnt first; do
+    [[ -n "$from" ]] && (( cnt > lim )) || continue
+    last=$(awk -v f="$from" '$1 == f { print $2 }' "$STATS_DIR/send-alerted" 2>/dev/null | tail -n 1)
+    (( nowe - ${last:-0} > 6 * 3600 )) || continue
+    { grep -v "^$from " "$STATS_DIR/send-alerted" 2>/dev/null; echo "$from $nowe"; } >"$STATS_DIR/send-alerted.tmp"
+    mv "$STATS_DIR/send-alerted.tmp" "$STATS_DIR/send-alerted"
+    printf '%s подозрительная рассылка: %s — %s писем за час\n' "$(date -Is)" "$from" "$cnt"
+    notify "$(mx_msg "🚨" "Подозрительная рассылка" \
+      "📮 <b>$(h "$from")</b> за час отправил <b>$cnt</b> писем на внешние адреса (порог $lim)." \
+      "✉️ Например: $(h "$first")" "" \
+      "Если это не он — пароль, скорее всего, украли и с ящика идёт спам. Тогда домен могут внести в спам-листы.")" \
+      "$(kb_grid "⛔ Запретить отправку|ask:sendoff:$from" "🔐 Новый пароль|ask:mbpass:$from" "📬 Очередь|queue" "✅ Это нормально|ok")"
+  done < <(awk -v t=$(( nowe - 3600 )) '$1 >= t { c[$2] += $3; if (!($2 in f)) f[$2] = $4 } END { for (k in c) print k, c[k], f[k] }' "$STATS_DIR/out-recent" 2>/dev/null)
+}
+
+# ---- Запрет отправки для ящика (право emailSend в Stalwart) -------------------
+# mb_send_state ID — on (может отправлять) | off (запрещено)
+mb_send_state() {
+  st_cli get account "$1" --json 2>/dev/null \
+    | jq -r 'if (.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) then "off" else "on" end' 2>/dev/null
+}
+
+mb_send() {
+  local addr="${1:-}" act="${2:-}" id cur perms r
+  if [[ -z "$addr" ]]; then has_tty || die "Использование: js-mail mailbox send <ящик> on|off"; ask addr "Адрес ящика"; fi
+  addr=$(mb_addr "$addr")
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  if [[ -z "$act" ]]; then
+    kv "✉️ " "Отправка с $addr" "$( [[ "$(mb_send_state "$id")" == off ]] && echo "запрещена" || echo "разрешена")"
+    has_tty || return 0
+    ask act "off — запретить отправку, on — разрешить" "off"
+  fi
+  cur=$(st_cli get account "$id" --json 2>/dev/null | jq -c '.permissions // {"@type": "Inherit"}') || die "Stalwart не ответил."
+  [[ "$(jq -r '.["@type"]' <<<"$cur")" != "Replace" ]] || die "У $addr права заданы вручную (Replace) — измените их в админке Stalwart."
+  case "$act" in
+    off) perms=$(jq -c 'if .["@type"] == "Merge" then .disabledPermissions.emailSend = true
+                        else {"@type": "Merge", disabledPermissions: {emailSend: true}, enabledPermissions: {}} end' <<<"$cur") ;;
+    on)  perms=$(jq -c 'if .["@type"] == "Merge" then (del(.disabledPermissions.emailSend)
+                        | if ((.disabledPermissions // {}) | length) == 0 and ((.enabledPermissions // {}) | length) == 0
+                          then {"@type": "Inherit"} else . end) else . end' <<<"$cur") ;;
+    *) die "Действие — on или off." ;;
+  esac
+  r=$(jm "$(jq -cn --arg i "$id" --argjson p "$perms" '[["x:Account/set", {update: {($i): {permissions: $p}}}, "0"]]')" 2>/dev/null)
+  jq -e --arg i "$id" '.methodResponses[0][1].updated | has($i)' >/dev/null 2>&1 <<<"$r" \
+    || die "Stalwart не изменил права: $(jq -c '.methodResponses[0][1].notUpdated // .' <<<"$r" 2>/dev/null)"
+  if [[ "$act" == off ]]; then
+    ok "Отправка с $addr запрещена: войти можно, письма читаются, но отправить нельзя."
+    note "Смените пароль (js-mail mailbox passwd $addr), потом разрешите отправку: js-mail mailbox send $addr on"
+  else
+    ok "Отправка с $addr снова разрешена."
+  fi
+}
+
+do_send_limit() (
+  local v="${1:-}"
+  if [[ -z "$v" ]]; then
+    kv "🚨" "Порог рассылки" "$( (( $(send_limit) > 0 )) && echo "$(send_limit) писем на внешние адреса в час с одного ящика" || echo "выключен")"
+    has_tty || return 0
+    note "Если ящик отправит больше — придёт сообщение в MAX с кнопками «Запретить отправку» и «Новый пароль»."
+    ask v "Писем в час (off — не следить)" "$(send_limit)"
+  fi
+  case "$v" in off|0) v=0 ;; esac
+  [[ "$v" =~ ^[0-9]+$ ]] || die "Число писем в час или off."
+  echo "$v" >"$SEND_LIMIT_FILE"
+  if (( v > 0 )); then ok "Порог рассылки: $v писем на внешние адреса в час."; else ok "Слежение за рассылкой выключено."; fi
+)
+
+# ---- postmaster@ для отчётов DMARC и TLS-RPT ------------------------------------
+# В DNS указано rua=mailto:postmaster@домен. Stalwart сам разбирает отчёты, но адрес
+# должен существовать — добавляем псевдоним к главному ящику домена (admin@ или первому).
+postmaster_missing() {
+  local accts d did
+  accts=$(st_cli query account --fields emailAddress,aliases,domainId --json 2>/dev/null | jq -sc . 2>/dev/null) || return 0
+  while read -r d; do
+    [[ -n "$d" ]] || continue
+    did=$(st_domain_id "$d")
+    [[ -n "$did" ]] || continue
+    jq -e --arg a "postmaster@$d" --arg did "$did" 'any(.[]; ((.emailAddress // "") | ascii_downcase) == $a
+        or any(.aliases // {} | .[]; .name == "postmaster" and .domainId == $did))' >/dev/null 2>&1 <<<"$accts" \
+      || printf '%s\n' "$d"
+  done < <(mail_domains)
+}
+
+postmaster_ensure() {
+  local d target
+  container_running stalwart-mail && st_has_auth || return 0
+  if [[ "$(st_cli get reportsettings --json 2>/dev/null | jq -r '.inboundReportForwarding // empty')" == "true" ]]; then
+    # Отчёты разбирает Stalwart, js-mail присылает сводку — XML-письма в ящик не нужны
+    st_cli update reportsettings --field inboundReportForwarding=false >/dev/null 2>&1 && st_reload >/dev/null 2>&1 || true
+  fi
+  while read -r d; do
+    [[ -n "$d" ]] || continue
+    target=""
+    [[ -n "$(mb_resolve "admin@$d")" ]] && target="admin@$d"
+    [[ -n "$target" ]] || target=$(st_cli query account --fields emailAddress --json 2>/dev/null \
+      | jq -r --arg d "@$d" 'select((.emailAddress // "") | ascii_downcase | endswith($d)) | .emailAddress' 2>/dev/null \
+      | grep -v "^$TEST_USER@" | head -n 1)
+    [[ -n "$target" ]] || continue
+    ( mb_alias "$target" add "postmaster@$d" ) >/dev/null 2>&1 && log "postmaster@$d → $target (для отчётов DMARC и TLS)"
+  done < <(postmaster_missing)
+  return 0
+}
+
+# ---- Отчёты DMARC: кто отправляет письма от имени ваших доменов ------------------
+# dmarc_json ДНЕЙ — сводка отчётов, полученных за N дней
+dmarc_json() {
+  local since
+  since=$(date -u -d "-${1:-7} days" +%Y-%m-%dT%H:%M:%SZ)
+  jm "$(jq -cn '[["x:DmarcExternalReport/query", {}, "0"],
+    ["x:DmarcExternalReport/get", {"#ids": {resultOf: "0", name: "x:DmarcExternalReport/query", path: "/ids"},
+      properties: ["receivedAt", "from", "report"]}, "1"]]')" 2>/dev/null \
+  | jq -c --arg s "$since" '
+      def arr: if type == "object" then [.[]] elif type == "array" then . else [] end;
+      [.methodResponses[1][1].list[]? | select((.receivedAt // "") >= $s)] as $r
+      | [$r[] | .report as $p | ($p.records | arr)[] | {ip: (.sourceIp // "?"), n: (.count // 0),
+          dom: (.headerFrom // ($p.policyDomain // "")), dkim: (.evaluatedDkim // "?"), spf: (.evaluatedSpf // "?"),
+          ok: ((.evaluatedDkim == "pass") or (.evaluatedSpf == "pass"))}] as $rows
+      | {reports: ($r | length), orgs: ($r | map(.report.orgName // "?") | unique),
+         pass: ([$rows[] | select(.ok) | .n] | add // 0), passips: ([$rows[] | select(.ok) | .ip] | unique | length),
+         fail: ([$rows[] | select(.ok | not) | .n] | add // 0),
+         failips: ([$rows[] | select(.ok | not)] | group_by(.ip)
+                   | map({ip: .[0].ip, n: (map(.n) | add), dom: .[0].dom, dkim: .[0].dkim, spf: .[0].spf}) | sort_by(-.n) | .[0:5])}'
+}
+
+# dmarc_lines ДНЕЙ — строки сводки (HTML для MAX); код 2 — есть письма, не прошедшие проверку
+dmarc_lines() {
+  local j days="${1:-7}" ip n dom dk sp ptr
+  j=$(dmarc_json "$days") || return 1
+  [[ -n "$j" ]] || return 1
+  if [[ "$(jq -r .reports <<<"$j")" == "0" ]]; then
+    printf '%s\n' "📭 За $days дн. отчётов не было." \
+      "Их присылают Gmail, Mail.ru, Яндекс и др., получив ваши письма, — на postmaster@ваш-домен."
+    return 0
+  fi
+  printf '%s\n' "📨 Отчётов: <b>$(jq -r .reports <<<"$j")</b> от $(h "$(jq -r '.orgs | join(", ")' <<<"$j")")"
+  printf '%s\n' "✅ Прошли проверку: <b>$(jq -r .pass <<<"$j")</b> писем с $(jq -r .passips <<<"$j") сервер(ов)"
+  if [[ "$(jq -r .fail <<<"$j")" == "0" ]]; then
+    printf '%s\n' "❌ Не прошли: 0 — от вашего имени никто посторонний не отправлял"
+    return 0
+  fi
+  printf '%s\n' "❌ Не прошли: <b>$(jq -r .fail <<<"$j")</b> писем:"
+  while IFS=$'\x1f' read -r ip n dom dk sp; do
+    ptr=$(dnsq +short -x "$ip" 2>/dev/null | head -n 1); ptr="${ptr%.}"
+    printf '%s\n' "• <code>$(h "$ip")</code>${ptr:+ ($(h "$(nolink "$ptr")"))} — $n · $(h "$(nolink "$dom")") · SPF $( [[ $sp == pass ]] && echo ✔ || echo ✖) DKIM $( [[ $dk == pass ]] && echo ✔ || echo ✖)"
+  done < <(jq -r '.failips[] | [.ip, (.n | tostring), .dom, .dkim, .spf] | join("\u001f")' <<<"$j")
+  printf '%s\n' "" "Если это ваш сервис (сайт, рассылка, 1С) — добавьте его в SPF (js-mail dns)." \
+    "Если нет — кто-то подделывает ваш адрес; DMARC отправляет такие письма в «Спам»."
+  return 2
+}
+
+do_dmarc() (
+  set +e
+  local days="${1:-7}" cron="" out rc
+  [[ "$days" == "--cron" ]] && { cron=1; days=7; }
+  [[ "$days" =~ ^[0-9]+$ ]] || die "Использование: js-mail dmarc [дней]"
+  container_running stalwart-mail && st_has_auth || die "Stalwart не запущен."
+  postmaster_ensure
+  out=$(dmarc_lines "$days"); rc=$?
+  (( rc != 1 )) || die "Stalwart не вернул отчёты DMARC."
+  if [[ -z "$cron" ]]; then
+    hdr "📊 DMARC ЗА $days ДН."
+    sed -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g; s/․/./g' -e 's/^/   /' <<<"$out"
+    note "Отчёты принимает адрес postmaster@домен (создаётся сам). Сводка в MAX — по понедельникам."
+    return 0
+  fi
+  grep -q '^📨' <<<"$out" || return 0
+  if (( rc == 2 )); then
+    notify "$(mx_msg "📊" "DMARC: есть чужие письма от вашего имени" "${out}")" "$(kb "$(kb_row "🌍 DNS-записи|job:dns" "📋 Меню|menu")")"
+  else
+    notify_info "$(mx_msg "📊" "DMARC за неделю: всё в порядке" "$(sed -n 2p <<<"$out")" "$(sed -n 1p <<<"$out")")"
+  fi
+)
+
+# ---- Отчёт за месяц -----------------------------------------------------------
+# stats_sum МЕСЯЦ КЛЮЧ — сумма счётчика; stats_top МЕСЯЦ ПРЕФИКС N — «адрес n» по убыванию
+stats_sum() { awk -v k="$2" '$1 == k { s += $2 } END { printf "%d", s }' "$STATS_DIR/$1" 2>/dev/null || echo 0; }
+stats_top() {
+  awk -v p="$2:" 'index($1, p) == 1 { s[substr($1, length(p) + 1)] += $2 } END { for (k in s) print s[k], k }' "$STATS_DIR/$1" 2>/dev/null \
+    | sort -rn | head -n "$3"
+}
+
+report_month() (
+  set +e
+  set +o pipefail
+  local m="${1:-}" nxt mname inn spam out rcpt bans f2b started disk0 disk1 a u0 u1 n
+  [[ -n "$m" ]] || m=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
+  [[ "$m" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die "Использование: js-mail report month [ГГГГ-ММ]"
+  nxt=$(date -d "$m-15 +1 month" +%Y-%m)
+  mname=$(LC_ALL=C date -d "$m-01" +%m.%Y)
+  local -a L=()
+  inn=$(stats_sum "$m" in); spam=$(stats_sum "$m" spam); out=$(stats_sum "$m" out); rcpt=$(stats_sum "$m" rcpt)
+  started=$(cat "$STATS_DIR/started" 2>/dev/null || echo 0)
+  if [[ ! -s "$STATS_DIR/$m" ]]; then
+    L+=("📭 Статистики писем за этот месяц нет (она собирается с $(date -d "@${started:-0}" +%d.%m.%Y 2>/dev/null || echo "версии 1.15"))")
+  else
+    (( started > $(date -d "$m-01" +%s) )) && L+=("<i>Статистика собирается с $(date -d "@$started" +%d.%m.%Y) — месяц неполный</i>")
+    L+=("<b>📨 Письма</b>")
+    L+=("📥 Принято: <b>$inn</b>$( (( inn + spam > 0 )) && printf ' · 🗑️ в «Спам»: %d (%d%%)' "$spam" $(( spam * 100 / (inn + spam) )))")
+    L+=("📤 Отправлено: <b>$out</b> (получателей: $rcpt)")
+    while read -r n a; do [[ -n "$a" ]] && L+=("   ▫️ $(h "$a") — отправил $n"); done < <(stats_top "$m" out 3)
+    while read -r n a; do [[ -n "$a" ]] && L+=("   ▫️ $(h "$a") — получил $n"); done < <(stats_top "$m" in 3)
+  fi
+  # Рост ящиков: снимок на начало месяца → снимок на начало следующего (или сейчас)
+  if [[ -s "$STATS_DIR/boxes-$m" ]]; then
+    local cur
+    if [[ -s "$STATS_DIR/boxes-$nxt" ]]; then cur=$(<"$STATS_DIR/boxes-$nxt")
+    else cur=$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"'); fi
+    L+=("" "<b>📮 Ящики</b>")
+    u0=$(awk -F'\t' '{ s += $2 } END { printf "%d", s }' "$STATS_DIR/boxes-$m")
+    u1=$(awk -F'\t' '{ s += $2 } END { printf "%d", s }' <<<"$cur")
+    L+=("💽 Всего: $(human_bytes "$u1") ($( (( u1 >= u0 )) && echo "+$(human_bytes $(( u1 - u0 )))" || echo "−$(human_bytes $(( u0 - u1 )))") за месяц)")
+    while IFS=$'\t' read -r a n; do
+      [[ -n "$a" ]] && (( n > 0 )) && L+=("   ▫️ $(h "$a") +$(human_bytes "$n")")
+    done < <(awk -F'\t' 'NR == FNR { s[$1] = $2; next } { print $1 "\t" ($2 - s[$1]) }' "$STATS_DIR/boxes-$m" <(printf '%s\n' "$cur") | sort -t$'\t' -k2 -rn | head -n 3)
+  fi
+  # Диск: по истории занятого места
+  if [[ -r "$DISK_HISTORY" ]]; then
+    disk0=$(awk -v t="$(date -d "$m-01" +%s)" '$1 >= t { print $2; exit }' "$DISK_HISTORY")
+    disk1=$(tail -n 1 "$DISK_HISTORY" | cut -d' ' -f2)
+    [[ -n "$disk0" && -n "$disk1" ]] && L+=("" "💽 Диск сервера: $(human_bytes $(( disk1 * 1024 ))) ($( (( disk1 >= disk0 )) && echo "+$(human_bytes $(( (disk1 - disk0) * 1024 )))" || echo "−$(human_bytes $(( (disk0 - disk1) * 1024 )))"))")
+  fi
+  # Атаки: блокировки Fail2ban и Stalwart за месяц
+  f2b=$( { cat /var/log/fail2ban.log /var/log/fail2ban.log.1 2>/dev/null; zcat /var/log/fail2ban.log.*.gz 2>/dev/null; } | grep -c "^$m.* Ban ")
+  bans=$(stats_sum "$m" ban)
+  L+=("" "🛡️ Заблокировано атак: <b>$(( f2b + bans ))</b> (Fail2ban: $f2b, Stalwart: $bans)")
+  # Nextcloud
+  if nc_ready 2>/dev/null; then
+    n=$(nc_occ user:list --output=json 2>/dev/null | jq 'length' 2>/dev/null)
+    [[ -n "$n" ]] && L+=("☁️ Nextcloud: пользователей $n")
+  fi
+  local text
+  text=$(mx_msg "📅" "Отчёт за $mname" "${L[@]}")
+  if [[ "${REPORT_QUIET:-0}" != "1" ]]; then
+    hdr "📅 ОТЧЁТ ЗА $mname"
+    sed -e '1,2d' -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' -e 's/^/   /' <<<"$text"
+  fi
+  if max_configured; then
+    max_send "$text" "$(kb "$(kb_row "📋 Меню|menu")")" >/dev/null \
+      && { [[ "${REPORT_QUIET:-0}" == "1" ]] || ok "Отчёт отправлен в MAX."; }
+  fi
+)
+
+# ---- Nextcloud: пользователи, место, пароли, обновления приложений --------------
+# nc_user_rows — uid, имя, email, включён, последний вход (разделитель \x1f: пустые поля не теряются)
+nc_user_rows() {
+  nc_occ user:list --info --output=json 2>/dev/null | jq -r 'to_entries[] | [.key, (.value.display_name // .key),
+      (.value.email // ""), (if .value.enabled == false then "off" else "on" end), ((.value.last_seen // "")[0:10])] | join("\u001f")' 2>/dev/null
+}
+# nc_user_used UID — занято, байт
+nc_user_used() { nc_occ user:info "$1" --output=json 2>/dev/null | jq -r '.storage.used // 0' 2>/dev/null; }
+nc_app_updates() { nc_occ app:update --showonly 2>/dev/null | grep -v -e 'up-to-date' -e '^$' || true; }
+
+nc_need() {
+  container_running nextcloud-aio-nextcloud && nc_ready || die "Nextcloud не запущен (или ещё не установлен в мастере AIO)."
+}
+
+do_nextcloud() (
+  local sub="${1:-status}" u p v w l out
+  shift || true
+  nc_need
+  case "$sub" in
+    status|users)
+      hdr "☁️  NEXTCLOUD"
+      v=$(nc_occ status --output=json 2>/dev/null | jq -r '.versionstring // "?"')
+      kv "🏷️ " "Версия" "$v$(nc_occ status --output=json 2>/dev/null | jq -r 'if .maintenance then " · режим обслуживания!" else "" end')"
+      out=$(nc_app_updates)
+      kv "🧩" "Приложения" "$( [[ -n "$out" ]] && echo "есть обновления: $(wc -l <<<"$out") — js-mail nextcloud apps update" || echo "обновлены")"
+      printf '\n'
+      while IFS=$'\x1f' read -r u p v w l; do
+        [[ -n "$u" ]] || continue
+        printf '   %s %s%s%s  %s  %s%s\n' "$( [[ $w == on ]] && echo "👤" || echo "⛔")" "$C_V" "$u" "$C_0" "$p" \
+          "${C_D}занято $(human_bytes "$(nc_user_used "$u")"), вход: ${l:-никогда}" "$C_0"
+      done < <(nc_user_rows)
+      note "Пароль: js-mail nextcloud passwd <пользователь> · отключить: js-mail nextcloud disable <пользователь>" ;;
+    passwd)
+      u="${1:-}"; [[ -n "$u" ]] || { has_tty || die "Использование: js-mail nextcloud passwd <пользователь>"; ask u "Пользователь Nextcloud"; }
+      nc_occ user:info "$u" >/dev/null 2>&1 || die "Пользователя $u в Nextcloud нет."
+      p="${NC_PASSWORD:-}"
+      if [[ -z "$p" ]] && has_tty; then ask p "Новый пароль (Enter — сгенерировать)" ""; fi
+      [[ -n "$p" ]] || p=$(gen_password)
+      out=$(nc_occ_pass "$p" user:resetpassword --password-from-env "$u" 2>&1) || die "Nextcloud не сменил пароль: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
+      ok "Пароль пользователя $u в Nextcloud изменён."
+      kv "🔐" "Пароль" "$p"
+      [[ "$u" != *@* ]] || note "Пароль почтового ящика $u не меняется: js-mail mailbox passwd $u" ;;
+    disable|enable)
+      u="${1:-}"; [[ -n "$u" ]] || { has_tty || die "Использование: js-mail nextcloud $sub <пользователь>"; ask u "Пользователь Nextcloud"; }
+      nc_occ "user:$sub" "$u" >/dev/null 2>&1 || die "Nextcloud не выполнил user:$sub $u."
+      if [[ "$sub" == disable ]]; then ok "Пользователь $u отключён: войти в Nextcloud нельзя, файлы сохранены."; else ok "Пользователь $u включён."; fi ;;
+    apps)
+      if [[ "${1:-}" == "update" ]]; then
+        out=$(nc_occ app:update --all 2>&1) || die "Обновление приложений не удалось: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
+        ok "Приложения Nextcloud обновлены."
+        grep -i 'updated' <<<"$out" | sed 's/^/   /' || true
+      else
+        out=$(nc_app_updates)
+        if [[ -n "$out" ]]; then sed 's/^/   /' <<<"$out"; note "Обновить: js-mail nextcloud apps update"
+        else ok "Все приложения Nextcloud обновлены."; fi
+      fi ;;
+    *) die "Использование: js-mail nextcloud [status | passwd <пользователь> | disable|enable <пользователь> | apps [update]]" ;;
+  esac
+)
+
+nextcloud_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n☁️  Nextcloud\n'
+  printf '  1) 👥 Пользователи, место, версия\n  2) 🔐 Сменить пароль пользователю\n'
+  printf '  3) ⛔ Отключить пользователя\n  4) ✅ Включить пользователя\n  5) 🧩 Обновить приложения\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_nextcloud status ;;
+    2) run_action do_nextcloud passwd ;;
+    3) run_action do_nextcloud disable ;;
+    4) run_action do_nextcloud enable ;;
+    5) run_action do_nextcloud apps update ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+
+reports_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n📊 Сводки и отчёты\n'
+  printf '  1) 📈 Сводка сейчас (и в MAX)\n  2) 📅 Отчёт за прошлый месяц\n  3) 📊 Отчёты DMARC за неделю\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_report ;;
+    2) run_action report_month ;;
+    3) run_action do_dmarc 7 ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+
+# ---- Экраны бота: Nextcloud, DMARC ----------------------------------------------
+bot_screen_nc() {
+  local v upd u p e w l
+  local -a L=() rows=()
+  if ! container_running nextcloud-aio-nextcloud || ! nc_ready; then
+    scr "$(mx_msg "☁️" "Nextcloud не запущен" "Запустите его в мастере AIO.")" "$(kb "$(kb_row "⬅️ Сервер|e/sec:server")")"; return 0
+  fi
+  v=$(nc_occ status --output=json 2>/dev/null | jq -r '.versionstring // "?"')
+  upd=$(nc_app_updates | grep -c . || true)
+  L+=("🏷️ Версия $(h "$v") · 🧩 $( (( upd > 0 )) && echo "обновлений приложений: $upd" || echo "приложения обновлены")" "")
+  while IFS=$'\x1f' read -r u p e w l; do
+    [[ -n "$u" ]] || continue
+    L+=("$( [[ $w == on ]] && echo "👤" || echo "⛔") $(h "$u")$( [[ "$p" != "$u" ]] && printf ' · %s' "$(h "$p")") · вход: ${l:-никогда}")
+    (( ${#rows[@]} < 12 )) && rows+=("$(kb_row "👤 $u|e/ncu:$u")")
+  done < <(nc_user_rows)
+  (( upd > 0 )) && rows+=("$(kb_row "🧩 Обновить приложения|e/ask:ncapps")")
+  rows+=("$(kb_row "⬅️ Сервер|e/sec:server" "🔄 Обновить|e/nc")")
+  scr "$(mx_msg "☁️" "Nextcloud" "${L[@]}")" "$(kb "${rows[@]}")"
+}
+
+bot_screen_ncu() {
+  local u="$1" j
+  j=$(nc_occ user:info "$u" --output=json 2>/dev/null) || { scr "$(mx_msg "❓" "Пользователя $(h "$u") нет")" "$(kb "$(kb_row "⬅️ Nextcloud|e/nc")")"; return 0; }
+  local en; en=$(jq -r '.enabled' <<<"$j")
+  scr "$(mx_msg "👤" "$u" "📛 $(h "$(jq -r '.display_name // ""' <<<"$j")")" \
+    "📧 $(h "$(jq -r '.email // "—"' <<<"$j")")" \
+    "💽 Занято $(human_bytes "$(jq -r '.storage.used // 0' <<<"$j")") · квота $(h "$(jq -r '.quota // "none"' <<<"$j" | sed 's/^none$/нет/')")" \
+    "🕐 Последний вход: $(jq -r '(.last_seen // "")[0:16] | sub("T"; " ")' <<<"$j")" \
+    "$( [[ $en == true ]] && echo "✅ Включён" || echo "⛔ Отключён")")" \
+    "$(kb "$(kb_row "🔐 Новый пароль|e/ask:ncpass:$u" "$( [[ $en == true ]] && echo "⛔ Отключить|e/ask:ncoff:$u" || echo "✅ Включить|e/ncon:$u")")" \
+       "$(kb_row "⬅️ Nextcloud|e/nc")")"
+}
+
+bot_screen_dmarc() {
+  local out
+  out=$(dmarc_lines 7)
+  scr "$(mx_msg "📊" "DMARC за 7 дней" "${out:-Stalwart не вернул отчёты}")" "$(kb "$(back_row dmarc)")"
 }
 
 # ---- Еженедельный тест доставки ---------------------------------------------
@@ -2698,7 +3166,8 @@ bot_screen_section() {
             "$(kb_row "📥 Перенос почты|e/migrate")") ;;
     guard) t="🛡️ Защита и сводка"; d="Блокировки, входы в ящики, спам-фильтр, сводка."
       rows=("$(kb_row "🔓 Блокировки IP|e/unban" "🔐 Входы за сутки|e/logins")"
-            "$(kb_row "🧠 Спам-фильтр|e/spamlearn" "📈 Сводка в MAX|job:report")") ;;
+            "$(kb_row "🧠 Спам-фильтр|e/spamlearn" "📊 DMARC-отчёты|e/dmarc")"
+            "$(kb_row "📈 Сводка в MAX|job:report" "📅 Отчёт за месяц|job:monthreport")") ;;
     net) t="📡 Сеть и DNS"; d="Релей, DNS-записи, reg.ru, мониторинг, автонастройка программ, порты."
       rows=("$(kb_row "📤 Релей|e/relay" "🌍 DNS-записи|job:dns")"
             "$(kb_row "🔄 DNS reg.ru|e/ddns" "🛰️ Мониторинг|e/monitor")"
@@ -2708,7 +3177,7 @@ bot_screen_section() {
             "$(kb_row "📋 Снимки|job:snapshots")") ;;
     server) t="🖥 Сервер"; d="Удаление JS Mail — только в консоли сервера."
       rows=("$(kb_row "🔁 Перезагрузка|e/ask:reboot" "🚀 Применить настройки|e/ask:install")"
-            "$(kb_row "🔐 Сертификаты в Stalwart|job:synccerts")") ;;
+            "$(kb_row "🔐 Сертификаты в Stalwart|job:synccerts" "☁️ Nextcloud|e/nc")") ;;
     notify) t="🔔 Оповещения"
       d="🌙 Тихие часы: ${MAX_QUIET:-выключены} · 📩 письма в MAX: ${MAX_WATCH:-нет}"
       if [[ "${MAX_HOOK:-0}" == "1" ]]; then d+=$'\n'"⚡ События: webhook$([[ -f "$HOOK_DOWN" ]] && echo " (не работает — сейчас опрос)")"
@@ -2752,17 +3221,20 @@ bot_screen_mb() {
   vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
   napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
   w="выкл"; [[ " $MAX_WATCH " == *" $a "* ]] && w="вкл"
+  local snd; snd=$(jq -r 'if (.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) then "off" else "on" end' <<<"$acc" 2>/dev/null)
   local -a L=()
   [[ -n "$d" ]] && L+=("👤 $(h "$d")")
   if (( q > 0 )); then L+=("💽 $(human_bytes "$used") из $(human_bytes "$q") ($(( used * 100 / q ))%)"); else L+=("💽 $(human_bytes "$used") · без квоты"); fi
   L+=("↪️ Пересылка: $(h "${fw:-выключена}")" "🏖️ Автоответ: $( [[ $vac == true ]] && echo включён || echo выключен)"
       "🔑 Паролей приложений: ${napp:-0}" "📩 Новые письма в MAX: $w")
+  [[ "$snd" != off ]] || L+=("⛔ <b>Отправка запрещена</b>")
   scr "$(mx_msg "📮" "$a" "${L[@]}")" "$(kb \
     "$(kb_row "🔐 Новый пароль|e/ask:mbpass:$a" "🔑 Пароль приложения|e/mbapp:$a")" \
     "$(kb_row "🏖️ Автоответ: $( [[ $vac == true ]] && echo выкл. || echo вкл.)|e/mbvac:$a" "↪️ Пересылка|e/wait:fwd:$a")" \
     "$(kb_row "📏 Квота|e/wait:quota:$a" "📩 В MAX: $( [[ $w == вкл ]] && echo выкл. || echo вкл.)|e/mbwatch:$a")" \
     "$(kb_row "📜 Журнал|e/mblog:$a" "🗑️ Спам|e/mbspam:$a")" \
-    "$(kb_row "➖ Удалить ящик|e/ask:mbdel:$a" "⬅️ Ящики|e/boxes")")"
+    "$(kb_row "$( [[ "$snd" == off ]] && echo "✉️ Разрешить отправку|e/sendon:$a" || echo "⛔ Запретить отправку|e/ask:sendoff:$a")" "➖ Удалить ящик|e/ask:mbdel:$a")" \
+    "$(kb_row "⬅️ Ящики|e/boxes")")"
 }
 
 # Итог проверки сделан до последней загрузки сервера — он устарел (например, «нужна перезагрузка»)
@@ -2938,6 +3410,10 @@ bot_screen_ask() {
     mbpass)     t="Задать ящику $(h "$arg") новый пароль? Старый перестанет работать (и в веб-почте Nextcloud)." ;;
     mbdel)      t="Удалить ящик $(h "$arg") вместе со всеми письмами? Это необратимо." ;;
     block)      t="Заблокировать IP $(h "$arg") на 30 дней? С него нельзя будет войти в почту." ;;
+    sendoff)    t="Запретить отправку писем с $(h "$arg")? Войти и читать почту можно будет, отправлять — нет." ;;
+    ncpass)     t="Задать пользователю Nextcloud $(h "$arg") новый пароль? Пароль почтового ящика не изменится." ;;
+    ncoff)      t="Отключить пользователя Nextcloud $(h "$arg")? Войти он не сможет, файлы сохранятся." ;;
+    ncapps)     t="Обновить приложения Nextcloud? Займёт пару минут." ;;
     clean)      t="Удалить все сообщения бота в этом чате? Ваши сообщения останутся. Самые старые MAX может не дать удалить." ;;
     *) return 1 ;;
   esac
@@ -3027,6 +3503,7 @@ bot_job() {
       bot_send_out "✉️" "Тест доставки${arg:+ на $arg}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 30
       return 0 ;;
     report)     out=$(do_report 2>&1) || rc=$?; (( rc == 0 )) || bot_send_out "📈" "Сводка" "$rc" "$out"; return 0 ;;
+    monthreport) out=$(REPORT_QUIET=1 report_month 2>&1) || rc=$?; (( rc == 0 )) || bot_send_out "📅" "Отчёт за месяц" "$rc" "$out"; return 0 ;;
     dns)        out=$(do_dns 2>&1) || rc=$?; bot_send_out "🌍" "DNS-записи" "$rc" "$out" 45; return 0 ;;
     clients)    out=$(clients_status 2>&1) || rc=$?; bot_send_out "🪄" "Автонастройка и MTA-STS" "$rc" "$out" 45; return 0 ;;
     ports)      out=$(do_ports 2>&1) || rc=$?; bot_send_out "🧰" "Порты" "$rc" "$out" 40; return 0 ;;
@@ -3050,6 +3527,7 @@ bot_job() {
       bot_send_out "⚡" "Webhook" "$rc" "$out"; return 0 ;;
     domadd)     out=$(do_domain add "$arg" 2>&1) || rc=$?; bot_send_out "🌐" "Домен $arg" "$rc" "$out" 40; return 0 ;;
     backup)     title="Бэкап";                  out=$(do_backup 2>&1) || rc=$? ;;
+    ncapps)     title="Обновление приложений Nextcloud"; out=$(do_nextcloud apps update 2>&1) || rc=$? ;;
     update)     title="Обновление контейнеров"; out=$(do_update 2>&1) || rc=$? ;;
     rollback)   title="Откат контейнеров";      out=$(do_rollback 2>&1) || rc=$? ;;
     selfupdate) title="Обновление JS Mail";     out=$(do_self_update 2>&1) || rc=$? ;;
@@ -3187,6 +3665,11 @@ bot_action() {
       save_notify
       body=$(bot_screen_section notify) ;;
     mb)      body=$(bot_screen_mb "$arg") ;;
+    dmarc)   body=$(bot_screen_dmarc) ;;
+    nc)      body=$(bot_screen_nc) ;;
+    ncu)     body=$(bot_screen_ncu "$arg") ;;
+    ncon)    ( nc_occ user:enable "$arg" ) >/dev/null 2>&1 || true; body=$(bot_screen_ncu "$arg") ;;
+    sendon)  ( mb_send "$arg" on ) >/dev/null 2>&1 || true; body=$(bot_screen_mb "$arg") ;;
     mblog)   body=$(MAILLOG_LINES=25 bot_screen_cmd "📜" "Журнал $arg" "mblog:$arg" do_maillog "$arg" 72) ;;
     mbspam)  body=$(bot_screen_cmd "🗑️" "Спам $arg" "mbspam:$arg" do_spam "$arg" 72) ;;
     mbapp)
@@ -3257,7 +3740,7 @@ bot_action() {
       bot_answer "$cb" "" "⏳ Проверяю, около минуты…"
       return 0 ;;
     job)
-      case "$arg" in testsend|report|dns|clients|ports|bcheck|snapshots|synccerts|notifytest|hookon|hookoff) ;; *) return 0 ;; esac
+      case "$arg" in testsend|report|monthreport|dns|clients|ports|bcheck|snapshots|synccerts|notifytest|hookon|hookoff) ;; *) return 0 ;; esac
       bot_spawn "$chat" "$arg"
       bot_answer "$cb" "" "⏳ Выполняю, результат придёт сообщением…"
       return 0 ;;
@@ -3276,6 +3759,26 @@ bot_action() {
         clean)
           bot_spawn "$chat" clean
           bot_answer "$cb" "$(scr "$(mx_msg "🧹" "Очищаю чат…")")" "" ;;
+        ncapps)
+          bot_spawn "$chat" ncapps "" "${BOT_MID:-}"
+          bot_answer "$cb" "$(scr "$(mx_msg "⏳" "Обновляю приложения Nextcloud…" "Когда закончится, это сообщение обновится.")")" "" ;;
+        sendoff)
+          out=$(mb_send "$warg" off 2>&1) || rc=$?
+          bot_answer "$cb" "$(scr "$(mx_msg "$( (( rc == 0 )) && echo "⛔" || echo "❌")" "$( (( rc == 0 )) && echo "Отправка с $warg запрещена" || echo "Не удалось запретить отправку")" \
+            "$( (( rc == 0 )) && echo "Смените пароль ящика, затем разрешите отправку в его карточке." || pre "$(bot_out 5 <<<"$out")")")" \
+            "$(kb "$(kb_row "🔐 Новый пароль|e/ask:mbpass:$warg" "📮 Открыть ящик|e/mb:$warg")")")" "" ;;
+        ncpass)
+          local np; np=$(gen_password)
+          out=$(NC_PASSWORD="$np" do_nextcloud passwd "$warg" 2>&1) || rc=$?
+          if (( rc == 0 )); then
+            bot_answer "$cb" "$(scr "$(mx_msg "🔐" "Новый пароль Nextcloud" "👤 <code>$(h "$warg")</code>" "🔐 <code>$(h "$np")</code>" "" \
+              "Удалите это сообщение, когда передадите пароль.")" "$(kb "$(kb_row "👤 Открыть|e/ncu:$warg")")")" ""
+          else
+            bot_answer "$cb" "$(scr "$(mx_msg "❌" "Пароль не изменён" "$(pre "$(bot_out 6 <<<"$out")")")")" ""
+          fi ;;
+        ncoff)
+          ( nc_occ user:disable "$warg" ) >/dev/null 2>&1 || true
+          bot_answer "$cb" "$(bot_screen_ncu "$warg")" "⛔ Отключён" ;;
         backup|update|rollback|selfupdate|reboot|install)
           bot_spawn "$chat" "$what" "" "${BOT_MID:-}"
           local wn
@@ -3717,6 +4220,7 @@ bot_run() {
     if (( $(date +%s) - tick >= 60 )); then
       tick=$(date +%s)
       ( bounce_scan ) >/dev/null 2>&1
+      ( mail_stats_scan ) >>"$BOT_LOG" 2>&1
       ( digest_flush ) >/dev/null 2>&1
       ( login_scan ) >/dev/null 2>&1
       ( mailwatch_tick ) >/dev/null 2>&1
@@ -5834,6 +6338,7 @@ mb_add() {
   if [[ -n "$q" && "$q" != "0" ]]; then args+=(--field "quotas={\"maxDiskQuota\":$(( q * 1073741824 ))}"); fi
   out=$(st_cli "${args[@]}" 2>&1) || die "Stalwart не создал ящик: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   ok "Ящик $addr создан."
+  postmaster_ensure >/dev/null 2>&1 || true
   if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
   [[ "${MB_NC:-1}" == "0" ]] || nc_user_add "$addr" "$name" "$pass"
   mb_client_hint "$addr"
@@ -6538,7 +7043,8 @@ do_mailbox() (
     forward|fwd)    mb_forward "$@" ;;
     vacation|away)  mb_vacation "$@" ;;
     apppass|app)    mb_apppass "$@" ;;
-    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | forward <адрес> <куда>|off | vacation <адрес> on|off | apppass <адрес> [add|del] | del <адрес>" ;;
+    send)           mb_send "$@" ;;
+    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | forward <адрес> <куда>|off | vacation <адрес> on|off | apppass <адрес> [add|del] | send <адрес> on|off | del <адрес>" ;;
   esac
 )
 
@@ -6549,7 +7055,8 @@ mailbox_submenu() {
   printf '  1) 📋 Список ящиков\n  2) ➕ Создать ящик\n  3) 🔐 Сменить пароль\n'
   printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ↪️  Пересылка\n  7) 🏖️  Автоответ (отпуск)\n'
   printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n 10) 📜 Журнал писем ящика\n'
-  printf ' 11) 🔑 Пароли приложений (для телефона, Outlook…)\n 12) ➖ Удалить ящик\n  0) ↩️  Назад\n'
+  printf ' 11) 🔑 Пароли приложений (для телефона, Outlook…)\n 12) ➖ Удалить ящик\n'
+  printf ' 13) ⛔ Запретить / разрешить отправку\n 14) 🚨 Порог подозрительной рассылки\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_mailbox list ;;
@@ -6564,6 +7071,8 @@ mailbox_submenu() {
     10) run_action do_maillog ;;
     11) run_action do_mailbox apppass ;;
     12) run_action do_mailbox del ;;
+    13) run_action do_mailbox send ;;
+    14) run_action do_send_limit ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -6998,6 +7507,15 @@ do_health() (
       fi
       [[ "$cron_mode" == "--cron" ]] && quota_notify_owner "$qa" "$qid" "$qu" "$qt" "$qp"
     done < <(mb_quota_usage)
+    local pmiss soff
+    pmiss=$(postmaster_missing | paste -sd' ' - || true)
+    if [[ -n "$pmiss" ]]; then
+      if [[ "$cron_mode" == "--cron" ]]; then postmaster_ensure >/dev/null 2>&1 || true; pmiss=$(postmaster_missing | paste -sd' ' - || true); fi
+      [[ -z "$pmiss" ]] || warn "Нет адреса postmaster@ для: $pmiss — отчёты DMARC не приходят (создайте ящик в домене)"
+    fi
+    soff=$(st_cli query account --fields emailAddress,permissions --json 2>/dev/null \
+      | jq -r 'select(.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | .emailAddress' 2>/dev/null | paste -sd' ' - || true)
+    [[ -z "$soff" ]] || warn "Отправка запрещена: $soff — разрешить: js-mail mailbox send <ящик> on"
     if (( qcnt == 0 )); then
       good "Квоты ящиков не заданы (js-mail mailbox quota)"
     elif (( qmax < QUOTA_WARN_PCT )); then
@@ -7160,6 +7678,7 @@ do_health() (
     boot_check "${#problems[@]}"
     bounce_scan
     login_scan
+    mail_stats_scan
     check_ip_change
     aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз
@@ -7478,7 +7997,7 @@ draw_dashboard() {
   row2 "$(mi "$M_MAIL" 3 "📥" "Перенос старой почты")" "$(mi "$M_MAIL" 4 "✉️ " "Тест доставки")"
   sec "$M_STAT" "СОСТОЯНИЕ"
   row2 "$(mi "$M_STAT" 5 "🩺" "Проверка здоровья")" "$(mi "$M_STAT" 6 "🔑" "Адреса, пароли, DNS")"
-  row2 "$(mi "$M_STAT" 7 "🔓" "Разблокировать IP")" "$(mi "$M_STAT" 8 "📊" "Сводка в MAX")"
+  row2 "$(mi "$M_STAT" 7 "🔓" "Разблокировать IP")" "$(mi "$M_STAT" 8 "📊" "Сводки и отчёты")"
   sec "$M_NET" "СЕТЬ И УВЕДОМЛЕНИЯ"
   row "   $(mi "$M_NET" 9 "📡" "Релей, DNS reg.ru, мониторинг, порты роутера")"
   row "   $(mi "$M_NET" 10 "🔔" "Оповещения в MAX (настройка, пример сообщения)")"
@@ -7492,7 +8011,7 @@ draw_dashboard() {
   row2 "$(mi "$M_UPD" 15 "↩️ " "Откатить контейнеры")" "$(mi "$M_UPD" 17 "🤖" "Автообновление $au")"
   sec "$M_SRV" "СЕРВЕР"
   if [[ -n "$MAIL_DOMAIN" ]]; then
-    row "   $(mi "$M_SRV" 16 "🚀" "Переустановить / применить настройки")"
+    row2 "$(mi "$M_SRV" 16 "🚀" "Применить настройки")" "$(mi "$M_SRV" 18 "☁️ " "Nextcloud")"
   else
     row "   $(mi "$M_SRV" 16 "🚀" "${C_G}Установить: NPM + Nextcloud + Stalwart + Fail2ban${C_0}")"
   fi
@@ -7855,7 +8374,8 @@ menu() {
       5|h|H) run_action do_health ;;
       6|i|I) run_action do_info ;;
       7) run_action do_unban ;;
-      8) run_action do_report ;;
+      8) reports_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
+      18|n|N) nextcloud_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       9) delivery_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       10) notify_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       11) backup_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
@@ -7903,8 +8423,12 @@ js-mail $JS_VERSION — управление почтой и облаком
   domain list|add|remove <домен>   почтовые домены
   webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
   report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
+  report month [ГГГГ-ММ]   отчёт за месяц: письма, спам, рост ящиков и диска, атаки
+  dmarc [дней]     отчёты DMARC: кто отправлял письма от имени ваших доменов
+  send-limit [N|off]   порог «подозрительной рассылки»: писем в час с одного ящика (по умолчанию 100)
+  nextcloud [status | passwd|disable|enable <польз.> | apps [update]]   пользователи и приложения Nextcloud
   unban [IP]       снять блокировку IP (Stalwart и Fail2ban)
-  mailbox list|add|passwd|alias|quota|forward|vacation|apppass|del ...   почтовые ящики
+  mailbox list|add|passwd|alias|quota|forward|vacation|apppass|send|del ...   почтовые ящики
                    (alias <ящик> add|del <псевдоним>, quota <ящик> <ГБ>,
                     forward <ящик> <куда>|off [copy|move], vacation <ящик> on "текст" [ГГГГ-ММ-ДД]|off)
   maillog [ящик] [часов]   журнал писем: принято, отклонено и почему, спам, доставка
@@ -7958,7 +8482,10 @@ main() {
     ports)        do_ports "${2:-}" ;;
     domain)       do_domain "${2:-list}" "${3:-}" ;;
     webmail)      do_webmail ;;
-    report)       do_report ;;
+    report)       if [[ "${2:-}" == "month" ]]; then report_month "${3:-}"; else do_report; fi ;;
+    dmarc)        do_dmarc "${2:-7}" ;;
+    send-limit)   do_send_limit "${2:-}" ;;
+    nextcloud|nc) shift; do_nextcloud "$@" ;;
     unban)        do_unban "${2:-}" ;;
     notify-setup) do_notify_setup "${2:-}" ;;
     notify-test)  do_notify_test ;;
