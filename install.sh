@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.17.0"
+JS_VERSION="1.17.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4452,8 +4452,8 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   inv=$(bot_inv_code "$chat" || true)
   first="${first%% *}"
   [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
-  for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }@$dom"; done
-  L=("Это почта <b>$(h "$(nolink "$doms")")</b>." "Здесь можно получить ящик, настроить почту на телефоне и компьютере, сменить пароль.")
+  for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
+  L=("Это почта <b>$doms</b>." "Здесь можно получить ящик, настроить почту на телефоне и компьютере, сменить пароль.")
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")
   elif [[ -n "$inv" ]]; then
