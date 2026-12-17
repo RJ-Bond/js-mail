@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.13.0"
+JS_VERSION="1.13.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2336,10 +2336,14 @@ h() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
 #   ✅ Заголовок (жирный)
 #   🖥 JS Mail · сервер (курсив)
 #   (пустая строка, затем строки текста — уже в HTML, данные экранируйте через h)
+# Имя сервера без ссылки: MAX делает из mail.example.com ссылку и карточку сайта под
+# сообщением; точка-заменитель «․» (U+2024) выглядит так же, но ссылкой не становится
+nolink() { printf '%s' "${1//./․}"; }
+
 mx_msg() {
   local icon="$1" title="$2" out l
   shift 2
-  out="$icon <b>$(h "$title")</b>"$'\n'"<i>🖥 JS Mail · $(h "${MAIL_HOSTNAME:-$(hostname)}")</i>"
+  out="$icon <b>$(h "$title")</b>"$'\n'"<i>🖥 JS Mail · $(h "$(nolink "${MAIL_HOSTNAME:-$(hostname)}")")</i>"
   # Линия одной длины: MAX подбирает ширину сообщения по самой длинной строке,
   # так короткие сообщения не уже длинных (js-mail notify-width N; 0 — без линии)
   local rule="${MAX_RULE:-24}"
@@ -2712,8 +2716,29 @@ bot_screen_menu() {
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq hfirst <"$HEALTH_LAST"
   if [[ -z "$hn" ]]; then l="🩺 Проверка ещё не выполнялась"
   elif (( hn == 0 )); then l="🟢 Проблем нет · проверка $(ago "$hts")"
-  else l="🔴 Проблем: $hn — $(h "$hfirst")"; fi
-  scr "$(mx_msg "🎛" "Панель управления" "$l" "" "Кнопки работают только у администраторов.")" "$(bot_menu_kb)"
+  else l="🔴 Проблем: $hn — $(h "$(nolink "$hfirst")")"; fi
+  local disk mem last=0 newv b
+  disk=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+  mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t-a)*100/t}' /proc/meminfo)
+  if s3_configured; then
+    [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
+    if (( last > 0 )); then b="💾 Бэкап: $(when "$last")"; else b="💾 Бэкапов ещё не было"; fi
+  else b="💾 Бэкапы не настроены"; fi
+  newv=$(newer_version 2>/dev/null || true)
+  scr "$(mx_msg "🎛" "Панель управления" "$l" "💽 Диск ${disk:-?}% · 🧠 RAM ${mem:-?}%" "$b" \
+    "🏷️ Версия $JS_VERSION${newv:+ · ⚡ есть $newv}")" "$(bot_menu_kb)"
+}
+
+# Панель новым сообщением; прежняя панель в этом чате удаляется, чтобы не копились
+bot_send_panel() {
+  local chat="$1" body resp mid prev f="$BASE_DIR/bot-panel-$1"
+  body=$(bot_screen_menu)
+  resp=$(bot_api POST "/messages?chat_id=$chat&disable_link_preview=true" "$(jq -c '. + {notify: true}' <<<"$body")")
+  mid=$(jq -r '.message.body.mid // empty' <<<"$resp" 2>/dev/null)
+  if [[ -z "$mid" ]]; then bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"; return 0; fi
+  [[ -r "$f" ]] && prev=$(<"$f")
+  [[ -z "${prev:-}" ]] || bot_api DELETE "/messages?message_id=$(jq -rn --arg m "$prev" '$m | @uri')" >/dev/null
+  echo "$mid" >"$f"
 }
 
 bot_screen_status() {
@@ -3232,8 +3257,7 @@ bot_handle() {
         if bot_wait_handle "$chat" "$text"; then return 0; fi
         # В группах отвечаем только на «меню», в личном чате — на любое сообщение
         if [[ "$ctype" == "dialog" || "${text,,}" =~ ^/?(меню|menu|start)$ ]]; then
-          local body; body=$(bot_screen_menu)
-          bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"
+          bot_send_panel "$chat"
         fi
       elif [[ "$ctype" == "dialog" ]]; then
         bot_request_access "$chat" "$uid" "$nm"
@@ -3242,8 +3266,7 @@ bot_handle() {
       uid=$(jq -r '.user.user_id // empty' <<<"$up"); chat=$(jq -r '.chat_id // empty' <<<"$up")
       nm=$(bot_name_of "$(jq -c '.user // {}' <<<"$up")")
       if bot_is_admin "$uid" "$chat" dialog; then
-        local body; body=$(bot_screen_menu)
-        bot_send "$chat" "$(jq -r .text <<<"$body")" "$(jq -c .attachments <<<"$body")"
+        bot_send_panel "$chat"
       elif [[ -n "$chat" ]]; then
         bot_request_access "$chat" "$uid" "$nm"
       fi ;;
