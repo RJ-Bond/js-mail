@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.7.2"
+JS_VERSION="1.7.3"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -459,6 +459,14 @@ ensure_self_installed() {
   chmod 750 "$BASE_DIR"
   if [[ -n "$src" && -f "$src" ]] && grep -q '^# JS-MAIL-SCRIPT' "$src" 2>/dev/null; then
     if [[ "$(readlink -f "$src")" != "$(readlink -f "$SELF_PATH" 2>/dev/null || true)" ]]; then
+      # Старая копия (например, ~/install.sh) не должна откатывать установленную новую версию
+      local inst_v
+      inst_v=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH" 2>/dev/null | head -n 1 || true)
+      if [[ -n "$inst_v" ]] && version_gt "$inst_v" "$JS_VERSION"; then
+        warn "Запущена старая копия скрипта: $src (версия $JS_VERSION). Установлена $inst_v — запускаю её."
+        note "Старый файл можно удалить: rm $src   Дальше запускайте просто: sudo js-mail"
+        exec "$SELF_PATH" "$@"
+      fi
       install -m 755 "$src" "$SELF_PATH"
     fi
   elif [[ ! -f "$SELF_PATH" ]]; then
@@ -5249,10 +5257,10 @@ refresh_latest_version() {
 
 # Версия на GitHub, если она новее установленной (иначе пусто)
 newer_version() {
-  local ts=0 v=""
+  local ts=0 v="" maxage="${1:-3600}"
   if [[ ! -e "$LATEST_STATE" ]]; then refresh_latest_version; fi
   if [[ -r "$LATEST_STATE" ]]; then read -r ts v <"$LATEST_STATE" || true; fi
-  if (( $(date +%s) - ${ts:-0} > 3600 )); then
+  if (( $(date +%s) - ${ts:-0} > maxage )); then
     ( trap '' HUP; refresh_latest_version ) >/dev/null 2>&1 </dev/null &
     disown 2>/dev/null || true
   fi
@@ -5336,7 +5344,7 @@ when() {
 draw_dashboard() {
   local mem disk newv cupd="" pub lip="" st=""
   load_env
-  newv=$(newer_version)
+  newv=$(newer_version 900)
   if command -v docker >/dev/null 2>&1 && [[ -n "$MAIL_DOMAIN" ]]; then cupd=$(container_updates); fi
   public_ip >/dev/null
   PUBLIC_IP_CACHE=$(public_ip)
@@ -5624,7 +5632,7 @@ main() {
   require_root
   bootstrap_deps
   load_env
-  ensure_self_installed
+  ensure_self_installed "$@"
   theme_detect
   plain_filter_on
   case "$cmd" in
