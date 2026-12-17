@@ -161,7 +161,9 @@ jobs:
           docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
             --user 'ci3@example.net:CiBox_Pass_789' 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
           docker exec vps js-mail selfreg on
-          docker exec vps js-mail selfreg status | grep -q 'открыта'
+          docker exec vps js-mail selfreg status | grep -q 'открыта по заявкам'
+          docker exec vps js-mail selfreg open
+          docker exec vps js-mail selfreg status | grep -q 'открыта для всех'
           docker exec vps js-mail selfreg quota 2
           docker exec vps js-mail selfreg off
           docker exec vps js-mail invite add example.net 3 2 | tee /tmp/inv.txt
