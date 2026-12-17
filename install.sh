@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.7.3"
+JS_VERSION="1.8.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3062,7 +3062,7 @@ EOF
   if [[ ${#children[@]} -gt 0 ]]; then docker rm -f "${children[@]}" >/dev/null; fi
 
   step "Удаление заданий и служб"
-  rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/logrotate.d/js-mail
+  rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail
   systemctl disable --now js-mail-docker-fw.service >/dev/null 2>&1 || true
   rm -f "$FW_UNIT" "$FW_SCRIPT"
   systemctl daemon-reload || true
@@ -3086,6 +3086,141 @@ EOF
   note "Docker, UFW, Fail2ban и системные настройки оставлены как есть."
   note "Бэкапы в S3 не тронуты."
 )
+
+# ----------------------------------------------------------------------------
+# Автообновление: JS Mail — каждую ночь, контейнеры — по воскресеньям (с бэкапом)
+# ----------------------------------------------------------------------------
+AUTOUPDATE_FILE="$BASE_DIR/autoupdate"
+AUTOUPDATE_CRON="/etc/cron.d/js-mail-autoupdate"
+AUTOUPDATE_LOG="/var/log/js-mail-autoupdate.log"
+
+autoupdate_has() { [[ -r "$AUTOUPDATE_FILE" ]] && grep -qw "$1" "$AUTOUPDATE_FILE"; }
+
+autoupdate_write() {
+  local what="$1"
+  if [[ -z "$what" ]]; then
+    rm -f "$AUTOUPDATE_FILE" "$AUTOUPDATE_CRON"
+    return 0
+  fi
+  printf '%s\n' "$what" >"$AUTOUPDATE_FILE"
+  printf '%s\n' "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    "30 4 * * * root $LINK_PATH autoupdate run >> $AUTOUPDATE_LOG 2>&1" >"$AUTOUPDATE_CRON"
+  chmod 644 "$AUTOUPDATE_CRON"
+}
+
+autoupdate_status() {
+  if autoupdate_has script; then
+    ok "JS Mail обновляется автоматически каждую ночь в 04:30."
+  else
+    kv "🤖" "JS Mail" "обновляется вручную (пункт 14)"
+  fi
+  if autoupdate_has containers; then
+    ok "Контейнеры обновляются по воскресеньям в 04:30: сначала бэкап, при сбое — автооткат."
+  else
+    kv "📦" "Контейнеры" "обновляются вручную (пункт 13)"
+  fi
+  note "О каждом автообновлении приходит сообщение в MAX. Журнал: $AUTOUPDATE_LOG"
+}
+
+do_autoupdate() (
+  local sub="${1:-status}" arg="${2:-}"
+  case "$sub" in
+    on)
+      autoupdate_write "script$(autoupdate_has containers && printf ' containers')"
+      ok "Автообновление JS Mail включено: каждую ночь в 04:30, о новой версии — сообщение в MAX."
+      note "Почту и данные обновление скрипта не трогает. Вернуть прежнюю версию: cp $SELF_PATH.bak $SELF_PATH" ;;
+    containers)
+      case "$arg" in
+        on)
+          s3_configured || die "Сначала настройте бэкапы в S3 (js-mail backup-setup): перед обновлением контейнеров делается бэкап."
+          autoupdate_write "script containers"
+          ok "Включено: JS Mail — каждую ночь, контейнеры — по воскресеньям в 04:30 (бэкап → обновление → автооткат при сбое)." ;;
+        off)
+          if autoupdate_has script; then autoupdate_write "script"; else autoupdate_write ""; fi
+          ok "Автообновление контейнеров выключено." ;;
+        *) die "Использование: js-mail autoupdate containers on|off" ;;
+      esac ;;
+    off)
+      autoupdate_write ""
+      ok "Автообновление выключено: о новых версиях по-прежнему придёт сообщение в MAX." ;;
+    status) hdr "🤖 АВТООБНОВЛЕНИЕ"; autoupdate_status ;;
+    run) autoupdate_run ;;
+    containers-run) autoupdate_containers ;;
+    *) die "Использование: js-mail autoupdate on|off|status | containers on|off" ;;
+  esac
+)
+
+# Ночной запуск из cron
+autoupdate_run() {
+  local oldv="$JS_VERSION" newv tmp chl lines l
+  printf '\n===== %s автообновление (JS Mail %s) =====\n' "$(date -Is)" "$oldv"
+  if autoupdate_has script; then
+    tmp=$(mktemp); chl=$(mktemp)
+    if download_script "$tmp"; then
+      newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -n 1)
+      if [[ -n "$newv" ]] && version_gt "$newv" "$oldv"; then
+        lines=""
+        if [[ "$DL_URL" == */install.sh ]] && curl -fsSL -m 20 "${DL_URL%/*}/CHANGELOG.md" -o "$chl" 2>/dev/null; then
+          lines=$(changelog_since "$oldv" "$chl" | grep '^- ' | head -n 10 | sed -e 's/`//g' -e 's/^- //')
+        fi
+        if ASSUME_YES=1 do_self_update; then
+          echo "$newv" >"$BASE_DIR/latest-notified"
+          local -a L=("🏷️ <b>$oldv → $newv</b>")
+          if [[ -n "$lines" ]]; then
+            L+=("" "<b>Что нового:</b>")
+            while IFS= read -r l; do L+=("• $(h "$l")"); done <<<"$lines"
+          fi
+          L+=("" "↩️ Вернуть прежнюю: <code>cp $SELF_PATH.bak $SELF_PATH</code>")
+          notify "$(mx_msg "🤖" "JS Mail обновлён автоматически" "${L[@]}")"
+        else
+          notify "$(mx_msg "⚠️" "Автообновление JS Mail не удалось" "🏷️ $oldv → $newv" "📄 <code>$AUTOUPDATE_LOG</code>")"
+        fi
+      else
+        log "JS Mail $oldv — последняя версия."
+      fi
+    fi
+    rm -f "$tmp" "$chl"
+  fi
+  # Контейнеры — по воскресеньям, уже новой версией скрипта
+  if autoupdate_has containers && [[ "$(date +%u)" == "7" ]]; then
+    exec "$SELF_PATH" autoupdate containers-run
+  fi
+}
+
+autoupdate_containers() {
+  local cu
+  if ! s3_configured; then
+    notify "$(mx_msg "⚠️" "Автообновление контейнеров пропущено" "💾 Бэкапы в S3 не настроены, а без бэкапа обновлять опасно." "⚙️ Настроить: <code>js-mail backup-setup</code>")"
+    return 0
+  fi
+  refresh_container_updates || true
+  cu=$(container_updates)
+  if [[ -z "$cu" ]]; then log "Контейнеры: обновлений нет."; return 0; fi
+  log "Контейнеры: есть обновления ($cu) — бэкап и обновление."
+  # do_update сам делает бэкап, отменяется при его сбое и сообщает итог в MAX
+  if ! do_update; then
+    notify "$(mx_msg "⚠️" "Автообновление контейнеров не выполнено" "📦 $(h "${cu//,/, }")" "📄 <code>$AUTOUPDATE_LOG</code>" "🩺 Проверьте: <code>js-mail health</code>")"
+  fi
+}
+
+autoupdate_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n🤖 Автообновление\n'
+  autoupdate_status
+  printf '\n  1) ✅ Обновлять JS Mail автоматически (каждую ночь)\n'
+  printf '  2) 📦 Ещё и контейнеры по воскресеньям (бэкап → обновление → откат при сбое)\n'
+  printf '  3) ⏸️  Контейнеры — снова вручную\n'
+  printf '  4) ⛔ Выключить автообновление полностью\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_autoupdate on ;;
+    2) run_action do_autoupdate containers on ;;
+    3) run_action do_autoupdate containers off ;;
+    4) run_action do_autoupdate off ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
 
 # changelog_since ВЕРСИЯ ФАЙЛ — разделы «## X.Y.Z» CHANGELOG.md новее указанной версии
 changelog_since() {
@@ -5448,7 +5583,10 @@ draw_dashboard() {
   row2 "$(mi "$M_BAK" 11 "💾" "Бэкапы в S3")" "$(mi "$M_BAK" 12 "♻️ " "Восстановить из бэкапа")"
   sec "$M_UPD" "ОБНОВЛЕНИЯ"
   row2 "$(mi "$M_UPD" 13 "🔄" "Обновить контейнеры$s13")" "$(mi "$M_UPD" 14 "⚡" "$t14$s14")"
-  row "   $(mi "$M_UPD" 15 "↩️ " "Откатить обновление контейнеров")"
+  local au="${C_D}вручную${C_0}"
+  if autoupdate_has script; then au="${C_G}●${C_0}"; fi
+  if autoupdate_has containers; then au="${C_G}● всё${C_0}"; fi
+  row2 "$(mi "$M_UPD" 15 "↩️ " "Откатить контейнеры")" "$(mi "$M_UPD" 17 "🤖" "Автообновление $au")"
   sec "$M_SRV" "СЕРВЕР"
   if [[ -n "$MAIL_DOMAIN" ]]; then
     row "   $(mi "$M_SRV" 16 "🚀" "Переустановить / применить настройки")"
@@ -5558,6 +5696,7 @@ menu() {
       14|s|S) run_action do_self_update
           if [[ $ACTION_RC -eq 0 ]]; then pause; plain_filter_off; exec "$SELF_PATH"; fi ;;
       15) run_action do_rollback ;;
+      17) autoupdate_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       16) run_action do_install ;;
       99) run_action do_uninstall
           if [[ ! -e "$LINK_PATH" ]]; then exit 0; fi ;;
@@ -5617,6 +5756,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
   rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
+  autoupdate on|off|status | containers on|off   автообновление: JS Mail ночью, контейнеры по воскресеньям
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
   theme auto|plain|color   оформление: plain — без эмодзи (для текстовой консоли)
@@ -5670,6 +5810,7 @@ main() {
     self-update)  do_self_update ;;
     sync-certs)   cmd_sync_certs ;;
     theme)        do_theme "${2:-}" ;;
+    autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;
     health)       do_health "${2:-}" ;;
     *)            usage; return 1 ;;
   esac
