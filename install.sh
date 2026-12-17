@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.13.1"
+JS_VERSION="1.13.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2328,6 +2328,14 @@ kb_row() {
   for b in "$@"; do jq -cn --arg t "${b%%|*}" --arg p "${b#*|}" '{type: "callback", text: $t, payload: $p}'; done | jq -sc .
 }
 kb() { printf '%s\n' "$@" | jq -sc '[{type: "inline_keyboard", payload: {buttons: .}}]'; }
+# kb_grid "Текст|payload"… — кнопки по две в ряд (три в ряд MAX обрезает)
+kb_grid() {
+  local -a rows=()
+  while (( $# > 0 )); do
+    if (( $# >= 2 )); then rows+=("$(kb_row "$1" "$2")"); shift 2; else rows+=("$(kb_row "$1")"); shift; fi
+  done
+  kb "${rows[@]}"
+}
 
 # Экранирование для HTML-разметки MAX
 h() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
@@ -2956,7 +2964,13 @@ bot_job() {
     *) return 1 ;;
   esac
   if (( rc == 0 )); then
-    bot_send "$chat" "$(mx_msg "✅" "$title — готово" "⏱ $(dur $(( $(date +%s) - t0 )))")" "$(kb "$(kb_row "📋 Меню|menu")")"
+    local took=$(( $(date +%s) - t0 )) info=""
+    if [[ "$act" == "selfupdate" ]]; then
+      info=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH" 2>/dev/null | head -n 1)
+      if [[ "$info" == "$JS_VERSION" ]]; then info="🏷️ Уже последняя версия: $JS_VERSION"; else info="🏷️ Версия: $JS_VERSION → <b>${info:-?}</b>"; fi
+    fi
+    (( took < 2 )) || info+="${info:+$'\n'}⏱ Заняло $(dur "$took")"
+    bot_send "$chat" "$(mx_msg "✅" "$title — готово" "${info:-✔ Выполнено}")" "$(kb "$(kb_row "📋 Меню|menu")")"
     if [[ "$act" == "selfupdate" ]]; then systemctl try-restart js-mail-bot 2>/dev/null || true; fi
   else
     bot_send "$chat" "$(mx_msg "❌" "$title — ошибка" "$(pre "$(strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 12 | cut -c1-200)")")" "$(kb "$(kb_row "📋 Меню|menu")")"
@@ -7052,7 +7066,7 @@ do_health() (
         [[ " ${keys[*]} " == *" reboot "* ]] && hb=("🔁 Перезагрузить|ask:reboot" "${hb[@]}")
         [[ " ${keys[*]} " == *" deltest "* ]] && hb=("✉️ Тест доставки|job:testsend" "${hb[@]}")
         if max_send "$(mx_msg "⚠️" "Найдены проблемы: ${#problems[@]}" "$(h "$text")" "" "🩺 Подробно: <code>js-mail health</code>")" \
-           "$(kb "$(kb_row "${hb[@]}")")"; then echo "$sig $now" >"$HEALTH_STATE"; fi
+           "$(kb_grid "${hb[@]}")"; then echo "$sig $now" >"$HEALTH_STATE"; fi
       fi
     elif [[ -n "$prev" ]]; then
       max_info "$(mx_msg "✅" "Все проблемы устранены" "🎉 Сервер снова в полном порядке")"
