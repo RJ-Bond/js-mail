@@ -1,3 +1,5 @@
+<img src="assets/logo.png" width="96" alt="js-mail">
+
 # js-mail
 
 Собственная почта и облако на одном сервере Debian 13 (Trixie) за одну команду.
