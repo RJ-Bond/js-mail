@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.8.2"
+JS_VERSION="1.9.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -330,7 +330,7 @@ load_env() {
   : "${ADMIN_EMAIL:=}" "${ADMIN_PASSWORD:=}" "${STALWART_ADMIN_USER:=}" "${STALWART_INIT_PASS:=}"
   : "${STALWART_API_KEY:=}" "${EXTRA_DOMAINS:=}" "${PREV_MAIL_DOMAIN:=}"
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
-  : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}"
+  : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}" "${MAX_RULE:=24}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
@@ -358,7 +358,7 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE; }
 save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
@@ -700,6 +700,7 @@ setup_cron_jobs() {
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
+@reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 EOF
@@ -2273,8 +2274,16 @@ mx_msg() {
   local icon="$1" title="$2" out l
   shift 2
   out="$icon <b>$(h "$title")</b>"$'\n'"<i>🖥 JS Mail · $(h "${MAIL_HOSTNAME:-$(hostname)}")</i>"
-  if (( $# > 0 )); then
+  # Линия одной длины: MAX подбирает ширину сообщения по самой длинной строке,
+  # так короткие сообщения не уже длинных (js-mail notify-width N; 0 — без линии)
+  local rule="${MAX_RULE:-24}"
+  [[ "$rule" =~ ^[0-9]+$ ]] || rule=24
+  if (( rule > 0 )); then
+    out+=$'\n'"$(printf '━%.0s' $(seq 1 "$rule"))"
+  elif (( $# > 0 )); then
     out+=$'\n'
+  fi
+  if (( $# > 0 )); then
     for l in "$@"; do out+=$'\n'"$l"; done
   fi
   printf '%s' "$out"
@@ -2286,6 +2295,23 @@ notify() {
     max_send "$1" || warn "Не удалось отправить сообщение в MAX."
   fi
 }
+
+# Длина линии под заголовком сообщений MAX (от неё зависит ширина коротких сообщений)
+do_notify_width() (
+  local n="${1:-}"
+  max_configured || die "MAX не настроен: js-mail notify-setup"
+  if [[ -z "$n" ]]; then
+    kv "📏" "Линия" "$MAX_RULE символов"
+    has_tty || return 0
+    note "Больше — сообщения шире; если линия переносится на вторую строку, уменьшите. 0 — без линии."
+    ask n "Длина линии (12–40)" "$MAX_RULE"
+  fi
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n == 0 || (n >= 8 && n <= 60) )) || die "Длина — число от 8 до 60 или 0."
+  MAX_RULE="$n"
+  save_notify
+  max_send "$(mx_msg "📏" "Пример ширины" "Линия: $n символов." "Так выглядят все сообщения JS Mail.")" \
+    && ok "Сохранено: $n. Пример отправлен в MAX." || warn "Сохранено: $n, но MAX не принял сообщение."
+)
 
 do_notify_setup() (
   command -v jq >/dev/null || { apt-get update && apt_install jq curl ca-certificates; }
@@ -3093,10 +3119,78 @@ AUTOUPDATE_FILE="$BASE_DIR/autoupdate"
 AUTOUPDATE_CRON="/etc/cron.d/js-mail-autoupdate"
 AUTOUPDATE_LOG="/var/log/js-mail-autoupdate.log"
 
+# Нужна ли перезагрузка (новое ядро или флаг Debian); печатает причину
+reboot_needed() {
+  local run newest
+  run=$(uname -r)
+  newest=$(find /boot -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' 2>/dev/null | sed 's/^vmlinuz-//' | sort -V | tail -n 1)
+  if [[ -n "$newest" && "$newest" != "$run" ]]; then
+    printf 'новое ядро %s (работает %s)' "$newest" "$run"
+    return 0
+  fi
+  if [[ -f /run/reboot-required ]]; then printf 'обновления системы'; return 0; fi
+  return 1
+}
+
+reboot_busy() { pgrep -x restic >/dev/null 2>&1 || pgrep -f 'migrate-run' >/dev/null 2>&1; }
+
+do_reboot() (
+  local why=""
+  if why=$(reboot_needed); then warn "Нужна перезагрузка: $why"; else log "Перезагрузка сейчас не требуется."; fi
+  if reboot_busy; then warn "Сейчас идёт бэкап или перенос почты — лучше дождаться окончания."; fi
+  if [[ "${1:-}" != "--yes" ]]; then
+    has_tty || die "Подтвердите: js-mail reboot --yes"
+    confirm "Перезагрузить сервер сейчас? Почта и сайты будут недоступны 1–3 минуты" || { log "Отменено."; return 0; }
+  fi
+  date +%s >"$BASE_DIR/reboot-planned"
+  notify "$(mx_msg "🔁" "Сервер перезагружается" "🧩 $(h "${why:-по команде администратора}")")"
+  log "Перезагрузка… Подключитесь снова через 1–3 минуты; когда сервер поднимется, придёт сообщение в MAX."
+  sync
+  systemctl reboot
+)
+
+# Ночная перезагрузка, если её требуют обновления Debian (включается: autoupdate reboot on)
+autoupdate_reboot() {
+  local why
+  autoupdate_has reboot || return 0
+  why=$(reboot_needed) || { log "Перезагрузка не требуется."; return 0; }
+  if reboot_busy; then log "Перезагрузка отложена до следующей ночи: идёт бэкап или перенос почты."; return 0; fi
+  log "Перезагрузка: $why"
+  date +%s >"$BASE_DIR/reboot-planned"
+  notify "$(mx_msg "🔁" "Плановая перезагрузка сервера" "🧩 Причина: $(h "$why")" "⏱ Почта и сайты недоступны 1–3 минуты; письма за это время отправители доставят повторно.")"
+  sync
+  systemctl reboot
+}
+
+# Сообщение в MAX после перезагрузки сервера: плановой или нет (питание, сбой)
+BOOT_STATE="$BASE_DIR/last-boot"
+boot_check() {
+  local n="$1" bt prev=0 planned=0 l
+  bt=$(awk '$1 == "btime" { print $2 }' /proc/stat 2>/dev/null)
+  [[ "$bt" =~ ^[0-9]+$ ]] || return 0
+  [[ -r "$BOOT_STATE" ]] && prev=$(<"$BOOT_STATE")
+  [[ "$prev" =~ ^[0-9]+$ ]] || prev=0
+  echo "$bt" >"$BOOT_STATE"
+  (( prev > 0 && (bt - prev > 120 || prev - bt > 120) )) || return 0
+  [[ -f "$BASE_DIR/reboot-planned" ]] && planned=1
+  rm -f "$BASE_DIR/reboot-planned"
+  if (( n == 0 )); then l="✅ Все службы работают"; else l="⚠️ Проблем: $n — подробно: <code>js-mail health</code>"; fi
+  if (( planned )); then
+    max_send "$(mx_msg "🔁" "Сервер перезагружен" "🧩 Ядро: $(h "$(uname -r)")" "$l")" || true
+  else
+    max_send "$(mx_msg "⚡" "Сервер был перезапущен" "🕒 Включился: $(date -d "@$bt" '+%d.%m %H:%M')" \
+      "Перезапуск не через JS Mail: отключение питания, сбой или перезагрузка вручную." "$l")" || true
+  fi
+}
+
 autoupdate_has() { [[ -r "$AUTOUPDATE_FILE" ]] && grep -qw "$1" "$AUTOUPDATE_FILE"; }
+
+# Какие из слов уже включены (через пробел, с пробелом впереди)
+au_keep() { local w out=""; for w in "$@"; do if autoupdate_has "$w"; then out+=" $w"; fi; done; printf '%s' "$out"; }
 
 autoupdate_write() {
   local what="$1"
+  what="${what# }"
   if [[ -z "$what" ]]; then
     rm -f "$AUTOUPDATE_FILE" "$AUTOUPDATE_CRON"
     return 0
@@ -3118,6 +3212,11 @@ autoupdate_status() {
   else
     kv "📦" "Контейнеры" "обновляются вручную (пункт 13)"
   fi
+  if autoupdate_has reboot; then
+    ok "Сервер сам перезагружается ночью, когда этого требуют обновления Debian (новое ядро)."
+  else
+    kv "🔁" "Перезагрузка" "вручную: js-mail reboot (когда нужна — сообщит проверка здоровья)"
+  fi
   note "О каждом автообновлении приходит сообщение в MAX. Журнал: $AUTOUPDATE_LOG"
 }
 
@@ -3125,27 +3224,38 @@ do_autoupdate() (
   local sub="${1:-status}" arg="${2:-}"
   case "$sub" in
     on)
-      autoupdate_write "script$(autoupdate_has containers && printf ' containers')"
+      autoupdate_write "script$(au_keep containers reboot)"
       ok "Автообновление JS Mail включено: каждую ночь в 04:30, о новой версии — сообщение в MAX."
       note "Почту и данные обновление скрипта не трогает. Вернуть прежнюю версию: cp $SELF_PATH.bak $SELF_PATH" ;;
     containers)
       case "$arg" in
         on)
           s3_configured || die "Сначала настройте бэкапы в S3 (js-mail backup-setup): перед обновлением контейнеров делается бэкап."
-          autoupdate_write "script containers"
+          autoupdate_write "script containers$(au_keep reboot)"
           ok "Включено: JS Mail — каждую ночь, контейнеры — по воскресеньям в 04:30 (бэкап → обновление → автооткат при сбое)." ;;
         off)
-          if autoupdate_has script; then autoupdate_write "script"; else autoupdate_write ""; fi
+          autoupdate_write "$(au_keep script reboot)"
           ok "Автообновление контейнеров выключено." ;;
         *) die "Использование: js-mail autoupdate containers on|off" ;;
+      esac ;;
+    reboot)
+      case "$arg" in
+        on)
+          autoupdate_write "$(au_keep script containers) reboot"
+          ok "Включено: если обновления Debian требуют перезагрузки, сервер перезагрузится сам в 04:30."
+          note "Перед перезагрузкой и после неё придёт сообщение в MAX. Во время бэкапа или переноса почты — откладывается." ;;
+        off)
+          autoupdate_write "$(au_keep script containers)"
+          ok "Автоперезагрузка выключена: о необходимости перезагрузки сообщит проверка здоровья." ;;
+        *) die "Использование: js-mail autoupdate reboot on|off" ;;
       esac ;;
     off)
       autoupdate_write ""
       ok "Автообновление выключено: о новых версиях по-прежнему придёт сообщение в MAX." ;;
     status) hdr "🤖 АВТООБНОВЛЕНИЕ"; autoupdate_status ;;
-    run) autoupdate_run ;;
-    containers-run) autoupdate_containers ;;
-    *) die "Использование: js-mail autoupdate on|off|status | containers on|off" ;;
+    run) autoupdate_run; autoupdate_reboot ;;
+    containers-run) autoupdate_containers; autoupdate_reboot ;;
+    *) die "Использование: js-mail autoupdate on|off|status | containers on|off | reboot on|off" ;;
   esac
 )
 
@@ -3210,13 +3320,19 @@ autoupdate_submenu() {
   printf '\n  1) ✅ Обновлять JS Mail автоматически (каждую ночь)\n'
   printf '  2) 📦 Ещё и контейнеры по воскресеньям (бэкап → обновление → откат при сбое)\n'
   printf '  3) ⏸️  Контейнеры — снова вручную\n'
-  printf '  4) ⛔ Выключить автообновление полностью\n  0) ↩️  Назад\n'
+  printf '  4) 🔁 Перезагружать сервер ночью, когда нужно (новое ядро)\n'
+  printf '  5) ⏸️  Перезагрузка — только вручную\n'
+  printf '  6) 🔁 Перезагрузить сервер сейчас\n'
+  printf '  7) ⛔ Выключить автообновление полностью\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_autoupdate on ;;
     2) run_action do_autoupdate containers on ;;
     3) run_action do_autoupdate containers off ;;
-    4) run_action do_autoupdate off ;;
+    4) run_action do_autoupdate reboot on ;;
+    5) run_action do_autoupdate reboot off ;;
+    6) run_action do_reboot ;;
+    7) run_action do_autoupdate off ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -3922,7 +4038,20 @@ do_relay() (
       st_relay_apply || die "Настройки сохранены, но Stalwart не переключился. Повторите: js-mail relay setup"
       ok "Исходящая почта теперь идёт через $RELAY_HOST:$RELAY_PORT."
       if [[ -n "$RELAY_SPF" ]]; then
-        warn "Обновите SPF у регистратора: $(spf_value)   (для каждого почтового домена; js-mail dns)"
+        # SPF проверяем по DNS: если include уже есть, ничего делать не нужно
+        local sd scur
+        dns_init
+        while read -r sd; do
+          scur=$(dnsq +short TXT "$sd" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i '^v=spf1' | head -n 1 || true)
+          if [[ " ${scur,,} " == *" include:${RELAY_SPF,,} "* ]]; then
+            ok "SPF $sd уже разрешает релей: $scur"
+          elif [[ -n "$scur" ]]; then
+            warn "SPF $sd: добавьте include:$RELAY_SPF перед ~all/-all. Сейчас: $scur"
+            note "   Например: $(spf_value)   (js-mail dns — проверка)"
+          else
+            warn "SPF $sd не найден — создайте TXT @: $(spf_value)"
+          fi
+        done < <(mail_domains)
       fi
       note "Проверить отправку: js-mail test-send"
       ;;
@@ -4071,6 +4200,7 @@ mb_ask_password() {
 
 mb_client_hint() {
   note "Почтовые программы: IMAP $MAIL_HOSTNAME:993 SSL/TLS · SMTP $MAIL_HOSTNAME:465 SSL/TLS · логин $1"
+  note "Отдельный пароль для телефона или Outlook: js-mail mailbox apppass $1 add"
   if nc_ready; then
     note "Веб-почта: https://$NC_DOMAIN — вход под $1 с тем же паролем, приложение «Почта»."
   fi
@@ -4727,6 +4857,131 @@ nc_user_del() {
   done < <(nc_users_by_email "$addr")
 }
 
+# ---- Пароли приложений -------------------------------------------------------
+# Отдельный пароль для каждой почтовой программы: потерянный телефон отключается
+# одним паролем, основной пароль ящика менять не нужно.
+ap_list_json() {
+  jm "$(jq -cn --arg a "$1" '[["x:AppPassword/query", {accountId: $a}, "0"],
+      ["x:AppPassword/get", {accountId: $a, "#ids": {resultOf: "0", name: "x:AppPassword/query", path: "/ids"}}, "1"]]')" \
+    | jr 1 | jq -c '.list | sort_by(.createdAt)'
+}
+
+ap_show() {
+  local addr="$1" list="$2"
+  if jq -e 'length == 0' >/dev/null <<<"$list"; then
+    kv "🔑" "Пароли приложений" "нет — программы входят с основным паролем ящика"
+    return 0
+  fi
+  printf '   %s🔑 Пароли приложений %s%s\n' "$C_B" "$addr" "$C_0"
+  jq -r 'to_entries[] | "\(.key + 1)\t\(.value.description // "без названия")\t\(.value.createdAt // "" | .[8:10] + "." + .[5:7] + "." + .[0:4])"' <<<"$list" \
+    | while IFS=$'\t' read -r n d c; do
+        printf '   %3s) %s%*s %sсоздан %s%s\n' "$n" "$d" "$(( ${#d} < 32 ? 32 - ${#d} : 0 ))" '' "$C_D" "$c" "$C_0"
+      done
+}
+
+# mb_apppass АДРЕС [list | add [название] | del <номер>]
+mb_apppass() {
+  local addr="${1:-}" act="${2:-}" arg="${3:-}" id list out sec pid n
+  mb_ask_addr addr "js-mail mailbox apppass <ящик> [list | add <название> | del <номер>]"
+  mb_need_stalwart
+  id=$(mb_find "$addr")
+  list=$(ap_list_json "$id") || die "Stalwart не вернул пароли приложений."
+  if [[ -z "$act" ]]; then
+    ap_show "$addr" "$list"
+    has_tty || return 0
+    ask act "a — добавить пароль, d — удалить, Enter — назад" ""
+    case "$act" in a|A|ф|Ф) act=add ;; d|D|в|В) act=del ;; *) return 0 ;; esac
+  fi
+  case "$act" in
+    list|ls) ap_show "$addr" "$list" ;;
+    add|new)
+      if [[ -z "$arg" ]]; then
+        has_tty || die "Укажите название: js-mail mailbox apppass $addr add \"Телефон\""
+        ask arg "Для какой программы или устройства (например, Телефон Ивана)" "Почтовая программа"
+      fi
+      out=$(jm "$(jq -cn --arg a "$id" --arg d "$arg" '[["x:AppPassword/set", {accountId: $a, create: {p: {description: $d}}}, "0"]]')") \
+        || die "Stalwart не создал пароль (у ящика не больше 5 паролей приложений; лишние удалите)."
+      sec=$(jq -r '.methodResponses[0][1].created.p.secret // empty' <<<"$out")
+      [[ -n "$sec" ]] || die "Stalwart не вернул пароль."
+      ok "Пароль приложения «$arg» для $addr создан."
+      kv "👤" "Логин" "$addr"
+      kv "🔐" "Пароль" "$sec"
+      note "Он показывается только сейчас: вставьте его в программу вместо основного пароля ящика."
+      note "IMAP $MAIL_HOSTNAME:993 SSL/TLS · SMTP $MAIL_HOSTNAME:465 SSL/TLS"
+      note "Отключить устройство: js-mail mailbox apppass $addr del <номер> — основной пароль менять не нужно." ;;
+    del|rm|delete)
+      if [[ -z "$arg" ]]; then
+        ap_show "$addr" "$list"
+        jq -e 'length > 0' >/dev/null <<<"$list" || return 0
+        has_tty || die "Укажите номер: js-mail mailbox apppass $addr del <номер>"
+        ask arg "Номер пароля для удаления (Enter — отмена)" ""
+        [[ -n "$arg" ]] || return 0
+      fi
+      [[ "$arg" =~ ^[0-9]+$ ]] || die "Номер — цифра из списка: js-mail mailbox apppass $addr"
+      n=$(jq 'length' <<<"$list")
+      (( arg >= 1 && arg <= n )) || die "Нет пароля с номером $arg (всего: $n)."
+      pid=$(jq -r --argjson i "$(( arg - 1 ))" '.[$i].id' <<<"$list")
+      jm "$(jq -cn --arg a "$id" --arg p "$pid" '[["x:AppPassword/set", {accountId: $a, destroy: [$p]}, "0"]]')" >/dev/null \
+        || die "Stalwart не удалил пароль."
+      ok "Пароль «$(jq -r --argjson i "$(( arg - 1 ))" '.[$i].description // ""' <<<"$list")» удалён: с ним больше не войти." ;;
+    *) die "Использование: js-mail mailbox apppass <ящик> [list | add <название> | del <номер>]" ;;
+  esac
+}
+
+# ---- Заполнение ящиков ---------------------------------------------------------
+QUOTA_WARN_PCT=90
+QUOTA_STATE="$BASE_DIR/quota-warned"
+
+# Ящики с квотой: «адрес<TAB>id<TAB>занято<TAB>квота»
+mb_quota_usage() {
+  st_cli query account --fields id,emailAddress,usedDiskQuota,quotas --json 2>/dev/null \
+    | jq -r 'select((.quotas.maxDiskQuota // 0) > 0)
+        | [(.emailAddress // ""), .id, (.usedDiskQuota // 0), .quotas.maxDiskQuota] | map(tostring) | join("\t")' 2>/dev/null
+}
+
+# mail_to_inbox ID_ЯЩИКА АДРЕС ТЕМА ТЕКСТ — служебное письмо прямо во «Входящие»
+# (без SMTP: доходит, даже если исходящая почта не работает)
+mail_to_inbox() {
+  local box
+  box=$(jm_role_box "$1" inbox 2>/dev/null) || return 1
+  [[ -n "$box" ]] || return 1
+  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --arg t "$4" '
+    [["Email/set", {accountId: $a, create: {m: {mailboxIds: {($b): true}, keywords: {},
+       from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s,
+       bodyValues: {t: {value: $t}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" >/dev/null 2>&1
+}
+
+# quota_notify_owner АДРЕС ID ЗАНЯТО КВОТА ПРОЦЕНТ — письмо владельцу при 90% и 98%
+# (по одному разу; после очистки ниже 85% счётчик сбрасывается)
+quota_notify_owner() {
+  local a="$1" id="$2" u="$3" t="$4" p="$5" lv=0 was=0 text
+  if (( p >= 98 )); then lv=98; elif (( p >= QUOTA_WARN_PCT )); then lv=$QUOTA_WARN_PCT; fi
+  if [[ -r "$QUOTA_STATE" ]]; then was=$(awk -v a="$a" '$1 == a { print $2 }' "$QUOTA_STATE"); fi
+  was="${was:-0}"
+  if (( lv == 0 )); then
+    if (( was > 0 && p < 85 )); then
+      awk -v a="$a" '$1 != a' "$QUOTA_STATE" >"$QUOTA_STATE.tmp" && mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"
+    fi
+    return 0
+  fi
+  (( lv > was )) || return 0
+  text="Здравствуйте!
+
+Ваш почтовый ящик $a заполнен на $p%: занято $(human_bytes "$u") из $(human_bytes "$t").
+Когда место закончится, новые письма перестанут приходить: отправители получат отказ.
+
+Что сделать:
+• удалите ненужные письма, особенно с большими вложениями;
+• очистите папки «Корзина» и «Спам»;
+• или попросите администратора увеличить размер ящика.
+
+— JS Mail, $MAIL_HOSTNAME"
+  if mail_to_inbox "$id" "$a" "⚠️ Почтовый ящик заполнен на $p%" "$text"; then
+    { [[ -r "$QUOTA_STATE" ]] && awk -v a="$a" '$1 != a' "$QUOTA_STATE"; printf '%s %s\n' "$a" "$lv"; } >"$QUOTA_STATE.tmp"
+    mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"
+  fi
+}
+
 do_mailbox() (
   local sub="${1:-list}"
   [[ -n "$MAIL_DOMAIN" ]] || die "Сначала выполните установку."
@@ -4740,7 +4995,8 @@ do_mailbox() (
     quota)          mb_quota "$@" ;;
     forward|fwd)    mb_forward "$@" ;;
     vacation|away)  mb_vacation "$@" ;;
-    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | forward <адрес> <куда>|off | vacation <адрес> on|off | del <адрес>" ;;
+    apppass|app)    mb_apppass "$@" ;;
+    *) die "Использование: js-mail mailbox list | add <адрес> [имя] | passwd <адрес> | alias <адрес> add|del <псевдоним> | quota <адрес> <ГБ> | forward <адрес> <куда>|off | vacation <адрес> on|off | apppass <адрес> [add|del] | del <адрес>" ;;
   esac
 )
 
@@ -4750,7 +5006,8 @@ mailbox_submenu() {
   printf '\n📮 Почтовые ящики\n'
   printf '  1) 📋 Список ящиков\n  2) ➕ Создать ящик\n  3) 🔐 Сменить пароль\n'
   printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ↪️  Пересылка\n  7) 🏖️  Автоответ (отпуск)\n'
-  printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n 10) 📜 Журнал писем ящика\n 11) ➖ Удалить ящик\n  0) ↩️  Назад\n'
+  printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n 10) 📜 Журнал писем ящика\n'
+  printf ' 11) 🔑 Пароли приложений (для телефона, Outlook…)\n 12) ➖ Удалить ящик\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_mailbox list ;;
@@ -4763,7 +5020,8 @@ mailbox_submenu() {
     8) run_action do_spam list ;;
     9) run_action do_spam allow ;;
     10) run_action do_maillog ;;
-    11) run_action do_mailbox del ;;
+    11) run_action do_mailbox apppass ;;
+    12) run_action do_mailbox del ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -5057,6 +5315,12 @@ do_health() (
   if (( disk < 90 )); then good "Диск занят на ${disk}%"; else bad disk "Диск заполнен на ${disk}%"; fi
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t-a)*100/t}' /proc/meminfo)
   if (( mem < 95 )); then good "RAM занята на ${mem}%"; else bad ram "RAM занята на ${mem}%"; fi
+  local rbw
+  if rbw=$(reboot_needed); then
+    bad reboot "Нужна перезагрузка: $rbw — js-mail reboot (или ночью сама: js-mail autoupdate reboot on)"
+  else
+    good "Перезагрузка не требуется"
+  fi
 
   section "🌍 DNS"
   local d res
@@ -5164,6 +5428,26 @@ do_health() (
     fi
   fi
 
+  section "📮 Ящики"
+  if container_running stalwart-mail && st_has_auth; then
+    local qa qid qu qt qp qmax=0 qcnt=0
+    while IFS=$'\t' read -r qa qid qu qt; do
+      [[ -n "$qa" && "$qt" =~ ^[0-9]+$ && "$qu" =~ ^[0-9]+$ ]] || continue
+      (( qt > 0 )) || continue
+      qcnt=$(( qcnt + 1 )); qp=$(( qu * 100 / qt ))
+      (( qp > qmax )) && qmax=$qp
+      if (( qp >= QUOTA_WARN_PCT )); then
+        bad "quota-$qa" "Ящик $qa заполнен на ${qp}% ($(human_bytes "$qu") из $(human_bytes "$qt")) — владельцу отправлено письмо; увеличить: js-mail mailbox quota $qa <ГБ>"
+      fi
+      [[ "$cron_mode" == "--cron" ]] && quota_notify_owner "$qa" "$qid" "$qu" "$qt" "$qp"
+    done < <(mb_quota_usage)
+    if (( qcnt == 0 )); then
+      good "Квоты ящиков не заданы (js-mail mailbox quota)"
+    elif (( qmax < QUOTA_WARN_PCT )); then
+      good "Ящиков с квотой: $qcnt, самый заполненный — на ${qmax}%"
+    fi
+  fi
+
   section "🔌 Порты"
   local port listening
   listening=$(ss -H -ltn | awk '{print $4}')
@@ -5223,6 +5507,48 @@ do_health() (
     fi
   done
 
+  # MTA-STS: если запись опубликована, политика должна открываться по HTTPS и id — совпадать.
+  # Автонастройка: когда DNS уже указывает сюда, а сертификата нет — выпускаем (не чаще раза в 6 часов).
+  if container_running stalwart-mail && st_has_auth; then
+    local md mid mwant need_certs=0 cl_try=0
+    st_export_dns >/dev/null 2>&1 || true
+    while read -r md; do
+      [[ -n "$md" ]] || continue
+      mid=$(mtasts_dns_id "$md")
+      if [[ -n "$mid" ]]; then
+        mwant=$(mtasts_want_id "$md")
+        if ! mtasts_policy_works "$md"; then
+          bad "mtasts-$md" "MTA-STS $md: политика не открывается по https://mta-sts.$md — js-mail clients certs"
+          need_certs=1
+        elif [[ -n "$mwant" && "$mid" != "$mwant" ]]; then
+          bad "mtasts-id-$md" "MTA-STS $md: в DNS старый id — обновите TXT _mta-sts (js-mail clients)"
+        else
+          good "MTA-STS $md в порядке ($(mtasts_mode))"
+        fi
+      fi
+      local an
+      for an in autoconfig autodiscover; do
+        if domain_points_here "$an.$md"; then
+          if { [[ $an == autoconfig ]] && autoconfig_works "$md"; } || { [[ $an == autodiscover ]] && autodiscover_works "$md"; }; then
+            good "Автонастройка $an.$md работает"
+          else
+            [[ "$cron_mode" == "--cron" ]] || warn "Автонастройка $an.$md: DNS есть, HTTPS нет — js-mail clients certs"
+            need_certs=1
+          fi
+        fi
+      done
+    done < <(mail_domains)
+    if (( need_certs )) && [[ "$cron_mode" == "--cron" ]]; then
+      [[ -r "$BASE_DIR/clients-certs-try" ]] && cl_try=$(<"$BASE_DIR/clients-certs-try")
+      if (( $(date +%s) - ${cl_try:-0} > 6 * 3600 )); then
+        date +%s >"$BASE_DIR/clients-certs-try"
+        if npm_authenticate >/dev/null 2>&1; then
+          while read -r md; do npm_mail_domain_hosts "$md" || true; done < <(mail_domains)
+        fi
+      fi
+    fi
+  fi
+
   section "🗒️  Логи"
   local logs_b unl jsz
   logs_b=$(find /var/lib/docker/containers -name '*-json.log*' -type f -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { printf "%d", s }')
@@ -5264,6 +5590,7 @@ do_health() (
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
     monitor_ping "${#problems[@]}" "$text"
+    boot_check "${#problems[@]}"
     check_ip_change
     aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз
@@ -5634,14 +5961,188 @@ notify_submenu() {
   local c
   SUBMENU_BACK=0
   printf '\n🔔 Оповещения в MAX\n'
-  printf '  1) ⚙️  Подключить бота (токен, chat_id)\n  2) 🧪 Отправить пример сообщения\n  0) ↩️  Назад\n'
+  printf '  1) ⚙️  Подключить бота (токен, chat_id)\n  2) 🧪 Отправить пример сообщения\n'
+  printf '  3) 📏 Ширина сообщений (длина линии под заголовком)\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_notify_setup ;;
     2) run_action do_notify_test ;;
+    3) run_action do_notify_width ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
+
+# ============================================================================
+# Автонастройка почтовых программ и MTA-STS
+# ============================================================================
+# self_https ИМЯ ПУТЬ [аргументы curl] — запрос к своему NPM по имени, с проверкой сертификата
+self_https() {
+  local host="$1" path="$2"
+  shift 2
+  curl -sS -m 15 --resolve "$host:443:127.0.0.1" "https://$host$path" "$@" 2>/dev/null
+}
+
+autoconfig_works() {
+  grep -q '<incomingServer' <<<"$(self_https "autoconfig.$1" "/mail/config-v1.1.xml?emailaddress=test@$1")"
+}
+
+autodiscover_works() {
+  local r
+  r=$(self_https "autodiscover.$1" /autodiscover/autodiscover.xml -H 'Content-Type: text/xml' --data \
+    "<?xml version=\"1.0\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\"><Request><EMailAddress>test@$1</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>")
+  grep -q '<Server>' <<<"$r"
+}
+
+mtasts_policy_works() { grep -q '^version: STSv1' <<<"$(self_https "mta-sts.$1" /.well-known/mta-sts.txt)"; }
+
+# id политики MTA-STS: из зоны Stalwart (каким должен быть) и из DNS (какой опубликован)
+mtasts_want_id() {
+  [[ -r "$DNS_DIR/$1.zone" ]] || return 0
+  sed -n 's/^_mta-sts\.[^[:space:]]*[[:space:]].*"v=STSv1; *id=\([0-9A-Za-z]*\)".*/\1/p' "$DNS_DIR/$1.zone" | head -n 1
+}
+mtasts_dns_id() {
+  dnsq +short TXT "_mta-sts.$1" 2>/dev/null | tr -d '"' | sed -n 's/.*v=STSv1; *id=\([0-9A-Za-z]*\).*/\1/p' | head -n 1
+}
+mtasts_mode() { st_cli get mtasts --json 2>/dev/null | jq -r '.mode // "testing"' 2>/dev/null || echo testing; }
+
+# Имя записи относительно зоны регистратора
+dns_rel() {
+  local n="$1" z
+  z=$(dns_zone_of "$n")
+  if [[ "$n" == "$z" ]]; then printf '@'; else printf '%s' "${n%."$z"}"; fi
+}
+
+clients_status() {
+  local d st ok_cnt=0 total=0 want got mode
+  local -a todo=()
+  dns_init
+  st_export_dns
+  hdr "🪄 АВТОНАСТРОЙКА ПРОГРАММ И MTA-STS"
+  note "Автонастройка: в Thunderbird, Outlook, «Почте» iPhone и Android достаточно ввести адрес и пароль —"
+  note "серверы и порты программа найдёт сама. MTA-STS запрещает другим серверам передавать вам почту"
+  note "без шифрования; отчёты TLS (TLS-RPT) присылают Gmail, Mail.ru и др., если шифрование не удалось."
+  while read -r d; do
+    printf '\n   %s📌 %s%s\n' "$C_B" "$d" "$C_0"
+    # имя<TAB>что проверяем<TAB>тип записи<TAB>значение
+    local line name what t v good
+    for line in \
+      "autoconfig.$d"$'\t'"Thunderbird, «Почта» Android"$'\t'CNAME$'\t'"$MAIL_HOSTNAME" \
+      "autodiscover.$d"$'\t'"Outlook"$'\t'CNAME$'\t'"$MAIL_HOSTNAME" \
+      "_imaps._tcp.$d"$'\t'"iPhone, Mac и др. (SRV IMAP)"$'\t'SRV$'\t'"0 1 993 $MAIL_HOSTNAME" \
+      "_submissions._tcp.$d"$'\t'"iPhone, Mac и др. (SRV SMTP)"$'\t'SRV$'\t'"0 1 465 $MAIL_HOSTNAME" \
+      "mta-sts.$d"$'\t'"MTA-STS: сайт политики"$'\t'CNAME$'\t'"$MAIL_HOSTNAME" \
+      "_mta-sts.$d"$'\t'"MTA-STS: запись"$'\t'TXT$'\t'"v=STSv1; id=$(mtasts_want_id "$d")" \
+      "_smtp._tls.$d"$'\t'"Отчёты TLS (TLS-RPT)"$'\t'TXT$'\t'"v=TLSRPTv1; rua=mailto:postmaster@$d"; do
+      IFS=$'\t' read -r name what t v <<<"$line"
+      total=$(( total + 1 )); good=0; st=""
+      case "$name" in
+        autoconfig.*|autodiscover.*|mta-sts.*)
+          if domain_points_here "$name"; then
+            case "$name" in
+              autoconfig.*) autoconfig_works "$d" && good=1 ;;
+              autodiscover.*) autodiscover_works "$d" && good=1 ;;
+              mta-sts.*) mtasts_policy_works "$d" && good=1 ;;
+            esac
+            (( good )) || st="DNS есть, но нет HTTPS → js-mail clients certs"
+          fi ;;
+        _mta-sts.*)
+          want="${v##*id=}"; got=$(mtasts_dns_id "$d")
+          if [[ -n "$got" && "$got" == "$want" ]]; then good=1
+          elif [[ -n "$got" ]]; then st="в DNS старый id=$got — замените значение"; fi ;;
+        _smtp._tls.*) dns_present TXT "$name" "v=TLSRPTv1" && good=1 ;;
+        *) dns_present SRV "$name" "$MAIL_HOSTNAME" && good=1 ;;
+      esac
+      if (( good )); then
+        ok_cnt=$(( ok_cnt + 1 ))
+        printf '   %s✔%s %s\n' "$C_G" "$C_0" "$what"
+      else
+        printf '   %s✖%s %s%s\n' "$C_R" "$C_0" "$what" "${st:+ ${C_Y}— $st${C_0}}"
+        [[ -n "$st" && "$st" == DNS* ]] || todo+=("$(dns_zone_of "$name")"$'\t'"$t"$'\t'"$(dns_rel "$name")"$'\t'"$v")
+      fi
+    done
+  done < <(mail_domains)
+
+  mode=$(mtasts_mode)
+  printf '\n'
+  case "$mode" in
+    enforce) kv "🔒" "MTA-STS" "строгий режим (enforce): без шифрования почту вам не передадут" ;;
+    testing) kv "🧪" "MTA-STS" "режим проверки (testing): ошибки только в отчётах, почта доставляется"
+             note "Когда всё ✔ и прошла неделя без отчётов об ошибках: js-mail clients mta-sts enforce" ;;
+    *)       kv "⏸️ " "MTA-STS" "выключен ($mode)" ;;
+  esac
+
+  if [[ ${#todo[@]} -gt 0 ]]; then
+    printf '\n   %sДобавьте у регистратора домена (панель → DNS → «Добавить запись»):%s\n' "$C_B" "$C_0"
+    printf '   %sТип    Имя                        Значение%s\n' "$C_D" "$C_0"
+    local z cur=""
+    for line in "${todo[@]}"; do
+      IFS=$'\t' read -r z t name v <<<"$line"
+      [[ "$z" == "$cur" ]] || { printf '   %s📌 зона %s%s\n' "$C_D" "$z" "$C_0"; cur="$z"; }
+      printf '   %-6s %-26s %s%s%s\n' "$t" "$name" "$C_V" "$v" "$C_0"
+    done
+    note "У SRV приоритет 0, вес 1 и порт (993 или 465) вводятся в отдельные поля, цель — $MAIL_HOSTNAME."
+    note "Если запись с таким именем уже есть (TXT _mta-sts), замените её значение, а не добавляйте вторую."
+    note "Через 5–60 минут после добавления выполните: js-mail clients certs — выпустит сертификаты и проверит."
+    note "Ночная проверка здоровья тоже сама выпустит сертификаты, когда записи появятся."
+  else
+    printf '\n'
+    ok "Всё настроено: $ok_cnt из $total."
+  fi
+}
+
+# Выпуск сертификатов для autoconfig/autodiscover/mta-sts (после появления DNS)
+clients_certs() {
+  local d
+  npm_authenticate || die "NPM: не удалось войти под $ADMIN_EMAIL (пароль меняли в веб-интерфейсе?)."
+  while read -r d; do npm_mail_domain_hosts "$d"; done < <(mail_domains)
+}
+
+# mtasts_set enforce|testing
+mtasts_set() {
+  local m="${1:-}" d bad=0 want
+  case "$m" in
+    enforce|testing) ;;
+    *) die "Использование: js-mail clients mta-sts enforce|testing" ;;
+  esac
+  if [[ "$(mtasts_mode)" == "$m" ]]; then ok "MTA-STS уже в режиме $m."; return 0; fi
+  if [[ "$m" == "enforce" ]]; then
+    while read -r d; do
+      if [[ -z "$(mtasts_dns_id "$d")" ]] || ! mtasts_policy_works "$d"; then
+        err "MTA-STS для $d не настроен (нет записи _mta-sts или https://mta-sts.$d не отвечает)."
+        bad=1
+      fi
+    done < <(mail_domains)
+    (( bad == 0 )) || die "Сначала настройте записи: js-mail clients"
+    danger "СТРОГИЙ РЕЖИМ MTA-STS" \
+      "Серверы Gmail, Mail.ru и др. перестанут передавать вам почту, если" \
+      "сертификат $MAIL_HOSTNAME истечёт или окажется неверным." \
+      "Проверка здоровья предупреждает об этом за 14 дней."
+    if has_tty; then confirm "Включить строгий режим?" || { log "Отменено."; return 0; }; fi
+  fi
+  st_cli update mtasts --field mode="$m" >/dev/null || die "Stalwart не сохранил режим MTA-STS."
+  st_reload || true
+  sleep 1
+  st_export_dns
+  ok "MTA-STS: режим $m."
+  warn "Политика изменилась — обновите у регистратора TXT-запись _mta-sts, иначе другие серверы её не перечитают:"
+  while read -r d; do
+    want=$(mtasts_want_id "$d")
+    printf '   TXT  %-24s %sv=STSv1; id=%s%s\n' "$(dns_rel "_mta-sts.$d")" "$C_V" "$want" "$C_0"
+  done < <(mail_domains)
+  note "Проверить: js-mail clients"
+}
+
+do_clients() (
+  local sub="${1:-status}" arg="${2:-}"
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  mb_need_stalwart
+  case "$sub" in
+    status) clients_status ;;
+    certs|fix) clients_certs; clients_status ;;
+    mta-sts|mtasts) mtasts_set "$arg" ;;
+    *) die "Использование: js-mail clients [status | certs | mta-sts enforce|testing]" ;;
+  esac
+)
 
 delivery_submenu() {
   local c
@@ -5654,6 +6155,7 @@ delivery_submenu() {
   printf '  5) 🔄 Автообновление DNS: обновить сейчас / отключить\n'
   printf '  6) 🛰️  Внешний мониторинг (healthchecks.io / Uptime Kuma)\n'
   printf '  7) 🧰 Порты и проброс на роутере\n'
+  printf '  8) 🪄 Автонастройка почтовых программ и MTA-STS\n'
   printf '  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
@@ -5668,6 +6170,7 @@ delivery_submenu() {
        fi ;;
     6) run_action do_monitor setup ;;
     7) run_action do_ports ;;
+    8) run_action do_clients status ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
@@ -5735,7 +6238,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   webmail          подключить веб-почту в Nextcloud (приложение «Почта»)
   report           сводка (ящики, диск, бэкапы, SSL, проблемы) — в MAX и на экран
   unban [IP]       снять блокировку IP (Stalwart и Fail2ban)
-  mailbox list|add|passwd|alias|quota|forward|vacation|del ...   почтовые ящики
+  mailbox list|add|passwd|alias|quota|forward|vacation|apppass|del ...   почтовые ящики
                    (alias <ящик> add|del <псевдоним>, quota <ящик> <ГБ>,
                     forward <ящик> <куда>|off [copy|move], vacation <ящик> on "текст" [ГГГГ-ММ-ДД]|off)
   maillog [ящик] [часов]   журнал писем: принято, отклонено и почему, спам, доставка
@@ -5755,7 +6258,10 @@ js-mail $JS_VERSION — управление почтой и облаком
   update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
   rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
-  autoupdate on|off|status | containers on|off   автообновление: JS Mail ночью, контейнеры по воскресеньям
+  autoupdate on|off|status | containers on|off | reboot on|off   автообновление: JS Mail ночью, контейнеры по воскресеньям, перезагрузка
+  notify-width [N]        ширина сообщений MAX: длина линии под заголовком (0 — без линии)
+  reboot [--yes]          перезагрузить сервер (с сообщением в MAX до и после)
+  clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
   theme auto|plain|color   оформление: plain — без эмодзи (для текстовой консоли)
@@ -5786,6 +6292,7 @@ main() {
     unban)        do_unban "${2:-}" ;;
     notify-setup) do_notify_setup "${2:-}" ;;
     notify-test)  do_notify_test ;;
+    notify-width) do_notify_width "${2:-}" ;;
     mailbox|mb)   shift; do_mailbox "$@" ;;
     test-send)    do_test_send "${2:-}" ;;
     maillog|log)  do_maillog "${2:-}" "${3:-}" ;;
@@ -5810,6 +6317,8 @@ main() {
     sync-certs)   cmd_sync_certs ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;
+    reboot)       do_reboot "${2:-}" ;;
+    clients)      do_clients "${2:-status}" "${3:-}" ;;
     health)       do_health "${2:-}" ;;
     *)            usage; return 1 ;;
   esac

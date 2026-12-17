@@ -121,6 +121,18 @@ jobs:
           docker exec vps js-mail spam allowed | grep -q '@example.org'
           docker exec vps js-mail spam disallow ci @example.org
           docker exec vps js-mail spam
+          docker exec vps js-mail mailbox apppass ci add "CI phone" | tee /tmp/ap.txt
+          AP=$(grep -o 'app_[A-Za-z0-9]*' /tmp/ap.txt | head -n 1); test -n "$AP"
+          docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
+            --user "ci@example.net:$AP" 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
+          docker exec vps js-mail mailbox apppass ci list | grep -q 'CI phone'
+          docker exec vps js-mail mailbox apppass ci del 1
+          ! docker exec vps js-mail mailbox apppass ci list | grep -q 'CI phone'
+          docker exec vps js-mail clients | tee /tmp/clients.txt
+          grep -q 'autoconfig' /tmp/clients.txt
+          docker exec vps js-mail autoupdate reboot on
+          docker exec vps grep -qw reboot /opt/js-mail/autoupdate
+          docker exec vps js-mail autoupdate off
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci2
           ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
