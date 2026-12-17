@@ -169,6 +169,10 @@ jobs:
           docker exec vps js-mail invite list | grep -q "$INV"
           docker exec vps js-mail invite del "$INV"
           docker exec vps js-mail users
+          docker exec vps js-mail users requests | grep -q 'Заявок нет'
+          ! docker exec vps js-mail users approve 123
+          docker exec vps js-mail mailbox copy status | grep -q 'готово'
+          docker exec vps js-mail report month | grep -q 'ОТЧЁТ ЗА'
           ! docker exec vps js-mail web on
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci3

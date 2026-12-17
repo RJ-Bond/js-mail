@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.16.0"
+JS_VERSION="1.17.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2762,6 +2762,41 @@ stats_top() {
     | sort -rn | head -n "$3"
 }
 
+# day_vals С_ДАТЫ ДНЕЙ ВИД — счётчики писем по дням (in, out, spam) через пробел
+day_vals() {
+  local from="$1" n="$2" kind="$3" i d m files=() seen=" "
+  for (( i = 0; i < n; i++ )); do
+    m=$(date -d "$from +$i day" +%Y-%m)
+    [[ "$seen" == *" $m "* ]] && continue
+    seen+="$m "
+    [[ -r "$STATS_DIR/$m" ]] && files+=("$STATS_DIR/$m")
+  done
+  { for d in "${files[@]}"; do awk -v m="${d##*/}" -v k="$kind" '$1 ~ /^day:/ { split($1, a, ":"); if (a[3] == k) s[m "-" a[2]] += $2 } END { for (x in s) print x, s[x] }' "$d"; done; } \
+    | awk -v from="$from" -v n="$n" 'BEGIN { for (i = 0; i < n; i++) { cmd = "date -d \"" from " +" i " day\" +%Y-%m-%d"; cmd | getline d; close(cmd); o[i] = d } }
+        { v[$1] = $2 } END { for (i = 0; i < n; i++) printf "%s%d", (i ? " " : ""), v[o[i]] + 0; print "" }'
+}
+
+# spark ЧИСЛА… — «▁▂▃▅▇»: высота столбика по доле от максимума (ноль — «▁»)
+spark() {
+  local -a b=(▁ ▂ ▃ ▄ ▅ ▆ ▇ █)
+  local v max=0 out=""
+  for v in "$@"; do (( v > max )) && max=$v; done
+  for v in "$@"; do
+    if (( max == 0 || v == 0 )); then out+="▁"; else out+="${b[$(( (v * 7 + max - 1) / max ))]}"; fi
+  done
+  printf '%s' "$out"
+}
+
+# spark_line ПОДПИСЬ С_ДАТЫ ДНЕЙ ВИД — «📥 ▁▂▅▇▃ макс. 41» (пусто, если писем не было)
+spark_line() {
+  local -a v
+  read -ra v <<<"$(day_vals "$2" "$3" "$4")"
+  local x max=0 sum=0
+  for x in "${v[@]}"; do sum=$(( sum + x )); (( x > max )) && max=$x; done
+  (( sum > 0 )) || return 0
+  printf '%s <code>%s</code> <i>макс. %s в день</i>' "$1" "$(spark "${v[@]}")" "$max"
+}
+
 report_month() (
   set +e
   set +o pipefail
@@ -2780,6 +2815,11 @@ report_month() (
     L+=("<b>📨 Письма</b>")
     L+=("📥 Принято: <b>$inn</b>$( (( inn + spam > 0 )) && printf ' · 🗑️ в «Спам»: %d (%d%%)' "$spam" $(( spam * 100 / (inn + spam) )))")
     L+=("📤 Отправлено: <b>$out</b> (получателей: $rcpt)")
+    local sl ndays
+    ndays=$(date -d "$nxt-01 -1 day" +%d); ndays=$(( 10#$ndays ))
+    sl=$(spark_line "📥" "$m-01" "$ndays" in); [[ -z "$sl" ]] || L+=("$sl")
+    sl=$(spark_line "📤" "$m-01" "$ndays" out); [[ -z "$sl" ]] || L+=("$sl")
+    [[ -z "$(spark_line x "$m-01" "$ndays" in)$(spark_line x "$m-01" "$ndays" out)" ]] || L+=("<i>по дням: 1 → $ndays число</i>")
     while read -r n a; do [[ -n "$a" ]] && L+=("   ▫️ $(h "$a") — отправил $n"); done < <(stats_top "$m" out 3)
     while read -r n a; do [[ -n "$a" ]] && L+=("   ▫️ $(h "$a") — получил $n"); done < <(stats_top "$m" in 3)
   fi
@@ -3019,6 +3059,12 @@ req_prune() {
   [[ -r "$REG_REQ" ]] || return 0
   awk -F'\t' -v t=$(( $(date +%s) - 7 * 86400 )) '$7 >= t' "$REG_REQ" >"$REG_REQ.tmp" && mv "$REG_REQ.tmp" "$REG_REQ"
 }
+# req_count — сколько заявок ждут решения (за последние 7 дней); mu_count — привязано людей в MAX
+req_count() {
+  [[ -s "$REG_REQ" ]] || { echo 0; return 0; }
+  awk -F'\t' -v t=$(( $(date +%s) - 7 * 86400 )) '$7 >= t {n++} END {print n + 0}' "$REG_REQ"
+}
+mu_count() { if [[ -s "$MU_FILE" ]]; then grep -c . "$MU_FILE"; else echo 0; fi; }
 req_of_uid() { tsv_get "$REG_REQ" 3 "$1"; }
 req_of_addr() { tsv_get "$REG_REQ" 5 "${1,,}"; }
 
@@ -3189,7 +3235,27 @@ copy_folder() {
       pos=$(( pos + cnt ))
     fi
     printf '  …%s: скопировано %s, уже были %s, ошибок %s\n' "$(date +%H:%M:%S)" "$CP_DONE" "$CP_DUP" "$CP_FAIL"
+    copy_tick
   done
+}
+
+# copy_tick — ход копирования: файл ЗАДАНИЕ.prog и, раз в 10 секунд, правка сообщения «⏳ Копирую…» в MAX
+copy_tick() {
+  local n=$(( CP_DONE + CP_DUP + CP_FAIL )) t=${CP_TOTAL:-0} p=0 now
+  (( t > 0 )) && { p=$(( n * 100 / t )); (( p <= 100 )) || p=100; }
+  [[ -z "${CP_JOB:-}" ]] || printf '%s\t%s\n' "$n" "$t" >"$CP_JOB.prog" 2>/dev/null || true
+  [[ -n "${C_CHAT:-}" && -n "${C_MID:-}" ]] || return 0
+  now=$(date +%s)
+  (( now - ${CP_TICK:-0} >= 10 )) || return 0
+  CP_TICK=$now
+  local verb="Копирую"; [[ "${C_MODE:-}" == "move" ]] && verb="Переношу"
+  local body
+  body=$(jq -cn --arg t "$(mx_msg "⏳" "$verb письма… $( (( t > 0 )) && echo "$p%")" \
+      "📤 $(h "$(nolink "$C_FROM")") → 📮 $(h "$(nolink "$C_TO")")" \
+      "$( (( t > 0 )) && echo "$(tbar "$n" "$t" 12) $n из $t" || echo "Обработано: $n")" \
+      "✉️ Новых: $CP_DONE · уже были: $CP_DUP$( (( CP_FAIL > 0 )) && echo " · ошибок: $CP_FAIL")" \
+      "Когда закончится, это сообщение обновится.")" '{text: $t, format: "html", attachments: []}')
+  bot_api PUT "/messages?message_id=$(jq -rn --arg m "$C_MID" '$m | @uri')" "$body" >/dev/null 2>&1 || true
 }
 
 # Фоновое задание (js-mail copy-run ЗАДАНИЕ): настройки в ЗАДАНИЕ.env
@@ -3203,7 +3269,7 @@ mb_copy_run() (
   exec >>"$job.log" 2>&1
   t0=$(date +%s)
   printf '=== %s: %s → %s (%s%s)\n' "$(date '+%d.%m.%Y %H:%M:%S')" "$C_FROM" "$C_TO" "$C_MODE" "${C_DEST:+, в папку «$C_DEST»}"
-  CP_DONE=0; CP_DUP=0; CP_FAIL=0; COPY_BOXES=""
+  CP_DONE=0; CP_DUP=0; CP_FAIL=0; COPY_BOXES=""; CP_TOTAL=0; CP_JOB=""; CP_TICK=0
   fid=$(mb_resolve "$C_FROM"); tid=$(mb_resolve "$C_TO")
   # Учёт скопированного для пары ящиков и папки назначения: повтор не создаёт дублей
   declare -gA CP_SEEN=()
@@ -3214,6 +3280,11 @@ mb_copy_run() (
   else
     src=$(mb_folders "$fid" | sort -t$'\t' -k3) || rc=1
     COPY_BOXES=$(mb_folders "$tid") || rc=1
+    # Сколько писем всего — для хода копирования в процентах
+    CP_TOTAL=$(jm "$(jq -cn --arg a "$fid" '[["Mailbox/get", {accountId: $a, properties: ["role", "totalEmails"]}, "0"]]')" 2>/dev/null \
+      | jq --arg all "$C_ALL" '[.methodResponses[0][1].list[] | select($all == "1" or ((.role // "") | IN("trash", "junk") | not)) | .totalEmails // 0] | add // 0' 2>/dev/null || echo 0)
+    CP_JOB="$job"; CP_TICK=$(date +%s)
+    copy_tick
   fi
   if (( rc == 0 )); then
     while IFS=$'\t' read -r id role path; do
@@ -3231,7 +3302,7 @@ mb_copy_run() (
   fi
   (( CP_FAIL == 0 )) || rc=1
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$rc" "$CP_DONE" "$CP_DUP" "$CP_FAIL" >"$job.done"
-  rm -f "$job.pid" "$job.env"
+  rm -f "$job.pid" "$job.env" "$job.prog"
   printf '=== итог: скопировано %s, уже были %s, ошибок %s\n' "$CP_DONE" "$CP_DUP" "$CP_FAIL"
   local verb="Письма скопированы" icon="📦" took
   [[ "$C_MODE" == "move" ]] && verb="Письма перенесены"
@@ -3294,7 +3365,13 @@ copy_status() {
       else note "   ⚠️  $(date -d "@$dts" '+%d.%m %H:%M'): готово $cdone, уже были $dup, ошибок $fail — журнал $base.log"; fi
     elif [[ -r "$base.pid" ]] && kill -0 "$(cat "$base.pid")" 2>/dev/null; then
       prog=$(grep -a '^  …' "$base.log" 2>/dev/null | tail -n 1 | sed 's/^  …[0-9:]*: //')
-      note "   ⏳ идёт${prog:+: $prog}"
+      local pn=0 pt=0
+      [[ -r "$base.prog" ]] && IFS=$'\t' read -r pn pt <"$base.prog"
+      if (( pt > 0 )); then
+        note "   ⏳ $(tbar "$pn" "$pt" 20) $pn из $pt ($(( pn * 100 / pt > 100 ? 100 : pn * 100 / pt ))%)${prog:+ · $prog}"
+      else
+        note "   ⏳ идёт${prog:+: $prog}"
+      fi
     else
       note "   ❓ прервано — запустите ещё раз, дубли не появятся"
     fi
@@ -3584,6 +3661,25 @@ textarea{min-height:80px;resize:vertical}
 .center{text-align:center;padding:40px 10px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90%}
 .switch{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.chead h2{margin:0}
+.mini{display:inline-flex;background:var(--bg);border-radius:10px;padding:2px}
+.mini button{background:none;color:var(--mute);padding:5px 10px;font-size:12px;border-radius:8px}
+.mini button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.hit{fill:transparent;cursor:pointer}
+.hit.on{fill:var(--acc);fill-opacity:.14}
+.cd{font-size:13px;color:var(--mute);min-height:20px;margin-top:6px}
+.cd b{color:var(--ink)}
+.tabs button{position:relative}
+.badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-style:normal;line-height:18px}
+.chip.bad{background:rgba(220,38,38,.1);color:var(--bad)}
+.act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.act button{padding:7px 12px;font-size:13px}
+.link{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--mute);word-break:break-all;margin-top:4px}
+.form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
+.form label{font-size:12px;color:var(--mute)}
+select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.big{font-size:18px;font-weight:700;word-break:break-all}
 </style>
 </head>
 <body>
@@ -3614,20 +3710,48 @@ async function call(action, args) {
   if (o.error) throw new Error(o.error);
   return o;
 }
-function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+// Возможности MAX (вне MAX — тихо ничего не делают)
+const hap = (kind, v) => { try { const H = W && W.HapticFeedback; if (!H) return; if (kind === "n") H.notificationOccurred(v); else if (kind === "s") H.selectionChanged(); else H.impactOccurred(v || "light"); } catch (x) { /* нет вибро */ } };
+const BACK = [];
+let FIRST = "";
+function syncBack() {
+  try { if (!W || !W.BackButton) return; if (BACK.length || (TAB && TAB !== FIRST)) W.BackButton.show(); else W.BackButton.hide(); } catch (x) { /* старый MAX */ }
+}
+function onBack() { if (BACK.length) BACK[BACK.length - 1](); else if (TAB !== FIRST) go(FIRST); }
+try { if (W && W.BackButton) W.BackButton.onClick(onBack); } catch (x) { /* старый MAX */ }
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && BACK.length) BACK[BACK.length - 1](); });
+// Нажатие любой кнопки — лёгкий отклик; внешние ссылки — во внешнем браузере
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (b && !b.disabled) hap("i", "light");
+  const a = ev.target.closest('a[target="_blank"]');
+  if (a && W && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
+}, true);
+function toast(t, bad) { hap("n", bad ? "error" : "success"); const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+const fail = (x) => toast(x && x.message ? x.message : String(x), true);
 function sheet(html) {
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = '<div class="sheet">' + html + '<div class="btns"><button class="sec" data-close>Закрыть</button></div></div>';
-  m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.hasAttribute("data-close")) m.remove(); });
-  document.body.appendChild(m); return m;
+  const close = () => { m.remove(); const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack(); };
+  m.close = close;
+  m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.hasAttribute("data-close")) close(); });
+  document.body.appendChild(m); BACK.push(close); syncBack(); return m;
+}
+async function copyText(t, ok) {
+  try { await navigator.clipboard.writeText(t); toast(ok || "Скопировано"); } catch (x) { toast("Выделите и скопируйте вручную", true); }
+}
+function share(text, link) {
+  try { if (W && W.shareMaxContent) { W.shareMaxContent({ text: text, link: link }); return; } } catch (x) { /* ниже — запасные пути */ }
+  try { if (W && W.shareContent) { W.shareContent({ text: text, link: link }); return; } } catch (x) { /* ниже */ }
+  if (navigator.share) { navigator.share({ text: text, url: link }).catch(() => {}); return; }
+  copyText(link, "Ссылка скопирована");
 }
 function secretSheet(title, login, pass, note) {
   const m = sheet("<h3>" + e(title) + "</h3>" + (login ? '<div class="muted">Логин</div><div class="secret">' + e(login) + "</div>" : "") +
     '<div class="muted">Пароль</div><div class="secret" id="sp">' + e(pass) + '</div><div class="btns"><button id="cp">Скопировать пароль</button></div>' +
     '<p class="muted">' + e(note || "Он показывается один раз. Сохраните его в надёжном месте.") + "</p>");
-  m.querySelector("#cp").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(pass).then(() => toast("Скопировано"), () => toast("Выделите и скопируйте вручную")); };
+  m.querySelector("#cp").onclick = () => copyText(pass);
 }
-function openLink(u) { if (W && W.openLink) W.openLink(u); else location.href = u; }
+function openLink(u) { try { if (W && W.openLink) { W.openLink(u); return; } } catch (x) { /* вне MAX */ } location.href = u; }
 const fmtB = (b) => { b = Number(b) || 0; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
 const pct = (u, q) => (q > 0 ? Math.min(100, Math.round((u * 100) / q)) : 0);
 const barCls = (p) => (p >= 95 ? "bad" : p >= 80 ? "warn" : "");
@@ -3638,28 +3762,71 @@ function usage(u, q) {
   return '<div class="muted">' + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
 }
 
-function mailChart(days) {
-  if (!days || !days.length) return '<div class="muted">Статистика появится через сутки.</div>';
-  const W0 = 300, H = 110, n = days.length, bw = W0 / n;
-  const mx = Math.max(1, ...days.map((d) => d.in + d.out + d.spam));
-  let s = '<svg viewBox="0 0 ' + W0 + " " + (H + 14) + '" role="img" aria-label="Письма по дням">';
+let RANGE = Number(localStorage.getItem("jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
+function niceMax(v) {
+  if (v <= 4) return 4;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= v) return k * p;
+  return 10 * p;
+}
+const fmtN = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+function mailChart(all) {
+  if (!all || !all.length) return '<div class="muted">Статистика появится через сутки.</div>';
+  const days = all.slice(-RANGE); MAILDAYS = days;
+  const L = 28, W0 = 320, H = 120, n = days.length, bw = (W0 - L) / n;
+  const mx = niceMax(Math.max(1, ...days.map((d) => d.in + d.out + d.spam)));
+  let s = '<svg viewBox="0 0 ' + W0 + " " + (H + 16) + '" role="img" aria-label="Письма по дням">';
+  for (const f of [0, 0.5, 1]) {
+    const y = (H - f * (H - 6)).toFixed(1);
+    s += '<line x1="' + L + '" x2="' + W0 + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="1"' + (f ? ' stroke-dasharray="3 3"' : "") + "/>";
+    s += '<text x="' + (L - 5) + '" y="' + (Number(y) + 3) + '" font-size="9" text-anchor="end" fill="var(--mute)">' + fmtN(Math.round(mx * f)) + "</text>";
+  }
+  const every = n <= 10 ? 1 : 7;
   days.forEach((d, i) => {
     let y = H;
+    const x = L + i * bw;
     for (const [k, c] of [["in", "var(--in)"], ["out", "var(--out)"], ["spam", "var(--spam)"]]) {
-      const h = (d[k] / mx) * (H - 4);
-      if (h > 0) { y -= h; s += '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + c + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; }
+      const h = (d[k] / mx) * (H - 6);
+      if (h > 0) { y -= h; s += '<rect x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + c + '"/>'; }
     }
-    if (i % 7 === 0) s += '<text x="' + (i * bw + 1) + '" y="' + (H + 12) + '" font-size="9" fill="var(--mute)">' + e(d.d) + "</text>";
+    if ((n - 1 - i) % every === 0) s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H + 13) + '" font-size="9" text-anchor="middle" fill="var(--mute)">' + e(d.d) + "</text>";
   });
-  return s + '</svg><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></div>';
+  days.forEach((d, i) => { s += '<rect class="hit" data-i="' + i + '" x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; });
+  const t = days.reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out, spam: a.spam + d.spam }), { in: 0, out: 0, spam: 0 });
+  return s + '</svg><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></div>' +
+    '<div class="cd" id="cd">За ' + RANGE + " дн.: 📥 <b>" + t.in + "</b> · 📤 <b>" + t.out + "</b> · 🗑️ <b>" + t.spam + "</b> <span>· нажмите на столбик</span></div>";
+}
+function bindChart(box, all) {
+  const draw = () => {
+    box.querySelector("#mc").innerHTML = mailChart(all);
+    box.querySelectorAll(".mini [data-r]").forEach((b) => b.classList.toggle("on", Number(b.dataset.r) === RANGE));
+    box.querySelectorAll("#mc .hit").forEach((r) => (r.onclick = () => {
+      box.querySelectorAll("#mc .hit.on").forEach((x) => x.classList.remove("on"));
+      r.classList.add("on"); hap("s");
+      const d = MAILDAYS[Number(r.dataset.i)];
+      box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: 📥 принято <b>" + d.in + "</b> · 📤 отправлено <b>" + d.out + "</b> · 🗑️ спам <b>" + d.spam + "</b>";
+    }));
+  };
+  box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); localStorage.setItem("jsm_range", String(RANGE)); draw(); }));
+  draw();
 }
 function diskChart(pts, total) {
   if (!pts || pts.length < 2) return '<div class="muted">График появится через пару дней.</div>';
-  const W0 = 300, H = 90, t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
-  const mx = Math.max(total || 0, ...pts.map((p) => p[1])) || 1;
-  const xy = pts.map((p) => [((p[0] - t0) / Math.max(1, t1 - t0)) * W0, H - (p[1] / mx) * (H - 6)]);
+  const L = 0, W0 = 320, H = 90, t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+  const vals = pts.map((p) => p[1]), lo = Math.min(...vals), hi = Math.max(...vals);
+  const mx = Math.max(total || 0, hi) || 1;
+  const xy = pts.map((p) => [L + ((p[0] - t0) / Math.max(1, t1 - t0)) * (W0 - L), H - (p[1] / mx) * (H - 6)]);
   const line = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-  return '<svg viewBox="0 0 ' + W0 + " " + H + '" role="img" aria-label="Занято на диске"><path d="' + line + " L" + W0 + " " + H + " L0 " + H + ' Z" fill="var(--acc)" opacity=".12"/><path d="' + line + '" fill="none" stroke="var(--acc)" stroke-width="2"/></svg>';
+  const dt = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0"); };
+  const last = xy[xy.length - 1];
+  return '<svg viewBox="0 0 ' + W0 + " " + (H + 14) + '" role="img" aria-label="Занято на диске">' +
+    '<line x1="0" x2="' + W0 + '" y1="6" y2="6" stroke="var(--line)" stroke-dasharray="3 3"/>' +
+    '<text x="2" y="17" font-size="9" fill="var(--mute)">' + (total ? "диск " + e(fmtB(total)) : e(fmtB(mx))) + "</text>" +
+    '<path d="' + line + " L" + W0 + " " + H + " L" + L + " " + H + ' Z" fill="var(--acc)" opacity=".12"/><path d="' + line + '" fill="none" stroke="var(--acc)" stroke-width="2"/>' +
+    '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="var(--acc)"/>' +
+    '<text x="2" y="' + (H + 12) + '" font-size="9" fill="var(--mute)">' + dt(t0) + "</text>" +
+    '<text x="' + W0 + '" y="' + (H + 12) + '" font-size="9" text-anchor="end" fill="var(--mute)">' + dt(t1) + "</text></svg>" +
+    '<div class="cd">Сейчас <b>' + e(fmtB(vals[vals.length - 1])) + "</b> · за период от " + e(fmtB(lo)) + " до " + e(fmtB(hi)) + "</div>";
 }
 
 // ---------- Обзор (администратор)
@@ -3667,28 +3834,34 @@ async function vDash() {
   const d = await call("dash");
   const svc = d.services.map((x) => '<span class="chip"><span class="dot' + (x.ok ? "" : " bad") + '"></span>' + e(x.n) + "</span>").join("");
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
-  let h = '<div class="card"><h2>Службы</h2><div class="chips">' + svc + "</div></div>";
+  let h = "";
+  if (d.people && d.people.requests) h += '<div class="card"><div class="switch" style="border:0;padding:0"><span>🙋 <b>Ждут решения: ' + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
+  h += '<div class="card"><h2>Службы</h2><div class="chips">' + svc + "</div></div>";
   h += '<div class="card"><h2>Проверка</h2>';
   if (d.health.stale) h += '<div class="muted">После перезагрузки ещё не проверялось.</div>';
   else if (d.health.n === null) h += '<div class="muted">Проверка ещё не выполнялась.</div>';
   else if (d.health.n === 0) h += '<div><span class="dot" style="display:inline-block"></span> Проблем нет · ' + ago(d.health.ts) + "</div>";
-  else h += d.health.problems.map((p) => '<div class="prob">• ' + e(p) + "</div>").join("") + '<div class="muted">' + ago(d.health.ts) + "</div>";
+  else h += (d.health.cats ? '<div class="chips" style="margin-bottom:8px">' + d.health.cats.split(" · ").map((c) => '<span class="chip bad">' + e(c) + "</span>").join("") + "</div>" : "") +
+    d.health.problems.map((p) => '<div class="prob">• ' + e(p) + "</div>").join("") + '<div class="muted">' + ago(d.health.ts) + "</div>";
   h += '<div class="btns"><button data-job="health">🩺 Проверить</button><button class="sec" data-job="testsend">✉️ Тест доставки</button>' + (d.backup.conf ? '<button class="sec" data-job="backup">💾 Бэкап</button>' : "") + "</div></div>";
   h += '<div class="grid"><div class="card stat"><div class="l">Диск</div><div class="n">' + dp + '%</div><div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted">' + fmtB(d.disk.used) + " из " + fmtB(d.disk.total) + (d.disk.days ? " · хватит на ~" + d.disk.days + " дн." : "") + "</div></div>";
   h += '<div class="card stat"><div class="l">Память</div><div class="n">' + mp + '%</div><div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div></div>";
   h += '<div class="card stat"><div class="l">Очередь отправки</div><div class="n">' + d.queue + '</div><div class="muted">' + (d.queue ? "письма ждут отправки" : "все письма ушли") + "</div></div>";
   h += '<div class="card stat"><div class="l">SSL</div><div class="n">' + (d.ssl === null ? "—" : d.ssl) + '</div><div class="muted">дней до продления</div></div></div>';
-  h += '<div class="card"><h2>Почта за 30 дней</h2>' + mailChart(d.mail.days) + '<div class="row"><span class="k">В этом месяце</span><span class="v">📥 ' + d.mail.month.in + " · 📤 " + d.mail.month.out + " · 🗑️ " + d.mail.month.spam + "</span></div>" +
+  h += '<div class="card" id="mailcard"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v">📥 ' + d.mail.month.in + " · 📤 " + d.mail.month.out + " · 🗑️ " + d.mail.month.spam + "</span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
   h += '<div class="card"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total) + "</div>";
   h += '<div class="card"><h2>Сервер</h2><div class="row"><span class="k">Бэкап</span><span class="v">' + (d.backup.conf ? ago(d.backup.last) : "не настроен") + "</span></div>" +
     '<div class="row"><span class="k">Работает</span><span class="v">' + e(d.uptime) + "</span></div>" +
     '<div class="row"><span class="k">JS Mail</span><span class="v">' + e(d.version) + (d.newv ? " → есть " + e(d.newv) : "") + "</span></div></div>";
   $("#main").innerHTML = h;
+  setBadge(d.people ? d.people.requests : 0);
+  if ($("#gp")) $("#gp").onclick = () => go("people");
+  bindChart($("#mailcard"), d.mail.days);
   $("#main").querySelectorAll("[data-job]").forEach((b) => (b.onclick = async () => {
     if (b.dataset.job === "backup" && !confirm("Сделать бэкап сейчас? Почта остановится примерно на минуту.")) return;
     b.disabled = true;
-    try { const r = await call("adm_job", { job: b.dataset.job }); toast(r.message || "Запущено"); } catch (x) { toast(x.message); }
+    try { const r = await call("adm_job", { job: b.dataset.job }); toast(r.message || "Запущено"); } catch (x) { fail(x); }
     b.disabled = false;
   }));
 }
@@ -3704,7 +3877,7 @@ async function vBoxes() {
 }
 async function boxSheet(a) {
   let b;
-  try { b = (await call("box", { addr: a })).box; } catch (x) { return toast(x.message); }
+  try { b = (await call("box", { addr: a })).box; } catch (x) { return fail(x); }
   const m = sheet("<h3>" + e(b.a) + "</h3>" + (b.name ? '<div class="muted">' + e(b.name) + "</div>" : "") + usage(b.used, b.q) +
     '<div class="row"><span class="k">Пересылка</span><span class="v">' + e(b.fw || "выключена") + "</span></div>" +
     '<div class="row"><span class="k">Автоответ</span><span class="v">' + (b.vac ? "включён" : "выключен") + "</span></div>" +
@@ -3715,31 +3888,91 @@ async function boxSheet(a) {
     '<div class="btns"><button id="np">🔐 Новый пароль</button><button class="' + (b.send ? "danger" : "") + '" id="sd">' + (b.send ? "⛔ Запретить отправку" : "✉️ Разрешить отправку") + "</button></div>");
   m.querySelector("#np").onclick = async () => {
     if (!confirm("Задать " + b.a + " новый пароль? Старый перестанет работать.")) return;
-    try { const r = await call("adm_pass", { addr: b.a }); m.remove(); secretSheet("Новый пароль ящика", b.a, r.password, "Старый пароль больше не работает."); } catch (x) { toast(x.message); }
+    try { const r = await call("adm_pass", { addr: b.a }); m.close(); secretSheet("Новый пароль ящика", b.a, r.password, "Старый пароль больше не работает."); } catch (x) { fail(x); }
   };
   m.querySelector("#sd").onclick = async () => {
     if (b.send && !confirm("Запретить отправку писем с " + b.a + "?")) return;
-    try { await call("adm_send", { addr: b.a, on: !b.send }); m.remove(); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); vBoxes(); } catch (x) { toast(x.message); }
+    try { await call("adm_send", { addr: b.a, on: !b.send }); m.close(); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); vBoxes(); } catch (x) { fail(x); }
   };
+}
+
+// ---------- Люди: заявки, приглашения, пользователи MAX (администратор)
+const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
+async function vPeople() {
+  const d = await call("adm_users");
+  setBadge(d.requests.length);
+  let h = '<div class="card"><h2>Регистрация</h2><div class="row"><span class="k">Новые ящики</span><span class="v">' + (d.reg.on ? "по заявкам" : "только по приглашениям") + "</span></div>" +
+    '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
+    '<div class="row"><span class="k">Квота нового ящика</span><span class="v">' + (d.reg.quota ? d.reg.quota + " ГБ" : "без ограничения") + "</span></div>" +
+    '<div class="btns"><button class="' + (d.reg.on ? "sec" : "") + '" id="rt">' + (d.reg.on ? "🔒 Закрыть регистрацию" : "📝 Открыть регистрацию") + "</button></div></div>";
+  h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
+  if (!d.requests.length) h += '<div class="muted">Заявок нет.</div>';
+  for (const r of d.requests)
+    h += '<div class="item" style="cursor:default"><div class="t"><span>' + e(r.name || "без имени") + '</span><span class="muted">' + ago(r.ts) + "</span></div>" +
+      '<div class="s">' + (r.kind === "link" ? "🔗 привязать свой: " : "📮 новый ящик: ") + e(r.addr) + "</div>" +
+      '<div class="act"><button data-ok="' + e(r.id) + '">✅ ' + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">✖ Отклонить</button></div></div>';
+  h += "</div></div>";
+  h += '<div class="card"><h2>Приглашения</h2><div class="list">';
+  if (!d.invites.length) h += '<div class="muted">Пока нет. По приглашению ящик создаётся сразу, без вашего подтверждения.</div>';
+  for (const i of d.invites)
+    h += '<div class="item" style="cursor:default"><div class="t"><span>@' + e(i.domain) + '</span><span class="muted">осталось ' + i.left + " · до " + fmtD(i.exp) + "</span></div>" +
+      (i.link ? '<div class="link">' + e(i.link) + "</div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
+      '<div class="act">' + (i.link ? '<button data-cp="' + e(i.link) + '">📋 Копировать</button><button class="sec" data-sh="' + e(i.link) + '">📤 Поделиться</button>' : "") +
+      '<button class="sec" data-del="' + e(i.code) + '">🗑 Удалить</button></div></div>';
+  h += '</div><div class="form"><div><label>Домен</label><select id="idom">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+    '<div class="btns"><button id="ia">🎟 Создать приглашение</button></div></div>';
+  h += '<div class="card"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + '</h2><div class="list">';
+  if (!d.users.length) h += '<div class="muted">Пока никто не получил ящик через бота.</div>';
+  for (const u of d.users)
+    h += '<div class="item" style="cursor:default"><div class="t"><span>' + e(u.name || "без имени") + "</span><span>" + (u.watch ? "📩" : "") + "</span></div>" +
+      '<div class="s">' + e(u.addr) + " · с " + fmtD(u.ts) + '</div><div class="act"><button class="sec" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">✖ Отвязать</button></div></div>';
+  h += "</div></div>";
+  $("#main").innerHTML = h;
+  const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
+  $("#rt").onclick = () => busy($("#rt"), async () => { const r = await call("adm_regtoggle"); toast(r.on ? "Регистрация открыта" : "Регистрация закрыта"); vPeople(); });
+  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => busy(b, async () => { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vPeople(); })));
+  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => { if (confirm("Отклонить заявку? Человеку придёт сообщение.")) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
+  M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
+  M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
+  M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { if (confirm("Удалить приглашение? Ссылка перестанет работать.")) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
+  M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => { if (confirm("Отвязать " + b.dataset.un + " от MAX? Сам ящик останется.")) busy(b, async () => { await call("adm_unlink", { uid: b.dataset.ul }); toast("Отвязано"); vPeople(); }); }));
+  $("#ia").onclick = () => busy($("#ia"), async () => {
+    const r = await call("adm_invadd", { domain: $("#idom").value, n: Number($("#in").value), days: Number($("#idy").value) });
+    const m = sheet("<h3>🎟 Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку сотрудникам: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">📋 Копировать</button><button class="sec" id="s1">📤 Поделиться</button></div>' : '<p>Код приглашения: <code>' + e(r.code) + "</code> — его можно прислать боту сообщением.</p>"));
+    if (r.link) { m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", r.link); }
+    vPeople();
+  });
+}
+function setBadge(n) {
+  const b = document.querySelector('.tabs button[data-t="people"]'); if (!b) return;
+  let i = b.querySelector(".badge");
+  if (!n) { if (i) i.remove(); return; }
+  if (!i) { i = document.createElement("i"); i.className = "badge"; b.appendChild(i); }
+  i.textContent = n;
 }
 
 // ---------- Мой ящик
 async function vMy() {
   const d = (await call("my")).box;
-  let h = '<div class="card"><h2>Мой ящик</h2><div style="font-size:18px;font-weight:700;word-break:break-all">' + e(d.a) + "</div>" + usage(d.used, d.q) + "</div>";
+  let h = '<div class="card"><h2>Мой ящик</h2><div class="big">' + e(d.a) + "</div>" + usage(d.used, d.q);
+  if (d.unread !== null && d.unread !== undefined)
+    h += '<div class="row" style="margin-top:8px"><span class="k">📥 Непрочитанных</span><span class="v">' + (d.unread ? "<b>" + d.unread + "</b>" : "нет") + " из " + d.total + "</span></div>" +
+      (d.last ? '<div class="row"><span class="k">🕓 Последнее письмо</span><span class="v">' + ago(d.last) + (d.lfrom ? " · " + e(d.lfrom) : "") + "</span></div>" : "");
+  h += "</div>";
   h += '<div class="card"><h2>Пароли</h2><div class="muted">Новый пароль ящика заменит старый во всех программах. Пароль приложения — отдельный для одной программы или телефона.</div>' +
     '<div class="btns"><button id="mp">🔐 Новый пароль</button><button class="sec" id="ma">🔑 Пароль приложения</button></div><div class="muted" style="margin-top:6px">Паролей приложений: ' + d.napp + " из 5</div></div>";
   h += '<div class="card"><h2>Автоответ</h2><textarea id="vt" placeholder="Я в отпуске до 10 января…">' + e(d.vac.text) + '</textarea><div class="btns"><button id="vs">' + (d.vac.on ? "Сохранить" : "Включить") + "</button>" + (d.vac.on ? '<button class="sec" id="vo">Выключить</button>' : "") + "</div></div>";
   h += '<div class="card"><h2>Пересылка</h2><input id="ft" placeholder="адрес@пример.ру, через запятую" value="' + e(d.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button>' + (d.fw ? '<button class="sec" id="fo">Выключить</button>' : "") + "</div></div>";
   h += '<div class="card"><div class="switch" style="border:0"><span>📩 Новые письма — сообщением в MAX</span><button class="' + (d.watch ? "" : "sec") + '" id="wt">' + (d.watch ? "Вкл." : "Выкл.") + "</button></div></div>";
   $("#main").innerHTML = h;
-  $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (x) { toast(x.message); } };
-  $("#ma").onclick = async () => { try { const r = await call("myapp"); secretSheet("Пароль приложения", d.a, r.password, "Вставьте его в почтовую программу вместо основного пароля."); vMy(); } catch (x) { toast(x.message); } };
-  $("#vs").onclick = async () => { const t = $("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа"); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); vMy(); } catch (x) { toast(x.message); } };
-  if ($("#vo")) $("#vo").onclick = async () => { try { await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); } catch (x) { toast(x.message); } };
-  $("#fs").onclick = async () => { const t = $("#ft").value.trim(); if (!t) return toast("Укажите адрес"); try { await call("myfwd", { to: t }); toast("Пересылка включена"); vMy(); } catch (x) { toast(x.message); } };
-  if ($("#fo")) $("#fo").onclick = async () => { try { await call("myfwd", { to: "off" }); toast("Пересылка выключена"); vMy(); } catch (x) { toast(x.message); } };
-  $("#wt").onclick = async () => { try { await call("mywatch"); vMy(); } catch (x) { toast(x.message); } };
+  $("#mp").onclick = async () => { if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); } catch (x) { fail(x); } };
+  $("#ma").onclick = async () => { try { const r = await call("myapp"); secretSheet("Пароль приложения", d.a, r.password, "Вставьте его в почтовую программу вместо основного пароля."); vMy(); } catch (x) { fail(x); } };
+  $("#vs").onclick = async () => { const t = $("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); vMy(); } catch (x) { fail(x); } };
+  if ($("#vo")) $("#vo").onclick = async () => { try { await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); } catch (x) { fail(x); } };
+  $("#fs").onclick = async () => { const t = $("#ft").value.trim(); if (!t) return toast("Укажите адрес", true); try { await call("myfwd", { to: t }); toast("Пересылка включена"); vMy(); } catch (x) { fail(x); } };
+  if ($("#fo")) $("#fo").onclick = async () => { try { await call("myfwd", { to: "off" }); toast("Пересылка выключена"); vMy(); } catch (x) { fail(x); } };
+  $("#wt").onclick = async () => { try { await call("mywatch"); vMy(); } catch (x) { fail(x); } };
 }
 
 // ---------- Настройка почты
@@ -3765,14 +3998,16 @@ function vSetup() {
       .map(([k, v]) => '<div class="row"><span class="k">' + k + '</span><span class="v mono">' + e(v) + "</span></div>").join("") +
     '<div class="btns"><button class="sec" id="ch">Скопировать сервер</button></div></div>';
   $("#main").innerHTML = h;
-  $("#main").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; vSetup(); }));
-  $("#ch").onclick = () => navigator.clipboard && navigator.clipboard.writeText(ME.host).then(() => toast("Скопировано"));
-  if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { toast(x.message); } };
+  $("#main").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
+  $("#ch").onclick = () => copyText(ME.host);
+  if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
 }
 
-const VIEWS = { dash: ["📊", "Обзор", vDash], boxes: ["📮", "Ящики", vBoxes], my: ["👤", "Мой ящик", vMy], setup: ["📲", "Настройка", vSetup] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], setup: ["📲", "Настройка", vSetup] };
 async function go(t) {
   TAB = t;
+  while (BACK.length) BACK[BACK.length - 1]();
+  syncBack();
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   $("#main").innerHTML = '<div class="center">Загрузка…</div>';
   try { await VIEWS[t][2](); } catch (x) { $("#main").innerHTML = '<div class="card center">' + e(x.message === "auth" ? "Сессия закончилась — откройте панель из бота ещё раз." : x.message) + '</div>'; }
@@ -3789,13 +4024,15 @@ async function start() {
   $("#ttl").textContent = ME.role === "admin" ? "Панель сервера" : "Моя почта";
   $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
   if (ME.role === "none") { $("#main").innerHTML = '<div class="card center">У вас пока нет почтового ящика на этом сервере. Напишите боту в MAX — там можно получить ящик или привязать свой.</div>'; return; }
-  const tabs = ME.role === "admin" ? ["dash", "boxes"] : [];
+  const tabs = ME.role === "admin" ? ["dash", "boxes", "people"] : [];
   if (ME.box) tabs.push("my");
   tabs.push("setup");
   const nav = $("#tabs");
   nav.innerHTML = tabs.map((t) => '<button data-t="' + t + '"><b>' + VIEWS[t][0] + "</b>" + VIEWS[t][1] + "</button>").join("");
   nav.hidden = false;
-  nav.querySelectorAll("button").forEach((b) => (b.onclick = () => go(b.dataset.t)));
+  nav.querySelectorAll("button").forEach((b) => (b.onclick = () => { if (b.dataset.t !== TAB) go(b.dataset.t); }));
+  FIRST = tabs[0];
+  setBadge(ME.requests || 0);
   go(tabs[0]);
 }
 start();
@@ -3960,13 +4197,16 @@ web_api() {
     me)
       local ncu=""
       nc_ready && ncu="https://$NC_DOMAIN"
-      jq -cn --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc}'
+      local mrq=0
+      [[ "$role" == "admin" ]] && mrq=$(req_count)
+      jq -cn --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --argjson rq "${mrq:-0}" \
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, requests: $rq}'
       return ;;
   esac
   [[ "$role" != "none" ]] || { werr "Нет доступа"; return; }
   case "$act" in
-    dash|boxes|box|adm_pass|adm_send|adm_job) [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
+    dash|boxes|box|adm_pass|adm_send|adm_job|adm_users|adm_regok|adm_regno|adm_regtoggle|adm_invadd|adm_invdel|adm_unlink)
+      [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|mypass|myapp|myvac|myfwd|mywatch|profile) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -3998,6 +4238,31 @@ web_api() {
                   bot_spawn "$MAX_CHAT_ID" backup; jq -cn '{message: "Бэкап запущен — итог придёт в MAX"}' ;;
         *) werr "Неизвестное действие" ;;
       esac ;;
+    adm_users) web_users ;;
+    adm_regok|adm_regno)
+      a=$(jq -r '.id // ""' <<<"$args")
+      [[ "$a" =~ ^[A-Za-z0-9]+$ ]] || { werr "Нет такой заявки"; return; }
+      out=$(reg_decide "$a" "${act#adm_reg}") || { werr "$out"; return; }
+      jq -cn --arg m "$out" '{ok: true, message: $m}' ;;
+    adm_regtoggle)
+      reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
+      jq -cn --arg o "$REG_ON" '{ok: true, on: ($o == "1")}' ;;
+    adm_invadd)
+      a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
+      is_mail_domain "$a" || { werr "Нет такого домена"; return; }
+      local ivn ivd
+      ivn=$(jq -r '.n // 10 | tonumber? // 10 | floor' <<<"$args"); ivd=$(jq -r '.days // 7 | tonumber? // 7 | floor' <<<"$args")
+      (( ivn >= 1 && ivn <= 500 && ivd >= 1 && ivd <= 90 )) || { werr "Человек: 1–500, дней: 1–90"; return; }
+      a=$(inv_new "$a" "$ivn" "$ivd")
+      jq -cn --arg c "$a" --arg l "$(inv_link "$a")" '{ok: true, code: $c, link: $l}' ;;
+    adm_invdel)
+      a=$(jq -r '.code // ""' <<<"$args")
+      [[ "$a" =~ ^j[0-9a-f]{10}$ ]] || { werr "Нет такого приглашения"; return; }
+      tsv_del "$INV_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
+    adm_unlink)
+      a=$(jq -r '.uid // "" | tostring' <<<"$args")
+      [[ "$a" =~ ^[0-9]+$ ]] && mu_line "$a" >/dev/null || { werr "Нет такого пользователя"; return; }
+      tsv_del "$MU_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
     myapp)
       np=$(mb_app_create "$box" "Панель $(date '+%d.%m %H:%M')") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
       jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
@@ -4036,14 +4301,17 @@ web_box() {
   vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
   vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
   napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
-  local w="" doms
+  local w="" doms un="" tot="" lts="" lfrom=""
   if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
+  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   [[ -n "$doms" ]] || doms='{}'
   jq -cn --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" \
-    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" '
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" \
+    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" '
     {a: $a, name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
-     fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1")}
+     fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
+     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom}
     + (if $full != "" then {user: $u, vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
@@ -4056,6 +4324,25 @@ web_boxes() {
   jq -sc --argjson u "$users" '{boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""),
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
+}
+
+# Вкладка «Люди»: настройки регистрации, заявки, пользователи MAX, приглашения
+web_users() {
+  local doms invs reqs users bu
+  reg_load; req_prune; inv_prune 2>/dev/null || true
+  bu=$(bot_username 2>/dev/null || true)
+  doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
+  reqs=$( { [[ -r "$REG_REQ" ]] && cat "$REG_REQ"; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
+      | {id: .[0], kind: .[1], uid: .[2], addr: .[4], name: .[5], ts: (.[6] | tonumber? // 0)})')
+  users=$( { [[ -r "$MU_FILE" ]] && cat "$MU_FILE"; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
+      | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0)})')
+  invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" 'split("\n") | map(select(length > 0) | split("\t")
+      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
+         link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end)})')
+  jq -cn --arg on "$REG_ON" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
+    --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
+    '{reg: {on: ($on == "1"), domains: ($rd | split(" ") | map(select(length > 0))), quota: ($q | tonumber? // 0)},
+      domains: $d, requests: $r, users: $u, invites: $i, bot: $bot}'
 }
 
 web_dash() {
@@ -4086,11 +4373,13 @@ web_dash() {
     --argjson mt "$(awk '/^MemTotal:/{printf "%d", $2*1024}' /proc/meminfo)" \
     --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
     --arg dl "$dl" --arg hts "$hts" --arg hn "$hn" --argjson st "$stale" --argjson p "$probs" --argjson q "${q:-0}" \
+    --arg hc "$(health_cats)" --argjson rq "$(req_count)" --argjson mun "$(mu_count)" \
     --argjson bc "$(s3_configured && echo true || echo false)" --arg bl "$last" --arg ssl "$(mail_cert_days)" \
     --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson dh "${dh:-[]}" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
     '{services: $s, mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
-      health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p}, queue: $q,
+      health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
+      people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
       mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh}'
 }
@@ -4156,12 +4445,15 @@ do_web() (
 
 # ---- Бот для пользователей (кнопки u/…): свой ящик, заявки, инструкции ----------
 
-bot_user_welcome() { # UID ЧАТ
-  local uid="$1" chat="$2" inv="" l dom
+bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
+  local uid="$1" chat="$2" inv="" l dom first="${BU_NAME:-}" title="Почта" doms=""
   local -a L=() rows=()
   reg_load
   inv=$(bot_inv_code "$chat" || true)
-  L=("Здесь можно получить почтовый ящик, настроить почту на телефоне и компьютере, сменить пароль.")
+  first="${first%% *}"
+  [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
+  for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }@$dom"; done
+  L=("Это почта <b>$(h "$(nolink "$doms")")</b>." "Здесь можно получить ящик, настроить почту на телефоне и компьютере, сменить пароль.")
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")
   elif [[ -n "$inv" ]]; then
@@ -4174,7 +4466,35 @@ bot_user_welcome() { # UID ЧАТ
     L+=("" "Новые ящики выдаются по приглашению — попросите ссылку у администратора.")
   fi
   rows+=("$(kb_row "🔗 У меня уже есть ящик|u/link")" "$(kb_row "📲 Как настроить почту|u/help" "🛠 Я администратор|u/admreq")")
-  scr "$(mx_msg "👋" "Почта" "${L[@]}")" "$(kb "${rows[@]}")"
+  scr "$(mx_msg "👋" "$title" "${L[@]}")" "$(kb "${rows[@]}")"
+}
+
+# tbar ЗАНЯТО ВСЕГО [ШИРИНА] — текстовая полоска «▓▓▓░░░░░░░»
+tbar() {
+  local w="${3:-10}" f=0 i out=""
+  (( ${2:-0} > 0 )) && f=$(( $1 * w / $2 ))
+  (( $1 > 0 && f == 0 )) && f=1
+  (( f > w )) && f=$w
+  for (( i = 0; i < w; i++ )); do if (( i < f )); then out+="▓"; else out+="░"; fi; done
+  printf '%s' "$out"
+}
+
+# box_stats ID — непрочитанные и всего во «Входящих», когда и от кого последнее письмо:
+# «UNREAD<TAB>TOTAL<TAB>UNIX<TAB>ОТ» (пусто, если почта недоступна)
+box_stats() {
+  local id="$1" r inbox
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails", "totalEmails"]}, "0"]]')" 2>/dev/null) || return 0
+  inbox=$(jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox")][0] // empty | [.id, .unreadEmails, .totalEmails] | @tsv' <<<"$r" 2>/dev/null)
+  [[ -n "$inbox" ]] || return 0
+  local mid un tot last="" ts=0 from=""
+  IFS=$'\t' read -r mid un tot <<<"$inbox"
+  last=$(jm "$(jq -cn --arg i "$id" --arg m "$mid" '[["Email/query", {accountId: $i, filter: {inMailbox: $m}, sort: [{property: "receivedAt", isAscending: false}], limit: 1}, "q"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "from"]}, "g"]]')" 2>/dev/null \
+    | jq -r '.methodResponses[1][1].list[0] // empty | [.receivedAt, ((.from // [])[0] | (.name // "") as $n | if $n != "" then $n else (.email // "") end)] | @tsv' 2>/dev/null) || last=""
+  if [[ -n "$last" ]]; then
+    ts=$(date -d "${last%%$'\t'*}" +%s 2>/dev/null || echo 0); from="${last#*$'\t'}"
+  fi
+  printf '%s\t%s\t%s\t%s\n' "${un:-0}" "${tot:-0}" "$ts" "$from"
 }
 
 bot_user_box() { # UID АДРЕС
@@ -4187,15 +4507,24 @@ bot_user_box() { # UID АДРЕС
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
   vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
   w=$(mu_line "$uid" | cut -f5)
+  local un tot lts lfrom
+  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
   L=("📮 <b>$(h "$(nolink "$a")")</b>")
-  if (( q > 0 )); then L+=("💽 $(human_bytes "$used") из $(human_bytes "$q") ($(( used * 100 / q ))%)"); else L+=("💽 Занято $(human_bytes "$used")"); fi
-  L+=("↪️ Пересылка: $(h "$(nolink "${fw:-выключена}")")" "🏖️ Автоответ: $( [[ $vac == true ]] && echo включён || echo выключен)"
+  if (( q > 0 )); then L+=("💽 $(tbar "$used" "$q") $(( used * 100 / q ))% · $(human_bytes "$used") из $(human_bytes "$q")"); else L+=("💽 Занято $(human_bytes "$used")"); fi
+  if [[ -n "$un" ]]; then
+    if (( un > 0 )); then L+=("📥 <b>Непрочитанных: $un</b> · всего во «Входящих»: $tot"); else L+=("📥 Всё прочитано · во «Входящих»: $tot"); fi
+    (( ${lts:-0} > 0 )) && L+=("🕓 Последнее письмо: $(ago "$lts")${lfrom:+ — от $(h "$(nolink "${lfrom:0:40}")")}")
+  fi
+  L+=("" "↪️ Пересылка: $(h "$(nolink "${fw:-выключена}")")" "🏖️ Автоответ: $( [[ $vac == true ]] && echo включён || echo выключен)"
       "📩 Новые письма в MAX: $( [[ $w == 1 ]] && echo включены || echo выключены)")
   rows=("$(kb_row "🔐 Новый пароль|u/pass" "🔑 Пароль приложения|u/app")"
         "$(kb_row "🏖️ Автоответ: $( [[ $vac == true ]] && echo выкл. || echo вкл.)|u/vac" "↪️ Пересылка|u/fwd")"
         "$(kb_row "📩 В MAX: $( [[ $w == 1 ]] && echo выкл. || echo вкл.)|u/watch" "📲 Настроить почту|u/help")")
   if wb=$(web_button "$uid"); then rows+=("$(kb_row "$wb" "🔄 Обновить|u/home")"); else rows+=("$(kb_row "🔄 Обновить|u/home")"); fi
-  scr "$(mx_msg "👤" "Мой ящик" "${L[@]}")" "$(kb "${rows[@]}")"
+  local nm="${BU_NAME:-}"
+  [[ -n "$nm" ]] || nm=$(mu_line "$uid" | cut -f4)
+  [[ "$nm" == "-" ]] && nm=""
+  scr "$(mx_msg "👤" "Мой ящик${nm:+ · ${nm%% *}}" "${L[@]}")" "$(kb "${rows[@]}")"
 }
 
 bot_user_home() { # UID ЧАТ
@@ -4229,6 +4558,42 @@ reg_notify_admins() { # ID ВИД АДРЕС ИМЯ UID
   max_send "$(mx_msg "${t%% *}" "${t#* }" "👤 $(h "$4") · <code>$5</code>" "📮 $(h "$(nolink "$3")")" "" \
     "$( [[ "$2" == "new" ]] && echo "Создать ящик? Пароль бот пришлёт человеку сам." || echo "Человек сможет менять пароль ящика, автоответ и пересылку.")")" \
     "$(kb "$(kb_row "✅ $( [[ "$2" == "new" ]] && echo Создать || echo Привязать)|regok:$1" "✖ Отклонить|regno:$1")")" >/dev/null 2>&1 || true
+}
+
+# reg_decide ID ok|no — решение по заявке: создать/привязать ящик или отказать, человеку пишет бот.
+# Итог в RD_ST: gone (уже обработана), no, has (уже есть ящик), fail, new, link; RD_ADDR, RD_NAME, RD_MSG.
+reg_decide() {
+  local rl rk ru rc2 rp
+  RD_ST=""; RD_ADDR=""; RD_NAME=""; RD_MSG=""
+  rl=$(tsv_get "$REG_REQ" 1 "$1") || { RD_ST=gone; echo "Заявка уже обработана"; return 1; }
+  IFS=$'\t' read -r _ rk ru rc2 RD_ADDR RD_NAME _ <<<"$rl"
+  tsv_del "$REG_REQ" 1 "$1"
+  if [[ "$2" == "no" ]]; then
+    RD_ST=no
+    bot_send "$rc2" "$(mx_msg "✖" "Заявка отклонена" "$( [[ "$rk" == new ]] && echo "Ящик $(h "$(nolink "$RD_ADDR")") не создан." || echo "Ящик $(h "$(nolink "$RD_ADDR")") не привязан.") Если это ошибка — свяжитесь с администратором.")" >/dev/null 2>&1 || true
+    echo "Заявка отклонена: $RD_NAME → $RD_ADDR"; return 0
+  fi
+  if [[ -n "$(mu_addr "$ru" 2>/dev/null)" ]]; then
+    RD_ST=has; RD_MSG=$(mu_addr "$ru"); echo "У человека уже есть ящик: $RD_MSG"; return 1
+  fi
+  reg_load
+  if [[ "$rk" == "new" ]]; then
+    rp=$(reg_problem "${RD_ADDR%@*}" "${RD_ADDR#*@}")
+    if [[ -n "$rp" ]] || ! rp=$(reg_create "$ru" "$rc2" "$RD_ADDR" "$RD_NAME"); then
+      RD_ST=fail; RD_MSG="${rp:-не удалось создать $RD_ADDR}"
+      bot_send "$rc2" "$(mx_msg "❌" "Ящик не создан" "Адрес $(h "$(nolink "$RD_ADDR")") недоступен — попробуйте другое имя.")" "$(kb "$(kb_row "📮 Получить ящик|u/reg")")" >/dev/null 2>&1 || true
+      echo "Ящик не создан: $RD_MSG"; return 1
+    fi
+    RD_ST=new
+    bot_send "$rc2" "$(reg_creds_text "$RD_ADDR" "$rp")" "$(kb "$(kb_row "📲 Настроить почту|u/help" "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || true
+    echo "Ящик создан: $RD_ADDR ($RD_NAME), пароль отправлен в MAX"
+  else
+    if [[ -z "$(mb_resolve "$RD_ADDR")" ]]; then RD_ST=fail; RD_MSG="Ящика $RD_ADDR уже нет"; echo "$RD_MSG"; return 1; fi
+    mu_set "$ru" "$rc2" "$RD_ADDR" "$RD_NAME" 0
+    RD_ST="link"
+    bot_send "$rc2" "$(mx_msg "🔗" "Ящик привязан" "📮 $(h "$(nolink "$RD_ADDR")")" "Теперь здесь можно сменить пароль, включить автоответ и пересылку, получать уведомления о письмах.")" "$(kb "$(kb_row "📮 Мой ящик|u/home" "📲 Настроить почту|u/help")")" >/dev/null 2>&1 || true
+    echo "Ящик привязан: $RD_ADDR ($RD_NAME)"
+  fi
 }
 
 # Ответ пользователя текстом на вопрос бота; 0 — обработано
@@ -4303,6 +4668,7 @@ bot_user_wait() { # ЧАТ UID ИМЯ ТЕКСТ
 # Нажатие пользовательской кнопки (u/…): доступно любому, работает только с ЕГО ящиком
 bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМЯ
   local raw="${1#u/}" chat="$2" cb="$3" uid="$4" nm="$5" act arg a body="" out rc=0 np sec url dom l
+  BU_NAME="$nm"
   [[ "$raw" =~ ^[a-z]+(:[A-Za-z0-9@._:/+-]*)?$ ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
   act="${raw%%:*}"; arg=""; [[ "$raw" == *:* ]] && arg="${raw#*:}"
   printf '%s кнопка u/%s от %s\n' "$(date -Is)" "$raw" "$uid"
@@ -4590,7 +4956,22 @@ do_users() (
         tsv_del "$MU_FILE" 1 "$(cut -f1 <<<"$l")"
         ok "Ящик $(cut -f3 <<<"$l") отвязан от MAX (сам ящик не тронут)."
       else die "Нет такого пользователя: js-mail users"; fi ;;
-    *) die "Использование: js-mail users [list] | unlink <адрес | id>" ;;
+    requests|req)
+      hdr "⏳ ЗАЯВКИ НА ЯЩИКИ"
+      req_prune
+      if [[ ! -s "$REG_REQ" ]]; then note "Заявок нет."; return 0; fi
+      local rid kind
+      while IFS=$'\t' read -r rid kind u c a n ts; do
+        [[ -n "$rid" ]] || continue
+        printf '   %s%s%s  %s → %s%s%s  %s(%s, MAX %s)%s\n' "$C_B" "$rid" "$C_0" "$n" "$C_V" "$a" "$C_0" "$C_D" \
+          "$( [[ "$kind" == link ]] && echo "привязать свой" || echo "новый ящик") · $(date -d "@$ts" '+%d.%m %H:%M')" "$u" "$C_0"
+      done <"$REG_REQ"
+      note "Решение: js-mail users approve <id> | reject <id>" ;;
+    approve|ok|reject|no)
+      [[ -n "${2:-}" ]] || die "Использование: js-mail users $sub <id заявки> (список: js-mail users requests)"
+      local r=ok; [[ "$sub" == reject || "$sub" == no ]] && r=no
+      if l=$(reg_decide "$2" "$r"); then ok "$l"; else die "$l"; fi ;;
+    *) die "Использование: js-mail users [list] | requests | approve <id> | reject <id> | unlink <адрес | id>" ;;
   esac
 )
 
@@ -4601,9 +4982,18 @@ selfreg_submenu() {
   printf '\n🙋 Ящики через бота MAX\n'
   printf '  1) %s\n' "$( [[ "$REG_ON" == 1 ]] && echo "🔒 Закрыть регистрацию (останутся приглашения)" || echo "📝 Открыть регистрацию по заявкам (вы подтверждаете)")"
   printf '  2) 🎟 Приглашения: список\n  3) ➕ Новое приглашение\n  4) 📏 Квота новых ящиков (сейчас: %s)\n' "$( ((REG_QUOTA)) && echo "$REG_QUOTA ГБ" || echo "без ограничения")"
-  printf '  5) 🌐 Домены для регистрации (сейчас: %s)\n  6) 👤 Пользователи MAX и их ящики\n  7) ℹ️  Состояние\n  0) ↩️  Назад\n' "$REG_DOMAINS"
+  printf '  5) 🌐 Домены для регистрации (сейчас: %s)\n  6) 👤 Пользователи MAX и их ящики\n  7) ℹ️  Состояние\n' "$REG_DOMAINS"
+  printf '  8) ⏳ Заявки: одобрить / отклонить%s\n  0) ↩️  Назад\n' "$( v=$(req_count); (( v > 0 )) && printf ' %s(ждут: %s)%s' "$C_Y" "$v" "$C_0")"
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
+    8) run_action do_users requests
+       if (( $(req_count) > 0 )); then
+         read -r -p "ID заявки (Enter — назад): " v </dev/tty || v=""
+         if [[ -n "$v" ]]; then
+           local yn; read -r -p "1 — одобрить, 2 — отклонить: " yn </dev/tty || yn=""
+           case "$yn" in 1) run_action do_users approve "$v" ;; 2) run_action do_users reject "$v" ;; esac
+         fi
+       fi ;;
     1) if [[ "$REG_ON" == 1 ]]; then run_action do_selfreg off; else run_action do_selfreg on; fi ;;
     2) run_action do_invite list ;;
     3) read -r -p "Домен [$MAIL_DOMAIN]: " v </dev/tty || v=""
@@ -4824,9 +5214,10 @@ scr() { jq -cn --arg t "${1:0:3900}" --argjson k "${2:-[]}" '{text: $t, format: 
 back_row() { kb_row "⬅️ Меню|e/menu" "🔄 Обновить|e/$1"; }
 pre() { printf '<code>%s</code>' "$(h "$1")"; }
 
-bot_menu_kb() {
-  local wb
-  kb "$(kb_row "📊 Состояние|e/status" "🩺 Проверка|health")" \
+bot_menu_kb() { # [ЧИСЛО_ЗАЯВОК]
+  local wb rq=()
+  if (( ${1:-0} > 0 )); then rq=("$(kb_row "🙋 Заявки ($1) — решить|e/users")"); fi
+  kb "${rq[@]}" "$(kb_row "📊 Состояние|e/status" "🩺 Проверка|health")" \
      "$(kb_row "📮 Почта|e/sec:mail" "🛡️ Защита|e/sec:guard")" \
      "$(kb_row "📡 Сеть и DNS|e/sec:net" "💾 Бэкапы|e/sec:backup")" \
      "$(kb_row "🔄 Обновления|e/updates" "🖥 Сервер|e/sec:server")" \
@@ -4929,8 +5320,11 @@ bot_screen_menu() {
   if [[ -z "$hn" ]]; then l="🩺 Проверка ещё не выполнялась"
   elif health_before_boot "$hts"; then l="🩺 После перезагрузки ещё не проверялось — кнопка «Проверка»"
   elif (( hn == 0 )); then l="🟢 Проблем нет · проверка $(ago "$hts")"
-  else l="🔴 Проблем: $hn — $(h "$(nolink "$hfirst")")"; fi
-  local disk mem last=0 newv b
+  else
+    local hc; hc=$(health_cats)
+    l="🔴 Проблем: $hn — $(h "$(nolink "${hc:-$hfirst}")")"
+  fi
+  local disk mem last=0 newv b rql=""
   disk=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t-a)*100/t}' /proc/meminfo)
   if s3_configured; then
@@ -4938,8 +5332,10 @@ bot_screen_menu() {
     if (( last > 0 )); then b="💾 Бэкап: $(when "$last")"; else b="💾 Бэкапов ещё не было"; fi
   else b="💾 Бэкапы не настроены"; fi
   newv=$(newer_version 2>/dev/null || true)
-  scr "$(mx_msg "🎛" "Панель управления" "$l" "💽 Диск ${disk:-?}% · 🧠 RAM ${mem:-?}%" "$b" \
-    "🏷️ Версия $JS_VERSION${newv:+ · ⚡ есть $newv}")" "$(bot_menu_kb)"
+  local nrq; nrq=$(req_count)
+  if (( nrq > 0 )); then rql="🙋 <b>Ждут решения: $nrq $(plural "$nrq" заявка заявки заявок)</b>"; fi
+  scr "$(mx_msg "🎛" "Панель управления" "$l" ${rql:+"$rql"} "💽 Диск ${disk:-?}% · 🧠 RAM ${mem:-?}%" "$b" \
+    "🏷️ Версия $JS_VERSION${newv:+ · ⚡ есть $newv}")" "$(bot_menu_kb "$nrq")"
 }
 
 # Панель новым сообщением; прежняя панель в этом чате удаляется, чтобы не копились
@@ -5372,34 +5768,15 @@ bot_action() {
       reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
       body=$(bot_screen_users) ;;
     regok|regno)
-      local rl rk ru rc2 ra rn rp
-      rl=$(tsv_get "$REG_REQ" 1 "$arg") || { bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "Заявка уже обработана")")" ""; return 0; }
-      rk=$(cut -f2 <<<"$rl"); ru=$(cut -f3 <<<"$rl"); rc2=$(cut -f4 <<<"$rl"); ra=$(cut -f5 <<<"$rl"); rn=$(cut -f6 <<<"$rl")
-      tsv_del "$REG_REQ" 1 "$arg"
-      if [[ "$act" == "regno" ]]; then
-        bot_send "$rc2" "$(mx_msg "✖" "Заявка отклонена" "$( [[ "$rk" == new ]] && echo "Ящик $(h "$(nolink "$ra")") не создан." || echo "Ящик $(h "$(nolink "$ra")") не привязан.") Если это ошибка — свяжитесь с администратором.")"
-        bot_answer "$cb" "$(scr "$(mx_msg "✖" "Заявка отклонена" "👤 $(h "$rn") · 📮 $(h "$(nolink "$ra")")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" ""
-        return 0
-      fi
-      if [[ -n "$(mu_addr "$ru" 2>/dev/null)" ]]; then
-        bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "У человека уже есть ящик" "$(h "$(mu_addr "$ru")")")")" ""; return 0
-      fi
-      reg_load
-      if [[ "$rk" == "new" ]]; then
-        rp=$(reg_problem "${ra%@*}" "${ra#*@}")
-        if [[ -n "$rp" ]] || ! rp=$(reg_create "$ru" "$rc2" "$ra" "$rn"); then
-          bot_answer "$cb" "$(scr "$(mx_msg "❌" "Ящик не создан" "$(h "$rp")")")" ""
-          bot_send "$rc2" "$(mx_msg "❌" "Ящик не создан" "Адрес $(h "$(nolink "$ra")") недоступен — попробуйте другое имя.")" "$(kb "$(kb_row "📮 Получить ящик|u/reg")")"
-          return 0
-        fi
-        bot_send "$rc2" "$(reg_creds_text "$ra" "$rp")" "$(kb "$(kb_row "📲 Настроить почту|u/help" "📮 Мой ящик|u/home")")"
-        bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик создан" "📮 $(h "$(nolink "$ra")") · 👤 $(h "$rn")" "Логин и пароль отправлены человеку в MAX.")" "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$ra" "🙋 Пользователи|e/users")")")" ""
-      else
-        if [[ -z "$(mb_resolve "$ra")" ]]; then bot_answer "$cb" "$(scr "$(mx_msg "❌" "Ящика $(h "$ra") уже нет")")" ""; return 0; fi
-        mu_set "$ru" "$rc2" "$ra" "$rn" 0
-        bot_send "$rc2" "$(mx_msg "🔗" "Ящик привязан" "📮 $(h "$(nolink "$ra")")" "Теперь здесь можно сменить пароль, включить автоответ и пересылку, получать уведомления о письмах.")" "$(kb "$(kb_row "📮 Мой ящик|u/home" "📲 Настроить почту|u/help")")"
-        bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик привязан" "📮 $(h "$(nolink "$ra")") · 👤 $(h "$rn")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" ""
-      fi
+      reg_decide "$arg" "${act#reg}" >/dev/null || true
+      case "$RD_ST" in
+        gone) bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "Заявка уже обработана")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
+        no)   bot_answer "$cb" "$(scr "$(mx_msg "✖" "Заявка отклонена" "👤 $(h "$RD_NAME") · 📮 $(h "$(nolink "$RD_ADDR")")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
+        has)  bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "У человека уже есть ящик" "$(h "$RD_MSG")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
+        fail) bot_answer "$cb" "$(scr "$(mx_msg "❌" "Ящик не создан" "$(h "$RD_MSG")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
+        new)  bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик создан" "📮 $(h "$(nolink "$RD_ADDR")") · 👤 $(h "$RD_NAME")" "Логин и пароль отправлены человеку в MAX.")" "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$RD_ADDR" "🙋 Пользователи|e/users")")")" "" ;;
+        *)    bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик привязан" "📮 $(h "$(nolink "$RD_ADDR")") · 👤 $(h "$RD_NAME")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
+      esac
       return 0 ;;
     inv)     body=$(bot_screen_inv) ;;
     invadd)
@@ -5650,7 +6027,7 @@ bot_handle() {
         if [[ "$text" =~ ^[[:space:]]*(j[0-9a-f]{10})[[:space:]]*$ ]] && inv_valid "${BASH_REMATCH[1]}" >/dev/null; then
           echo "${BASH_REMATCH[1]}" >"$BASE_DIR/bot-inv-$chat"
         fi
-        bot_user_panel "$chat" "$uid"
+        BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
     bot_started)
       uid=$(jq -r '.user.user_id // empty' <<<"$up"); chat=$(jq -r '.chat_id // empty' <<<"$up")
@@ -5661,7 +6038,7 @@ bot_handle() {
       elif [[ -n "$chat" ]]; then
         # Пришёл по ссылке-приглашению max.ru/<бот>?start=<код>
         if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then echo "$payload" >"$BASE_DIR/bot-inv-$chat"; fi
-        bot_user_panel "$chat" "$uid"
+        BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
     bot_added)
       uid=$(jq -r '.user.user_id // empty' <<<"$up"); chat=$(jq -r '.chat_id // empty' <<<"$up")
@@ -7693,6 +8070,11 @@ do_report() (
       L+=("📥 Принято извне: <b>$st_in</b> · 📤 отправлено: <b>$st_out</b>")
       L+=("🗑️ В «Спам»: <b>$st_spam</b> · ⛔ отклонено: <b>$st_rej</b>")
       [[ -z "$st_top" ]] || L+=("Чаще всего в «Спам»: $(h "$st_top")")
+      local sl wfrom
+      wfrom=$(date -d '-6 day' +%Y-%m-%d)
+      sl=$(spark_line "📥" "$wfrom" 7 in); [[ -z "$sl" ]] || L+=("$sl")
+      sl=$(spark_line "📤" "$wfrom" 7 out); [[ -z "$sl" ]] || L+=("$sl")
+      [[ -z "$(spark_line x "$wfrom" 7 in)$(spark_line x "$wfrom" 7 out)" ]] || L+=("<i>по дням: $(date -d "$wfrom" +%d.%m) → сегодня</i>")
       L+=("")
     fi
   fi
@@ -9011,13 +9393,24 @@ do_mailbox() (
 mailbox_submenu() {
   local c
   SUBMENU_BACK=0
+  local h="${C_D}" z="${C_0}" pend
+  pend=$(req_count)
+  if (( pend > 0 )); then pend="  ${C_Y}⏳ заявок: $pend${z}"; else pend=""; fi
   printf '\n📮 Почтовые ящики\n'
+  printf '%s  ── Ящики ─────────────────────────────%s\n' "$h" "$z"
   printf '  1) 📋 Список ящиков\n  2) ➕ Создать ящик\n  3) 🔐 Сменить пароль\n'
-  printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n  6) ↪️  Пересылка\n  7) 🏖️  Автоответ (отпуск)\n'
-  printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n 10) 📜 Журнал писем ящика\n'
-  printf ' 11) 🔑 Пароли приложений (для телефона, Outlook…)\n 12) ➖ Удалить ящик\n'
+  printf '  4) 🏷️  Псевдонимы (добавить / удалить)\n  5) 📏 Квота\n'
+  printf ' 16) 🔀 Сменить адрес или домен ящика\n 12) ➖ Удалить ящик\n'
+  printf '%s  ── Письма ────────────────────────────%s\n' "$h" "$z"
+  printf '  6) ↪️  Пересылка\n  7) 🏖️  Автоответ (отпуск)\n 10) 📜 Журнал писем ящика\n'
+  printf ' 15) 📦 Скопировать письма в другой ящик\n'
+  printf '%s  ── Спам и безопасность ───────────────%s\n' "$h" "$z"
+  printf '  8) 🗑️  Спам за сутки\n  9) ✅ Не спам: доверенный отправитель\n'
+  printf ' 11) 🔑 Пароли приложений (для телефона, Outlook…)\n'
   printf ' 13) ⛔ Запретить / разрешить отправку\n 14) 🚨 Порог подозрительной рассылки\n'
-  printf ' 15) 📦 Скопировать письма в другой ящик\n 16) 🔀 Сменить адрес или домен ящика\n 17) 🙋 Ящики через бота MAX: регистрация, приглашения\n  0) ↩️  Назад\n'
+  printf '%s  ── Через MAX ─────────────────────────%s\n' "$h" "$z"
+  printf ' 17) 🙋 Регистрация сотрудников, приглашения%s\n' "$pend"
+  printf '\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_mailbox list ;;
@@ -9639,6 +10032,7 @@ do_health() (
 
   printf '%s %s %s\t%s\n' "$(date +%s)" "${#problems[@]}" "$hq" "${problems[0]:-}" >"$HEALTH_LAST" 2>/dev/null || true
   printf '%s\n' "${problems[@]}" >"$BASE_DIR/health-problems" 2>/dev/null || true
+  printf '%s\n' "${keys[@]}" >"$BASE_DIR/health-keys" 2>/dev/null || true
   local text
   text=$(printf '• %s\n' "${problems[@]}")
   if [[ "$cron_mode" == "--cron" ]]; then
@@ -9865,6 +10259,31 @@ when() {
   else date -d "@$t" '+%d.%m %H:%M'; fi
 }
 
+# health_cats — проблемы последней проверки по группам: «DNS 3 · SSL 2 · очередь 1»
+health_cats() {
+  local k c
+  local -A n=()
+  local -a order=(DNS SSL службы доставка бэкапы ресурсы ящики прочее)
+  [[ -s "$BASE_DIR/health-keys" ]] || return 0
+  while IFS= read -r k; do
+    [[ -n "$k" ]] || continue
+    case "$k" in
+      a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) c=DNS ;;
+      ssl-*) c=SSL ;;
+      queue|relay|deltest|out|bl-*|mtu) c=доставка ;;
+      backup|bcheck) c=бэкапы ;;
+      disk|diskfc|ram|logs) c=ресурсы ;;
+      quota-*) c=ящики ;;
+      c|c-*|p|p-*|f|bot|stkey|dfw|reboot|web*) c=службы ;;
+      *) c=прочее ;;
+    esac
+    n[$c]=$(( ${n[$c]:-0} + 1 ))
+  done <"$BASE_DIR/health-keys"
+  local out=""
+  for c in "${order[@]}"; do [[ -n "${n[$c]:-}" ]] && out+="${out:+ · }$c ${n[$c]}"; done
+  printf '%s' "$out"
+}
+
 draw_dashboard() {
   local mem disk newv cupd="" pub lip="" st=""
   load_env
@@ -9906,7 +10325,12 @@ draw_dashboard() {
       if (( hn == 0 )); then
         row "  $(ic "$M_STAT" "🩺") ${C_G}Проблем нет${C_0} ${C_D}· проверка $(ago "$hts")${C_0}$stale"
       else
-        row "  $(ic "$M_RED" "🩺") ${C_R}Проблем: $hn${C_0} — ${hfirst:0:34}$( (( ${#hfirst} > 34 )) && echo "…") · пункт 5"
+        local hc; hc=$(health_cats)
+        if [[ -n "$hc" ]]; then
+          row "  $(ic "$M_RED" "🩺") ${C_R}Проблем: $hn${C_0} — $hc ${C_D}· пункт 5${C_0}"
+        else
+          row "  $(ic "$M_RED" "🩺") ${C_R}Проблем: $hn${C_0} — ${hfirst:0:34}$( (( ${#hfirst} > 34 )) && echo "…") · пункт 5"
+        fi
       fi
     fi
     # Бэкап, сертификат, очередь
@@ -9935,6 +10359,14 @@ draw_dashboard() {
     row "  $st"
   fi
   row "  $(ic "$M_NET" "📤") Релей $(onoff relay_configured)  $(ic "$M_NET" "🔄") DNS reg.ru $(onoff ddns_configured)  $(ic "$M_NET" "🛰️ ") Монитор $(onoff monitor_configured)  $(ic "$M_UPD" "🔔") MAX $(onoff max_configured)"
+  if max_configured; then
+    local mun mrq mrl
+    mun=$(mu_count); mrq=$(req_count)
+    mrl="  $(ic "$M_UPD" "🙋") Бот MAX $(onoff bot_active)  ${C_D}людей:${C_0} $mun"
+    if (( mrq > 0 )); then mrl+="  ${C_Y}⏳ заявок: $mrq${C_0} ${C_D}(1→17→8)${C_0}"; fi
+    mrl+="  $(ic "$M_NET" "🌐") Панель $(onoff web_on)"
+    row "$mrl"
+  fi
   if [[ -n "$MAIL_DOMAIN" ]] && container_running nextcloud-aio-mastercontainer && ! aio_deployed; then
     local aio_pass
     aio_pass=$(aio_passphrase)
@@ -10445,7 +10877,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   bot on|off|status|claim|remove <id>   бот MAX с кнопками (только администраторам)
   selfreg on|off|status | quota <ГБ> | domains <домены>   ящики через бота MAX: по заявке
   invite [list] | add [домен] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
-  users [list] | unlink <адрес|id>   пользователи MAX и их ящики («Мой ящик» в боте)
+  users [list] | requests | approve|reject <id> | unlink <адрес|id>   пользователи MAX, заявки на ящики
   web on|off|status|link|maxapp on|off   веб-панель и мини-приложение MAX
   reboot [--yes]          перезагрузить сервер (с сообщением в MAX до и после)
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
