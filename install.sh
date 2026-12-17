@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.7.0"
+JS_VERSION="1.7.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3654,6 +3654,7 @@ do_ddns() (
 # ============================================================================
 # "Название|сервер|порт|SPF include"
 RELAY_PRESETS=(
+  "SMTP.BZ (Россия, оплата в рублях)|connect.smtp.bz|587|spf.smtp.bz"
   "SMTP2GO|mail.smtp2go.com|587|spf.smtp2go.com"
   "Brevo (бывш. Sendinblue)|smtp-relay.brevo.com|587|spf.brevo.com"
   "Mailgun (США)|smtp.mailgun.org|587|mailgun.org"
