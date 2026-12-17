@@ -437,7 +437,7 @@ GITHUB_REPO_URL=https://raw.githubusercontent.com/ваш-ник/ваш-репо�
 | `sudo js-mail notify-width [N]` | ширина сообщений MAX (длина линии под заголовком) |
 | `sudo js-mail notify-quiet [23-8\|off]` | тихие часы: несрочные сообщения без звука |
 | `sudo js-mail notify-mail list\|add\|del <ящик>` | новые письма ящика — сообщением в MAX |
-| `sudo js-mail bot on\|off\|status\|claim\|remove <id>` | бот MAX с кнопками (только администраторам) |
+| `sudo js-mail bot on\|off\|status\|claim\|remove <id>\|webhook on\|off` | бот MAX с кнопками (только администраторам) |
 | `sudo js-mail maillog [ящик] [часов]` | журнал писем: принято, отклонено и почему, спам, доставка |
 | `sudo js-mail spam [ящик] [часов]` | что попало в «Спам» (по умолчанию за сутки) |
 | `sudo js-mail spam allow\|allowed\|disallow` | доверенные отправители |
@@ -577,6 +577,15 @@ sudo js-mail bot remove 123456   # убрать получателя или ад
 ```
 
 Журнал бота: `/var/log/js-mail-bot.log`.
+
+**Webhook вместо опроса.** По умолчанию бот сам забирает события у MAX, держа к нему постоянный запрос (long polling). С webhook MAX присылает их на ваш сервер сам — так MAX советует для постоянной работы, и это не зависит от обрывов долгих соединений:
+
+```bash
+sudo js-mail bot webhook on      # или кнопка «⚡ Webhook: включить» в разделе «Оповещения»
+sudo js-mail bot webhook off     # вернуть опрос
+```
+
+Нужны действующий сертификат Let's Encrypt для `mail.` и порт 443, открытый из интернета. js-mail добавляет в прокси-хост `mail.` в NPM путь `/js-mail-max/<секрет>` (блок `# js-mail-hook` в «Advanced», остальное там не меняется) и запускает контейнер `js-mail-hook` на образе NPM. MAX подписывает каждое событие секретным заголовком, приёмник принимает только такие. Если webhook перестанет работать (истёк сертификат, закрыт порт, MAX снял подписку после 8 часов без ответа), бот перейдёт на опрос, пришлёт сообщение и включит webhook сам, когда причина исчезнет.
 
 ### Важно про сертификаты
 
@@ -993,6 +1002,7 @@ Docker открывает опубликованные порты контейн
 | `/opt/js-mail/disk-history` | занятое место по дням, для прогноза диска |
 | `/opt/js-mail/deltest` | итог последнего еженедельного теста доставки |
 | `/etc/systemd/system/js-mail-bot.service` | служба бота MAX (кнопки, недоставленные и новые письма) |
+| `/opt/js-mail/hook.env`, `/opt/js-mail/hook/` | секрет webhook MAX (`600`), приёмник `hook.js` и входящие события (контейнер `js-mail-hook`) |
 | `/opt/js-mail/migrate/` | журналы фоновых переносов почты |
 | `/opt/js-mail/dns/<домен>.zone` | DNS-зона почтового домена из Stalwart (DKIM и др.) |
 | `/opt/js-mail/dns/import-<домен>.zone` | готовые DNS-записи в формате BIND для импорта |

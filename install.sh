@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.11.0"
+JS_VERSION="1.12.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -331,7 +331,7 @@ load_env() {
   : "${STALWART_API_KEY:=}" "${EXTRA_DOMAINS:=}" "${PREV_MAIL_DOMAIN:=}"
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}" "${MAX_RULE:=24}"
-  : "${MAX_ADMINS:=}" "${MAX_CHATS:=}" "${MAX_QUIET=23-8}" "${MAX_WATCH:=}"
+  : "${MAX_ADMINS:=}" "${MAX_CHATS:=}" "${MAX_QUIET=23-8}" "${MAX_WATCH:=}" "${MAX_HOOK:=0}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
@@ -359,7 +359,7 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK; }
 save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
@@ -2562,7 +2562,7 @@ bot_people_set() { # ID ВИД ИМЯ
   { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 != i' "$BOT_PEOPLE"; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } >"$BOT_PEOPLE.tmp"
   mv "$BOT_PEOPLE.tmp" "$BOT_PEOPLE"
 }
-bot_people_name() { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 == i { print $3; exit }' "$BOT_PEOPLE"; }
+bot_people_name() { [[ -r "$BOT_PEOPLE" ]] || return 0; awk -F'\t' -v i="$1" '$1 == i { print $3; exit }' "$BOT_PEOPLE"; }
 
 words_add() { local l="$1" w="$2"; [[ " $l " == *" $w "* ]] && { printf '%s' "$l"; return; }; printf '%s' "${l:+$l }$w"; }
 words_del() { local w out=""; for w in $1; do [[ "$w" == "$2" ]] || out="${out:+$out }$w"; done; printf '%s' "$out"; }
@@ -2630,8 +2630,10 @@ bot_screen_section() {
             "$(kb_row "🔐 Сертификаты в Stalwart|job:synccerts")") ;;
     notify) t="🔔 Оповещения"
       d="🌙 Тихие часы: ${MAX_QUIET:-выключены} · 📩 письма в MAX: ${MAX_WATCH:-нет}"
+      if [[ "${MAX_HOOK:-0}" == "1" ]]; then d+=$'\n'"⚡ События: webhook$([[ -f "$HOOK_DOWN" ]] && echo " (не работает — сейчас опрос)")"
+      else d+=$'\n'"📡 События: опрос (long polling)"; fi
       rows=("$(kb_row "📩 Письма в MAX|e/watch" "🌙 Тихие часы|e/quiet")"
-            "$(kb_row "🧪 Пример сообщения|job:notifytest")") ;;
+            "$(kb_row "🧪 Пример сообщения|job:notifytest" "$([[ "${MAX_HOOK:-0}" == "1" ]] && echo "📡 Webhook: выключить|job:hookoff" || echo "⚡ Webhook: включить|job:hookon")")") ;;
     *) return 1 ;;
   esac
   rows+=("$(kb_row "⬅️ Меню|e/menu")")
@@ -2839,7 +2841,7 @@ bot_screen_ask() {
 # а перезапуск бота (например, после самообновления) не прерывает задание
 bot_spawn() {
   if command -v systemd-run >/dev/null 2>&1; then
-    systemd-run --quiet --collect --unit "js-mail-job-$(date +%s%N)" ${JS_MAX_API:+--setenv=JS_MAX_API="$JS_MAX_API"} \
+    systemd-run --quiet --collect --unit "js-mail-job-$(date +%s%N)" ${JS_MAX_API:+--setenv=JS_MAX_API="$JS_MAX_API"} ${JS_HOOK_INSECURE:+--setenv=JS_HOOK_INSECURE="$JS_HOOK_INSECURE"} \
       "$LINK_PATH" bot job "$@" >/dev/null 2>&1 && return 0
   fi
   setsid "$LINK_PATH" bot job "$@" >>"$BOT_LOG" 2>&1 </dev/null &
@@ -2893,6 +2895,9 @@ bot_job() {
       bot_send_out "📋" "Снимки бэкапа (новые сверху)" "$rc" "$out"; return 0 ;;
     synccerts)  out=$(cmd_sync_certs 2>&1) || rc=$?; bot_send_out "🔐" "Сертификаты" "$rc" "$out"; return 0 ;;
     notifytest) do_notify_test >/dev/null 2>&1; return 0 ;;
+    hookon|hookoff)
+      out=$(do_bot_webhook "${act#hook}" 2>&1) || rc=$?
+      bot_send_out "⚡" "Webhook" "$rc" "$out"; return 0 ;;
     domadd)     out=$(do_domain add "$arg" 2>&1) || rc=$?; bot_send_out "🌐" "Домен $arg" "$rc" "$out" 40; return 0 ;;
     backup)     title="Бэкап";                  out=$(do_backup 2>&1) || rc=$? ;;
     update)     title="Обновление контейнеров"; out=$(do_update 2>&1) || rc=$? ;;
@@ -3096,7 +3101,7 @@ bot_action() {
       bot_answer "$cb" "" "⏳ Проверяю, около минуты…"
       return 0 ;;
     job)
-      case "$arg" in testsend|report|dns|clients|ports|bcheck|snapshots|synccerts|notifytest) ;; *) return 0 ;; esac
+      case "$arg" in testsend|report|dns|clients|ports|bcheck|snapshots|synccerts|notifytest|hookon|hookoff) ;; *) return 0 ;; esac
       bot_spawn "$chat" "$arg"
       bot_answer "$cb" "" "⏳ Выполняю, результат придёт сообщением…"
       return 0 ;;
@@ -3304,23 +3309,252 @@ mailwatch_tick() {
 }
 
 # Главный цикл бота (служба js-mail-bot)
+
+# ---- Webhook MAX ---------------------------------------------------------------
+# MAX присылает события POST-запросом на https://MAIL_HOSTNAME/js-mail-max/<секрет>.
+# NPM передаёт их контейнеру js-mail-hook (node из образа NPM, без лишних загрузок),
+# тот проверяет заголовок X-Max-Bot-Api-Secret и кладёт событие файлом в $HOOK_DIR/in,
+# откуда его забирает бот. Если webhook перестал работать — бот переходит на опрос.
+HOOK_ENV="$BASE_DIR/hook.env"
+HOOK_DIR="$BASE_DIR/hook"
+HOOK_NAME="js-mail-hook"
+HOOK_DOWN="$BASE_DIR/hook-down"
+HOOK_TYPES='["message_created","message_callback","bot_started","bot_added","bot_removed","bot_stopped"]'
+
+hook_load() {
+  HOOK_PATH=""; HOOK_SECRET=""
+  # shellcheck disable=SC1090
+  [[ -r "$HOOK_ENV" ]] && source "$HOOK_ENV"
+  if [[ -z "$HOOK_PATH" || -z "$HOOK_SECRET" ]]; then
+    HOOK_PATH=$(openssl rand -hex 16); HOOK_SECRET=$(gen_password)$(gen_password)
+    umask 077; printf 'HOOK_PATH=%s\nHOOK_SECRET=%s\n' "$HOOK_PATH" "$HOOK_SECRET" >"$HOOK_ENV"; umask 022
+  fi
+}
+hook_url() { printf 'https://%s/js-mail-max/%s' "$MAIL_HOSTNAME" "$HOOK_PATH"; }
+
+hook_write_js() {
+  mkdir -p "$HOOK_DIR/in"; chmod 700 "$HOOK_DIR"
+  cat >"$HOOK_DIR/hook.js" <<'EOF'
+// JS Mail: приём событий MAX (webhook) — каждое событие файлом в /spool/in
+const http = require('http'), fs = require('fs'), crypto = require('crypto');
+const PATH = '/js-mail-max/' + process.env.HOOK_PATH, SECRET = Buffer.from(process.env.HOOK_SECRET || '');
+const DIR = '/spool/in';
+let n = 0;
+fs.mkdirSync(DIR, { recursive: true });
+const same = (v) => { const b = Buffer.from(String(v || '')); return b.length === SECRET.length && crypto.timingSafeEqual(b, SECRET); };
+http.createServer((req, res) => {
+  const end = (code) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(code === 200 ? '{"ok":true}' : '{}'); };
+  if (req.method !== 'POST' || req.url.split('?')[0] !== PATH || !same(req.headers['x-max-bot-api-secret'])) {
+    req.resume(); return end(404);
+  }
+  const parts = []; let size = 0, big = false;
+  req.on('data', (c) => { size += c.length; if (size > 1048576) { big = true; req.destroy(); } else parts.push(c); });
+  req.on('end', () => {
+    if (big) return;
+    const body = Buffer.concat(parts);
+    try { JSON.parse(body); } catch (e) { return end(400); }
+    const f = DIR + '/' + Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
+    fs.writeFileSync(f + '.tmp', body, { mode: 0o600 });
+    fs.renameSync(f + '.tmp', f + '.json');
+    end(200);
+  });
+}).listen(8099);
+EOF
+}
+
+# Контейнер-приёмник: запущен и на текущем образе NPM (после обновления — пересоздаётся)
+hook_container() {
+  local want have
+  hook_write_js
+  want=$(docker image inspect -f '{{.Id}}' "$NPM_IMAGE" 2>/dev/null) || return 1
+  have=$(docker inspect -f '{{.Image}}' "$HOOK_NAME" 2>/dev/null || true)
+  if [[ "$have" == "$want" ]] && container_running "$HOOK_NAME"; then return 0; fi
+  docker rm -f "$HOOK_NAME" >/dev/null 2>&1 || true
+  docker run -d --name "$HOOK_NAME" --network proxy-net --restart unless-stopped \
+    --memory 128m --log-opt max-size=1m --log-opt max-file=2 \
+    -e HOOK_PATH="$HOOK_PATH" -e HOOK_SECRET="$HOOK_SECRET" \
+    -v "$HOOK_DIR:/spool" --entrypoint node "$NPM_IMAGE" /spool/hook.js >/dev/null
+}
+
+# Путь /js-mail-max/<секрет> в прокси-хосте MAIL_HOSTNAME (on|off); остальное в
+# «Advanced» хоста не трогается. Имя контейнера через переменную: если его нет,
+# NPM всё равно запустится.
+npm_hook_location() {
+  local mode="$1" hosts id adv new
+  container_running npm && npm_authenticate >/dev/null 2>&1 || return 1
+  hosts=$(npm_api GET /nginx/proxy-hosts) || return 1
+  id=$(jq -r --arg d "$MAIL_HOSTNAME" '[.[] | select(.domain_names | index($d))][0].id // empty' <<<"$hosts")
+  [[ -n "$id" ]] || return 1
+  adv=$(jq -r --argjson i "$id" '.[] | select(.id == $i) | .advanced_config // ""' <<<"$hosts")
+  new=$(awk '/^# js-mail-hook begin/{skip=1} !skip{print} /^# js-mail-hook end/{skip=0}' <<<"$adv")
+  if [[ "$mode" == "on" ]]; then
+    new+=$'\n'"# js-mail-hook begin
+location = /js-mail-max/$HOOK_PATH {
+    resolver 127.0.0.11 valid=10s;
+    set \$jsmail_hook $HOOK_NAME;
+    client_max_body_size 1m;
+    proxy_pass http://\$jsmail_hook:8099;
+}
+# js-mail-hook end"
+  fi
+  new=$(sed -e '/./,$!d' <<<"$new")
+  [[ "$new" == "$adv" ]] && return 0
+  npm_api PUT "/nginx/proxy-hosts/$id" "$(jq -n --arg a "$new" '{advanced_config:$a}')" | jq -e '.id' >/dev/null 2>&1
+}
+
+# Проверка изнутри: HTTPS (сертификат), NPM и приёмник отвечают на тестовое событие
+hook_selftest() {
+  local code kopt=()
+  [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
+  code=$(printf 'header = "X-Max-Bot-Api-Secret: %s"\n' "$HOOK_SECRET" \
+    | curl -K - -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" \
+      -H 'Content-Type: application/json' --data '{"update_type":"js_ping"}' "$(hook_url)" 2>/dev/null || true)
+  [[ "$code" == "200" ]]
+}
+
+hook_subs() { bot_api GET /subscriptions | jq -r '.subscriptions[]?.url // empty' 2>/dev/null; }
+hook_subscribed() { grep -qxF "$(hook_url)" < <(hook_subs); }
+hook_subscribe() {
+  bot_api POST /subscriptions "$(jq -cn --arg u "$(hook_url)" --arg s "$HOOK_SECRET" --argjson t "$HOOK_TYPES" \
+    '{url:$u, secret:$s, update_types:$t}')" | jq -e '.success == true' >/dev/null 2>&1
+}
+# Снять все подписки бота (иначе MAX не отдаёт события опросом)
+hook_unsubscribe_all() {
+  local u
+  while IFS= read -r u; do
+    [[ -n "$u" ]] && bot_api DELETE "/subscriptions?url=$(jq -rn --arg u "$u" '$u | @uri')" >/dev/null
+  done < <(hook_subs)
+  return 0
+}
+
+# Включение: приёмник, путь в NPM, самопроверка, подписка. Ошибка — текстом в stdout
+hook_enable() {
+  local i
+  hook_load
+  hook_container || { echo "не запустился контейнер $HOOK_NAME (нет образа $NPM_IMAGE?)"; return 1; }
+  npm_hook_location on || { echo "не удалось добавить путь в NPM для $MAIL_HOSTNAME (вход в NPM или прокси-хост)"; return 1; }
+  for i in 1 2 3 4 5 6 7 8 9 10; do hook_selftest && break; sleep 2; done
+  hook_selftest || { echo "https://$MAIL_HOSTNAME/js-mail-max/… не отвечает: нужен действующий сертификат Let's Encrypt для $MAIL_HOSTNAME"; return 1; }
+  hook_subscribe || { echo "MAX не принял адрес $(hook_url | sed 's|/js-mail-max/.*|/js-mail-max/…|'): нужен порт 443, открытый из интернета, и действующий сертификат"; return 1; }
+}
+hook_disable() {
+  hook_load
+  hook_unsubscribe_all
+  docker rm -f "$HOOK_NAME" >/dev/null 2>&1 || true
+  npm_hook_location off >/dev/null 2>&1 || true
+  rm -f "$HOOK_DOWN"
+}
+
+# Раз в 5 минут из цикла бота: 0 — работаем через webhook, 1 — опросом
+hook_watch() {
+  local why=""
+  if [[ "${MAX_HOOK:-0}" != "1" ]]; then
+    [[ -z "$(hook_subs)" ]] || hook_unsubscribe_all
+    return 1
+  fi
+  hook_load
+  if [[ -f "$HOOK_DOWN" ]] && grep -q '^MAX снял' "$HOOK_DOWN" \
+     && (( $(date +%s) - $(stat -c %Y "$HOOK_DOWN") < 6 * 3600 )); then
+    return 1
+  fi
+  if ! hook_container; then why="контейнер $HOOK_NAME не запускается"
+  elif ! hook_selftest; then
+    npm_hook_location on >/dev/null 2>&1 || true; sleep 3
+    hook_selftest || why="https://$MAIL_HOSTNAME/js-mail-max/… не отвечает (сертификат или NPM)"
+  fi
+  if [[ -z "$why" ]] && ! hook_subscribed; then
+    if [[ -f "$HOOK_DOWN" ]] || ! [[ -f "$BASE_DIR/hook-sub" ]]; then
+      hook_subscribe || why="MAX не принимает адрес webhook"
+    else
+      # Подписка была, а MAX её снял: значит, долго не мог до нас достучаться
+      why="MAX снял подписку: сервер не отвечал ему по https (порт 443 закрыт снаружи?)"
+    fi
+  fi
+  if [[ -z "$why" ]]; then
+    touch "$BASE_DIR/hook-sub"
+    if [[ -f "$HOOK_DOWN" ]]; then
+      rm -f "$HOOK_DOWN"
+      ( notify_info "$(mx_msg "⚡" "Webhook снова работает" "Бот получает нажатия мгновенно.")" ) >/dev/null 2>&1
+    fi
+    return 0
+  fi
+  hook_unsubscribe_all
+  rm -f "$BASE_DIR/hook-sub"
+  if [[ ! -f "$HOOK_DOWN" ]]; then
+    echo "$why" >"$HOOK_DOWN"
+    printf '%s webhook не работает: %s — перехожу на опрос\n' "$(date -Is)" "$why"
+    ( notify "$(mx_msg "⚠️" "Webhook бота не работает" "$(h "$why")." "Бот перешёл на опрос: кнопки работают, но с задержкой до пары секунд." "Когда причина исчезнет, webhook включится сам.")" ) >/dev/null 2>&1
+  fi
+  return 1
+}
+
+# События, пришедшие через webhook
+hook_drain() {
+  local f up
+  [[ -d "$HOOK_DIR/in" ]] || return 0
+  while IFS= read -r f; do
+    up=$(<"$f"); rm -f "$f"
+    [[ "$(jq -r '.update_type // empty' <<<"$up" 2>/dev/null)" == "js_ping" ]] && continue
+    ( bot_handle "$up" )
+  done < <(find "$HOOK_DIR/in" -maxdepth 1 -name '*.json' -type f 2>/dev/null | sort)
+}
+
+do_bot_webhook() {
+  local sub="${1:-status}" err
+  max_configured || die "Сначала подключите MAX: js-mail notify-setup"
+  case "$sub" in
+    on)
+      [[ ! -f "$BOT_OFF" ]] || die "Бот выключен: js-mail bot on"
+      log "Включаю webhook: https://$MAIL_HOSTNAME/js-mail-max/…"
+      if ! err=$(hook_enable); then
+        hook_disable
+        die "Webhook не включён: $err. Бот продолжает работать опросом."
+      fi
+      MAX_HOOK=1; save_notify; rm -f "$HOOK_DOWN"; touch "$BASE_DIR/hook-sub"
+      systemctl restart js-mail-bot 2>/dev/null || true
+      ok "Webhook включён: MAX присылает события на сервер, кнопки срабатывают сразу."
+      note "Если webhook перестанет работать (сертификат, порт 443), бот сам перейдёт на опрос и сообщит в MAX." ;;
+    off)
+      hook_disable; rm -f "$BASE_DIR/hook-sub"
+      MAX_HOOK=0; save_notify
+      systemctl try-restart js-mail-bot 2>/dev/null || true
+      ok "Webhook выключен: бот получает события опросом (long polling)." ;;
+    status)
+      hook_load
+      if [[ "${MAX_HOOK:-0}" != "1" ]]; then kv "📡" "События" "опрос (long polling) · webhook: js-mail bot webhook on"
+      elif [[ -f "$HOOK_DOWN" ]]; then kv "⚠️ " "Webhook" "не работает: $(<"$HOOK_DOWN") — бот работает опросом"
+      else kv "⚡" "Webhook" "$(hook_url | sed 's|/js-mail-max/.*|/js-mail-max/…|')$(container_running "$HOOK_NAME" && echo " · приёмник работает" || echo " · приёмник не запущен")"; fi ;;
+    *) die "Использование: js-mail bot webhook on|off|status" ;;
+  esac
+}
+
 bot_run() {
-  local marker="" resp newm up tick=0
+  local marker="" resp newm up tick=0 htick=0 hook=1
   set +e +o pipefail
   max_configured || { echo "MAX не настроен"; sleep 60; exit 1; }
   [[ -r "$BOT_MARKER" ]] && marker=$(<"$BOT_MARKER")
   printf '%s бот запущен (JS Mail %s)\n' "$(date -Is)" "$JS_VERSION"
   while true; do
     load_env
-    resp=$(bot_api GET "/updates?timeout=25&types=message_created,message_callback,bot_started,bot_added,bot_removed,bot_stopped${marker:+&marker=$marker}")
-    if jq -e '.updates | type == "array"' >/dev/null 2>&1 <<<"$resp"; then
-      while IFS= read -r up; do
-        [[ -n "$up" ]] && ( bot_handle "$up" )
-      done < <(jq -c '.updates[]' <<<"$resp")
-      newm=$(jq -r '.marker // empty' <<<"$resp")
-      if [[ -n "$newm" && "$newm" != "$marker" ]]; then marker="$newm"; echo "$marker" >"$BOT_MARKER"; fi
+    if (( $(date +%s) - htick >= 300 )); then
+      htick=$(date +%s); hook=0
+      hook_watch && hook=1
+      printf '%s события: %s\n' "$(date -Is)" "$( (( hook )) && echo webhook || echo опрос)" >"$BASE_DIR/bot-mode"
+    fi
+    hook_drain
+    if (( hook )); then
+      sleep 1
     else
-      sleep 5
+      resp=$(bot_api GET "/updates?timeout=25&types=message_created,message_callback,bot_started,bot_added,bot_removed,bot_stopped${marker:+&marker=$marker}")
+      if jq -e '.updates | type == "array"' >/dev/null 2>&1 <<<"$resp"; then
+        while IFS= read -r up; do
+          [[ -n "$up" ]] && ( bot_handle "$up" )
+        done < <(jq -c '.updates[]' <<<"$resp")
+        newm=$(jq -r '.marker // empty' <<<"$resp")
+        if [[ -n "$newm" && "$newm" != "$marker" ]]; then marker="$newm"; echo "$marker" >"$BOT_MARKER"; fi
+      else
+        sleep 5
+      fi
     fi
     if (( $(date +%s) - tick >= 60 )); then
       tick=$(date +%s)
@@ -3336,15 +3570,18 @@ do_bot() (
   case "$sub" in
     run) bot_run ;;
     job) shift; bot_job "$@" ;;
+    webhook) do_bot_webhook "$arg" ;;
     on)
       max_configured || die "Сначала подключите MAX: js-mail notify-setup"
       rm -f "$BOT_OFF"
+      [[ "${MAX_HOOK:-0}" != "1" ]] || rm -f "$BASE_DIR/hook-sub"
       bot_install || die "Не удалось запустить службу js-mail-bot."
       ok "Бот запущен: напишите ему в MAX «меню» — появится панель с кнопками."
       [[ -n "$MAX_ADMINS" ]] || note "Администратором станет тот, кто первым напишет боту из основного чата (или: js-mail bot claim)." ;;
     off)
       touch "$BOT_OFF"
       systemctl disable --now js-mail-bot >/dev/null 2>&1 || true
+      [[ "${MAX_HOOK:-0}" != "1" ]] || { hook_disable; rm -f "$BASE_DIR/hook-sub"; }
       rm -f "$BOT_UNIT"; systemctl daemon-reload 2>/dev/null || true
       ok "Бот выключен: оповещения приходят, но без кнопок; уведомлений о новых и недоставленных письмах нет." ;;
     claim)
@@ -3365,8 +3602,9 @@ do_bot() (
       [[ -n "$MAX_ADMINS" ]] || kv "👑" "Админ" "ещё нет — напишите боту из основного чата или js-mail bot claim"
       kv "🔔" "Оповещения" "основной чат $MAX_CHAT_ID$(for id in $MAX_CHATS; do printf ', %s (%s)' "$(bot_people_name "$id")" "$id"; done)"
       kv "🌙" "Тихие часы" "${MAX_QUIET:-выключены}"
-      kv "📩" "Новые письма" "${MAX_WATCH:-ни из одного ящика}" ;;
-    *) die "Использование: js-mail bot on|off|status|claim|remove <id>" ;;
+      kv "📩" "Новые письма" "${MAX_WATCH:-ни из одного ящика}"
+      do_bot_webhook status ;;
+    *) die "Использование: js-mail bot on|off|status|claim|remove <id>|webhook on|off" ;;
   esac
 )
 
@@ -3433,6 +3671,7 @@ do_notify_setup() (
   name=$(jq -r '.username // .first_name // .name // empty' <<<"$me" 2>/dev/null || true)
   [[ -n "$name" ]] || die "MAX отклонил токен: $me"
   ok "Бот найден: $name"
+  hook_unsubscribe_all; rm -f "$BASE_DIR/hook-sub"
 
   if [[ -n "${ENV_OVERRIDE[MAX_CHAT_ID]:-}" ]]; then
     found="$MAX_CHAT_ID"
@@ -4186,6 +4425,7 @@ EOF
   if [[ -f "$AIO_DIR/compose.yaml" ]]; then compose "$AIO_DIR" down || true; fi
   mapfile -t children < <(docker ps -a --format '{{.Names}}' 2>/dev/null | grep '^nextcloud-aio-' || true)
   if [[ ${#children[@]} -gt 0 ]]; then docker rm -f "${children[@]}" >/dev/null; fi
+  docker rm -f "$HOOK_NAME" >/dev/null 2>&1 || true
 
   step "Удаление заданий и служб"
   rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail
@@ -6392,6 +6632,13 @@ do_health() (
     if container_running nextcloud-aio-apache; then good "Nextcloud работает"; else bad c-nc "Nextcloud остановлен"; fi
   fi
   if systemctl is-active --quiet fail2ban; then good "fail2ban активен"; else bad f2b "fail2ban не работает"; fi
+  if max_configured && [[ ! -f "$BOT_OFF" ]]; then
+    if bot_active; then good "Бот MAX работает"; else bad bot "Бот MAX (кнопки) не работает — js-mail bot on"; fi
+    if [[ "${MAX_HOOK:-0}" == "1" ]]; then
+      if [[ -f "$HOOK_DOWN" ]]; then warn "Webhook MAX не работает ($(<"$HOOK_DOWN")) — бот работает опросом"
+      else good "Webhook MAX работает"; fi
+    fi
+  fi
 
   section "🛡️  Безопасность"
   if docker_firewall_active; then
@@ -7105,8 +7352,12 @@ notify_submenu() {
     2) run_action do_notify_test ;;
     3) run_action do_notify_width ;;
     4) run_action do_bot status
-       read -r -p "on — включить, off — выключить, claim — код администратора, Enter — назад: " c </dev/tty || c=""
-       case "$c" in on|off|claim) run_action do_bot "$c" ;; esac ;;
+       read -r -p "on/off — бот, hook/poll — webhook/опрос, claim — код админа, Enter — назад: " c </dev/tty || c=""
+       case "$c" in
+         on|off|claim) run_action do_bot "$c" ;;
+         hook) run_action do_bot webhook on ;;
+         poll) run_action do_bot webhook off ;;
+       esac ;;
     5) run_action do_notify_quiet ;;
     6) run_action do_notify_mail list
        read -r -p "add <ящик> / del <ящик>, Enter — назад: " c </dev/tty || c=""
