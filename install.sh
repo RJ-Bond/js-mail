@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.12.0"
+JS_VERSION="1.12.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7345,6 +7345,11 @@ notify_submenu() {
   printf '  4) 🤖 Бот с кнопками: состояние, включить / выключить\n'
   printf '  5) 🌙 Тихие часы (несрочное — без звука)\n'
   printf '  6) 📩 Новые письма в MAX (выбрать ящики)\n'
+  if [[ "${MAX_HOOK:-0}" == "1" ]]; then
+    printf '  7) ⚡ Webhook для бота: %s\n' "$([[ -f "$HOOK_DOWN" ]] && echo "не работает, сейчас опрос" || echo "включён")"
+  else
+    printf '  7) ⚡ Webhook для бота: выключен (кнопки через опрос)\n'
+  fi
   printf '  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
@@ -7352,16 +7357,17 @@ notify_submenu() {
     2) run_action do_notify_test ;;
     3) run_action do_notify_width ;;
     4) run_action do_bot status
-       read -r -p "on/off — бот, hook/poll — webhook/опрос, claim — код админа, Enter — назад: " c </dev/tty || c=""
-       case "$c" in
-         on|off|claim) run_action do_bot "$c" ;;
-         hook) run_action do_bot webhook on ;;
-         poll) run_action do_bot webhook off ;;
-       esac ;;
+       read -r -p "on — включить, off — выключить, claim — код администратора, Enter — назад: " c </dev/tty || c=""
+       case "$c" in on|off|claim) run_action do_bot "$c" ;; esac ;;
     5) run_action do_notify_quiet ;;
     6) run_action do_notify_mail list
        read -r -p "add <ящик> / del <ящик>, Enter — назад: " c </dev/tty || c=""
        if [[ "$c" =~ ^(add|del)[[:space:]]+([^[:space:]]+)$ ]]; then run_action do_notify_mail "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"; fi ;;
+    7) note "Webhook: MAX сам присылает нажатия на https://$MAIL_HOSTNAME — кнопки срабатывают сразу."
+       note "Нужны сертификат Let's Encrypt для $MAIL_HOSTNAME и порт 443, открытый из интернета."
+       run_action do_bot webhook status
+       read -r -p "on — включить webhook, off — вернуть опрос, Enter — назад: " c </dev/tty || c=""
+       case "$c" in on|off) run_action do_bot webhook "$c" ;; esac ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }
