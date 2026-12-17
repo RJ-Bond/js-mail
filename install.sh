@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.24.0"
+JS_VERSION="1.25.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3022,13 +3022,32 @@ INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  дей
 REG_RESERVED_BASE="admin administrator postmaster abuse hostmaster webmaster root info support noreply no-reply mailer-daemon security dmarc js-mail-test"
 
 reg_load() {
-  REG_ON=0; REG_DOMAINS=""; REG_QUOTA=5; REG_RESERVED=""
+  REG_ON=0; REG_OPEN=0; REG_DOMAINS=""; REG_QUOTA=5; REG_RESERVED=""
   # shellcheck disable=SC1090
   [[ -r "$REG_ENV" ]] && . "$REG_ENV"
   [[ -n "$REG_DOMAINS" ]] || REG_DOMAINS="$MAIL_DOMAIN"
   [[ "$REG_QUOTA" =~ ^[0-9]+$ ]] || REG_QUOTA=5
 }
-reg_save() { save_env "$REG_ENV" REG_ON REG_DOMAINS REG_QUOTA REG_RESERVED; }
+reg_save() { save_env "$REG_ENV" REG_ON REG_OPEN REG_DOMAINS REG_QUOTA REG_RESERVED; }
+# Открытая регистрация: не больше стольких ящиков в сутки, дальше — обычные заявки
+REG_OPEN_DAY_MAX=20
+# Режим: off — только приглашения, req — по заявкам, open — сразу, без подтверждения
+reg_mode() { if [[ "$REG_ON" != "1" ]]; then echo off; elif [[ "$REG_OPEN" == "1" ]]; then echo open; else echo req; fi; }
+reg_mode_set() { # off|req|open
+  case "$1" in
+    off) REG_ON=0 ;; req) REG_ON=1; REG_OPEN=0 ;; open) REG_ON=1; REG_OPEN=1 ;; *) return 1 ;;
+  esac
+  reg_save
+}
+reg_mode_text() {
+  case "$(reg_mode)" in
+    open) echo "открытая — любой в MAX получает ящик сразу" ;;
+    req)  echo "по заявкам — вы подтверждаете" ;;
+    *)    echo "закрыта — только по приглашениям" ;;
+  esac
+}
+# Сколько ящиков выдано открытой регистрацией за сегодня
+reg_open_today() { local n; n=$(grep -c "^$(date +%F) " "$BASE_DIR/reg-open.log" 2>/dev/null) || true; echo "${n:-0}"; }
 
 # Таблицы через табуляцию; пустых полей не бывает (иначе read сдвинет колонки)
 clean_name() { local s="${1//[$'\t\r\n']/ }"; s="${s:0:60}"; printf '%s' "${s:--}"; }
@@ -4488,7 +4507,7 @@ async function qrSheet(link) {
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
 const QUIET = ["me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst"];
-const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…" };
+const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Отправляю тестовое письмо…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
 function busyOn(action, args) {
@@ -4930,7 +4949,11 @@ async function vPeople() {
   const d = await call("adm_users");
   setBadge(d.requests.length);
   const touch = "ontouchstart" in window;
-  let h = '<div class="card"><h2>Регистрация</h2>' + tgl("reg", "Новые ящики по заявкам", d.reg.on ? "в боте можно попросить ящик — решаете вы" : "сейчас только по приглашениям", d.reg.on, "userp") +
+  const RM = { open: ["Открытая", "Любой, кто найдёт бота в MAX, сразу получает ящик — один на человека, не больше " + d.reg.dmax + " в сутки" + (d.reg.mode === "open" ? " (сегодня: " + d.reg.today + ")" : "") + ". Привязка уже существующего ящика — всё равно по вашему подтверждению."],
+    req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
+  const mode = d.reg.mode || (d.reg.on ? "req" : "off");
+  let h = '<div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
+    '<div class="muted"' + (mode === "open" ? ' style="color:var(--warn)"' : "") + ">" + e(RM[mode][1]) + "</div>" +
     '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
     '<div class="row"><span class="k">Квота нового ящика</span><span class="v">' + (d.reg.quota ? d.reg.quota + " ГБ" : "без ограничения") + "</span></div></div>";
   h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
@@ -4958,7 +4981,11 @@ async function vPeople() {
   $("#main").innerHTML = h;
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
   const unlink = (uid, name) => { if (confirm("Отвязать " + name + " от MAX? Сам ящик останется.")) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
-  onTg(M, { reg: async () => { const r = await call("adm_regtoggle"); toast(r.on ? "Регистрация открыта" : "Регистрация закрыта"); vPeople(); } });
+  M.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.rm; if (k === mode) return;
+    if (k === "open" && !confirm("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик.")) return;
+    try { await call("adm_regmode", { mode: k }); hap("s"); toast(k === "open" ? "Открытая регистрация включена" : k === "req" ? "Регистрация по заявкам" : "Регистрация закрыта"); vPeople(); } catch (x) { fail(x); }
+  }));
   M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => busy(b, async () => { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vPeople(); })));
   M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => { if (confirm("Отклонить заявку? Человеку придёт сообщение.")) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
@@ -5361,7 +5388,7 @@ web_api() {
   esac
   [[ "$role" != "none" ]] || { werr "Нет доступа"; return; }
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regtoggle|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regtoggle|adm_regmode|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     *) werr "Неизвестное действие"; return ;;
@@ -5437,6 +5464,9 @@ web_api() {
     adm_regtoggle)
       reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
       jq -cn --arg o "$REG_ON" '{ok: true, on: ($o == "1")}' ;;
+    adm_regmode)
+      reg_load; reg_mode_set "$(jq -r '.mode // ""' <<<"$args")" || { werr "Неизвестный режим"; return; }
+      jq -cn --arg m "$(reg_mode)" '{ok: true, mode: $m}' ;;
     adm_invadd)
       a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
       is_mail_domain "$a" || { werr "Нет такого домена"; return; }
@@ -5581,9 +5611,9 @@ web_users() {
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" 'split("\n") | map(select(length > 0) | split("\t")
       | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end)})')
-  jq -cn --arg on "$REG_ON" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
+  jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
-    '{reg: {on: ($on == "1"), domains: ($rd | split(" ") | map(select(length > 0))), quota: ($q | tonumber? // 0)},
+    '{reg: {on: ($on == "1"), mode: $mode, today: ($today | tonumber? // 0), dmax: ($dmax | tonumber? // 0), domains: ($rd | split(" ") | map(select(length > 0))), quota: ($q | tonumber? // 0)},
       domains: $d, requests: $r, users: $u, invites: $i, bot: $bot}'
 }
 
@@ -5892,6 +5922,18 @@ bot_user_wait() { # ЧАТ UID ИМЯ ТЕКСТ
       fi
       [[ "$REG_ON" == "1" ]] || { bot_send "$chat" "$(mx_msg "🔒" "Регистрация закрыта" "Попросите у администратора приглашение.")"; return 0; }
       req_of_uid "$uid" >/dev/null && { bot_send "$chat" "$(mx_msg "⏳" "Заявка уже отправлена" "Дождитесь решения администратора.")"; return 0; }
+      [[ " $REG_DOMAINS " == *" $dom "* ]] || { bot_send "$chat" "$(mx_msg "❌" "В этом домене ящики не выдаются")"; return 0; }
+      # Открытая регистрация: ящик сразу, если суточный предел не исчерпан
+      if [[ "$REG_OPEN" == "1" ]] && (( $(reg_open_today) < REG_OPEN_DAY_MAX )); then
+        if ! pass=$(reg_create "$uid" "$chat" "$login@$dom" "$name"); then
+          bot_send "$chat" "$(mx_msg "❌" "Ящик не создан" "$(h "$pass")")"; return 0
+        fi
+        printf '%s %s %s\n' "$(date +%F)" "$uid" "$login@$dom" >>"$BASE_DIR/reg-open.log"
+        bot_send "$chat" "$(reg_creds_text "$login@$dom" "$pass")" "$(kb "$(kb_row "📲 Настроить почту|u/help" "📮 Мой ящик|u/home")")"
+        notify_info "$(mx_msg "🆕" "Ящик через открытую регистрацию" "📮 $(h "$(nolink "$login@$dom")") · 👤 $(h "$name")")"
+        return 0
+      fi
+      [[ "$REG_OPEN" != "1" ]] || notify_info "$(mx_msg "⚠️" "Открытая регистрация: за сутки уже $REG_OPEN_DAY_MAX ящиков" "Следующие — заявками на ваше подтверждение.")"
       id=$(req_add new "$uid" "$chat" "$login@$dom" "$name")
       reg_notify_admins "$id" new "$login@$dom" "$name" "$uid"
       bot_send "$chat" "$(mx_msg "⏳" "Заявка отправлена" "📮 $(h "$(nolink "$login@$dom")")" "Когда администратор одобрит, я пришлю логин и пароль.")" ;;
@@ -5977,7 +6019,8 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
       printf '%s|%s|%s\n' ureg "$dom${code:+:$code}" "$(date +%s)" >"$wait"
       body=$(scr "$(mx_msg "✍️" "Какое имя ящика?" "Пришлите имя латиницей и через пробел — как вас зовут." \
         "Пример: <code>ivan.petrov Иван Петров</code> → ящик ivan.petrov@$(h "$(nolink "$dom")")" "" \
-        "Можно: латинские буквы, цифры, точка, дефис.")" "$cancel") ;;
+        "Можно: латинские буквы, цифры, точка, дефис." \
+        "$( [[ -n "$code" || "$REG_OPEN" == "1" ]] && echo "Ящик создастся сразу, логин и пароль придут сюда." || echo "Заявку подтвердит администратор, логин и пароль придут сюда.")")" "$cancel") ;;
     link)
       [[ -z "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Ящик уже привязан"; return 0; }
       printf '%s|%s|%s\n' ulink "" "$(date +%s)" >"$wait"
@@ -6048,7 +6091,7 @@ bot_screen_users() {
   local rid kind u c a n ts w cnt=0
   local -a L=() rows=()
   reg_load; req_prune
-  L=("📝 Регистрация: $( [[ "$REG_ON" == 1 ]] && echo "открыта — по заявкам" || echo "только по приглашениям")"
+  L=("📝 Регистрация: $(reg_mode_text)$( [[ "$(reg_mode)" == open ]] && echo " (сегодня: $(reg_open_today) из $REG_OPEN_DAY_MAX)")"
      "🌐 Домены: $(h "$(nolink "$REG_DOMAINS")") · 📏 новым ящикам: $( (( REG_QUOTA > 0 )) && echo "$REG_QUOTA ГБ" || echo "без ограничения")")
   if [[ -s "$REG_REQ" ]]; then
     L+=("" "⏳ <b>Заявки:</b>")
@@ -6069,7 +6112,11 @@ bot_screen_users() {
   else
     L+=("" "Пока никто не получил ящик через бота.")
   fi
-  rows+=("$(kb_row "$( [[ "$REG_ON" == 1 ]] && echo "🔒 Закрыть регистрацию" || echo "📝 Открыть регистрацию")|e/regtoggle" "🎟 Приглашения|e/inv")")
+  local -a rm=()
+  [[ "$(reg_mode)" == open ]] || rm+=("⚡ Открытая|e/regmode:open")
+  [[ "$(reg_mode)" == req ]] || rm+=("📝 По заявкам|e/regmode:req")
+  [[ "$(reg_mode)" == off ]] || rm+=("🔒 Закрыть|e/regmode:off")
+  rows+=("$(kb_row "${rm[@]}")" "$(kb_row "🎟 Приглашения|e/inv")")
   rows+=("$(kb_row "📏 Квота новых|e/wait:regquota" "🌐 Домены|e/wait:regdom")")
   rows+=("$(kb_row "⬅️ Почта|e/sec:mail" "🔄 Обновить|e/users")")
   scr "$(mx_msg "🙋" "Пользователи и заявки" "${L[@]}")" "$(kb "${rows[@]}")"
@@ -6141,8 +6188,9 @@ do_selfreg() (
   local sub="${1:-status}" v w
   reg_load
   case "$sub" in
-    on)  REG_ON=1; reg_save; ok "Регистрация через бота открыта: человек пишет боту → «Получить ящик» → вы подтверждаете заявку." ;;
-    off) REG_ON=0; reg_save; ok "Регистрация закрыта: ящики через бота — только по приглашениям (js-mail invite add)." ;;
+    on)  reg_mode_set req; ok "Регистрация через бота открыта: человек пишет боту → «Получить ящик» → вы подтверждаете заявку." ;;
+    open) reg_mode_set open; ok "Открытая регистрация: любой, кто найдёт бота, сразу получает ящик (один на человека, не больше $REG_OPEN_DAY_MAX в сутки)." ;;
+    off) reg_mode_set off; ok "Регистрация закрыта: ящики через бота — только по приглашениям (js-mail invite add)." ;;
     quota)
       v="${2:-}"; [[ "$v" =~ ^[0-9]+$ ]] || die "Использование: js-mail selfreg quota <ГБ> (0 — без ограничения)"
       REG_QUOTA="$v"; reg_save; ok "Новым ящикам из бота: $( ((v)) && echo "$v ГБ" || echo "без ограничения")." ;;
@@ -6159,16 +6207,16 @@ do_selfreg() (
       reg_save; ok "Запрещённые имена (кроме служебных): ${REG_RESERVED:-нет}" ;;
     status)
       hdr "🙋 РЕГИСТРАЦИЯ ЯЩИКОВ ЧЕРЕЗ MAX"
-      kv "📝" "Регистрация" "$( [[ "$REG_ON" == 1 ]] && echo "открыта: заявка → ваше подтверждение" || echo "только по приглашениям")"
+      kv "📝" "Регистрация" "$(reg_mode_text)"
       kv "🌐" "Домены" "$REG_DOMAINS"
       kv "📏" "Квота новых" "$( ((REG_QUOTA)) && echo "$REG_QUOTA ГБ" || echo "без ограничения")"
       kv "⛔" "Служебные имена" "$REG_RESERVED_BASE${REG_RESERVED:+ $REG_RESERVED}"
       kv "👤" "Один человек" "— один ящик"
       req_prune
       if [[ -s "$REG_REQ" ]]; then kv "⏳" "Заявок" "$(grep -c . "$REG_REQ") — решать кнопками в MAX (Почта → Пользователи)"; fi
-      note "Команды: js-mail selfreg on|off | quota <ГБ> | domains <домены> | reserve add|del <имя>"
+      note "Команды: js-mail selfreg open|on|off | quota <ГБ> | domains <домены> | reserve add|del <имя>"
       note "Приглашения: js-mail invite · пользователи: js-mail users" ;;
-    *) die "Использование: js-mail selfreg on|off|status | quota <ГБ> | domains <домен…> | reserve add|del <имя>" ;;
+    *) die "Использование: js-mail selfreg open|on|off|status | quota <ГБ> | domains <домен…> | reserve add|del <имя>" ;;
   esac
 )
 
@@ -6239,7 +6287,7 @@ selfreg_submenu() {
   SUBMENU_BACK=0
   reg_load
   printf '\n🙋 Ящики через бота MAX\n'
-  printf '  1) %s\n' "$( [[ "$REG_ON" == 1 ]] && echo "🔒 Закрыть регистрацию (останутся приглашения)" || echo "📝 Открыть регистрацию по заявкам (вы подтверждаете)")"
+  printf '  1) 📝 Режим регистрации (сейчас: %s)\n' "$(reg_mode_text)"
   printf '  2) 🎟 Приглашения: список\n  3) ➕ Новое приглашение\n  4) 📏 Квота новых ящиков (сейчас: %s)\n' "$( ((REG_QUOTA)) && echo "$REG_QUOTA ГБ" || echo "без ограничения")"
   printf '  5) 🌐 Домены для регистрации (сейчас: %s)\n  6) 👤 Пользователи MAX и их ящики\n  7) ℹ️  Состояние\n' "$REG_DOMAINS"
   printf '  8) ⏳ Заявки: одобрить / отклонить%s\n  0) ↩️  Назад\n' "$( v=$(req_count); (( v > 0 )) && printf ' %s(ждут: %s)%s' "$C_Y" "$v" "$C_0")"
@@ -6253,7 +6301,9 @@ selfreg_submenu() {
            case "$yn" in 1) run_action do_users approve "$v" ;; 2) run_action do_users reject "$v" ;; esac
          fi
        fi ;;
-    1) if [[ "$REG_ON" == 1 ]]; then run_action do_selfreg off; else run_action do_selfreg on; fi ;;
+    1) printf '  1) ⚡ Открытая — ящик сразу, без подтверждения\n  2) 📝 По заявкам — вы подтверждаете\n  3) 🔒 Закрыта — только приглашения\n'
+       read -r -p "Выбор: " v </dev/tty || v=""
+       case "$v" in 1) run_action do_selfreg open ;; 2) run_action do_selfreg on ;; 3) run_action do_selfreg off ;; esac ;;
     2) run_action do_invite list ;;
     3) read -r -p "Домен [$MAIL_DOMAIN]: " v </dev/tty || v=""
        local n d
@@ -7370,6 +7420,9 @@ bot_action() {
     users)   body=$(bot_screen_users) ;;
     regtoggle)
       reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
+      body=$(bot_screen_users) ;;
+    regmode)
+      reg_load; reg_mode_set "$arg" || return 0
       body=$(bot_screen_users) ;;
     regok|regno)
       reg_decide "$arg" "${act#reg}" >/dev/null || true
@@ -12559,7 +12612,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   notify-quiet [23-8|off] тихие часы: несрочные сообщения MAX без звука
   notify-mail list|add|del <ящик>   сообщать в MAX о новых письмах ящика
   bot on|off|status|claim|remove <id>   бот MAX с кнопками (только администраторам)
-  selfreg on|off|status | quota <ГБ> | domains <домены>   ящики через бота MAX: по заявке
+  selfreg open|on|off|status | quota <ГБ> | domains <домены>   ящики через бота MAX: сразу / по заявке / закрыто
   invite [list] | add [домен] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
   users [list] | requests | approve|reject <id> | unlink <адрес|id>   пользователи MAX, заявки на ящики
   web on|off|status|link|maxapp on|off   веб-панель и мини-приложение MAX
