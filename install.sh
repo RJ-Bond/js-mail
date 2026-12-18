@@ -7114,7 +7114,7 @@ web_api() {
       local sf="$BASE_DIR/send-$uid" now
       now=$(date +%s)
       if [[ -r "$sf" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$sf" | wc -l) >= 40 )); then werr "Слишком много писем за час — подождите немного"; return; fi
-      MS_NAME="$nm" mb_send "$box" "$args" || { werr "$MS_ERR"; return; }
+      MS_NAME="$nm" mb_mail_send "$box" "$args" || { werr "$MS_ERR"; return; }
       { [[ -r "$sf" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$sf"; echo "$now"; } >"$sf.tmp" && mv -f "$sf.tmp" "$sf"
       jq -cn '{ok: true, message: "Письмо отправлено"}' ;;
     myatt)
@@ -7517,8 +7517,8 @@ mb_blob() {
   printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | docker exec -i stalwart-mail curl -sS -f -m 180 -K -
 }
 
-# Отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd). Ошибка — в MS_ERR
-mb_send() {
+# mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd). Ошибка — в MS_ERR
+mb_mail_send() {
   local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig fname calls orig att='[]' extra='{}'
   MS_ERR=""
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || { MS_ERR="Ящика нет"; return 1; }
