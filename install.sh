@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.30.0"
+JS_VERSION="1.31.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -907,14 +907,36 @@ docker_dns_stale() {
   done
 }
 
-# Перезапускает контейнеры с застрявшим DNS; печатает имена перезапущенных
+# Перезапускает контейнеры с застрявшим DNS; печатает имена перезапущенных.
+# Письма, которые копились в очереди, пока DNS не работал, отправляются сразу, а не через сутки.
 docker_dns_fix() {
   local c out=()
   for c in $(docker_dns_stale); do
     docker restart -t 30 "$c" >/dev/null 2>&1 && out+=("$c")
   done
-  (( ${#out[@]} )) && echo "${out[*]}"
+  if (( ${#out[@]} )); then
+    [[ " ${out[*]} " != *" stalwart-mail "* ]] || sleep 10
+    st_queue_retry >/dev/null 2>&1 || true
+    echo "${out[*]}"
+  fi
   return 0
+}
+
+# Повторить отправку всей очереди сейчас; печатает, сколько писем. Stalwart после неудач
+# откладывает повтор всё дальше (до суток и больше) — после починки сети ждать незачем.
+st_queue_retry() {
+  local id n=0 now
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for id in $(st_cli query queuedmessage --fields id --json 2>/dev/null | jq -r '.id // empty' 2>/dev/null); do
+    [[ "$id" =~ ^[A-Za-z0-9]+$ ]] || continue
+    st_cli update queuedmessage "$id" --field "nextRetry=$now" >/dev/null 2>&1 && n=$(( n + 1 ))
+  done
+  echo "$n"
+}
+# Сколько писем в очереди ждут из-за ошибки DNS
+st_queue_dns_stuck() {
+  st_cli query queuedmessage --fields id,recipients --json 2>/dev/null \
+    | jq -r 'select([.recipients[]?.status.errorType // ""] | index("dnsError")) | .id' 2>/dev/null | grep -c . || true
 }
 
 setup_docker() {
@@ -3246,7 +3268,7 @@ reg_problem() {
 reg_create() {
   local pass out
   pass=$(gen_password)
-  if ! out=$(MB_PASSWORD="$pass" MB_QUOTA_GB="${REG_QUOTA:-0}" mb_add "$3" "$4" 2>&1); then
+  if ! out=$(MB_PASSWORD="$pass" MB_QUOTA_GB="${RC_QUOTA:-${REG_QUOTA:-0}}" mb_add "$3" "$4" 2>&1); then
     strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 3
     return 1
   fi
@@ -4221,6 +4243,17 @@ h2+.td{border-top:0}
 .mbody{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
 .mbody a{color:var(--acc)}
 .ms .dsn{color:var(--bad);font-weight:600;margin-right:6px}
+.qchips{margin:2px 0 8px}
+.qchips .chip{cursor:pointer;padding:8px 13px;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.qchips .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.qchips .chip .ico{width:14px;height:14px}
+.qx{margin-bottom:6px}
+.qwarn{display:flex;gap:8px;align-items:flex-start;color:var(--bad);font-size:13px;margin-top:8px}
+.qwarn .ico{width:16px;height:16px;flex:none;margin-top:1px}
+.row.tap{cursor:pointer}
+.row.tap .chev{width:14px;height:14px;vertical-align:-2px;opacity:.5}
+.nobox .status .ic{background:var(--tint);color:var(--acc)}
+.nobox .status .ic .ico{width:20px;height:20px}
 .lt{transform-origin:18px 100%;will-change:transform,opacity}
 @media (max-width:899px){.tabs,.fab{transition:transform .35s cubic-bezier(.2,.8,.2,1)}body.tdn .tabs{transform:translateY(calc(100% + 30px))}body.tdn .fab{transform:translateY(84px)}}
 .ml{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -4367,6 +4400,15 @@ button.big:disabled{opacity:.45}
 .addr{display:flex;align-items:center;gap:6px}
 .addr input{flex:1;min-width:0}
 .addr select{width:auto;max-width:55%}
+.fsel{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:11px 12px;font:inherit;font-weight:600;box-shadow:none;text-align:left}
+.fsel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsel .dn{width:16px;height:16px;flex:none;transform:rotate(90deg);opacity:.55}
+.fsel.one{background:none;border-color:transparent;padding-left:0;opacity:1;cursor:default}
+.addr .fsel{width:auto;max-width:60%;flex:none}
+.fopts{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.sheet .fopts button{display:flex;align-items:center;width:100%;justify-content:space-between;background:none;color:var(--ink);box-shadow:none;border:1px solid var(--line);border-radius:14px;padding:13px 14px;font-weight:600;text-align:left}
+.sheet .fopts button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
+.fopts button .ico{width:18px;height:18px}
 .addr span{color:var(--mute);font-weight:700}
 .tg.lnk{cursor:pointer}
 /* Обновления и ход задания */
@@ -4438,7 +4480,7 @@ if (location.hash) try { history.replaceState(null, "", location.pathname); } ca
 
 // Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
 let PREVIEW = null;
-const PV_RO = ["mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mywprefs", "myqr"];
+const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mywprefs", "myqr"];
 const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
 async function call(action, args) {
   if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
@@ -4885,7 +4927,7 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["myqr", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const QUIET = ["adm_users", "myqr", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
 const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Проверяю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Отправляю тестовое письмо…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
@@ -5011,24 +5053,93 @@ function fab(on) {
   if (!b) { b = document.createElement("button"); b.id = "fab"; b.className = "fab"; b.setAttribute("aria-label", "Быстрые действия"); b.innerHTML = ic("plus"); b.onclick = quick; document.body.appendChild(b); }
   b.hidden = !on;
 }
+// Выпадающие списки — в стиле приложения: кнопка и шторка с вариантами вместо системного окна.
+// Один вариант — просто текст. Значение остаётся в скрытом <select>, код работает с ним как раньше.
+function upSel(sel) {
+  if (sel.dataset.up) return;
+  sel.dataset.up = "1";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "fsel";
+  const one = () => sel.options.length < 2;
+  const lab = () => { const o = sel.options[sel.selectedIndex]; b.disabled = one(); b.classList.toggle("one", one()); b.innerHTML = "<span>" + e(o ? o.text : "—") + "</span>" + (one() ? "" : ic("chev", "dn")); };
+  sel.hidden = true; sel.after(b); lab();
+  sel.addEventListener("change", lab);
+  b.onclick = () => {
+    const m = sheet("<h3>" + e(sel.dataset.t || "Выберите") + '</h3><div class="fopts">' + [...sel.options].map((o, i) =>
+      '<button type="button" class="' + (i === sel.selectedIndex ? "on" : "") + '" data-i="' + i + '"><span>' + e(o.text) + "</span>" + (i === sel.selectedIndex ? ic("check") : "") + "</button>").join("") + "</div>");
+    m.querySelectorAll("[data-i]").forEach((x) => (x.onclick = () => { sel.selectedIndex = Number(x.dataset.i); sel.dispatchEvent(new Event("change", { bubbles: true })); hap("s"); m.close(); }));
+  };
+}
+new MutationObserver(() => document.querySelectorAll("select:not([data-up])").forEach(upSel)).observe(document.documentElement, { childList: true, subtree: true });
+// Выбор размера ящика: кнопки 1…100 ГБ, «без ограничения», «другое»; up — только больше этого
+const QSTEPS = [1, 2, 5, 10, 20, 50, 100];
+function qPicker(el, cur, used, up) {
+  let v = cur;
+  const steps = QSTEPS.filter((g) => !up || g > up).concat([0]), custom = !steps.includes(cur) && cur != null && !up;
+  el.innerHTML = '<div class="chips qchips">' + steps.map((g) => '<button type="button" class="chip' + (!custom && g === cur ? " on" : "") + '" data-g="' + g + '">' + (g ? g + " ГБ" : "∞ Без ограничения") + "</button>").join("") +
+    (up ? "" : '<button type="button" class="chip' + (custom ? " on" : "") + '" data-g="x">' + ic("pen") + "Другое</button>") + "</div>" +
+    '<input type="number" class="qx" min="1" max="10000" inputmode="numeric" placeholder="Сколько ГБ"' + (custom ? ' value="' + cur + '"' : " hidden") + '><div class="qpv"></div>';
+  const x = el.querySelector(".qx"), pv = el.querySelector(".qpv");
+  const show = () => {
+    if (used == null || !(v >= 0)) { pv.innerHTML = ""; return; }
+    if (v === 0) { pv.innerHTML = '<div class="muted" style="margin-top:8px">Без ограничения — ящик может занять всё свободное место на сервере.</div>'; return; }
+    const qb = v * 1073741824;
+    pv.innerHTML = usage(used, qb) + (used > qb ? '<div class="qwarn">' + ic("x") + "Меньше, чем уже занято (" + fmtB(used) + "), — новые письма перестанут приходить, пока не освободится место.</div>" : "");
+  };
+  el.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
+    el.querySelectorAll("[data-g]").forEach((c) => c.classList.toggle("on", c === b)); hap("s");
+    if (b.dataset.g === "x") { x.hidden = false; x.focus(); x.oninput(); } else { x.hidden = true; v = Number(b.dataset.g); }
+    show();
+  }));
+  x.oninput = () => { v = Math.floor(Number(x.value)); if (!(v >= 1 && v <= 10000)) v = NaN; show(); };
+  if (up && !steps.includes(v)) v = NaN;
+  show();
+  return { val: () => v };
+}
+const qLabel = (g) => (g > 0 ? g + " ГБ" : "без ограничения");
+// Одобрить заявку: новый ящик — с выбором размера
+async function regApprove(b, after) {
+  const id = b.dataset.ok;
+  if (b.dataset.k !== "new") { b.disabled = true; try { const r = await call("adm_regok", { id: id }); toast(r.message || "Готово"); after(); } catch (x) { fail(x); b.disabled = false; } return; }
+  let dq = 0;
+  try { dq = (await call("adm_users")).reg.quota || 0; } catch (x) { /* размер по умолчанию — без ограничения */ }
+  const m = sheet("<h3>" + ic("userp") + ' Создать ящик</h3><p class="muted">' + e(b.dataset.n || "") + " · <b>" + e(b.dataset.a || "") + '</b><br>Пароль бот пришлёт человеку сам.</p><div class="lbl">Размер ящика</div><div id="aqp"></div><div class="btns"><button class="big" id="aqs">' + ic("ok") + "Создать ящик</button></div>");
+  const qp = qPicker(m.querySelector("#aqp"), dq, null);
+  m.querySelector("#aqs").onclick = async () => {
+    const q = qp.val(); if (!Number.isInteger(q)) return toast("Укажите размер в ГБ", true);
+    const s2 = m.querySelector("#aqs"); s2.disabled = true;
+    try { const r = await call("adm_regok", { id: id, q: q }); m.close(); hap("n", "success"); toast(r.message || "Готово"); after(); } catch (x) { fail(x); s2.disabled = false; }
+  };
+}
+// Пользователь: попросить больше места
+function quotaReq(d) {
+  const cur = Math.round(d.q / 1073741824);
+  const m = sheet("<h3>" + ic("disk") + ' Больше места</h3><p class="muted">Сейчас: ' + qLabel(cur) + ", занято " + fmtB(d.used) + '. Сколько нужно? Администратор получит запрос, а ответ придёт в бот.</p><div id="rqp"></div><div class="btns"><button class="big" id="rqs">' + ic("send") + "Отправить запрос</button></div>");
+  const qp = qPicker(m.querySelector("#rqp"), null, d.used, cur || 0);
+  m.querySelector("#rqs").onclick = async () => {
+    const q = qp.val(); if (!Number.isInteger(q)) return toast("Выберите размер", true);
+    const b = m.querySelector("#rqs"); b.disabled = true;
+    try { await call("myquotareq", { gb: q }); m.close(); hap("n", "success"); toast("Запрос отправлен — ответ придёт в бот"); } catch (x) { fail(x); b.disabled = false; }
+  };
+}
 // Новый ящик прямо из панели
 async function newBox() {
   const d = await call("boxes");
   if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
   const m = sheet("<h3>" + ic("userp") + " Новый ящик</h3>" +
-    '<div class="lbl">Адрес</div><div class="addr"><input id="nl" placeholder="ivan" autocapitalize="off" autocomplete="off" spellcheck="false"><span>@</span><select id="nd">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div class="lbl">Адрес</div><div class="addr"><input id="nl" placeholder="ivan" autocapitalize="off" autocomplete="off" spellcheck="false"><span>@</span><select id="nd" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div class="lbl">Имя владельца</div><input id="nn" placeholder="Иван Петров" autocomplete="off">' +
-    '<div class="lbl">Квота, ГБ</div><input id="nq" type="number" min="0" max="10000" value="' + (d.quota || 0) + '">' +
-    '<div class="muted" style="margin-top:6px">0 — без ограничения. Пароль сгенерируется сам и покажется один раз.</div>' +
+    '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
+    '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
     '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
-  const nl = m.querySelector("#nl");
+  const nl = m.querySelector("#nl"), nqp = qPicker(m.querySelector("#nqp"), d.quota || 0, null);
   nl.addEventListener("input", () => {
     const v = nl.value; if (!v.includes("@")) return;
     const k = v.indexOf("@"), dd = v.slice(k + 1).toLowerCase(); nl.value = v.slice(0, k);
-    const o = [...m.querySelectorAll("#nd option")].find((x) => x.value === dd); if (o) m.querySelector("#nd").value = o.value;
+    const o = [...m.querySelectorAll("#nd option")].find((x) => x.value === dd); if (o) { m.querySelector("#nd").value = o.value; m.querySelector("#nd").dispatchEvent(new Event("change")); }
   });
   m.querySelector("#nc").onclick = async () => {
-    const l = nl.value.trim().toLowerCase(), q = Number(m.querySelector("#nq").value || 0);
+    const l = nl.value.trim().toLowerCase(), q = nqp.val();
     if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(l)) return toast("Имя ящика: латиница, цифры, точка, дефис", true);
     if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
     const b = m.querySelector("#nc"); b.disabled = true;
@@ -5052,7 +5163,7 @@ async function newInvite() {
   const d = await call("boxes");
   if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
   const m = sheet("<h3>" + ic("ticket") + ' Приглашение</h3><p class="muted">По ссылке пользователь откроет бота в MAX, и ящик создастся сразу, без вашего подтверждения.</p>' +
-    '<div class="form"><div><label>Домен</label><select id="idom">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div class="form"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать</button></div>");
   m.querySelector("#ia").onclick = async () => {
@@ -5131,7 +5242,7 @@ async function vDash() {
     h += '<div class="card" id="rqcard"><div class="chead"><h2>' + ic("userp") + " Ждут решения: " + rq.requests.length + "</h2></div>";
     for (const r of rq.requests.slice(0, 3))
       h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
-        '<div class="act"><button data-ok="' + e(r.id) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
+        '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Люди»</button></div>";
     h += "</div>";
   } else if (d.people && d.people.requests) h += '<div class="card"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
@@ -5196,7 +5307,7 @@ async function vDash() {
   M.querySelectorAll("[data-sec]").forEach((x) => (x.onclick = () => { const b = M.querySelector('[data-secb="' + x.dataset.sec + '"]'); if (b) { b.hidden = !b.hidden; hap("s"); } }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));
   M.querySelectorAll("[data-box]").forEach((b) => (b.onclick = () => boxSheet(b.dataset.box)));
-  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
+  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => regApprove(b, vDash)));
   M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if (!confirm("Отклонить заявку? Человеку придёт сообщение.")) return; b.disabled = true; try { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
   M.querySelectorAll("[data-job]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
@@ -5321,8 +5432,9 @@ async function boxSheet(a, quiet) {
     },
     quota: async () => {
      
-      const s2 = subSheet("<h3>" + ic("gauge") + " Квота</h3><p class=\"muted\">Сейчас: " + (b.q > 0 ? fmtB(b.q) : "без ограничения") + ", занято " + fmtB(b.used) + '.</p><input id="qg" type="number" min="0" placeholder="ГБ, 0 — без ограничения" value="' + (b.q > 0 ? Math.round(b.q / 1073741824) : 0) + '"><div class="btns"><button id="qs">Сохранить</button></div>', again);
-      s2.querySelector("#qs").onclick = async () => { try { const r = await mbcall(a, "quota", { gb: Number(s2.querySelector("#qg").value) || 0 }); toast(r.message || "Сохранено"); s2.close(); again(); if (TAB === "boxes") vBoxes(); } catch (y) { fail(y); } };
+      const s2 = subSheet("<h3>" + ic("gauge") + " Размер ящика</h3><p class=\"muted\">Сейчас: " + (b.q > 0 ? fmtB(b.q) : "без ограничения") + ", занято " + fmtB(b.used) + '. Владельцу придёт сообщение в MAX.</p><div id="qgp"></div><div class="btns"><button id="qs">Сохранить</button></div>', again);
+      const qp = qPicker(s2.querySelector("#qgp"), b.q > 0 ? Math.round(b.q / 1073741824) : 0, b.used);
+      s2.querySelector("#qs").onclick = async () => { const q = qp.val(); if (!Number.isInteger(q)) return toast("Укажите размер в ГБ", true); try { const r = await mbcall(a, "quota", { gb: q }); toast(r.message || "Сохранено"); s2.close(); again(); if (TAB === "boxes") vBoxes(); } catch (y) { fail(y); } };
     },
     log: async () => {
       const r = await mbcall(a, "log");
@@ -5330,7 +5442,7 @@ async function boxSheet(a, quiet) {
     },
     copy: async () => {
       const all = (await call("boxes")).boxes.map((x) => x.a).filter((x) => x !== a);
-      const s2 = subSheet("<h3>" + ic("copy") + " Скопировать письма</h3><p class=\"muted\">Все папки " + e(a) + ' (кроме «Корзины» и «Спама»). Повторный запуск докопирует новое без дублей.</p><label class="muted">Куда</label><select id="ct">' + all.map((x) => "<option>" + e(x) + "</option>").join("") +
+      const s2 = subSheet("<h3>" + ic("copy") + " Скопировать письма</h3><p class=\"muted\">Все папки " + e(a) + ' (кроме «Корзины» и «Спама»). Повторный запуск докопирует новое без дублей.</p><label class="muted">Куда</label><select id="ct" data-t="Куда скопировать">' + all.map((x) => "<option>" + e(x) + "</option>").join("") +
         '</select><div class="seg" style="margin:10px 0 0"><button class="on" data-m="0">Копировать в папку «Из ' + e(a) + '»</button><button data-m="1">Перенести (удалить здесь)</button></div><div class="btns"><button id="cs">Начать</button></div>', again);
       let mv = false;
       s2.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => { mv = x.dataset.m === "1"; s2.querySelectorAll("[data-m]").forEach((y) => y.classList.toggle("on", y === x)); }));
@@ -5358,12 +5470,12 @@ async function vPeople() {
   let h = '<div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
     '<div class="muted"' + (mode === "open" ? ' style="color:var(--warn)"' : "") + ">" + e(RM[mode][1]) + "</div>" +
     '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
-    '<div class="row"><span class="k">Квота нового ящика</span><span class="v">' + (d.reg.quota ? d.reg.quota + " ГБ" : "без ограничения") + "</span></div></div>";
+    '<div class="row tap" id="rqrow"><span class="k">Размер нового ящика</span><span class="v">' + qLabel(d.reg.quota) + " " + ic("chev", "chev") + "</span></div></div>";
   h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
   if (!d.requests.length) h += empty("userp", "Заявок нет", "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре».");
   for (const r of d.requests)
     h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
-      '<div class="act"><button data-ok="' + e(r.id) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
+      '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
   h += "</div></div>";
   h += '<div class="card"><h2>Приглашения</h2><div class="list">';
   if (!d.invites.length) h += empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.");
@@ -5372,7 +5484,7 @@ async function vPeople() {
       (i.link ? '<div class="link">' + e(i.link) + "</div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
       '<div class="act">' + (i.link ? '<button data-cp="' + e(i.link) + '">' + ic("copy") + 'Копировать</button><button class="sec" data-sh="' + e(i.link) + '">' + ic("share") + "Поделиться</button>" : "") +
       (i.link ? '<button class="sec" data-qr="' + e(i.link) + '">' + ic("qr") + "QR-код</button>" : "") + '<button class="sec" data-del="' + e(i.code) + '">' + ic("trash") + "Удалить</button></div></div>";
-  h += '</div><div class="form" id="invform"><div><label>Домен</label><select id="idom">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+  h += '</div><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
   h += '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
@@ -5389,7 +5501,12 @@ async function vPeople() {
     if (k === "open" && !confirm("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик.")) return;
     try { await call("adm_regmode", { mode: k }); hap("s"); toast(k === "open" ? "Открытая регистрация включена" : k === "req" ? "Регистрация по заявкам" : "Регистрация закрыта"); vPeople(); } catch (x) { fail(x); }
   }));
-  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => busy(b, async () => { const r = await call("adm_regok", { id: b.dataset.ok }); toast(r.message || "Готово"); vPeople(); })));
+  M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => regApprove(b, vPeople)));
+  M.querySelector("#rqrow").onclick = () => {
+    const m = sheet("<h3>" + ic("gauge") + ' Размер новых ящиков</h3><p class="muted">Такой размер получат ящики, созданные через бота: по заявке, приглашению или открытой регистрации. При одобрении заявки можно выбрать другой.</p><div id="rqq"></div><div class="btns"><button id="rqsv">Сохранить</button></div>');
+    const qp = qPicker(m.querySelector("#rqq"), d.reg.quota || 0, null);
+    m.querySelector("#rqsv").onclick = async () => { const q = qp.val(); if (!Number.isInteger(q)) return toast("Укажите размер в ГБ", true); try { const r = await call("adm_regquota", { gb: q }); m.close(); toast(r.message); vPeople(); } catch (x) { fail(x); } };
+  };
   M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => { if (confirm("Отклонить заявку? Человеку придёт сообщение.")) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
   M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
@@ -5661,6 +5778,7 @@ function spaceHtml(d, f) {
   if (!f || !f.folders) return "";
   const cnt = (n) => n + " " + plural(n, "письмо", "письма", "писем");
   return '<div class="card" id="myspace"><h2>' + ic("disk") + " Место в ящике</h2>" + usage(d.used, d.q) +
+    (d.q > 0 ? '<div class="btns" style="margin:4px 0 8px"><button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button></div>" : "") +
     f.folders.filter((x) => !x.sub || x.total).map((x) => {
       const cl = x.role === "trash" ? f.trash : x.role === "junk" ? f.junk : null;
       return '<div class="li" data-fid="' + e(x.id || "") + '"><span class="tic"' + (cl ? ' style="--c:var(--mute)"' : "") + ">" + ic(FICON[x.role] || "list") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
@@ -5685,7 +5803,7 @@ async function vMy() {
     (d.q > 0 ? '<span class="mcq"><i style="background:' + rcol + '"></i>свободно ' + fmtB(Math.max(0, d.q - d.used)) + "</span>" : "") + "</div></div></div>" +
     '<div class="mcb"><div class="mcqr" id="mcqr"><div class="sk" style="width:116px;height:116px;margin:0 auto"></div></div><div class="mcba">' + e(d.a) + "</div>" +
     '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
-  if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button></div></div>";
+  if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button>" + (d.q > 0 ? '<button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button>" : "") + "</div></div>";
   if (d.unread !== null && d.unread !== undefined)
     h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
       '<div class="card tile" style="text-align:center;cursor:default"><div class="n" style="font-size:20px;line-height:1.55">' + (d.last ? ago(d.last).replace(" назад", "") : "—") + '</div><div class="l">последнее письмо' + (d.lfrom ? " · " + e(d.lfrom) : "") + "</div></div></div>";
@@ -5736,7 +5854,7 @@ async function vMy() {
   $("#myrest").innerHTML = rest;
   // Кнопки
   const fix = {
-    space: () => jump($("#myspace")), fwd: () => myFwd(d), log: () => jump($("#mylog")), pass: () => $("#mp").click(), dev: () => addDevice(vMy), watch: async () => { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vMy(); },
+    more: () => (PREVIEW ? call("myquotareq").catch(fail) : quotaReq(d)), space: () => jump($("#myspace")), fwd: () => myFwd(d), log: () => jump($("#mylog")), pass: () => $("#mp").click(), dev: () => addDevice(vMy), watch: async () => { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vMy(); },
     vac: async () => { await call("myvac", { on: false }); toast("Автоответ выключен"); vMy(); },
   };
   M.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => Promise.resolve().then(fix[b.dataset.fix]).catch(fail)));
@@ -5829,7 +5947,7 @@ async function setupProg() {
 function vSetup() {
   PLAT = PLAT || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
   const PLI = { android: "phone", iphone: "phone", windows: "laptop", mac: "laptop", web: "globe" };
-  let h = (myBox() ? '<div id="sprog"></div>' : "") + '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + ic(PLI[k]) + t + "</button>").join("") + "</div>";
+  let h = (myBox() ? '<div id="sprog"></div>' : PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") + '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + ic(PLI[k]) + t + "</button>").join("") + "</div>";
   h += howto(PLAT);
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
   if (myBox()) {
@@ -5859,6 +5977,7 @@ function vSetup() {
   if ($("#pvs")) $("#pvs").onclick = pickPreview;
   if ($("#qi")) $("#qi").onclick = () => qrShow("profile", "iPhone: профиль почты", "Наведите камеру iPhone → откроется Safari → «Разрешить» → в «Настройках» «Профиль загружен» → «Установить». Внутри — отдельный пароль приложения. Код одноразовый, действует 15 минут.");
   setupProg();
+  if ($("#slink")) $("#slink").onclick = () => regLink();
   if ($("#qa")) $("#qa").onclick = () => qrShow("android", "Android: данные для входа", "Наведите камеру — появятся сервер и логин. В Thunderbird или «Почте»: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит.");
 }
 
@@ -6285,9 +6404,9 @@ web_api() {
   esac
   [[ "$role" != "none" ]] || { werr "Нет доступа"; return; }
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regtoggle|adm_regmode|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mywprefs|myqr) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mywprefs|myqr|myquotareq) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   case "$act" in
@@ -6338,6 +6457,18 @@ web_api() {
       { [[ -r "$af" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$af"; echo "$now"; } >"$af.tmp" && mv -f "$af.tmp" "$af"
       max_send "$(mx_msg "💬" "Вопрос от пользователя" "👤 $(h "${nm:-без имени}") · 📮 $(h "$(nolink "$box")")" "" "$(h "$a")")" \
         "$(kb "$(kb_row "✍️ Ответить|wait:ureply:$uid" "📮 Ящик|e/mb:$box")")" >/dev/null 2>&1 || { werr "Не удалось отправить — попробуйте позже"; return; }
+      jq -cn '{ok: true}' ;;
+    myquotareq)
+      x=$(jq -r '.gb // "" | tostring' <<<"$args")
+      q_gb_ok "$x" || { werr "Выберите размер"; return; }
+      local qw qc
+      read -r qc _ < <(q_now "$box")
+      (( qc > 0 )) || { werr "У ящика нет ограничения по размеру"; return; }
+      (( x == 0 || x > qc )) || { werr "Выберите размер больше нынешнего ($qc ГБ)"; return; }
+      qw=$(q_req_wait "$uid")
+      (( qw == 0 )) || { werr "Запрос уже отправлен — повторить можно через $(( (qw + 3599) / 3600 )) ч"; return; }
+      q_req_send "$uid" "$box" "$x" "$nm" >/dev/null 2>&1 || { werr "Не удалось отправить — попробуйте позже"; return; }
+      touch "$BASE_DIR/qreq-$uid"
       jq -cn '{ok: true}' ;;
     mywprefs)
       local wq wf wp w
@@ -6427,8 +6558,15 @@ web_api() {
     adm_regok|adm_regno)
       a=$(jq -r '.id // ""' <<<"$args")
       [[ "$a" =~ ^[A-Za-z0-9]+$ ]] || { werr "Нет такой заявки"; return; }
-      out=$(reg_decide "$a" "${act#adm_reg}") || { werr "$out"; return; }
+      x=$(jq -r '.q // "" | tostring' <<<"$args")
+      [[ -z "$x" ]] || q_gb_ok "$x" || { werr "Размер — целое число ГБ (0 — без ограничения)"; return; }
+      out=$(RC_QUOTA="$x" reg_decide "$a" "${act#adm_reg}") || { werr "$out"; return; }
       jq -cn --arg m "$out" '{ok: true, message: $m}' ;;
+    adm_regquota)
+      x=$(jq -r '.gb // "" | tostring' <<<"$args")
+      q_gb_ok "$x" || { werr "Размер — целое число ГБ (0 — без ограничения)"; return; }
+      reg_load; REG_QUOTA="$x"; reg_save
+      jq -cn --arg m "Новым ящикам: $(q_label "$x")" '{ok: true, message: $m}' ;;
     adm_regtoggle)
       reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
       jq -cn --arg o "$REG_ON" '{ok: true, on: ($o == "1")}' ;;
@@ -7005,6 +7143,7 @@ bot_user_box() { # UID АДРЕС
       "📩 Новые письма в MAX: $( [[ $w == 1 ]] && echo включены || echo выключены)")
   rows=()
   if wb=$(web_button "$uid"); then rows+=("$(kb_row "$wb")"); fi
+  (( q > 0 )) && rows+=("$(kb_row "💽 Попросить больше места|u/qreq")")
   rows+=("$(kb_row "🔐 Новый пароль|u/pass" "🔑 Пароль для телефона|u/app")"
         "$(kb_row "$( [[ $vac == true ]] && echo "🏖️ Выключить автоответ" || echo "🏖️ Автоответ")|u/vac" "↪️ Пересылка|u/fwd")"
         "$(kb_row "$( [[ $w == 1 ]] && echo "🔕 Не присылать письма" || echo "📩 Письма в MAX")|u/watch" "📲 Настроить почту|u/help")"
@@ -7042,10 +7181,66 @@ bot_help_menu() { # [АДРЕС]
 # Заявка администраторам: новый ящик или привязка существующего
 reg_notify_admins() { # ID ВИД АДРЕС ИМЯ UID
   local t
+  reg_load
   if [[ "$2" == "new" ]]; then t="🙋 Заявка на почтовый ящик"; else t="🔗 Привязать ящик к MAX"; fi
   max_send "$(mx_msg "${t%% *}" "${t#* }" "👤 $(h "$4") · <code>$5</code>" "📮 $(h "$(nolink "$3")")" "" \
     "$( [[ "$2" == "new" ]] && echo "Создать ящик? Пароль бот пришлёт человеку сам." || echo "Человек сможет менять пароль ящика, автоответ и пересылку.")")" \
-    "$(kb "$(kb_row "✅ $( [[ "$2" == "new" ]] && echo Создать || echo Привязать)|regok:$1" "✖ Отклонить|regno:$1")")" >/dev/null 2>&1 || true
+    "$(if [[ "$2" == "new" ]]; then kb "$(kb_row "✅ Создать · $(q_label "${REG_QUOTA:-0}")|regok:$1")" "$(kb_row "📏 Другой размер|e/rqok:$1" "✖ Отклонить|regno:$1")"
+       else kb "$(kb_row "✅ Привязать|regok:$1" "✖ Отклонить|regno:$1")"; fi)" >/dev/null 2>&1 || true
+}
+
+# --- Размер ящика (квота) кнопками ---------------------------------------------
+QUOTA_STEPS="1 2 5 10 20 50 100"
+q_label() { if (( ${1:-0} > 0 )); then echo "$1 ГБ"; else echo "без ограничения"; fi; }
+# q_rows ПРЕФИКС ТЕКУЩАЯ_ГБ [ТОЛЬКО_БОЛЬШЕ] → строки кнопок (по одной на строку вывода): ПРЕФИКС:ГБ
+q_rows() {
+  local p="$1" cur="${2:-}" up="${3:-}" g
+  local -a b=()
+  for g in $QUOTA_STEPS; do
+    [[ -z "$up" ]] || (( g > up )) || continue
+    b+=("$( [[ "$g" == "$cur" ]] && echo "✅ ")$g ГБ|$p:$g")
+  done
+  (( ${#b[@]} == 0 )) || kb_row "${b[@]:0:4}"
+  (( ${#b[@]} <= 4 )) || kb_row "${b[@]:4}"
+  kb_row "$( [[ "$cur" == "0" ]] && echo "✅ ")♾ Без ограничения|$p:0"
+}
+q_gb_ok() { [[ "$1" =~ ^[0-9]+$ ]] && (( $1 <= 10000 )); }
+# Размер ящика в ГБ сейчас (0 — без ограничения) и занято байт: печатает «ГБ БАЙТ»
+q_now() {
+  local acc
+  acc=$(st_cli get account "$(mb_resolve "$1")" --json 2>/dev/null || echo '{}')
+  jq -r '"\(((.quotas.maxDiskQuota // 0) / 1073741824) | round) \(.usedDiskQuota // 0)"' <<<"$acc"
+}
+# q_apply АДРЕС ГБ — сменить размер и сказать владельцу в MAX; печатает итог, код 1 — ошибка
+q_apply() {
+  local out used
+  out=$(mb_quota "$1" "$2" </dev/null 2>&1) || { strip_ansi <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | grep -v '^$' | tail -n 2; return 1; }
+  read -r _ used < <(q_now "$1")
+  mu_tell "$1" "$(mx_msg "💽" "Размер ящика изменён" "📮 $(h "$(nolink "$1")")" "Теперь: <b>$(q_label "$2")</b> · занято $(human_bytes "${used:-0}")")"
+  echo "Размер $1: $(q_label "$2")$( (( $2 > 0 && ${used:-0} > $2 * 1073741824 )) && echo " — меньше, чем уже занято: новые письма не придут, пока не освободится место")"
+}
+# Экран выбора размера ящика для администратора
+bot_screen_qpick() { # АДРЕС
+  local a="$1" cur used
+  [[ -n "$(mb_resolve "$a")" ]] || { scr "$(mx_msg "❓" "Ящика $(h "$a") нет")" "$(kb "$(kb_row "⬅️ Ящики|e/boxes")")"; return 0; }
+  read -r cur used < <(q_now "$a")
+  local -a rows=()
+  mapfile -t rows < <(q_rows "e/qset:$a" "$cur")
+  rows+=("$(kb_row "✍️ Своё число|e/wait:quota:$a" "⬅️ Ящик|e/mb:$a")")
+  scr "$(mx_msg "📏" "Размер ящика" "📮 <b>$(h "$(nolink "$a")")</b>" "Сейчас: $(q_label "$cur") · занято $(human_bytes "$used")" "" "Выберите новый размер. Если он меньше занятого, новые письма перестанут приходить, пока владелец не освободит место.")" "$(kb "${rows[@]}")"
+}
+# Пользователь просит больше места: администраторам — кнопки размеров
+q_req_send() { # UID АДРЕС ГБ ИМЯ
+  local cur used
+  read -r cur used < <(q_now "$2")
+  max_send "$(mx_msg "💽" "Просят больше места" "👤 $(h "${4:-без имени}") · 📮 $(h "$(nolink "$2")")" \
+    "Сейчас: $(q_label "$cur") · занято $(human_bytes "$used")$( (( cur > 0 )) && echo " ($(( used * 100 / (cur * 1073741824) ))%)")" "Просит: <b>$(q_label "$3")</b>")" \
+    "$(kb "$(kb_row "✅ Дать $(q_label "$3")|qok:$2:$3")" "$(kb_row "📏 Другой размер|e/qpick:$2" "✖ Отказать|qno:$2")")"
+}
+q_req_wait() { # UID → секунд до следующего запроса (0 — можно)
+  local f="$BASE_DIR/qreq-$1" t
+  [[ -r "$f" ]] || { echo 0; return; }
+  t=$(( $(stat -c %Y "$f") + 43200 - $(date +%s) )); (( t > 0 )) || t=0; echo "$t"
 }
 
 # reg_decide ID ok|no — решение по заявке: создать/привязать ящик или отказать, человеку пишет бот.
@@ -7234,6 +7429,28 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
       [[ -z "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Ящик уже привязан"; return 0; }
       printf '%s|%s|%s\n' ulink "" "$(date +%s)" >"$wait"
       body=$(scr "$(mx_msg "🔗" "Привязать свой ящик · шаг 1 из 2" "Пришлите адрес ящика на этом сервере." "Затем я попрошу пароль от него — так видно, что ящик ваш. Один ящик можно привязать только к одному человеку.")" "$cancel") ;;
+    qreq|qreqs)
+      [[ -n "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Сначала получите ящик"; return 0; }
+      local qc qu qw
+      read -r qc qu < <(q_now "$a")
+      (( qc > 0 )) || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "У ящика нет ограничения"; return 0; }
+      qw=$(q_req_wait "$uid")
+      if (( qw > 0 )); then
+        body=$(scr "$(mx_msg "⏳" "Запрос уже отправлен" "Администратор получил его. Повторить можно через $(( (qw + 3599) / 3600 )) ч.")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+      elif [[ "$act" == qreq ]]; then
+        local -a qr=()
+        mapfile -t qr < <(q_rows "u/qreqs" "" "$qc")
+        qr+=("$(kb_row "✖ Отмена|u/home")")
+        body=$(scr "$(mx_msg "💽" "Больше места" "📮 $(h "$(nolink "$a")")" "Сейчас: $(q_label "$qc") · занято $(human_bytes "$qu") ($(( qu * 100 / (qc * 1073741824) ))%)" "" "Сколько нужно? Администратор получит запрос и решит.")" "$(kb "${qr[@]}")")
+      else
+        q_gb_ok "$arg" && { (( arg == 0 || arg > qc )); } || { bot_answer "$cb" "" "Выберите размер больше нынешнего"; return 0; }
+        if q_req_send "$uid" "$a" "$arg" "$nm" >/dev/null 2>&1; then
+          touch "$BASE_DIR/qreq-$uid"
+          body=$(scr "$(mx_msg "📨" "Запрос отправлен" "Просите: <b>$(q_label "$arg")</b>." "Когда администратор решит, я напишу сюда. А пока можно освободить место — очистить «Корзину» и «Спам».")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+        else
+          body=$(scr "$(mx_msg "❌" "Не получилось отправить" "Попробуйте позже.")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+        fi
+      fi ;;
     linkreq)
       [[ -z "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Ящик уже привязан"; return 0; }
       rm -f "$wait"
@@ -7318,7 +7535,8 @@ bot_screen_users() {
     while IFS=$'\t' read -r rid kind u c a n ts; do
       [[ -n "$rid" ]] || continue
       L+=("• $(h "$n") → $(h "$(nolink "$a")")$( [[ "$kind" == link ]] && echo " (привязать свой)")")
-      rows+=("$(kb_row "✅ ${a%@*}|e/regok:$rid" "✖ Отклонить|e/regno:$rid")")
+      if [[ "$kind" == link ]]; then rows+=("$(kb_row "✅ ${a%@*}|e/regok:$rid" "✖ Отклонить|e/regno:$rid")")
+      else rows+=("$(kb_row "✅ ${a%@*} · $(q_label "$REG_QUOTA")|e/regok:$rid" "📏|e/rqok:$rid" "✖|e/regno:$rid")"); fi
     done <"$REG_REQ"
   fi
   if [[ -s "$MU_FILE" ]]; then
@@ -7337,7 +7555,7 @@ bot_screen_users() {
   [[ "$(reg_mode)" == req ]] || rm+=("📝 По заявкам|e/regmode:req")
   [[ "$(reg_mode)" == off ]] || rm+=("🔒 Закрыть|e/regmode:off")
   rows+=("$(kb_row "${rm[@]}")" "$(kb_row "🎟 Приглашения|e/inv")")
-  rows+=("$(kb_row "📏 Квота новых|e/wait:regquota" "🌐 Домены|e/wait:regdom")")
+  rows+=("$(kb_row "📏 Размер новых: $(q_label "$REG_QUOTA")|e/rqpick" "🌐 Домены|e/wait:regdom")")
   rows+=("$(kb_row "⬅️ Почта|e/sec:mail" "🔄 Обновить|e/users")")
   scr "$(mx_msg "🙋" "Пользователи и заявки" "${L[@]}")" "$(kb "${rows[@]}")"
 }
@@ -7711,8 +7929,8 @@ web_mb() {
       out=$(mb_signature "$a" "$x" </dev/null 2>&1) || rc=$? ;;
     quota)
       x=$(jq -r '.gb // "" | tostring' <<<"$args")
-      [[ "$x" =~ ^[0-9]+$ ]] && (( x <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
-      out=$(mb_quota "$a" "$x" </dev/null 2>&1) || rc=$? ;;
+      q_gb_ok "$x" || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
+      out=$(q_apply "$a" "$x") || rc=$? ;;
     log)
       out=$(MAILLOG_LINES=40 do_maillog "$a" 72 </dev/null 2>&1) || true
       jq -cn --arg t "$(strip_ansi <<<"$out" | grep -v -e '^[[:space:]]*$' -e '^━━━' | tail -n 45 | cut -c1-160)" '{text: $t}'; return ;;
@@ -7986,7 +8204,7 @@ bot_menu_kb() { # [ЧИСЛО_ЗАЯВОК]
      "$(kb_row "📡 Сеть и DNS|e/sec:net" "💾 Бэкапы|e/sec:backup")" \
      "$(kb_row "🔄 Обновления|e/updates" "🖥 Сервер|e/sec:server")" \
      "$(kb_row "🔔 Оповещения|e/sec:notify" "👥 Доступ|e/people")" \
-     "$(kb_row "🧹 Очистить чат|e/ask:clean")"
+     "$(kb_row "👤 Мой ящик|u/home" "🧹 Очистить чат|e/ask:clean")"
 }
 
 bot_screen_section() {
@@ -8068,7 +8286,7 @@ bot_screen_mb() {
   scr "$(mx_msg "📮" "$a" "${L[@]}")" "$(kb \
     "$(kb_row "🔐 Новый пароль|e/ask:mbpass:$a" "🔑 Пароль приложения|e/mbapp:$a")" \
     "$(kb_row "🏖️ Автоответ: $( [[ $vac == true ]] && echo выкл. || echo вкл.)|e/mbvac:$a" "↪️ Пересылка|e/wait:fwd:$a")" \
-    "$(kb_row "📏 Квота|e/wait:quota:$a" "📩 В MAX: $( [[ $w == вкл ]] && echo выкл. || echo вкл.)|e/mbwatch:$a")" \
+    "$(kb_row "📏 Размер ящика|e/qpick:$a" "📩 В MAX: $( [[ $w == вкл ]] && echo выкл. || echo вкл.)|e/mbwatch:$a")" \
     "$(kb_row "📜 Журнал|e/mblog:$a" "🗑️ Спам|e/mbspam:$a")" \
     "$(kb_row "📦 Скопировать письма|e/mbcp:$a" "🔀 Сменить адрес|e/mbmv:$a")" \
     "$(kb_row "$( [[ "$snd" == off ]] && echo "✉️ Разрешить отправку|e/sendon:$a" || echo "⛔ Запретить отправку|e/ask:sendoff:$a")" "➖ Удалить ящик|e/ask:mbdel:$a")" \
@@ -8148,7 +8366,12 @@ bot_screen_queue() {
   q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
   n=$(grep -c . <<<"$q" || true)
   lines=$(jq -r '.recipients | to_entries[] | "• \(.key) — \(.value.status["@type"] // "?")\(if .value.status.errorMessage then ": " + .value.status.errorMessage else "" end)"' <<<"$q" 2>/dev/null | head -n 10 | cut -c1-160)
-  scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "${lines:-Пусто — все письма ушли.}")")" "$(kb "$(back_row queue)")"
+  if (( ${n:-0} > 0 )); then
+    scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "$lines")" "" "Stalwart повторяет отправку сам, но после нескольких неудач — всё реже, до суток. Если причина устранена, отправьте сейчас.")" \
+      "$(kb "$(kb_row "🔁 Отправить сейчас|e/qretry")" "$(back_row queue)")"
+  else
+    scr "$(mx_msg "📬" "Очередь отправки: 0" "Пусто — все письма ушли.")" "$(kb "$(back_row queue)")"
+  fi
 }
 
 bot_screen_cmd() { # ЗНАЧОК ЗАГОЛОВОК ДЕЙСТВИЕ КОМАНДА...
@@ -8547,7 +8770,7 @@ bot_wait_handle() {
         addr=$(mb_addr "$addr")
         bot_send "$chat" "$(mx_msg "✅" "Ящик создан" "📮 Логин: <code>$(h "$addr")</code>" "🔐 Пароль: <code>$(h "$pass")</code>" "" \
           "IMAP $MAIL_HOSTNAME:993 SSL · SMTP $MAIL_HOSTNAME:465 SSL" "Удалите это сообщение, когда передадите пароль.")" \
-          "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$addr" "📋 Ящики|e/boxes")")"
+          "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$addr" "📏 Размер ящика|e/qpick:$addr")" "$(kb_row "📋 Ящики|e/boxes")")"
       else bot_send_out "📮" "Ящик не создан" 1 "$out"; fi ;;
     sendto)
       valid_email "$text" || { bot_send "$chat" "$(mx_msg "❌" "Это не похоже на адрес" "$(h "$text")")"; return 0; }
@@ -8555,8 +8778,8 @@ bot_wait_handle() {
       bot_send "$chat" "$(mx_msg "⏳" "Отправляю тестовое письмо" "📮 $(h "$text") · результат придёт через 1–3 минуты")" ;;
     quota)
       [[ "$text" =~ ^[0-9]+$ ]] || { bot_send "$chat" "$(mx_msg "❌" "Нужно целое число гигабайт")"; return 0; }
-      out=$(mb_quota "$arg" "$text" 2>&1) || rc=$?
-      bot_send_out "📏" "Квота $arg" "$rc" "$out" ;;
+      out=$(q_apply "$arg" "$text") || rc=$?
+      bot_send_out "📏" "Размер ящика $arg" "$rc" "$out" ;;
     fwd)
       out=$(mb_forward "$arg" "$text" copy 2>&1) || rc=$?
       bot_send_out "↪️" "Пересылка $arg" "$rc" "$out" ;;
@@ -8608,6 +8831,9 @@ bot_action() {
     sec)     body=$(bot_screen_section "$arg") || return 0 ;;
     status)  body=$(bot_screen_status) ;;
     queue)   body=$(bot_screen_queue) ;;
+    qretry)
+      out=$(st_queue_retry); sleep 8
+      bot_answer "$cb" "$(bot_screen_queue)" "🔁 Повторно: ${out:-0}"; return 0 ;;
     log)     body=$(MAILLOG_LINES=25 bot_screen_cmd "📜" "Журнал писем за сутки" log do_maillog "" 24) ;;
     spam)    body=$(bot_screen_cmd "🗑️" "Спам за сутки" spam do_spam) ;;
     boxes)   body=$(bot_screen_boxes) ;;
@@ -8661,14 +8887,55 @@ bot_action() {
     regmode)
       reg_load; reg_mode_set "$arg" || return 0
       body=$(bot_screen_users) ;;
-    regok|regno)
-      reg_decide "$arg" "${act#reg}" >/dev/null || true
+    qpick)   body=$(bot_screen_qpick "$arg") ;;
+    qset|qok)
+      local qa="${arg%:*}" qg="${arg##*:}"
+      [[ "$qa" == *@* ]] && q_gb_ok "$qg" || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
+      out=$(q_apply "$qa" "$qg") || rc=$?
+      rm -f "$BASE_DIR/qreq-$(mu_line_addr "$qa" | cut -f1)" 2>/dev/null
+      if [[ "$act" == qset ]]; then
+        bot_answer "$cb" "$(bot_screen_mb "$qa")" "$( ((rc)) && echo "❌ $out" || echo "📏 $(q_label "$qg")")"
+      else
+        bot_answer "$cb" "$(scr "$(mx_msg "$( ((rc)) && echo "❌" || echo "✅")" "$( ((rc)) && echo "Размер не изменён" || echo "Размер ящика увеличен")" "$(h "$out")" "$( ((rc)) || echo "Владельцу ящика пришло сообщение.")")" "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$qa" "📋 Меню|menu")")")" ""
+      fi
+      return 0 ;;
+    qno)
+      [[ "$arg" == *@* ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
+      mu_tell "$arg" "$(mx_msg "💽" "Размер ящика не изменён" "Администратор пока не увеличил размер $(h "$(nolink "$arg")")." "Освободить место: «Мой ящик» → «Место в ящике» — очистите «Корзину» и «Спам», удалите старые письма с вложениями.")"
+      bot_answer "$cb" "$(scr "$(mx_msg "✖" "Отказано" "📮 $(h "$(nolink "$arg")") — владельцу пришло сообщение.")" "$(kb "$(kb_row "📋 Меню|menu")")")" ""
+      return 0 ;;
+    rqpick)
+      reg_load
+      local -a qr=()
+      mapfile -t qr < <(q_rows "e/rqset" "$REG_QUOTA")
+      qr+=("$(kb_row "✍️ Своё число|e/wait:regquota" "⬅️ Пользователи|e/users")")
+      body=$(scr "$(mx_msg "📏" "Размер новых ящиков" "Сейчас: <b>$(q_label "$REG_QUOTA")</b>" "Такой размер получат ящики, созданные через бота: по заявке, приглашению или открытой регистрации. При одобрении заявки можно выбрать другой.")" "$(kb "${qr[@]}")") ;;
+    rqset)
+      q_gb_ok "$arg" || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
+      reg_load; REG_QUOTA="$arg"; reg_save
+      bot_answer "$cb" "$(bot_screen_users)" "📏 Новым ящикам: $(q_label "$arg")"; return 0 ;;
+    rqok)
+      local rl2 rn2 ra2
+      rl2=$(tsv_get "$REG_REQ" 1 "$arg") || { bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "Заявка уже обработана")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" ""; return 0; }
+      ra2=$(cut -f5 <<<"$rl2"); rn2=$(cut -f6 <<<"$rl2")
+      reg_load
+      local -a qr=()
+      mapfile -t qr < <(q_rows "e/regokq:$arg" "$REG_QUOTA")
+      qr+=("$(kb_row "✖ Отклонить|e/regno:$arg" "🙋 Пользователи|e/users")")
+      body=$(scr "$(mx_msg "📏" "Какого размера ящик?" "👤 $(h "$rn2") · 📮 $(h "$(nolink "$ra2")")" "" "Нажмите размер — ящик создастся сразу, пароль бот пришлёт человеку сам.")" "$(kb "${qr[@]}")") ;;
+    regok|regno|regokq)
+      if [[ "$act" == regokq ]]; then
+        q_gb_ok "${arg##*:}" || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
+        RC_QUOTA="${arg##*:}" reg_decide "${arg%%:*}" ok >/dev/null || true
+      else
+        reg_decide "$arg" "${act#reg}" >/dev/null || true
+      fi
       case "$RD_ST" in
         gone) bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "Заявка уже обработана")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
         no)   bot_answer "$cb" "$(scr "$(mx_msg "✖" "Заявка отклонена" "👤 $(h "$RD_NAME") · 📮 $(h "$(nolink "$RD_ADDR")")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
         has)  bot_answer "$cb" "$(scr "$(mx_msg "ℹ️" "У человека уже есть ящик" "$(h "$RD_MSG")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
         fail) bot_answer "$cb" "$(scr "$(mx_msg "❌" "Ящик не создан" "$(h "$RD_MSG")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
-        new)  bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик создан" "📮 $(h "$(nolink "$RD_ADDR")") · 👤 $(h "$RD_NAME")" "Логин и пароль отправлены человеку в MAX.")" "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$RD_ADDR" "🙋 Пользователи|e/users")")")" "" ;;
+        new)  bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик создан" "📮 $(h "$(nolink "$RD_ADDR")") · 👤 $(h "$RD_NAME")" "💽 Размер: $(q_label "$(q_now "$RD_ADDR" | cut -d' ' -f1)")" "Логин и пароль отправлены человеку в MAX.")" "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$RD_ADDR" "📏 Размер|e/qpick:$RD_ADDR")" "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
         *)    bot_answer "$cb" "$(scr "$(mx_msg "✅" "Ящик привязан" "📮 $(h "$(nolink "$RD_ADDR")") · 👤 $(h "$RD_NAME")")" "$(kb "$(kb_row "🙋 Пользователи|e/users")")")" "" ;;
       esac
       return 0 ;;
@@ -9404,9 +9671,14 @@ hook_watch() {
   if [[ -z "$why" ]] && ! hook_subscribed; then
     if [[ -f "$HOOK_DOWN" ]] || ! [[ -f "$BASE_DIR/hook-sub" ]]; then
       hook_subscribe || why="MAX не принимает адрес webhook"
+    elif [[ -f "$BASE_DIR/hook-resub" ]] && (( $(date +%s) - $(stat -c %Y "$BASE_DIR/hook-resub") < 6 * 3600 )); then
+      # Переподписались недавно, а MAX снова снял подписку: до нас правда не достучаться
+      why="MAX снова снял подписку: сервер не отвечал ему по https (порт 443 закрыт снаружи или сервер отвечал слишком медленно)"
     else
-      # Подписка была, а MAX её снял: значит, долго не мог до нас достучаться
-      why="MAX снял подписку: сервер не отвечал ему по https (порт 443 закрыт снаружи?)"
+      # MAX снимает подписку, когда сервер недолго недоступен (перезагрузка, обновление) — подписываемся заново
+      touch "$BASE_DIR/hook-resub"
+      printf '%s webhook: MAX снял подписку (сервер был недоступен) — подписываюсь заново\n' "$(date -Is)"
+      hook_subscribe || why="MAX не принимает адрес webhook"
     fi
   fi
   if [[ -z "$why" ]]; then
@@ -12460,6 +12732,10 @@ do_test_send() (
     printf 'Яндекс: «⋯» → «Свойства письма» — строки spf=pass, dkim=pass, dmarc=pass.\r\n'
   } >"$tmp"
 
+  # Пробные письма прошлых тестов, застрявшие в очереди, мешают следить за новым — убираем их
+  for i in $(st_cli query queuedmessage --where returnPath="$addr" --fields id --json 2>/dev/null | jq -r '.id // empty' 2>/dev/null); do
+    [[ "$i" =~ ^[A-Za-z0-9]+$ ]] && st_cli delete queuedmessage --ids "$i" >/dev/null 2>&1
+  done
   step "✉️  Отправка: $addr → $to"
   out=$(mail_curl "smtps://$MAIL_HOSTNAME:465" "$addr" "$pass" --mail-from "$addr" --mail-rcpt "$to" --upload-file "$tmp" 2>&1) \
     || die "Сервер не принял письмо: $out"
@@ -12671,6 +12947,14 @@ do_health() (
     fi
   else
     good "DNS в контейнерах работает"
+    # DNS уже в порядке, а письма ждут повтора из-за прошлой ошибки DNS — отправить сейчас
+    if container_running stalwart-mail && host_dns_ready && docker exec stalwart-mail getent hosts gmail.com >/dev/null 2>&1; then
+      local qs; qs=$(st_queue_dns_stuck)
+      if (( ${qs:-0} > 0 )); then
+        st_queue_retry >/dev/null 2>&1
+        good "Письма, ждавшие из-за прошлой ошибки DNS, отправлены повторно: $qs"
+      fi
+    fi
   fi
   if docker inspect nextcloud-aio-apache >/dev/null 2>&1; then
     if container_running nextcloud-aio-apache; then good "Nextcloud работает"; else bad c-nc "Nextcloud остановлен"; fi
