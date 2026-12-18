@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.29.0"
+JS_VERSION="1.29.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -711,6 +711,7 @@ st_spam_threshold() {
 # лёгкие настройки Stalwart (без переустановки контейнеров)
 do_post_update() {
   setup_logrotate >/dev/null 2>&1 || true
+  docker_dns_guard >/dev/null 2>&1 || true
   setup_cron_jobs
   if container_running stalwart-mail; then st_spam_threshold; postmaster_ensure; fi
   web_sync >/dev/null 2>&1 || true
@@ -865,6 +866,57 @@ do_ports() {
 # ============================================================================
 # Docker и UFW
 # ============================================================================
+# DNS для контейнеров. Docker запоминает DNS из /etc/resolv.conf в момент запуска контейнера.
+# Если при загрузке Docker стартовал раньше, чем DHCP выдал DNS (интерфейс «allow-hotplug»
+# не задерживает загрузку), контейнеры получают 127.0.0.1, где никто не отвечает, — почта
+# не находит серверы получателей («DNS resolution error … Server Failure»), пока контейнер
+# не перезапустят. Поэтому Docker ждёт DNS при загрузке, а проверка здоровья лечит застрявшие.
+host_dns_ready() { awk '$1 == "nameserver" && $2 !~ /^(127\.0\.0\.1|::1)$/ { f = 1 } END { exit !f }' /etc/resolv.conf 2>/dev/null; }
+
+docker_dns_guard() {
+  local sc=/usr/local/sbin/js-mail-wait-dns dd=/etc/systemd/system/docker.service.d new
+  new=$(cat <<'EOF'
+#!/bin/sh
+# js-mail: Docker ждёт DNS от DHCP (до 90 с), иначе контейнеры останутся без DNS до перезапуска
+i=0
+while [ $i -lt 90 ]; do
+  awk '$1 == "nameserver" && $2 !~ /^(127\.0\.0\.1|::1)$/ { f = 1 } END { exit !f }' /etc/resolv.conf 2>/dev/null && exit 0
+  sleep 1; i=$((i + 1))
+done
+echo "js-mail: DNS за 90 с не появился, Docker запускается без него" >&2
+exit 0
+EOF
+)
+  [[ "$(cat "$sc" 2>/dev/null)" == "$new" ]] || { printf '%s\n' "$new" >"$sc"; chmod 755 "$sc"; }
+  mkdir -p "$dd"
+  new=$'[Unit]\nAfter=network-online.target\n\n[Service]\nExecStartPre=-'"$sc"
+  if [[ "$(cat "$dd/js-mail-dns.conf" 2>/dev/null)" != "$new" ]]; then
+    printf '%s\n' "$new" >"$dd/js-mail-dns.conf"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+}
+
+# Работающие контейнеры, у которых DNS застрял на 127.0.0.1 / ::1 (а у сервера DNS уже есть)
+docker_dns_stale() {
+  host_dns_ready || return 0
+  local c f
+  for c in $(docker ps --format '{{.Names}}' 2>/dev/null); do
+    f=$(docker inspect -f '{{.ResolvConfPath}}' "$c" 2>/dev/null) || continue
+    [[ -r "$f" ]] && grep -q '^nameserver 127\.0\.0\.11' "$f" || continue
+    grep -qE '^# ExtServers: \[host\((127\.0\.0\.1|::1)\)( host\((127\.0\.0\.1|::1)\))*\]' "$f" && echo "$c"
+  done
+}
+
+# Перезапускает контейнеры с застрявшим DNS; печатает имена перезапущенных
+docker_dns_fix() {
+  local c out=()
+  for c in $(docker_dns_stale); do
+    docker restart -t 30 "$c" >/dev/null 2>&1 && out+=("$c")
+  done
+  (( ${#out[@]} )) && echo "${out[*]}"
+  return 0
+}
+
 setup_docker() {
   step "Docker Engine и Compose V2"
   local daemon=/etc/docker/daemon.json changed=0 tmp
@@ -901,6 +953,7 @@ EOF
     changed=0
   fi
   systemctl enable docker >/dev/null 2>&1 || true
+  docker_dns_guard
   if [[ $changed -eq 1 ]]; then systemctl restart docker; else systemctl start docker; fi
   docker info >/dev/null 2>&1 || die "Docker не запустился: journalctl -u docker"
 }
@@ -7419,6 +7472,7 @@ health_fix() {
     logs)    fix="Логи контейнеров разрослись: js-mail install ограничит их размер." ;;
     ram)     fix="Мало памяти: добавьте RAM или файл подкачки." ;;
     reboot)  fix="Нужна перезагрузка после обновления системы: js-mail reboot (или включите ночную перезагрузку в «Обновлениях»)." ;;
+    c-dns)   fix="Контейнеры остались без DNS (Docker запустился раньше сети). Перезапустите их: js-mail health — он делает это сам." ;;
     c-*|c)   fix="Контейнер не работает. Перезапуск со всеми настройками: js-mail install (пункт 16 меню)." ;;
     dfw)     fix="Защита портов Docker не работает: js-mail update." ;;
     *)       fix="Подробности: js-mail health --full на сервере." ;;
@@ -12302,7 +12356,12 @@ do_test_send() (
   if [[ $gone -eq 0 ]]; then
     err "За 3 минуты письмо не ушло — оно остаётся в очереди, Stalwart будет повторять попытки."
     [[ -n "$last" ]] && err "Последняя ошибка: ${last#*$'\t'}"
-    if relay_configured; then
+    if [[ "$last" =~ DNS\ resolution|lookup\ error ]] && [[ -n "$(docker_dns_stale)" ]]; then
+      note "У почты нет DNS: Docker запустился раньше, чем сеть выдала DNS. Исправление: js-mail health"
+      note "(перезапустит контейнеры), затем письмо из очереди уйдёт само."
+    elif [[ "$last" =~ DNS\ resolution|lookup\ error ]]; then
+      note "Почта не смогла найти сервер получателя в DNS. Проверьте домен получателя и DNS сервера: js-mail health."
+    elif relay_configured; then
       note "Проверьте релей: js-mail relay test, и что домен $MAIL_DOMAIN подтверждён в сервисе релея."
     else
       note "Частые причины: провайдер закрыл исходящий порт 25 (js-mail health, раздел «Порты»)"
@@ -12477,6 +12536,18 @@ do_health() (
   for c in npm stalwart-mail nextcloud-aio-mastercontainer; do
     if container_running "$c"; then good "$c работает"; else bad "c-$c" "Контейнер $c не работает"; fi
   done
+  local dnsfix
+  if [[ -n "$(docker_dns_stale)" ]]; then
+    dnsfix=$(docker_dns_fix)
+    if [[ -n "$(docker_dns_stale)" ]]; then
+      bad "c-dns" "У контейнеров нет DNS — почта не находит серверы получателей: $(docker_dns_stale | paste -sd' ' | sed 's/ /, /g')"
+    else
+      good "DNS в контейнерах восстановлен — перезапущены: ${dnsfix// /, }"
+      quiet && notify "$(mx_msg "🛠" "DNS в контейнерах восстановлен" "Docker запустился раньше, чем сеть выдала DNS, и почта не находила серверы получателей." "Перезапущены: ${dnsfix// /, }." "Письма из очереди уйдут сами.")" 2>/dev/null
+    fi
+  else
+    good "DNS в контейнерах работает"
+  fi
   if docker inspect nextcloud-aio-apache >/dev/null 2>&1; then
     if container_running nextcloud-aio-apache; then good "Nextcloud работает"; else bad c-nc "Nextcloud остановлен"; fi
   fi
