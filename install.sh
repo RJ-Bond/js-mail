@@ -20,7 +20,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.29.1"
+JS_VERSION="1.30.0"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3323,13 +3323,67 @@ reg_apply() {
   reg_notify_admins "$id" new "$RA_ADDR" "$name" "$uid"
   RA_ST=req
 }
-# reg_link_apply UID ЧАТ АДРЕС ИМЯ — запрос привязать существующий ящик; RA_ST req|err, RA_MSG
-reg_link_apply() {
-  local uid="$1" chat="$2" ad="${3,,}" nm="$4" l id
+# Один ящик — один пользователь. link_problem UID АДРЕС → текст, почему ящик нельзя привязать
+# (пусто — можно): нет такого, уже зарегистрирован за другим, на него ждёт чужая заявка
+link_problem() {
+  local uid="$1" ad="${2,,}" l
+  valid_email "$ad" || { echo "Это не похоже на адрес почты"; return; }
+  if [[ -z "$(mb_resolve "$ad")" || "$ad" == "${STALWART_ADMIN_USER,,}" ]]; then echo "Такого ящика на этом сервере нет"; return; fi
+  if l=$(mu_line_addr "$ad") && [[ "$(cut -f1 <<<"$l")" != "$uid" ]]; then
+    echo "Ящик $ad уже зарегистрирован за другим пользователем. Если это ваш ящик — напишите администратору"; return; fi
+  if l=$(req_of_addr "$ad") && [[ "$(cut -f3 <<<"$l")" != "$uid" ]]; then
+    echo "На ящик $ad уже подана заявка другим пользователем — дождитесь решения администратора"; return; fi
+  if l=$(mu_addr "$uid" 2>/dev/null) && [[ -n "$l" ]]; then echo "У вас уже есть ящик: $l"; return; fi
+}
+
+# mb_pass_ok АДРЕС ПАРОЛЬ — пароль подходит к ящику (вход в почтовый сервер от имени ящика)
+mb_pass_ok() {
+  local code
+  [[ -n "$2" && ${#2} -le 200 ]] || return 1
+  code=$(printf 'user = %s\n' "$(curl_cfg_q "${1,,}:$2")" \
+    | docker exec -i stalwart-mail curl -s -m 20 -o /dev/null -w '%{http_code}' -K - http://stalwart-mail:8080/jmap/session 2>/dev/null)
+  [[ "$code" == "200" ]]
+}
+
+# Неверные пароли при привязке: не больше 5 в час на человека и 30 в час всего — подбор не пройдёт,
+# а почтовый сервер не заблокирует сам себя за неудачные входы
+LINK_FAILS="$BASE_DIR/link-fails"
+link_fails() { # [UID] → сколько неудач за час
+  [[ -r "$LINK_FAILS" ]] || { echo 0; return; }
+  awk -v t=$(( $(date +%s) - 3600 )) -v u="${1:-}" '$1 >= t && (u == "" || $2 == u) {n++} END {print n + 0}' "$LINK_FAILS"
+}
+link_fail_add() {
+  [[ -r "$LINK_FAILS" ]] && awk -v t=$(( $(date +%s) - 3600 )) '$1 >= t' "$LINK_FAILS" >"$LINK_FAILS.tmp" && mv "$LINK_FAILS.tmp" "$LINK_FAILS"
+  printf '%s %s %s\n' "$(date +%s)" "$1" "${2,,}" >>"$LINK_FAILS"; chmod 600 "$LINK_FAILS"
+}
+
+# reg_link_pass UID ЧАТ АДРЕС ПАРОЛЬ ИМЯ — привязать свой ящик, подтвердив паролем; RA_ST link|err, RA_MSG
+reg_link_pass() {
+  local uid="$1" chat="$2" ad="${3,,}" pw="$4" nm="$5" prob left l
   RA_ST=err; RA_ADDR="$ad"; RA_MSG=""
-  valid_email "$ad" || { RA_MSG="Это не похоже на адрес почты"; return 1; }
-  if [[ -z "$(mb_resolve "$ad")" || "$ad" == "${STALWART_ADMIN_USER,,}" ]]; then RA_MSG="Такого ящика на этом сервере нет"; return 1; fi
-  if l=$(mu_line_addr "$ad") && [[ "$(cut -f1 <<<"$l")" != "$uid" ]]; then RA_MSG="Ящик уже привязан к другому человеку — обратитесь к администратору"; return 1; fi
+  prob=$(link_problem "$uid" "$ad"); [[ -z "$prob" ]] || { RA_MSG="$prob"; return 1; }
+  if (( $(link_fails "$uid") >= 5 || $(link_fails) >= 30 )); then
+    RA_MSG="Слишком много неверных паролей — попробуйте через час или попросите администратора"; return 1; fi
+  if ! mb_pass_ok "$ad" "$pw"; then
+    link_fail_add "$uid" "$ad"
+    left=$(( 5 - $(link_fails "$uid") ))
+    if (( left > 0 )); then RA_MSG="Пароль не подошёл. Осталось попыток: $left"
+    else RA_MSG="Пароль не подошёл. Попытки закончились — попробуйте через час или попросите администратора"; fi
+    (( $(link_fails "$uid") != 3 )) || notify_info "$(mx_msg "⚠️" "Подбор пароля к ящику?" "📮 $(h "$(nolink "$ad")") · 👤 $(h "$nm") · <code>$uid</code>" "Три неверных пароля подряд при привязке ящика.")"
+    return 1
+  fi
+  # заявка этого человека на тот же ящик больше не нужна
+  if l=$(req_of_uid "$uid") && [[ "$(cut -f5 <<<"$l")" == "$ad" ]]; then tsv_del "$REG_REQ" 1 "$(cut -f1 <<<"$l")"; fi
+  mu_set "$uid" "$chat" "$ad" "$nm" 0
+  notify_info "$(mx_msg "🔗" "Ящик привязан по паролю" "📮 $(h "$(nolink "$ad")") · 👤 $(h "$nm") · <code>$uid</code>")"
+  RA_ST="link"
+}
+
+# reg_link_apply UID ЧАТ АДРЕС ИМЯ — запрос администратору привязать ящик (если пароль забыт); RA_ST req|err, RA_MSG
+reg_link_apply() {
+  local uid="$1" chat="$2" ad="${3,,}" nm="$4" id prob
+  RA_ST=err; RA_ADDR="$ad"; RA_MSG=""
+  prob=$(link_problem "$uid" "$ad"); [[ -z "$prob" ]] || { RA_MSG="$prob"; return 1; }
   ! req_of_uid "$uid" >/dev/null || { RA_MSG="Заявка уже отправлена — дождитесь решения администратора"; return 1; }
   id=$(req_add link "$uid" "$chat" "$ad" "$nm")
   reg_notify_admins "$id" link "$ad" "$nm" "$uid"
@@ -4831,8 +4885,8 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["myqr", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
-const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Отправляю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…" };
+const QUIET = ["myqr", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Проверяю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Отправляю тестовое письмо…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
 function busyOn(action, args) {
@@ -5970,11 +6024,41 @@ function regDone(res, nc) {
   $("#rgn").onclick = async () => { try { ME = await call("me"); } catch (x) { return fail(x); } boot(); if (ME.box) setTimeout(() => go("setup"), 50); };
 }
 function regLink() {
-  const m = sheet("<h3>" + ic("userp") + ' Привязать свой ящик</h3><p class="muted">Адрес ящика на этом сервере. Администратор подтвердит, что он ваш, — после этого здесь откроются письма, пароль, автоответ и пересылка.</p><input id="lka" type="email" autocapitalize="off" placeholder="ivan@' + e(ME.host.replace(/^mail\./, "")) + '"><div class="btns"><button id="lks">' + ic("send") + "Отправить запрос</button></div>");
-  m.querySelector("#lks").onclick = async () => {
-    const b = m.querySelector("#lks"); b.disabled = true;
-    try { await call("reglink", { addr: m.querySelector("#lka").value.trim() }); m.close(); toast("Запрос отправлен — ответ придёт в бот"); vReg(); } catch (x) { fail(x); b.disabled = false; }
+  const m = sheet("<h3>" + ic("userp") + ' Привязать свой ящик</h3><p class="muted">Ящик на этом сервере, который у вас уже есть. Введите его пароль — так видно, что ящик ваш. Один ящик привязывается только к одному человеку.</p>' +
+    '<div class="lbl">Адрес</div><input id="lka" type="email" autocapitalize="off" autocomplete="username" placeholder="ivan@' + e(ME.host.replace(/^mail\./, "")) + '"><div class="rst" id="lkst"></div>' +
+    '<div class="lbl">Пароль от ящика</div><input id="lkp" type="password" autocomplete="current-password" placeholder="пароль"><div class="btns"><button class="big" id="lks" disabled>' + ic("ok") + "Привязать</button></div>" +
+    '<div class="muted" style="margin-top:12px;text-align:center"><a href="#" id="lkr">Не помню пароль — попросить администратора</a></div>');
+  const A = m.querySelector("#lka"), P = m.querySelector("#lkp"), B = m.querySelector("#lks"), st = m.querySelector("#lkst");
+  let ok = false, seq = 0, tm = 0;
+  const upd = () => { B.disabled = !(ok && P.value); };
+  const chk = async () => {
+    const v = A.value.trim().toLowerCase(), my = ++seq;
+    ok = false; upd();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { st.className = "rst"; st.textContent = ""; return; }
+    st.className = "rst wait"; st.textContent = "Проверяю…";
+    try {
+      const r = await call("reglinkchk", { addr: v });
+      if (my !== seq) return;
+      ok = r.ok; st.className = "rst " + (r.ok ? "ok" : "bad"); st.innerHTML = r.ok ? ic("check") + "Ящик найден — введите его пароль" : ic("x") + e(r.msg); upd();
+    } catch (x) { if (my === seq) { st.className = "rst bad"; st.textContent = x.message; } }
   };
+  A.oninput = () => { clearTimeout(tm); tm = setTimeout(chk, 450); };
+  P.oninput = upd;
+  P.onkeydown = (ev) => { if (ev.key === "Enter" && !B.disabled) B.click(); };
+  B.onclick = async () => {
+    B.disabled = true;
+    try {
+      const r = await call("reglink", { addr: A.value.trim(), pass: P.value });
+      P.value = ""; m.close(); hap("n", "success"); toast("Ящик " + r.addr + " привязан");
+      ME = await call("me"); boot(); if (ME.box) setTimeout(() => go("my"), 50);
+    } catch (x) { P.value = ""; fail(x); upd(); P.focus(); }
+  };
+  m.querySelector("#lkr").onclick = async (ev) => {
+    ev.preventDefault();
+    if (!ok) return toast("Сначала введите адрес ящика", true);
+    try { await call("reglink", { addr: A.value.trim() }); m.close(); toast("Запрос отправлен — ответ придёт в бот"); vReg(); } catch (x) { fail(x); }
+  };
+  setTimeout(() => A.focus(), 300);
 }
 function ownTabs() {
   const tabs = ME.role === "admin" ? ["dash", "events", "boxes", "people"] : [];
@@ -6195,7 +6279,7 @@ web_api() {
       return ;;
   esac
   case "$act" in
-    regmeta|regcheck|regsug|regdo|reglink)
+    regmeta|regcheck|regsug|regdo|reglink|reglinkchk)
       [[ -z "$box" ]] || { werr "У вас уже есть ящик"; return; }
       web_reg "$act" "$uid" "$nm" "$args"; return ;;
   esac
@@ -6581,9 +6665,20 @@ web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
         bot_send "u$uid" "$(reg_creds_text "$RA_ADDR" "$RA_PASS")" "$(reg_creds_kb)"
         jq -cn --arg a "$RA_ADDR" --arg p "$RA_PASS" '{st: "new", addr: $a, password: $p}'
       else jq -cn --arg a "$RA_ADDR" '{st: "req", addr: $a}'; fi ;;
+    reglinkchk)
+      l=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args")
+      [[ "$l" == *@*.* ]] || { jq -cn '{ok: false, msg: ""}'; return; }
+      l=$(link_problem "$uid" "$l")
+      jq -cn --arg m "$l" '{ok: ($m == ""), msg: $m}' ;;
     reglink)
-      reg_link_apply "$uid" "u$uid" "$(jq -r '.addr // ""' <<<"$args")" "$nm" || { werr "$RA_MSG"; return; }
-      jq -cn --arg a "$RA_ADDR" '{st: "req", addr: $a}' ;;
+      l=$(jq -r '.addr // "" | gsub("^\\s+|\\s+$"; "")' <<<"$args")
+      if jq -e '(.pass // "") != ""' >/dev/null <<<"$args"; then
+        reg_link_pass "$uid" "u$uid" "$l" "$(jq -r '.pass' <<<"$args")" "$nm" || { werr "$RA_MSG"; return; }
+        jq -cn --arg a "$RA_ADDR" '{st: "link", addr: $a}'
+      else
+        reg_link_apply "$uid" "u$uid" "$l" "$nm" || { werr "$RA_MSG"; return; }
+        jq -cn --arg a "$RA_ADDR" '{st: "req", addr: $a}'
+      fi ;;
   esac
 }
 
@@ -6982,6 +7077,11 @@ reg_decide() {
     echo "Ящик создан: $RD_ADDR ($RD_NAME), пароль отправлен в MAX"
   else
     if [[ -z "$(mb_resolve "$RD_ADDR")" ]]; then RD_ST=fail; RD_MSG="Ящика $RD_ADDR уже нет"; echo "$RD_MSG"; return 1; fi
+    if rp=$(mu_line_addr "$RD_ADDR") && [[ "$(cut -f1 <<<"$rp")" != "$ru" ]]; then
+      RD_ST=fail; RD_MSG="Ящик $RD_ADDR уже зарегистрирован за другим пользователем ($(cut -f4 <<<"$rp"))"
+      bot_send "$rc2" "$(mx_msg "✖" "Ящик не привязан" "$(h "$(nolink "$RD_ADDR")") уже зарегистрирован за другим пользователем.")" >/dev/null 2>&1 || true
+      echo "$RD_MSG"; return 1
+    fi
     mu_set "$ru" "$rc2" "$RD_ADDR" "$RD_NAME" 0
     RD_ST="link"
     bot_send "$rc2" "$(mx_msg "🔗" "Ящик привязан" "📮 $(h "$(nolink "$RD_ADDR")")" "Теперь здесь можно сменить пароль, включить автоответ и пересылку, получать уведомления о письмах.")" "$(kb "$(kb_row "📮 Мой ящик|u/home" "📲 Настроить почту|u/help")")" >/dev/null 2>&1 || true
@@ -7018,10 +7118,25 @@ bot_user_wait() { # ЧАТ UID ИМЯ ТЕКСТ
       out=$(reg_confirm "$chat" "$login@$dom" "$name")
       bot_send "$chat" "$(jq -r .text <<<"$out")" "$(jq -c .attachments <<<"$out")" ;;
     ulink)
-      if reg_link_apply "$uid" "$chat" "$text" "$nm"; then
-        bot_send "$chat" "$(mx_msg "⏳" "Запрос отправлен" "Администратор подтвердит, что $(h "$(nolink "${text,,}")") — ваш ящик. Ответ придёт сюда.")"
+      text="${text,,}"
+      prob=$(link_problem "$uid" "$text")
+      if [[ -n "$prob" ]]; then
+        bot_send "$chat" "$(mx_msg "❌" "Не получилось" "$(h "$prob").")" "$(kb "$(kb_row "✍️ Другой адрес|u/link" "✖ Отмена|u/home")")"
       else
-        bot_send "$chat" "$(mx_msg "❌" "Не получилось" "$(h "$RA_MSG").")" "$(kb "$(kb_row "✍️ Ещё раз|u/link" "✖ Отмена|u/home")")"
+        printf '%s|%s|%s\n' ulinkp "$text" "$(date +%s)" >"$f"
+        bot_send "$chat" "$(mx_msg "🔐" "Шаг 2 из 2 · пароль" "📮 <b>$(h "$(nolink "$text")")</b>" "" "Пришлите пароль от этого ящика — так видно, что он ваш. Сообщение с паролем я сразу удалю.")" \
+          "$(kb "$(kb_row "🙋 Не помню пароль — спросить администратора|u/linkreq:$text")" "$(kb_row "✖ Отмена|u/home")")"
+      fi ;;
+    ulinkp)
+      local gone=1
+      [[ -z "${BOT_UMID:-}" ]] || bot_api DELETE "/messages?message_id=$(jq -rn --arg m "$BOT_UMID" '$m | @uri')" 2>/dev/null | jq -e '.success == true' >/dev/null 2>&1 || gone=0
+      if reg_link_pass "$uid" "$chat" "$arg" "$text" "$nm"; then
+        bot_send "$chat" "$(mx_msg "🔗" "Ящик привязан" "📮 $(h "$(nolink "$RA_ADDR")")" "Теперь здесь можно читать письма, менять пароль, включить автоответ и уведомления о письмах." \
+          "$( ((gone)) || printf '\n%s' "⚠️ Удалите сообщение с паролем из чата — у меня не получилось.")")" "$(kb "$(kb_row "📮 Мой ящик|u/home" "📲 Настроить почту|u/help")")"
+      else
+        [[ "$RA_MSG" != Пароль\ не\ подошёл.\ Осталось* ]] || printf '%s|%s|%s\n' ulinkp "$arg" "$(date +%s)" >"$f"
+        bot_send "$chat" "$(mx_msg "❌" "Не получилось" "$(h "$RA_MSG")." "$( [[ -r "$f" ]] && echo "Пришлите пароль ещё раз.")" "$( ((gone)) || echo "⚠️ Удалите сообщение с паролем из чата.")")" \
+          "$(kb "$(kb_row "🙋 Спросить администратора|u/linkreq:$arg")" "$(kb_row "✖ Отмена|u/home")")"
       fi ;;
     uvac)
       [[ -n "$a" ]] || return 0
@@ -7118,7 +7233,15 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
     link)
       [[ -z "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Ящик уже привязан"; return 0; }
       printf '%s|%s|%s\n' ulink "" "$(date +%s)" >"$wait"
-      body=$(scr "$(mx_msg "🔗" "Привязать свой ящик" "Пришлите адрес ящика на этом сервере." "Администратор подтвердит, что он ваш — после этого здесь можно менять пароль, автоответ и пересылку.")" "$cancel") ;;
+      body=$(scr "$(mx_msg "🔗" "Привязать свой ящик · шаг 1 из 2" "Пришлите адрес ящика на этом сервере." "Затем я попрошу пароль от него — так видно, что ящик ваш. Один ящик можно привязать только к одному человеку.")" "$cancel") ;;
+    linkreq)
+      [[ -z "$a" ]] || { bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Ящик уже привязан"; return 0; }
+      rm -f "$wait"
+      if reg_link_apply "$uid" "$chat" "$arg" "$nm"; then
+        body=$(scr "$(mx_msg "⏳" "Запрос отправлен" "Администратор проверит, что $(h "$(nolink "$RA_ADDR")") — ваш ящик. Ответ придёт сюда.")" "$(kb "$(kb_row "📮 Главная|u/home")")")
+      else
+        body=$(scr "$(mx_msg "❌" "Не получилось" "$(h "$RA_MSG").")" "$(kb "$(kb_row "✍️ Другой адрес|u/link" "✖ Отмена|u/home")")")
+      fi ;;
     *)
       if [[ -z "$a" ]]; then bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Сначала получите или привяжите ящик"; return 0; fi
       case "$act" in
@@ -8773,6 +8896,7 @@ bot_handle() {
       ctype=$(jq -r '.message.recipient.chat_type // empty' <<<"$up")
       text=$(jq -r '.message.body.text // ""' <<<"$up")
       nm=$(bot_name_of "$(jq -c '.message.sender // {}' <<<"$up")")
+      BOT_UMID=$(jq -r '.message.body.mid // empty' <<<"$up")
       [[ "$ctype" != "dialog" ]] || mu_fix_chat "$uid" "$chat"
       # Код из «js-mail bot claim» делает автора администратором
       if [[ "$text" =~ ^[[:space:]]*([0-9]{6})[[:space:]]*$ && -r "$BASE_DIR/bot-claim" ]]; then
