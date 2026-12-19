@@ -341,6 +341,13 @@ web_api() {
       a=$(jq -r '.job // ""' <<<"$args")
       if job_busy; then werr "Уже выполняется другая операция — дождитесь её окончания"; return; fi
       case "$a" in
+        wmrc|wmnc)
+          if [[ "$a" == wmrc ]] && wm_rc && [[ -f "$RC_DIR/compose.yaml" ]]; then werr "Веб-почта уже Roundcube"; return; fi
+          if [[ "$a" == wmnc ]] && ! wm_rc && [[ -f "$AIO_DIR/compose.yaml" ]]; then werr "Веб-почта уже Nextcloud"; return; fi
+          jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
+          : >"$BASE_DIR/job-step" 2>/dev/null || true
+          bot_spawn "$MAX_CHAT_ID" "$a"
+          jq -cn --arg a "$a" '{message: (if $a == "wmrc" then "Перехожу на Roundcube — итог придёт и в MAX" else "Перехожу на Nextcloud — итог придёт и в MAX" end), track: true}' ;;
         update|selfupdate)
           jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
           : >"$BASE_DIR/job-step" 2>/dev/null || true

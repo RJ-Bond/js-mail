@@ -961,7 +961,7 @@ function subSheet(html, back) {
 }
 
 // ---------- Задания на сервере: запуск и ход
-const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud" };
+const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
   selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится." };
@@ -1002,7 +1002,7 @@ function trackJob() {
     if (j && !jobLive(j)) {
       JOBT = null;
       if (j.state === "fail") toast((JOBN[j.act] || "Задание") + ": ошибка", true); else toast((JOBN[j.act] || "Задание") + " — готово");
-      if (j.act === "update") setTimeout(() => { if (TAB === "dash") vDash(); }, 1500);
+      if (["update", "wmrc", "wmnc"].includes(j.act)) setTimeout(() => { if (TAB === "dash") vDash(); }, 1500);
       return;
     }
     JOBT = setTimeout(tick, miss ? 6000 : 3000);
@@ -1394,7 +1394,7 @@ async function vDash() {
       (x.gp ? '<button id="gp">' + ic("userp") + "Открыть</button>" : "") + (x.job ? '<button data-job="' + e(x.job) + '">' + (JOBL[x.job] || "Запустить") + "</button>" : "") + (x.box ? '<button data-box="' + e(x.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + (x.sec ? '<button class="sec" data-show="' + e(x.sec) + '">Подробнее</button>' : "") + "</div></div></div>").join("") +
       (todo.length > 3 ? '<div class="muted" style="margin-top:4px">И ещё ' + (todo.length - 3) + " — в разделе «Проверка».</div>" : "") + "</div>";
   // Обновления контейнеров и ход последнего задания
-  const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback"].includes(j.act)));
+  const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback", "wmrc", "wmnc"].includes(j.act)));
   if (upd.length || jshow) {
     h += '<div class="card" id="updcard" data-dk="upd">' + (upd.length ? "<h2>" + ic("up") + " Доступны обновления</h2>" : "");
     for (const u of upd) {
@@ -1578,13 +1578,26 @@ async function vDash() {
 // ---------- События (администратор)
 let EVF = "all";
 // Как сменить веб-почту: только из консоли сервера (с бэкапом и вопросами)
+// Смена веб-почты прямо отсюда: задание на сервере (бэкап, остановка старой, запуск новой), ход — в «Обзоре», итог — в MAX
 function wmSwitch(d) {
-  const to = d.wm.rc ? "nextcloud" : "roundcube", cmd = "sudo js-mail webmail " + to;
-  const s = sheet("<h3>" + ic("refresh") + " Сменить веб-почту</h3>" +
-    '<p class="muted">Сейчас — <b>' + e(d.wm.label) + "</b>. " + (d.wm.rc ? "Nextcloud — целое облако: файлы, календари, контакты и почта; нужно от 4 ГБ памяти." : "Roundcube — только веб-почта, около 100 МБ памяти; облако Nextcloud остановится, его данные можно сохранить.") + "</p>" +
-    '<p class="muted">Смена идёт в консоли сервера: сначала бэкап, потом вопросы про домен и данные. Почта при этом не затрагивается.</p>' +
-    '<div class="secret">' + e(cmd) + '</div><div class="btns"><button id="wmc">' + ic("copy") + "Скопировать команду</button></div>");
+  const rc = !d.wm.rc, to = rc ? "Roundcube" : "Nextcloud", job = rc ? "wmrc" : "wmnc", cmd = "sudo js-mail webmail " + to.toLowerCase();
+  const dom = (rc ? "webmail." : "cloud.") + (d.wm.md || (ME.host || "").replace(/^mail\./, ""));
+  const li = (i, t) => '<div class="wmi"><span class="tic">' + ic(i) + "</span><span>" + t + "</span></div>";
+  const s = sheet("<h3>" + ic("refresh") + " Перейти на " + to + "</h3>" +
+    '<p class="muted">Сейчас — <b>' + e(d.wm.label) + "</b>. " + (rc ? "Roundcube — только веб-почта, около 100 МБ памяти." : "Nextcloud — облако: файлы, календари, контакты и почта; нужно от 4 ГБ памяти.") + "</p>" +
+    '<div class="wml">' +
+    (rc ? li("cloud", "Nextcloud остановится — файлы и календари станут недоступны, но его данные сохранятся: можно вернуться") : li("mail", "Roundcube остановится")) +
+    li("globe", "Адрес: <b>" + e(dom) + "</b> — у регистратора нужна A-запись на этот сервер") +
+    li("cloud", "Сначала — бэкап, если он настроен") + li("mail", "Почта не останавливается, ящики и письма не меняются") +
+    (rc ? "" : li("sliders", "Новый Nextcloud потом настраивается в мастере AIO — адрес пришлёт бот")) +
+    li("clock", "Займёт несколько минут; ход — на «Обзоре», итог придёт в MAX") + "</div>" +
+    '<div class="btns"><button id="wmgo">' + ic(rc ? "mail" : "cloud") + "Перейти на " + to + "</button></div>" +
+    '<details class="wmcl"><summary>Или в консоли сервера</summary><div class="secret">' + e(cmd) + '</div><div class="btns"><button class="sec" id="wmc">' + ic("copy") + "Скопировать команду</button></div></details>");
   s.querySelector("#wmc").onclick = () => copyText(cmd, "Команда скопирована");
+  s.querySelector("#wmgo").onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    try { await runJob(job); s.close(); } catch (x) { fail(x); b.disabled = false; }
+  };
 }
 async function vEvents() {
   const d = await call("adm_events");

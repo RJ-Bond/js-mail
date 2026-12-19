@@ -4,7 +4,7 @@ bot_screen_nc() {
   local v upd u p e w l
   local -a L=() rows=()
   if ! container_running nextcloud-aio-nextcloud || ! nc_ready; then
-    scr "$(mx_msg "☁️" "Nextcloud не запущен" "Запустите его в мастере AIO.")" "$(kb "$(nav_row nc)")"; return 0
+    scr "$(mx_msg "☁️" "Nextcloud не запущен" "Запустите его в мастере AIO или перейдите на лёгкий Roundcube.")" "$(kb "$(kb_row "✉️ Сменить на Roundcube|e/ask:wmrc")" "$(nav_row nc)")"; return 0
   fi
   v=$(nc_occ status --output=json 2>/dev/null | jq -r '.versionstring // "?"')
   upd=$(nc_app_updates | grep -c . || true)
@@ -15,6 +15,7 @@ bot_screen_nc() {
     (( ${#rows[@]} < 12 )) && rows+=("$(kb_row "👤 $u|e/ncu:$u")")
   done < <(nc_user_rows)
   (( upd > 0 )) && rows+=("$(kb_row "🧩 Обновить приложения|e/ask:ncapps")")
+  rows+=("$(kb_row "✉️ Сменить на Roundcube|e/ask:wmrc")")
   rows+=("$(back_row nc)")
   scr "$(mx_msg "☁️" "Nextcloud" "${L[@]}")" "$(kb "${rows[@]}")"
 }

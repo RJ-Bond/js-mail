@@ -1349,3 +1349,8 @@ button.sec>.mxi:first-child{margin-right:8px}
 .tipx.r{transform:translateX(-3px) scale(.97)}.tipx.r.on{transform:none}
 :root[data-theme=dark] .tipx{background:rgba(241,245,249,.96);color:#0f172a}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tipx{background:rgba(241,245,249,.96);color:#0f172a}}
+/* Окно смены веб-почты: что произойдёт — списком со значками */
+.wml{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.wmi{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.35}
+.wmi .tic{width:30px;height:30px;border-radius:10px;flex:none}.wmi .tic .ico{width:15px;height:15px}
+.wmcl{margin-top:10px}.wmcl summary{cursor:pointer;color:var(--mute);font-size:13px;margin-bottom:8px}

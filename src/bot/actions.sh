@@ -155,7 +155,7 @@ bot_action() {
     rbl)     body=$(bot_screen_rbl) ;;
     mtasts)  body=$(bot_screen_mtasts) ;;
     nc)      body=$(bot_screen_nc) ;;
-    wmst)    body=$(BOT_HDR=webmail scr "$(mx_msg "✉️" "Веб-почта: $(web_label)" "🌐 $(h "https://$(nolink "$NC_DOMAIN")")" "$(wm_ready && echo "🟢 Работает" || echo "🔴 Не запущена")" "" "Вход — адрес и пароль ящика. Сменить на Nextcloud: <code>js-mail webmail nextcloud</code> в консоли.")" "$(kb "$(nav_row nc)")") ;;
+    wmst)    body=$(BOT_HDR=webmail scr "$(mx_msg "✉️" "Веб-почта: $(web_label)" "🌐 $(h "https://$(nolink "$NC_DOMAIN")")" "$(wm_ready && echo "🟢 Работает" || echo "🔴 Не запущена")" "" "Вход — адрес и пароль ящика.")" "$(kb "$(kb_row "☁️ Сменить на Nextcloud|e/ask:wmnc")" "$(nav_row nc)")") ;;
     ncu)     body=$(bot_screen_ncu "$arg") ;;
     ncon)    ( nc_occ user:enable "$arg" ) >/dev/null 2>&1 || true; body=$(bot_screen_ncu "$arg") ;;
     sendon)  ( mb_send "$arg" on ) >/dev/null 2>&1 || true; body=$(bot_screen_mb "$arg") ;;
@@ -293,10 +293,10 @@ bot_action() {
         ncoff)
           ( nc_occ user:disable "$warg" ) >/dev/null 2>&1 || true
           bot_answer "$cb" "$(bot_screen_ncu "$warg")" "⛔ Отключён" ;;
-        backup|update|rollback|selfupdate|reboot|install)
+        backup|update|rollback|selfupdate|reboot|install|wmrc|wmnc)
           bot_spawn "$chat" "$what" "" "${BOT_MID:-}"
           local wn
-          case "$what" in backup) wn="бэкап" ;; update) wn="обновление контейнеров" ;; rollback) wn="откат контейнеров" ;;
+          case "$what" in wmrc) wn="переход на Roundcube" ;; wmnc) wn="переход на Nextcloud" ;; backup) wn="бэкап" ;; update) wn="обновление контейнеров" ;; rollback) wn="откат контейнеров" ;;
             selfupdate) wn="обновление JS Mail" ;; reboot) wn="перезагрузку сервера" ;; install) wn="применение настроек" ;; esac
           bot_answer "$cb" "$(scr "$(mx_msg "⏳" "Выполняю $wn…" "Когда закончится, это сообщение обновится.")")" "" ;;
         mbpass)

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.2"
+JS_VERSION="1.36.3"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3597,7 +3597,7 @@ bot_screen_nc() {
   local v upd u p e w l
   local -a L=() rows=()
   if ! container_running nextcloud-aio-nextcloud || ! nc_ready; then
-    scr "$(mx_msg "☁️" "Nextcloud не запущен" "Запустите его в мастере AIO.")" "$(kb "$(nav_row nc)")"; return 0
+    scr "$(mx_msg "☁️" "Nextcloud не запущен" "Запустите его в мастере AIO или перейдите на лёгкий Roundcube.")" "$(kb "$(kb_row "✉️ Сменить на Roundcube|e/ask:wmrc")" "$(nav_row nc)")"; return 0
   fi
   v=$(nc_occ status --output=json 2>/dev/null | jq -r '.versionstring // "?"')
   upd=$(nc_app_updates | grep -c . || true)
@@ -3608,6 +3608,7 @@ bot_screen_nc() {
     (( ${#rows[@]} < 12 )) && rows+=("$(kb_row "👤 $u|e/ncu:$u")")
   done < <(nc_user_rows)
   (( upd > 0 )) && rows+=("$(kb_row "🧩 Обновить приложения|e/ask:ncapps")")
+  rows+=("$(kb_row "✉️ Сменить на Roundcube|e/ask:wmrc")")
   rows+=("$(back_row nc)")
   scr "$(mx_msg "☁️" "Nextcloud" "${L[@]}")" "$(kb "${rows[@]}")"
 }
@@ -5769,6 +5770,11 @@ button.sec>.mxi:first-child{margin-right:8px}
 .tipx.r{transform:translateX(-3px) scale(.97)}.tipx.r.on{transform:none}
 :root[data-theme=dark] .tipx{background:rgba(241,245,249,.96);color:#0f172a}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tipx{background:rgba(241,245,249,.96);color:#0f172a}}
+/* Окно смены веб-почты: что произойдёт — списком со значками */
+.wml{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.wmi{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.35}
+.wmi .tic{width:30px;height:30px;border-radius:10px;flex:none}.wmi .tic .ico{width:15px;height:15px}
+.wmcl{margin-top:10px}.wmcl summary{cursor:pointer;color:var(--mute);font-size:13px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -6743,7 +6749,7 @@ function subSheet(html, back) {
 }
 
 // ---------- Задания на сервере: запуск и ход
-const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud" };
+const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
   selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится." };
@@ -6784,7 +6790,7 @@ function trackJob() {
     if (j && !jobLive(j)) {
       JOBT = null;
       if (j.state === "fail") toast((JOBN[j.act] || "Задание") + ": ошибка", true); else toast((JOBN[j.act] || "Задание") + " — готово");
-      if (j.act === "update") setTimeout(() => { if (TAB === "dash") vDash(); }, 1500);
+      if (["update", "wmrc", "wmnc"].includes(j.act)) setTimeout(() => { if (TAB === "dash") vDash(); }, 1500);
       return;
     }
     JOBT = setTimeout(tick, miss ? 6000 : 3000);
@@ -7176,7 +7182,7 @@ async function vDash() {
       (x.gp ? '<button id="gp">' + ic("userp") + "Открыть</button>" : "") + (x.job ? '<button data-job="' + e(x.job) + '">' + (JOBL[x.job] || "Запустить") + "</button>" : "") + (x.box ? '<button data-box="' + e(x.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + (x.sec ? '<button class="sec" data-show="' + e(x.sec) + '">Подробнее</button>' : "") + "</div></div></div>").join("") +
       (todo.length > 3 ? '<div class="muted" style="margin-top:4px">И ещё ' + (todo.length - 3) + " — в разделе «Проверка».</div>" : "") + "</div>";
   // Обновления контейнеров и ход последнего задания
-  const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback"].includes(j.act)));
+  const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback", "wmrc", "wmnc"].includes(j.act)));
   if (upd.length || jshow) {
     h += '<div class="card" id="updcard" data-dk="upd">' + (upd.length ? "<h2>" + ic("up") + " Доступны обновления</h2>" : "");
     for (const u of upd) {
@@ -7360,13 +7366,26 @@ async function vDash() {
 // ---------- События (администратор)
 let EVF = "all";
 // Как сменить веб-почту: только из консоли сервера (с бэкапом и вопросами)
+// Смена веб-почты прямо отсюда: задание на сервере (бэкап, остановка старой, запуск новой), ход — в «Обзоре», итог — в MAX
 function wmSwitch(d) {
-  const to = d.wm.rc ? "nextcloud" : "roundcube", cmd = "sudo js-mail webmail " + to;
-  const s = sheet("<h3>" + ic("refresh") + " Сменить веб-почту</h3>" +
-    '<p class="muted">Сейчас — <b>' + e(d.wm.label) + "</b>. " + (d.wm.rc ? "Nextcloud — целое облако: файлы, календари, контакты и почта; нужно от 4 ГБ памяти." : "Roundcube — только веб-почта, около 100 МБ памяти; облако Nextcloud остановится, его данные можно сохранить.") + "</p>" +
-    '<p class="muted">Смена идёт в консоли сервера: сначала бэкап, потом вопросы про домен и данные. Почта при этом не затрагивается.</p>' +
-    '<div class="secret">' + e(cmd) + '</div><div class="btns"><button id="wmc">' + ic("copy") + "Скопировать команду</button></div>");
+  const rc = !d.wm.rc, to = rc ? "Roundcube" : "Nextcloud", job = rc ? "wmrc" : "wmnc", cmd = "sudo js-mail webmail " + to.toLowerCase();
+  const dom = (rc ? "webmail." : "cloud.") + (d.wm.md || (ME.host || "").replace(/^mail\./, ""));
+  const li = (i, t) => '<div class="wmi"><span class="tic">' + ic(i) + "</span><span>" + t + "</span></div>";
+  const s = sheet("<h3>" + ic("refresh") + " Перейти на " + to + "</h3>" +
+    '<p class="muted">Сейчас — <b>' + e(d.wm.label) + "</b>. " + (rc ? "Roundcube — только веб-почта, около 100 МБ памяти." : "Nextcloud — облако: файлы, календари, контакты и почта; нужно от 4 ГБ памяти.") + "</p>" +
+    '<div class="wml">' +
+    (rc ? li("cloud", "Nextcloud остановится — файлы и календари станут недоступны, но его данные сохранятся: можно вернуться") : li("mail", "Roundcube остановится")) +
+    li("globe", "Адрес: <b>" + e(dom) + "</b> — у регистратора нужна A-запись на этот сервер") +
+    li("cloud", "Сначала — бэкап, если он настроен") + li("mail", "Почта не останавливается, ящики и письма не меняются") +
+    (rc ? "" : li("sliders", "Новый Nextcloud потом настраивается в мастере AIO — адрес пришлёт бот")) +
+    li("clock", "Займёт несколько минут; ход — на «Обзоре», итог придёт в MAX") + "</div>" +
+    '<div class="btns"><button id="wmgo">' + ic(rc ? "mail" : "cloud") + "Перейти на " + to + "</button></div>" +
+    '<details class="wmcl"><summary>Или в консоли сервера</summary><div class="secret">' + e(cmd) + '</div><div class="btns"><button class="sec" id="wmc">' + ic("copy") + "Скопировать команду</button></div></details>");
   s.querySelector("#wmc").onclick = () => copyText(cmd, "Команда скопирована");
+  s.querySelector("#wmgo").onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    try { await runJob(job); s.close(); } catch (x) { fail(x); b.disabled = false; }
+  };
 }
 async function vEvents() {
   const d = await call("adm_events");
@@ -9830,6 +9849,13 @@ web_api() {
       a=$(jq -r '.job // ""' <<<"$args")
       if job_busy; then werr "Уже выполняется другая операция — дождитесь её окончания"; return; fi
       case "$a" in
+        wmrc|wmnc)
+          if [[ "$a" == wmrc ]] && wm_rc && [[ -f "$RC_DIR/compose.yaml" ]]; then werr "Веб-почта уже Roundcube"; return; fi
+          if [[ "$a" == wmnc ]] && ! wm_rc && [[ -f "$AIO_DIR/compose.yaml" ]]; then werr "Веб-почта уже Nextcloud"; return; fi
+          jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
+          : >"$BASE_DIR/job-step" 2>/dev/null || true
+          bot_spawn "$MAX_CHAT_ID" "$a"
+          jq -cn --arg a "$a" '{message: (if $a == "wmrc" then "Перехожу на Roundcube — итог придёт и в MAX" else "Перехожу на Nextcloud — итог придёт и в MAX" end), track: true}' ;;
         update|selfupdate)
           jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
           : >"$BASE_DIR/job-step" 2>/dev/null || true
@@ -10905,14 +10931,14 @@ web_dash() {
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
-    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" \
+    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" \
     '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
       mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
       sec: $sec, dparts: $dp, lupd: {cont: ($lu | tonumber? // 0), self: ($ls | tonumber? // 0)},
-      wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu}}'
+      wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
 
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)
@@ -13082,6 +13108,13 @@ bot_screen_ask() {
                 L=("👤 $(h "$arg")" "Пароль почтового ящика не изменится.") ;;
     ncoff)      ttl="Отключить пользователя Nextcloud?"; ic="⚠️"; yes="⛔ Отключить"; back="e/ncu:$arg"
                 L=("👤 $(h "$arg")" "Войти он не сможет, файлы сохранятся.") ;;
+    wmrc)       ttl="Перейти на Roundcube?"; ic="✉️"; yes="✉️ Перейти"; back="e/nc"
+                L=("Roundcube — только веб-почта, около 100 МБ памяти." "☁️ Nextcloud остановится: файлы, календари и контакты станут недоступны, но его данные сохранятся — можно вернуться."
+                   "" "🌐 Адрес: <b>$(h "$(nolink "webmail.$MAIL_DOMAIN")")</b> — нужна A-запись на этот сервер" "💾 Сначала — бэкап (если настроен)" "📮 Почта не останавливается" "⏱ Займёт несколько минут") ;;
+    wmnc)       ttl="Перейти на Nextcloud?"; ic="☁️"; yes="☁️ Перейти"; back="e/wmst"
+                L=("Nextcloud — облако: файлы, календари, контакты и почта. Нужно от 4 ГБ памяти." "✉️ Roundcube остановится."
+                   "" "🌐 Адрес: <b>$(h "$(nolink "cloud.$MAIL_DOMAIN")")</b> — нужна A-запись на этот сервер" "💾 Сначала — бэкап (если настроен)" "📮 Почта не останавливается"
+                   "🧭 Новый Nextcloud потом настраивается в мастере AIO (адрес пришлёт бот)") ;;
     ncapps)     ttl="Обновить приложения Nextcloud?"; ic="🧩"; yes="🧩 Обновить"; back="e/nc"; L=("⏱ Займёт пару минут") ;;
     clean)      ttl="Очистить чат?"; ic="🧹"; yes="🧹 Очистить"; back="e/menu"
                 L=("Удалятся все сообщения бота в этом чате." "Ваши сообщения останутся. Самые старые MAX может не дать удалить.") ;;
@@ -13362,6 +13395,9 @@ bot_job() {
     rollback)   title="Откат контейнеров";      out=$(do_rollback 2>&1) || rc=$? ;;
     selfupdate) title="Обновление JS Mail";     out=$(do_self_update 2>&1) || rc=$? ;;
     install)    title="Применение настроек";    out=$(do_install 2>&1) || rc=$? ;;
+    # Смена веб-почты: без вопросов (домен по умолчанию, данные Nextcloud сохраняются для возврата)
+    wmrc)       title="Переход на Roundcube";   out=$(webmail_switch roundcube </dev/null 2>&1) || rc=$? ;;
+    wmnc)       title="Переход на Nextcloud";   out=$(webmail_switch nextcloud </dev/null 2>&1) || rc=$? ;;
     reboot)     do_reboot --yes >/dev/null 2>&1; return 0 ;;
     *) return 1 ;;
   esac
@@ -13651,7 +13687,7 @@ bot_action() {
     rbl)     body=$(bot_screen_rbl) ;;
     mtasts)  body=$(bot_screen_mtasts) ;;
     nc)      body=$(bot_screen_nc) ;;
-    wmst)    body=$(BOT_HDR=webmail scr "$(mx_msg "✉️" "Веб-почта: $(web_label)" "🌐 $(h "https://$(nolink "$NC_DOMAIN")")" "$(wm_ready && echo "🟢 Работает" || echo "🔴 Не запущена")" "" "Вход — адрес и пароль ящика. Сменить на Nextcloud: <code>js-mail webmail nextcloud</code> в консоли.")" "$(kb "$(nav_row nc)")") ;;
+    wmst)    body=$(BOT_HDR=webmail scr "$(mx_msg "✉️" "Веб-почта: $(web_label)" "🌐 $(h "https://$(nolink "$NC_DOMAIN")")" "$(wm_ready && echo "🟢 Работает" || echo "🔴 Не запущена")" "" "Вход — адрес и пароль ящика.")" "$(kb "$(kb_row "☁️ Сменить на Nextcloud|e/ask:wmnc")" "$(nav_row nc)")") ;;
     ncu)     body=$(bot_screen_ncu "$arg") ;;
     ncon)    ( nc_occ user:enable "$arg" ) >/dev/null 2>&1 || true; body=$(bot_screen_ncu "$arg") ;;
     sendon)  ( mb_send "$arg" on ) >/dev/null 2>&1 || true; body=$(bot_screen_mb "$arg") ;;
@@ -13789,10 +13825,10 @@ bot_action() {
         ncoff)
           ( nc_occ user:disable "$warg" ) >/dev/null 2>&1 || true
           bot_answer "$cb" "$(bot_screen_ncu "$warg")" "⛔ Отключён" ;;
-        backup|update|rollback|selfupdate|reboot|install)
+        backup|update|rollback|selfupdate|reboot|install|wmrc|wmnc)
           bot_spawn "$chat" "$what" "" "${BOT_MID:-}"
           local wn
-          case "$what" in backup) wn="бэкап" ;; update) wn="обновление контейнеров" ;; rollback) wn="откат контейнеров" ;;
+          case "$what" in wmrc) wn="переход на Roundcube" ;; wmnc) wn="переход на Nextcloud" ;; backup) wn="бэкап" ;; update) wn="обновление контейнеров" ;; rollback) wn="откат контейнеров" ;;
             selfupdate) wn="обновление JS Mail" ;; reboot) wn="перезагрузку сервера" ;; install) wn="применение настроек" ;; esac
           bot_answer "$cb" "$(scr "$(mx_msg "⏳" "Выполняю $wn…" "Когда закончится, это сообщение обновится.")")" "" ;;
         mbpass)

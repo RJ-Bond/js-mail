@@ -258,6 +258,9 @@ bot_job() {
     rollback)   title="Откат контейнеров";      out=$(do_rollback 2>&1) || rc=$? ;;
     selfupdate) title="Обновление JS Mail";     out=$(do_self_update 2>&1) || rc=$? ;;
     install)    title="Применение настроек";    out=$(do_install 2>&1) || rc=$? ;;
+    # Смена веб-почты: без вопросов (домен по умолчанию, данные Nextcloud сохраняются для возврата)
+    wmrc)       title="Переход на Roundcube";   out=$(webmail_switch roundcube </dev/null 2>&1) || rc=$? ;;
+    wmnc)       title="Переход на Nextcloud";   out=$(webmail_switch nextcloud </dev/null 2>&1) || rc=$? ;;
     reboot)     do_reboot --yes >/dev/null 2>&1; return 0 ;;
     *) return 1 ;;
   esac
