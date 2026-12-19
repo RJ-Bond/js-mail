@@ -1285,3 +1285,67 @@ body:has(#tabs[hidden]){--sbw:0px}
 .rgdone .eic.big .ico{width:34px;height:34px}
 .rgdone h2{display:block;text-align:center;margin:0 0 10px}
 .rgdone .rgok{text-align:center}
+button.sec>.mxi:first-child{margin-right:8px}
+/* Телефон: «+» — в одном ряду с панелью вкладок, не поверх карточек */
+@media (max-width:899px){
+  body:has(#fab:not([hidden])) .tabs{right:84px}
+  .fab{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:24px}
+}
+.bar i.ok{background:var(--ok)}
+/* Плитки «Обзора»: число сверху, полоска и подпись — внизу, на одной линии во всём ряду */
+.kpis .tile{display:flex;flex-direction:column}
+.kpis .tile>.bar,.kpis .tile>.spk:first-of-type,.kpis .tile>svg:first-of-type{margin-top:auto}
+.kpis .tile>.nr+.muted{margin-top:auto}
+@media (min-width:900px){#main[data-v=dash]>.lone{grid-column:1/-1}}
+.dkn{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:10px}.dkn .ico{width:14px;height:14px}
+/* Ссылки «Все →» в заголовках карточек — мягкая кнопка, а не синяя ссылка браузера */
+.chead>a,.card h2>a{font-size:13px;font-weight:600;color:var(--acc);text-decoration:none;padding:4px 11px;border-radius:99px;background:var(--tint);white-space:nowrap;transition:background .15s}
+.chead>a:hover,.card h2>a:hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+/* Нагрузка за 1, 5 и 15 минут — три плашки с цветной точкой */
+.sysr .ldb{height:auto;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.ldc{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;width:auto!important;height:auto!important;padding:3px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.ldc i{width:7px!important;height:7px!important;min-height:0!important;border-radius:50%!important}
+.ldc small{font-size:11px!important;color:var(--mute)}
+.ldc b{font-size:12.5px;font-variant-numeric:tabular-nums}
+/* Описание службы — до двух строк, без обрезки на полуслове */
+.svh small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+/* «События» на широком экране: лента удобной ширины, время у всех строк на одной линии */
+@media (min-width:900px){
+  #main[data-v=events]>*{max-width:880px}
+  .evt .ev .chev{width:18px;height:18px;flex:none;align-self:center}
+  .evt .ev:not([data-go])::after{content:"";width:18px;flex:none}
+}
+/* Шапка на компьютере: название раздела появляется, только когда крупный заголовок ушёл вверх */
+@media (min-width:900px){#hd .ht{opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}#hd.sc .ht{opacity:1;transform:none}}
+/* «Мой ящик»: на телефоне колонки не видны, на широком экране — две колонки */
+.myl,.myr{display:contents}
+@media (min-width:900px){#main[data-v=my]{max-width:960px}}
+@media (min-width:1200px){
+  #main[data-v=my]{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+  #main[data-v=my]>.myl,#main[data-v=my]>.myr{display:flex;flex-direction:column;gap:12px;min-width:0}
+  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card{margin:0!important}
+  #main[data-v=my]>.myl{position:sticky;top:76px}
+  #main[data-v=my]>.upd{grid-column:1/-1}
+  #main[data-v=my] .ract{margin:2px 0 0}
+}
+#main[data-v=my] #myfeed:empty,#main[data-v=my] #mycheck:empty,#main[data-v=my] #myrest:empty{display:none}
+/* Ящик без ограничения места — пунктирная полоска вместо заполнения */
+.bar.inf{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
+.btab .muted .mxi{width:13px;height:13px;vertical-align:-2px}
+.tile .n.tln{font-size:20px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* «Что сделать сегодня»: тёплая подложка — видна и в тёмной теме */
+.todo{background:linear-gradient(180deg,rgba(245,158,11,.09),rgba(245,158,11,0) 75%),var(--card);border-color:rgba(245,158,11,.38)}
+.todo h2 .ico{color:var(--warn)}
+.agt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.agt small{font-size:11.5px;color:var(--mute);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:899px){.agt{align-items:center}.agt small{display:none}}
+/* Подсказка при наведении: тёмная плашка со стрелкой, как в остальном приложении */
+.tipx{position:fixed;z-index:1000;max-width:280px;padding:7px 11px;border-radius:10px;background:rgba(17,24,39,.94);color:#f8fafc;font-size:12.5px;line-height:1.35;font-weight:500;box-shadow:0 10px 28px -8px rgba(15,23,42,.45);pointer-events:none;opacity:0;transform:translateY(3px) scale(.97);transition:opacity .14s,transform .14s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tipx.on{opacity:1;transform:none}
+.tipx::before{content:"";position:absolute;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.tipx.b::before{top:-3px;left:calc(var(--ax) - 4px)}
+.tipx.t::before{bottom:-3px;left:calc(var(--ax) - 4px)}
+.tipx.r::before{left:-3px;top:calc(50% - 4px)}
+.tipx.r{transform:translateX(-3px) scale(.97)}.tipx.r.on{transform:none}
+:root[data-theme=dark] .tipx{background:rgba(241,245,249,.96);color:#0f172a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tipx{background:rgba(241,245,249,.96);color:#0f172a}}

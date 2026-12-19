@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.0"
+JS_VERSION="1.36.1"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -5705,6 +5705,70 @@ body:has(#tabs[hidden]){--sbw:0px}
 .rgdone .eic.big .ico{width:34px;height:34px}
 .rgdone h2{display:block;text-align:center;margin:0 0 10px}
 .rgdone .rgok{text-align:center}
+button.sec>.mxi:first-child{margin-right:8px}
+/* Телефон: «+» — в одном ряду с панелью вкладок, не поверх карточек */
+@media (max-width:899px){
+  body:has(#fab:not([hidden])) .tabs{right:84px}
+  .fab{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:24px}
+}
+.bar i.ok{background:var(--ok)}
+/* Плитки «Обзора»: число сверху, полоска и подпись — внизу, на одной линии во всём ряду */
+.kpis .tile{display:flex;flex-direction:column}
+.kpis .tile>.bar,.kpis .tile>.spk:first-of-type,.kpis .tile>svg:first-of-type{margin-top:auto}
+.kpis .tile>.nr+.muted{margin-top:auto}
+@media (min-width:900px){#main[data-v=dash]>.lone{grid-column:1/-1}}
+.dkn{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:10px}.dkn .ico{width:14px;height:14px}
+/* Ссылки «Все →» в заголовках карточек — мягкая кнопка, а не синяя ссылка браузера */
+.chead>a,.card h2>a{font-size:13px;font-weight:600;color:var(--acc);text-decoration:none;padding:4px 11px;border-radius:99px;background:var(--tint);white-space:nowrap;transition:background .15s}
+.chead>a:hover,.card h2>a:hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+/* Нагрузка за 1, 5 и 15 минут — три плашки с цветной точкой */
+.sysr .ldb{height:auto;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.ldc{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;width:auto!important;height:auto!important;padding:3px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.ldc i{width:7px!important;height:7px!important;min-height:0!important;border-radius:50%!important}
+.ldc small{font-size:11px!important;color:var(--mute)}
+.ldc b{font-size:12.5px;font-variant-numeric:tabular-nums}
+/* Описание службы — до двух строк, без обрезки на полуслове */
+.svh small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+/* «События» на широком экране: лента удобной ширины, время у всех строк на одной линии */
+@media (min-width:900px){
+  #main[data-v=events]>*{max-width:880px}
+  .evt .ev .chev{width:18px;height:18px;flex:none;align-self:center}
+  .evt .ev:not([data-go])::after{content:"";width:18px;flex:none}
+}
+/* Шапка на компьютере: название раздела появляется, только когда крупный заголовок ушёл вверх */
+@media (min-width:900px){#hd .ht{opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}#hd.sc .ht{opacity:1;transform:none}}
+/* «Мой ящик»: на телефоне колонки не видны, на широком экране — две колонки */
+.myl,.myr{display:contents}
+@media (min-width:900px){#main[data-v=my]{max-width:960px}}
+@media (min-width:1200px){
+  #main[data-v=my]{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+  #main[data-v=my]>.myl,#main[data-v=my]>.myr{display:flex;flex-direction:column;gap:12px;min-width:0}
+  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card{margin:0!important}
+  #main[data-v=my]>.myl{position:sticky;top:76px}
+  #main[data-v=my]>.upd{grid-column:1/-1}
+  #main[data-v=my] .ract{margin:2px 0 0}
+}
+#main[data-v=my] #myfeed:empty,#main[data-v=my] #mycheck:empty,#main[data-v=my] #myrest:empty{display:none}
+/* Ящик без ограничения места — пунктирная полоска вместо заполнения */
+.bar.inf{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
+.btab .muted .mxi{width:13px;height:13px;vertical-align:-2px}
+.tile .n.tln{font-size:20px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* «Что сделать сегодня»: тёплая подложка — видна и в тёмной теме */
+.todo{background:linear-gradient(180deg,rgba(245,158,11,.09),rgba(245,158,11,0) 75%),var(--card);border-color:rgba(245,158,11,.38)}
+.todo h2 .ico{color:var(--warn)}
+.agt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.agt small{font-size:11.5px;color:var(--mute);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:899px){.agt{align-items:center}.agt small{display:none}}
+/* Подсказка при наведении: тёмная плашка со стрелкой, как в остальном приложении */
+.tipx{position:fixed;z-index:1000;max-width:280px;padding:7px 11px;border-radius:10px;background:rgba(17,24,39,.94);color:#f8fafc;font-size:12.5px;line-height:1.35;font-weight:500;box-shadow:0 10px 28px -8px rgba(15,23,42,.45);pointer-events:none;opacity:0;transform:translateY(3px) scale(.97);transition:opacity .14s,transform .14s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tipx.on{opacity:1;transform:none}
+.tipx::before{content:"";position:absolute;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.tipx.b::before{top:-3px;left:calc(var(--ax) - 4px)}
+.tipx.t::before{bottom:-3px;left:calc(var(--ax) - 4px)}
+.tipx.r::before{left:-3px;top:calc(50% - 4px)}
+.tipx.r{transform:translateX(-3px) scale(.97)}.tipx.r.on{transform:none}
+:root[data-theme=dark] .tipx{background:rgba(241,245,249,.96);color:#0f172a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tipx{background:rgba(241,245,249,.96);color:#0f172a}}
 </style>
 </head>
 <body>
@@ -6063,6 +6127,7 @@ function mailChart(all) {
     s += '<text x="' + (L - 5) + '" y="' + (Number(y) + 3) + '" font-size="9" text-anchor="end" fill="var(--mute)">' + fmtN(Math.round(mx * f)) + "</text>";
   }
   const every = n <= 10 ? 1 : 7;
+  const ed = n > 10;
   // Выходные — светлой подложкой: видно недельный ритм
   const nw = new Date(), wd = (dd) => { const m = /^(\d{2})\.(\d{2})/.exec(dd || ""); if (!m) return -1; let y = nw.getFullYear(); if (Number(m[2]) > nw.getMonth() + 2) y--; return new Date(y, Number(m[2]) - 1, Number(m[1])).getDay(); };
   days.forEach((d, i) => { const w = wd(d.d); if (w === 0 || w === 6) s += '<rect x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '" fill="var(--tint)" opacity=".55"/>'; });
@@ -6075,7 +6140,8 @@ function mailChart(all) {
       if (h > 0 && h < 2) { y -= 2; s += '<rect x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="2" rx="1" fill="' + c + '"/>'; continue; }
       if (h > 0) { y -= h; s += '<rect x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + c + '"/>'; }
     }
-    if ((n - 1 - i) % every === 0) s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H + 13) + '" font-size="9" text-anchor="middle" fill="var(--mute)">' + e(d.d) + "</text>";
+    // Последняя подпись прижата к правому краю, первая — к левому: иначе дата обрезается
+    if ((n - 1 - i) % every === 0) s += '<text x="' + (ed && i === n - 1 ? x + bw : ed && i === 0 ? x : x + bw / 2).toFixed(1) + '" y="' + (H + 13) + '" font-size="9" text-anchor="' + (ed && i === n - 1 ? "end" : ed && i === 0 ? "start" : "middle") + '" fill="var(--mute)">' + e(d.d) + "</text>";
   });
   days.forEach((d, i) => { s += '<rect class="hit" data-i="' + i + '" x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; });
   const t = days.reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out, spam: a.spam + d.spam }), { in: 0, out: 0, spam: 0 });
@@ -6107,7 +6173,7 @@ function bindChart(box, all) {
 }
 let DISKXY = [], DISKPTS = [];
 function diskChart(pts, total, days) {
-  if (!pts || pts.length < 2) return '<div class="muted">График появится через пару дней.</div>';
+  if (!pts || pts.length < 2) return "";
   const L = 0, W0 = 320, H = 60, t0 = pts[0][0], tl = pts[pts.length - 1][0] || t0 + 1;
   const vals = pts.map((p) => p[1]), lo = Math.min(...vals), hi = Math.max(...vals);
   const mx = Math.max(total || 0, hi) || 1;
@@ -6159,7 +6225,7 @@ function diskFc(d) {
     (rate > 0 ? '<div class="row"><span class="k">Растёт</span><span class="v">~' + e(fmtB(rate)) + " в день</span></div>" : "");
 }
 // Карточки «Обзора»: скрыть и поменять порядок
-const DKN = { st: "Состояние", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", check: "Проверка", svc: "Службы", wm: "Веб-почта", mail: "Почта по дням", disk: "Место на диске", ctl: "Управление сервером", sys: "Сервер" };
+const DKN = { st: "Состояние", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", ctl: "Управление сервером", disk: "Место на диске", wm: "Веб-почта" };
 const DKD = Object.keys(DKN);
 function dashOrder() { const o = ((PREF.dash && PREF.dash.o) || []).filter((k) => DKN[k]); return o.concat(DKD.filter((k) => !o.includes(k))); }
 function applyDash(M) {
@@ -6171,6 +6237,14 @@ function applyDash(M) {
   M.appendChild(b);
   b.querySelector("#dcfg").onclick = dashCfg;
 }
+// Широкий экран: карточка, оставшаяся в ряду одна, растягивается на всю ширину — без пустой половины
+function dashLone(M) {
+  if (!wide()) return;
+  const cs = [...M.children].filter((x) => x.dataset.dk && !["st", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
+  cs.forEach((x) => x.classList.remove("lone"));
+  for (const x of cs) { const t = x.offsetTop; if (!cs.some((y) => y !== x && Math.abs(y.offsetTop - t) < 4)) x.classList.add("lone"); }
+}
+window.addEventListener("resize", () => { clearTimeout(dashLone.t); dashLone.t = setTimeout(() => { if (TAB === "dash" && $("#main")) dashLone($("#main")); }, 200); });
 function dashCfg() {
   let o = dashOrder();
   const hid = new Set((PREF.dash && PREF.dash.h) || []);
@@ -6746,14 +6820,15 @@ function boxTable(list) {
   const key = (b) => BSORT.k === "u" ? (b.q > 0 ? b.used / b.q : 0) * 1e12 + b.used : BSORT.k === "s" ? ((seenBest(b.seen) || [0])[0] || 0) : b.a.toLowerCase();
   const l = list.slice().sort((x, y) => { const a = key(x), b = key(y); return (a < b ? -1 : a > b ? 1 : 0) * BSORT.d; });
   const th = (k, t) => '<th data-s="' + k + '">' + t + (BSORT.k === k ? ic(BSORT.d > 0 ? "up" : "down") : "") + "</th>";
-  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + "<th>Статус</th></tr></thead><tbody>" +
+  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + "<th>Ограничения</th></tr></thead><tbody>" +
     l.map((b) => {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
-        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name ? '<div class="muted">' + e(b.name) + "</div>" : "") + "</div></div></td>" +
-        "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
+        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
+        "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
-        "<td>" + (b.send ? '<span class="pill ok">отправляет</span>' : '<span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</td></tr>";
+        // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
+        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 function bindBoxTable(M, d) {
@@ -6797,9 +6872,14 @@ function hdrX() {
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
     '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>" +
-    (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>" : "");
+    (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
+      : ME && ME.box && !PREVIEW ? '<button class="hb" id="hml" title="Все письма">' + ic("in") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
   $("#hrf").onclick = () => { if (TAB) go(TAB); };
-  if (!adm) return;
+  if (!adm) {
+    if ($("#hml")) $("#hml").onclick = () => mailsPage();
+    if ($("#hcw")) $("#hcw").onclick = () => compose();
+    return;
+  }
   const q = $("#hsq");
   q.value = BOXQ;
   q.oninput = async () => { BOXQ = q.value; if (TAB !== "boxes") { await go("boxes"); q.focus(); } boxFilter(); };
@@ -6829,8 +6909,8 @@ function hbell(n, kind) {
 setInterval(async () => {
   if (!wide() || !ME || document.hidden || !["dash", "events"].includes(TAB)) return;
   if (document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
-  const t = TAB, y = window.scrollY;
-  try { await VIEWS[t][2](); if (TAB === t) window.scrollTo(0, y); } catch (x) { /* в следующий раз */ }
+  const t = TAB, y = window.scrollY, n = go.n;
+  try { await VIEWS[t][2](); if (go.n !== n) { if (go.ok === go.n) go(TAB); } else window.scrollTo(0, y); } catch (x) { /* в следующий раз */ }
 }, 60000);
 function fab(on) {
   let b = $("#fab");
@@ -7086,11 +7166,14 @@ async function vDash() {
   if (d.disk.days && d.disk.days < 30) todo.push({ i: "disk", t: "Место на диске закончится через ~" + d.disk.days + " дн.", f: "Удалите лишние письма и старые бэкапы или увеличьте диск." });
   if (d.newv) todo.push({ i: "refresh", t: "Вышла JS Mail " + d.newv, f: "У вас " + d.version + ". Можно обновить отсюда — итог придёт и в MAX.", job: "selfupdate" });
   // Проблемы проверки и прочие дела — через одно, чтобы в первые три попало разное
+  // Заявки без подробностей (список не загрузился) — первой строкой дел, а не отдельной карточкой
+  const rqShort = !(rq && rq.requests && rq.requests.length) && d.people && d.people.requests;
+  if (rqShort) tH.unshift({ i: "userp", t: "Ждут решения: " + d.people.requests, f: "Заявки на ящики — создайте или отклоните во вкладке «Люди».", gp: 1 });
   const tO = todo.splice(0);
   while (tH.length || tO.length) { if (tH.length) todo.push(tH.shift()); if (tO.length) todo.push(tO.shift()); }
   if (todo.length)
     h += '<div class="card todo" data-dk="todo"><h2>' + ic("check") + " Что сделать сегодня</h2>" + todo.slice(0, 3).map((x, k) => '<div class="td"><span class="tic" style="--c:var(--' + (k ? "warn" : "bad") + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + e(x.f) + '</div><div class="act">' +
-      (x.job ? '<button data-job="' + e(x.job) + '">' + (JOBL[x.job] || "Запустить") + "</button>" : "") + (x.box ? '<button data-box="' + e(x.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + (x.sec ? '<button class="sec" data-show="' + e(x.sec) + '">Подробнее</button>' : "") + "</div></div></div>").join("") +
+      (x.gp ? '<button id="gp">' + ic("userp") + "Открыть</button>" : "") + (x.job ? '<button data-job="' + e(x.job) + '">' + (JOBL[x.job] || "Запустить") + "</button>" : "") + (x.box ? '<button data-box="' + e(x.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + (x.sec ? '<button class="sec" data-show="' + e(x.sec) + '">Подробнее</button>' : "") + "</div></div></div>").join("") +
       (todo.length > 3 ? '<div class="muted" style="margin-top:4px">И ещё ' + (todo.length - 3) + " — в разделе «Проверка».</div>" : "") + "</div>";
   // Обновления контейнеров и ход последнего задания
   const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback"].includes(j.act)));
@@ -7112,7 +7195,7 @@ async function vDash() {
         '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Люди»</button></div>";
     h += "</div>";
-  } else if (d.people && d.people.requests) h += '<div class="card" data-dk="rq"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
+  } else if (rqShort && !todo.length) h += '<div class="card" data-dk="rq"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
   // Плитки: нажатие ведёт к подробностям
   const tile = (o) => '<div class="card tile" data-to="' + o.to + '"><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
     '<div class="nr"><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.dl || "") + "</div>" + (o.x || "") + "</div>";
@@ -7129,8 +7212,8 @@ async function vDash() {
     tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
     tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
     tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => Math.round((x[1] / Math.max(1, d.disk.total)) * 100)), "var(--acc)", true, (d.diskh || []).slice(-14).map((x) => fmtD(x[0])), "%") + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
-    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="muted">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
-    tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: '<div class="muted">дней до продления</div>' }) +
+    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="bar"><i class="' + (d.queue ? "warn" : "ok") + '" style="width:' + (d.queue ? Math.min(100, 10 + d.queue * 3) : 100) + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
+    tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: d.ssl === null ? '<div class="muted">нет данных</div>' : '<div class="bar"><i class="' + (d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "") + '" style="width:' + Math.max(3, Math.min(100, Math.round((d.ssl / 90) * 100))) + '%"></i></div><div class="muted" style="margin-top:4px">дней до продления · ' + fmtD(now + d.ssl * 86400) + "</div>" }) +
     (d.sys ? tile({ to: "syscard", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
       tile({ to: "syscard", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
   // Безопасность за сутки
@@ -7162,7 +7245,8 @@ async function vDash() {
   }
   // Проверка по разделам
   const hn = hl && hl.sections ? hl.sections.reduce((a, x) => a + x.items.length, 0) : (d.health.n || 0);
-  h += '<div class="card' + (hn ? " lb-bad" : "") + '" id="hcard" data-dk="check"><h2>Проверка</h2>';
+  const hcOn = (hl && hl.sections) || (d.health.problems && d.health.problems.length);
+  if (hcOn) h += '<div class="card' + (hn ? " lb-bad" : "") + '" id="hcard" data-dk="check"><h2>Проверка</h2>';
   if (hl && hl.sections) {
     for (const sc of hl.sections) {
       const n = sc.items.length;
@@ -7182,7 +7266,7 @@ async function vDash() {
       h += "</div>";
     }
   } else if (d.health.problems && d.health.problems.length) h += d.health.problems.map((p) => '<div class="prob">• ' + e(p) + "</div>").join("");
-  h += '<div class="btns"><button data-job="health">' + ic("refresh") + 'Проверить снова</button><button class="sec" data-job="testsend">' + ic("send") + "Тест доставки</button>" + (d.backup.conf ? '<button class="sec" data-job="backup">' + ic("cloud") + "Бэкап</button>" : "") + "</div></div>";
+  if (hcOn) h += '<div class="btns"><button data-job="health">' + ic("refresh") + "Проверить снова</button></div></div>";
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
   h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
@@ -7194,10 +7278,11 @@ async function vDash() {
   }
   h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v">принято ' + d.mail.month.in + " · отправлено " + d.mail.month.out + " · спам " + d.mail.month.spam + "</span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
-  h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + "</div>";
-  h += '<div class="card" data-dk="ctl"><h2>Управление сервером</h2><div class="agrid">' + [["sec:mail", "mail", "Почта"], ["sec:guard", "shield", "Защита"], ["sec:net", "globe", "Сеть и DNS"], ["sec:backup", "cloud", "Бэкапы"],
-    ["updates", "up", "Обновления"], ["sec:server", "server", "Сервер"], ["ssl", "lock", "SSL"], ["sec:notify", "bell", "Оповещения"], ["people", "userp", "Доступ"], ["status", "gauge", "Состояние"]]
-    .map((x) => '<button data-bot="e/' + x[0] + '"><b>' + ic(x[1]) + "</b>" + x[2] + "</button>").join("") + '</div><div class="muted" style="margin-top:8px">Всё, что умеет бот, — здесь же: те же разделы и кнопки.</div></div>';
+  h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + (!d.diskh || d.diskh.length < 2 ? '<div class="muted dkn">' + ic("clock") + "График роста появится через пару дней.</div>" : "") + "</div>";
+  // Разделы бота — с короткой подсказкой, что внутри
+  h += '<div class="card" data-dk="ctl"><h2>Управление сервером</h2><div class="agrid">' + [["sec:mail", "mail", "Почта", "очередь, лимиты, релей"], ["sec:guard", "shield", "Защита", "блокировки, спам-листы"], ["sec:net", "globe", "Сеть и DNS", "записи, порты, MTA-STS"], ["sec:backup", "cloud", "Бэкапы", "S3, расписание"],
+    ["updates", "up", "Обновления", "контейнеры и JS Mail"], ["sec:server", "server", "Сервер", "диск, перезагрузка"], ["ssl", "lock", "SSL", "сертификаты"], ["sec:notify", "bell", "Оповещения", "что присылать в MAX"], ["people", "userp", "Доступ", "администраторы бота"], ["status", "gauge", "Состояние", "службы и нагрузка"]]
+    .map((x) => '<button data-bot="e/' + x[0] + '"><b>' + ic(x[1]) + '</b><span class="agt">' + x[2] + "<small>" + x[3] + "</small></span></button>").join("") + "</div></div>";
   const sy = d.sys;
   // Сервер: кольца загрузки, график за сутки, нагрузка по минутам, строки со значками и подсказка, если тесно
   const swp = sy && sy.swap.total ? pct(sy.swap.used, sy.swap.total) : null;
@@ -7213,8 +7298,8 @@ async function vDash() {
     (hint ? '<div class="syh">' + ic("zap") + "<span>" + hint + "</span></div>" : "") +
     (sy && sy.hist.length > 2 ? sysChart(sy.hist) : "") +
     (sy ? '<div class="sysr"><span class="tic" style="--c:' + cpuCol(Math.round((sy.load[0] * 100) / Math.max(1, sy.cores))) + '">' + ic("gauge") + '</span><span class="k">Нагрузка</span><span class="ldb" title="Средняя нагрузка за 1, 5 и 15 минут; ' + sy.cores + " " + plural(sy.cores, "ядро", "ядра", "ядер") + ' — это 100%">' +
-      sy.load.map((x, i) => { const q = Math.min(100, Math.round((x * 100) / Math.max(1, sy.cores))); return '<span><i style="height:' + Math.max(8, q) + "%;background:" + cpuCol(q) + '"></i><small>' + ["1", "5", "15"][i] + "м</small></span>"; }).join("") +
-      '</span><span class="v">' + sy.load.map((x) => x.toFixed(2)).join(" · ") + "</span></div>" : "") +
+      sy.load.map((x, i) => { const q = Math.min(100, Math.round((x * 100) / Math.max(1, sy.cores))); return '<span class="ldc"><i style="background:' + cpuCol(q) + '"></i><small>' + ["1", "5", "15"][i] + " мин</small><b>" + x.toFixed(2) + "</b></span>"; }).join("") +
+      "</span></div>" : "") +
     (sy && sy.temp !== null ? srow("sun", sy.temp >= 80 ? "var(--bad)" : sy.temp >= 65 ? "var(--warn)" : "var(--ok)", "Температура", sy.temp + " °C") : "") +
     (sy ? srow("pkg", sy.cont.run < sy.cont.all ? "var(--warn)" : "var(--ok)", "Контейнеры", '<span class="cdots">' + Array.from({ length: Math.min(sy.cont.all, 24) }, (_, i) => '<i class="' + (i < sy.cont.run ? "" : "off") + '"></i>').join("") + "</span>" + sy.cont.run + " из " + sy.cont.all) : "") +
     srow("cloud", d.backup.conf ? "var(--ok)" : "var(--bad)", "Бэкап", d.backup.conf ? ago(d.backup.last) : '<span class="pill bad">не настроен</span>') +
@@ -7224,6 +7309,7 @@ async function vDash() {
   if (TAB === "dash") $("#lt").textContent = greet();
   const M = $("#main");
   applyDash(M);
+  dashLone(M);
   bindSpark(M);
   bindSys(M);
   ringGo(M);
@@ -8132,7 +8218,8 @@ async function vMy() {
   const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
   const rcol = d.q > 0 ? (p >= 0.9 ? "#fda4af" : p >= 0.7 ? "#fde68a" : "#86efac") : "#fff";
-  let h = '<div class="mcard" id="mcard"><div class="mci"><div class="mcf">' +
+  // Две колонки на широком экране: слева ящик и действия, справа новости, письма и проверка (на телефоне — подряд)
+  let h = '<div class="myl"><div class="mcard" id="mcard"><div class="mci"><div class="mcf">' +
     '<div class="mctop"><span class="mclogo">' + ic("mail") + "</span><span>" + e(ME.host) + '</span><span class="mcflip">' + ic("qr") + "визитка</span></div>" +
     '<div class="mcrow">' + (d.q > 0 ? ring(p, fmtB(d.used), "из " + fmtB(d.q), rcol) : ring(1, "∞", "занято " + fmtB(d.used), "rgba(255,255,255,.6)")) +
     '<div class="mct"><div class="h">' + (first ? "Здравствуйте, " + e(first) + "!" : "Мой ящик") + '</div><div class="a">' + e(d.a) + "</div>" +
@@ -8142,15 +8229,16 @@ async function vMy() {
   if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button>" + (d.q > 0 ? '<button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button>" : "") + "</div></div>";
   if (d.unread !== null && d.unread !== undefined)
     h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
-      (d.last ? '<div class="card tile" id="tlast" style="text-align:center"><div class="n" style="font-size:20px;line-height:1.55">' + ago(d.last).replace(" назад", "") + '</div><div class="l">последнее письмо' + (d.lfrom ? " · " + e(d.lfrom) : "") + "</div></div></div>"
+      (d.last ? '<div class="card tile" id="tlast" style="text-align:center"><div class="n tln">' + (d.lfrom ? e(d.lfrom) : ago(d.last).replace(" назад", "")) + '</div><div class="l">' + (d.lfrom ? "письмо " + ago(d.last) : "последнее письмо") + "</div></div></div>"
         : '<div class="card tile emp" style="text-align:center;cursor:default"><div class="n">' + ic("gift") + '</div><div class="l">писем пока нет</div><button class="sec wel" id="mwel">Прислать приветствие</button></div></div>');
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
-  if (d.news) h += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
-  h += '<div id="myfeed"></div>';
+  let hr = "";
+  if (d.news) hr += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
+  hr += '<div id="myfeed"></div>';
   // Четыре круглых действия; профиль и настройка — в своих вкладках
   const AG = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
-  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div>";
-  h += '<div id="mycheck"></div><div id="myrest"></div>';
+  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div></div>";
+  h += '<div class="myr">' + hr + '<div id="mycheck"></div><div id="myrest"></div></div>';
 
   $("#main").innerHTML = h;
   const M = $("#main");
@@ -8615,6 +8703,8 @@ async function go(t) {
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
   const first = !TAB;
   TAB = t;
+  // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
+  const n = go.n = (go.n || 0) + 1;
   document.body.classList.remove("tdn");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
@@ -8627,9 +8717,11 @@ async function go(t) {
   window.scrollTo(0, 0);
   try {
     await VIEWS[t][2]();
+    if (go.n !== n) { if (go.ok === go.n) go(TAB); return; }
+    go.ok = n;
     if (TAB === t) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "sr", "sl"), 900); }
     if (TAB === t && t !== "setup" && "ontouchstart" in window) $("#main").insertAdjacentHTML("beforeend", '<div class="upd"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b><span>" + (("ontouchstart" in window) ? "Потяните экран вниз или нажмите здесь" : "Нажмите, чтобы обновить") + "</span></div></div>");
-  } catch (x) { $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
+  } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
 async function start() {
   if (W && W.ready) try { W.ready(); } catch (x) { /* вне MAX */ }
@@ -9205,6 +9297,43 @@ async function pickPreview() {
   m.querySelectorAll("[data-pa]").forEach((x) => (x.onclick = () => { m.close(); previewStart(x.dataset.pa, x.dataset.pn); }));
 }
 start();
+})();
+// Подсказки при наведении в стиле приложения вместо серых системных (только мышь)
+(() => {
+  if (!window.matchMedia || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+  let tip = null, cur = null, tmr = 0;
+  const hide = () => { clearTimeout(tmr); cur = null; if (tip) tip.classList.remove("on"); };
+  const show = (el) => {
+    const t = el.dataset.tip;
+    if (!t || !el.isConnected) return;
+    if (!tip) { tip = document.createElement("div"); tip.className = "tipx"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+    tip.textContent = t;
+    tip.className = "tipx";
+    const r = el.getBoundingClientRect(), side = !!el.closest("#tabs");
+    tip.style.left = "0px"; tip.style.top = "0px";
+    const w = tip.offsetWidth, h = tip.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let x, y, cls;
+    if (side) { x = r.right + 10; y = r.top + r.height / 2 - h / 2; cls = "r"; }
+    else { x = r.left + r.width / 2 - w / 2; y = r.bottom + 8; cls = "b"; if (y + h > vh - 6) { y = r.top - h - 8; cls = "t"; } }
+    x = Math.max(6, Math.min(vw - w - 6, x)); y = Math.max(6, y);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+    tip.style.setProperty("--ax", Math.max(10, Math.min(w - 10, r.left + r.width / 2 - x)) + "px");
+    tip.classList.add(cls, "on");
+  };
+  document.addEventListener("mouseover", (ev) => {
+    const el = ev.target.closest && ev.target.closest("[title],[data-tip]");
+    if (el === cur) return;
+    hide();
+    if (!el || el.closest("svg") && !el.matches("svg")) return;
+    // Свежий title (его могли поменять в коде) — в data-tip, системная подсказка не появляется
+    if (el.hasAttribute("title")) { const t = el.getAttribute("title"); el.removeAttribute("title"); if (t) el.dataset.tip = t; }
+    // Вкладка в развёрнутой колонке и так подписана — подсказка не нужна
+    if (el.closest("#tabs") && !document.body.classList.contains("sbc") && el.querySelector(".tn")) return;
+    cur = el;
+    tmr = setTimeout(() => show(el), 350);
+  });
+  document.addEventListener("mousedown", hide, true);
+  window.addEventListener("scroll", hide, { passive: true, capture: true });
 })();
 </script>
 </body>
