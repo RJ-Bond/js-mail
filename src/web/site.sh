@@ -8,45 +8,62 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
   reg_load
   case "$act" in
     winfo)
-      jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" \
-        '{host: $h, mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), quota: ($q | tonumber? // 0)}' ;;
+      # Приглашение по ссылке сайта ?inv=КОД: домен, сколько мест и до когда
+      k=$(jq -r '.inv // ""' <<<"$args"); l=""
+      [[ -z "$k" ]] || l=$(inv_valid "$k") || l=""
+      jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" \
+        '{host: $h, mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), quota: ($q | tonumber? // 0),
+          inv: (if $iv == "" then null else ($iv | split("\t") | {dom: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)}) end)}' ;;
     wlogin)
       a=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); p=$(jq -r '.pass // ""' <<<"$args")
-      (( $(link_fails "ip:$ip") < 5 && $(link_fails) < 30 )) || { werr "Слишком много неудачных попыток — подождите час"; return; }
+      # После 5 неудач за час с одного IP — пауза; ответ говорит, сколько секунд ждать
+      if (( $(link_fails "ip:$ip") >= 5 || $(link_fails) >= 30 )); then
+        l=$(awk -v t=$(( $(date +%s) - 3600 )) -v u="ip:$ip" '$1 >= t && $2 == u { if (!m || $1 < m) m = $1 } END { print m + 0 }' "$LINK_FAILS" 2>/dev/null)
+        (( l > 0 )) && l=$(( l + 3600 - $(date +%s) )) || l=3600
+        jq -cn --argjson w "$(( l < 60 ? 60 : l ))" '{error: "Слишком много неудачных попыток — вход на время закрыт", wait: $w}'; return
+      fi
       if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" || "$a" == "${STALWART_ADMIN_USER,,}" ]] || ! mb_pass_ok "$a" "$p"; then
-        link_fail_add "ip:$ip" "$a"; werr "Неверный адрес или пароль"; return
+        link_fail_add "ip:$ip" "$a"
+        jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)}'; return
       fi
       n=$(mu_line_addr "$a" 2>/dev/null | cut -f4 | sed 's/^-$//')
       printf '%s %s %s\n' "$(date -Is)" "$ip" "$a" >>"$BASE_DIR/web-logins.log"
-      jq -cn --arg b "$a" --arg n "$n" '{wl: {b: $b, n: $n}}' ;;
+      jq -cn --arg b "$a" --arg n "$n" --arg r "$(jq -r '.rem // true' <<<"$args")" '{wl: {b: $b, n: $n, rem: ($r != "false")}}' ;;
     wregcheck)
       a=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); a="${a%%@*}"
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       [[ -n "$a" ]] || { jq -cn '{ok: false, msg: ""}'; return; }
-      [[ " $REG_DOMAINS " == *" $c "* ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
+      k=$(jq -r '.inv // ""' <<<"$args"); f=""; [[ -z "$k" ]] || f=$(inv_valid "$k" | cut -f2) || f=""
+      [[ " $REG_DOMAINS " == *" $c "* || ( -n "$f" && "$c" == "$f" ) ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
       l=$(reg_problem "$a" "$c")
-      jq -cn --arg m "${l^}" --arg a "$a@$c" '{ok: ($m == ""), msg: $m, addr: $a}' ;;
+      # Занято — подскажем свободные похожие
+      jq -cn --arg m "${l^}" --arg a "$a@$c" --arg s "$( [[ -z "$l" ]] || reg_alt "$a" "$c" | paste -sd' ' -)" '{ok: ($m == ""), msg: $m, addr: $a, sug: ($s | split(" ") | map(select(. != "")))}' ;;
     wreg)
-      [[ "$(reg_mode)" == open && "$REG_WEB" == "1" ]] || { werr "Регистрация на сайте сейчас закрыта"; return; }
+      # По приглашению (?inv=КОД) — даже если открытая регистрация выключена, но только в его домене
+      k=$(jq -r '.inv // ""' <<<"$args"); f=""
+      if [[ -n "$k" ]]; then f=$(inv_valid "$k" | cut -f2) || f=""; [[ -n "$f" ]] || { werr "Приглашение больше не действует — попросите новое"; return; }
+      else [[ "$(reg_mode)" == open && "$REG_WEB" == "1" ]] || { werr "Регистрация на сайте сейчас закрыта"; return; }; fi
       [[ -z "$(jq -r '.hp // ""' <<<"$args")" ]] || { werr "Не получилось — попробуйте ещё раз"; return; }
       (( $(jq -r '.t // 0 | tonumber? // 0' <<<"$args") >= 4000 )) || { werr "Слишком быстро — проверьте данные и нажмите ещё раз"; return; }
       a=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); a="${a%%@*}"
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       n=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | gsub("^\\s+|\\s+$"; "") | .[0:60]' <<<"$args")
       p=$(jq -r '.pass // ""' <<<"$args")
-      [[ " $REG_DOMAINS " == *" $c "* ]] || { werr "В домене $c ящики не выдаются"; return; }
+      if [[ -n "$f" ]]; then [[ "$c" == "$f" ]] || { werr "Приглашение — только в домен $f"; return; }
+      else [[ " $REG_DOMAINS " == *" $c "* ]] || { werr "В домене $c ящики не выдаются"; return; }; fi
       l=$(reg_problem "$a" "$c"); [[ -z "$l" ]] || { werr "${l^}"; return; }
       (( ${#p} >= 10 && ${#p} <= 100 )) || { werr "Пароль — от 10 до 100 символов"; return; }
       [[ "${p,,}" != *"${a,,}"* ]] || { werr "Пароль не должен содержать имя ящика"; return; }
       [[ -n "${n// /}" ]] || { werr "Укажите имя — оно будет в ваших письмах"; return; }
       l=$(grep -c "^$(date +%F) web $ip " "$BASE_DIR/reg-open.log" 2>/dev/null) || true
       (( ${l:-0} < 3 )) || { werr "С вашего адреса сегодня уже создано 3 ящика — попробуйте завтра"; return; }
-      (( $(reg_open_today) < REG_OPEN_DAY_MAX )) || { werr "Сегодня ящиков больше не выдаём — попробуйте завтра"; return; }
+      [[ -n "$f" ]] || (( $(reg_open_today) < REG_OPEN_DAY_MAX )) || { werr "Сегодня ящиков больше не выдаём — попробуйте завтра"; return; }
       l=$(MB_PASSWORD="$p" MB_QUOTA_GB="${REG_QUOTA:-0}" ASSUME_YES=1 mb_add "$a@$c" "$n" </dev/null 2>&1) \
         || { werr "Ящик не создан: $(bot_out 2 <<<"$l" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ')"; return; }
       printf '%s web %s %s\n' "$(date +%F)" "$ip" "$a@$c" >>"$BASE_DIR/reg-open.log"
+      [[ -z "$f" ]] || inv_use "$k"
       reg_prof "$a@$c" "$args"
-      notify_info "$(mx_msg "🆕" "Ящик через сайт" "📮 $(h "$(nolink "$a@$c")") · 👤 $(h "$n")" "🌐 IP: <code>$(h "$ip")</code>")"
+      notify_info "$(mx_msg "🆕" "Ящик через сайт" "📮 $(h "$(nolink "$a@$c")") · 👤 $(h "$n")" "🌐 IP: <code>$(h "$ip")</code>" "${f:+🎟 по приглашению <code>$(h "$k")</code>}")"
       jq -cn --arg b "$a@$c" --arg n "$n" '{wl: {b: $b, n: $n}, addr: $b}' ;;
     wlstart)
       l=$(bot_username 2>/dev/null); [[ -n "$l" ]] || { werr "Вход через MAX не настроен"; return; }
@@ -329,9 +346,9 @@ web_users() {
   users=$( { [[ -r "$MU_FILE" ]] && cat "$MU_FILE"; } | jq -Rsc --argjson pf "$pf" --argjson ph "$(prof_photos)" 'split("\n") | map(select(length > 0) | split("\t")
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
-  invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" 'split("\n") | map(select(length > 0) | split("\t")
+  invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
       | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
-         link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end)})')
+         link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
     --arg web "$REG_WEB" --arg url "$(web_url 2>/dev/null)" \
@@ -379,6 +396,33 @@ sec_json() {
     '{ban: $b, fail: $f, logins: $l, ips: $i, blocked: $k, newl: $n}' | tee "$f.tmp" && mv -f "$f.tmp" "$f"
 }
 
+# Работа служб по часам для полоски «неделя» в «Службах»: ЧАС ИМЯ 1|0, хранится 8 дней
+SVC_HIST="$BASE_DIR/svc-hist"
+svc_tick() {
+  local h c n ok out=""
+  h=$(( $(date +%s) / 3600 * 3600 ))
+  [[ -r "$SVC_HIST" ]] && [[ "$(tail -n 1 "$SVC_HIST" | cut -f1)" == "$h" ]] && return 0
+  for c in npm stalwart-mail "$(web_cont)"; do
+    case "$c" in npm) n="NPM" ;; stalwart-mail) n="Почта" ;; *) n="$(web_label)" ;; esac
+    if container_running "$c"; then ok=1; else ok=0; fi
+    out+="$h"$'\t'"$n"$'\t'"$ok"$'\n'
+  done
+  for c in fail2ban js-mail-bot; do
+    n="Fail2ban"; [[ "$c" == js-mail-bot ]] && n="Бот MAX"
+    if systemctl is-active --quiet "$c"; then ok=1; else ok=0; fi
+    out+="$h"$'\t'"$n"$'\t'"$ok"$'\n'
+  done
+  { [[ -r "$SVC_HIST" ]] && awk -F'\t' -v t=$(( h - 8 * 86400 )) '$1 >= t' "$SVC_HIST"; printf '%s' "$out"; } >"$SVC_HIST.tmp" && mv -f "$SVC_HIST.tmp" "$SVC_HIST"
+}
+# {ИМЯ: [7 чисел — доля часов в работе по дням, старые первыми; null — данных нет]}
+svc_week() {
+  [[ -s "$SVC_HIST" ]] || { echo '{}'; return; }
+  local d0; d0=$(date -d "$(date +%F) -6 day" +%s)
+  awk -F'\t' -v d0="$d0" '$1 >= d0 { i = int(($1 - d0) / 86400); if (i > 6) i = 6; k = $2 SUBSEP i; n[k]++; o[k] += $3; s[$2] = 1 }
+    END { for (x in s) { printf "%s", x; for (i = 0; i < 7; i++) { k = x SUBSEP i; printf "\t%s", (k in n) ? sprintf("%.2f", o[k] / n[k]) : "null" } print "" } }' "$SVC_HIST" \
+    | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1:] | map(fromjson))}] | add // {}'
+}
+
 web_dash() {
   local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
   local since rs si
@@ -420,8 +464,8 @@ web_dash() {
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
-    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" \
-    '{services: $s, mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
+    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" \
+    '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,

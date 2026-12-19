@@ -95,7 +95,48 @@ function sheet(html) {
   const close = () => { m.remove(); const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack(); };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.hasAttribute("data-close")) close(); });
-  document.body.appendChild(m); BACK.push(close); syncBack(); return m;
+  document.body.appendChild(m); BACK.push(close); syncBack();
+  sheetSwipe(m, close);
+  return m;
+}
+// Шторка уезжает вниз за пальцем: тянуть можно за верх или когда содержимое прокручено к началу
+function sheetSwipe(m, close) {
+  const sh = m.querySelector(".sheet");
+  if (!sh || !("ontouchstart" in window) || wide()) return;
+  let y0 = 0, dy = 0, t0 = 0, on = false;
+  sh.addEventListener("touchstart", (ev) => {
+    const t = ev.target;
+    if (ev.touches.length !== 1 || (t.closest && t.closest("input,textarea,select,.seg,.nwem"))) return;
+    const top = ev.touches[0].clientY - sh.getBoundingClientRect().top < 56;
+    if (sh.scrollTop > 0 && !top) return;
+    y0 = ev.touches[0].clientY; dy = 0; t0 = Date.now(); on = true;
+  }, { passive: true });
+  sh.addEventListener("touchmove", (ev) => {
+    if (!on) return;
+    dy = ev.touches[0].clientY - y0;
+    if (dy <= 0) { sh.style.transform = ""; return; }
+    if (ev.cancelable) ev.preventDefault();
+    sh.style.transition = "none"; sh.style.transform = "translateY(" + dy + "px)";
+    m.style.background = "rgba(8,10,20," + Math.max(0, 0.42 - dy / 900).toFixed(3) + ")";
+  }, { passive: false });
+  sh.addEventListener("touchend", () => {
+    if (!on) return; on = false;
+    const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+    sh.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)";
+    if (dy > 110 || fast) { sh.style.transform = "translateY(110%)"; m.style.transition = "opacity .25s"; m.style.opacity = "0"; hap("i", "light"); setTimeout(close, 230); }
+    else { sh.style.transform = ""; m.style.background = ""; }
+  });
+}
+// Экранная клавиатура: шторка поднимается над ней, поле ввода — в зоне видимости
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () => {
+    const h = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty("--kb", (h > 80 ? h : 0) + "px");
+    const a = document.activeElement;
+    if (h > 80 && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.closest(".sheet,.page")) setTimeout(() => a.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+  };
+  vv.addEventListener("resize", kb);
 }
 async function copyText(t, ok) {
   try { await navigator.clipboard.writeText(t); toast(ok || "Скопировано"); } catch (x) { toast("Выделите и скопируйте вручную", true); }
@@ -116,9 +157,17 @@ function openLink(u) { try { if (W && W.openLink) { W.openLink(u); return; } } c
 const fmtB = (b) => { b = Number(b) || 0; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
 const pct = (u, q) => (q > 0 ? Math.min(100, Math.round((u * 100) / q)) : 0);
 const barCls = (p) => (p >= 95 ? "bad" : p >= 80 ? "warn" : "");
-// Новости
+// Новости. Разметка как в боте: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…), «- » — пункт списка
+function nmd(t) {
+  return e(t).replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<i>$1</i>").replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/^[-*] /gm, "• ");
+}
+// Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения
+document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest(".nwb a, .mxm a"); if (a) { ev.preventDefault(); openLink(a.href); } });
 function newsItem(n, full) {
-  return '<div class="nwi"><b>' + e(n.t) + '</b><div class="muted">' + fmtD(n.ts) + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + e(n.b) + "</div></div>";
+  return '<div class="nwi"><b>' + e(n.t) + '</b><div class="muted">' + fmtD(n.ts) + (n.ed ? " · изменено" : "") + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + nmd(n.b) + "</div></div>";
 }
 async function newsPage() {
   const m = page('<div class="card"><h2>' + ic("news") + ' Новости</h2><div id="nwl"><div class="sk" style="height:80px"></div></div></div>', "Новости");
@@ -128,26 +177,114 @@ async function newsPage() {
     m.querySelector("#nwl").innerHTML = l.length ? l.map((n) => newsItem(n, true)).join("") : empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.");
   } catch (x) { fail(x); }
 }
+// Редактор новости: панель разметки, эмодзи, шаблоны, черновик, предпросмотр «в приложении» и «в MAX»
+const NWEM = ["📣", "🎉", "✅", "⚠️", "🛠", "🔒", "📮", "📱", "💡", "🗓", "⏰", "🚀", "❤️", "🙏", "👋", "🔥"];
+const NWTPL = [
+  ["🛠 Плановые работы", "Плановые работы", "**Когда:** 20 декабря, 23:00–23:30 (мск)\n\nПочта может быть недоступна до 30 минут. Письма не потеряются — они придут, как только всё заработает.\n\nСпасибо за терпение 🙏"],
+  ["🎉 Обновление", "Новое в почте", "Мы обновили почту. Что нового:\n\n- **…** — …\n- **…** — …\n\nЗагляните в мини-приложение — всё уже там."],
+  ["⚠️ Важно", "Важно: осторожно, мошенники", "Мы **никогда** не просим пароль от почты в письмах и сообщениях.\n\nЕсли пришло такое письмо — не отвечайте и нажмите «Это спам». Сомневаетесь — напишите администратору."],
+];
+function newsEdit(r, n0, done) {
+  const DK = "jsm_nwdraft", dr = n0 ? null : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
+  const host = ((ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
+  const tb = [["b", "Жирный (Ctrl+B)", "<b>Ж</b>"], ["i", "Курсив (Ctrl+I)", "<i>К</i>"], ["s", "Зачёркнутый", "<s>З</s>"], ["c", "Код", "<code>{}</code>"], ["a", "Ссылка (Ctrl+K)", ic("link")], ["l", "Список", ic("list")], ["e", "Эмодзи", "🙂"]];
+  const m = sheet("<h3>" + ic("news") + " " + (n0 ? "Изменить новость" : "Новость") + "</h3>" +
+    (n0 ? "" : '<div class="nwtp">' + NWTPL.map((x, i) => '<button class="sec" data-tp="' + i + '">' + e(x[0]) + "</button>").join("") + "</div>") +
+    '<div class="nwg"><div class="nwedc">' +
+    '<div class="nwf"><input id="nwt" maxlength="120" placeholder="Заголовок" autocomplete="off"><small id="nwtc"></small></div>' +
+    '<div class="nwbar">' + tb.map((x) => '<button type="button" data-md="' + x[0] + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + x[2] + "</button>").join("") + '<span class="seg nwmode" id="nwmd"><button class="on" data-pm="0">Текст</button><button data-pm="1">' + ic("eye") + "Как увидят</button></span></div>" +
+    '<div class="nwem" id="nwem" hidden>' + NWEM.map((x) => "<button type=\"button\" data-em=\"" + x + "\">" + x + "</button>").join("") + "</div>" +
+    '<div class="nwf"><textarea id="nwb" rows="9" maxlength="3000" placeholder="Текст новости. Выделите слово и нажмите Ж, чтобы сделать его жирным."></textarea><small id="nwbc"></small></div>' +
+    '<div class="muted nwhint">**жирный** · __курсив__ · ~~зачёркнутый~~ · [текст](https://…) · «- » — пункт списка</div></div>' +
+    '<div class="nwpv" id="nwpv"' + (wd ? "" : " hidden") + '><div class="nwpl">' + ic("phone") + 'В приложении</div><div class="card nwc0" id="nwpa"></div>' +
+    '<div class="nwpl">' + MXI("", "") + 'В MAX</div><div class="mxb"><div class="mxm" id="nwpm"></div><div class="mxk">📮 Мой ящик</div></div></div></div>' +
+    tgl("nws", (n0 ? "Разослать ещё раз в MAX" : "Разослать в MAX"), r.bot ? r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + (n0 ? " · изменения увидят и без рассылки" : "") : "бот не подключён", !n0 && r.bot, "send") +
+    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "bell") + "</div>" +
+    '<div class="btns nwbtn"><button id="nwo">' + ic(n0 ? "ok" : "send") + (n0 ? "Сохранить" : "Опубликовать") + "</button>" + (r.bot ? '<button class="sec" id="nwme">' + MXI("", "") + "Прислать себе</button>" : "") + '<button class="sec nwx" data-close>Отмена</button></div>');
+  m.querySelector(".sheet").classList.add("nwed");
+  const T = m.querySelector("#nwt"), B = m.querySelector("#nwb"), S = m.querySelector('[data-tg="nws"]'), Q = m.querySelector('[data-tg="nwq"]');
+  if (!r.bot) S.disabled = true;
+  T.value = n0 ? n0.t : dr ? dr.t || "" : ""; B.value = n0 ? n0.b : dr ? dr.b || "" : "";
+  const grow = () => { B.style.height = "auto"; B.style.height = Math.min(wd ? 420 : 320, Math.max(160, B.scrollHeight + 2)) + "px"; };
+  const draw = () => {
+    const t = T.value.trim() || "Заголовок", b = B.value.trim() || "Текст новости";
+    m.querySelector("#nwpa").innerHTML = newsItem({ t: t, b: b, ts: n0 ? n0.ts : Date.now() / 1000 }, true);
+    m.querySelector("#nwpm").innerHTML = "📣 <b>" + e(t) + "</b><br><span class=\"mxr\">━━━ <i>" + e(host) + "</i> ━━━</span><br>" + nmd(b).replace(/\n/g, "<br>") + "<br><br><i>Все новости — в мини-приложении, «Мой ящик».</i>";
+    m.querySelector("#nwtc").textContent = T.value.length + "/120"; m.querySelector("#nwbc").textContent = B.value.length + "/3000";
+    m.querySelector("#nwbc").classList.toggle("warn", B.value.length > 2700);
+    m.querySelector("#nwsl").hidden = !S.checked;
+    if (!n0) sset(LS, DK, T.value || B.value ? JSON.stringify({ t: T.value, b: B.value }) : "");
+  };
+  // Обернуть выделение разметкой; без выделения — вставить заготовку и выделить слово внутри
+  const wrap = (l, r2, ph) => {
+    const a = B.selectionStart, z = B.selectionEnd, sel = B.value.slice(a, z) || ph;
+    B.setRangeText(l + sel + r2, a, z, "end");
+    B.setSelectionRange(a + l.length, a + l.length + sel.length); B.focus(); draw(); grow();
+  };
+  const md = (k) => {
+    if (k === "b") wrap("**", "**", "жирный");
+    else if (k === "i") wrap("__", "__", "курсив");
+    else if (k === "s") wrap("~~", "~~", "текст");
+    else if (k === "c") wrap("`", "`", "код");
+    else if (k === "a") {
+      const u = prompt("Ссылка (https://…)", "https://"); if (!u) return;
+      if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
+      wrap("[", "](" + u.trim() + ")", "текст ссылки");
+    } else if (k === "l") {
+      const a = B.value.lastIndexOf("\n", B.selectionStart - 1) + 1, z0 = B.value.indexOf("\n", B.selectionEnd), z = z0 < 0 ? B.value.length : z0;
+      const blk = B.value.slice(a, z).split("\n").map((x) => (/^[-*] /.test(x) ? x.slice(2) : "- " + x)).join("\n");
+      B.setRangeText(blk, a, z, "end"); B.focus(); draw(); grow();
+    } else if (k === "e") m.querySelector("#nwem").hidden = !m.querySelector("#nwem").hidden;
+  };
+  m.querySelectorAll("[data-md]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => md(b.dataset.md)));
+  m.querySelectorAll("[data-em]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => { B.setRangeText(b.dataset.em, B.selectionStart, B.selectionEnd, "end"); B.focus(); draw(); }));
+  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => {
+    const x = NWTPL[+b.dataset.tp];
+    if ((T.value.trim() || B.value.trim()) && !confirm("Заменить написанное шаблоном?")) return;
+    T.value = x[1]; B.value = x[2]; hap("s"); draw(); grow(); B.focus();
+  }));
+  m.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => {
+    const pv = b.dataset.pm === "1";
+    m.querySelectorAll("[data-pm]").forEach((x) => x.classList.toggle("on", x === b));
+    m.querySelector("#nwpv").hidden = !pv && !wd; m.querySelector(".nwedc").classList.toggle("pvon", pv);
+  }));
+  B.onkeydown = (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    const k = { b: "b", i: "i", k: "a" }[ev.key.toLowerCase()] || { KeyB: "b", KeyI: "i", KeyK: "a" }[ev.code];
+    if (k) { ev.preventDefault(); md(k); }
+  };
+  T.oninput = draw; B.oninput = () => { draw(); grow(); }; S.onchange = draw;
+  draw(); setTimeout(grow, 30);
+  if (dr && (dr.t || dr.b)) toast("Восстановлен черновик");
+  const vals = () => { const t = T.value.trim(), b = B.value.trim(); if (!t || !b) { toast("Нужны заголовок и текст", true); return null; } return { t: t, b: b }; };
+  if (m.querySelector("#nwme")) m.querySelector("#nwme").onclick = async (ev) => {
+    const v = vals(); if (!v) return;
+    const bt = ev.currentTarget; bt.disabled = true;
+    try { await call("adm_news", { op: "test", t: v.t, b: v.b }); toast("Отправил вам в MAX — посмотрите, как выглядит"); } catch (x) { fail(x); }
+    bt.disabled = false;
+  };
+  m.querySelector("#nwo").onclick = async () => {
+    const v = vals(); if (!v) return;
+    const send = S.checked;
+    if (send && !confirm((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?")) return;
+    const bt = m.querySelector("#nwo"); bt.disabled = true;
+    try {
+      await call("adm_news", Object.assign({ op: n0 ? "edit" : "add", t: v.t, b: v.b, send: send, silent: Q.checked }, n0 ? { id: n0.id } : {}));
+      if (!n0) sset(LS, DK, "");
+      m.close(); hap("n", "success"); toast(n0 ? "Новость изменена" : send ? "Опубликовано — рассылка пошла" : "Новость опубликована"); done();
+    } catch (x) { fail(x); bt.disabled = false; }
+  };
+}
 async function newsAdmin(box, again) {
   let r;
   try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
   const st = (n) => !n.sent ? "не рассылалась" : n.sent.done ? "доставлено " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
   box.innerHTML = '<div class="card"><h2>' + ic("news") + " Новости</h2>" +
-    (r.news.length ? r.news.slice(0, 5).map((n) => '<div class="li" style="cursor:default"><div class="t"><div class="a">' + e(n.t) + '</div><div class="muted">' + fmtD(n.ts) + " · " + st(n) + '</div></div><button class="sec" data-nwd="' + e(n.id) + '" aria-label="Удалить">' + ic("trash") + "</button></div>").join("")
+    (r.news.length ? r.news.slice(0, 5).map((n) => '<div class="li" style="cursor:default"><div class="t"><div class="a">' + e(n.t) + '</div><div class="muted">' + fmtD(n.ts) + " · " + st(n) + '</div></div><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div>").join("")
       : '<div class="muted">Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.</div>') +
     '<div class="btns"><button id="nwa">' + ic("pen") + "Написать новость</button></div></div>";
-  box.querySelector("#nwa").onclick = () => {
-    const m = sheet("<h3>" + ic("news") + ' Новость</h3><input id="nwt" maxlength="120" placeholder="Заголовок"><textarea id="nwb" rows="6" maxlength="3000" placeholder="Текст новости"></textarea>' +
-      '<label class="row tap" style="gap:10px"><input type="checkbox" id="nws"' + (r.bot ? " checked" : " disabled") + '><span class="k">Разослать в MAX' + '<div class="muted" style="font-size:12px">' + (r.bot ? r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") : "бот не подключён") + "</div></span></label>" +
-      '<div class="btns"><button id="nwo">' + ic("send") + "Опубликовать</button></div>");
-    m.querySelector("#nwo").onclick = async () => {
-      const t = m.querySelector("#nwt").value.trim(), b = m.querySelector("#nwb").value.trim();
-      if (!t || !b) return toast("Нужны заголовок и текст", true);
-      const bt = m.querySelector("#nwo"); bt.disabled = true;
-      try { await call("adm_news", { op: "add", t: t, b: b, send: m.querySelector("#nws").checked }); m.close(); hap("s"); toast("Новость опубликована"); newsAdmin(box, 0); }
-      catch (x) { fail(x); bt.disabled = false; }
-    };
-  };
+  box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
+  box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
     if (!confirm("Удалить новость? Сообщения в MAX останутся у людей.")) return;
     try { await call("adm_news", { op: "del", id: b.dataset.nwd }); toast("Удалено"); newsAdmin(box, 0); } catch (x) { fail(x); }
@@ -208,6 +345,9 @@ function mailChart(all) {
     s += '<text x="' + (L - 5) + '" y="' + (Number(y) + 3) + '" font-size="9" text-anchor="end" fill="var(--mute)">' + fmtN(Math.round(mx * f)) + "</text>";
   }
   const every = n <= 10 ? 1 : 7;
+  // Выходные — светлой подложкой: видно недельный ритм
+  const nw = new Date(), wd = (dd) => { const m = /^(\d{2})\.(\d{2})/.exec(dd || ""); if (!m) return -1; let y = nw.getFullYear(); if (Number(m[2]) > nw.getMonth() + 2) y--; return new Date(y, Number(m[2]) - 1, Number(m[1])).getDay(); };
+  days.forEach((d, i) => { const w = wd(d.d); if (w === 0 || w === 6) s += '<rect x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '" fill="var(--tint)" opacity=".55"/>'; });
   days.forEach((d, i) => {
     let y = H;
     const x = L + i * bw;
@@ -221,7 +361,7 @@ function mailChart(all) {
   });
   days.forEach((d, i) => { s += '<rect class="hit" data-i="' + i + '" x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; });
   const t = days.reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out, spam: a.spam + d.spam }), { in: 0, out: 0, spam: 0 });
-  return s + '</svg><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></div>' +
+  return s + '</svg><div class="ctt" id="ctt"></div><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span><span style="--c:var(--tint)">выходные</span></div>' +
     '<div class="cd" id="cd">За ' + RANGE + " дн.: принято <b>" + t.in + "</b> · отправлено <b>" + t.out + "</b> · спам <b>" + t.spam + "</b> <span>· проведите по графику</span></div>";
 }
 function bindChart(box, all) {
@@ -233,8 +373,15 @@ function bindChart(box, all) {
       box.querySelectorAll("#mc .hit").forEach((x) => x.classList.toggle("on", Number(x.dataset.i) === i));
       const d = MAILDAYS[i];
       box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: принято <b>" + d.in + "</b> · отправлено <b>" + d.out + "</b> · спам <b>" + d.spam + "</b>";
+      const t = box.querySelector("#ctt");
+      if (t) {
+        t.innerHTML = "<b>" + e(d.d) + '</b><span><i style="background:var(--in)"></i>' + d.in + '</span><span><i style="background:var(--out)"></i>' + d.out + '</span><span><i style="background:var(--spam)"></i>' + d.spam + "</span>";
+        t.style.left = Math.max(16, Math.min(84, ((28 + (i + 0.5) * bw) / 320) * 100)) + "%"; t.classList.add("on");
+      }
     };
     const bw = (320 - 28) / MAILDAYS.length;
+    const sv = box.querySelector("#mc svg");
+    if (sv) sv.addEventListener("pointerleave", () => { const t = box.querySelector("#ctt"); if (t) t.classList.remove("on"); box.querySelectorAll("#mc .hit").forEach((x) => x.classList.remove("on")); sv._i = -1; });
     scrub(box.querySelector("#mc svg"), (x) => Math.floor((x - 28) / bw), MAILDAYS.length, show);
   };
   box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); sset(LS, "jsm_range", String(RANGE)); draw(); }));
@@ -275,8 +422,13 @@ function diskParts(d) {
   if (!p || !tot) return '<div class="muted" style="margin-top:8px">Что занимает место — посчитается в фоне, загляните через пару минут.</div>';
   const used = d.disk.used, other = Math.max(0, used - p.mail - p.cloud - p.docker - p.logs);
   const it = [["Почта", p.mail, "var(--in)"], ["Облако", p.cloud, "var(--acc2)"], ["Docker", p.docker, "var(--acc)"], ["Логи", p.logs, "var(--spam)"], ["Система", other, "var(--mute)"]].filter((x) => x[1] > 0);
-  return '<div class="dpb">' + it.map((x) => '<i style="width:' + Math.max(0.6, (x[1] / tot) * 100).toFixed(2) + "%;background:" + x[2] + '" title="' + x[0] + ": " + e(fmtB(x[1])) + '"></i>').join("") + "</div>" +
-    '<div class="dpl">' + it.map((x) => '<span style="--c:' + x[2] + '">' + x[0] + " <b>" + e(fmtB(x[1])) + "</b></span>").join("") + '<span style="--c:var(--line)">Свободно <b>' + e(fmtB(Math.max(0, tot - used))) + "</b></span></div>";
+  // Кольцо: доли почты, облака, Docker, логов и системы; в центре — сколько свободно
+  const R = 38, C = 2 * Math.PI * R;
+  let off = 0;
+  const segs = it.map((x) => { const l = Math.max(0.6, (x[1] / tot) * C); const sg = '<circle class="dps" cx="50" cy="50" r="' + R + '" fill="none" stroke="' + x[2] + '" stroke-width="12" stroke-dasharray="' + Math.max(0, l - 1.2).toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '" transform="rotate(-90 50 50)"><title>' + x[0] + ": " + e(fmtB(x[1])) + "</title></circle>"; off += l; return sg; }).join("");
+  return '<div class="dpr"><div class="dprc"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="12"/>' + segs + '</svg><div class="dprt"><b>' + e(fmtB(Math.max(0, tot - used))) + "</b><span>свободно</span></div></div>" +
+    '<div class="dprl">' + it.map((x) => '<div style="--c:' + x[2] + '"><i></i><span>' + x[0] + "</span><b>" + e(fmtB(x[1])) + "</b><em>" + Math.round((x[1] / tot) * 100) + "%</em></div>").join("") +
+    '<div style="--c:var(--line)"><i></i><span>Свободно</span><b>' + e(fmtB(Math.max(0, tot - used))) + "</b><em>" + Math.round(((tot - used) / tot) * 100) + "%</em></div></div></div>";
 }
 // Прогноз места под графиком диска
 function diskFc(d) {
@@ -333,7 +485,7 @@ const SK = {
 const SKEL = {
   dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
   events: () => SK.list(7), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
-  my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + SK.agrid() + SK.rows(4),
+  my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + '<div class="ract">' + '<button disabled style="opacity:1"><b class="sk" style="margin:0 auto"></b><span class="sk" style="width:60%;height:10px;margin:8px auto 0;display:block"></span></button>'.repeat(4) + "</div>" + SK.rows(4),
   setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),
   prof: () => SK.card(1) + SK.rows(5) + SK.card(4),
 };
@@ -356,17 +508,45 @@ function ring(frac, t1, t2, col) {
 }
 // Цвет нагрузки: зелёный — норма, жёлтый — много, красный — на пределе
 const cpuCol = (p) => (p >= 90 ? "var(--bad)" : p >= 70 ? "var(--warn)" : "var(--ok)");
-// График процессора и памяти за сутки (точка раз в 10 минут)
+// График процессора и памяти за сутки (точка раз в 10 минут): заливка, оси, подсказка под пальцем или мышью
 function sysChart(hs) {
-  const W = 320, H = 90, t0 = hs[0][0], t1 = hs[hs.length - 1][0] || t0 + 1;
-  const xy = (i, v) => (((hs[i][0] - t0) / Math.max(1, t1 - t0)) * W).toFixed(1) + "," + (H - 4 - (Math.min(100, v) / 100) * (H - 10)).toFixed(1);
-  const line = (k, c) => '<polyline fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + hs.map((x, i) => xy(i, x[k])).join(" ") + '"/>';
-  const area = '<polygon fill="var(--acc)" opacity=".1" points="0,' + H + " " + hs.map((x, i) => xy(i, x[1])).join(" ") + " " + W + "," + H + '"/>';
-  const hh = (t) => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-  return '<svg class="sysch" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
-    [25, 50, 75].map((p) => '<line x1="0" x2="' + W + '" y1="' + (H - 4 - (p / 100) * (H - 10)).toFixed(1) + '" y2="' + (H - 4 - (p / 100) * (H - 10)).toFixed(1) + '" stroke="var(--line)" stroke-dasharray="3 4"/>').join("") +
-    area + line(2, "var(--acc2)") + line(1, "var(--acc)") + "</svg>" +
+  const W = 320, H = 100, t0 = hs[0][0], t1 = hs[hs.length - 1][0] || t0 + 1;
+  const X = (i) => (((hs[i][0] - t0) / Math.max(1, t1 - t0)) * W).toFixed(1), Y = (v) => (H - 2 - (Math.min(100, v) / 100) * (H - 6)).toFixed(1);
+  const pts = (k) => hs.map((x, i) => X(i) + "," + Y(x[k])).join(" ");
+  const area = (k, g) => '<polygon fill="url(#' + g + ')" points="0,' + H + " " + pts(k) + " " + W + "," + H + '"/>';
+  const line = (k, c) => '<polyline fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="' + pts(k) + '"/>';
+  const hh = (t) => hhmm(new Date(t * 1000));
+  const gr = (id, c) => '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".32"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient>';
+  return '<div class="sysw"><div class="sysy"><span>100%</span><span>50%</span><span>0</span></div><div class="sysp" data-h="' + e(JSON.stringify(hs.map((x) => [x[0], Math.round(x[1]), Math.round(x[2])]))) + '">' +
+    '<svg class="sysch" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs>' + gr("sgc", "#6366f1") + gr("sgm", "#a855f7") + "</defs>" +
+    [0, 50, 100].map((p) => '<line x1="0" x2="' + W + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="var(--line)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>').join("") +
+    area(2, "sgm") + area(1, "sgc") + line(2, "var(--acc2)") + line(1, "var(--acc)") + "</svg>" +
+    '<i class="syx"></i><i class="syd c"></i><i class="syd m"></i><div class="syt"></div></div></div>' +
     '<div class="sysl"><span><i style="background:var(--acc)"></i>процессор</span><span><i style="background:var(--acc2)"></i>память</span><span class="muted">' + hh(t0) + " → " + hh(t1) + "</span></div>";
+}
+function bindSys(root) {
+  const p = root.querySelector(".sysp"); if (!p) return;
+  const hs = JSON.parse(p.dataset.h), t0 = hs[0][0], t1 = hs[hs.length - 1][0] || t0 + 1;
+  const x = p.querySelector(".syx"), dc = p.querySelector(".syd.c"), dm = p.querySelector(".syd.m"), t = p.querySelector(".syt");
+  const yp = (v) => ((98 - (Math.min(100, v) / 100) * 94) / 100) * 100;
+  const mv = (ev) => {
+    const r = p.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), tt = t0 + f * (t1 - t0);
+    let i = 0; for (let k = 1; k < hs.length; k++) if (Math.abs(hs[k][0] - tt) < Math.abs(hs[i][0] - tt)) i = k;
+    const xp = ((hs[i][0] - t0) / Math.max(1, t1 - t0)) * 100;
+    x.style.left = dc.style.left = dm.style.left = xp + "%"; dc.style.top = yp(hs[i][1]) + "%"; dm.style.top = yp(hs[i][2]) + "%";
+    t.innerHTML = "<b>" + hhmm(new Date(hs[i][0] * 1000)) + '</b><span><i style="background:var(--acc)"></i>' + hs[i][1] + '%</span><span><i style="background:var(--acc2)"></i>' + hs[i][2] + "%</span>";
+    t.style.left = Math.max(14, Math.min(86, xp)) + "%";
+    p.classList.add("on");
+  };
+  p.onpointermove = p.onpointerdown = mv;
+  p.onpointerleave = () => p.classList.remove("on");
+}
+// Полукольцо-индикатор: доля, подпись, мелкая строка
+function gauge(pc, l, sub, c) {
+  const r = 26, C = 2 * Math.PI * r, A = C * 0.75, v = (A * Math.max(0, Math.min(100, pc))) / 100;
+  return '<div class="gau" style="--c:' + c + '"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + A.toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(135 32 32)"/>' +
+    '<circle class="rg" cx="32" cy="32" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + v.toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(135 32 32)"/></svg>' +
+    "<b>" + Math.round(pc) + "<small>%</small></b><span>" + l + "</span><em>" + sub + "</em></div>";
 }
 // Кольца плавно наполняются после показа
 function ringGo(root) {
@@ -374,16 +554,36 @@ function ringGo(root) {
   requestAnimationFrame(() => requestAnimationFrame(() => rs.forEach((r) => { r.setAttribute("stroke-dasharray", r.dataset.da); r.removeAttribute("data-da"); })));
 }
 // Линия тренда для плитки; rel — от наименьшего до наибольшего (видно даже малый рост)
-function spark(vals, color, rel) {
+// lab — подписи точек: на компьютере при наведении видно значение за день
+function spark(vals, color, rel, lab, unit) {
   if (!vals || vals.length < 2) return "";
   const mn = rel ? Math.min(...vals) : 0, mx = Math.max(mn + 1, ...vals), W0 = 100, H = 26;
   const pts = vals.map((v, i) => ((i / (vals.length - 1)) * W0).toFixed(1) + "," + (H - 2 - ((v - mn) / (mx - mn)) * (H - 6)).toFixed(1)).join(" ");
-  return '<svg viewBox="0 0 ' + W0 + " " + H + '" preserveAspectRatio="none"><polyline fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" points="' + pts + '"/></svg>';
+  const area = '<polygon fill="' + color + '" opacity=".1" points="0,' + H + " " + pts + " " + W0 + "," + H + '"/>';
+  const sv = lab ? '<div class="spk" data-sv="' + vals.join(",") + '" data-sl="' + e(lab.join("|")) + '" data-su="' + e(unit || "") + '" data-mn="' + mn + '" data-mx="' + mx + '" style="--c:' + color + '">' : "";
+  return sv + '<svg viewBox="0 0 ' + W0 + " " + H + '" preserveAspectRatio="none">' + area + '<polyline fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>' + (lab ? '<i class="spd"></i><span class="spt"></span></div>' : "");
+}
+// Подсказка над линией тренда: ближайшая точка под мышью
+function bindSpark(root) {
+  root.querySelectorAll(".spk").forEach((k) => {
+    const v = k.dataset.sv.split(",").map(Number), l = k.dataset.sl.split("|"), u = k.dataset.su, d = k.querySelector(".spd"), t = k.querySelector(".spt");
+    const mn = Number(k.dataset.mn), mx = Number(k.dataset.mx);
+    k.onmousemove = (ev) => {
+      const r = k.getBoundingClientRect(), i = Math.max(0, Math.min(v.length - 1, Math.round(((ev.clientX - r.left) / r.width) * (v.length - 1))));
+      const x = (i / (v.length - 1)) * 100, y = ((24 - ((v[i] - mn) / (mx - mn)) * 20) / 26) * 100;
+      d.style.left = t.style.left = x + "%"; d.style.top = y + "%";
+      t.textContent = (l[i] ? l[i] + ": " : "") + v[i] + u;
+      k.classList.add("on");
+    };
+    k.onmouseleave = () => k.classList.remove("on");
+  });
 }
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 // ---------- Значки в одном стиле (линейные)
 const IC = {
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>',
   in: '<path d="M12 3v10m-4-4 4 4 4-4"/><path d="M3 14h4l2 3h6l2-3h4v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   spam: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/>',
@@ -423,6 +623,7 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14h1M14 20h1M17 17h4v4h-4"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -442,7 +643,20 @@ const EVI = { "✉️": "mail", "👤": "user", "💾": "cloud", "📦": "pkg", 
 const SECI = { dns: "globe", ssl: "lock", mail: "send", svc: "server", backup: "cloud", res: "cpu", boxes: "in", other: "sliders" };
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
 // Пустой экран с картинкой и действием
-const empty = (icn, title, text, btn) => '<div class="empty"><div class="eic">' + ic(icn) + "</div><b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+// Рисунки для пустых экранов: свои сцены вместо значка в кольцах
+const ILG = '<defs><linearGradient id="ilg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>';
+const ILSP = '<path class="ils" d="M128 22l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path class="ils s2" d="M30 30l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><circle class="ils s3" cx="136" cy="74" r="2.5"/>';
+const ILL = {
+  mail: '<rect x="46" y="40" width="68" height="46" rx="8" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><path d="M49 44l31 23 31-23" fill="none" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path class="ilf" d="M98 16l26-9-9 26-6-11z" fill="url(#ilg)"/><path d="M92 33c-6 4-12 5-18 3" fill="none" stroke="var(--acc2)" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round"/>',
+  lock: '<path class="ilf" d="M80 18l28 11v20c0 19-12 31-28 37-16-6-28-18-28-37V29z" fill="url(#ilg)"/><path d="M68 52l8 8 17-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  phone: '<rect class="ilf" x="62" y="16" width="36" height="70" rx="9" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><rect x="68" y="25" width="24" height="44" rx="4" fill="url(#ilg)" opacity=".85"/><circle cx="80" cy="77" r="3" fill="var(--acc)"/><path d="M106 38a14 14 0 0 1 0 22M114 31a24 24 0 0 1 0 36" fill="none" stroke="var(--acc2)" stroke-width="3" stroke-linecap="round"/>',
+  user: '<circle cx="64" cy="40" r="12" fill="var(--tint)" stroke="var(--acc)" stroke-width="2.5"/><path d="M42 82c0-14 10-22 22-22s22 8 22 22" fill="var(--tint)" stroke="var(--acc)" stroke-width="2.5"/><g class="ilf"><circle cx="94" cy="36" r="14" fill="url(#ilg)"/><path d="M68 84c0-16 12-26 26-26s26 10 26 26z" fill="url(#ilg)"/></g>',
+  news: '<g class="ilf"><path d="M50 46h12l32-18v52L62 62H50a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z" fill="url(#ilg)"/><path d="M58 63l5 18h9l-4-18" fill="var(--acc)"/></g><path d="M104 44a12 12 0 0 1 0 16M112 36a22 22 0 0 1 0 32" fill="none" stroke="var(--acc2)" stroke-width="3" stroke-linecap="round"/>',
+  chart: '<rect x="44" y="20" width="72" height="64" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><rect x="56" y="54" width="10" height="20" rx="3" fill="var(--acc)" opacity=".5"/><rect x="72" y="42" width="10" height="32" rx="3" fill="url(#ilg)"/><rect x="88" y="32" width="10" height="42" rx="3" fill="var(--acc2)"/></g>',
+};
+const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "user", news: "news", gauge: "chart", clock: "chart", globe: "chart" };
+const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
+const empty = (icn, title, text, btn) => '<div class="empty">' + (ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
 // Ошибка загрузки с понятным объяснением
 const errBox = (msg, auth) => '<div class="card errb"><div class="eic bad">' + ic(auth ? "lock" : "cloudoff") + "</div><b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
 // Переключатель: подпись, пояснение (готовый HTML), значок
@@ -458,14 +672,19 @@ function onTg(root, map) {
   }));
 }
 // Числа «досчитываются», если человек не просил меньше движения
+// Числа в плитках: первый раз — от нуля, при обновлении — плавно от прежнего значения с короткой вспышкой ▲/▼
+const PREVN = {};
 function countUp(root) {
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  root.querySelectorAll("[data-n]").forEach((el) => {
-    const to = Number(el.dataset.n), suf = el.dataset.s || "";
-    if (!(to > 1)) return;
-    const t0 = performance.now(), dur = 750;
-    const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(step); };
-    el.textContent = "0" + suf; requestAnimationFrame(step);
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.querySelectorAll("[data-n]").forEach((el, i) => {
+    const to = Number(el.dataset.n), suf = el.dataset.s || "", key = (TAB || "") + ":" + i, from = PREVN[key];
+    PREVN[key] = to;
+    if (still || !isFinite(to)) return;
+    if (from === undefined ? !(to > 1) : from === to) return;
+    const a = from === undefined ? 0 : from, t0 = performance.now(), dur = from === undefined ? 750 : 600;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(a + (to - a) * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(step); };
+    el.textContent = a + suf; requestAnimationFrame(step);
+    if (from !== undefined) { el.classList.remove("nup", "ndn"); void el.offsetWidth; el.classList.add(to > from ? "nup" : "ndn"); }
   });
 }
 // Плавно к карточке и подсветить её
@@ -791,11 +1010,18 @@ function quick() {
   m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); Promise.resolve().then(it[Number(b.dataset.q)][3]).catch(fail); }));
 }
 // Шапка на компьютере
-let BOXQ = "";
+let BOXQ = "", BFLT = "";
 function boxFilter() {
   const q = BOXQ.trim().toLowerCase();
-  document.querySelectorAll('#main[data-v=boxes] .swr, #main[data-v=boxes] .btab tbody tr').forEach((r) => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); });
+  let n = 0;
+  document.querySelectorAll('#main[data-v=boxes] .swr, #main[data-v=boxes] .btab tbody tr').forEach((r) => {
+    r.hidden = (!!q && !r.textContent.toLowerCase().includes(q)) || (!!BFLT && !(r.dataset.f || "").split(" ").includes(BFLT));
+    if (!r.hidden) n++;
+  });
+  const z = $("#bnone"); if (z) z.hidden = n > 0;
 }
+// Признаки ящика для быстрых фильтров: почти полный, не заходил, не отправляет
+const boxFlags = (b) => [b.q > 0 && pct(b.used, b.q) >= 80 ? "full" : "", seenBest(b.seen) ? "" : "nolog", b.send ? "" : "nosend"].filter(Boolean).join(" ");
 // Сортировка таблицы ящиков: a — адрес, u — место, s — последний вход
 let BSORT = { k: "a", d: 1 };
 function boxTable(list) {
@@ -805,8 +1031,8 @@ function boxTable(list) {
   return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + "<th>Статус</th></tr></thead><tbody>" +
     l.map((b) => {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
-      return '<tr data-a="' + e(b.a) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
-        '<td><div class="bt1">' + avatar(b.name, b.a) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name ? '<div class="muted">' + e(b.name) + "</div>" : "") + "</div></div></td>" +
+      return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
+        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name ? '<div class="muted">' + e(b.name) + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
         "<td>" + (b.send ? '<span class="pill ok">отправляет</span>' : '<span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</td></tr>";
@@ -852,7 +1078,8 @@ function hdrX() {
   x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Найти ящик…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
-    '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>";
+    '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>" +
+    (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>" : "");
   $("#hrf").onclick = () => { if (TAB) go(TAB); };
   if (!adm) return;
   const q = $("#hsq");
@@ -860,9 +1087,21 @@ function hdrX() {
   q.oninput = async () => { BOXQ = q.value; if (TAB !== "boxes") { await go("boxes"); q.focus(); } boxFilter(); };
   q.onkeydown = (ev) => { if (ev.key === "Escape") { q.value = ""; BOXQ = ""; boxFilter(); q.blur(); } };
   $("#hck").onclick = () => runJob("health").catch(fail);
+  $("#hnew").onclick = quick;
   $("#hbell").onclick = async () => { if (TAB !== "dash") await go("dash"); const h = $("#hcard"); if (h) jump(h); };
 }
+// Точка у логотипа: зелёная пульсирует — всё хорошо, красная — есть проблемы, жёлтая — проверка не шла
+function pulse(kind) {
+  const k = kind === "bad" ? "bad" : kind === "ok" ? "ok" : "warn";
+  for (const host of [$("#tabs .sbh"), $("#hd")]) {
+    if (!host) continue;
+    let d = host.querySelector(".lpd");
+    if (!d) { d = document.createElement("i"); d.className = "lpd"; host.appendChild(d); }
+    d.className = "lpd " + k; d.title = k === "ok" ? "Сервер в порядке" : k === "bad" ? "Есть проблемы — смотрите «Проверку»" : "Проверка ещё не выполнялась";
+  }
+}
 function hbell(n, kind) {
+  if (admMode()) pulse(n ? "bad" : kind);
   const b = $("#hbell"), i = $("#hbn"); if (!b || !i) return;
   i.hidden = !n; i.textContent = n > 9 ? "9+" : String(n || "");
   b.classList.toggle("bad", !!n);
@@ -1072,7 +1311,9 @@ async function newInvite() {
   };
 }
 function invCreated(r) {
-  const m = sheet("<h3>" + ic("ticket") + " Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку пользователям: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="q1">' + ic("qr") + "QR-код</button></div>" : "<p>Код приглашения: <code>" + e(r.code) + "</code> — его можно прислать боту сообщением.</p>"));
+  const m = sheet("<h3>" + ic("ticket") + " Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку пользователям: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="q1">' + ic("qr") + "QR-код</button></div>" : "<p>Код приглашения: <code>" + e(r.code) + "</code> — его можно прислать боту сообщением.</p>") +
+    (r.web ? '<div class="lbl">Ссылка для сайта — без MAX</div><div class="secret">' + e(r.web) + '</div><div class="btns"><button class="sec" id="c2">' + ic("copy") + 'Копировать</button><button class="sec" id="q2">' + ic("qr") + "QR-код</button></div>" : ""));
+  if (r.web) { m.querySelector("#c2").onclick = () => copyText(r.web, "Ссылка скопирована"); m.querySelector("#q2").onclick = () => { m.close(); qrSheet(r.web); }; }
   if (r.link) { m.querySelector("#q1").onclick = () => { m.close(); qrSheet(r.link); }; m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", r.link); }
 }
 // Подпись к письмам
@@ -1099,9 +1340,15 @@ async function vDash() {
   const rq = d.people && d.people.requests ? await call("adm_users").catch(() => null) : null;
   const SVCI = { NPM: ["globe", "сайты и сертификаты"], "Почта": ["mail", "приём и отправка писем"], Nextcloud: ["cloud", "облако и веб-почта"], Roundcube: ["mail", "веб-почта в браузере"], Fail2ban: ["shield", "защита от подбора паролей"], "Бот MAX": ["bell", "уведомления и панель"] };
   const now = Date.now() / 1000;
+  // Службы — мини-карточки: что это, сколько работает и полоска «неделя» (доля часов в работе по дням)
+  const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
   const svc = d.services.map((x) => { const m = SVCI[x.n] || ["server", ""];
-    return '<div class="svp' + (x.ok ? "" : " bad") + '" title="' + e(x.n + " — " + m[1] + (x.ok ? (x.since ? ", работает " + dur(now - x.since) : "") : ", остановлена") + (x.rs ? ", сбоев: " + x.rs : "")) + '"><span class="dot' + (x.ok ? "" : " bad") + '"></span>' + ic(m[0]) + "<b>" + e(x.n) + '</b><span class="sv">' +
-      (x.ok ? (x.since ? dur(now - x.since).replace(/ \d+ мин$/, "") : "работает") : "остановлена") + (x.rs ? ' · <span style="color:var(--warn)">' + x.rs + "↻</span>" : "") + "</span></div>"; }).join("");
+    const wk = x.wk || [], wkn = wk.filter((v) => v !== null), up = wkn.length ? Math.round((wkn.reduce((a, v) => a + v, 0) / wkn.length) * 1000) / 10 : null;
+    const strip = '<div class="svw">' + Array.from({ length: 7 }, (_, i) => { const v = wk[i] === undefined ? null : wk[i], dd = new Date(Date.now() - (6 - i) * 86400000);
+      return '<i class="' + (v === null ? "" : v >= 0.99 ? "ok" : v >= 0.9 ? "warn" : "bad") + '" title="' + WD[dd.getDay()] + " " + dd.getDate() + ": " + (v === null ? "нет данных" : Math.round(v * 100) + "% времени в работе") + '"></i>'; }).join("") + "</div>";
+    return '<div class="svc2' + (x.ok ? "" : " bad") + '"><div class="svh"><span class="tic" style="--c:var(--' + (x.ok ? "acc" : "bad") + ')">' + ic(m[0]) + '</span><div class="t"><b>' + e(x.n) + "</b><small>" + e(m[1]) + '</small></div><span class="dot' + (x.ok ? "" : " bad") + '"></span></div>' +
+      '<div class="svs">' + (x.ok ? (x.since ? "работает " + dur(now - x.since).replace(/ \d+ мин$/, "") : "работает") : "<b>остановлена</b>") + (x.rs ? ' · <span style="color:var(--warn)">' + x.rs + " " + plural(x.rs, "перезапуск", "перезапуска", "перезапусков") + "</span>" : "") + "</div>" +
+      strip + '<div class="svf"><span>неделя</span><span>' + (up === null ? "копится" : up + "%") + "</span></div></div>"; }).join("");
   const JOBL = { synccerts: ic("lock") + "Передать сертификаты", testsend: ic("send") + "Тест доставки", backup: ic("cloud") + "Бэкап сейчас", selfupdate: ic("up") + "Обновить JS Mail", update: ic("up") + "Обновить" };
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
   const days = d.mail.days || [], last7 = days.slice(-7), today = days[days.length - 1] || { in: 0, out: 0, spam: 0 };
@@ -1111,7 +1358,7 @@ async function vDash() {
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
   const mails = today.in + today.out;
-  h += '<div class="greet">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + "</div>";
+  h += '<div class="greet"><span>Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + st[0] + '" id="stp" title="' + e(st[3]) + '"><i>' + st[1] + "</i>" + e(st[2]) + "<small>" + e(st[3]) + "</small></button></div>";
   h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + "</span><div><b>" + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div></div></div>";
   // Что сделать сегодня: самое важное из проверки, бэкапов, диска и обновлений
   const tH = [], todo = [];
@@ -1150,16 +1397,24 @@ async function vDash() {
   } else if (d.people && d.people.requests) h += '<div class="card" data-dk="rq"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
   // Плитки: нажатие ведёт к подробностям
   const tile = (o) => '<div class="card tile" data-to="' + o.to + '"><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
-    '<div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.x || "") + "</div>";
+    '<div class="nr"><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.dl || "") + "</div>" + (o.x || "") + "</div>";
+  // Изменение к вчерашнему дню: ▲/▼ и цвет — хорошо это или плохо
+  const yest = days[days.length - 2], dlt = (k, badUp) => {
+    if (!yest) return "";
+    const df = today[k] - yest[k];
+    if (!df) return '<span class="dlt" title="Столько же, сколько вчера">= вчера</span>';
+    return '<span class="dlt ' + ((df > 0) === !badUp ? "g" : "b") + '" title="Вчера: ' + yest[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "</span>";
+  };
+  const dlab = last7.map((x) => x.d || ""), hlab = (hs) => hs.map((x) => hhmm(new Date(x[0] * 1000)));
   h += '<div class="tiles kpis" data-dk="tiles">' +
-    tile({ to: "mailcard", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, x: spark(last7.map((x) => x.in), "var(--in)") }) +
-    tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, x: spark(last7.map((x) => x.out), "var(--out)") }) +
-    tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, x: spark(last7.map((x) => x.spam), "var(--spam)") }) +
-    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => x[1]), "var(--acc)", true) + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
+    tile({ to: "mailcard", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, dl: dlt("in"), x: spark(last7.map((x) => x.in), "var(--in)", false, dlab) }) +
+    tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
+    tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
+    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => Math.round((x[1] / Math.max(1, d.disk.total)) * 100)), "var(--acc)", true, (d.diskh || []).slice(-14).map((x) => fmtD(x[0])), "%") + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
     tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="muted">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
     tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: '<div class="muted">дней до продления</div>' }) +
-    (d.sys ? tile({ to: "syscard", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu)) + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
-      tile({ to: "syscard", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp)) + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
+    (d.sys ? tile({ to: "syscard", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
+      tile({ to: "syscard", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
   // Безопасность за сутки
   const sc = d.sec;
   if (sc) {
@@ -1212,7 +1467,7 @@ async function vDash() {
   h += '<div class="btns"><button data-job="health">' + ic("refresh") + 'Проверить снова</button><button class="sec" data-job="testsend">' + ic("send") + "Тест доставки</button>" + (d.backup.conf ? '<button class="sec" data-job="backup">' + ic("cloud") + "Бэкап</button>" : "") + "</div></div>";
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
-  h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svps">' + svc + "</div></div>";
+  h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
   if (d.wm && d.wm.url) {
     const wmOk = !!(d.services.find((x) => x.n === d.wm.label) || {}).ok;
     h += '<div class="card wmc' + (wmOk ? "" : " lb-warn") + '" data-dk="wm"><div class="chead"><h2>Веб-почта</h2><span class="pill ' + (wmOk ? "ok" : "warn") + '">' + (wmOk ? "работает" : "не запущена") + "</span></div>" +
@@ -1226,22 +1481,38 @@ async function vDash() {
     ["updates", "up", "Обновления"], ["sec:server", "server", "Сервер"], ["ssl", "lock", "SSL"], ["sec:notify", "bell", "Оповещения"], ["people", "userp", "Доступ"], ["status", "gauge", "Состояние"]]
     .map((x) => '<button data-bot="e/' + x[0] + '"><b>' + ic(x[1]) + "</b>" + x[2] + "</button>").join("") + '</div><div class="muted" style="margin-top:8px">Всё, что умеет бот, — здесь же: те же разделы и кнопки.</div></div>';
   const sy = d.sys;
-  h += '<div class="card" id="syscard" data-dk="sys"><h2>Сервер</h2>' + (sy && sy.hist.length > 2 ? sysChart(sy.hist) : "") +
-    (sy ? '<div class="row"><span class="k">Процессор</span><span class="v">' + sy.cpu + "% · нагрузка " + sy.load.map((x) => x.toFixed(2)).join(" ") + "</span></div>" +
-      '<div class="row"><span class="k">Ядер</span><span class="v">' + sy.cores + (sy.load[0] > sy.cores ? ' · <b style="color:var(--bad)">перегружен</b>' : "") + "</span></div>" +
-      (sy.temp !== null ? '<div class="row"><span class="k">Температура</span><span class="v"' + (sy.temp >= 80 ? ' style="color:var(--bad)"' : "") + ">" + sy.temp + " °C</span></div>" : "") : "") +
-    '<div class="row"><span class="k">Память</span><span class="v">' + mp + "% · " + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</span></div>" +
-    (sy && sy.swap.total ? '<div class="row"><span class="k">Подкачка (swap)</span><span class="v">' + fmtB(sy.swap.used) + " из " + fmtB(sy.swap.total) + "</span></div>" : "") +
-    (sy ? '<div class="row"><span class="k">Контейнеры</span><span class="v">' + sy.cont.run + " из " + sy.cont.all + " работают</span></div>" : "") +
-    '<div class="row"><span class="k">Бэкап</span><span class="v">' + (d.backup.conf ? ago(d.backup.last) : "не настроен") + "</span></div>" +
-    '<div class="row"><span class="k">Работает</span><span class="v">' + e(d.uptime) + "</span></div>" +
-    '<div class="row"><span class="k">JS Mail</span><span class="v">' + e(d.version) + (d.newv ? " → есть " + e(d.newv) : "") + "</span></div></div>";
+  // Сервер: кольца загрузки, график за сутки, нагрузка по минутам, строки со значками и подсказка, если тесно
+  const swp = sy && sy.swap.total ? pct(sy.swap.used, sy.swap.total) : null;
+  const srow = (i, c, k, v) => '<div class="sysr"><span class="tic" style="--c:' + c + '">' + ic(i) + '</span><span class="k">' + k + '</span><span class="v">' + v + "</span></div>";
+  const hint = sy && sy.load[0] > sy.cores ? "Процессор перегружен: задач больше, чем ядер. Посмотрите «Состояние» — что занимает сервер."
+    : mp >= 85 && swp !== null && swp >= 40 ? "Памяти мало — сервер уходит в подкачку, и почта работает медленнее. Поможет добавить ОЗУ."
+    : dp >= 90 ? "Диск почти заполнен — освободите место, иначе письма перестанут приходить." : "";
+  h += '<div class="card' + (hint ? " lb-warn" : "") + '" id="syscard" data-dk="sys"><div class="chead"><h2>' + ic("server") + " Сервер</h2>" + (sy ? '<span class="pill ' + (sy.cont.run < sy.cont.all ? "warn" : "ok") + '">' + (sy.cont.run < sy.cont.all ? "не всё запущено" : "всё работает") + "</span>" : "") + "</div>" +
+    '<div class="gaus">' + (sy ? gauge(sy.cpu, "Процессор", sy.cores + " " + plural(sy.cores, "ядро", "ядра", "ядер"), cpuCol(sy.cpu)) : "") +
+    gauge(mp, "Память", fmtB(d.mem.used) + " из " + fmtB(d.mem.total), cpuCol(mp)) +
+    (swp !== null ? gauge(swp, "Подкачка", fmtB(sy.swap.used) + " из " + fmtB(sy.swap.total), swp >= 50 ? "var(--warn)" : "var(--ok)") : "") +
+    gauge(dp, "Диск", fmtB(d.disk.used) + " из " + fmtB(d.disk.total), dp >= 90 ? "var(--bad)" : dp >= 80 ? "var(--warn)" : "var(--acc)") + "</div>" +
+    (hint ? '<div class="syh">' + ic("zap") + "<span>" + hint + "</span></div>" : "") +
+    (sy && sy.hist.length > 2 ? sysChart(sy.hist) : "") +
+    (sy ? '<div class="sysr"><span class="tic" style="--c:' + cpuCol(Math.round((sy.load[0] * 100) / Math.max(1, sy.cores))) + '">' + ic("gauge") + '</span><span class="k">Нагрузка</span><span class="ldb" title="Средняя нагрузка за 1, 5 и 15 минут; ' + sy.cores + " " + plural(sy.cores, "ядро", "ядра", "ядер") + ' — это 100%">' +
+      sy.load.map((x, i) => { const q = Math.min(100, Math.round((x * 100) / Math.max(1, sy.cores))); return '<span><i style="height:' + Math.max(8, q) + "%;background:" + cpuCol(q) + '"></i><small>' + ["1", "5", "15"][i] + "м</small></span>"; }).join("") +
+      '</span><span class="v">' + sy.load.map((x) => x.toFixed(2)).join(" · ") + "</span></div>" : "") +
+    (sy && sy.temp !== null ? srow("sun", sy.temp >= 80 ? "var(--bad)" : sy.temp >= 65 ? "var(--warn)" : "var(--ok)", "Температура", sy.temp + " °C") : "") +
+    (sy ? srow("pkg", sy.cont.run < sy.cont.all ? "var(--warn)" : "var(--ok)", "Контейнеры", '<span class="cdots">' + Array.from({ length: Math.min(sy.cont.all, 24) }, (_, i) => '<i class="' + (i < sy.cont.run ? "" : "off") + '"></i>').join("") + "</span>" + sy.cont.run + " из " + sy.cont.all) : "") +
+    srow("cloud", d.backup.conf ? "var(--ok)" : "var(--bad)", "Бэкап", d.backup.conf ? ago(d.backup.last) : '<span class="pill bad">не настроен</span>') +
+    srow("clock", "var(--acc)", "Работает", e(d.uptime)) +
+    srow("up", d.newv ? "var(--warn)" : "var(--acc)", "JS Mail", e(d.version) + (d.newv ? ' <span class="pill warn">есть ' + e(d.newv) + "</span>" : ' <span class="pill ok">последняя</span>')) + "</div>";
   $("#main").innerHTML = h;
   if (TAB === "dash") $("#lt").textContent = greet();
   const M = $("#main");
   applyDash(M);
+  bindSpark(M);
+  bindSys(M);
+  ringGo(M);
   hbell(hn, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
+  if (d.people) setCnt("people", d.people.users);
+  if (!("boxes" in CNT)) { CNT.boxes = 0; call("boxes").then((r) => setCnt("boxes", r.boxes.length)).catch(() => null); }
   if ($("#gp")) $("#gp").onclick = () => go("people");
   bindChart($("#mailcard"), d.mail.days);
   const openSec = (id) => { const b = M.querySelector('[data-secb="' + id + '"]'); if (b) b.hidden = false; return M.querySelector('[data-sec="' + id + '"]'); };
@@ -1249,12 +1520,13 @@ async function vDash() {
   M.querySelectorAll("[data-to]").forEach((t) => (t.onclick = () => { const to = t.dataset.to; if (to.startsWith("sec:")) { const x = openSec(to.slice(4)); jump(x ? x.closest(".card") : $("#hcard")); } else jump($("#" + to)); }));
   M.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { const x = openSec(b.dataset.show); jump(x || $("#hcard")); }));
   // Карточка состояния ведёт к проблеме: первый раздел проверки с замечаниями
-  if ($("#stcard")) $("#stcard").onclick = () => {
+  const stGo = () => {
     if (st[0] === "none" || st[0] === "warn") { runJob("health").catch(fail); return; }
     const sb = hl && hl.sections ? hl.sections.find((x) => x.items.length) : null;
     const x = sb ? openSec(sb.id) : null;
     if ($("#hcard")) jump(x || $("#hcard")); else dashCfg();
   };
+  for (const id of ["#stcard", "#stp"]) if ($(id)) $(id).onclick = stGo;
   if ($("#evall")) $("#evall").onclick = (ev) => { ev.preventDefault(); go("events"); };
   const ds = $("#diskcard svg.scr");
   if (ds && DISKXY.length) {
@@ -1294,8 +1566,9 @@ function wmSwitch(d) {
 }
 async function vEvents() {
   const d = await call("adm_events");
-  const flt = { all: () => true, bad: (x) => x.kind === "bad" || x.kind === "warn", login: (x) => x.icon === "🔐" };
-  let h = '<div class="seg">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"]].map(([k, t]) => '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + "</button>").join("") + "</div>";
+  const flt = { all: () => true, bad: (x) => x.kind === "bad" || x.kind === "warn", login: (x) => x.icon === "🔐", upd: (x) => ["📦", "🔄", "💾"].includes(x.icon) };
+  if (!flt[EVF]) EVF = "all";
+  let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
   const list = d.events.filter(flt[EVF]);
   if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
@@ -1303,8 +1576,8 @@ async function vEvents() {
   let cur = "";
   for (const x of list) {
     const dn = dayName(x.ts);
-    if (dn !== cur) { if (cur) h += "</div>"; h += '<div class="day">' + dn + '</div><div class="card">'; cur = dn; }
-    h += '<div class="ev"' + (x.go ? ' data-go="' + e(x.go) + '" style="cursor:pointer"' : "") + '><span class="i ' + e(x.kind) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + '</div><div class="muted">' + hhmm(new Date(x.ts * 1000)) + (x.sub ? " · " + e(x.sub) : "") + "</div></div>" + (x.go ? ic("chev", "chev") : "") + "</div>";
+    if (dn !== cur) { if (cur) h += "</div>"; h += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
+    h += '<div class="ev k-' + e(x.kind || "info") + '"' + (x.go ? ' data-go="' + e(x.go) + '" style="cursor:pointer"' : "") + '><span class="i ' + e(x.kind) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + '</div><div class="muted">' + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + (x.go ? ic("chev", "chev") : "") + "</div>";
   }
   if (cur) h += "</div>";
   $("#main").innerHTML = h;
@@ -1315,27 +1588,36 @@ async function vEvents() {
 // ---------- Ящики (администратор)
 async function vBoxes(d0) {
   const d = d0 && d0.boxes ? d0 : await call("boxes");
+  setCnt("boxes", d.boxes.length);
   const touch = "ontouchstart" in window, tab = wide() && d.boxes.length > 0;
   let h = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "") +
     (tab ? '<div class="bulk" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bclr">' + ic("x") + "</button></div>" : "") +
-    '</div><div class="list">';
+    "</div>";
+  if (d.boxes.length > 1) {
+    const fc = (f) => d.boxes.filter((b) => boxFlags(b).split(" ").includes(f)).length;
+    h += '<div class="seg bfc" id="bfc">' + [["", "Все", d.boxes.length], ["full", "Почти полные", fc("full")], ["nolog", "Не заходили", fc("nolog")], ["nosend", "Не отправляют", fc("nosend")]]
+      .filter((x) => !x[0] || x[2] || BFLT === x[0]).map((x) => '<button data-bf="' + x[0] + '" class="' + (BFLT === x[0] ? "on" : "") + '">' + x[1] + ' <span class="cnt">' + x[2] + "</span></button>").join("") + "</div>";
+  }
+  h += '<div class="list">';
   if (!d.boxes.length) h += empty("in", "Ящиков пока нет", "Создайте первый — пароль покажется сразу. Или откройте регистрацию во вкладке «Люди».", '<button id="nb0">' + ic("plus") + "Создать ящик</button>");
   if (tab) h += boxTable(d.boxes);
   for (const b of tab ? [] : d.boxes) {
     const p = pct(b.used, b.q);
-    h += '<div class="swr"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
+    h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
+      '<div class="li swc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
       (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
       '<div class="muted">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + " · " + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + ic("chev", "chev") + "</div></div>";
   }
+  h += '<div class="muted" id="bnone" hidden style="padding:14px 4px">Таких ящиков нет.</div>';
   h += "</div>" + (d.boxes.length ? '<div class="btns"><button class="sec" id="nb1">' + ic("plus") + "Новый ящик</button></div>" : "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + d.boxes.filter((b) => b.a.endsWith("@" + x)).length + " ящ.</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" data-bot2=\"job:dns\">" + ic("globe") + "DNS-записи</button></div></div>";
   $("#main").innerHTML = h;
-  if (BOXQ) boxFilter();
+  if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
+  M.querySelectorAll("[data-bf]").forEach((b) => (b.onclick = () => { BFLT = b.dataset.bf; hap("s"); M.querySelectorAll("[data-bf]").forEach((x) => x.classList.toggle("on", x === b)); boxFilter(); }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   $("#dadd").onclick = () => domainAdd();
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
@@ -1635,7 +1917,8 @@ async function mailPage(id, hk) {
   }));
 }
 // Строка письма; to — показывать получателя (для «Отправленных» и «Черновиков»)
-const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.to : x.from)) + '<span class="md"></span></span>';
+// Фото коллег из MAX (ME.phs: адрес → картинка) — для писем со своего сервера
+const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 const mailRow = (x, to) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span><span class="muted">' + ago(isoTs(x.ts)) + "</span></div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (x.prev ? '<div class="mp">' + e(x.prev) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
@@ -2146,10 +2429,9 @@ async function vMy() {
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
   if (d.news) h += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
   h += '<div id="myfeed"></div>';
-  const AG = [["mw", "pen", "Написать", "новое письмо", ""], ["ml", "in", "Почта", d.unread ? d.unread + " " + plural(d.unread, "новое", "новых", "новых") : "все папки", "#3b82f6"],
-    ["ma", "phone", "Устройство", "свой пароль", "#0ea5e9"], ["mpf", "user", "Профиль", "имя, пароль, уведомления", "#f59e0b"],
-    ["ms", "sliders", "Настройка", "телефон, ПК", "#8b5cf6"], ["mh", "bell", "Админу", d.ask && d.ask.n ? "новый ответ" : "задать вопрос", "#f43f5e"]];
-  h += '<div class="agrid card3">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[4] ? ' style="--c:' + x[4] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + "</b>" + x[2] + "<small>" + x[3] + "</small></button>").join("") + "</div>";
+  // Четыре круглых действия; профиль и настройка — в своих вкладках
+  const AG = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
+  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div>";
   h += '<div id="mycheck"></div><div id="myrest"></div>';
 
   $("#main").innerHTML = h;
@@ -2200,9 +2482,7 @@ async function vMy() {
     const b = ev.currentTarget; b.disabled = true;
     try { await call("mywelcome"); hap("n", "success"); toast("Письмо пришло — загляните во «Входящие»"); vMy(); } catch (y) { fail(y); b.disabled = false; }
   };
-  $("#mpf").onclick = () => go("prof");
   for (const id of ["#ma", "#ma2"]) if ($(id)) $(id).onclick = () => { if (PREVIEW) return call("myapp").catch(fail); addDevice(vMy); };
-  $("#ms").onclick = () => go("setup");
   $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
   if ($("#myans")) $("#myans").onclick = () => askAdmin();
   if ($("#mynews")) $("#mynews").onclick = (ev) => { ev.preventDefault(); newsPage(); };
@@ -2251,8 +2531,9 @@ function secHtml(it) {
     '</b><div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Исправить можно прямо здесь") + '</div></div></div><div class="spbar"><i style="width:0" data-w="' + pc + '%"></i></div>' +
     it.map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
       (i[0] ? "" : '<button class="sec" data-fix="' + i[4] + '">' + i[5] + "</button>") + "</div>").join("") +
-    '<div class="btns"><button class="sec" id="mp">' + ic("key") + 'Новый пароль</button><button class="danger" id="lo">' + ic("logout") + 'Выйти везде</button><button class="danger" id="nm">' + ic("x") + "Это не я</button></div>" +
-    '<div class="muted" style="margin-top:6px">«Выйти везде» — новый пароль, пароли всех устройств удаляются. «Это не я» — новый пароль сразу и предупреждение администратору.</div></div>';
+    // Действия — строками с пояснением: понятно, что произойдёт, до нажатия
+    '<div class="list spa">' + [["mp", "key", "Новый пароль", "старый перестанет работать в почтовых программах", ""], ["lo", "logout", "Выйти везде", "новый пароль, пароли всех устройств удаляются", "dng"], ["nm", "x", "Это не я", "кто-то вошёл без вас: новый пароль сразу и сигнал администратору", "dng"]]
+      .map((a) => '<button class="li ' + a[4] + '" id="' + a[0] + '"><span class="tic">' + ic(a[1]) + '</span><div class="t"><div class="a">' + a[2] + '</div><div class="muted">' + a[3] + "</div></div>" + ic("chev", "chev") + "</button>").join("") + "</div></div>";
 }
 // Почта по месяцам: столбики «пришло» и «ушло»
 function statsHtml(st, d) {
@@ -2296,7 +2577,11 @@ async function vProf() {
   const wp = d.wp || { quiet: "", prev: true, from: "" };
   let h = '<div class="card pfh"><div class="pfav">' + avatar(name, d.a, p.photo) + '</div><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
     '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +
-    '<button class="sec ib" data-pe="name" aria-label="Изменить имя">' + ic("pen") + "</button></div>";
+    '<button class="sec ib" data-pe="name" aria-label="Изменить имя">' + ic("pen") + "</button>" +
+    // Пилюли под именем: день рождения, часовой пояс, запасной адрес — нажатие открывает настройку
+    '<div class="pfp">' + (p.bday ? '<button data-pe="bday">🎂 ' + e(fmtBday(p.bday).replace(/ \d{4}.*$/, "")) + "</button>" : "") +
+    (p.tz ? '<button data-pe="tz">' + ic("clock") + e(tzName(p.tz).replace(/ \(.*$/, "")) + "</button>" : "") +
+    '<button data-pe="rec" class="' + (p.recok ? "ok" : "no") + '">' + ic(p.recok ? "check" : "mail") + (p.recok ? "запасной адрес" : "нет запасного адреса") + "</button></div></div>";
   if (!p.bday && !p.asked && !PREVIEW)
     h += '<div class="card pfask"><h2>' + ic("gift") + ' Расскажите о себе</h2><div class="muted">Укажите дату рождения — бот поздравит вас. Её видите вы и администратор. Можно не заполнять.</div>' +
       '<div class="lbl">Дата рождения</div>' + bdayIn("pab", "") + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "pas") +
@@ -2652,123 +2937,278 @@ async function pre(action, args) {
   let r, o;
   try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pre: action, args: args || {} }) }); o = await r.json(); }
   catch (x) { throw new Error("Нет связи с сервером"); }
-  if (o.error) throw new Error(o.error);
-  if (o.wsid) { SID = o.wsid; sset(SS, "jsm_sid", SID); sset(LS, "jsm_wsid", SID); }
+  if (o.error) { const er = new Error(o.error); er.wait = o.wait; er.left = o.left; throw er; }
+  // «Не запоминать»: сессия только до закрытия вкладки
+  if (o.wsid) { SID = o.wsid; sset(SS, "jsm_sid", SID); sset(LS, "jsm_wsid", args && args.rem === false ? "" : SID); }
   return o;
 }
-async function loggedIn() {
+async function loggedIn(then) {
   try { ME = await call("me"); } catch (x) { return fail(x); }
   $("#tabs").hidden = false;
   hap("n", "success");
-  boot(loadPrefs());
+  await boot(loadPrefs());
+  if (then && ME.box && VIEWS[then]) go(then);
 }
 function webLogout() {
   if (!confirm("Выйти из почты на этом устройстве?")) return;
   sset(LS, "jsm_wsid", ""); sset(SS, "jsm_sid", ""); SID = "";
   location.reload();
 }
+// ---------- Вход и регистрация на сайте
+// Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в домене приглашения
+const INV = (() => { try { const v = new URLSearchParams(location.search).get("inv") || ""; return /^j[0-9a-f]{10}$/.test(v) ? v : ""; } catch (x) { return ""; } })();
+// Пароль: сила, генератор, показать/скрыть, Caps Lock
+const PWBAD = /^(?:(?:123|qwe|asd|zxc|password|passw|pass|parol|пароль|admin|letmein|iloveyou|qwerty|йцукен)|(.)\1+$)/i;
+function pwScore(p, login) {
+  if (!p) return { s: 0, t: "" };
+  if (p.length < 10) return { s: 0, t: "короче 10 символов" };
+  if (login && p.toLowerCase().includes(login.toLowerCase())) return { s: 0, t: "не должен содержать имя ящика" };
+  if (PWBAD.test(p) || new Set(p).size < 5) return { s: 1, t: "слишком простой — легко угадать" };
+  const cl = [/[a-zа-яё]/, /[A-ZА-ЯЁ]/, /\d/, /[^\wа-яё]/i].filter((r) => r.test(p)).length;
+  const s = Math.min(4, 1 + (p.length >= 14 ? 1 : 0) + (cl >= 3 ? 1 : 0) + (p.length >= 18 || cl === 4 ? 1 : 0));
+  return { s: s, t: ["", "слабый", "средний", "хороший", "отличный"][s] };
+}
+function pwGen() {
+  const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789", b = new Uint32Array(16);
+  crypto.getRandomValues(b);
+  const c = [...b].map((x) => A[x % A.length]);
+  c[3] = String(2 + (b[3] % 8)); c[9] = "ABCDEFGHJKMNPQRSTUVWXYZ"[b[9] % 23];
+  return [0, 4, 8, 12].map((i) => c.slice(i, i + 4).join("")).join("-");
+}
+const pwField = (id, ph, ac) => '<div class="pwf"><input id="' + id + '" type="password" autocomplete="' + ac + '" placeholder="' + ph + '" autocapitalize="off" spellcheck="false"><button type="button" class="pwe" data-pw="' + id + '" aria-label="Показать пароль" title="Показать пароль">' + ic("eye") + "</button></div>";
+function pwBind(root) {
+  root.querySelectorAll("[data-pw]").forEach((b) => (b.onclick = () => {
+    const i = root.querySelector("#" + b.dataset.pw), sh = i.type === "password";
+    i.type = sh ? "text" : "password"; b.classList.toggle("on", sh); b.title = sh ? "Скрыть пароль" : "Показать пароль"; i.focus();
+  }));
+  const caps = root.querySelector(".caps");
+  if (caps) root.querySelectorAll(".pwf input").forEach((i) => {
+    const f = (ev) => { if (ev.getModifierState) caps.hidden = !ev.getModifierState("CapsLock"); };
+    i.addEventListener("keydown", f); i.addEventListener("keyup", f); i.addEventListener("blur", () => (caps.hidden = true));
+  });
+}
+const capsHtml = '<div class="caps" hidden>' + ic("up") + "Включён Caps Lock — пароль вводится заглавными</div>";
+// Подсказка домена: «ivan» → ivan@домен, Tab или Enter дописывает
+function addrSug(inp, doms, next) {
+  const box = document.createElement("div"); box.className = "acl"; box.hidden = true; inp.insertAdjacentElement("afterend", box);
+  const list = () => { const v = inp.value.trim().toLowerCase(); if (!v) return []; const [u, d] = v.split("@"); if (!u) return []; return doms.filter((x) => d === undefined || (x.startsWith(d) && x !== d)).map((x) => u + "@" + x); };
+  const pick = (a) => { inp.value = a; box.hidden = true; hap("s"); if (next) next.focus(); };
+  const draw = () => { const l = list(); box.hidden = !l.length; box.innerHTML = l.map((a) => '<button type="button" data-a="' + e(a) + '">' + e(a) + "<small>нажмите Tab, чтобы дописать</small></button>").join(""); box.querySelectorAll("[data-a]").forEach((b) => (b.onmousedown = (ev) => { ev.preventDefault(); pick(b.dataset.a); })); };
+  inp.addEventListener("input", draw);
+  inp.addEventListener("keydown", (ev) => { const l = list(); if (l.length && !box.hidden && (ev.key === "Tab" || ev.key === "Enter")) { ev.preventDefault(); pick(l[0]); } if (ev.key === "Escape") box.hidden = true; });
+  inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 120));
+}
+// Переключатель темы прямо на экране входа
+const thSw = () => '<div class="thsw" id="thsw">' + [["", "auto", "Как в системе"], ["light", "sun", "Светлая"], ["dark", "moon", "Тёмная"]].map((x) => '<button type="button" data-th="' + x[0] + '" class="' + ((PREF.theme || "") === x[0] ? "on" : "") + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + ic(x[1]) + "</button>").join("") + "</div>";
+function thBind() { document.querySelectorAll("#thsw [data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); document.querySelectorAll("#thsw [data-th]").forEach((x) => x.classList.toggle("on", x === b)); })); }
+// Витрина слева на компьютере: что получает человек, и быстрый вход по QR
+function authShow(inf, dom0, qr) {
+  const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div><div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(inf.host) + "</span></div>" +
+    "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
+    (qr ? '<div class="axq" id="axq"><div class="axqc" id="axqc"><div class="sk" style="width:132px;height:132px;margin:0"></div></div><div><b>' + MXI("", "") + " Вход по QR-коду</b><small>Наведите камеру телефона, подтвердите вход в боте MAX — сайт откроется сам.</small><div class=\"rst wait\" id=\"axqs\">Готовлю код…</div></div></div>" : "") +
+    "</div></aside>";
+}
+async function qrInline() {
+  const box = $("#axqc"), st = $("#axqs"); if (!box) return;
+  let s;
+  try { s = await pre("wlstart"); } catch (x) { st.className = "rst bad"; st.textContent = x.message; return; }
+  const sv = String(s.svg || ""), i = sv.indexOf("<svg");
+  box.innerHTML = i >= 0 ? sv.slice(i) : ""; st.className = "rst wait"; st.textContent = "Ждём подтверждения в MAX…";
+  const t0 = Date.now();
+  while (box.isConnected && Date.now() - t0 < 590e3) {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    if (!box.isConnected || document.hidden) continue;
+    try { const r = await pre("wlpoll", { code: s.code, key: s.key }); if (r.wsid) { toast("Вход выполнен"); return loggedIn(); } }
+    catch (x) { st.className = "rst bad"; st.textContent = x.message; break; }
+  }
+  if (!box.isConnected) return;
+  box.innerHTML = '<button class="sec" id="axqr">' + ic("refresh") + "Новый код</button>"; st.className = "rst"; st.textContent = "Код устарел";
+  $("#axqr").onclick = () => { box.innerHTML = '<div class="sk" style="width:132px;height:132px;margin:0"></div>'; qrInline(); };
+}
+// Пауза после неудачных входов: обратный отсчёт, форма недоступна
+function lockRun(until) {
+  const box = $("#lglk"), B = $("#lgo"); if (!box) return;
+  const tick = () => {
+    const l = Math.max(0, Math.round(until - Date.now() / 1000));
+    if (!box.isConnected) return;
+    if (!l) { box.hidden = true; if (B) B.disabled = false; sset(SS, "jsm_lock", ""); return; }
+    box.hidden = false; if (B) B.disabled = true;
+    box.innerHTML = ic("clock") + "<span>Слишком много неудачных попыток. Попробовать снова можно через <b>" + Math.floor(l / 60) + ":" + String(l % 60).padStart(2, "0") + '</b>. <a href="#" data-fg>Забыли пароль?</a></span>';
+    box.querySelector("[data-fg]").onclick = (ev) => { ev.preventDefault(); $("#lgfg").click(); };
+    setTimeout(tick, 1000);
+  };
+  sset(SS, "jsm_lock", String(until)); tick();
+}
 async function vLogin(tab) {
-  tab = tab || "in";
+  tab = tab || (INV ? "reg" : "in");
   $("#tabs").hidden = true; fab(false);
   $("#ttl").textContent = "Почта";
   const M = $("#main");
   M.innerHTML = SK.card(3);
   let inf;
-  try { inf = await pre("winfo"); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
+  try { inf = await pre("winfo", INV ? { inv: INV } : {}); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
   $("#sub").textContent = inf.host;
-  const dom0 = inf.domains[0] || inf.host.replace(/^mail\./, "");
-  const canReg = inf.mode === "open" && inf.web;
-  let h = '<div class="hero rghero"><div class="rgic">' + ic("mail") + '</div><div class="a">Почта ' + inf.domains.map((d) => "@" + e(d)).join(", ") + '</div><div class="h">' + (tab === "in" ? "Войдите в свой ящик" : "Свой почтовый ящик за минуту") + "</div></div>" +
-    '<div class="seg" id="lgs"><button data-lt="in" class="' + (tab === "in" ? "on" : "") + '">' + ic("lock") + 'Вход</button><button data-lt="reg" class="' + (tab === "reg" ? "on" : "") + '">' + ic("plus") + "Регистрация</button></div>";
-  const maxCard = (t) => inf.max ? '<div class="orl"><span>' + t + '</span></div><div class="card"><button class="big maxb" id="lgm">' + MXI("", "mxw") + 'Войти через MAX</button><div class="muted" style="margin-top:8px;text-align:center">Подтвердите вход в боте — пароль не нужен.</div></div>' : "";
+  const iv = inf.inv, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
+  const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
+  const qr = wide() && inf.max && tab === "in";
+  let c = "";
   if (tab === "in") {
-    const logo = ($("#hd .logo") || {}).src || "";
-    h = '<div class="auth"><div class="authc">' + (logo ? '<img class="authl" alt="" src="' + logo + '">' : "") +
-      "<h1>Почта " + e(dom0) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
-      (inf.max ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
-      (inf.max ? '<button class="big sec" id="lgpw">' + ic("lock") + "Войти паролем ящика</button>" : "") +
-      '<div class="card" id="lgc"' + (inf.max ? " hidden" : "") + '><form id="lgf" autocomplete="on"><div class="lbl" style="margin-top:0">Адрес почты</div><input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '">' +
-      '<div class="lbl">Пароль</div><input id="lgp" type="password" autocomplete="current-password" placeholder="пароль от ящика"><div class="btns"><button class="big" id="lgo" type="submit">' + ic("ok") + "Войти</button></div></form>" +
-      '<div class="muted" style="margin-top:8px">Тот же пароль, что в почтовой программе.</div></div>' +
-      '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") +
-      '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div></div></div>';
+    c = (logo ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>Почта " + e(dom0) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
+      (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
+      (inf.max && !qr ? '<div class="orl"><span>или паролем ящика</span></div>' : "") +
+      '<div class="card" id="lgc"><form id="lgf" autocomplete="on"><div class="lbl" style="margin-top:0">Адрес почты</div><input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '">' +
+      '<div class="lbl">Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password") + capsHtml +
+      '<label class="rmb"><input type="checkbox" id="lgr" checked><span>Запомнить меня на этом устройстве<small>Снимите на чужом компьютере — выход при закрытии браузера</small></span></label>' +
+      '<div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div>' +
+      '<div class="btns"><button class="big" id="lgo" type="submit">' + ic("ok") + "Войти</button></div></form></div>" +
+      (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : "") +
+      '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>';
   } else if (canReg) {
-    h += '<div class="card rgf"><div class="rsteps"><span class="on">1</span><i></i><span>2</span><i></i><span>3</span></div><h2>Новый почтовый ящик</h2>' +
-      (inf.domains.length > 1 ? '<div class="lbl">Домен</div><div class="seg" id="rd">' + inf.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
-      '<div class="lbl">Адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
-      '<div class="rst" id="rst"></div>' +
-      '<div class="lbl">Имя — так подписывать письма</div><input id="rn" maxlength="60" autocomplete="name" placeholder="Иван Петров">' +
-      '<div class="lbl">Пароль — от 10 символов</div><input id="rp1" type="password" autocomplete="new-password" placeholder="придумайте пароль">' +
-      '<input id="rp2" type="password" autocomplete="new-password" placeholder="ещё раз" style="margin-top:8px"><div class="rst" id="rpst"></div>' + regAbout() +
+    c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
+      : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
+      "<h1>Новый ящик</h1>" +
+      '<div class="rsteps rsw"><button data-st="1" class="on"><span>1</span>Адрес</button><i></i><button data-st="2" disabled><span>2</span>Пароль</button><i></i><button data-st="3" disabled><span>3</span>О себе</button></div>' +
+      '<div class="card rgf"><section data-sp="1">' +
+      (!iv && inf.domains.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + inf.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
+      '<div class="lbl"' + (!iv && inf.domains.length > 1 ? "" : ' style="margin-top:0"') + '>Придумайте адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
+      '<div class="rst" id="rst"></div><div class="chips" id="rsg"></div>' +
+      '<div class="muted rgh">Латиница, цифры, точка и дефис. Адрес потом не поменять — выберите тот, что не стыдно дать коллегам.</div>' +
+      '<div class="btns"><button class="big" id="rn1" disabled>Далее' + ic("chev") + "</button></div></section>" +
+      '<section data-sp="2" hidden><div class="lbl" style="margin-top:0">Пароль — от 10 символов</div>' + pwField("rp1", "придумайте пароль", "new-password") +
+      '<div class="pwm" id="pwm"><i></i><i></i><i></i><i></i><span></span></div>' +
+      '<button type="button" class="sec pwg" id="pwg">' + ic("zap") + "Придумать за меня</button>" +
+      '<div class="lbl">Ещё раз</div>' + pwField("rp2", "повторите пароль", "new-password") + capsHtml + '<div class="rst" id="rpst"></div>' +
+      '<div class="btns"><button class="sec" data-back="1">Назад</button><button class="big" id="rn2" disabled>Далее' + ic("chev") + "</button></div></section>" +
+      '<section data-sp="3" hidden><div class="lbl" style="margin-top:0">Имя — так подписывать письма</div><input id="rn" maxlength="60" autocomplete="name" placeholder="Иван Петров">' +
+      '<div class="rgpv" id="rpv"></div>' + regAbout().replace("<details ", "<details open ") +
       '<input id="hpx" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
       (inf.quota ? '<div class="rgnote">' + ic("disk") + "<span>Размер ящика — " + inf.quota + " ГБ</span></div>" : "") +
-      '<div class="btns"><button class="big" id="rgo" disabled>' + ic("check") + "Создать ящик</button></div></div>" + maxCard("уже есть MAX?");
+      '<div class="btns"><button class="sec" data-back="2">Назад</button><button class="big" id="rgo" disabled>' + ic("check") + "Создать ящик</button></div></section></div>" +
+      '<div class="afoot"><span>Уже есть ящик? <a href="#" id="lgin">Войти</a></span></div></div>';
   } else {
-    h += '<div class="card">' + (inf.mode === "req" ? empty("clock", "Ящики выдаются по заявкам", inf.max ? "Заявку принимает бот MAX: войдите через MAX — откроется форма, а ответ администратора придёт в бот." : "Обратитесь к администратору сервера.")
-      : empty("lock", "Ящики выдаются по приглашению", "Попросите у администратора ссылку-приглашение.")) + "</div>" + (inf.mode === "req" ? maxCard("заявка через бота") : "");
+    c = "<h1>Почта " + e(dom0) + "</h1>" + '<div class="card">' + (inf.mode === "req" ? empty("clock", "Ящики выдаются по заявкам", inf.max ? "Заявку принимает бот MAX: войдите через MAX — откроется форма, а ответ администратора придёт в бот." : "Обратитесь к администратору сервера.")
+      : empty("lock", "Ящики выдаются по приглашению", "Попросите у администратора ссылку-приглашение.")) + "</div>" + (inf.mode === "req" && inf.max ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
+      '<div class="afoot"><span><a href="#" id="lgin">Войти</a></span></div>';
   }
-  M.innerHTML = h;
-  M.querySelectorAll("[data-lt]").forEach((b) => (b.onclick = () => { if (b.dataset.lt !== tab) { hap("s"); vLogin(b.dataset.lt); } }));
+  M.innerHTML = '<div class="auth"><div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + thSw() + c + "</div></div></div>";
+  thBind();
+  if (qr) qrInline();
   if ($("#lgm")) $("#lgm").onclick = maxLogin;
-  if ($("#lgpw")) $("#lgpw").onclick = () => { $("#lgpw").hidden = true; $("#lgc").hidden = false; hap("s"); setTimeout(() => $("#lga").focus(), 50); };
   if ($("#lgreg")) $("#lgreg").onclick = (ev) => { ev.preventDefault(); hap("s"); vLogin("reg"); };
+  if ($("#lgin")) $("#lgin").onclick = (ev) => { ev.preventDefault(); hap("s"); vLogin("in"); };
   if ($("#lgfg")) $("#lgfg").onclick = (ev) => { ev.preventDefault(); forgotSheet(inf); };
   const F = $("#lgf");
   if (F) {
     const A = $("#lga"), P = $("#lgp"), B = $("#lgo");
-    if (!$("#lgc").hidden) setTimeout(() => A.focus(), 200);
+    pwBind(F); addrSug(A, inf.domains.length ? inf.domains : [dom0], P);
+    const lk = Number(sget(SS, "jsm_lock")) || 0;
+    if (lk > Date.now() / 1000) lockRun(lk); else setTimeout(() => A.focus(), 200);
     F.onsubmit = async (ev) => {
       ev.preventDefault();
       if (!A.value.trim() || !P.value) return toast("Введите адрес и пароль", true);
       B.disabled = true;
-      try { await pre("wlogin", { addr: A.value.trim(), pass: P.value }); P.value = ""; loggedIn(); }
-      catch (x) { fail(x); B.disabled = false; P.select(); }
+      try { await pre("wlogin", { addr: A.value.trim(), pass: P.value, rem: $("#lgr").checked }); P.value = ""; loggedIn(); }
+      catch (x) {
+        B.disabled = false;
+        if (x.wait) { lockRun(Date.now() / 1000 + x.wait); return; }
+        fail(x); P.select(); F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake");
+        const lf = $("#lgleft");
+        if (x.left !== undefined && x.left <= 3) { lf.hidden = false; lf.innerHTML = ic("lock") + "<span>Осталось попыток: <b>" + x.left + '</b>. Не помните пароль? <a href="#">Восстановить</a></span>'; lf.querySelector("a").onclick = (ev2) => { ev2.preventDefault(); forgotSheet(inf); }; }
+      }
     };
     return;
   }
   const L = $("#rl");
   if (!L) return;
+  regWizard(M, inf, dom0, iv);
+}
+// Регистрация по шагам: адрес (с проверкой и свободными вариантами) → пароль (сила, генератор) → о себе → готово
+function regWizard(M, inf, dom0, iv) {
   const t0 = Date.now();
-  let dom = dom0, ok = false, tm = 0, seq = 0;
-  const N = $("#rn"), P1 = $("#rp1"), P2 = $("#rp2"), st = $("#rst"), pst = $("#rpst"), go2 = $("#rgo");
-  const steps = (n) => document.querySelectorAll(".rsteps span").forEach((x, i) => x.classList.toggle("on", i < n));
-  const pOk = () => P1.value.length >= 10 && P1.value === P2.value;
-  const upd = () => {
-    pst.className = "rst" + (P2.value ? (pOk() ? " ok" : " bad") : "");
-    pst.textContent = !P2.value ? "" : P1.value.length < 10 ? "Пароль короче 10 символов" : P1.value !== P2.value ? "Пароли не совпадают" : "Пароль подходит";
-    go2.disabled = !(ok && pOk() && N.value.trim());
-    steps(ok ? (pOk() && N.value.trim() ? 3 : 2) : 1);
+  let dom = dom0, ok = false, tm = 0, seq = 0, step = 1;
+  const L = $("#rl"), N = $("#rn"), P1 = $("#rp1"), P2 = $("#rp2"), st = $("#rst"), sg = $("#rsg"), pst = $("#rpst"), pm = $("#pwm");
+  const show = (n) => {
+    step = n; hap("s");
+    M.querySelectorAll("[data-sp]").forEach((x) => { const on = Number(x.dataset.sp) === n; x.hidden = !on; if (on) { x.classList.remove("in"); void x.offsetWidth; x.classList.add("in"); } });
+    M.querySelectorAll("[data-st]").forEach((b) => { const k = Number(b.dataset.st); b.classList.toggle("on", k <= n); b.classList.toggle("cur", k === n); b.disabled = k > n; });
+    setTimeout(() => (n === 1 ? L : n === 2 ? P1 : N).focus(), 80);
+  };
+  M.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => { const k = Number(b.dataset.st); if (k < step) show(k); }));
+  M.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => show(Number(b.dataset.back))));
+  const sugs = (list) => {
+    sg.innerHTML = list && list.length ? '<span class="muted">Свободны:</span>' + list.map((x) => '<button class="chip" data-s="' + e(x) + '">' + e(x) + "</button>").join("") : "";
+    sg.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { L.value = b.dataset.s; hap("s"); chk(); }));
   };
   const chk = () => {
-    ok = false; upd();
+    ok = false; $("#rn1").disabled = true; sugs([]);
     const v = L.value; if (!v) { st.className = "rst"; st.textContent = ""; return; }
     st.className = "rst wait"; st.textContent = "Проверяю…";
     clearTimeout(tm); const my = ++seq;
     tm = setTimeout(async () => {
-      try { const c = await pre("wregcheck", { login: v, dom: dom }); if (my !== seq) return; ok = c.ok; st.className = "rst " + (ok ? "ok" : "bad"); st.textContent = ok ? c.addr + " свободен" : c.msg; upd(); }
-      catch (x) { if (my === seq) { st.className = "rst bad"; st.textContent = x.message; } }
+      try {
+        const c = await pre("wregcheck", { login: v, dom: dom, inv: INV });
+        if (my !== seq) return;
+        ok = c.ok; $("#rn1").disabled = !ok;
+        st.className = "rst " + (ok ? "ok" : "bad"); st.innerHTML = ic(ok ? "check" : "x") + "<span></span>"; st.lastChild.textContent = ok ? c.addr + " свободен" : c.msg;
+        if (!ok) sugs(c.sug); else hap("s");
+      } catch (x) { if (my === seq) { st.className = "rst bad"; st.textContent = x.message; } }
     }, 450);
   };
   L.addEventListener("input", () => { const c = L.value.toLowerCase().replace(/\s+/g, "").replace(/@.*$/, ""); if (c !== L.value) L.value = c; chk(); });
-  for (const i of [N, P1, P2]) i.addEventListener("input", upd);
-  regAboutBind(M);
+  L.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ok) show(2); });
   if ($("#rd")) $("#rd").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
     dom = b.dataset.d; $(".rdom").textContent = "@" + dom; hap("s");
     $("#rd").querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b)); chk();
   }));
-  go2.onclick = async () => {
-    go2.disabled = true;
-    try {
-      const r = await pre("wreg", Object.assign({ login: L.value, dom: dom, name: N.value.trim(), pass: P1.value, hp: $("#hpx").value, t: Date.now() - t0 }, regAboutVal(M)));
-      P1.value = P2.value = "";
-      M.innerHTML = '<div class="card rgok"><div class="cft">' + Array.from({ length: 26 }, (_, i) => '<i style="left:' + ((i * 37) % 100) + "%;animation-delay:" + ((i % 7) * 0.09).toFixed(2) + "s;background:hsl(" + ((i * 47) % 360) + ',80%,60%)"></i>').join("") + "</div>" +
-        '<div class="eic big">' + ic("check") + '</div><h2>Ящик готов!</h2><div class="big">' + e(r.addr) + "</div>" +
-        '<div class="muted" style="margin:12px 2px 0">Логин — этот адрес, пароль — тот, что вы придумали. С ними же подключается телефон и почтовая программа: всё по шагам во вкладке «Настройка».</div>' +
-        '<div class="btns"><button class="big" id="rgn">' + ic("chev") + "Перейти в ящик</button></div></div>";
-      hap("n", "success");
-      $("#rgn").onclick = loggedIn;
-    } catch (x) { fail(x); upd(); }
+  $("#rn1").onclick = () => { if (ok) show(2); };
+  // Шаг 2: пароль
+  const pOk = () => pwScore(P1.value, L.value).s >= 1 && P1.value === P2.value;
+  const pupd = () => {
+    const sc = pwScore(P1.value, L.value);
+    pm.dataset.s = P1.value ? sc.s : ""; pm.querySelector("span").textContent = P1.value ? "Надёжность: " + sc.t : "";
+    pst.className = "rst" + (P2.value ? (pOk() ? " ok" : " bad") : "");
+    pst.textContent = !P2.value ? "" : sc.s < 1 ? "Пароль " + sc.t : P1.value !== P2.value ? "Пароли не совпадают" : "Пароли совпадают";
+    $("#rn2").disabled = !pOk();
   };
+  P1.oninput = P2.oninput = pupd;
+  P2.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && pOk()) show(3); });
+  $("#pwg").onclick = () => {
+    const g = pwGen(); P1.value = P2.value = g; P1.type = P2.type = "text";
+    M.querySelectorAll('[data-pw="rp1"],[data-pw="rp2"]').forEach((b) => b.classList.add("on"));
+    pupd(); copyText(g, "Пароль придуман и скопирован — сохраните его");
+  };
+  $("#rn2").onclick = () => { if (pOk()) show(3); };
+  pwBind(M);
+  // Шаг 3: о себе
+  const pv = () => { const a = (L.value || "имя") + "@" + dom, nm = N.value.trim() || a; $("#rpv").innerHTML = '<span class="muted">Так увидят ваши письма:</span><div class="rgfrom">' + avatar(nm, a) + '<div style="min-width:0"><b>' + e(nm) + '</b><div class="muted">' + e(a) + "</div></div></div>"; $("#rgo").disabled = !N.value.trim(); };
+  N.addEventListener("input", pv); pv();
+  regAboutBind(M);
+  $("#rgo").onclick = async () => {
+    const go2 = $("#rgo"); go2.disabled = true;
+    try {
+      const r = await pre("wreg", Object.assign({ login: L.value, dom: dom, name: N.value.trim(), pass: P1.value, hp: $("#hpx").value, t: Date.now() - t0, inv: INV }, regAboutVal(M)));
+      P1.value = P2.value = "";
+      regWebDone(r.addr);
+    } catch (x) { fail(x); go2.disabled = false; if (/адрес|имя ящика|занят/i.test(x.message)) show(1); }
+  };
+  show(1);
+}
+// Ящик создан на сайте: праздник, адрес крупно и что делать дальше
+function regWebDone(addr) {
+  const M = $("#main");
+  M.innerHTML = '<div class="auth"><div class="authc rgdone"><div class="card rgok"><div class="cft">' + Array.from({ length: 34 }, (_, i) => '<i style="left:' + ((i * 37) % 100) + "%;animation-delay:" + ((i % 9) * 0.08).toFixed(2) + "s;background:hsl(" + ((i * 47) % 360) + ',80%,60%)"></i>').join("") + "</div>" +
+    '<div class="eic big">' + ic("check") + "</div><h2>Ящик готов!</h2>" +
+    '<button class="rgad" id="rgad" title="Скопировать">' + e(addr) + ic("copy") + "</button>" +
+    '<div class="muted" style="margin:10px 4px 0">Логин — этот адрес, пароль — тот, что вы придумали. Вы уже вошли.</div>' +
+    '<div class="rgnx"><button id="rgm"><span class="tic">' + ic("in") + '</span><b>Открыть почту</b><small>письма, папки, отправка</small></button>' +
+    '<button id="rgs2"><span class="tic" style="--c:#0ea5e9">' + ic("phone") + '</span><b>Настроить телефон</b><small>QR-код для почтовой программы</small></button>' +
+    '<button id="rgp"><span class="tic" style="--c:#f59e0b">' + ic("user") + '</span><b>Заполнить профиль</b><small>фото, запасной адрес</small></button></div></div></div></div>';
+  hap("n", "success");
+  $("#rgad").onclick = () => copyText(addr, "Адрес скопирован");
+  $("#rgm").onclick = () => loggedIn();
+  $("#rgs2").onclick = () => loggedIn("setup");
+  $("#rgp").onclick = () => loggedIn("prof");
 }
 // «Войти через MAX»: QR-код и ссылка на бота; сайт ждёт, пока вход подтвердят в боте
 async function maxLogin() {
@@ -2975,12 +3415,28 @@ function setMode(m) {
   setBadge(ME.requests || 0); setUnread(UNREAD || ME.unread || 0);
   go(tabs[0]);
 }
+// Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
+let SBC = sget(LS, "jsm_sbc") === "1";
+document.body.classList.toggle("sbc", SBC);
 function setTabs(tabs) {
-  const nav = $("#tabs");
-  nav.innerHTML = '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg></b>" + VIEWS[t][1] + "</button>").join("");
+  const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
+  const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
+  nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(ME.host || "") + "</span></div></div>" +
+    '<div class="sbl">' + (adm ? "Сервер" : "Моя почта") + "</div>" +
+    '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
+    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : ME.prof && ME.prof.photo) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "администратор · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
-  nav.querySelectorAll("button").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t !== TAB) go(t); }));
+  nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t !== TAB) go(t); }));
+  $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
+  for (const k in CNT) setCnt(k, CNT[k]);
   FIRST = tabs[0];
+}
+// Серые счётчики в боковом меню: ящиков, людей
+const CNT = {};
+function setCnt(t, n) {
+  CNT[t] = n;
+  const c = document.querySelector('.tabs button[data-t="' + t + '"] .tc'); if (!c) return;
+  c.hidden = !n; c.textContent = n > 999 ? "999+" : String(n || "");
 }
 function previewStart(addr, name) {
   PREVIEW = { a: addr, name: name || "" };

@@ -18,7 +18,7 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
     || { werr "Почтовый сервер не ответил"; return; }
   jq -c --arg dre "$DSN_SUBJ_RE" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
     {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
-    list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), more: (((.to // []) | length) > 1),
+    list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), fe: ((.from // [])[0].email // "" | ascii_downcase), te: ((.to // [])[0].email // "" | ascii_downcase), more: (((.to // []) | length) > 1),
       subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), prev: ((.preview // "") | .[0:140]),
       att: (.hasAttachment // false),
       dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"

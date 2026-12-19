@@ -68,7 +68,8 @@ web_api() {
         prof=$(prof_json "$box" "$(prof_dn "$box")")
       fi
       jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf}'
+        --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs}'
       return ;;
   esac
   case "$act" in
@@ -103,12 +104,22 @@ web_api() {
       nop=$(jq -r '.op // "list"' <<<"$args")
       case "$nop" in
         list) ;;
-        add)
+        add|edit|test)
           nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:3000]' <<<"$args")
           nt="${nt#"${nt%%[![:space:]]*}"}"
           [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
-          nid=$(news_add "$nt" "$nb")
-          if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then news_spawn "$nid"; fi ;;
+          if [[ "$nop" == test ]]; then
+            max_configured || { werr "Бот MAX не подключён"; return; }
+            max_send "$(news_msg "$nt" "$nb")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || { werr "MAX не принял сообщение — проверьте разметку"; return; }
+            jq -cn '{ok: true, test: true}'; return
+          fi
+          if [[ "$nop" == edit ]]; then
+            nid=$(jq -r '.id // ""' <<<"$args")
+            [[ "$nid" =~ ^[0-9a-f]{12}$ ]] && news_edit "$nid" "$nt" "$nb" || { werr "Новость не найдена"; return; }
+          else nid=$(news_add "$nt" "$nb"); fi
+          if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then
+            news_spawn "$nid" "$( [[ "$(jq -r '.silent // false' <<<"$args")" == "true" ]] && echo 1 || echo 0)"
+          fi ;;
         del|send)
           nid=$(jq -r '.id // ""' <<<"$args")
           [[ "$nid" =~ ^[0-9a-f]{12}$ ]] || { werr "Новость не найдена"; return; }
@@ -371,7 +382,7 @@ web_api() {
       ivn=$(jq -r '.n // 10 | tonumber? // 10 | floor' <<<"$args"); ivd=$(jq -r '.days // 7 | tonumber? // 7 | floor' <<<"$args")
       (( ivn >= 1 && ivn <= 500 && ivd >= 1 && ivd <= 90 )) || { werr "Человек: 1–500, дней: 1–90"; return; }
       a=$(inv_new "$a" "$ivn" "$ivd")
-      jq -cn --arg c "$a" --arg l "$(inv_link "$a")" '{ok: true, code: $c, link: $l}' ;;
+      jq -cn --arg c "$a" --arg l "$(inv_link "$a")" --arg w "$(web_url)?inv=$a" '{ok: true, code: $c, link: $l, web: $w}' ;;
     adm_invdel)
       a=$(jq -r '.code // ""' <<<"$args")
       [[ "$a" =~ ^j[0-9a-f]{10}$ ]] || { werr "Нет такого приглашения"; return; }
@@ -483,7 +494,7 @@ web_box_more() { # АДРЕС
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
          in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
        recent: ([([$m[] | select(.[2] == "rg")][0][1].list // [])[]
-         | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""),
+         | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), fe: ((.from // [])[0].email // "" | ascii_downcase), subj: (.subject // ""),
             ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | sort_by(.ts) | reverse),
        logins: $l, apps: $ap}'
 }

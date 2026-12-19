@@ -105,7 +105,7 @@ function api(req, res) {
         if (pre) {
           if (o.wl && typeof o.wl === 'object') {
             const now = Math.floor(Date.now() / 1000);
-            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + 30 * 86400 });
+            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.rem === false ? 12 * 3600 : 30 * 86400) });
           }
           delete o.wl;
           return json(res, 200, o);

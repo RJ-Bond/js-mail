@@ -213,6 +213,16 @@ reg_suggest() {
   done
 }
 
+# reg_alt ИМЯ_ЯЩИКА ДОМЕН — до трёх свободных вариантов, если имя занято: ivan.petrov → i.petrov, ivan.petrov2…
+reg_alt() {
+  local c n=0 y; y=$(date +%y)
+  for c in $(reg_suggest "$1" "$2") "$1$y" "$1.mail" "$1.$y" "${1}2" "${1}3"; do
+    (( n < 3 )) || break
+    [[ "$c" != "$1" && -z "$(reg_problem "$c" "$2")" ]] || continue
+    printf '%s\n' "$c"; n=$(( n + 1 ))
+  done | awk '!s[$0]++'
+}
+
 # reg_apply UID ЧАТ ИМЯ_ЯЩИКА ДОМЕН ИМЯ [КОД_ПРИГЛАШЕНИЯ] — ящик сразу (приглашение, открытая
 # регистрация) или заявка администратору. Итог: RA_ST new|req|err, RA_ADDR, RA_PASS, RA_MSG
 reg_apply() {
