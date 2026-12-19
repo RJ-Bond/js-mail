@@ -22,7 +22,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
         (( l > 0 )) && l=$(( l + 3600 - $(date +%s) )) || l=3600
         jq -cn --argjson w "$(( l < 60 ? 60 : l ))" '{error: "Слишком много неудачных попыток — вход на время закрыт", wait: $w}'; return
       fi
-      if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" || "$a" == "${STALWART_ADMIN_USER,,}" ]] || ! mb_pass_ok "$a" "$p"; then
+      if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" ]] || ! mb_pass_ok "$a" "$p"; then
         link_fail_add "ip:$ip" "$a"
         jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)}'; return
       fi

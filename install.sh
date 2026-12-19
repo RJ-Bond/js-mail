@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.4"
+JS_VERSION="1.36.5"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6603,8 +6603,8 @@ function applyPrefs() {
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
 async function loadPrefs() {
   let v = sget(LS, "jsm_pref");
-  if (!v && W && W.DeviceStorage) {
-    try { const r = await Promise.race([W.DeviceStorage.getItem("jsm_pref"), new Promise((ok) => setTimeout(ok, 800))]); v = r && typeof r === "object" ? r.value : r; } catch (x) { /* хранилища нет */ }
+  if (!v && W && W.DeviceStorage && INMAX()) {
+    try { const r = await Promise.race([Promise.resolve(W.DeviceStorage.getItem("jsm_pref")).catch(() => null), new Promise((ok) => setTimeout(ok, 800))]); v = r && typeof r === "object" ? r.value : r; } catch (x) { /* хранилища нет */ }
   }
   try { if (v) PREF = Object.assign(PREF, JSON.parse(v)); } catch (x) { /* испорчено — по умолчанию */ }
   applyPrefs();
@@ -9631,7 +9631,9 @@ web_sync() {
   hook_load
   web_write_app
   hook_container >/dev/null 2>&1 || true
-  web_selftest || npm_hook_location on >/dev/null 2>&1 || true
+  # Блок путей в NPM — всегда по текущей версии (меняется только при отличии, с проверкой nginx -t)
+  npm_hook_location on >/dev/null 2>&1 || true
+  web_selftest || { sleep 3; npm_hook_location on >/dev/null 2>&1 || true; }
   [[ -f "$WEB_PATHU" ]] || web_units
 }
 
@@ -10669,7 +10671,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
         (( l > 0 )) && l=$(( l + 3600 - $(date +%s) )) || l=3600
         jq -cn --argjson w "$(( l < 60 ? 60 : l ))" '{error: "Слишком много неудачных попыток — вход на время закрыт", wait: $w}'; return
       fi
-      if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" || "$a" == "${STALWART_ADMIN_USER,,}" ]] || ! mb_pass_ok "$a" "$p"; then
+      if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" ]] || ! mb_pass_ok "$a" "$p"; then
         link_fail_add "ip:$ip" "$a"
         jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)}'; return
       fi
@@ -14585,17 +14587,19 @@ hook_container() {
 # Пишутся в data/nginx/custom/server_proxy.conf — NPM подключает этот файл к каждому
 # прокси-хосту, поэтому вход в NPM не нужен; на других сайтах пути отвечают 404.
 # Имя контейнера через переменную: если его нет, NPM всё равно запустится.
+# X-Real-IP обязателен: без него приёмник видит адрес контейнера NPM, и счётчик неудачных
+# входов становится общим на всех — пять ошибок одного закрывают вход всем на час.
 NPM_CUSTOM="$NPM_DIR/data/nginx/custom/server_proxy.conf"
 npm_hook_block() {
   printf '%s\n' "# js-mail-hook begin" \
     "location = /js-mail-max/$HOOK_PATH {" \
     "    if (\$host != \"$MAIL_HOSTNAME\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 1m;" \
-    "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location ^~ /js-mail-app/ {" \
     "    if (\$host != \"$MAIL_HOSTNAME\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
-    "    proxy_read_timeout 70s;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "# js-mail-hook end"
 }
 # Старые версии (1.12–1.16 до этой правки) писали блок в «Advanced» прокси-хоста через API NPM

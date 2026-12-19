@@ -50,17 +50,19 @@ hook_container() {
 # Пишутся в data/nginx/custom/server_proxy.conf — NPM подключает этот файл к каждому
 # прокси-хосту, поэтому вход в NPM не нужен; на других сайтах пути отвечают 404.
 # Имя контейнера через переменную: если его нет, NPM всё равно запустится.
+# X-Real-IP обязателен: без него приёмник видит адрес контейнера NPM, и счётчик неудачных
+# входов становится общим на всех — пять ошибок одного закрывают вход всем на час.
 NPM_CUSTOM="$NPM_DIR/data/nginx/custom/server_proxy.conf"
 npm_hook_block() {
   printf '%s\n' "# js-mail-hook begin" \
     "location = /js-mail-max/$HOOK_PATH {" \
     "    if (\$host != \"$MAIL_HOSTNAME\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 1m;" \
-    "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location ^~ /js-mail-app/ {" \
     "    if (\$host != \"$MAIL_HOSTNAME\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
-    "    proxy_read_timeout 70s;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "# js-mail-hook end"
 }
 # Старые версии (1.12–1.16 до этой правки) писали блок в «Advanced» прокси-хоста через API NPM

@@ -106,7 +106,9 @@ web_sync() {
   hook_load
   web_write_app
   hook_container >/dev/null 2>&1 || true
-  web_selftest || npm_hook_location on >/dev/null 2>&1 || true
+  # Блок путей в NPM — всегда по текущей версии (меняется только при отличии, с проверкой nginx -t)
+  npm_hook_location on >/dev/null 2>&1 || true
+  web_selftest || { sleep 3; npm_hook_location on >/dev/null 2>&1 || true; }
   [[ -f "$WEB_PATHU" ]] || web_units
 }
 

@@ -794,8 +794,8 @@ function applyPrefs() {
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
 async function loadPrefs() {
   let v = sget(LS, "jsm_pref");
-  if (!v && W && W.DeviceStorage) {
-    try { const r = await Promise.race([W.DeviceStorage.getItem("jsm_pref"), new Promise((ok) => setTimeout(ok, 800))]); v = r && typeof r === "object" ? r.value : r; } catch (x) { /* хранилища нет */ }
+  if (!v && W && W.DeviceStorage && INMAX()) {
+    try { const r = await Promise.race([Promise.resolve(W.DeviceStorage.getItem("jsm_pref")).catch(() => null), new Promise((ok) => setTimeout(ok, 800))]); v = r && typeof r === "object" ? r.value : r; } catch (x) { /* хранилища нет */ }
   }
   try { if (v) PREF = Object.assign(PREF, JSON.parse(v)); } catch (x) { /* испорчено — по умолчанию */ }
   applyPrefs();
