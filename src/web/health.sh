@@ -1,0 +1,207 @@
+# ---- Веб-панель: проверка по разделам, лента событий, действия с ящиком -----------
+# health_cat КЛЮЧ → раздел проверки (как в health_cats)
+health_cat() {
+  case "$1" in
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) echo dns ;;
+    ssl-*) echo ssl ;;
+    queue|relay|deltest|out|bl-*|mtu) echo mail ;;
+    backup|bcheck) echo backup ;;
+    disk|diskfc|ram|logs) echo res ;;
+    quota-*) echo boxes ;;
+    c|c-*|p|p-*|f|bot|stkey|dfw|reboot|web*) echo svc ;;
+    *) echo other ;;
+  esac
+}
+
+# zone_rec ДОМЕН ФИЛЬТР_AWK → JSON-массив записей {name, type, val} из файла зоны (имя — относительно домена)
+zone_rec() {
+  zone_records "$DNS_DIR/$1.zone" | awk -F'\t' "$2" \
+    | jq -Rsc --arg d "$1" 'split("\n") | map(select(length > 0) | split("\t")
+        | {name: (if .[0] == $d then "@" else (.[0] | sub("\\." + ($d | gsub("\\."; "\\.")) + "$"; "")) end), type: .[1], val: .[2]})'
+}
+
+# health_fix КЛЮЧ → JSON {fix, rec, job, box}: как исправить, запись DNS, кнопка
+health_fix() {
+  local k="$1" d fix="" rec="[]" job="" box="" url=""
+  case "$k" in
+    a-*)
+      d="${k#a-}"
+      fix="У регистратора домена создайте A-запись $d → $(public_ip). Сертификат выпустится сам через несколько минут после этого."
+      rec=$(jq -cn --arg n "$d" --arg v "$(public_ip)" '[{name: $n, type: "A", val: $v}]') ;;
+    mx-*)    d="${k#mx-}"; fix="У регистратора $d добавьте MX-запись — без неё письма на $d не приходят."
+             rec=$(zone_rec "$d" '$2 == "MX"') ;;
+    spf-*)   d="${k#spf-}"; fix="Добавьте TXT-запись SPF для $d: она говорит почтовым серверам, что письма от $d отправляет этот сервер."
+             rec=$(zone_rec "$d" '$2 == "TXT" && $3 ~ /^v=spf1/') ;;
+    dmarc-*) d="${k#dmarc-}"; fix="Добавьте TXT-запись _dmarc для $d — без неё Gmail и Mail.ru чаще отправляют письма в спам."
+             rec=$(zone_rec "$d" '$1 ~ /^_dmarc\./') ;;
+    dkim-*)  d="${k#dkim-}"; fix="Добавьте DKIM-запись (подпись писем) для $d. Значение длинное — скопируйте его целиком."
+             rec=$(zone_rec "$d" '$1 ~ /\._domainkey\./') ;;
+    mtasts*) d="${k##*-}"; fix="Обновите TXT-запись _mta-sts для $d (новый id политики)."
+             rec=$(zone_rec "$d" '$1 ~ /^_mta-sts\./') ;;
+    ptr)     fix="Обратную запись (PTR) делает интернет-провайдер или хостер, не регистратор: попросите для IP $(public_ip) имя $MAIL_HOSTNAME. Если не делают — отправляйте почту через SMTP-релей (js-mail relay)." ;;
+    aaaa)    fix="Удалите у регистратора AAAA-запись $MAIL_HOSTNAME: почта по IPv6 теряет адрес отправителя." ;;
+    ssl-*)   fix="Сертификат Let's Encrypt выпускается, когда A-запись указывает на сервер и открыт порт 80. Когда он появится, передайте его в почту кнопкой ниже."; job=synccerts ;;
+    queue)   fix="Письма не уходят. Частая причина — провайдер закрыл порт 25: подключите SMTP-релей (js-mail relay). Тест доставки покажет, что именно не так."; job=testsend ;;
+    relay)   fix="SMTP-релей не отвечает: проверьте логин и пароль у сервиса релея (js-mail relay)." ;;
+    bl-dbl-*) fix="Домен ${k#bl-dbl-} в спам-листе Spamhaus DBL: письма со ссылками на него отклоняются. Найдите причину (взломанный ящик, сайт с вирусом), затем подайте заявку: $RBL_DBL_URL"; url="$RBL_DBL_URL" ;;
+    bl-*)    url=$(rbl_url "${k#bl-}")
+             fix="IP сервера в спам-листе ${k#bl-}. Найдите причину (взломанный ящик — смотрите «Подозрительную рассылку»), затем подайте заявку на удаление${url:+: $url}. Пока IP в списке, отправляйте через SMTP-релей (js-mail relay)." ;;
+    mtu)     fix="Большие пакеты теряются: включите на роутере MSS clamping (в MikroTik — правило change-mss в mangle)." ;;
+    deltest) fix="Почта Яндекса или Mail.ru не готова принимать письма с сервера или не настроены SPF/DKIM. Запустите тест ещё раз — подробности придут в MAX."; job=testsend ;;
+    quota-*) fix="Ящик почти заполнен: увеличьте квоту или попросите владельца удалить старые письма."; box="${k#quota-}" ;;
+    backup)  fix="Бэкап давно не выполнялся. Запустите его вручную и проверьте настройки S3."; job=backup ;;
+    bcheck)  fix="Проверка бэкапов не пройдена или давно не выполнялась: js-mail backup-check." ;;
+    disk|diskfc) fix="Мало места на диске: удалите старые снимки и логи, увеличьте диск. Что занимает место: js-mail health --full." ;;
+    logs)    fix="Логи контейнеров разрослись: js-mail install ограничит их размер." ;;
+    ram)     fix="Мало памяти: добавьте RAM или файл подкачки." ;;
+    reboot)  fix="Нужна перезагрузка после обновления системы: js-mail reboot (или включите ночную перезагрузку в «Обновлениях»)." ;;
+    c-dns)   fix="Контейнеры остались без DNS (Docker запустился раньше сети). Перезапустите их: js-mail health — он делает это сам." ;;
+    c-*|c)   fix="Контейнер не работает. Перезапуск со всеми настройками: js-mail install (пункт 16 меню)." ;;
+    dfw)     fix="Защита портов Docker не работает: js-mail update." ;;
+    *)       fix="Подробности: js-mail health --full на сервере." ;;
+  esac
+  jq -cn --arg f "$fix" --argjson r "${rec:-[]}" --arg j "$job" --arg b "$box" --arg u "$url" '{fix: $f, rec: $r, job: $j, box: $b} + (if $u != "" then {url: $u} else {} end)'
+}
+
+web_health() {
+  local hts=0 hn="" stale=false items="" k t i=0
+  local -a keys=() probs=()
+  [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn _ _ <"$HEALTH_LAST"
+  if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
+  [[ -r "$BASE_DIR/health-keys" ]] && mapfile -t keys <"$BASE_DIR/health-keys"
+  [[ -r "$BASE_DIR/health-problems" ]] && mapfile -t probs <"$BASE_DIR/health-problems"
+  for k in "${keys[@]}"; do
+    t="${probs[$i]:-}"; i=$(( i + 1 ))
+    [[ -n "$k" && -n "$t" ]] || continue
+    items+=$(jq -cn --arg c "$(health_cat "$k")" --arg t "$t" --argjson f "$(health_fix "$k")" '{cat: $c, text: $t} + $f')$'\n'
+  done
+  jq -n --arg hts "$hts" --arg hn "$hn" --argjson st "$stale" --argjson it "$(printf '%s' "$items" | jq -sc .)" '
+    [["dns", "🌍", "DNS"], ["ssl", "🔐", "SSL-сертификаты"], ["mail", "📬", "Доставка писем"], ["svc", "🧩", "Службы"],
+     ["backup", "💾", "Бэкапы"], ["res", "💽", "Диск и память"], ["boxes", "📮", "Ящики"], ["other", "🛠", "Прочее"]] as $c
+    | {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st,
+       sections: [$c[] as [$id, $ic, $nm] | {id: $id, icon: $ic, name: $nm, items: [$it[] | select(.cat == $id)]}
+                  | select((.items | length > 0) or (.id | IN("dns", "ssl", "mail", "svc", "backup")))]}'
+}
+
+# Лента событий за 3 дня: время, значок, заголовок, подробности, переход
+web_events() {
+  local since now ev="" ts l a b c d e n
+  now=$(date +%s); since=$(( now - 3 * 86400 ))
+  ev_add() { (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" \
+    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k}')$'\n'; return 0; }
+  if [[ -r "$HEALTH_LAST" ]]; then
+    IFS=$' \t' read -r ts n _ _ <"$HEALTH_LAST" || true
+    if [[ "$n" == "0" ]]; then ev_add "$ts" "🩺" "Проверка: всё в порядке" "" "" ok
+    elif [[ -n "$n" ]]; then ev_add "$ts" "🩺" "Проверка: $n $(plural "$n" проблема проблемы проблем)" "$(health_cats)" dash bad; fi
+  fi
+  if [[ -r "$BASE_DIR/last-backup" ]]; then ts=$(<"$BASE_DIR/last-backup"); ev_add "$ts" "💾" "Бэкап выполнен" "" "" ok; fi
+  if [[ -r "$BACKUP_CHECK_STATE" ]]; then read -r ts a <"$BACKUP_CHECK_STATE" || true
+    if [[ "$a" == "OK" ]]; then ev_add "$ts" "🔍" "Проверка бэкапов пройдена" "" "" ok; else ev_add "$ts" "🔍" "Проверка бэкапов не пройдена" "js-mail backup-check" "" bad; fi; fi
+  if [[ -r "$BASE_DIR/deltest" ]]; then read -r ts a <"$BASE_DIR/deltest" || true
+    if [[ "$a" == "OK" ]]; then ev_add "$ts" "✉️" "Тест доставки пройден" "SPF, DKIM, DMARC в порядке" "" ok; else ev_add "$ts" "✉️" "Тест доставки не пройден" "" "" bad; fi; fi
+  if [[ -s "$REG_REQ" ]]; then
+    while IFS=$'\t' read -r _ a _ _ d e ts; do
+      [[ -n "$ts" ]] && ev_add "$ts" "🙋" "Заявка: $e → $d" "$( [[ "$a" == link ]] && echo "привязать свой ящик" || echo "новый ящик") · ждёт решения" people info
+    done <"$REG_REQ"
+  fi
+  if [[ -s "$MU_FILE" ]]; then
+    while IFS=$'\t' read -r _ _ a b _ ts; do [[ -n "$ts" ]] && ev_add "$ts" "👤" "${b/#-/Без имени} — ящик в MAX" "$a" "" ok; done <"$MU_FILE"
+  fi
+  # Блокировки Fail2ban
+  while read -r d e a b; do
+    ts=$(date -d "$d ${e%%,*}" +%s 2>/dev/null) || continue
+    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad
+  done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
+    | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
+  # Входы в ящики за сутки (последний вход с каждого адреса)
+  while read -r d e a b c n; do
+    [[ -n "$a" && "$a" != admin ]] || continue
+    ! ip_private "$b" || continue
+    ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
+    (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b · ${c:-?} · $n" "" info
+  done < <(recent_logins 2>/dev/null | head -n 10)
+  # Обновления
+  l=$(newer_version 2>/dev/null || true)
+  [[ -z "$l" ]] || { read -r ts _ <"$LATEST_STATE" 2>/dev/null || ts=$now; ev_add "${ts:-$now}" "⚡" "Вышла JS Mail $l" "у вас $JS_VERSION · js-mail self-update" "" warn; }
+  if [[ -s "$UPDATES_VERS" && -r "$UPDATES_STATE" ]]; then
+    read -r ts _ <"$UPDATES_STATE" || true
+    while IFS= read -r l; do [[ -z "$l" ]] || ev_add "$ts" "📦" "$l" "доступно обновление" "" warn; done < <(cu_lines)
+  fi
+  # Копирование писем
+  local f
+  for f in "$COPY_DIR"/*.done; do
+    [[ -r "$f" ]] || continue
+    IFS=$'\t' read -r ts a b c e <"$f" || continue
+    IFS=$'\t' read -r _ d n _ <"${f%.done}.info" 2>/dev/null || continue
+    ev_add "$ts" "📦" "Письма скопированы: $b" "$d → $n$( (( a == 0 )) || echo " · ошибок: $e")" "" "$( (( a == 0 )) && echo ok || echo bad)"
+  done
+  # Перезагрузка
+  ts=$(( now - $(cut -d. -f1 /proc/uptime) ))
+  ev_add "$ts" "🔄" "Сервер запущен" "после перезагрузки" "" info
+  printf '%s' "$ev" | jq -sc 'sort_by(-.ts) | .[:60] | {events: .}'
+}
+
+# Действия с ящиком из панели: adm_mb {addr, op, …}
+web_mb() {
+  local args="$1" a op out rc=0 id x
+  a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"; op=$(jq -r '.op // ""' <<<"$args")
+  valid_email "$a" && id=$(mb_resolve "$a") && [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  case "$op" in
+    alias_add|alias_del)
+      x=$(jq -r '.alias // ""' <<<"$args"); x="${x,,}"
+      [[ -n "$x" ]] || { werr "Укажите псевдоним"; return; }
+      out=$(ASSUME_YES=1 mb_alias "$a" "${op#alias_}" "$x" </dev/null 2>&1) || rc=$? ;;
+    fwd)
+      x=$(jq -r '.to // ""' <<<"$args"); x="${x:0:500}"
+      if [[ "${x,,}" == "off" || -z "$x" ]]; then out=$(mb_forward "$a" off </dev/null 2>&1) || rc=$?
+      else out=$(mb_forward "$a" "$x" copy </dev/null 2>&1) || rc=$?; fi ;;
+    vac)
+      if [[ "$(jq -r '.on // false' <<<"$args")" == "true" ]]; then
+        x=$(jq -r '.text // ""' <<<"$args"); x="${x:0:2000}"
+        [[ -n "${x//[[:space:]]/}" ]] || { werr "Напишите текст автоответа"; return; }
+        out=$(mb_vacation "$a" on "$x" </dev/null 2>&1) || rc=$?
+      else out=$(mb_vacation "$a" off </dev/null 2>&1) || rc=$?; fi ;;
+    vac_get)
+      x=$(jm "$(jq -cn --arg i "$id" '[["VacationResponse/get", {accountId: $i}, "0"]]')" 2>/dev/null | jq -c '.methodResponses[0][1].list[0] // {}')
+      [[ -n "$x" ]] || x='{}'
+      jq -cn --argjson v "$x" '{on: ($v.isEnabled // false), text: ($v.textBody // "")}'; return ;;
+    folders) web_folders "$a"; return ;;
+    sig)
+      x=$(jq -r '.text // ""' <<<"$args"); x="${x:0:2000}"
+      out=$(mb_signature "$a" "$x" </dev/null 2>&1) || rc=$? ;;
+    quota)
+      x=$(jq -r '.gb // "" | tostring' <<<"$args")
+      q_gb_ok "$x" || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
+      out=$(q_apply "$a" "$x") || rc=$? ;;
+    log)
+      out=$(MAILLOG_LINES=40 do_maillog "$a" 72 </dev/null 2>&1) || true
+      jq -cn --arg t "$(strip_ansi <<<"$out" | grep -v -e '^[[:space:]]*$' -e '^━━━' | tail -n 45 | cut -c1-160)" '{text: $t}'; return ;;
+    apps)
+      x=$(ap_list_json "$id" 2>/dev/null) || x='[]'
+      jq -c '{apps: [to_entries[] | {n: (.key + 1), desc: (.value.description // ""), at: (.value.createdAt // "")}]}' <<<"$x"; return ;;
+    app_add)
+      x=$(jq -r '.desc // ""' <<<"$args"); x="${x:0:60}"; [[ -n "$x" ]] || x="Панель $(date '+%d.%m %H:%M')"
+      x=$(mb_app_create "$a" "$x") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
+      jq -cn --arg p "$x" '{ok: true, password: $p}'; return ;;
+    app_del)
+      x=$(jq -r '.n // "" | tostring' <<<"$args")
+      [[ "$x" =~ ^[0-9]+$ ]] || { werr "Нет такого пароля"; return; }
+      out=$(mb_apppass "$a" del "$x" </dev/null 2>&1) || rc=$? ;;
+    copy)
+      x=$(jq -r '.to // ""' <<<"$args"); x="${x,,}"
+      valid_email "$x" && [[ -n "$(mb_resolve "$x")" && "$x" != "$a" ]] || { werr "Выберите другой ящик"; return; }
+      local mode dest=""
+      mode=$(jq -r 'if .move then "move" else "copy" end' <<<"$args")
+      [[ "$mode" == move ]] || dest="Из $a"
+      out=$(mb_copy_start "$a" "$x" "$mode" "$dest" 0 2>&1) || { werr "$out"; return; }
+      jq -cn --arg m "$( [[ "$mode" == move ]] && echo "Перенос" || echo "Копирование") началось — итог придёт в MAX" '{ok: true, message: $m}'; return ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  if (( rc == 0 )); then
+    out=$(strip_ansi <<<"$out")
+    x=$(grep -m 1 '✔' <<<"$out" || grep -v '^[[:space:]]*$' <<<"$out" | tail -n 1)
+    jq -cn --arg m "$(sed 's/^[[:space:]]*[✔›]*[[:space:]]*//' <<<"$x")" '{ok: true, message: $m}'
+  else werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; fi
+}
+

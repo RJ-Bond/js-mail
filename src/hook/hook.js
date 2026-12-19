@@ -1,0 +1,185 @@
+// JS Mail: события MAX (webhook) и веб-панель / мини-приложение MAX.
+// Запросы панели проверяются здесь (подпись MAX или одноразовая ссылка из бота),
+// а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
+const http = require('http'), fs = require('fs'), crypto = require('crypto');
+const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
+const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
+let n = 0;
+for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app']) fs.mkdirSync(SP + '/' + d, { recursive: true });
+const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
+const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
+const put = (dir, body) => {
+  const f = SP + '/' + dir + '/' + uniq();
+  fs.writeFileSync(f + '.tmp', body, { mode: 0o600 });
+  fs.renameSync(f + '.tmp', f + '.json');
+  return f + '.json';
+};
+const base = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const send = (res, code, type, body, extra) => { res.writeHead(code, Object.assign({ 'Content-Type': type }, base, extra || {})); res.end(body); };
+const json = (res, code, o) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(o));
+const text = (res, code, s) => send(res, code, 'text/plain; charset=utf-8', s);
+function body(req, max, cb) {
+  const parts = []; let size = 0, big = false;
+  req.on('data', (c) => { size += c.length; if (size > max) { big = true; req.destroy(); } else parts.push(c); });
+  req.on('end', () => { if (!big) cb(Buffer.concat(parts)); });
+}
+
+// Подпись данных запуска мини-приложения MAX (initData)
+function maxUser(initData) {
+  if (!TOKEN || typeof initData !== 'string' || initData.length > 8192) return null;
+  const p = new URLSearchParams(initData), hash = p.get('hash');
+  if (!hash) return null;
+  p.delete('hash');
+  const dcs = [...p.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([k, v]) => k + '=' + v).join('\n');
+  const key = crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest();
+  const h = crypto.createHmac('sha256', key).update(dcs).digest('hex');
+  if (!same(hash.toLowerCase(), Buffer.from(h))) return null;
+  let t = Number(p.get('auth_date') || 0);
+  if (t > 1e12) t /= 1000;
+  if (!t || Date.now() / 1000 - t > 86400) return null;
+  try {
+    const u = JSON.parse(p.get('user') || '{}');
+    return u && u.id ? { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' ') } : null;
+  } catch (e) { return null; }
+}
+// Одноразовая ссылка из бота: файл /spool/tokens/<токен> = «uid срок»
+function tokenUser(t) {
+  if (!/^[a-f0-9]{32}$/.test(String(t || ''))) return null;
+  const f = SP + '/tokens/' + t;
+  let s;
+  try { s = fs.readFileSync(f, 'utf8'); fs.unlinkSync(f); } catch (e) { return null; }
+  const [uid, exp] = s.trim().split(/\s+/);
+  return uid && Number(exp) > Date.now() / 1000 ? { id: uid, name: '' } : null;
+}
+// Вход с сайта (пароль ящика или подтверждение в MAX): подписанный токен на 30 дней — переживает перезапуск
+const WKEY = crypto.createHash('sha256').update('js-mail-web|' + (process.env.HOOK_SECRET || crypto.randomBytes(32).toString('hex'))).digest();
+const wSign = (o) => { const p = Buffer.from(JSON.stringify(o)).toString('base64url'); return 'w.' + p + '.' + crypto.createHmac('sha256', WKEY).update(p).digest('base64url'); };
+function wUser(sid) {
+  const m = /^w\.([A-Za-z0-9_-]{10,2000})\.([A-Za-z0-9_-]{43})$/.exec(String(sid || ''));
+  if (!m || !same(m[2], Buffer.from(crypto.createHmac('sha256', WKEY).update(m[1]).digest('base64url')))) return null;
+  let o;
+  try { o = JSON.parse(Buffer.from(m[1], 'base64url').toString()); } catch (e) { return null; }
+  if (!o || !(o.exp > Date.now() / 1000)) return null;
+  if (o.b) return { id: '', name: o.n || '', box: String(o.b), iat: o.iat || 0 };
+  return /^[0-9]+$/.test(String(o.u || '')) ? { id: String(o.u), name: o.n || '', iat: o.iat || 0 } : null;
+}
+const PRE = /^w(info|login|reg|regcheck|lstart|lpoll)$/, pres = new Map();
+const sessions = new Map();
+const newSession = (u) => { const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, { u, exp: Date.now() + 12 * 3600e3 }); return sid; };
+const sessUser = (sid) => {
+  const s = sessions.get(String(sid || ''));
+  if (!s) return null;
+  if (s.exp < Date.now()) { sessions.delete(sid); return null; }
+  return s.u;
+};
+const fails = new Map();
+
+function api(req, res) {
+  const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
+  const f0 = fails.get(ip) || { n: 0, t: 0 };
+  if (f0.n >= 20 && Date.now() - f0.t < 600e3) return json(res, 429, { error: 'Слишком много попыток, подождите 10 минут' });
+  body(req, 65536, (b) => {
+    let q;
+    try { q = JSON.parse(b); } catch (e) { return json(res, 400, { error: 'bad request' }); }
+    let u = null, sid = q.sid;
+    const pre = typeof q.pre === 'string' && PRE.test(q.pre) ? q.pre : '';
+    if (pre) {
+      const p0 = pres.get(ip) || { n: 0, t: Date.now() };
+      if (Date.now() - p0.t > 600e3) { p0.n = 0; p0.t = Date.now(); }
+      if (++p0.n > 600) return json(res, 429, { error: 'Слишком много запросов, подождите 10 минут' });
+      pres.set(ip, p0);
+    } else if (q.initData) { u = maxUser(q.initData); if (u) sid = newSession(u); }
+    else if (q.token) { u = tokenUser(q.token); if (u) sid = newSession(u); }
+    else if (String(sid || '').startsWith('w.')) u = wUser(sid);
+    else u = sessUser(sid);
+    if (!u && !pre) { fails.set(ip, { n: f0.n + 1, t: Date.now() }); return json(res, 401, { error: 'auth' }); }
+    const f = put('req', JSON.stringify(pre ? { pre, ip, args: q.args || {} }
+      : { uid: u.id, name: u.name, wbox: u.box || '', iat: u.iat || 0, action: String(q.action || 'me').slice(0, 32), args: q.args || {} }));
+    const r = f.replace('/req/', '/resp/'), t0 = Date.now();
+    const tick = () => fs.readFile(r, 'utf8', (e, s) => {
+      if (!e) {
+        fs.unlink(r, () => {});
+        let o;
+        try { o = JSON.parse(s); } catch (x) { o = { error: 'Сервер вернул неверный ответ' }; }
+        if (pre) {
+          if (o.wl && typeof o.wl === 'object') {
+            const now = Math.floor(Date.now() / 1000);
+            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + 30 * 86400 });
+          }
+          delete o.wl;
+          return json(res, 200, o);
+        }
+        if (o.error === 'auth' && String(sid || '').startsWith('w.')) return json(res, 401, { error: 'auth' });
+        o.sid = sid;
+        return json(res, 200, o);
+      }
+      if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя', sid }); }
+      setTimeout(tick, 100);
+    });
+    tick();
+  });
+}
+
+// Одноразовый файл (профиль для iPhone): отдаётся один раз и живёт 15 минут
+function file(res, t) {
+  if (!/^[a-f0-9]{32}$/.test(t)) return text(res, 404, 'Not found');
+  const f = SP + '/files/' + t;
+  let meta, data, age;
+  try {
+    meta = fs.readFileSync(f + '.meta', 'utf8').split('\n');
+    data = fs.readFileSync(f);
+    age = Date.now() - fs.statSync(f).mtimeMs;
+    fs.unlinkSync(f); fs.unlinkSync(f + '.meta');
+  } catch (e) { return text(res, 410, 'Ссылка уже использована или устарела. Запросите новую в боте.'); }
+  if (age > 15 * 60e3) return text(res, 410, 'Ссылка устарела. Запросите новую в боте.');
+  const nm = String(meta[1] || 'file'), ty = meta[0] || 'application/octet-stream';
+  // Картинки, PDF и текст открываются прямо в браузере, остальное скачивается; имя — и по-русски
+  const inl = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)/.test(ty) && !/svg/.test(ty);
+  send(res, 200, ty, data,
+    { 'Content-Disposition': (inl ? 'inline' : 'attachment') + '; filename="' + nm.replace(/[^A-Za-z0-9._-]/g, '_') + '"; filename*=UTF-8\'\'' + encodeURIComponent(nm),
+      'X-Content-Type-Options': 'nosniff' });
+}
+
+// Уборка: зависшие запросы, старые файлы и ссылки
+setInterval(() => {
+  const now = Date.now();
+  for (const [d, ttl] of [['req', 120e3], ['resp', 120e3], ['files', 20 * 60e3], ['tokens', 20 * 60e3]]) {
+    let list = [];
+    try { list = fs.readdirSync(SP + '/' + d); } catch (e) { continue; }
+    for (const x of list) {
+      const p = SP + '/' + d + '/' + x;
+      try { if (now - fs.statSync(p).mtimeMs > ttl) fs.unlinkSync(p); } catch (e) { /* уже удалён */ }
+    }
+  }
+  for (const [k, s] of sessions) if (s.exp < now) sessions.delete(k);
+  for (const [k, v] of fails) if (now - v.t > 600e3) fails.delete(k);
+  for (const [k, v] of pres) if (now - v.t > 600e3) pres.delete(k);
+}, 60e3);
+
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+
+http.createServer((req, res) => {
+  const url = req.url.split('?')[0];
+  if (req.method === 'POST' && url === HOOK) {
+    if (!same(req.headers['x-max-bot-api-secret'], SECRET)) { req.resume(); return json(res, 404, {}); }
+    return body(req, 1048576, (b) => {
+      try { JSON.parse(b); } catch (e) { return json(res, 400, {}); }
+      put('in', b);
+      json(res, 200, { ok: true });
+    });
+  }
+  if (WEB && url.startsWith(APP)) {
+    const rest = url.slice(APP.length);
+    if (req.method === 'GET' && (rest === '' || rest === 'index.html')) {
+      let html;
+      try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
+      return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': CSP });
+    }
+    if (req.method === 'POST' && rest === 'api') return api(req, res);
+    if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
+    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.webp$/.test(rest))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
+  }
+  req.resume();
+  text(res, 404, 'Not found');
+}).listen(8099);

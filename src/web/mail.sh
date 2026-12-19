@@ -1,0 +1,81 @@
+# ---- Мини-приложение: письма, папки, устройства, QR-коды ящика -------------------
+qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
+
+# Входящие постранично: АДРЕС С_КАКОГО
+web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»]
+  local id inb r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  if [[ -n "${3:-}" ]]; then
+    [[ "$3" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такой папки"; return; }
+    inb="$3"
+  else
+    inb=$(jm_role_box "$id" inbox 2>/dev/null) || inb=""
+    [[ -n "$inb" ]] || { werr "Нет папки «Входящие»"; return; }
+  fi
+  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --argjson p "${2:-0}" '[
+      ["Email/query", {accountId: $i, filter: {inMailbox: $b}, sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment"]}, "1"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  jq -c --arg dre "$DSN_SUBJ_RE" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
+    {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
+    list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), more: (((.to // []) | length) > 1),
+      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), prev: ((.preview // "") | .[0:140]),
+      att: (.hasAttachment // false),
+      dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"
+}
+
+# Одно письмо: текст, вложения списком; заодно отмечается прочитанным. АДРЕС ID_ПИСЬМА
+web_mail() {
+  local id m r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e],
+      properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds"],
+      fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 60000}, "0"],
+      ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  m=$(jq -c '.methodResponses[0][1].list[0] // empty' <<<"$r")
+  [[ -n "$m" ]] || { werr "Письмо не найдено — возможно, его уже удалили"; return; }
+  local role dsn='null' fe sj
+  role=$(jq -r --argjson m "$m" '[.methodResponses[1][1].list[]? | select($m.mailboxIds[.id]) | .role // empty] | .[0] // ""' <<<"$r")
+  fe=$(jq -r '(.from // [])[0].email // ""' <<<"$m"); sj=$(jq -r '.subject // ""' <<<"$m")
+  if dsn_is "$fe" "$sj"; then
+    dsn=$(dsn_info "$1" "$sj" "$(jq -r '. as $m | [$m.textBody[]? | ($m.bodyValues // {})[.partId].value // ""] | join("\n")' <<<"$m")")
+  fi
+  if jq -e '((.keywords // {})["$seen"] // false) | not' >/dev/null <<<"$m"; then
+    jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/set", {accountId: $i, update: {($e): {"keywords/$seen": true}}}, "0"]]')" >/dev/null 2>&1 || true
+  fi
+  jq -c --arg role "$role" --argjson dsn "$dsn" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
+    . as $m | ($m.bodyValues // {}) as $bv
+    | ([$m.textBody[]? | select(.type == "text/plain") | $bv[.partId].value // ""] | join("\n")) as $t
+    | ([$m.htmlBody[]? | select(.type == "text/html") | $bv[.partId].value // ""] | join("\n")) as $h
+    | {from: ($m.from | who), to: ($m.to | who), cc: ($m.cc | who), subj: ($m.subject // ""), ts: ($m.receivedAt // ""),
+       text: $t, html: (if ($t | test("\\S")) then "" else $h end), trunc: ([$bv[] | .isTruncated // false] | any),
+       att: [$m.attachments[]? | select(.type != "message/delivery-status") | {name: (.name // (if .type == "message/rfc822" then "исходное письмо" else "без имени" end)), size: (.size // 0), type: (.type // "")}],
+       fe: (($m.from // [])[0].email // ""), rt: ([($m.replyTo // [])[] | .email] | join(", ")),
+       toe: [($m.to // [])[] | .email], cce: [($m.cc // [])[] | .email],
+       role: $role, dsn: $dsn}' <<<"$m"
+}
+
+# Папки с числом писем; сколько весят корзина и спам. АДРЕС
+web_folders() {
+  local id r bx tr jk q
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  bx=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "totalEmails", "unreadEmails", "sortOrder", "parentId"]}, "0"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  bx=$(jq -c '.methodResponses[0][1].list // []' <<<"$bx")
+  tr=$(jq -r '[.[] | select(.role == "trash")][0].id // empty' <<<"$bx")
+  jk=$(jq -r '[.[] | select(.role == "junk")][0].id // empty' <<<"$bx")
+  q=$(jq -cn --arg i "$id" --arg t "$tr" --arg j "$jk" '[($t, $j) | select(. != "") as $b | ($b | if . == $t then "t" else "j" end) as $k
+      | ["Email/query", {accountId: $i, filter: {inMailbox: $b}, limit: 2000}, "\($k)q"],
+        ["Email/get", {accountId: $i, "#ids": {resultOf: "\($k)q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "\($k)g"]]')
+  r='{}'
+  [[ "$q" == "[]" ]] || r=$(jm "$q" 2>/dev/null) || r='{}'
+  jq -cn --argjson b "$bx" --argjson r "$r" '
+    ($r.methodResponses // []) as $m
+    | def sz($k): ([$m[] | select(.[2] == $k + "g")][0][1].list // []) | {n: length, size: (map(.size // 0) | add // 0)};
+    {folders: [$b[] | {id: .id, name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null)}]
+       | sort_by(.role as $r | (["inbox", "drafts", "sent", "archive", "junk", "trash"] | map(. == $r) | index(true)) // 50, .name),
+     trash: sz("t"), junk: sz("j")}'
+}
+

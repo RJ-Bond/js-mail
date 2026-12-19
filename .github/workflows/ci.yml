@@ -15,16 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: bash -n
-        run: bash -n install.sh
-      - name: ShellCheck
-        # ShellCheck предустановлен на раннерах GitHub (без лимитов Docker Hub)
+      - name: Сборка из src/, синтаксис, LF, ShellCheck, JS
+        # ShellCheck и node предустановлены на раннерах GitHub (без лимитов Docker Hub)
         run: |
           shellcheck --version | head -n 2
-          shellcheck -S warning install.sh
-      - name: Окончания строк LF
-        run: |
-          if grep -q $'\r' install.sh; then echo "install.sh содержит CRLF"; exit 1; fi
+          bash tests/check.sh
       - name: Версия и справка
         run: |
           grep -q '^JS_VERSION="[0-9]*\.[0-9]*\.[0-9]*"' install.sh

@@ -1,0 +1,477 @@
+# ---- Обработка запросов панели ----------------------------------------------------
+web_handle() {
+  local f id q out n=0
+  exec 7>"$BASE_DIR/web.lock"
+  flock -n 7 || return 0
+  mkdir -p "$HOOK_DIR/resp"
+  while compgen -G "$HOOK_DIR/req/*.json" >/dev/null && (( n < 500 )); do
+    for f in "$HOOK_DIR"/req/*.json; do
+      [[ -f "$f" ]] || continue
+      n=$(( n + 1 ))
+      id="${f##*/}"; q=$(<"$f"); rm -f "$f"
+      out=$( (web_api "$q") 2>>"$WEB_LOG" ) || true
+      jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
+      printf '%s' "$out" >"$HOOK_DIR/resp/$id.tmp" && mv "$HOOK_DIR/resp/$id.tmp" "$HOOK_DIR/resp/$id"
+    done
+  done
+}
+
+werr() { jq -cn --arg e "$1" '{error: $e}'; }
+
+web_api() {
+  local q="$1" uid nm act args role=none box out rc=0 a np x
+  uid=$(jq -r '.uid // empty' <<<"$q"); nm=$(jq -r '.name // empty' <<<"$q")
+  act=$(jq -r '.action // "me"' <<<"$q"); args=$(jq -c '.args // {} | if type == "object" then . else {} end' <<<"$q")
+  # До входа: сайт без MAX
+  if [[ -n "$(jq -r '.pre // empty' <<<"$q")" ]]; then
+    printf '%s pre %s\n' "$(date -Is)" "$(jq -r '.pre' <<<"$q")" >&2
+    web_pre "$(jq -r '.pre' <<<"$q")" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
+  fi
+  # Вход на сайте паролем ящика: действует, пока пароль не сменили
+  local wbox wiat pt
+  wbox=$(jq -r '.wbox // "" | ascii_downcase' <<<"$q")
+  if [[ -n "$wbox" ]]; then
+    wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
+    valid_email "$wbox" && [[ -n "$(mb_resolve "$wbox")" ]] || { werr auth; return; }
+    pt=$(pass_ts_get "$wbox"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
+    (( pt <= wiat )) || { werr auth; return; }
+    uid="w$(printf '%s' "$wbox" | md5sum | cut -c1-12)"
+    [[ -n "$nm" ]] || nm=$(mu_line_addr "$wbox" 2>/dev/null | cut -f4 | sed 's/^-$//')
+  fi
+  [[ "$uid" =~ ^[0-9]+$ || -n "$wbox" ]] || { werr auth; return; }
+  [[ -z "$wbox" && " $MAX_ADMINS " == *" $uid "* ]] && role="admin"
+  if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
+  if [[ -n "$box" && -z "$(mb_resolve "$box")" ]]; then box=""; fi
+  [[ "$role" == "none" && -n "$box" ]] && role=user
+  printf '%s %s %s %s\n' "$(date -Is)" "$uid" "$role" "$act" >&2
+  [[ -z "$nm" ]] || [[ -n "$(bot_people_name "$uid")" ]] || [[ "$role" != "admin" ]] || bot_people_set "$uid" admin "$nm"
+  [[ -n "$nm" ]] || nm=$(bot_people_name "$uid")
+  [[ -n "$nm" ]] || nm=$(mu_line "$uid" 2>/dev/null | cut -f4 | sed 's/^-$//')
+  case "$act" in
+    me)
+      [[ -z "$box" ]] || seen_mark "$box" "$(if [[ -n "$wbox" ]]; then echo web; else echo app; fi)" 2>/dev/null || true
+      local ncu=""
+      wm_ready && ncu="https://$NC_DOMAIN"
+      local mrq=0
+      [[ "$role" == "admin" ]] && mrq=$(req_count)
+      local mun=0 mid
+      if [[ -n "$box" ]] && mid=$(mb_resolve "$box") && [[ -n "$mid" ]]; then
+        mun=$(jm "$(jq -cn --arg i "$mid" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null \
+          | jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0' 2>/dev/null) || mun=0
+      fi
+      local onb=""
+      grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null && onb=1
+      jq -cn --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" \
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1")}'
+      return ;;
+  esac
+  case "$act" in
+    regmeta|regcheck|regsug|regdo|reglink|reglinkchk)
+      # Администратор может посмотреть экран регистрации глазами нового пользователя (только чтение)
+      if [[ -n "$box" ]]; then
+        { [[ "$role" == admin && "$act" =~ ^reg(meta|check|sug)$ ]] && jq -e '.pv == true' >/dev/null 2>&1 <<<"$args"; } \
+          || { werr "У вас уже есть ящик"; return; }
+      fi
+      web_reg "$act" "$uid" "$nm" "$args"; return ;;
+  esac
+  [[ "$role" != "none" ]] || { werr "Нет доступа"; return; }
+  if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
+  case "$act" in
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb|adm_bot|adm_botwait)
+      [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    news) ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  case "$act" in
+    dash) web_dash ;;
+    news) jq -cn --argjson n "$(news_json 30)" '{news: $n}' ;;
+    adm_news)
+      local nop nt nb nid
+      nop=$(jq -r '.op // "list"' <<<"$args")
+      case "$nop" in
+        list) ;;
+        add)
+          nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:3000]' <<<"$args")
+          nt="${nt#"${nt%%[![:space:]]*}"}"
+          [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
+          nid=$(news_add "$nt" "$nb")
+          if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then news_spawn "$nid"; fi ;;
+        del|send)
+          nid=$(jq -r '.id // ""' <<<"$args")
+          [[ "$nid" =~ ^[0-9a-f]{12}$ ]] || { werr "Новость не найдена"; return; }
+          if [[ "$nop" == del ]]; then news_del "$nid"
+          else max_configured || { werr "Бот MAX не подключён"; return; }; news_spawn "$nid"; fi ;;
+        *) werr "Неизвестное действие"; return ;;
+      esac
+      jq -cn --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
+        '{ok: true, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
+    boxes) web_boxes ;;
+    box)
+      a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
+      valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      jq -cn --argjson b "$(web_box "$a" full)" '{box: $b}' ;;
+    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_json 1)" '{box: ($b + {wp: $wp, ask: $ask, news: ($nw[0] // null)})}' ;;
+    mymails)
+      a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
+      web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" ;;
+    mymail) web_mail "$box" "$(jq -r '.id // ""' <<<"$args")" ;;
+    mymailact)
+      a=$(jq -r '.op // ""' <<<"$args")
+      [[ "$a" =~ ^(unread|read|spam|notspam|restore|del|move)$ ]] || { werr "Неизвестное действие"; return; }
+      out=$(mb_mail_act "$box" "$(jq -r '.id // ""' <<<"$args")" "$a" "$(jq -r '.to // ""' <<<"$args")" 2>&1) || { werr "$(bot_out 1 <<<"$out" | sed 's/^[[:space:]]*✖[[:space:]]*//; s/[[:space:]]*$//')"; return; }
+      jq -cn --arg m "$out" --arg op "$a" '{ok: true, message: $m, gone: ($op | IN("spam", "notspam", "restore", "del", "move"))}' ;;
+    myfolders) web_folders "$box" ;;
+    myclean)
+      a=$(jq -r '.role // ""' <<<"$args")
+      [[ "$a" == trash || "$a" == junk ]] || { werr "Очистить можно корзину или спам"; return; }
+      out=$(mb_clean "$box" "$a" 2>&1) || { werr "$(bot_out 1 <<<"$out" | sed 's/^[[:space:]]*✖[[:space:]]*//; s/[[:space:]]*$//')"; return; }
+      jq -cn --arg n "$out" '{ok: true, n: ($n | tonumber? // 0)}' ;;
+    mysend)
+      local sf="$BASE_DIR/send-$uid" now
+      now=$(date +%s)
+      if [[ -r "$sf" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$sf" | wc -l) >= 40 )); then werr "Слишком много писем за час — подождите немного"; return; fi
+      MS_NAME="$nm" MS_UID="$uid" mb_mail_send "$box" "$args" || { werr "$MS_ERR"; return; }
+      { [[ -r "$sf" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$sf"; echo "$now"; } >"$sf.tmp" && mv -f "$sf.tmp" "$sf"
+      if [[ -n "$MS_SCHED" ]]; then jq -cn --arg i "$MS_SCHED" --argjson at "$(jq -r '.at | floor' <<<"$args")" '{ok: true, sched: $i, at: $at}'
+      else jq -cn '{ok: true, message: "Письмо отправлено"}'; fi ;;
+    mycontacts)
+      mb_contacts "$box" 2>/dev/null || jq -cn '{list: [], sig: ""}' ;;
+    mysched)
+      jq -cn --argjson l "$(sched_list "$box")" '{list: $l}' ;;
+    myschedx)
+      local sx sl
+      sx=$(jq -r '.id // ""' <<<"$args"); [[ "$sx" =~ ^[0-9a-f]{1,16}$ ]] || { werr "Нет такого письма"; return; }
+      sl=$(sched_take "$sx" "${box,,}") || { werr "Письмо уже отправлено или отменено"; return; }
+      if [[ "$(jq -r '.op // ""' <<<"$args")" == now ]]; then
+        local src=0; sched_send "$sl" || src=$?
+        if (( src == 2 )); then sched_add "$sl"; werr "Почтовый сервер не ответил — письмо уйдёт по расписанию"; return; fi
+        (( src == 0 )) || { werr "Не отправилось: $MS_ERR"; return; }
+        jq -cn '{ok: true, message: "Письмо отправлено"}'
+      else
+        jq -cn '{ok: true, message: "Отправка отменена — письмо осталось в «Черновиках»"}'
+      fi ;;
+    myimport)
+      if [[ "$(jq -r '.op // "status"' <<<"$args")" == start ]]; then
+        local mf="$BASE_DIR/import-$uid"
+        if [[ -r "$mf" ]] && (( $(awk -v t=$(( $(date +%s) - 3600 )) '$1 > t' "$mf" | wc -l) >= 5 )); then werr "Слишком много попыток — подождите час"; return; fi
+        echo "$(date +%s)" >>"$mf"
+        migrate_web_start "$box" "$uid" "$args" || { werr "$MS_ERR"; return; }
+        sleep 1
+      fi
+      jq -cn --argjson s "$(migrate_web_status "$box")" '{imp: $s}' ;;
+    myatt)
+      local ai an at as tf
+      a=$(jq -r '.id // ""' <<<"$args"); ai=$(jq -r '.n // 0 | tonumber? // 0 | floor' <<<"$args")
+      [[ "$a" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
+      x=$(jm "$(jq -cn --arg i "$(mb_resolve "$box")" --arg e "$a" '[["Email/get", {accountId: $i, ids: [$e], properties: ["attachments"]}, "0"]]')" 2>/dev/null         | jq -c --argjson n "$ai" '[.methodResponses[0][1].list[0].attachments[]? | select(.type != "message/delivery-status")][$n] // empty') || x=""
+      [[ -n "$x" ]] || { werr "Вложение не найдено"; return; }
+      an=$(jq -r '.name // (if .type == "message/rfc822" then "письмо.eml" else "вложение" end) | gsub("[/\\\r\n]"; "_")' <<<"$x")
+      at=$(jq -r '.type // "application/octet-stream"' <<<"$x"); as=$(jq -r '.size // 0' <<<"$x")
+      (( as <= 26214400 )) || { werr "Файл больше 25 МБ — откройте его в почтовой программе"; return; }
+      [[ "$at" =~ ^[A-Za-z0-9.+/-]{3,100}$ ]] || at="application/octet-stream"
+      tf=$(mktemp)
+      if ! mb_blob "$(mb_resolve "$box")" "$(jq -r '.blobId' <<<"$x")" "$an" "$at" >"$tf" 2>/dev/null || [[ ! -s "$tf" ]]; then rm -f "$tf"; werr "Не удалось скачать вложение"; return; fi
+      x=$(web_file_put "$an" "$at" <"$tf"); rm -f "$tf"
+      [[ -n "$x" ]] || { werr "Не удалось подготовить файл"; return; }
+      jq -cn --arg u "$x" '{url: $u}' ;;
+    myfolder)
+      a=$(jq -r '.op // ""' <<<"$args")
+      [[ "$a" =~ ^(add|ren|del)$ ]] || { werr "Неизвестное действие"; return; }
+      mb_folder "$box" "$a" "$(jq -r '.id // ""' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")" || { werr "$MS_ERR"; return; }
+      jq -cn --arg op "$a" '{ok: true, message: ({add: "Папка создана", ren: "Папка переименована", del: "Папка удалена"}[$op])}' ;;
+    mylogoutall)
+      local aid apps
+      aid=$(mb_resolve "$box")
+      np=$(gen_password)
+      out=$(MB_PASSWORD="$np" mb_passwd "$box" 2>&1) || { werr "Пароль не изменён: $(bot_out 2 <<<"$out" | tr '\n' ' ')"; return; }
+      apps=$(jm "$(jq -cn --arg i "$aid" '[["x:AppPassword/query", {accountId: $i}, "0"]]')" 2>/dev/null | jq -c '.methodResponses[0][1].ids // []') || apps='[]'
+      [[ "$apps" == "[]" ]] || jm "$(jq -cn --arg i "$aid" --argjson l "$apps" '[["x:AppPassword/set", {accountId: $i, destroy: $l}, "0"]]')" >/dev/null 2>&1 || true
+      jq -cn --arg p "$np" --argjson n "$(jq 'length' <<<"$apps")" '{ok: true, password: $p, apps: $n}' ;;
+    mywelcome)
+      mb_welcome "$box" "$nm"; x=$?
+      (( x == 0 )) || { werr "$( (( x == 2 )) && echo "Во «Входящих» уже есть письма" || echo "Не получилось — попробуйте позже")"; return; }
+      jq -cn '{ok: true}' ;;
+    myappdel)
+      a=$(jq -r '.id // ""' <<<"$args")
+      [[ "$a" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого пароля"; return; }
+      jm "$(jq -cn --arg i "$(mb_resolve "$box")" --arg p "$a" '[["x:AppPassword/set", {accountId: $i, destroy: [$p]}, "0"]]')" >/dev/null 2>&1 \
+        || { werr "Пароль не удалён"; return; }
+      jq -cn '{ok: true}' ;;
+    mynotme)
+      local ip
+      ip=$(jq -r '.ip // ""' <<<"$args"); [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || ip=""
+      np=$(gen_password)
+      out=$(MB_PASSWORD="$np" mb_passwd "$box" 2>&1) || { werr "Пароль не изменён: $(bot_out 2 <<<"$out" | tr '\n' ' ')"; return; }
+      max_send "$(mx_msg "⚠️" "Пользователь сообщил о чужом входе" "👤 $(h "${nm:-$uid}") · 📮 $(h "$(nolink "$box")")" "${ip:+🌐 IP: <code>$ip</code>}" "" \
+        "Пароль ящика уже сменён из мини-приложения. Старые пароли приложений продолжают работать — при сомнении удалите их." \
+        "Проверить: <code>js-mail maillog $box</code>")" \
+        "$( [[ -n "$ip" ]] && kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "📮 Ящик|e/mb:$box")" || kb "$(kb_row "📮 Ящик|e/mb:$box")")" >/dev/null 2>&1 || true
+      jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
+    myask)
+      local af="$BASE_DIR/ask-$uid" now
+      a=$(jq -r '.text // ""' <<<"$args"); a="${a:0:1500}"
+      [[ -n "${a//[[:space:]]/}" ]] || { werr "Напишите, что случилось"; return; }
+      now=$(date +%s)
+      if [[ -r "$af" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$af" | wc -l) >= 5 )); then werr "Слишком много сообщений за час — дождитесь ответа"; return; fi
+      { [[ -r "$af" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$af"; echo "$now"; } >"$af.tmp" && mv -f "$af.tmp" "$af"
+      max_send "$(mx_msg "💬" "Вопрос от пользователя" "👤 $(h "${nm:-без имени}") · 📮 $(h "$(nolink "$box")")" "${wbox:+🌐 С сайта, без MAX — ответ придёт ему на сайт и письмом в ящик}" "" "$(h "$a")")" \
+        "$(kb "$(kb_row "✍️ Ответить|wait:ureply:$uid" "📮 Ящик|e/mb:$box")")" >/dev/null 2>&1 || { werr "Не удалось отправить — попробуйте позже"; return; }
+      ask_log "$uid" u "$a" "$box" "${nm:-}" || true
+      jq -cn '{ok: true}' ;;
+    myonb)
+      grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null || echo "$uid" >>"$BASE_DIR/onboarded"
+      jq -cn '{ok: true}' ;;
+    mychat)
+      local cf="$ASK_DIR/$uid"
+      if [[ -r "$cf" ]]; then
+        date +%s >"$cf.seen"
+        jq -cs '{msgs: .}' "$cf" 2>/dev/null || jq -cn '{msgs: []}'
+      else jq -cn '{msgs: []}'; fi ;;
+    myquotareq)
+      x=$(jq -r '.gb // "" | tostring' <<<"$args")
+      q_gb_ok "$x" || { werr "Выберите размер"; return; }
+      local qw qc
+      read -r qc _ < <(q_now "$box")
+      (( qc > 0 )) || { werr "У ящика нет ограничения по размеру"; return; }
+      (( x == 0 || x > qc )) || { werr "Выберите размер больше нынешнего ($qc ГБ)"; return; }
+      qw=$(q_req_wait "$uid")
+      (( qw == 0 )) || { werr "Запрос уже отправлен — повторить можно через $(( (qw + 3599) / 3600 )) ч"; return; }
+      q_req_send "$uid" "$box" "$x" "$nm" >/dev/null 2>&1 || { werr "Не удалось отправить — попробуйте позже"; return; }
+      touch "$BASE_DIR/qreq-$uid"
+      jq -cn '{ok: true}' ;;
+    mywprefs)
+      local wq wf wp w
+      wq=$(jq -r '.quiet // ""' <<<"$args")
+      if [[ -n "$wq" ]]; then
+        [[ "$wq" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]] && (( 10#${BASH_REMATCH[1]} < 24 && 10#${BASH_REMATCH[2]} < 24 )) || { werr "Тихие часы — например 23-8"; return; }
+      fi
+      wp=$(jq -r 'if .prev == false then "0" else "1" end' <<<"$args")
+      wf=""
+      for w in $(jq -r '.from // ""' <<<"$args" | tr ',;\n' '   ' | tr 'A-Z' 'a-z'); do
+        [[ "$w" =~ ^@?[a-z0-9._%+-]*@?[a-z0-9.-]+\.[a-z]{2,}$ ]] || { werr "Не похоже на адрес или домен: $w"; return; }
+        wf+="${wf:+, }$w"
+      done
+      (( $(wc -w <<<"${wf//,/ }") <= 30 )) || { werr "Не больше 30 адресов"; return; }
+      local wsd=""
+      IFS=$'\x1f' read -r _ _ _ _ wsd _ < <(tsv_get "$WP_FILE" 1 "$uid" 2>/dev/null | tr '\t' '\037'; echo) || true
+      wsd=$(jq -r --arg o "$wsd" 'if has("sd") then (if .sd then "1" else "0" end) else $o end' <<<"$args")
+      tsv_set "$WP_FILE" "$uid"$'\t'"$wq"$'\t'"$wp"$'\t'"$wf"$'\t'"$wsd"
+      jq -cn '{ok: true}' ;;
+    myqr)
+      local t u=""
+      command -v qrencode >/dev/null 2>&1 || { werr "Нет программы qrencode — попросите администратора обновить сервер"; return; }
+      case "$(jq -r '.kind // ""' <<<"$args")" in
+        profile)
+          u=$(profile_link "$box" "$nm") || { werr "Не удалось создать профиль: у ящика уже 5 паролей приложений?"; return; }
+          t="$u" ;;
+        android)
+          t=$(printf 'Почта %s\nСервер: %s\nЛогин: %s\nIMAP: 993, SSL/TLS\nSMTP: 465, SSL/TLS' "$box" "$MAIL_HOSTNAME" "$box") ;;
+        vcard)
+          local fn="${nm:-${box%@*}}"; fn="${fn//\\/}"; fn="${fn//;/\\;}"; fn="${fn//,/\\,}"
+          t=$(printf 'BEGIN:VCARD\nVERSION:3.0\nFN:%s\nEMAIL;TYPE=INTERNET:%s\nEND:VCARD' "$fn" "$box") ;;
+        *) werr "Неизвестный QR-код"; return ;;
+      esac
+      jq -cn --arg s "$(qr_svg "$t")" --arg u "$u" '{svg: $s, url: $u}' ;;
+    my_more) web_box_more "$box" ;;
+    box_more)
+      a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
+      valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      web_box_more "$a" ;;
+    adm_qr)
+      a=$(jq -r '.text // ""' <<<"$args")
+      [[ "$a" =~ ^https://max\.ru/[A-Za-z0-9_]+\?start=[A-Za-z0-9]+$ ]] || { werr "QR-код делается только для ссылок-приглашений"; return; }
+      command -v qrencode >/dev/null || { werr "Нет программы qrencode — на сервере: sudo apt install qrencode"; return; }
+      jq -cn --arg s "$(qrencode -t SVG -m 1 -l M --rle -o - "$a" 2>/dev/null)" '{svg: $s}' ;;
+    adm_pass|mypass)
+      a="$box"; [[ "$act" == "adm_pass" ]] && a=$(jq -r '.addr // ""' <<<"$args")
+      a="${a,,}"; valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      np=$(gen_password)
+      out=$(MB_PASSWORD="$np" mb_passwd "$a" 2>&1) || { werr "Пароль не изменён: $(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
+      jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
+    adm_send)
+      a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
+      valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      out=$(mb_send "$a" "$(jq -r 'if .on then "on" else "off" end' <<<"$args")" 2>&1) || { werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
+      jq -cn '{ok: true}' ;;
+    adm_jobst) jq -cn --argjson j "$(web_jobst)" '{job: $j}' ;;
+    adm_boxadd)
+      local bl bd bn bq
+      bl=$(jq -r '.local // ""' <<<"$args"); bl="${bl,,}"; bl="${bl//[[:space:]]/}"
+      bd=$(jq -r '.domain // ""' <<<"$args"); bd="${bd,,}"
+      if [[ "$bl" == *@* ]]; then bd="${bl#*@}"; bl="${bl%%@*}"; fi
+      bn=$(jq -r '.name // "" | gsub("[\\r\\n\\t]"; " ")' <<<"$args"); bn="${bn:0:80}"
+      bq=$(jq -r '.q // 0 | tonumber? // -1 | floor | tostring' <<<"$args")
+      [[ -n "$bl" ]] || { werr "Укажите имя ящика"; return; }
+      is_mail_domain "$bd" || { werr "Нет такого домена"; return; }
+      [[ "$bq" =~ ^[0-9]+$ ]] && (( bq <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
+      np=$(gen_password)
+      out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
+      jq -cn --arg a "$bl@$bd" --arg p "$np" '{ok: true, addr: $a, password: $p}' ;;
+    adm_job)
+      a=$(jq -r '.job // ""' <<<"$args")
+      if job_busy; then werr "Уже выполняется другая операция — дождитесь её окончания"; return; fi
+      case "$a" in
+        update|selfupdate)
+          jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
+          : >"$BASE_DIR/job-step" 2>/dev/null || true
+          bot_spawn "$MAX_CHAT_ID" "$a"
+          jq -cn --arg a "$a" '{message: (if $a == "update" then "Обновление запущено" else "Обновляю JS Mail" end), track: true}' ;;
+        health)   bot_spawn "$MAX_CHAT_ID" health; jq -cn '{message: "Проверка запущена — итог придёт в MAX через минуту"}' ;;
+        testsend) bot_spawn "$MAX_CHAT_ID" testsend; jq -cn '{message: "Проверяю доставку в Яндекс и Mail.ru — итог придёт в MAX"}' ;;
+        testru)   bot_spawn "$MAX_CHAT_ID" testru; jq -cn '{message: "Проверяю Яндекс и Mail.ru — итог придёт в MAX"}' ;;
+        synccerts) bot_spawn "$MAX_CHAT_ID" synccerts; jq -cn '{message: "Передаю сертификаты в почту — итог придёт в MAX"}' ;;
+        backup)   s3_configured || { werr "Бэкапы не настроены"; return; }
+                  bot_spawn "$MAX_CHAT_ID" backup; jq -cn '{message: "Бэкап запущен — итог придёт в MAX"}' ;;
+        *) werr "Неизвестное действие" ;;
+      esac ;;
+    adm_users) web_users ;;
+    adm_health) web_health ;;
+    adm_events) web_events ;;
+    adm_mb) web_mb "$args" ;;
+    adm_bot) web_bot "$args" ;;
+    adm_botwait) web_botwait "$args" ;;
+    adm_regok|adm_regno)
+      a=$(jq -r '.id // ""' <<<"$args")
+      [[ "$a" =~ ^[A-Za-z0-9]+$ ]] || { werr "Нет такой заявки"; return; }
+      x=$(jq -r '.q // "" | tostring' <<<"$args")
+      [[ -z "$x" ]] || q_gb_ok "$x" || { werr "Размер — целое число ГБ (0 — без ограничения)"; return; }
+      out=$(RC_QUOTA="$x" reg_decide "$a" "${act#adm_reg}") || { werr "$out"; return; }
+      jq -cn --arg m "$out" '{ok: true, message: $m}' ;;
+    adm_regquota)
+      x=$(jq -r '.gb // "" | tostring' <<<"$args")
+      q_gb_ok "$x" || { werr "Размер — целое число ГБ (0 — без ограничения)"; return; }
+      reg_load; REG_QUOTA="$x"; reg_save
+      jq -cn --arg m "Новым ящикам: $(q_label "$x")" '{ok: true, message: $m}' ;;
+    adm_regtoggle)
+      reg_load; if [[ "$REG_ON" == "1" ]]; then REG_ON=0; else REG_ON=1; fi; reg_save
+      jq -cn --arg o "$REG_ON" '{ok: true, on: ($o == "1")}' ;;
+    adm_regweb)
+      reg_load; if [[ "$REG_WEB" == "1" ]]; then REG_WEB=0; else REG_WEB=1; fi; reg_save
+      jq -cn --arg w "$REG_WEB" '{ok: true, web: ($w == "1")}' ;;
+    adm_regmode)
+      reg_load; reg_mode_set "$(jq -r '.mode // ""' <<<"$args")" || { werr "Неизвестный режим"; return; }
+      jq -cn --arg m "$(reg_mode)" '{ok: true, mode: $m}' ;;
+    adm_invadd)
+      a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
+      is_mail_domain "$a" || { werr "Нет такого домена"; return; }
+      local ivn ivd
+      ivn=$(jq -r '.n // 10 | tonumber? // 10 | floor' <<<"$args"); ivd=$(jq -r '.days // 7 | tonumber? // 7 | floor' <<<"$args")
+      (( ivn >= 1 && ivn <= 500 && ivd >= 1 && ivd <= 90 )) || { werr "Человек: 1–500, дней: 1–90"; return; }
+      a=$(inv_new "$a" "$ivn" "$ivd")
+      jq -cn --arg c "$a" --arg l "$(inv_link "$a")" '{ok: true, code: $c, link: $l}' ;;
+    adm_invdel)
+      a=$(jq -r '.code // ""' <<<"$args")
+      [[ "$a" =~ ^j[0-9a-f]{10}$ ]] || { werr "Нет такого приглашения"; return; }
+      tsv_del "$INV_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
+    adm_unlink)
+      a=$(jq -r '.uid // "" | tostring' <<<"$args")
+      [[ "$a" =~ ^[0-9]+$ ]] && mu_line "$a" >/dev/null || { werr "Нет такого пользователя"; return; }
+      tsv_del "$MU_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
+    myapp)
+      a=$(jq -r '.desc // "" | gsub("[\\r\\n\\t]"; " ")' <<<"$args"); a="${a:0:60}"
+      np=$(mb_app_create "$box" "${a:-Панель $(date '+%d.%m %H:%M')}") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
+      jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
+    myvac)
+      if [[ "$(jq -r '.on // false' <<<"$args")" == "true" ]]; then
+        a=$(jq -r '.text // ""' <<<"$args"); a="${a:0:2000}"
+        [[ -n "${a//[[:space:]]/}" ]] || { werr "Напишите текст автоответа"; return; }
+        out=$(mb_vacation "$box" on "$a" 2>&1) || rc=$?
+      else
+        out=$(mb_vacation "$box" off 2>&1) || rc=$?
+      fi
+      (( rc == 0 )) && jq -cn '{ok: true}' || werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')" ;;
+    myfwd)
+      a=$(jq -r '.to // ""' <<<"$args"); a="${a:0:500}"
+      if [[ "${a,,}" == "off" ]]; then out=$(mb_forward "$box" off 2>&1) || rc=$?
+      else out=$(mb_forward "$box" "$a" copy 2>&1) || rc=$?; fi
+      (( rc == 0 )) && jq -cn '{ok: true}' || werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')" ;;
+    mysig)
+      a=$(jq -r '.text // ""' <<<"$args"); a="${a:0:2000}"
+      out=$(mb_signature "$box" "$a" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
+      jq -cn '{ok: true}' ;;
+    mywatch)
+      a=$(mu_line "$uid" | cut -f5)
+      mu_field_set "$uid" 5 "$([[ "$a" == "1" ]] && echo 0 || echo 1)"
+      jq -cn '{ok: true}' ;;
+    profile)
+      a=$(profile_link "$box" "$nm") || { werr "Не удалось создать профиль: у ящика уже 5 паролей приложений?"; return; }
+      jq -cn --arg u "$a" '{url: $u}' ;;
+  esac
+}
+
+# Карточка ящика для панели (JSON); full — с полями для администратора
+web_box() {
+  local a="$1" id acc info fw vac vt napp sig user="" ul
+  id=$(mb_resolve "$a")
+  acc=$(st_cli get account "$id" --json 2>/dev/null || echo '{}')
+  info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
+      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"]]')" 2>/dev/null || echo '{}')
+  fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
+  vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
+  vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
+  napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
+  sig=$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].textSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)
+  local w="" doms un="" tot="" lts="" lfrom="" pts
+  if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
+  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
+  doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
+  [[ -n "$doms" ]] || doms='{}'
+  pts=$(pass_ts_get "$a")
+  jq -cn --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" \
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" \
+    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
+    {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
+     fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
+     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig,
+     pts: ($pts | tonumber? // 0), doms: [$d[]]}
+    + (if $full != "" then {user: $u, vac: ($vac == "true"),
+         send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
+         aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
+}
+
+# Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
+web_box_more() { # АДРЕС
+  local a="$1" id r inb snt days="" i t0 lg apps
+  id=$(mb_resolve "$a")
+  [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
+      ["x:AppPassword/query", {accountId: $i}, "1"],
+      ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'
+  inb=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0].id // empty' <<<"$r" 2>/dev/null)
+  snt=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r" 2>/dev/null)
+  apps=$(jq -c '[.methodResponses[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts)' <<<"$r" 2>/dev/null) || apps='[]'
+  # Границы суток — по часам сервера
+  for i in 6 5 4 3 2 1 0; do
+    t0=$(date -d "$(date +%F) -$i day" +%s)
+    days+=$(date -d "@$t0" +%d.%m)$'\t'$(date -u -d "@$t0" +%FT%TZ)$'\t'$(date -u -d "@$(( t0 + 86400 ))" +%FT%TZ)$'\n'
+  done
+  days=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))' <<<"$days")
+  [[ -n "$inb" ]] && r=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg sn "$snt" --argjson d "$days" '
+      [($d | to_entries[] | .key as $k | .value as $v
+        | ["Email/query", {accountId: $i, filter: {inMailbox: $in, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "i\($k)"],
+          (if $sn != "" then ["Email/query", {accountId: $i, filter: {inMailbox: $sn, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "o\($k)"] else empty end)),
+       ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 5}, "rq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords"]}, "rg"]]')" 2>/dev/null) || r='{}'
+  [[ -n "$inb" ]] || r='{}'
+  # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем
+  lg=$(docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' \
+    | awk -v a="$a" -v n="${a%@*}" '{
+        an = ""; ip = ""; l = ""
+        if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+        if (an != a && an != n) next
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
+      } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
+  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" '
+    ($r.methodResponses // []) as $m
+    | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
+         in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
+       recent: ([([$m[] | select(.[2] == "rg")][0][1].list // [])[]
+         | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""),
+            ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | sort_by(.ts) | reverse),
+       logins: $l, apps: $ap}'
+}
+

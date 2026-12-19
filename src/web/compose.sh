@@ -1,0 +1,98 @@
+# ---- Мини-приложение: написать письмо, ответить, переслать, вложения, папки ----------
+# «a@b.ru, Имя <c@d.ru>» → JSON [{email, name?}]
+mail_addrs() {
+  jq -cn --arg s "$1" '[$s | splits("[,;\n]+") | gsub("^\\s+|\\s+$"; "") | select(. != "")
+    | if test("<[^<>]+>\\s*$") then {name: (capture("^(?<n>[^<]*)<").n | gsub("^[\\s\"]+|[\\s\"]+$"; "")), email: (capture("<(?<e>[^<>]+)>").e | gsub("\\s"; ""))}
+      else {email: .} end
+    | .email |= ascii_downcase | if (.name // "") == "" then del(.name) else . end]'
+}
+
+# Скачать вложение из ящика: УЧЁТКА BLOB ИМЯ ТИП → stdout
+mb_blob() {
+  local auth url
+  if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
+  else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
+  url="http://stalwart-mail:8080/jmap/download/$1/$2/$(jq -rn --arg n "$3" '$n | @uri')?accept=$(jq -rn --arg t "$4" '$t | @uri')"
+  printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | docker exec -i stalwart-mail curl -sS -f -m 180 -K -
+}
+
+# mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.
+# at (время UNIX) — отправить позже: письмо ложится в «Черновики», в срок его отправит sched_tick
+mb_mail_send() {
+  local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig fname calls orig att='[]' extra='{}' at now
+  MS_ERR=""; MS_SCHED=""
+  now=$(date +%s)
+  at=$(jq -r '.at // 0 | tonumber? // 0 | floor' <<<"$args" 2>/dev/null || echo 0)
+  if (( at > 0 )); then
+    (( at >= now + 60 )) || { MS_ERR="Это время уже прошло — выберите другое"; return 1; }
+    (( at <= now + 31 * 86400 )) || { MS_ERR="Отложить можно не больше чем на месяц"; return 1; }
+    (( $(awk -F'\t' -v a="${a,,}" '$3 == a' "$SCHED_FILE" 2>/dev/null | wc -l) < 20 )) \
+      || { MS_ERR="Отложенных писем уже 20 — дождитесь отправки или отмените лишние"; return 1; }
+  fi
+  id=$(mb_resolve "$a"); [[ -n "$id" ]] || { MS_ERR="Ящика нет"; return 1; }
+  to=$(mail_addrs "$(jq -r '.to // ""' <<<"$args")") && cc=$(mail_addrs "$(jq -r '.cc // ""' <<<"$args")") || { MS_ERR="Не разобрал адреса"; return 1; }
+  bad=$(jq -rn --argjson t "$to" --argjson c "$cc" '[$t[], $c[] | .email | select(test("^[^@\\s<>\",;]+@[a-z0-9.-]+\\.[a-z0-9-]{2,}$") | not)] | join(", ")')
+  [[ -z "$bad" ]] || { MS_ERR="Неверный адрес: $bad"; return 1; }
+  n=$(jq -n --argjson t "$to" --argjson c "$cc" '($t | length) + ($c | length)')
+  (( n > 0 )) || { MS_ERR="Укажите, кому отправить"; return 1; }
+  (( n <= 20 )) || { MS_ERR="Не больше 20 получателей в одном письме"; return 1; }
+  subj=$(jq -r '.subj // "" | gsub("[\\r\\n\\t]+"; " ") | .[0:250]' <<<"$args")
+  text=$(jq -r '.text // "" | .[0:100000]' <<<"$args")
+  [[ -n "${subj//[[:space:]]/}${text//[[:space:]]/}" ]] || { MS_ERR="Письмо пустое"; return 1; }
+  re=$(jq -r '.re // ""' <<<"$args"); fw=$(jq -r '.fwd // ""' <<<"$args")
+  [[ -z "$re" || "$re" =~ ^[A-Za-z0-9_-]{1,64}$ ]] && [[ -z "$fw" || "$fw" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { MS_ERR="Нет такого письма"; return 1; }
+  calls=$(jq -cn --arg i "$id" --arg o "${re:-$fw}" '[["Identity/get", {accountId: $i}, "0"], ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]
+      + (if $o != "" then [["Email/get", {accountId: $i, ids: [$o], properties: ["messageId", "references", "attachments"]}, "2"]] else [] end)')
+  r=$(jm "$calls" 2>&1) || { MS_ERR="Почтовый сервер не ответил"; return 1; }
+  ident=$(jq -c --arg a "$a" '(.methodResponses[0][1].list // []) | ([.[] | select(.email == $a)] + .)[0] // {}' <<<"$r")
+  drafts=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "drafts")][0].id // empty' <<<"$r")
+  sent=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r")
+  [[ -n "$drafts$sent" ]] || { MS_ERR="В ящике нет папки «Отправленные»"; return 1; }
+  sig=$(jq -r '.textSignature // ""' <<<"$ident"); fname=$(jq -r '.name // ""' <<<"$ident")
+  [[ -n "$fname" ]] || fname="${MS_NAME:-}"
+  [[ -z "${sig//[[:space:]]/}" ]] || text+=$'\n\n-- \n'"$sig"
+  if [[ -n "$re$fw" ]]; then
+    orig=$(jq -c '.methodResponses[2][1].list[0] // empty' <<<"$r")
+    [[ -n "$orig" ]] || { MS_ERR="Исходное письмо не найдено — возможно, его удалили"; return 1; }
+    if [[ -n "$re" ]]; then
+      extra=$(jq -c 'if (.messageId // []) | length > 0 then {inReplyTo: .messageId, references: ((.references // []) + .messageId)} else {} end' <<<"$orig")
+    else
+      att=$(jq -c '[.attachments[]? | select(.type != "message/delivery-status") | {blobId, type, name, disposition: "attachment"}
+        | with_entries(select(.value != null))]' <<<"$orig")
+      (( $(jq '[.attachments[]?.size // 0] | add // 0' <<<"$orig") <= 26214400 )) || { MS_ERR="Вложения больше 25 МБ — перешлите из почтовой программы"; return 1; }
+    fi
+  fi
+  local box="${drafts:-$sent}" upd
+  if (( at > 0 )); then
+    [[ -n "$drafts" ]] || { MS_ERR="В ящике нет папки «Черновики» — отложить письмо нельзя"; return 1; }
+    calls=$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" \
+        --arg b "$drafts" --argjson at "$att" --argjson x "$extra" --arg sa "$(date -d "@$at" +%FT%T%:z)" '
+      [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true}, sentAt: $sa,
+          from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
+          bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}
+          + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end) + $x)}}, "0"]]')
+    r=$(jm "$calls" 2>&1) || { MS_ERR="Не сохранилось: $(sed 's/^JMAP: //' <<<"$r" | head -c 300)"; return 1; }
+    local eid
+    eid=$(jq -r '.methodResponses[0][1].created.e.id // empty' <<<"$r")
+    [[ -n "$eid" ]] || { MS_ERR="Почтовый сервер не сохранил письмо"; return 1; }
+    MS_SCHED=$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    sched_add "$MS_SCHED"$'\t'"$at"$'\t'"${a,,}"$'\t'"$eid"$'\t'"$re"$'\t'"${MS_UID:-}"$'\t'"$(jq -r '[.[].email] | join(", ") | .[0:120]' <<<"$(jq -cn --argjson t "$to" --argjson c "$cc" '$t + $c')")"$'\t'"${subj//$'\t'/ }"
+    return 0
+  fi
+  upd=$(jq -cn --arg d "$drafts" --arg s "$sent" 'if $d != "" and $s != "" then {("mailboxIds/" + $d): null, ("mailboxIds/" + $s): true, "keywords/$draft": null}
+      elif $d != "" then {"keywords/$draft": null} else {} end')
+  calls=$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" \
+      --arg b "$box" --argjson at "$att" --argjson x "$extra" --arg ii "$(jq -r '.id // ""' <<<"$ident")" --argjson u "$upd" --arg re "$re" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
+        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
+        bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}
+        + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end) + $x)}}, "0"],
+     ["EmailSubmission/set", {accountId: $i, create: {s: ({emailId: "#e"} + (if $ii != "" then {identityId: $ii} else {} end))},
+        onSuccessUpdateEmail: {"#s": $u}}, "1"]]
+    + (if $re != "" then [["Email/set", {accountId: $i, update: {($re): {"keywords/$answered": true}}}, "2"]] else [] end)')
+  r=$(jm "$calls" 2>&1) || {
+    MS_ERR="Не отправилось: $(sed 's/^JMAP: //' <<<"$r" | head -c 300)"
+    return 1; }
+  return 0
+}
+
