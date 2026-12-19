@@ -1354,3 +1354,24 @@ button.sec>.mxi:first-child{margin-right:8px}
 .wmi{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.35}
 .wmi .tic{width:30px;height:30px;border-radius:10px;flex:none}.wmi .tic .ico{width:15px;height:15px}
 .wmcl{margin-top:10px}.wmcl summary{cursor:pointer;color:var(--mute);font-size:13px;margin-bottom:8px}
+/* Подтверждение в стиле приложения: карточка по центру, значок, заголовок-вопрос, две кнопки */
+.modal.askm{z-index:60;align-items:center;padding:16px}
+.modal.askm.out{opacity:0;transition:opacity .15s}
+.sheet.ask{max-width:400px;width:100%;border-radius:26px!important;text-align:center;padding:24px 22px 18px!important;animation:askin .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes askin{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.ask .aski{width:56px;height:56px;border-radius:18px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc)}
+.ask .aski .ico{width:26px;height:26px}
+.ask.dng .aski{background:rgba(225,29,72,.1);color:var(--bad)}
+.ask h3{margin:0 0 6px;font-size:18px;line-height:1.3;word-break:break-word}
+.ask p{margin:0 0 4px;font-size:14px;line-height:1.45}
+.ask .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.ask .btns button{width:100%;justify-content:center;margin:0}
+.ask .btns button.dng{background:var(--bad)!important;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)!important;color:#fff}
+.ask .askin{width:100%;margin:10px 0 0;text-align:left}
+/* Письмо в оригинальной вёрстке: белая рамка (письма свёрстаны под светлый фон), полоса «Картинки скрыты» */
+.mhtml{margin:2px -4px 0}
+.mfr{display:block;width:100%;min-height:60px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.mimg{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:9px 12px;border-radius:14px;background:var(--tint);font-size:13px;color:var(--mute)}
+.mimg>.ico{width:16px;height:16px;color:var(--acc);flex:none}
+.mimg span{flex:1;min-width:160px}
+.mimg button{padding:6px 12px!important;font-size:12.5px!important;min-height:0!important}

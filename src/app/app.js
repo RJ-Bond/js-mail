@@ -99,6 +99,53 @@ function sheet(html) {
   sheetSwipe(m, close);
   return m;
 }
+// Подтверждение в стиле приложения вместо системного confirm(): Promise<boolean>.
+// Заголовок — первая фраза до «?», остальное — пояснение; кнопка называется глаголом из вопроса.
+const ASKV = { "Удалить": 1, "Запретить": 1, "Отклонить": 1, "Отвязать": 1, "Очистить": 1, "Выйти": 1, "Убрать": 1, "Перенести": 1, "Отменить": 1, "Выключить": 1,
+  "Задать": 0, "Сменить": 0, "Разослать": 0, "Заменить": 0, "Открыть": 0, "Разрешить": 0, "Отправить": 0, "Запланировать": 0, "Обновить": 0, "Перезагрузить": 1, "Откатить": 1, "Сделать": 0 };
+function ask(msg, o) {
+  o = o || {};
+  const t = String(msg || "");
+  const q = t.indexOf("?");
+  const head = q >= 0 && q < 160 ? t.slice(0, q + 1) : t, rest = q >= 0 && q < 160 ? t.slice(q + 1).trim() : "";
+  const verb = (head.match(/^[А-ЯЁ][а-яё]+/) || [""])[0];
+  const danger = o.danger !== undefined ? o.danger : ASKV[verb] === 1;
+  const ok = o.ok || (verb === "Задать" && /пароль/i.test(head) ? "Сменить пароль" : verb in ASKV ? verb : "Да");
+  const ico = danger ? (verb === "Выйти" ? "logout" : /Удалить|Очистить|Убрать/.test(verb) ? "trash" : "ban") : /пароль/i.test(head) ? "key" : "check";
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal askm";
+    m.innerHTML = '<div class="sheet ask' + (danger ? " dng" : "") + '" role="alertdialog" aria-modal="true"><span class="aski">' + ic(ico) + "</span><h3>" + e(head) + "</h3>" +
+      (rest ? '<p class="muted">' + e(rest).replace(/\n/g, "<br>") + "</p>" : "") +
+      '<div class="btns"><button class="sec" data-a="0">Отмена</button><button data-a="1"' + (danger ? ' class="dng"' : "") + ">" + e(ok) + "</button></div></div>";
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; document.removeEventListener("keydown", kd, true); m.classList.add("out"); setTimeout(() => m.remove(), 160);
+      const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); if (v) hap("i", "light"); res(v); };
+    const cl = () => fin(false);
+    const kd = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); fin(false); } else if (ev.key === "Enter") { ev.preventDefault(); fin(true); } };
+    m.addEventListener("click", (ev) => { if (ev.target === m) fin(false); const b = ev.target.closest("[data-a]"); if (b) fin(b.dataset.a === "1"); });
+    document.addEventListener("keydown", kd, true);
+    document.body.appendChild(m); BACK.push(cl); syncBack();
+    setTimeout(() => { const b = m.querySelector('[data-a="1"]'); if (b) b.focus(); }, 30);
+  });
+}
+// Ввод строки в стиле приложения вместо системного prompt(): Promise<string|null>
+function askText(title, hint, val, ok) {
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal askm";
+    m.innerHTML = '<div class="sheet ask" role="dialog" aria-modal="true"><span class="aski">' + ic("link") + "</span><h3>" + e(title) + "</h3>" + (hint ? '<p class="muted">' + e(hint) + "</p>" : "") +
+      '<input class="askin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + e(val || "") + '">' +
+      '<div class="btns"><button class="sec" data-a="0">Отмена</button><button data-a="1">' + e(ok || "Готово") + "</button></div></div>";
+    const inp = m.querySelector("input");
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; m.classList.add("out"); setTimeout(() => m.remove(), 160);
+      const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); res(v); };
+    const cl = () => fin(null);
+    m.addEventListener("click", (ev) => { if (ev.target === m) fin(null); const b = ev.target.closest("[data-a]"); if (b) fin(b.dataset.a === "1" ? inp.value : null); });
+    inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); fin(inp.value); } else if (ev.key === "Escape") { ev.preventDefault(); fin(null); } });
+    document.body.appendChild(m); BACK.push(cl); syncBack();
+    setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 30);
+  });
+}
 // Шторка уезжает вниз за пальцем: тянуть можно за верх или когда содержимое прокручено к началу
 function sheetSwipe(m, close) {
   const sh = m.querySelector(".sheet");
@@ -227,9 +274,14 @@ function newsEdit(r, n0, done) {
     else if (k === "s") wrap("~~", "~~", "текст");
     else if (k === "c") wrap("`", "`", "код");
     else if (k === "a") {
-      const u = prompt("Ссылка (https://…)", "https://"); if (!u) return;
-      if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
-      wrap("[", "](" + u.trim() + ")", "текст ссылки");
+      // Выделение запоминаем: окно ввода забирает фокус у текста
+      const s0 = B.selectionStart, e0 = B.selectionEnd;
+      askText("Ссылка", "Куда ведёт ссылка — адрес, начинающийся с https://", "https://", "Вставить").then((u) => {
+        if (!u) return;
+        if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
+        B.focus(); B.setSelectionRange(s0, e0);
+        wrap("[", "](" + u.trim() + ")", "текст ссылки");
+      });
     } else if (k === "l") {
       const a = B.value.lastIndexOf("\n", B.selectionStart - 1) + 1, z0 = B.value.indexOf("\n", B.selectionEnd), z = z0 < 0 ? B.value.length : z0;
       const blk = B.value.slice(a, z).split("\n").map((x) => (/^[-*] /.test(x) ? x.slice(2) : "- " + x)).join("\n");
@@ -238,9 +290,9 @@ function newsEdit(r, n0, done) {
   };
   m.querySelectorAll("[data-md]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => md(b.dataset.md)));
   m.querySelectorAll("[data-em]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => { B.setRangeText(b.dataset.em, B.selectionStart, B.selectionEnd, "end"); B.focus(); draw(); }));
-  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => {
+  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = async () => {
     const x = NWTPL[+b.dataset.tp];
-    if ((T.value.trim() || B.value.trim()) && !confirm("Заменить написанное шаблоном?")) return;
+    if ((T.value.trim() || B.value.trim()) && !(await ask("Заменить написанное шаблоном?"))) return;
     T.value = x[1]; B.value = x[2]; hap("s"); draw(); grow(); B.focus();
   }));
   m.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => {
@@ -266,7 +318,7 @@ function newsEdit(r, n0, done) {
   m.querySelector("#nwo").onclick = async () => {
     const v = vals(); if (!v) return;
     const send = S.checked;
-    if (send && !confirm((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?")) return;
+    if (send && !(await ask((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?"))) return;
     const bt = m.querySelector("#nwo"); bt.disabled = true;
     try {
       await call("adm_news", Object.assign({ op: n0 ? "edit" : "add", t: v.t, b: v.b, send: send, silent: Q.checked }, n0 ? { id: n0.id } : {}));
@@ -286,7 +338,7 @@ async function newsAdmin(box, again) {
   box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
   box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
-    if (!confirm("Удалить новость? Сообщения в MAX останутся у людей.")) return;
+    if (!(await ask("Удалить новость? Сообщения в MAX останутся у людей."))) return;
     try { await call("adm_news", { op: "del", id: b.dataset.nwd }); toast("Удалено"); newsAdmin(box, 0); } catch (x) { fail(x); }
   }));
   if ((again || 0) < 40 && r.news.some((n) => n.sent && !n.sent.done)) setTimeout(() => { if (box.isConnected) newsAdmin(box, (again || 0) + 1); }, 4000);
@@ -966,7 +1018,7 @@ const JOBASK = { backup: "Сделать бэкап сейчас? Почта о�
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
   selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится." };
 async function runJob(job) {
-  if (JOBASK[job] && !confirm(JOBASK[job])) return;
+  if (JOBASK[job] && !(await ask(JOBASK[job]))) return;
   const r = await call("adm_job", { job: job });
   toast(r.message || "Запущено");
   if (r.track) { if (TAB === "dash") vDash(); else go("dash"); }
@@ -1076,9 +1128,9 @@ function bindBoxTable(M, d) {
     const qp = qPicker(s.querySelector("#bqp"), null, null);
     s.querySelector("#bqs").onclick = () => { const q = qp.val(); if (!Number.isInteger(q)) return toast("Выберите размер", true); s.close(); each(list, (a) => mbcall(a, "quota", { gb: q }), "Размер изменён"); };
   };
-  M.querySelector("#bsend").onclick = () => {
+  M.querySelector("#bsend").onclick = async () => {
     const list = sel(); if (!list.length) return;
-    if (!confirm("Запретить отправку писем для " + list.length + " " + plural(list.length, "ящика", "ящиков", "ящиков") + "? Принимать почту они продолжат.")) return;
+    if (!(await ask("Запретить отправку писем для " + list.length + " " + plural(list.length, "ящика", "ящиков", "ящиков") + "? Принимать почту они продолжат."))) return;
     each(list, (a) => call("adm_send", { addr: a, on: false }), "Отправка запрещена");
   };
   M.querySelector("#bsendon").onclick = () => { const list = sel(); if (list.length) each(list, (a) => call("adm_send", { addr: a, on: true }), "Отправка разрешена"); };
@@ -1564,7 +1616,7 @@ async function vDash() {
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));
   M.querySelectorAll("[data-box]").forEach((b) => (b.onclick = () => boxSheet(b.dataset.box)));
   M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => regApprove(b, vDash)));
-  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if (!confirm("Отклонить заявку? Человеку придёт сообщение.")) return; b.disabled = true; try { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
+  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if (!(await ask("Отклонить заявку? Человеку придёт сообщение."))) return; b.disabled = true; try { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vDash(); } catch (x) { fail(x); b.disabled = false; } }));
   M.querySelectorAll("[data-job]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { await runJob(b.dataset.job); } catch (x) { fail(x); }
@@ -1662,12 +1714,11 @@ async function vBoxes(d0) {
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
   if (tab) bindBoxTable(M, d);
   M.querySelectorAll("[data-sp]").forEach((x) => (x.onclick = async () => {
-    const a = x.dataset.sp; if (!confirm("Задать " + a + " новый пароль? Старый перестанет работать.")) return;
-    try { const r = await call("adm_pass", { addr: a }); secretSheet("Новый пароль ящика", a, r.password, "Старый пароль больше не работает."); } catch (y) { fail(y); }
+    passSheet(x.dataset.sp, false);
   }));
   M.querySelectorAll("[data-ss]").forEach((x) => (x.onclick = async () => {
     const a = x.dataset.ss, on = x.dataset.on === "1";
-    if (on && !confirm("Запретить отправку писем с " + a + "?")) return;
+    if (on && !(await ask("Запретить отправку писем с " + a + "?"))) return;
     try { await call("adm_send", { addr: a, on: !on }); toast(on ? "Отправка запрещена" : "Отправка разрешена"); vBoxes(); } catch (y) { fail(y); }
   }));
   bindSwipe(M);
@@ -1699,7 +1750,7 @@ async function boxSheet(a, quiet) {
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
   const lme = m.querySelector("#lme");
   if (lme) lme.onclick = async () => {
-    if (!confirm(a + " — ваш ящик?\n\nОн привяжется к вашему MAX: при входе будет открываться почта, а панель сервера — кнопкой «Админка». Новые письма можно получать в MAX.")) return;
+    if (!(await ask(a + " — ваш ящик?\n\nОн привяжется к вашему MAX: при входе будет открываться почта, а панель сервера — кнопкой «Админка». Новые письма можно получать в MAX."))) return;
     lme.disabled = true;
     try { await call("adm_linkme", { addr: a }); ME = await call("me"); m.close(); hap("n", "success"); toast("Ящик привязан — открываю почту"); setMode(""); }
     catch (y) { fail(y); lme.disabled = false; }
@@ -1711,14 +1762,14 @@ async function boxSheet(a, quiet) {
   mark(true); m.onclose = () => { if (!document.querySelector(".page[data-box]")) mark(false); };
   m.querySelector("[data-sig]").onclick = () => sigSheet(b.sig, b.name, a, async (t) => { await mbcall(a, "sig", { text: t }); again(); });
   const act = {
-    pass: async () => { if (!confirm("Задать " + a + " новый пароль? Старый перестанет работать.")) return; const r = await call("adm_pass", { addr: a }); secretSheet("Новый пароль ящика", a, r.password, "Старый пароль больше не работает."); },
-    send: async () => { if (b.send && !confirm("Запретить отправку писем с " + a + "?")) return; await call("adm_send", { addr: a, on: !b.send }); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); again(); if (TAB === "boxes") vBoxes(); },
+    pass: async () => { passSheet(a, false); },
+    send: async () => { if (b.send && !(await ask("Запретить отправку писем с " + a + "?"))) return; await call("adm_send", { addr: a, on: !b.send }); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); again(); if (TAB === "boxes") vBoxes(); },
     apps: async () => {
       const r = await mbcall(a, "apps");
       const s2 = subSheet("<h3>" + ic("key") + " Пароли приложений</h3><p class=\"muted\">Отдельный пароль для телефона или программы. Удалите — и с ним больше не войти, основной пароль не меняется.</p>" +
         (r.apps.length ? r.apps.map((x) => '<div class="row"><span>' + e(x.desc || "без названия") + '</span><button class="sec" data-del="' + x.n + '" aria-label="Удалить">' + ic("trash") + "</button></div>").join("") : '<div class="empty" style="padding:10px 0 4px"><div class="muted">Пока пусто — добавьте ниже.</div></div>') +
         '<input id="ad" placeholder="Для чего: Телефон Ивана" style="margin-top:10px"><div class="btns"><button id="aa"' + (r.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Создать</button></div>", again);
-      s2.querySelectorAll("[data-del]").forEach((x) => (x.onclick = async () => { if (!confirm("Удалить пароль?")) return; try { await mbcall(a, "app_del", { n: Number(x.dataset.del) }); toast("Удалён"); s2.close(); act.apps(); } catch (y) { fail(y); } }));
+      s2.querySelectorAll("[data-del]").forEach((x) => (x.onclick = async () => { if (!(await ask("Удалить пароль?"))) return; try { await mbcall(a, "app_del", { n: Number(x.dataset.del) }); toast("Удалён"); s2.close(); act.apps(); } catch (y) { fail(y); } }));
       s2.querySelector("#aa").onclick = async () => { try { const q = await mbcall(a, "app_add", { desc: s2.querySelector("#ad").value.trim() }); s2.close(); secretSheet("Пароль приложения", a, q.password, "Вставьте его в программу вместо основного пароля."); } catch (y) { fail(y); } };
     },
     alias: async () => {
@@ -1758,14 +1809,14 @@ async function boxSheet(a, quiet) {
         '</select><div class="seg" style="margin:10px 0 0"><button class="on" data-m="0">Копировать в папку «Из ' + e(a) + '»</button><button data-m="1">Перенести (удалить здесь)</button></div><div class="btns"><button id="cs">Начать</button></div>', again);
       let mv = false;
       s2.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => { mv = x.dataset.m === "1"; s2.querySelectorAll("[data-m]").forEach((y) => y.classList.toggle("on", y === x)); }));
-      s2.querySelector("#cs").onclick = async () => { if (mv && !confirm("Перенести письма? Из " + a + " они удалятся.")) return; try { const r = await mbcall(a, "copy", { to: s2.querySelector("#ct").value, move: mv }); toast(r.message); s2.close(); } catch (y) { fail(y); } };
+      s2.querySelector("#cs").onclick = async () => { if (mv && !(await ask("Перенести письма? Из " + a + " они удалятся."))) return; try { const r = await mbcall(a, "copy", { to: s2.querySelector("#ct").value, move: mv }); toast(r.message); s2.close(); } catch (y) { fail(y); } };
     },
   };
   m.querySelectorAll("[data-x]").forEach((x) => (x.onclick = async () => { x.disabled = true; try { await act[x.dataset.x](); } catch (y) { fail(y); } x.disabled = false; }));
   onTg(m, {
     fwd: async (on) => { if (on) { await act.fwd(); return false; } await mbcall(a, "fwd", { to: "off" }); toast("Пересылка выключена"); m.close(); again(); },
     vac: async (on) => { if (on) { await act.vac(); return false; } await mbcall(a, "vac", { on: false }); toast("Автоответ выключен"); m.close(); again(); },
-    send: async (on) => { if (!on && !confirm("Запретить отправку писем с " + a + "?")) return false; await call("adm_send", { addr: a, on: on }); toast(on ? "Отправка разрешена" : "Отправка запрещена"); if (TAB === "boxes") vBoxes(); },
+    send: async (on) => { if (!on && !(await ask("Запретить отправку писем с " + a + "?"))) return false; await call("adm_send", { addr: a, on: on }); toast(on ? "Отправка разрешена" : "Отправка запрещена"); if (TAB === "boxes") vBoxes(); },
     ed_fwd: () => act.fwd(), ed_vac: () => act.vac(),
   });
 }
@@ -1809,16 +1860,16 @@ async function vPeople() {
   $("#main").innerHTML = h;
   newsAdmin($("#pnews"));
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
-  const unlink = (uid, name) => { if (confirm("Отвязать " + name + " от MAX? Сам ящик останется.")) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
+  const unlink = async (uid, name) => { if ((await ask("Отвязать " + name + " от MAX? Сам ящик останется."))) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
   M.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => {
     const k = b.dataset.rm; if (k === mode) return;
-    if (k === "open" && !confirm("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик.")) return;
+    if (k === "open" && !(await ask("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик."))) return;
     try { await call("adm_regmode", { mode: k }); hap("s"); toast(k === "open" ? "Открытая регистрация включена" : k === "req" ? "Регистрация по заявкам" : "Регистрация закрыта"); vPeople(); } catch (x) { fail(x); }
   }));
   M.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => regApprove(b, vPeople)));
   if ($("#rwrow")) $("#rwrow").onclick = async () => {
-    if (d.reg.web && !confirm("Выключить регистрацию на сайте? Вход на сайт по паролю останется.")) return;
-    if (!d.reg.web && !confirm("Разрешить регистрацию на сайте? При открытой регистрации любой сможет создать ящик без MAX — не больше 3 с одного IP в сутки.")) return;
+    if (d.reg.web && !(await ask("Выключить регистрацию на сайте? Вход на сайт по паролю останется."))) return;
+    if (!d.reg.web && !(await ask("Разрешить регистрацию на сайте? При открытой регистрации любой сможет создать ящик без MAX — не больше 3 с одного IP в сутки."))) return;
     try { const r = await call("adm_regweb"); hap("s"); toast(r.web ? "Регистрация на сайте включена" : "Регистрация на сайте выключена"); vPeople(); } catch (x) { fail(x); }
   };
   M.querySelector("#rqrow").onclick = () => {
@@ -1826,10 +1877,10 @@ async function vPeople() {
     const qp = qPicker(m.querySelector("#rqq"), d.reg.quota || 0, null);
     m.querySelector("#rqsv").onclick = async () => { const q = qp.val(); if (!Number.isInteger(q)) return toast("Укажите размер в ГБ", true); try { const r = await call("adm_regquota", { gb: q }); m.close(); toast(r.message); vPeople(); } catch (x) { fail(x); } };
   };
-  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => { if (confirm("Отклонить заявку? Человеку придёт сообщение.")) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
+  M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if ((await ask("Отклонить заявку? Человеку придёт сообщение."))) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
   M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
-  M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { if (confirm("Удалить приглашение? Ссылка перестанет работать.")) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
+  M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if ((await ask("Удалить приглашение? Ссылка перестанет работать."))) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
   M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => unlink(b.dataset.ul, b.dataset.un)));
   M.querySelectorAll("[data-qr]").forEach((b) => (b.onclick = () => qrSheet(b.dataset.qr)));
   M.querySelectorAll("[data-uu]").forEach((x) => (x.onclick = () => {
@@ -1869,6 +1920,78 @@ const FICON = { inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: 
 const fmtDT = (iso) => { const t = isoTs(iso); if (!t) return ""; const d = new Date(t * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
   return (t >= t0 ? "сегодня" : t >= t0 - 86400 ? "вчера" : String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + (d.getFullYear() !== n.getFullYear() ? "." + d.getFullYear() : "")) + " " + hhmm(d); };
 // HTML письма → обычный текст: разбор в «неживом» документе, ничего не загружается и не выполняется
+// Файл по ссылке сервера: в MAX — внешним браузером, на сайте — скачиваем, не уходя со страницы
+async function saveFile(url, name) {
+  if (INMAX()) return openLink(url);
+  const r = await fetch(url, { credentials: "same-origin" });
+  if (!r.ok) throw new Error(r.status === 410 ? "Ссылка устарела — нажмите ещё раз" : "Файл не скачался");
+  const b = await r.blob(), u = URL.createObjectURL(b), a = document.createElement("a");
+  a.href = u; a.download = name || "файл"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+// Письмо как его сверстали: HTML в изолированной рамке (без скриптов, форм и встроенных окон).
+// Картинки из интернета скрыты, пока их не разрешат: по ним отправитель узнаёт, что письмо открыли.
+const IMGOK = () => { try { return JSON.parse(sget(LS, "jsm_imgok") || "[]"); } catch (x) { return []; } };
+function mailClean(html, imgs) {
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  doc.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,template,svg script").forEach((x) => x.remove());
+  let hid = 0;
+  const strip = (v) => v.replace(/url\(\s*(['"]?)\s*(https?:)?\/\/[^)]*\)/gi, () => { hid++; return "none"; });
+  doc.querySelectorAll("*").forEach((el) => {
+    for (const at of [...el.attributes]) {
+      const n = at.name.toLowerCase(), v = at.value;
+      if (n.startsWith("on") || n === "formaction" || n === "srcdoc") { el.removeAttribute(at.name); continue; }
+      if ((n === "href" || n === "src" || n === "action" || n === "background" || n === "poster" || n === "xlink:href") && /^\s*(javascript|vbscript|data:text)/i.test(v)) { el.removeAttribute(at.name); continue; }
+      if (!imgs && n === "style" && /url\(/i.test(v)) el.setAttribute("style", strip(v));
+      if (!imgs && n === "background" && /^\s*(https?:)?\/\//i.test(v)) { el.removeAttribute(at.name); hid++; }
+    }
+    if (el.tagName === "IMG" || el.tagName === "SOURCE") {
+      const src = el.getAttribute("src") || "";
+      el.removeAttribute("srcset");
+      if (/^cid:/i.test(src)) { el.remove(); return; }
+      if (!imgs && /^\s*(https?:)?\/\//i.test(src)) { el.removeAttribute("src"); el.setAttribute("data-hid", "1"); hid++; }
+    }
+    if (el.tagName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
+  });
+  if (!imgs) doc.querySelectorAll("style").forEach((st) => { st.textContent = strip(st.textContent); });
+  const css = "<style>html,body{margin:0;padding:0;background:#fff;color:#111;font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}" +
+    "body{padding:4px 2px}img{max-width:100%!important;height:auto!important}table{max-width:100%!important}img[data-hid]{display:inline-block;min-width:24px;min-height:12px;background:#eef0f6;border-radius:4px}" +
+    "pre{white-space:pre-wrap}a{color:#4f46e5}</style>";
+  return { html: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + css + (doc.head ? doc.head.innerHTML : "") + "</head><body>" + (doc.body ? doc.body.innerHTML : "") + "</body></html>", hid: hid };
+}
+function mailFrame(box, html, from) {
+  const fr = (from || "").toLowerCase();
+  const draw = (imgs) => {
+    const c = mailClean(html, imgs);
+    box.innerHTML = (c.hid && !imgs ? '<div class="mimg">' + ic("eye") + "<span>Картинки скрыты — так отправитель не узнает, что вы открыли письмо.</span>" +
+      '<button class="sec" data-im="1">Показать</button>' + (fr ? '<button class="sec" data-im="2">Всегда от ' + e(fr) + "</button>" : "") + "</div>" : "") +
+      '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
+    const f = box.querySelector("iframe");
+    const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight) + "px"; } catch (x) { /* недоступно */ } };
+    f.addEventListener("load", () => {
+      fit();
+      try {
+        const d = f.contentDocument;
+        d.querySelectorAll("img").forEach((i) => i.addEventListener("load", fit));
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
+        // Ссылки — как везде в приложении: в MAX внешним браузером, mailto — новым письмом
+        d.addEventListener("click", (ev) => {
+          const a = ev.target.closest && ev.target.closest("a[href]"); if (!a) return;
+          ev.preventDefault();
+          const h = a.getAttribute("href") || "";
+          if (/^mailto:/i.test(h)) { const to = decodeURIComponent(h.slice(7).split("?")[0] || ""); if (to) compose({ to: to }); return; }
+          if (/^https?:\/\//i.test(h)) openLink(h);
+        });
+      } catch (x) { /* рамка недоступна */ }
+    });
+    f.srcdoc = c.html;
+    box.querySelectorAll("[data-im]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.im === "2" && fr) { const l = IMGOK().filter((x) => x !== fr); l.unshift(fr); sset(LS, "jsm_imgok", JSON.stringify(l.slice(0, 300))); toast("Картинки от " + fr + " будут видны сразу"); }
+      draw(true);
+    }));
+  };
+  draw(!!fr && IMGOK().includes(fr));
+}
 function html2text(h) {
   try {
     const doc = new DOMParser().parseFromString(String(h || "").replace(/<(br|\/p|\/div|\/tr|\/h[1-6]|\/li|\/blockquote)\b[^>]*>/gi, "$&\n").replace(/<\/t[dh]>/gi, "$& "), "text/html");
@@ -1918,7 +2041,7 @@ async function mailPage(id, hk) {
     '<div class="card"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" +
     '<div class="mhd">' + mWho(m.from, ds) + (m.to ? '<div><span class="k">Кому</span> ' + e(m.to) + "</div>" : "") + (m.cc ? '<div><span class="k">Копия</span> ' + e(m.cc) + "</div>" : "") +
     '<div class="muted">' + e(fmtDT(m.ts)) + "</div></div>" +
-    '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>" +
+    (m.html && /\S/.test(m.html) ? '<div class="mhtml" id="mhtml"></div>' : '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>") +
     (m.trunc ? '<div class="muted" style="margin-top:10px">Письмо длинное — здесь его начало. Целиком — в почтовой программе.</div>' : "") +
     '<div class="btns mact">' + acts.map((a) => '<button class="' + a[3] + '" data-op="' + a[0] + '">' + ic(a[1]) + a[2] + "</button>").join("") + "</div></div>" +
     (m.att && m.att.length ? '<div class="card"><h2>' + ic("clip") + " Вложения: " + m.att.length + "</h2>" + m.att.map((a, i) => '<div class="li att" data-att="' + i + '"><span class="tic">' + ic(/image/.test(a.type) ? "eye" : "clip") + '</span><div class="t"><div class="a">' + e(a.name) + '</div><div class="muted">' + fmtB(a.size) + (a.size > 26214400 ? " · больше 25 МБ — только в почтовой программе" : " · нажмите, чтобы открыть") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : "") +
@@ -1941,16 +2064,18 @@ async function mailPage(id, hk) {
     compose({ to: m.rt || m.fe, cc: k === "all" ? others.join(", ") : "", re: id, subj: (/^(re|ответ)[:.]/i.test(sj) ? "" : "Re: ") + sj,
       text: "\n\n" + qhead + " пишет:\n" + body0.split("\n").slice(0, 300).map((l) => "> " + l).join("\n") });
   }));
+  const hb = pg.querySelector("#mhtml");
+  if (hb) mailFrame(hb, m.html, m.fe || "");
   pg.querySelectorAll("[data-att]").forEach((r) => (r.onclick = async () => {
     const a = m.att[Number(r.dataset.att)];
     if (a && a.size > 26214400) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
     r.classList.add("busy");
-    try { const x = await call("myatt", { id: id, n: Number(r.dataset.att) }); openLink(x.url); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
+    try { const x = await call("myatt", { id: id, n: Number(r.dataset.att) }); await saveFile(x.url, a ? a.name : ""); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
   }));
   pg.querySelectorAll("[data-op]").forEach((b) => (b.onclick = async () => {
     const op = b.dataset.op;
     if (op === "move") return moveSheet(id, () => { if (hk.gone) hk.gone(); pg.close(); });
-    if (op === "del" && (m.role === "trash" || m.role === "junk") && !confirm("Удалить письмо насовсем? Вернуть его не получится.")) return;
+    if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
     b.disabled = true;
     try {
       const r = await call("mymailact", { id: id, op: op });
@@ -2000,7 +2125,7 @@ function mailUndo(id, op, role, hk) {
 }
 // Действие над строкой письма (меню, свайп): строка уходит сразу, при ошибке список перечитывается
 async function mailAct(r, op, role, hk) {
-  if (op === "del" && (role === "trash" || role === "junk") && !confirm("Удалить письмо насовсем? Вернуть его не получится.")) return;
+  if (op === "del" && (role === "trash" || role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
   const id = r.dataset.mid, gone = op === "del" || op === "spam";
   if (gone) hk.gone();
   try {
@@ -2124,7 +2249,7 @@ function compose(o) {
   acBind(T, () => CT); acBind(C, () => CT);
   const send = async (at) => {
     if (!T.value.trim() && !C.value.trim()) { toast("Укажите, кому отправить", true); return T.focus(); }
-    if (!J.value.trim() && !confirm(at ? "Запланировать письмо без темы?" : "Отправить письмо без темы?")) return;
+    if (!J.value.trim() && !(await ask(at ? "Запланировать письмо без темы?" : "Отправить письмо без темы?"))) return;
     B.disabled = true; L.disabled = true;
     try {
       const r = await call("mysend", Object.assign({ to: T.value, cc: C.value, subj: J.value, text: X.value, re: o.re || "", fwd: o.fwd || "" }, at ? { at: at } : {}));
@@ -2200,7 +2325,7 @@ async function schedSheet(after) {
     try { const x = await call("myschedx", { id: id, op: op }); toast(x.message); m.close(); if (after) after(); } catch (y) { fail(y); b.disabled = false; }
   };
   m.querySelectorAll("[data-sn]").forEach((b) => (b.onclick = () => act(b.dataset.sn, "now", b)));
-  m.querySelectorAll("[data-sx]").forEach((b) => (b.onclick = () => { if (confirm("Отменить отправку? Письмо останется в «Черновиках».")) act(b.dataset.sx, "cancel", b); }));
+  m.querySelectorAll("[data-sx]").forEach((b) => (b.onclick = async () => { if ((await ask("Отменить отправку? Письмо останется в «Черновиках»."))) act(b.dataset.sx, "cancel", b); }));
 }
 // Название папки: новая или переименование
 function folderName(title, val, cb) {
@@ -2263,7 +2388,7 @@ async function mailsPage(fid) {
       const s = sheet('<div class="mmh"><b>' + ic("folder") + " " + e(f.name) + '</b><div class="muted">' + total + " " + plural(total, "письмо", "письма", "писем") + '</div></div><div class="mmenu"><button data-fo="ren">' + ic("pen") + 'Переименовать</button><button class="dng" data-fo="del">' + ic("trash") + "Удалить папку</button></div>");
       s.querySelector("[data-fo=ren]").onclick = () => { s.close(); folderName("Переименовать папку", f.name, async (v) => { const r = await call("myfolder", { op: "ren", id: f.id, name: v }); toast(r.message); m.refresh(); }); };
       s.querySelector("[data-fo=del]").onclick = async () => {
-        if (!confirm("Удалить папку «" + f.name + "»?" + (total ? " " + total + " " + plural(total, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : ""))) return;
+        if (!(await ask("Удалить папку «" + f.name + "»?" + (total ? " " + total + " " + plural(total, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : "")))) return;
         s.close();
         try { const r = await call("myfolder", { op: "del", id: f.id }); toast(r.message); cur = (FL.find((x) => x.role === "inbox") || {}).id || ""; m.refresh(); } catch (x) { fail(x); }
       };
@@ -2518,7 +2643,7 @@ async function vMy() {
   M.querySelectorAll("[data-clean]").forEach((b) => (b.onclick = async (ev) => {
     ev.stopPropagation();
     const nm = FNAME[b.dataset.clean], n = Number(b.dataset.n);
-    if (!confirm("Очистить «" + nm + "»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем.")) return;
+    if (!(await ask("Очистить «" + nm + "»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем."))) return;
     b.disabled = true;
     try { const r = await call("myclean", { role: b.dataset.clean }); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
   }));
@@ -2685,20 +2810,20 @@ async function vProf() {
     pass: () => $("#mp").click(), rec: () => edit.rec(), fwd: () => myFwd(d), log: () => jump($("#mylog")), dev: () => jump($("#mydev")),
   };
   M.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => Promise.resolve().then(fix[b.dataset.fix]).catch(fail)));
-  $("#mp").onclick = async () => { if (PREVIEW) return call("mypass").catch(fail); if (!confirm("Задать новый пароль? Старый перестанет работать во всех программах.")) return; try { const r = await call("mypass"); secretSheet("Новый пароль", d.a, r.password, "Старый пароль больше не работает — обновите его в программах."); again(); } catch (y) { fail(y); } };
+  $("#mp").onclick = async () => { if (PREVIEW) return call("mypass").catch(fail); passSheet(d.a, true, again); };
   $("#lo").onclick = async () => {
     if (PREVIEW) return call("mylogoutall").catch(fail);
-    if (!confirm("Выйти на всех устройствах? Пароль сменится, а все пароли устройств удалятся — на телефонах и в программах нужно будет войти заново.")) return;
+    if (!(await ask("Выйти на всех устройствах? Пароль сменится, а все пароли устройств удалятся — на телефонах и в программах нужно будет войти заново."))) return;
     try { const r = await call("mylogoutall"); secretSheet("Новый пароль", d.a, r.password, "Все устройства отключены" + (r.apps ? " (удалено паролей: " + r.apps + ")" : "") + ". Войдите заново с этим паролем там, где нужна почта."); again(); } catch (y) { fail(y); }
   };
   $("#nm").onclick = async () => {
     if (PREVIEW) return call("mynotme").catch(fail);
     const ip = x && x.logins ? (x.logins.find((l) => !innerIp(l.ip)) || {}).ip || "" : "";
-    if (!confirm("Сменить пароль и сообщить администратору? Почтовые программы на ваших устройствах попросят новый пароль.")) return;
+    if (!(await ask("Сменить пароль и сообщить администратору? Почтовые программы на ваших устройствах попросят новый пароль."))) return;
     try { const r = await call("mynotme", { ip: ip }); secretSheet("Новый пароль", d.a, r.password, "Администратор предупреждён. Если в «Моих устройствах» есть незнакомые — удалите их."); again(); } catch (y) { fail(y); }
   };
   M.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = async () => {
-    if (!confirm("Удалить пароль «" + b.dataset.an + "»? Это устройство больше не войдёт в почту, остальные продолжат работать.")) return;
+    if (!(await ask("Удалить пароль «" + b.dataset.an + "»? Это устройство больше не войдёт в почту, остальные продолжат работать."))) return;
     try { await call("myappdel", { id: b.dataset.ad }); toast("Устройство отключено"); again(); } catch (y) { fail(y); }
   }));
   if ($("#ma2")) $("#ma2").onclick = () => (PREVIEW ? call("myapp").catch(fail) : addDevice(again));
@@ -2769,7 +2894,7 @@ function recSheet(p, after) {
     catch (y) { m.querySelector("#rcs").className = "rst bad"; m.querySelector("#rcs").textContent = y.message; C.select(); }
   };
   if (m.querySelector("#rcd")) m.querySelector("#rcd").onclick = async () => {
-    if (!confirm("Убрать запасной адрес? Восстановить пароль сможет только администратор.")) return;
+    if (!(await ask("Убрать запасной адрес? Восстановить пароль сможет только администратор."))) return;
     try { await call("myrec", { op: "del" }); m.close(); toast("Запасной адрес убран"); after(); } catch (y) { fail(y); }
   };
   setTimeout(() => A.focus(), 300);
@@ -2999,10 +3124,37 @@ async function loggedIn(then) {
   await boot(loadPrefs());
   if (then && ME.box && VIEWS[then]) go(then);
 }
-function webLogout() {
-  if (!confirm("Выйти из почты на этом устройстве?")) return;
+async function webLogout() {
+  if (!(await ask("Выйти из почты на этом устройстве?"))) return;
   sset(LS, "jsm_wsid", ""); sset(SS, "jsm_sid", ""); SID = "";
   location.reload();
+}
+// Новый пароль ящика: свой (со шкалой надёжности) или «Придумать» — случайный
+function passSheet(a, mine, after) {
+  const m = sheet("<h3>" + ic("key") + " Новый пароль</h3><p class=\"muted\">" + e(a) + " · старый пароль перестанет работать" + (mine ? " во всех программах" : "") + ".</p>" +
+    pwField("npw", "новый пароль, от 10 символов", "new-password") + capsHtml +
+    '<div class="pwm" id="npm"><i></i><i></i><i></i><i></i><span></span></div>' +
+    '<div class="btns"><button id="npok">' + ic("ok") + 'Сменить пароль</button><button class="sec" id="npg">' + ic("zap") + "Придумать</button></div>" +
+    '<p class="muted" style="font-size:12.5px;margin-top:8px">Пустое поле — пароль придумает сервер.</p>');
+  pwBind(m);
+  const P = m.querySelector("#npw"), pm = m.querySelector("#npm"), login = a.split("@")[0];
+  const upd = () => { const sc = pwScore(P.value, login); pm.dataset.s = P.value ? sc.s : ""; pm.querySelector("span").textContent = P.value ? "Надёжность: " + sc.t : ""; };
+  P.addEventListener("input", upd);
+  m.querySelector("#npg").onclick = () => { P.value = pwGen(); P.type = "text"; upd(); P.focus(); hap("s"); };
+  setTimeout(() => P.focus(), 60);
+  const go = async () => {
+    const v = P.value;
+    if (v && pwScore(v, login).s < 1) { toast("Пароль: " + pwScore(v, login).t, true); P.focus(); return; }
+    const b = m.querySelector("#npok"); b.disabled = true;
+    try {
+      const r = await call(mine ? "mypass" : "adm_pass", Object.assign(mine ? {} : { addr: a }, v ? { pass: v } : {}));
+      m.close(); hap("n", "success");
+      if (v) toast("Пароль изменён"); else secretSheet("Новый пароль" + (mine ? "" : " ящика"), a, r.password, "Старый пароль больше не работает" + (mine ? " — обновите его в программах." : "."));
+      if (after) after();
+    } catch (y) { fail(y); b.disabled = false; }
+  };
+  m.querySelector("#npok").onclick = go;
+  P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
 }
 // ---------- Вход и регистрация на сайте
 // Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в домене приглашения

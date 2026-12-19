@@ -58,7 +58,10 @@ prof_json() { # АДРЕС [ИМЯ]
 
 # Фото профиля MAX: сервер скачивает его к себе (только с адресов MAX)
 prof_photo() { # АДРЕС URL
-  local a="${1,,}" u="$2" t ext id old
+  local a="${1,,}" u="$2" t ext id old lk
+  # Одна загрузка на адрес: параллельные запросы не удаляют файлы друг друга
+  exec {lk}>>"$BASE_DIR/av-dl.lock" 2>/dev/null || return 0
+  flock -n "$lk" || return 0
   [[ "$u" =~ ^https://([a-z0-9.-]+)/ ]] || return 0
   case "${BASH_REMATCH[1]}" in oneme.ru|*.oneme.ru|max.ru|*.max.ru|*.okcdn.ru|*.mycdn.me) ;; *) return 0 ;; esac
   old=$(prof_f "$a" 8)
@@ -76,8 +79,9 @@ prof_photo() { # АДРЕС URL
 # Фото всех, у кого оно есть: {адрес: "av/…"}
 prof_photos() {
   { [[ -r "$PROF_FILE" ]] && awk -F'\t' '$8 != "" && $1 ~ /@/ { print $1 "\t" $8 }' "$PROF_FILE"; } | while IFS=$'\t' read -r a f; do
-    [[ -s "$AV_DIR/$f" ]] && printf '%s\tav/%s\n' "$a" "$f"
+    if [[ -s "$AV_DIR/$f" ]]; then printf '%s\tav/%s\n' "$a" "$f"; fi
   done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
+  return 0  # всегда успех: иначе «prof_photos || echo {}» склеит два JSON
 }
 
 # ---- Запасной адрес: подтверждение кодом, сброс пароля с сайта ----

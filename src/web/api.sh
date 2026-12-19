@@ -315,7 +315,13 @@ web_api() {
     adm_pass|mypass)
       a="$box"; [[ "$act" == "adm_pass" ]] && a=$(jq -r '.addr // ""' <<<"$args")
       a="${a,,}"; valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
-      np=$(gen_password)
+      # Свой пароль (те же правила, что при регистрации) или случайный
+      np=$(jq -r '.pass // "" | if type == "string" then . else "" end' <<<"$args")
+      if [[ -n "$np" ]]; then
+        (( ${#np} >= 10 && ${#np} <= 100 )) || { werr "Пароль — от 10 до 100 символов"; return; }
+        [[ "${np,,}" != *"${a%%@*}"* ]] || { werr "Пароль не должен содержать имя ящика"; return; }
+        [[ "$np" != *[[:cntrl:]]* ]] || { werr "В пароле есть недопустимые символы"; return; }
+      else np=$(gen_password); fi
       out=$(MB_PASSWORD="$np" mb_passwd "$a" 2>&1) || { werr "Пароль не изменён: $(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
       jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
     adm_send)

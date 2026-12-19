@@ -121,7 +121,7 @@ function api(req, res) {
   });
 }
 
-// Одноразовый файл (профиль для iPhone): отдаётся один раз и живёт 15 минут
+// Файл по ссылке: живёт 15 минут; профиль для iPhone (в нём пароль) отдаётся один раз
 function file(res, t) {
   if (!/^[a-f0-9]{32}$/.test(t)) return text(res, 404, 'Not found');
   const f = SP + '/files/' + t;
@@ -130,10 +130,11 @@ function file(res, t) {
     meta = fs.readFileSync(f + '.meta', 'utf8').split('\n');
     data = fs.readFileSync(f);
     age = Date.now() - fs.statSync(f).mtimeMs;
-    fs.unlinkSync(f); fs.unlinkSync(f + '.meta');
-  } catch (e) { return text(res, 410, 'Ссылка уже использована или устарела. Запросите новую в боте.'); }
-  if (age > 15 * 60e3) return text(res, 410, 'Ссылка устарела. Запросите новую в боте.');
+  } catch (e) { return text(res, 410, 'Ссылка устарела. Запросите файл ещё раз.'); }
+  // Ссылка работает 15 минут и не одноразовая: MAX и браузеры иногда запрашивают её дважды
+  if (age > 15 * 60e3) { try { fs.unlinkSync(f); fs.unlinkSync(f + '.meta'); } catch (e) { /* уже убрано */ } return text(res, 410, 'Ссылка устарела. Запросите файл ещё раз.'); }
   const nm = String(meta[1] || 'file'), ty = meta[0] || 'application/octet-stream';
+  if (/apple-aspen-config|mobileconfig/.test(ty)) { try { fs.unlinkSync(f); fs.unlinkSync(f + '.meta'); } catch (e) { /* уже убрано */ } }
   // Картинки, PDF и текст открываются прямо в браузере, остальное скачивается; имя — и по-русски
   const inl = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)/.test(ty) && !/svg/.test(ty);
   send(res, 200, ty, data,
@@ -157,7 +158,7 @@ setInterval(() => {
   for (const [k, v] of pres) if (now - v.t > 600e3) pres.delete(k);
 }, 60e3);
 
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
