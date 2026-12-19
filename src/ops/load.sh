@@ -41,12 +41,14 @@ sys_json() {
     '{cpu: ($c | tonumber? // 0), load: [$l1, $l5, $l15] | map(tonumber? // 0), cores: ($n | tonumber? // 1), temp: ($t | tonumber? // null),
       swap: {used: ($su | tonumber? // 0), total: ($stt | tonumber? // 0)}, cont: {run: ($cr | tonumber? // 0), all: ($ca | tonumber? // 0)}, hist: $h}'
 }
-# Строка-график за сутки для бота: ▁▂▃… по часам; КОЛОНКА 2 — процессор, 3 — память
+# Строка-график за сутки для бота: по квадрату на час (🟩 до 50% · 🟨 до 75% · 🟧 до 90% · 🟥 выше);
+# КОЛОНКА 2 — процессор, 3 — память. Эмодзи, а не ▁▂▃: блоки в шрифте MAX сливаются в сплошную полосу
 sys_spark() {
   [[ -r "$SYS_HISTORY" ]] || return 0
   awk -v c="${1:-2}" -v now="$(date +%s)" 'NF == 3 && now - $1 < 86400 { h = int((now - $1) / 3600); s[h] += $c; n[h]++ }
-    END { split("▁ ▂ ▃ ▄ ▅ ▆ ▇ █", b, " "); o = ""; k = 0
-      for (h = 23; h >= 0; h--) { if (!n[h]) continue; v = s[h] / n[h]; i = int(v / 12.5) + 1; if (i > 8) i = 8; o = o b[i]; k++ }
+    END { o = ""; k = 0
+      for (h = 23; h >= 0; h--) { if (!n[h]) continue; v = s[h] / n[h]
+        o = o (v < 50 ? "🟩" : v < 75 ? "🟨" : v < 90 ? "🟧" : "🟥"); k++ }
       if (k >= 3) print o }' "$SYS_HISTORY"
 }
 
