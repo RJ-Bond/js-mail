@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.5"
+JS_VERSION="1.36.6"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4502,7 +4502,7 @@ select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px s
 #ptr{position:fixed;left:50%;top:8px;transform:translate(-50%,-64px);display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border-radius:99px;padding:6px 14px 6px 6px;font-size:13px;font-weight:600;box-shadow:0 6px 20px -6px rgba(0,0,0,.3);z-index:30;opacity:0;transition:opacity .15s;pointer-events:none}
 #ptr.on,#ptr.spin{opacity:1}
 #ptr.spin{transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s}
-#ptr .pi{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);transition:background .2s,color .2s}
+#ptr .pi{width:30px;height:30px;flex:none;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);transition:background .2s,color .2s}
 #ptr .pi .ico{width:17px;height:17px}
 #ptr.ready .pi,#ptr.spin .pi{background:var(--acc);color:#fff}
 #ptr.spin .pi{animation:ptrs .8s linear infinite}
