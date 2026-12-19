@@ -75,7 +75,7 @@ prof_photo() { # АДРЕС URL
 }
 # Фото всех, у кого оно есть: {адрес: "av/…"}
 prof_photos() {
-  { [[ -r "$PROF_FILE" ]] && awk -F'\t' '$8 != "" { print $1 "\t" $8 }' "$PROF_FILE"; } | while IFS=$'\t' read -r a f; do
+  { [[ -r "$PROF_FILE" ]] && awk -F'\t' '$8 != "" && $1 ~ /@/ { print $1 "\t" $8 }' "$PROF_FILE"; } | while IFS=$'\t' read -r a f; do
     [[ -s "$AV_DIR/$f" ]] && printf '%s\tav/%s\n' "$a" "$f"
   done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
 }

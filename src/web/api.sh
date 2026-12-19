@@ -59,17 +59,23 @@ web_api() {
         mun=$(jm "$(jq -cn --arg i "$mid" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null \
           | jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0' 2>/dev/null) || mun=0
       fi
-      local onb="" prof='null' ph
+      local onb="" prof='null' ph mf=""
       grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null && onb=1
       if [[ -n "$box" ]]; then
         # Фото из MAX: скачиваем в фоне (замок обработчика ребёнку не нужен)
         ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" || -n "$wbox" ]] || ( exec 7>&-; prof_photo "$box" "$ph" ) >/dev/null 2>&1 &
         prof=$(prof_json "$box" "$(prof_dn "$box")")
+      elif [[ "$role" == "admin" && -z "$wbox" ]]; then
+        # Администратор без ящика: фото из MAX хранится под его uid — для бокового меню
+        ph=$(jq -r '.photo // ""' <<<"$q")
+        [[ -z "$ph" ]] || ( exec 7>&-; prof_photo "max:$uid" "$ph" ) >/dev/null 2>&1 &
+        mf=$(prof_f "max:$uid" 8)
+        [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
       fi
-      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" \
+      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" \
         --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs}'
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end)}'
       return ;;
   esac
   case "$act" in
@@ -90,7 +96,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb|adm_bot|adm_botwait)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb|adm_bot|adm_botwait)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -375,6 +381,17 @@ web_api() {
     adm_regmode)
       reg_load; reg_mode_set "$(jq -r '.mode // ""' <<<"$args")" || { werr "Неизвестный режим"; return; }
       jq -cn --arg m "$(reg_mode)" '{ok: true, mode: $m}' ;;
+    adm_linkme)
+      # «Это мой ящик»: администратор привязывает ящик к своему MAX — открывается почта, панель — по «Админке»
+      [[ -z "$wbox" && "$uid" =~ ^[0-9]+$ ]] || { werr "Привязать ящик можно только при входе через MAX"; return; }
+      a=$(jq -r '.addr // "" | ascii_downcase' <<<"$args")
+      valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      local lu
+      lu=$(mu_line_addr "$a" 2>/dev/null | cut -f1) || lu=""
+      [[ -z "$lu" || "$lu" == "$uid" ]] || { werr "Ящик уже привязан к другому человеку в MAX — сначала отвяжите его во вкладке «Люди»"; return; }
+      mu_set "$uid" "u$uid" "$a" "${nm:-$(mu_line_addr "$a" 2>/dev/null | cut -f4)}" 0
+      notify_info "$(mx_msg "🔗" "Администратор привязал свой ящик" "📮 $(h "$(nolink "$a")") · 👤 $(h "${nm:-$uid}")")" >/dev/null 2>&1 || true
+      jq -cn --arg a "$a" '{ok: true, box: $a}' ;;
     adm_invadd)
       a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
       is_mail_domain "$a" || { werr "Нет такого домена"; return; }

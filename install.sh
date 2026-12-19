@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.1"
+JS_VERSION="1.36.2"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7459,11 +7459,20 @@ async function boxSheet(a, quiet) {
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
     tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + sigRow(b.sig) + "</div>" +
     '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
-    '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button></div></div>" +
+    '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
+    // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
+    (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div></div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
   call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
+  const lme = m.querySelector("#lme");
+  if (lme) lme.onclick = async () => {
+    if (!confirm(a + " — ваш ящик?\n\nОн привяжется к вашему MAX: при входе будет открываться почта, а панель сервера — кнопкой «Админка». Новые письма можно получать в MAX.")) return;
+    lme.disabled = true;
+    try { await call("adm_linkme", { addr: a }); ME = await call("me"); m.close(); hap("n", "success"); toast("Ящик привязан — открываю почту"); setMode(""); }
+    catch (y) { fail(y); lme.disabled = false; }
+  };
   const again = () => { m.close(); boxSheet(a, true); };
   m.refresh = again;
   m.dataset.box = a;
@@ -9234,7 +9243,7 @@ function setTabs(tabs) {
   nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(ME.host || "") + "</span></div></div>" +
     '<div class="sbl">' + (adm ? "Сервер" : "Моя почта") + "</div>" +
     '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
-    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : ME.prof && ME.prof.photo) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "администратор · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
+    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "") + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
   nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t !== TAB) go(t); }));
   $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
@@ -9539,17 +9548,23 @@ web_api() {
         mun=$(jm "$(jq -cn --arg i "$mid" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null \
           | jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0' 2>/dev/null) || mun=0
       fi
-      local onb="" prof='null' ph
+      local onb="" prof='null' ph mf=""
       grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null && onb=1
       if [[ -n "$box" ]]; then
         # Фото из MAX: скачиваем в фоне (замок обработчика ребёнку не нужен)
         ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" || -n "$wbox" ]] || ( exec 7>&-; prof_photo "$box" "$ph" ) >/dev/null 2>&1 &
         prof=$(prof_json "$box" "$(prof_dn "$box")")
+      elif [[ "$role" == "admin" && -z "$wbox" ]]; then
+        # Администратор без ящика: фото из MAX хранится под его uid — для бокового меню
+        ph=$(jq -r '.photo // ""' <<<"$q")
+        [[ -z "$ph" ]] || ( exec 7>&-; prof_photo "max:$uid" "$ph" ) >/dev/null 2>&1 &
+        mf=$(prof_f "max:$uid" 8)
+        [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
       fi
-      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" \
+      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" \
         --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs}'
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end)}'
       return ;;
   esac
   case "$act" in
@@ -9570,7 +9585,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb|adm_bot|adm_botwait)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_mb|adm_bot|adm_botwait)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -9855,6 +9870,17 @@ web_api() {
     adm_regmode)
       reg_load; reg_mode_set "$(jq -r '.mode // ""' <<<"$args")" || { werr "Неизвестный режим"; return; }
       jq -cn --arg m "$(reg_mode)" '{ok: true, mode: $m}' ;;
+    adm_linkme)
+      # «Это мой ящик»: администратор привязывает ящик к своему MAX — открывается почта, панель — по «Админке»
+      [[ -z "$wbox" && "$uid" =~ ^[0-9]+$ ]] || { werr "Привязать ящик можно только при входе через MAX"; return; }
+      a=$(jq -r '.addr // "" | ascii_downcase' <<<"$args")
+      valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+      local lu
+      lu=$(mu_line_addr "$a" 2>/dev/null | cut -f1) || lu=""
+      [[ -z "$lu" || "$lu" == "$uid" ]] || { werr "Ящик уже привязан к другому человеку в MAX — сначала отвяжите его во вкладке «Люди»"; return; }
+      mu_set "$uid" "u$uid" "$a" "${nm:-$(mu_line_addr "$a" 2>/dev/null | cut -f4)}" 0
+      notify_info "$(mx_msg "🔗" "Администратор привязал свой ящик" "📮 $(h "$(nolink "$a")") · 👤 $(h "${nm:-$uid}")")" >/dev/null 2>&1 || true
+      jq -cn --arg a "$a" '{ok: true, box: $a}' ;;
     adm_invadd)
       a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
       is_mail_domain "$a" || { werr "Нет такого домена"; return; }
@@ -11033,7 +11059,7 @@ prof_photo() { # АДРЕС URL
 }
 # Фото всех, у кого оно есть: {адрес: "av/…"}
 prof_photos() {
-  { [[ -r "$PROF_FILE" ]] && awk -F'\t' '$8 != "" { print $1 "\t" $8 }' "$PROF_FILE"; } | while IFS=$'\t' read -r a f; do
+  { [[ -r "$PROF_FILE" ]] && awk -F'\t' '$8 != "" && $1 ~ /@/ { print $1 "\t" $8 }' "$PROF_FILE"; } | while IFS=$'\t' read -r a f; do
     [[ -s "$AV_DIR/$f" ]] && printf '%s\tav/%s\n' "$a" "$f"
   done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
 }
