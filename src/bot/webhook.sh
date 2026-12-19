@@ -272,6 +272,7 @@ bot_run() {
       ( mailwatch_tick ) >/dev/null 2>&1
       ( sched_tick ) >>"$BOT_LOG" 2>&1
       ( spam_digest_tick ) >>"$BOT_LOG" 2>&1
+      ( bday_tick ) >>"$BOT_LOG" 2>&1
     fi
   done
 }

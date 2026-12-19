@@ -63,7 +63,8 @@ nextcloud_submenu() {
   SUBMENU_BACK=0
   printf '\n☁️  Nextcloud\n'
   printf '  1) 👥 Пользователи, место, версия\n  2) 🔐 Сменить пароль пользователю\n'
-  printf '  3) ⛔ Отключить пользователя\n  4) ✅ Включить пользователя\n  5) 🧩 Обновить приложения\n  0) ↩️  Назад\n'
+  printf '  3) ⛔ Отключить пользователя\n  4) ✅ Включить пользователя\n  5) 🧩 Обновить приложения\n'
+  printf '  6) ✉️  Сменить на Roundcube — лёгкая веб-почта вместо облака\n  0) ↩️  Назад\n'
   read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
   case "$c" in
     1) run_action do_nextcloud status ;;
@@ -71,6 +72,20 @@ nextcloud_submenu() {
     3) run_action do_nextcloud disable ;;
     4) run_action do_nextcloud enable ;;
     5) run_action do_nextcloud apps update ;;
+    6) run_action do_webmail roundcube ;;
+    *) SUBMENU_BACK=1 ;;
+  esac
+}
+# Пункт «Веб-почта», когда стоит Roundcube
+roundcube_submenu() {
+  local c
+  SUBMENU_BACK=0
+  printf '\n✉️  Веб-почта Roundcube\n'
+  printf '  1) 📋 Состояние\n  2) ☁️  Сменить на Nextcloud — облако, файлы, календарь и почта\n  0) ↩️  Назад\n'
+  read -r -p "Выбор: " c </dev/tty || { SUBMENU_BACK=1; return 0; }
+  case "$c" in
+    1) run_action do_webmail status ;;
+    2) run_action do_webmail nextcloud ;;
     *) SUBMENU_BACK=1 ;;
   esac
 }

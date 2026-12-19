@@ -45,6 +45,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       l=$(MB_PASSWORD="$p" MB_QUOTA_GB="${REG_QUOTA:-0}" ASSUME_YES=1 mb_add "$a@$c" "$n" </dev/null 2>&1) \
         || { werr "Ящик не создан: $(bot_out 2 <<<"$l" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ')"; return; }
       printf '%s web %s %s\n' "$(date +%F)" "$ip" "$a@$c" >>"$BASE_DIR/reg-open.log"
+      reg_prof "$a@$c" "$args"
       notify_info "$(mx_msg "🆕" "Ящик через сайт" "📮 $(h "$(nolink "$a@$c")") · 👤 $(h "$n")" "🌐 IP: <code>$(h "$ip")</code>")"
       jq -cn --arg b "$a@$c" --arg n "$n" '{wl: {b: $b, n: $n}, addr: $b}' ;;
     wlstart)
@@ -68,8 +69,16 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
         no) rm -f "$f"; werr "Вход отклонён в MAX" ;;
         *)  jq -cn '{wait: true}' ;;
       esac ;;
+    wforgot|wreset) web_forgot "$act" "$ip" "$args" ;;
     *) werr "Неизвестное действие" ;;
   esac
+}
+# Дата рождения и пол из формы регистрации (необязательные), дата регистрации
+reg_prof() { # АДРЕС ARGS
+  local b s
+  b=$(jq -r '.bday // ""' <<<"$2"); bday_ok "$b" || b=""
+  s=$(jq -r '.sex // ""' <<<"$2"); [[ "$s" =~ ^(m|f)$ ]] || s=""
+  prof_set "$1" 2 "$b" 3 "$s" 10 "$([[ -n "$b$s" ]] && echo 1)" 11 "$(date +%s)"
 }
 
 # Бот: человек открыл ссылку «Войти через MAX» с сайта
@@ -120,6 +129,7 @@ web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
     regdo)
       name=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | .[0:60]' <<<"$args"); [[ -n "${name// /}" ]] || name="$nm"
       reg_apply "$uid" "u$uid" "$login" "$dom" "$name" "" || { werr "$RA_MSG"; return; }
+      reg_prof "$RA_ADDR" "$args"
       if [[ "$RA_ST" == new ]]; then
         bot_send "u$uid" "$(reg_creds_text "$RA_ADDR" "$RA_PASS")" "$(reg_creds_kb)"
         jq -cn --arg a "$RA_ADDR" --arg p "$RA_PASS" '{st: "new", addr: $a, password: $p}'
@@ -301,7 +311,7 @@ web_boxes() {
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
   acc=$(st_cli query account --fields emailAddress,usedDiskQuota,quotas,description,permissions --json 2>/dev/null || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""),
+  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""), seen: seen($s; .emailAddress),
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
 }
@@ -314,8 +324,11 @@ web_users() {
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
   reqs=$( { [[ -r "$REG_REQ" ]] && cat "$REG_REQ"; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
       | {id: .[0], kind: .[1], uid: .[2], addr: .[4], name: .[5], ts: (.[6] | tonumber? // 0)})')
-  users=$( { [[ -r "$MU_FILE" ]] && cat "$MU_FILE"; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
-      | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0)})')
+  local pf
+  pf=$( { [[ -r "$PROF_FILE" ]] && awk -F'\t' '{ print $1 "\t" $2 "\t" $3 }' "$PROF_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): {bday: .[1], sex: .[2]}}] | add // {}')
+  users=$( { [[ -r "$MU_FILE" ]] && cat "$MU_FILE"; } | jq -Rsc --argjson pf "$pf" --argjson ph "$(prof_photos)" 'split("\n") | map(select(length > 0) | split("\t")
+      | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
+         bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" 'split("\n") | map(select(length > 0) | split("\t")
       | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end)})')

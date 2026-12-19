@@ -39,7 +39,8 @@ function maxUser(initData) {
   if (!t || Date.now() / 1000 - t > 86400) return null;
   try {
     const u = JSON.parse(p.get('user') || '{}');
-    return u && u.id ? { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' ') } : null;
+    const ph = typeof u.photo_url === 'string' && /^https:\/\/[^\s"']{8,500}$/.test(u.photo_url) ? u.photo_url : '';
+    return u && u.id ? { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' '), photo: ph } : null;
   } catch (e) { return null; }
 }
 // Одноразовая ссылка из бота: файл /spool/tokens/<токен> = «uid срок»
@@ -63,7 +64,7 @@ function wUser(sid) {
   if (o.b) return { id: '', name: o.n || '', box: String(o.b), iat: o.iat || 0 };
   return /^[0-9]+$/.test(String(o.u || '')) ? { id: String(o.u), name: o.n || '', iat: o.iat || 0 } : null;
 }
-const PRE = /^w(info|login|reg|regcheck|lstart|lpoll)$/, pres = new Map();
+const PRE = /^w(info|login|reg|regcheck|lstart|lpoll|forgot|reset)$/, pres = new Map();
 const sessions = new Map();
 const newSession = (u) => { const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, { u, exp: Date.now() + 12 * 3600e3 }); return sid; };
 const sessUser = (sid) => {
@@ -94,7 +95,7 @@ function api(req, res) {
     else u = sessUser(sid);
     if (!u && !pre) { fails.set(ip, { n: f0.n + 1, t: Date.now() }); return json(res, 401, { error: 'auth' }); }
     const f = put('req', JSON.stringify(pre ? { pre, ip, args: q.args || {} }
-      : { uid: u.id, name: u.name, wbox: u.box || '', iat: u.iat || 0, action: String(q.action || 'me').slice(0, 32), args: q.args || {} }));
+      : { uid: u.id, name: u.name, photo: u.photo || '', wbox: u.box || '', iat: u.iat || 0, action: String(q.action || 'me').slice(0, 32), args: q.args || {} }));
     const r = f.replace('/req/', '/resp/'), t0 = Date.now();
     const tick = () => fs.readFile(r, 'utf8', (e, s) => {
       if (!e) {
@@ -179,6 +180,10 @@ http.createServer((req, res) => {
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.webp$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
+    // Фото профиля из MAX: имя файла случайное, меняется вместе с фото
+    const av = /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.exec(rest);
+    if (req.method === 'GET' && av)
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[av[1]], d, { 'Cache-Control': 'private, max-age=604800' })));
   }
   req.resume();
   text(res, 404, 'Not found');

@@ -46,6 +46,7 @@ mb_rename() {
   # Всё, что было завязано на старый адрес
   if [[ " $MAX_WATCH " == *" $addr "* ]]; then MAX_WATCH=$(words_add "$(words_del "$MAX_WATCH" "$addr")" "$new"); save_notify; fi
   mu_readdr "$addr" "$new"
+  prof_readdr "$addr" "$new"
   [[ -r "$WATCH_STATE" ]] && { awk -v a="$addr" '$1 != a' "$WATCH_STATE" >"$WATCH_STATE.tmp" && mv "$WATCH_STATE.tmp" "$WATCH_STATE"; }
   [[ -r "$QUOTA_STATE" ]] && { awk -v a="$addr" '$1 != a' "$QUOTA_STATE" >"$QUOTA_STATE.tmp" && mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"; }
   if nc_ready; then

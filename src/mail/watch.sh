@@ -24,7 +24,7 @@ mailwatch_kb() { # КЛЮЧ АДРЕС ID_ПИСЬМА ОТКРЫТЬ(ссылк
   kb "${r[@]}"
 }
 mailwatch_tick() {
-  local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr bu="" op
+  local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr bu="" op QTZ=""
   targets=$(mailwatch_targets)
   [[ -n "$targets" ]] || return 0
   container_running stalwart-mail && st_has_auth || return 0
@@ -45,8 +45,8 @@ mailwatch_tick() {
         ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
         ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["id", "from", "subject", "preview", "receivedAt"]}, "1"]]')" 2>/dev/null) || continue
     # Свои настройки пользователя MAX: тихие часы, начало письма, только от
-    wq=""; wpv=1; wfr=""
-    if [[ "$key" == u* ]]; then IFS=$'\x1f' read -r _ wq wpv wfr _ < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null | tr '\t' '\037'; echo) || true; fi
+    wq=""; wpv=1; wfr=""; QTZ=""
+    if [[ "$key" == u* ]]; then IFS=$'\x1f' read -r _ wq wpv wfr _ < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null | tr '\t' '\037'; echo) || true; QTZ=$(prof_tz "$a"); fi
     cnt=0; sent=0
     while IFS=$'\x1f' read -r rt from subj prev fe mid; do
       [[ -n "$rt" ]] || continue
@@ -86,6 +86,6 @@ mailwatch_dsn() {
 }
 mailwatch_send() { # КУДА(- или чат) ТЕКСТ [СВОИ_ТИХИЕ_ЧАСЫ] [КНОПКИ]
   if [[ "$1" == "-" ]]; then max_info "$2" "${4:-}" >/dev/null || true
-  elif quiet_now || quiet_in "${3:-}"; then MAX_SILENT=1 max_send_to "$1" "$2" "${4:-}" >/dev/null 2>&1 || true
+  elif quiet_now || quiet_in "${3:-}" "${QTZ:-}"; then MAX_SILENT=1 max_send_to "$1" "$2" "${4:-}" >/dev/null 2>&1 || true
   else max_send_to "$1" "$2" "${4:-}" >/dev/null 2>&1 || true; fi
 }

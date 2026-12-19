@@ -44,7 +44,7 @@ menu() {
       6|i|I) run_action do_info ;;
       7) run_action do_unban ;;
       8) reports_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
-      18|n|N) if wm_rc; then run_action do_webmail status; else nextcloud_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi; fi ;;
+      18|n|N) if wm_rc; then roundcube_submenu; else nextcloud_submenu; fi; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       9) delivery_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       10) notify_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;
       11) backup_submenu; if [[ $SUBMENU_BACK -eq 1 ]]; then continue; fi ;;

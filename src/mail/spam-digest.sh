@@ -1,4 +1,4 @@
-# ---- Сводка спама: раз в день, в SPAM_DIGEST_HOUR, тем, у кого ящик привязан к MAX ---------
+# ---- Сводка спама: раз в день, в SPAM_DIGEST_HOUR по времени человека, тем, у кого ящик привязан к MAX ---------
 SPAM_DIGEST_HOUR="${SPAM_DIGEST_HOUR:-9}"
 spam_digest_on() { # UID — сводка включена (по умолчанию да)
   local sd=""
@@ -6,18 +6,20 @@ spam_digest_on() { # UID — сводка включена (по умолчан�
   [[ "$sd" != "0" ]]
 }
 spam_digest_tick() {
-  local today since now u c a id jb r n bu="" t q
-  (( 10#$(date +%H) == SPAM_DIGEST_HOUR )) || return 0
-  today=$(date +%F)
-  [[ "$(cut -d' ' -f1 "$BASE_DIR/spam-digest" 2>/dev/null)" != "$today" ]] || return 0
+  local today since now u c a id jb r n bu="" t q hr sf sd="$BASE_DIR/spam-digest.d"
   [[ -s "$MU_FILE" ]] || return 0
   container_running stalwart-mail && st_has_auth || return 0
   now=$(date +%s)
-  since=$(cut -d' ' -f2 "$BASE_DIR/spam-digest" 2>/dev/null); [[ "$since" =~ ^[0-9]+$ ]] && (( now - since < 3 * 86400 )) || since=$(( now - 86400 ))
-  echo "$today $now" >"$BASE_DIR/spam-digest"
+  mkdir -p "$sd"; chmod 700 "$sd"
   if [[ "${WEB_MAXAPP:-0}" == "1" ]] && web_on; then bu=$(bot_username); fi
   while IFS=$'\t' read -r u c a _; do
-    [[ -n "$a" && "$c" =~ ^(-?[0-9]+|u[0-9]+)$ ]] || continue
+    [[ -n "$a" && "$c" =~ ^(-?[0-9]+|u[0-9]+)$ && "$u" =~ ^[0-9]+$ ]] || continue
+    read -r today hr < <(tz_date "$(prof_tz "$a")" '+%F %H')
+    (( 10#$hr == SPAM_DIGEST_HOUR )) || continue
+    sf="$sd/$u"
+    [[ "$(cut -d' ' -f1 "$sf" 2>/dev/null)" != "$today" ]] || continue
+    since=$(cut -d' ' -f2 "$sf" 2>/dev/null); [[ "$since" =~ ^[0-9]+$ ]] && (( now - since < 3 * 86400 )) || since=$(( now - 86400 ))
+    echo "$today $now" >"$sf"
     spam_digest_on "$u" || continue
     id=$(mb_resolve "$a"); [[ -n "$id" ]] || continue
     jb=$(jm_role_box "$id" junk 2>/dev/null) || continue

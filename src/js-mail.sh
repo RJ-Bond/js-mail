@@ -33,6 +33,7 @@
 @@include mail/folders.sh
 @@include web/news.sh
 @@include web/site.sh
+@@include web/profile.sh
 @@include bot/user.sh
 @@include bot/admin-users.sh
 @@include cli/registration.sh

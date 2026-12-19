@@ -43,7 +43,9 @@ sched_tell() { # СТРОКА ok|fail ПРИЧИНА
   if [[ "$2" == ok ]]; then
     MAX_SILENT=1 max_send_to "$chat" "$(mx_msg "📤" "Отложенное письмо отправлено" "✉️ Кому: $(h "$(nolink "$to")")" "📝 $(h "${subj:-без темы}")")" >/dev/null 2>&1 || true
   else
-    max_send_to "$chat" "$(mx_msg "⚠️" "Отложенное письмо не отправлено" "✉️ Кому: $(h "$(nolink "$to")")" "📝 $(h "${subj:-без темы}")" "❓ $(h "$3")" "" "Письмо осталось в «Черновиках» — его можно отправить из почтовой программы.")" \
+    local qq=""
+    IFS=$'\x1f' read -r _ qq _ < <(tsv_get "$WP_FILE" 1 "$uid" 2>/dev/null | tr '\t' '\037'; echo) || true
+    MAX_SILENT=$(quiet_in "$qq" "$(prof_tz "$a")" && echo 1) max_send_to "$chat" "$(mx_msg "⚠️" "Отложенное письмо не отправлено" "✉️ Кому: $(h "$(nolink "$to")")" "📝 $(h "${subj:-без темы}")" "❓ $(h "$3")" "" "Письмо осталось в «Черновиках» — его можно отправить из почтовой программы.")" \
       "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || true
   fi
 }
