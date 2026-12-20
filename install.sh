@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.17"
+JS_VERSION="1.36.18"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1151,7 +1151,7 @@ npm_api() {
 # Почему js-mail не вошёл в NPM — одной строкой для ошибок (бот, CLI)
 npm_auth_hint() {
   if ! container_running npm; then echo "контейнер NPM не запущен (js-mail health)"; return; fi
-  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM. Выполните на сервере: sudo js-mail npm-login"
+  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM или при повторной установке. Выполните на сервере: sudo js-mail npm-login"
 }
 
 # js-mail npm-login — запомнить текущие email и пароль администратора NPM (если их сменили в NPM)
@@ -1171,8 +1171,24 @@ do_npm_login() {
   ok "Готово: js-mail снова управляет NPM. Пароль показан в «js-mail info»."
 }
 
+ADMIN_PASSWORD_PREV=""
 npm_authenticate() {
+  local uid
   if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then return 0; fi
+  # Пароль сменили при повторной установке: входим прежним и меняем его в NPM
+  if [[ -n "$ADMIN_PASSWORD_PREV" && "$ADMIN_PASSWORD_PREV" != "$ADMIN_PASSWORD" ]] && npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD_PREV"; then
+    log "NPM: меняю пароль администратора на новый."
+    uid=$(npm_api GET /users/me 2>/dev/null | jq -r '.id // 1' 2>/dev/null) || uid=1
+    [[ "$uid" =~ ^[0-9]+$ ]] || uid=1
+    npm_api PUT "/users/$uid/auth" "$(jq -n --arg c "$ADMIN_PASSWORD_PREV" --arg n "$ADMIN_PASSWORD" \
+      '{type:"password",current:$c,secret:$n}')" >/dev/null 2>&1 || true
+    if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then ADMIN_PASSWORD_PREV=""; return 0; fi
+    # NPM не сменил пароль — оставляем прежний, чтобы js-mail не потерял доступ
+    warn "NPM не принял новый пароль — js-mail продолжит входить прежним."
+    ADMIN_PASSWORD="$ADMIN_PASSWORD_PREV"; ADMIN_PASSWORD_PREV=""
+    save_cluster
+    npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD" && return 0
+  fi
   # Старые версии NPM создавали учётную запись admin@example.com / changeme
   if npm_login "admin@example.com" "changeme"; then
     log "NPM: меняю стандартные email и пароль."
@@ -2230,6 +2246,8 @@ ask_admin_password() {
     read -r -s -p "Повторите пароль: " p2 </dev/tty || die "Ввод прерван."
     printf '\n' >/dev/tty
     if [[ "$p1" == "$p2" ]]; then
+      # Прежний пароль запоминаем: им js-mail войдёт в NPM и сменит пароль там тоже
+      if [[ -n "$old" && "$p1" != "$old" ]]; then ADMIN_PASSWORD_PREV="$old"; fi
       ADMIN_PASSWORD="$p1"
       ok "Пароль принят."
       return 0
@@ -5338,7 +5356,7 @@ button,.btn,.li,.card{transition:transform .14s ease,box-shadow .2s ease,backgro
 /* --- 15. Почта в три колонки на широком экране --- */
 .page.full{left:0!important;width:auto!important;border-left:0!important;box-shadow:none!important}
 .page.full .pgc{max-width:1500px}
-.m3{display:grid;grid-template-columns:210px minmax(320px,420px) minmax(0,1fr);gap:14px;align-items:start}
+.m3{display:grid;grid-template-columns:210px minmax(340px,470px) minmax(0,1fr);gap:14px;align-items:start}
 .m3f{position:sticky;top:62px}
 .m3f .big{width:100%;margin-bottom:12px}
 .m3 .seg{flex-direction:column;flex-wrap:nowrap;overflow:visible;gap:4px}
@@ -6015,7 +6033,7 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .page.full{overflow:hidden}
 .page.full .pghd .pgb{display:none}
 .page.full .pghd b{font-size:17px;padding-left:8px}
-.page.full .m3{grid-template-columns:220px minmax(340px,1fr) minmax(0,1.35fr)}
+.page.full .m3{grid-template-columns:220px minmax(380px,1.2fr) minmax(0,1.3fr)}
 .page.full .m3l,.page.full .m3r{height:calc(100vh - 80px);max-height:none}
 .page.full .m3f{max-height:calc(100vh - 80px);overflow:auto;scrollbar-width:thin}
 .cnt.warn{background:rgba(217,119,6,.12);color:var(--warn)}
@@ -6550,6 +6568,14 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 /* 17. Фокус с клавиатуры: строки и плитки */
 .li:focus-visible,.ml:focus-visible,.tg:focus-visible,.ev:focus-visible,.tile:focus-visible,.card:focus-visible,.spi:focus-visible,.pfmb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* Полосы прокрутки в стиле сайта: тонкие, скруглённые, цвета акцента */
+html,*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--acc) 38%,transparent) transparent}
+*:hover{scrollbar-color:color-mix(in srgb,var(--acc) 62%,transparent) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 38%,transparent);border-radius:99px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--acc) 70%,transparent);border-width:2px;background-clip:content-box}
+::-webkit-scrollbar-corner{background:transparent}
 </style>
 </head>
 <body>
@@ -11044,7 +11070,7 @@ async function go(t) {
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
   const swap = () => { mn.innerHTML = (SKEL[t] || SKEL.setup)(); };
   let vt = null;
-  if (!first && wide() && document.startViewTransition && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { try { vt = document.startViewTransition(swap); } catch (x) { swap(); } } else swap();
+  if (!first && wide() && document.startViewTransition && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { try { vt = document.startViewTransition(swap); vt.ready.catch(() => {}); vt.finished.catch(() => {}); } catch (x) { swap(); } } else swap();
   // Данные рисуются после смены: иначе запоздавший скелет затёр бы готовую вкладку
   if (vt) { await vt.updateCallbackDone.catch(() => swap()); if (go.n !== n) return; }
   window.scrollTo(0, 0);

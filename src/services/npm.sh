@@ -66,7 +66,7 @@ npm_api() {
 # Почему js-mail не вошёл в NPM — одной строкой для ошибок (бот, CLI)
 npm_auth_hint() {
   if ! container_running npm; then echo "контейнер NPM не запущен (js-mail health)"; return; fi
-  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM. Выполните на сервере: sudo js-mail npm-login"
+  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM или при повторной установке. Выполните на сервере: sudo js-mail npm-login"
 }
 
 # js-mail npm-login — запомнить текущие email и пароль администратора NPM (если их сменили в NPM)
@@ -86,8 +86,24 @@ do_npm_login() {
   ok "Готово: js-mail снова управляет NPM. Пароль показан в «js-mail info»."
 }
 
+ADMIN_PASSWORD_PREV=""
 npm_authenticate() {
+  local uid
   if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then return 0; fi
+  # Пароль сменили при повторной установке: входим прежним и меняем его в NPM
+  if [[ -n "$ADMIN_PASSWORD_PREV" && "$ADMIN_PASSWORD_PREV" != "$ADMIN_PASSWORD" ]] && npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD_PREV"; then
+    log "NPM: меняю пароль администратора на новый."
+    uid=$(npm_api GET /users/me 2>/dev/null | jq -r '.id // 1' 2>/dev/null) || uid=1
+    [[ "$uid" =~ ^[0-9]+$ ]] || uid=1
+    npm_api PUT "/users/$uid/auth" "$(jq -n --arg c "$ADMIN_PASSWORD_PREV" --arg n "$ADMIN_PASSWORD" \
+      '{type:"password",current:$c,secret:$n}')" >/dev/null 2>&1 || true
+    if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then ADMIN_PASSWORD_PREV=""; return 0; fi
+    # NPM не сменил пароль — оставляем прежний, чтобы js-mail не потерял доступ
+    warn "NPM не принял новый пароль — js-mail продолжит входить прежним."
+    ADMIN_PASSWORD="$ADMIN_PASSWORD_PREV"; ADMIN_PASSWORD_PREV=""
+    save_cluster
+    npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD" && return 0
+  fi
   # Старые версии NPM создавали учётную запись admin@example.com / changeme
   if npm_login "admin@example.com" "changeme"; then
     log "NPM: меняю стандартные email и пароль."

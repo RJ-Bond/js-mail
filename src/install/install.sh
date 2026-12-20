@@ -23,6 +23,8 @@ ask_admin_password() {
     read -r -s -p "Повторите пароль: " p2 </dev/tty || die "Ввод прерван."
     printf '\n' >/dev/tty
     if [[ "$p1" == "$p2" ]]; then
+      # Прежний пароль запоминаем: им js-mail войдёт в NPM и сменит пароль там тоже
+      if [[ -n "$old" && "$p1" != "$old" ]]; then ADMIN_PASSWORD_PREV="$old"; fi
       ADMIN_PASSWORD="$p1"
       ok "Пароль принят."
       return 0
