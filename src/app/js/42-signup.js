@@ -145,7 +145,7 @@ function regLink() {
 let MODE = sget(SS, "jsm_mode");
 const admMode = () => ME && ME.role === "admin" && !PREVIEW && (!ME.box || MODE === "adm");
 function ownTabs() {
-  if (admMode()) return ["dash", "events", "boxes", "people", ME.box ? "mine" : "setup"];
+  if (admMode()) return ["dash", "events", "boxes", "people", "c_more", ME.box ? "mine" : "setup"];
   const tabs = ME.box ? ["my", "mail", "prof", "setup"] : ["setup"];
   if (ME.role === "admin") tabs.push("adm");
   return tabs;
@@ -161,17 +161,28 @@ function setMode(m) {
 // Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
 let SBC = sget(LS, "jsm_sbc") === "1";
 document.body.classList.toggle("sbc", SBC);
+// Группы меню на компьютере сворачиваются по заголовку; выбранный пункт остаётся виден
+let SBG = {}; try { SBG = JSON.parse(sget(LS, "jsm_sbg") || "{}") || {}; } catch (x) { SBG = {}; }
+const sbGroup = (g, title, inner) => '<div class="sbg' + (SBG[g] ? " cl" : "") + '" data-g="' + g + '"><button type="button" class="sbl sbgh" data-sg="' + g + '" aria-expanded="' + (SBG[g] ? "false" : "true") + '">' + e(title) + ic("chev", "sgc") + "</button>" + inner + "</div>";
+const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>';
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
   nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(ME.host || "") + "</span></div></div>" +
-    '<div class="sbl">' + (adm ? "Сервер" : "Моя почта") + "</div>" +
-    '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
-    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "", PREVIEW ? null : ME.prof && ME.prof.avc) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
+    '<i class="tabind"></i>' + sbGroup("srv", adm ? "Сервер" : "Моя почта", tabs.filter((t) => !["adm", "mine", "c_more"].includes(t) && !(adm && t === "setup")).map((t) => tabBtn(t)).join("")) +
+    (adm ? sbGroup("cfg", "Настройки", CFG.map((c) => tabBtn(c[0], c[1])).join("")) + tabBtn("c_more", "more") : "") +
+    tabs.filter((t) => ["adm", "mine"].includes(t) || (adm && t === "setup")).map((t) => tabBtn(t)).join("") +
+    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "", PREVIEW ? null : ME.prof && ME.prof.avc) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div>' + (ME.web && !PREVIEW ? '<button class="sbo" id="sbo" title="Выйти" aria-label="Выйти">' + ic("logout") + "</button>" : "") + '</div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
   nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t === "mail") return mailsPage(); if (t !== TAB || document.querySelector(".page")) go(t); }));
+  if ($("#sbo")) $("#sbo").onclick = () => webLogout();
+  nav.querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => {
+    const g = b.dataset.sg, box = b.parentNode; SBG[g] = !SBG[g]; sset(LS, "jsm_sbg", JSON.stringify(SBG));
+    box.classList.toggle("cl", !!SBG[g]); b.setAttribute("aria-expanded", SBG[g] ? "false" : "true"); hap("s"); setTimeout(() => posInd(true), 30);
+  }));
   $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
   for (const k in CNT) setCnt(k, CNT[k]);
+  if (adm) cfgBadges();
   FIRST = tabs[0];
 }
 // Серые счётчики в боковом меню: ящиков, людей

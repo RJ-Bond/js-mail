@@ -1,20 +1,25 @@
 // ---------- Меню и переходы между вкладками, обновление данных
 const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
+for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
+VIEWS.c_more = ["⚙", "Ещё", vCfgMore];
 function posInd(quiet) {
-  const nav = $("#tabs"), b = nav.querySelector("button.on"), i = nav.querySelector(".tabind");
+  const nav = $("#tabs"), b = [...nav.querySelectorAll("button.on")].find((x) => x.offsetParent), i = nav.querySelector(".tabind");
   if (!b || !i) return;
   if (quiet) i.style.transition = "none";
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
+window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  const bs = [...document.querySelectorAll(".tabs button[data-t]")];
+  bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт
+  if (/^c_/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
   posInd(quiet);
 }
 async function go(t) {
-  const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t);
+  const order = [...document.querySelectorAll(".tabs button[data-t]")].map((b) => b.dataset.t);
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
   const first = !TAB;
   TAB = t;

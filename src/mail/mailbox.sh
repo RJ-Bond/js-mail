@@ -216,6 +216,7 @@ mb_del() {
   st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
   ok "Ящик $addr удалён."
   tsv_del "$MU_FILE" 3 "$addr"
+  bl_forget "$addr" 2>/dev/null || true
   prof_del "$addr"
   nc_user_del "$addr"
 }

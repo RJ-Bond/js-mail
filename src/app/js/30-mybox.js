@@ -233,11 +233,13 @@ async function mailPage(id, hk) {
   const quote = "\n\n" + qhead + " пишет:\n" + body0.split("\n").slice(0, 300).map((l) => "> " + l).join("\n");
   const qto = m.rt || m.fe, qsj = (/^(re|ответ)[:.]/i.test(m.subj || "") ? "" : "Re: ") + (m.subj || "");
   const acc = SHBOX || "";
+  // Кому пришло письмо — ответ уйдёт от того же адреса, если это псевдоним ящика
+  const rcv = (m.toe || []).concat(m.cce || []).map((x) => String(x).toLowerCase());
   const doRp = (k) => {
     const sj = m.subj || "";
-    if (k === "fwd") return compose({ subj: (/^(fwd?|пересл)[:.]/i.test(sj) ? "" : "Fwd: ") + sj, fwd: id, natt: A.length, acc: acc,
+    if (k === "fwd") return compose({ subj: (/^(fwd?|пересл)[:.]/i.test(sj) ? "" : "Fwd: ") + sj, fwd: id, natt: A.length, acc: acc, rcv: rcv,
       text: "\n\n---------- Пересланное письмо ----------\nОт: " + (m.from || "") + "\nДата: " + fmtDT(m.ts) + "\nТема: " + sj + (m.to ? "\nКому: " + m.to : "") + "\n\n" + body0 });
-    compose({ to: qto, cc: k === "all" ? others.join(", ") : "", re: id, subj: qsj, acc: acc, text: quote });
+    compose({ to: qto, cc: k === "all" ? others.join(", ") : "", re: id, subj: qsj, acc: acc, rcv: rcv, text: quote });
   };
   pg.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = () => doRp(b.dataset.rp)));
   const hb = pg.querySelector("#mhtml");
@@ -390,14 +392,14 @@ async function mailPage(id, hk) {
     });
     setTimeout(() => { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest", behavior: RMO() ? "auto" : "smooth" }); }, 30);
     qw.querySelector('[data-qx="x"]').onclick = qidle;
-    qw.querySelector('[data-qx="full"]').onclick = () => { const v = edToText(t.innerHTML); qidle(); compose({ to: qto, re: id, subj: qsj, acc: acc, text: (v ? v : "") + quote }); };
+    qw.querySelector('[data-qx="full"]').onclick = () => { const v = edToText(t.innerHTML); qidle(); compose({ to: qto, re: id, subj: qsj, acc: acc, rcv: rcv, text: (v ? v : "") + quote }); };
     qw.querySelector("#mqs").onclick = () => qsend(edToText(t.innerHTML).trim());
   };
   const qsend = async (txt) => {
     if (!txt) return toast("Напишите ответ", true);
     if (attMiss(txt) && !(await ask("Отправить без вложения? В ответе говорится о файле, но он не прикреплён. Прикрепить можно в полном редакторе — «Развернуть»."))) return;
     const a = Object.assign({ to: qto, cc: "", subj: qsj, text: txt + quote, html: "", re: id, fwd: "", did: "", up: [] }, acc ? { acc: acc } : {});
-    const back = () => { if (qw && qw.isConnected) qopen(txt); else compose({ to: qto, re: id, subj: qsj, acc: acc, text: txt + quote }); };
+    const back = () => { if (qw && qw.isConnected) qopen(txt); else compose({ to: qto, re: id, subj: qsj, acc: acc, rcv: rcv, text: txt + quote }); };
     qidle();
     let done = false;
     const send = async () => {
@@ -738,7 +740,7 @@ function compose(o) {
   }, 320);
   if (dr && (dr.to || dr.text || dr.html)) toast("Черновик восстановлен");
   const init = cur(); srvAt = o.did ? init : "";
-  const draftArgs = () => Object.assign({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", did: did, fwd: o.fwd || "", up: okFiles().map((x) => ({ f: x.f })) }, FROM ? { acc: FROM } : {});
+  const draftArgs = () => Object.assign({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", did: did, fwd: o.fwd || "", up: okFiles().map((x) => ({ f: x.f })) }, FROM ? { acc: FROM } : FA ? { fa: FA } : {});
   // Закрыли, не отправив: черновик — в папку «Черновики» (с вложениями), чтобы продолжить с любого устройства
   pg.onclose = () => {
     if (sent) return;
@@ -751,32 +753,40 @@ function compose(o) {
     }).catch(() => toast("Черновик сохранён только на этом устройстве"));
   };
   // Подсказки адресов и подпись — с сервера, не задерживая открытие
-  let CT = [], SIG = "", SHL = [];
+  let CT = [], SIG = "", SHL = [], AL = [], FA = o.fa || "", FAU = false;
   // От кого: свой ящик или общий (sales@, info@). Ответ, пересылка и черновик — только из ящика исходного письма
   const lock = !!(o.re || o.fwd || o.did);
   const sigEdit = (ev) => { if (ev) ev.preventDefault(); sigSheet(SIG, ME.name, myBox(), async (v) => { await call("mysig", { text: v }); SIG = v; sigLine(); }); };
   const sigLine = () => {
     const el = pg.querySelector("#csig"), sg = pg.querySelector("#csgb"); if (!el) return;
-    el.innerHTML = ic("mail") + "<span>От:</span>" + (SHL.length && !lock ? '<select id="cfr" aria-label="От кого">' + [{ a: "", name: "" }].concat(SHL).map((x) => '<option value="' + e(x.a) + '"' + (x.a === FROM ? " selected" : "") + ">" + e(x.a ? x.a + (x.name ? " · " + x.name : "") : myBox()) + "</option>").join("") + "</select>" : "<b>" + e(FROM || myBox()) + "</b>") +
+    // Варианты: свой адрес, его псевдонимы (тот же ящик) и общие ящики (только для нового письма)
+    const al = FROM ? [] : AL, opts = [{ v: "", t: myBox() }].concat(al.map((x) => ({ v: "al:" + x, t: x + " · псевдоним" })), lock ? [] : SHL.map((x) => ({ v: x.a, t: x.a + (x.name ? " · " + x.name : "") })));
+    const cur = FROM || (FA ? "al:" + FA : "");
+    el.innerHTML = ic("mail") + "<span>От:</span>" + (opts.length > 1 ? '<select id="cfr" aria-label="От кого">' + opts.map((x) => '<option value="' + e(x.v) + '"' + (x.v === cur ? " selected" : "") + ">" + e(x.t) + "</option>").join("") + "</select>" : "<b>" + e(FROM || FA || myBox()) + "</b>") +
       (!FROM && !SIG ? '<a href="#" id="csge">добавить подпись</a>' : "");
     // Подпись — бледным блоком под текстом: так видно, как письмо уйдёт
     sg.hidden = !!FROM || !SIG;
     sg.innerHTML = !FROM && SIG ? '<span class="csgl">--</span><div>' + e(SIG).replace(/\n/g, "<br>") + '</div><button type="button" class="lnk" id="csge2">изменить</button>' : "";
-    const fr = el.querySelector("#cfr"); if (fr) fr.onchange = () => { FROM = fr.value; hap("s"); sigLine(); };
+    const fr = el.querySelector("#cfr"); if (fr) fr.onchange = () => { const v = fr.value; FAU = true; if (v.startsWith("al:")) { FROM = ""; FA = v.slice(3); } else { FROM = v; FA = ""; } hap("s"); sigLine(); };
     for (const k of ["#csge", "#csge2"]) { const b = pg.querySelector(k); if (b) b.onclick = sigEdit; }
   };
   call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); }).catch(() => null);
-  if (!lock) call0("myshared").then((r) => { SHL = r.list || []; if (SHL.length) sigLine(); }).catch(() => null);
+  if (!(lock && FROM)) call0("myshared").then((r) => {
+    SHL = lock ? [] : r.list || []; AL = (r.al || []).map((x) => String(x).toLowerCase());
+    if (!FA && !FAU && o.rcv) FA = AL.find((x) => o.rcv.includes(x)) || "";
+    if (FA && !AL.includes(FA)) FA = "";
+    if (SHL.length || AL.length) sigLine();
+  }).catch(() => null);
   acBind(T, () => CT); acBind(C, () => CT);
   // Отменили отправку или она не удалась — письмо открывается снова, со всем написанным
-  const reopen = () => compose(Object.assign({}, o, { keep: true, acc: FROM, to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, text: "", did: did, files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })) }));
+  const reopen = () => compose(Object.assign({}, o, { keep: true, acc: FROM, fa: FA, to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, text: "", did: did, files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })) }));
   const send = async (at) => {
     if (!T.value.trim() && !C.value.trim()) { toast("Укажите, кому отправить", true); return T.focus(); }
     if (FILES.some((x) => x.st === "up")) return toast("Подождите, вложения ещё загружаются", true);
     if (FILES.some((x) => x.st === "err")) return toast("Уберите вложения, которые не загрузились", true);
     if (!J.value.trim() && !(await ask(at ? "Запланировать письмо без темы?" : "Отправить письмо без темы?"))) return;
     if (!FILES.length && !o.natt && attMiss(edText()) && !(await ask("Отправить без вложения? В письме говорится о файле, но он не прикреплён."))) return;
-    const a = Object.assign({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", re: o.re || "", fwd: o.fwd || "", did: did, up: okFiles().map((x) => ({ f: x.f })) }, at ? { at: at } : {}, FROM ? { acc: FROM } : {});
+    const a = Object.assign({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", re: o.re || "", fwd: o.fwd || "", did: did, up: okFiles().map((x) => ({ f: x.f })) }, at ? { at: at } : {}, FROM ? { acc: FROM } : FA ? { fa: FA } : {});
     if (at) {
       B.disabled = true; L.disabled = true;
       try {

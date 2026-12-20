@@ -491,7 +491,11 @@ do_self_update() (
   if [[ -n "$newv" ]]; then printf '%s %s\n' "$(date +%s)" "$newv" >"$LATEST_STATE"; fi
   ok "js-mail обновлён до версии ${newv:-?}. Прежняя версия: $SELF_PATH.bak"
   # Новая версия донастраивает сервер (cron, служба бота) и перезапускает бота с новым кодом
-  "$SELF_PATH" post-update >/dev/null 2>&1 || warn "Не удалось обновить задания cron и службу бота: js-mail install"
+  local pu
+  if ! pu=$("$SELF_PATH" post-update 2>&1 </dev/null); then
+    strip_ansi <<<"$pu" | grep -v '^[[:space:]]*$' | tail -n 6 | sed 's/^/    /' >&2
+    warn "Часть донастройки не прошла — повторите: sudo js-mail post-update"
+  fi
   if [[ -z "${INVOCATION_ID:-}" ]] && bot_active; then systemctl restart js-mail-bot 2>/dev/null || true; fi
 )
 

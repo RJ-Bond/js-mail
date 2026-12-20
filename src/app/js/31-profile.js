@@ -226,6 +226,7 @@ async function vProf() {
     '<div class="tg lnk" id="myrul"><span class="tl"><span class="tic">' + ic("sliders") + '</span><span class="tt">Правила для входящих<small id="myruls">сами раскладывают письма по папкам</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="mybook"><span class="tl"><span class="tic">' + ic("user") + '</span><span class="tt">Адресная книга<small>подсказываются первыми, когда пишете письмо</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="mysubs"><span class="tl"><span class="tic">' + ic("news") + '</span><span class="tt">Мои рассылки<small>отписаться или убрать в «Спам» одной кнопкой</small></span></span>' + ic("chev", "chev") + "</div>" +
+    '<div class="tg lnk" id="mylnk"><span class="tl"><span class="tic">' + ic("userp") + '</span><span class="tt">Мои другие ящики<small id="mylnks">войти в оба и переключаться в «Почте»</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="myimp"><span class="tl"><span class="tic">' + ic("down") + '</span><span class="tt">Перенести почту из старого ящика<small id="myimps">Яндекс, Mail.ru, Gmail и другие</small></span></span>' + ic("chev", "chev") + "</div></div>";
   const qt = wp.quiet ? "тихо " + wp.quiet.replace("-", "–") : "без тихих часов";
   L += '<div class="card" id="pfntf"><h2>' + ic("bell") + " Уведомления</h2>" + (ME.web && !PREVIEW
@@ -330,6 +331,8 @@ async function vProf() {
     sd: async (on) => { await call("mywprefs", Object.assign({}, wp, { sd: on })); toast(on ? "Сводка спама включена" : "Сводка спама выключена"); d.wp = Object.assign({}, wp, { sd: on }); },
     ed_fwd: () => myFwd(d), ed_vac: () => myVac(d), ed_wp: () => (PREVIEW ? call("mywprefs").catch(fail) : wpSheet(d.wp, again)),
   });
+  $("#mylnk").onclick = () => (PREVIEW ? toast("Это просмотр — ящики привязывает сам пользователь", true) : linkSheet());
+  if (!PREVIEW) call0("mylinks").then((r) => { const el = $("#mylnks"); if (el && (r.list || []).length) el.textContent = r.list.map((x) => x.a).join(", "); }).catch(() => null);
   $("#myimp").onclick = () => (PREVIEW ? call("myimport").catch(fail) : impSheet(again));
   $("#myrul").onclick = () => (PREVIEW ? toast(NOPV, true) : rulesSheet(again));
   $("#mybook").onclick = () => (PREVIEW ? toast(NOPV, true) : bookSheet());

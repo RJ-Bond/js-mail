@@ -243,6 +243,14 @@ web_mb() {
       [[ "$mode" == move ]] || dest="Из $a"
       out=$(mb_copy_start "$a" "$x" "$mode" "$dest" 0 2>&1) || { werr "$out"; return; }
       jq -cn --arg m "$( [[ "$mode" == move ]] && echo "Перенос" || echo "Копирование") началось — итог придёт в MAX" '{ok: true, message: $m}'; return ;;
+    del)
+      # Ящик удаляется со всеми письмами, папками, календарями и контактами — подтверждение адресом
+      web_typed_ok mbdel "$a" "$(jq -r '.typed // "" | tostring | gsub("\\s"; "")' <<<"$args")" || { werr "Для подтверждения впишите адрес $a"; return; }
+      [[ "$a" != "${STALWART_ADMIN_USER,,}" ]] || { werr "$a — служебный ящик администратора Stalwart, его удалять нельзя"; return; }
+      [[ -z "$(sh_gid "$a")" ]] || { werr "$a — общий ящик: удалите его в разделе «Общие ящики»"; return; }
+      out=$(ASSUME_YES=1 mb_del "$a" </dev/null 2>&1) || { werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
+      web_epoch_set "$a" 2>/dev/null || true
+      jq -cn --arg a "$a" '{ok: true, message: "Ящик \($a) удалён"}'; return ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   if (( rc == 0 )); then

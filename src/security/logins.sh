@@ -109,7 +109,7 @@ login_scan() {
     max_send "$(mx_msg "🔐" "Вход в ящик с нового места" "📮 <b>$(h "${email:-$acct}")</b>" \
       "🌍 IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
       "Если это не вы или ваши программы — заблокируйте IP и смените пароль ящика.")" \
-      "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|ok")")" >/dev/null || true
+      "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip")")" >/dev/null || true
   done
 }
 

@@ -32,6 +32,13 @@ mb_blob() {
 
 # mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.
 # at (время UNIX) — отправить позже: письмо ложится в «Черновики», в срок его отправит sched_tick
+# Адреса-псевдонимы учётной записи (ID), по одному в строке, строчными
+mb_alias_addrs() {
+  local acc doms
+  acc=$(st_cli get account "$1" --json 2>/dev/null) || return 0
+  doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
+  jq -r --argjson d "$doms" '.aliases // {} | .[] | select(($d[.domainId] // "") != "") | (.name + "@" + $d[.domainId]) | ascii_downcase' <<<"$acc" 2>/dev/null
+}
 mb_mail_send() {
   local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig sigh fname calls orig att='[]' extra='{}' at now bd ua
   MS_ERR=""; MS_SCHED=""
@@ -44,6 +51,13 @@ mb_mail_send() {
       || { MS_ERR="Отложенных писем уже 20 — дождитесь отправки или отмените лишние"; return 1; }
   fi
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || { MS_ERR="Ящика нет"; return 1; }
+  # «От кого»: основной адрес или псевдоним этого же ящика
+  local fa fr
+  fa=$(jq -r '.fa // "" | tostring | ascii_downcase' <<<"$args")
+  if [[ -n "$fa" && "$fa" != "${a,,}" ]]; then
+    grep -qxF -- "$fa" < <(mb_alias_addrs "$id") || { MS_ERR="Адрес $fa не относится к этому ящику"; return 1; }
+  else fa=""; fi
+  fr="${fa:-$a}"
   to=$(mail_addrs "$(jq -r '.to // ""' <<<"$args")") && cc=$(mail_addrs "$(jq -r '.cc // ""' <<<"$args")") || { MS_ERR="Не разобрал адреса"; return 1; }
   bad=$(jq -rn --argjson t "$to" --argjson c "$cc" '[$t[], $c[] | .email | select(test("^[^@\\s<>\",;]+@[a-z0-9.-]+\\.[a-z0-9-]{2,}$") | not)] | join(", ")')
   [[ -z "$bad" ]] || { MS_ERR="Неверный адрес: $bad"; return 1; }
@@ -58,7 +72,15 @@ mb_mail_send() {
   calls=$(jq -cn --arg i "$id" --arg o "${re:-$fw}" '[["Identity/get", {accountId: $i}, "0"], ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]
       + (if $o != "" then [["Email/get", {accountId: $i, ids: [$o], properties: ["messageId", "references", "attachments"]}, "2"]] else [] end)')
   r=$(jm "$calls" 2>&1) || { MS_ERR="Почтовый сервер не ответил"; return 1; }
-  ident=$(jq -c --arg a "$a" '(.methodResponses[0][1].list // []) | ([.[] | select(.email == $a)] + .)[0] // {}' <<<"$r")
+  ident=$(jq -c --arg a "$fr" '(.methodResponses[0][1].list // []) | ([.[] | select(.email == $a)] + .)[0] // {}' <<<"$r")
+  # Для псевдонима нужна своя «личность» отправителя: создаём один раз, имя и подпись — как у ящика
+  if [[ -n "$fa" && "$(jq -r '.email // "" | ascii_downcase' <<<"$ident")" != "$fa" ]]; then
+    local ni
+    ni=$(jm "$(jq -cn --arg i "$id" --arg e "$fa" --arg n "$(jq -r '.name // ""' <<<"$ident")" '[["Identity/set", {accountId: $i, create: {n: {email: $e, name: $n}}}, "0"]]')" 2>/dev/null \
+      | jq -r '.methodResponses[0][1].created.n.id // empty' 2>/dev/null) || ni=""
+    [[ -n "$ni" ]] || { MS_ERR="Почтовый сервер не разрешил писать от $fa"; return 1; }
+    ident=$(jq -c --arg ii "$ni" --arg e "$fa" '. + {id: $ii, email: $e}' <<<"$ident")
+  fi
   drafts=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "drafts")][0].id // empty' <<<"$r")
   sent=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r")
   [[ -n "$drafts$sent" ]] || { MS_ERR="В ящике нет папки «Отправленные»"; return 1; }
@@ -84,7 +106,7 @@ mb_mail_send() {
   local box="${drafts:-$sent}" upd
   if (( at > 0 )); then
     [[ -n "$drafts" ]] || { MS_ERR="В ящике нет папки «Черновики» — отложить письмо нельзя"; return 1; }
-    calls=$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
+    calls=$(jq -c --arg i "$id" --arg a "$fr" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
         --arg b "$drafts" --argjson at "$att" --argjson x "$extra" --arg sa "$(date -d "@$at" +%FT%T%:z)" '. as $bd
       | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true}, sentAt: $sa,
           from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
@@ -100,7 +122,7 @@ mb_mail_send() {
   fi
   upd=$(jq -cn --arg d "$drafts" --arg s "$sent" 'if $d != "" and $s != "" then {("mailboxIds/" + $d): null, ("mailboxIds/" + $s): true, "keywords/$draft": null}
       elif $d != "" then {"keywords/$draft": null} else {} end')
-  calls=$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
+  calls=$(jq -c --arg i "$id" --arg a "$fr" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
       --arg b "$box" --argjson at "$att" --argjson x "$extra" --arg ii "$(jq -r '.id // ""' <<<"$ident")" --argjson u "$upd" --arg re "$re" '. as $bd
     | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
         from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
@@ -129,6 +151,9 @@ draft_drop() { # ID_ЯЩИКА ID_ПИСЬМА — удалить свой че�
 web_draft() {
   local a="$1" args="$2" id r drafts to cc subj text did fname eid bd att='[]' fw ua
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  local fr fa
+  fa=$(jq -r '.fa // "" | tostring | ascii_downcase' <<<"$args"); fr="$a"
+  if [[ -n "$fa" && "$fa" != "${a,,}" ]] && grep -qxF -- "$fa" < <(mb_alias_addrs "$id"); then fr="$fa"; fi
   # Адреса в черновике могут быть недописаны — берём то, что разбирается
   to=$(mail_addrs "$(jq -r '.to // ""' <<<"$args")" 2>/dev/null) || to='[]'
   cc=$(mail_addrs "$(jq -r '.cc // ""' <<<"$args")" 2>/dev/null) || cc='[]'
@@ -151,7 +176,7 @@ web_draft() {
     ua=$(up_attach "${MS_OWN:-}" "$id" "$(jq -c '.up // []' <<<"$args")") || { werr "$ua"; return; }
     att=$(jq -c --argjson u "$ua" '. + $u' <<<"$att")
   fi
-  r=$(jm "$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg b "$drafts" --argjson at "$att" '. as $bd
+  r=$(jm "$(jq -c --arg i "$id" --arg a "$fr" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg b "$drafts" --argjson at "$att" '. as $bd
     | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
         from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
         + $bd + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end))}}, "0"]]' <<<"$bd")" 2>&1) \

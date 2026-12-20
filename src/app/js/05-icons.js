@@ -315,7 +315,7 @@ const JOBTXT = { health: "Запускаю проверку…", testsend: "Пр
 let BUSYN = 0;
 function busyOn(action, args) {
   if (QUIET.includes(action)) return null;
-  const txt = action === "adm_job" ? JOBTXT[args.job] : action === "adm_mb" ? ({ copy: "Запускаю копирование…", app_add: "Создаю пароль…", log: "Читаю журнал…", sig: "Сохраняю подпись…", folders: "" }[args.op] || "Секунду…") : BUSYTXT[action];
+  const txt = action === "adm_job" ? JOBTXT[args.job] : action === "adm_mb" ? ({ copy: "Запускаю копирование…", app_add: "Создаю пароль…", log: "Читаю журнал…", sig: "Сохраняю подпись…", del: "Удаляю ящик…", folders: "" }[args.op] || "Секунду…") : BUSYTXT[action];
   const st = { shown: false };
   st.tm = setTimeout(() => {
     st.shown = true; BUSYN++;
@@ -380,7 +380,7 @@ function busyOff(st) { if (!st) return; clearTimeout(st.tm); if (st.shown && --B
     if (x0 === null) return;
     const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t).filter((x) => VIEWS[x] && VIEWS[x][2]), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
+    const order = [...document.querySelectorAll(".tabs button[data-t]")].filter((b) => b.offsetParent).map((b) => b.dataset.t).filter((x) => VIEWS[x] && VIEWS[x][2]), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < order.length) { hap("s"); go(order[i]); }
   }, { passive: true });
 })();

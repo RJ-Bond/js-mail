@@ -91,9 +91,9 @@ function botHtml(t) {
   return out.innerHTML;
 }
 // Экран бота в мини-приложении: текст и кнопки как в MAX
-function botPage(p, title) {
-  const m = page('<div id="bpg">' + SK.card(4) + "</div>", title || "Управление");
-  const box = m.querySelector("#bpg");
+// Экран бота в приложении: o.top() — прокрутить к началу, o.leave() — уйти со страницы, o.home — прятать «🏠 Панель»
+function botView(box, p, o) {
+  o = o || {};
   let cur = p;
   const render = (r) => {
     const sc = r.scr;
@@ -103,7 +103,7 @@ function botPage(p, title) {
     const head = lines.shift() || "";
     const rows = ((sc.attachments || [])[0] || { payload: { buttons: [] } }).payload.buttons || [];
     box.innerHTML = '<div class="card bscr">' + (crumb ? '<div class="muted" style="font-size:12px;margin-bottom:2px">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + botHtml(head) + '</div><div class="bst">' + botHtml(lines.join("\n").replace(/^\n+/, "")) + "</div></div>" +
-      (rows.length ? '<div class="bkb">' + rows.map((row) => '<div class="bkr">' + row.filter((b) => b.type !== "open_app").map((b) =>
+      (rows.length ? '<div class="bkb">' + rows.map((row) => '<div class="bkr">' + row.filter((b) => b.type !== "open_app" && !(o.home && /^(e\/)?menu$/.test(b.payload || ""))).map((b) =>
         '<button class="' + (/^(⬅️|↩️|🏠|✖|🔄)/.test(b.text) ? "sec" : "") + '" data-bt="' + e(b.type) + '" data-bp="' + e(b.payload || b.url || "") + '">' + e(b.text) + "</button>").join("") + "</div>").join("") + "</div>" : "");
     box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
   };
@@ -119,7 +119,7 @@ function botPage(p, title) {
   const press = (t, v, lbl) => {
     hap("s");
     if (t === "link") return openLink(v);
-    if (/^u\//.test(v)) { m.close(); return go(ME.box ? "my" : "setup"); }
+    if (/^u\//.test(v)) { if (o.leave) o.leave(); return go(ME.box ? "my" : "setup"); }
     const dm = /^(?:e\/)?do:\d+:(mbdel|mbren|rollback|reboot|wmrc|wmnc)(?::(.*))?$/.exec(v);
     if (dm) {
       const arg = dm[2] || "", w = dm[1] === "mbdel" ? arg : dm[1] === "mbren" ? arg.split("/")[0] : TYPEW[dm[1]];
@@ -135,11 +135,16 @@ function botPage(p, title) {
       if (r.note) toast(r.note);
       if (r.scr) cur = v;
       if (r.scr || !box.querySelector(".bscr")) render(r);
-      m.querySelector(".pgc").scrollTop = 0;
+      if (o.top) o.top();
     } catch (x) { fail(x); }
   };
-  m.refresh = () => run(cur);
   run(p);
+  return { refresh: () => run(cur) };
+}
+function botPage(p, title) {
+  const m = page('<div id="bpg">' + SK.card(4) + "</div>", title || "Управление");
+  const v = botView(m.querySelector("#bpg"), p, { top: () => { m.querySelector(".pgc").scrollTop = 0; }, leave: () => m.close() });
+  m.refresh = v.refresh;
   return m;
 }
 // Добавить почтовый домен

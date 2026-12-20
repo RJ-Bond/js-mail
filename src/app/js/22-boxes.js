@@ -25,11 +25,7 @@ async function vBoxes(d0) {
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div></div>";
   h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
-  h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
-    d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
-      '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
-    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
+  h += '<div class="card cfgl" id="bdoml"><span class="tic">' + ic("globe") + '</span><div class="t"><b>Почтовые домены: ' + d.domains.length + '</b><span class="muted">' + e(d.domains.join(", ")) + ' · DNS-записи, размеры, подпись — в «Настройках»</span></div><button class="sec" id="bdomg">Открыть</button></div>';
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
@@ -39,12 +35,7 @@ async function vBoxes(d0) {
     boxFilter();
   }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
-  $("#dadd").onclick = () => domainAdd();
-  $("#dsig").onclick = () => domSigSheet(d.domains, d.domains[0]);
-  M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
-  M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
-  M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
-  if ($("#ddall")) $("#ddall").onclick = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
+  if ($("#bdomg")) $("#bdomg").onclick = () => go("c_dns");
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -99,6 +90,14 @@ function sharedSheet(g, d, after) {
     try { const z = await call("adm_shared", { op: "del", addr: g.a, typed: ty }); toast(z.message); m.close(); after(); } catch (x) { fail(x); }
   };
 }
+// Удаление ящика целиком: письма, папки, календари, контакты, псевдонимы; подтверждение — вписать адрес
+async function boxDel(a, after) {
+  if (ME.box && ME.box.toLowerCase() === a.toLowerCase()) return toast("Свой ящик здесь не удалить");
+  hap("w");
+  const ty = await askTyped("Удалить ящик " + a + "?", "Безвозвратно удалятся все письма, папки, календари, контакты и псевдонимы ящика. Вернуть можно только из резервной копии сервера целиком.", a, "Удалить навсегда");
+  if (ty === null) return;
+  try { const z = await call("adm_mb", { addr: a, op: "del", typed: ty }); toast(z.message || "Ящик удалён"); hap("s"); if (after) after(); } catch (x) { fail(x); }
+}
 const mbcall = (a, op, extra) => call("adm_mb", Object.assign({ addr: a, op: op }, extra || {}));
 async function boxSheet(a, quiet) {
   const sk = quiet ? null : skPage(SK.card(3) + SK.rows(4), "Ящик");
@@ -121,11 +120,13 @@ async function boxSheet(a, quiet) {
     '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
     // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
-    (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div></div>" +
+    (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div>" +
+    (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
   call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
+  if (m.querySelector("#bdel")) m.querySelector("#bdel").onclick = () => boxDel(a, () => { m.close(); vBoxes(); });
   const lme = m.querySelector("#lme");
   if (lme) lme.onclick = async () => {
     if (!(await ask(a + " — ваш ящик?\n\nОн привяжется к вашему MAX: при входе будет открываться почта, а панель сервера — кнопкой «Админка». Новые письма можно получать в MAX."))) return;
@@ -233,6 +234,22 @@ async function domSigSheet(doms, dom) {
 }
 
 // Домен: сколько ящиков, размер новых ящиков и лимит на весь домен
+// Почтовые домены — карточка раздела «Домены и DNS»
+function domCard(d) {
+  return '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
+    d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
+      '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
+    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
+}
+function bindDom(M, d) {
+  M.querySelector("#dadd").onclick = () => domainAdd();
+  M.querySelector("#dsig").onclick = () => domSigSheet(d.domains, d.domains[0]);
+  M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
+  M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
+  M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
+  if (M.querySelector("#ddall")) M.querySelector("#ddall").onclick = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
+}
 function domQ(d, x) {
   const c = (d.dq || {})[x] || {}, bx = d.boxes.filter((b) => b.a.endsWith("@" + x));
   return { n: bx.length, def: c.def != null ? c.def : d.quota || 0, own: c.def != null, lim: c.lim || 0, alloc: bx.reduce((s, b) => s + (b.q > 0 ? b.q : b.used || 0), 0) };
@@ -258,7 +275,7 @@ function domQSheet(d, x) {
     const def = dp.val(), l = lx.hidden ? lim : parseInt(lx.value, 10);
     if (!Number.isInteger(def)) return toast("Выберите размер новых ящиков", true);
     if (!Number.isInteger(l) || l < 0) return toast("Лимит — целое число ГБ", true);
-    try { const r = await call("adm_domq", { dom: x, def: def, lim: l }); toast(r.message); m.close(); vBoxes(); } catch (y) { fail(y); }
+    try { const r = await call("adm_domq", { dom: x, def: def, lim: l }); toast(r.message); m.close(); go(TAB); } catch (y) { fail(y); }
   };
 }
 // DNS-записи почтового домена: что вписать у регистратора — с копированием и проверкой.

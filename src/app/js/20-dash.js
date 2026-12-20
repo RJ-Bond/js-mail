@@ -153,19 +153,9 @@ async function vDash() {
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
   h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
-  if (d.wm && d.wm.url) {
-    const wmOk = !!(d.services.find((x) => x.n === d.wm.label) || {}).ok;
-    h += '<div class="card wmc' + (wmOk ? "" : " lb-warn") + '" data-dk="wm"><div class="chead"><h2>Веб-почта</h2><span class="pill ' + (wmOk ? "ok" : "warn") + '">' + (wmOk ? "работает" : "не запущена") + "</span></div>" +
-      '<div class="li"><span class="tic">' + ic(d.wm.rc ? "mail" : "cloud") + '</span><div class="t"><div class="a">' + e(d.wm.label) + '</div><div class="muted">' + e(d.wm.url.replace("https://", "")) + " · " + (d.wm.rc ? "только почта, лёгкая" : "облако: файлы, календари и почта") + "</div></div></div>" +
-      '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить</button></div></div>";
-  }
   h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v mvals"><span>принято ' + d.mail.month.in + "</span><span>отправлено " + d.mail.month.out + "</span><span>спам " + d.mail.month.spam + "</span></span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
   h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + (!d.diskh || d.diskh.length < 2 ? '<div class="muted dkn">' + ic("clock") + "График роста появится через пару дней.</div>" : "") + "</div>";
-  // Разделы бота — с короткой подсказкой, что внутри
-  h += '<div class="card" data-dk="ctl"><h2>Управление сервером</h2><div class="agrid">' + [["sec:mail", "mail", "Почта", "очередь, лимиты, релей"], ["sec:guard", "shield", "Защита", "блокировки, спам-листы"], ["sec:net", "globe", "Сеть и DNS", "записи, порты, MTA-STS"], ["sec:backup", "cloud", "Бэкапы", "S3, расписание"],
-    ["updates", "up", "Обновления", "контейнеры и JS Mail"], ["sec:server", "server", "Сервер", "диск, перезагрузка"], ["ssl", "lock", "SSL", "сертификаты"], ["sec:notify", "bell", "Оповещения", "что присылать в MAX"], ["people", "userp", "Доступ", "администраторы бота"], ["status", "gauge", "Состояние", "службы и нагрузка"]]
-    .map((x) => '<button data-bot="e/' + x[0] + '"><b>' + ic(x[1]) + '</b><span class="agt">' + x[2] + "<small>" + x[3] + "</small></span></button>").join("") + "</div></div>";
   const sy = d.sys;
   // Сервер: кольца загрузки, график за сутки, нагрузка по минутам, строки со значками и подсказка, если тесно
   const swp = sy && sy.swap.total ? pct(sy.swap.used, sy.swap.total) : null;
@@ -200,6 +190,7 @@ async function vDash() {
   hbell(hn, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
   setBadge(hn + ownDown.length + svDown.length, "dash");
+  HLD = hl; cfgBadges();
   if (d.people) setCnt("people", d.people.users);
   if (!("boxes" in CNT) || !dashBoxes.t || Date.now() - dashBoxes.t > 300000) { dashBoxes.t = Date.now(); CNT.boxes = CNT.boxes || 0; call("boxes").then((r) => { setCnt("boxes", r.boxes.length); fullBadge(r.boxes); }).catch(() => null); }
   if ($("#gp")) $("#gp").onclick = () => go("people");

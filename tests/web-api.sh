@@ -100,5 +100,23 @@ r=$(web_api "$(qa adm_users)" 2>/dev/null); tsv_del "$INV_FILE" 1 "$c"
 check "приглашение: всего мест" "[.invites[] | select(.code == \"$c\") | .n] == [3]" "$r"
 r=$(web_api "$(qa boxes)" 2>/dev/null); check "ящики: место на диске" '.disk.total > 0' "$r"
 
+# Второй ящик: привязка паролем, переключение, отправка только со своих адресов, удаление администратором
+D2=$(mail_domains | head -n 1); B2="jsmt-ci2@$D2"
+r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci2", domain: $d, q: 1}')")" 2>/dev/null)
+check "второй ящик создан" '.ok == true and (.password | length) > 8' "$r"
+P2=$(jq -r '.password // ""' <<<"$r")
+r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "add", addr: $a, pass: "wrong-pass-123"}')"); check "привязка с неверным паролем — отказ" '.error | test("Неверный")' "$r"
+r=$(api mylinks "$(jq -cn --arg a "$B2" --arg p "$P2" '{op: "add", addr: $a, pass: $p}')"); check "привязка с паролем ящика" ".ok == true and ([.list[].a] | index(\"$B2\")) != null" "$r"
+r=$(api myshared); check "привязанный ящик в переключателе" "[.list[] | select(.a == \"$B2\" and .own == true)] | length == 1" "$r"
+check "псевдонимы ящика — список" '.al | type == "array"' "$r"
+r=$(api myfolders "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "папки привязанного ящика" '[.folders[] | select(.role == "inbox")] | length == 1' "$r"
+r=$(api mysend "$(jq -cn --arg t "$A" '{to: $t, subj: "ci", text: "ci", fa: "nobody-ci@example.invalid"}')"); check "чужой адрес в «От кого» — отказ" '.error | test("не относится")' "$r"
+r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "del", addr: $a}')"); check "ящик отвязан" '.ok == true' "$r"
+r=$(api myfolders "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "отвязанный ящик закрыт" '.error | test("Нет доступа")' "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: "не тот"}')")" 2>/dev/null); check "удаление без верного подтверждения — отказ" '.error | test("впишите")' "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: $a}')")" 2>/dev/null); check "администратор удалил ящик" '.ok == true' "$r"
+MB_RES_CACHE=0; [[ -z "$(mb_resolve "$B2")" ]] && echo "  ✔ ящика больше нет" || { echo "  ✖ ящик остался"; FAILS=$(( FAILS + 1 )); }; N=$(( N + 1 ))
+export MB_RES_CACHE=1
+
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

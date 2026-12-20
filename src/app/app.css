@@ -2183,3 +2183,55 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ddo summary::before{content:"▸ ";color:var(--mute)}
 .ddo[open] summary::before{content:"▾ "}
 .ddf{font-size:12.5px;margin:6px 2px 20px}
+/* Кнопки строки ящиков: подложка в цвет подсвеченной строки, удаление — красным при наведении */
+.btab tbody tr:hover .rha,.btab tbody tr:focus-within .rha,.btab tr.sel .rha{background:linear-gradient(var(--tint),var(--tint)) var(--card)}
+.rha::before{content:"";position:absolute;right:100%;top:0;bottom:0;width:24px;background:inherit;-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000);pointer-events:none}
+.rha .rdz:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.bxdz{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.bxdz .dng{color:var(--bad)}
+.pwq{font-size:12.5px;min-height:17px;margin:4px 2px 0;color:var(--mute)}
+.pwq.ok{color:var(--ok)}.pwq.bad{color:var(--bad)}
+#np2w{margin-top:10px}
+/* Меню: группы «Сервер» и «Настройки», сворачиваются по заголовку */
+.sbg{display:contents}
+.sbgh{display:none}
+.tabs button[data-t=c_more]{display:none}
+.sbo{display:none}
+@media (max-width:899px){
+  .sbg[data-g=cfg]{display:none}
+  .tabs button[data-t=c_more]{display:flex}
+}
+@media (min-width:900px){
+  .tabs,body .tabs{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .sbg{display:flex;flex-direction:column;gap:2px}
+  .sbg+.sbg{margin-top:12px}
+  .sbgh{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;box-shadow:none;border-radius:8px;cursor:pointer;text-align:left}
+  .sbgh:hover{color:var(--ink)}
+  .sbgh .ico{width:14px;height:14px;margin:0;transform:rotate(90deg);transition:transform .2s;opacity:.7}
+  .sbg.cl .sbgh .ico{transform:rotate(0)}
+  .sbg.cl button[data-t]:not(.on){display:none}
+  body.sbc .sbgh{display:none}
+  body.sbc .sbg.cl button[data-t]:not(.on){display:flex}
+  body.sbc .sbg+.sbg{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+  .tabs .sbg[data-g=cfg] button[data-t]{padding-top:8px;padding-bottom:8px;font-size:13.5px}
+  .tabs .sbg[data-g=cfg] .ico{width:18px;height:18px}
+  .sbo{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;flex:none;width:34px;height:34px;padding:0;border-radius:10px;background:none;box-shadow:none;color:var(--mute)}
+  .sbo:hover{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+  .sbo .ico{width:18px;height:18px;margin:0}
+  body.sbc .sbu{flex-direction:column;gap:6px}
+  body.sbc .sbo{margin:0}
+  .cfgbk{display:none!important}
+}
+/* Страница настроек: строка состояния сверху */
+.cfgh{display:flex;align-items:center;gap:12px;padding:14px 16px;font-size:14px;line-height:1.45}
+.cfgh .t{flex:1;min-width:0}
+.cfgh.bad{background:linear-gradient(color-mix(in srgb,var(--bad) 7%,transparent),color-mix(in srgb,var(--bad) 7%,transparent)),var(--card)}
+.cfgh.warn{background:linear-gradient(color-mix(in srgb,var(--warn) 8%,transparent),color-mix(in srgb,var(--warn) 8%,transparent)),var(--card)}
+.cfgbk{display:inline-flex;align-items:center;gap:4px;background:none;box-shadow:none;color:var(--acc);padding:2px 4px 8px;font-weight:600}
+.cfgbk .ico{transform:rotate(180deg);width:16px;height:16px;margin:0}
+.cfgl{display:flex;align-items:center;gap:12px}
+.cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cfgl .t .muted{font-size:13px}
+.cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
+.bkr:empty{display:none}
+#cfgb .bscr{margin-top:0}

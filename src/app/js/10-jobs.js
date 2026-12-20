@@ -90,7 +90,7 @@ function boxTable(list) {
         // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
         "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') +
         // Быстрые действия появляются при наведении на строку
-        '<span class="rha"><button class="sec ib" data-rp="' + e(b.a) + '" title="Новый пароль" aria-label="Пароль">' + ic("key") + '</button><button class="sec ib" data-rq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер">' + ic("gauge") + '</button><button class="sec ib" data-rv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button></span></td></tr>";
+        '<span class="rha"><button class="sec ib" data-rp="' + e(b.a) + '" title="Новый пароль" aria-label="Пароль">' + ic("key") + '</button><button class="sec ib" data-rq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер">' + ic("gauge") + '</button><button class="sec ib" data-rv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button>" + (ME.box && ME.box.toLowerCase() === b.a.toLowerCase() ? "" : '<button class="sec ib rdz" data-rd="' + e(b.a) + '" title="Удалить ящик" aria-label="Удалить ящик">' + ic("trash") + "</button>") + "</span></td></tr>";
     }).join("") + "</tbody></table>";
 }
 function bindBoxTable(M, d) {
@@ -110,6 +110,7 @@ function bindBoxTable(M, d) {
   M.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); passSheet(b.dataset.rp, false); }));
   M.querySelectorAll("[data-rq]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); quotaQuick(b.dataset.rq, Number(b.dataset.u), Number(b.dataset.q)); }));
   M.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); previewStart(b.dataset.rv, b.dataset.n); }));
+  M.querySelectorAll("[data-rd]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); boxDel(b.dataset.rd, () => vBoxes()); }));
   M.querySelector("#bclr").onclick = () => { M.querySelectorAll("[data-c]").forEach((x) => (x.checked = false)); upd(); };
   const each = async (list, fn, okText) => {
     let ok = 0, bad = 0;

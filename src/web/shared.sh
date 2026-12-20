@@ -62,3 +62,52 @@ web_shared() {
     *) werr "Неизвестное действие" ;;
   esac
 }
+
+# ---------- Свои ящики под одним входом: владелец (основной ящик) ↔ привязанный ящик
+# Привязка — только с паролем привязываемого ящика. Файл: ВЛАДЕЛЕЦ<TAB>ЯЩИК<TAB>КОГДА
+BOX_LINKS="$BASE_DIR/box-links"
+bl_list() { # ВЛАДЕЛЕЦ → привязанные ящики, которые ещё существуют
+  local x
+  [[ -r "$BOX_LINKS" ]] || return 0
+  while read -r x; do [[ -n "$x" && -n "$(mb_resolve "$x")" ]] && echo "$x"; done < <(awk -F'\t' -v o="${1,,}" '$1 == o {print $2}' "$BOX_LINKS")
+}
+bl_is() { [[ -n "${2:-}" && -r "$BOX_LINKS" ]] && awk -F'\t' -v o="${1,,}" -v b="${2,,}" '$1 == o && $2 == b {f = 1} END {exit !f}' "$BOX_LINKS"; }
+bl_set() { # ВЛАДЕЛЕЦ ЯЩИК add|del
+  local o="${1,,}" b="${2,,}"
+  touch "$BOX_LINKS"; chmod 600 "$BOX_LINKS"
+  awk -F'\t' -v o="$o" -v b="$b" '!($1 == o && $2 == b)' "$BOX_LINKS" >"$BOX_LINKS.tmp" && mv -f "$BOX_LINKS.tmp" "$BOX_LINKS"
+  [[ "$3" != add ]] || printf '%s\t%s\t%s\n' "$o" "$b" "$(date +%s)" >>"$BOX_LINKS"
+  chmod 600 "$BOX_LINKS"
+}
+bl_forget() { # ЯЩИК удалён — убрать все его привязки
+  [[ -r "$BOX_LINKS" ]] || return 0
+  awk -F'\t' -v b="${1,,}" '$1 != b && $2 != b' "$BOX_LINKS" >"$BOX_LINKS.tmp" && mv -f "$BOX_LINKS.tmp" "$BOX_LINKS"; chmod 600 "$BOX_LINKS" 2>/dev/null || true
+}
+bl_json() { # ВЛАДЕЛЕЦ → [{a, name, own: true}]
+  local x
+  while read -r x; do [[ -n "$x" ]] && jq -cn --arg a "$x" --arg n "$(prof_dn "$x" 2>/dev/null || true)" '{a: $a, name: $n, own: true}'; done < <(bl_list "$1") | jq -sc '.'
+}
+# Панель: {op: list|add|del, addr, pass}; КТО — uid или b:ящик (для счёта неверных паролей)
+web_links() { # ВЛАДЕЛЕЦ ARGS КТО
+  local o="${1,,}" op a p n
+  op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
+  case "$op" in
+    list) jq -cn --argjson l "$(bl_json "$o")" '{list: $l}' ;;
+    add)
+      valid_email "$a" || { werr "Это не похоже на адрес ящика"; return; }
+      [[ "$a" != "$o" ]] || { werr "Это ваш основной ящик"; return; }
+      ! bl_is "$o" "$a" || { werr "Ящик $a уже привязан"; return; }
+      n=$(bl_list "$o" | wc -l); (( n < 5 )) || { werr "Привязать можно не больше 5 ящиков"; return; }
+      (( $(link_fails "$3") < 5 && $(link_fails) < 30 )) || { werr "Слишком много неверных паролей — попробуйте через час"; return; }
+      [[ -n "$(mb_resolve "$a")" && -z "$(sh_gid "$a")" ]] || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }
+      p=$(jq -r '.pass // "" | tostring' <<<"$2")
+      mb_pass_ok "$a" "$p" || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }
+      bl_set "$o" "$a" add
+      jq -cn --arg a "$a" --argjson l "$(bl_json "$o")" '{ok: true, message: "Ящик \($a) привязан — переключайтесь в «Почте»", list: $l}' ;;
+    del)
+      bl_is "$o" "$a" || { werr "Ящик не привязан"; return; }
+      bl_set "$o" "$a" del
+      jq -cn --argjson l "$(bl_json "$o")" '{ok: true, message: "Ящик отвязан", list: $l}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}

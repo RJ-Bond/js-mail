@@ -25,17 +25,22 @@ function passSheet(a, mine, after) {
   const m = sheet("<h3>" + ic("key") + " Новый пароль</h3><p class=\"muted\">" + e(a) + " · старый пароль перестанет работать" + (mine ? " во всех программах" : "") + ".</p>" +
     pwField("npw", "новый пароль, от 10 символов", "new-password") + capsHtml +
     '<div class="pwm" id="npm"><i></i><i></i><i></i><i></i><span></span></div>' +
+    '<div id="np2w" hidden>' + pwField("npw2", "повторите пароль", "new-password") + '<div class="pwq" id="npq"></div></div>' +
     '<div class="btns"><button id="npok">' + ic("ok") + 'Сменить пароль</button><button class="sec" id="npg">' + ic("zap") + "Придумать</button></div>" +
     '<p class="muted" style="font-size:12.5px;margin-top:8px">Пустое поле — пароль придумает сервер.</p>');
   pwBind(m);
   const P = m.querySelector("#npw"), pm = m.querySelector("#npm"), login = a.split("@")[0];
-  const upd = () => { const sc = pwScore(P.value, login); pm.dataset.s = P.value ? sc.s : ""; pm.querySelector("span").textContent = P.value ? "Надёжность: " + sc.t : ""; };
-  P.addEventListener("input", upd);
-  m.querySelector("#npg").onclick = () => { P.value = pwGen(); P.type = "text"; upd(); P.focus(); hap("s"); };
+  // Повтор пароля: опечатку в скрытом поле иначе не заметить
+  const P2 = m.querySelector("#npw2"), q = m.querySelector("#npq");
+  const same = () => { q.textContent = P2.value ? (P2.value === P.value ? "✓ Пароли совпадают" : "Пароли не совпадают") : ""; q.className = "pwq" + (P2.value ? (P2.value === P.value ? " ok" : " bad") : ""); };
+  const upd = () => { const sc = pwScore(P.value, login); pm.dataset.s = P.value ? sc.s : ""; pm.querySelector("span").textContent = P.value ? "Надёжность: " + sc.t : ""; m.querySelector("#np2w").hidden = !P.value; same(); };
+  P.addEventListener("input", upd); P2.addEventListener("input", same);
+  m.querySelector("#npg").onclick = () => { P.value = pwGen(); P.type = "text"; P2.value = P.value; P2.type = "text"; upd(); P.focus(); hap("s"); };
   setTimeout(() => P.focus(), 60);
   const go = async () => {
     const v = P.value;
     if (v && pwScore(v, login).s < 1) { toast("Пароль: " + pwScore(v, login).t, true); P.focus(); return; }
+    if (v && P2.value !== v) { toast(P2.value ? "Пароли не совпадают" : "Повторите пароль", true); hap("n", "error"); P2.focus(); return; }
     const b = m.querySelector("#npok"); b.disabled = true;
     try {
       const r = await call(mine ? "mypass" : "adm_pass", Object.assign(mine ? {} : { addr: a }, v ? { pass: v } : {}));
@@ -45,5 +50,6 @@ function passSheet(a, mine, after) {
     } catch (y) { fail(y); b.disabled = false; }
   };
   m.querySelector("#npok").onclick = go;
-  P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+  P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); if (P.value && !P2.value) P2.focus(); else go(); } });
+  P2.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
 }

@@ -221,19 +221,29 @@ st_spam_threshold() {
 
 # После self-update: новая версия донастраивает сервер — задания cron, служба бота,
 # лёгкие настройки Stalwart (без переустановки контейнеров)
+# Каждый шаг сам по себе: сбой одного не мешает остальным, а в конце видно, какие не удались
 do_post_update() {
-  data_migrate >/dev/null 2>&1 || true
-  setup_logrotate >/dev/null 2>&1 || true
-  docker_dns_guard >/dev/null 2>&1 || true
-  setup_cron_jobs
-  if container_running stalwart-mail; then st_spam_threshold; postmaster_ensure; fi
-  web_sync >/dev/null 2>&1 || true
-  web_autoenable >/dev/null 2>&1 || true
-  npm_hsts_all >/dev/null 2>&1 || true
+  local pfails=()
   # Roundcube: папка настроек должна открываться www-data (раньше её могла закрыть фоновая задача)
   if [[ -d "$RC_DIR/config" ]]; then chown root:33 "$RC_DIR/config" 2>/dev/null || true; chmod 750 "$RC_DIR/config" 2>/dev/null || true; fi
+  data_migrate >/dev/null 2>&1 || pfails+=("перенос данных")
+  setup_logrotate >/dev/null 2>&1 || true
+  docker_dns_guard >/dev/null 2>&1 || true
+  ( setup_cron_jobs ) || pfails+=("задания cron и служба бота")
+  if container_running stalwart-mail; then
+    ( st_spam_threshold ) >/dev/null 2>&1 || true
+    ( postmaster_ensure ) >/dev/null 2>&1 || pfails+=("адрес postmaster")
+  fi
+  web_sync >/dev/null 2>&1 || pfails+=("файлы мини-приложения")
+  web_autoenable >/dev/null 2>&1 || true
+  npm_hsts_all >/dev/null 2>&1 || true
   # QR-коды приглашений в панели
   command -v qrencode >/dev/null 2>&1 || timeout 300 apt-get install -y qrencode >/dev/null 2>&1 || true
+  if (( ${#pfails[@]} )); then
+    local f; for f in "${pfails[@]}"; do warn "Не обновилось: $f"; done
+    return 1
+  fi
+  return 0
 }
 
 setup_cron_jobs() {

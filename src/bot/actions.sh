@@ -11,7 +11,14 @@ bot_action() {
     menu)    rm -f "$BASE_DIR/bot-wait-$chat"; body=$(bot_screen_menu) ;;
     more)    body=$(bot_screen_menu more) ;;
     hres)    body=$(scr "$(bot_health_text)" "$(kb "$(kb_row "🩺 Проверить снова|health")" "$(nav_row hres)")") ;;
-    ok)      bot_answer "$cb" "" "👍"; return 0 ;;
+    # «✅ Это я» под сообщением о входе: сообщение меняется на подтверждение, кнопки убираются
+    # (место входа уже запомнено — о нём больше не напомню)
+    ok|okl)
+      local la="" lip=""
+      if [[ "$act" == okl && "$arg" == *@*:* ]]; then la="${arg%%:*}"; lip="${arg#*:}"; fi
+      bot_answer "$cb" "$(scr "$(mx_msg "✅" "Вход подтверждён" ${la:+"📮 <b>$(h "$la")</b>"} ${lip:+"🌍 IP <code>$(h "$lip")</code>"} "" \
+        "Отмечено, что это вы. С этого места напоминать больше не буду.")" "$(kb "$(kb_row "🏠 Панель|menu")")")" "👍"
+      return 0 ;;
     mla)
       local mo="${arg%%:*}" mr="${arg#*:}"
       [[ "$mo" =~ ^(spam|del)$ && "${mr#*:}" == *@* ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }

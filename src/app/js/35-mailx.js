@@ -591,6 +591,39 @@ async function mailsPage(fid, acc) {
   open(cur);
 }
 // Переключатель ящиков (мой и общие: info@, sales@) — с непрочитанными во «Входящих» каждого.
+// Свои ящики под одним входом: привязка паролем второго ящика, переключение — в «Почте»
+async function linkSheet(after) {
+  let L = [];
+  try { L = (await call("mylinks", { op: "list" })).list || []; } catch (x) { return fail(x); }
+  const m = sheet("<h3>" + ic("userp") + ' Мои другие ящики</h3><p class="muted">Например, рабочий и личный адрес на разных доменах. Привяжите второй ящик — и переключайтесь между ними в «Почте» без выхода: письма, ответы и «От кого» — из выбранного ящика.</p>' +
+    '<div class="list" id="lnl"></div>' +
+    '<div class="lbl">Привязать ящик</div><input id="lna" type="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="адрес, например ivan@example.org">' +
+    '<div style="margin-top:8px">' + pwField("lnp", "пароль этого ящика", "current-password") + "</div>" +
+    '<div class="btns"><button id="lnok">' + ic("plus") + 'Привязать</button></div><p class="muted" style="font-size:12.5px">Пароль нужен один раз — подтвердить, что ящик ваш. Хранится только сама привязка.</p>');
+  pwBind(m);
+  const draw = () => {
+    m.querySelector("#lnl").innerHTML = (L.length ? L.map((x) => '<div class="li" style="cursor:default">' + avatar(x.name || x.a, x.a) + '<div class="t"><div class="a">' + e(x.a) + '</div><div class="muted">' + e(x.name || "привязан") + '</div></div><button class="sec ib" data-lnd="' + e(x.a) + '" title="Отвязать" aria-label="Отвязать">' + ic("x") + "</button></div>").join("")
+      : '<div class="muted" style="margin-bottom:4px">Пока только ' + e(myBox()) + ".</div>");
+    m.querySelectorAll("[data-lnd]").forEach((b) => (b.onclick = async () => {
+      if (!(await ask("Отвязать " + b.dataset.lnd + "? Сам ящик и письма останутся, он просто пропадёт из переключателя."))) return;
+      try { const r = await call("mylinks", { op: "del", addr: b.dataset.lnd }); L = r.list || []; toast(r.message); draw(); if (after) after(); } catch (x) { fail(x); }
+    }));
+  };
+  draw();
+  const A = m.querySelector("#lna"), P = m.querySelector("#lnp"), B = m.querySelector("#lnok");
+  const go1 = async () => {
+    const a = A.value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(a)) { toast("Впишите адрес ящика", true); return A.focus(); }
+    if (!P.value) { toast("Впишите пароль этого ящика", true); return P.focus(); }
+    B.disabled = true;
+    try { const r = await call("mylinks", { op: "add", addr: a, pass: P.value }); L = r.list || []; A.value = ""; P.value = ""; hap("n", "success"); toast(r.message); draw(); if (after) after(); }
+    catch (x) { fail(x); P.select(); } finally { B.disabled = false; }
+  };
+  B.onclick = go1;
+  A.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); P.focus(); } });
+  P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go1(); } });
+  setTimeout(() => A.focus(), 250);
+}
 // Компьютер: кнопка над «Написать»; телефон: список ящиков в шторке папок (cb отдаёт его странице)
 function accBar(m, acc0, cb) {
   call("myshared").then(async (r) => {
@@ -600,15 +633,16 @@ function accBar(m, acc0, cb) {
     await Promise.all(all.slice(0, 8).map((x) => call0("myfolders", { acc: x.a || myBox() }).then((f) => { const ib = (f.folders || []).find((y) => y.role === "inbox"); cnt[x.a] = ib ? ib.unread || 0 : 0; }).catch(() => null)));
     if (!m.isConnected) return;
     if (cb) cb(all, cnt);
-    if (acc0) { const t = m.querySelector(".pghd b"); if (t) t.textContent = "Общий ящик " + acc0; }
+    if (acc0) { const t = m.querySelector(".pghd b"), x = all.find((y) => y.a === acc0); if (t) t.textContent = (x && x.own ? "Ящик " : "Общий ящик ") + acc0; }
     const host = m.querySelector(".m3f"); if (!host) return;
     const c = all.find((x) => x.a === acc0) || all[0], other = all.filter((x) => x.a !== acc0).reduce((s, x) => s + (cnt[x.a] || 0), 0);
     const d = document.createElement("button"); d.className = "accd"; d.type = "button"; d.setAttribute("aria-haspopup", "dialog");
-    d.innerHTML = avatar(c.name || c.a || ME.name, c.a || myBox()) + '<span class="t"><b>' + e(c.a ? c.name || c.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(c.a || myBox()) + "</small></span>" +
+    d.innerHTML = avatar(c.name || c.a || ME.name, c.a || myBox()) + '<span class="t"><b>' + e(c.a ? (c.own ? c.a.split("@")[1] : c.name || c.a.split("@")[0]) : all.some((y) => y.own) ? myBox().split("@")[1] || "Мой ящик" : "Мой ящик") + "</b><small>" + e(c.a || myBox()) + "</small></span>" +
       (other ? '<span class="cnt" title="Непрочитанные в других ящиках">' + other + "</span>" : "") + ic("chev", "dn");
     d.onclick = () => {
       const s = sheet("<h3>" + ic("userp") + ' Ящики</h3><div class="mmenu accl">' + all.map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) +
-        '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + (x.a === acc0 ? ic("check") : "") + "</button>").join("") + "</div>");
+        '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + (x.own ? " · мой" : x.a ? " · общий" : "") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + (x.a === acc0 ? ic("check") : "") + "</button>").join("") + '<button data-lnk="1">' + ic("plus") + '<span class="t"><b>Привязать ещё ящик</b><small>свой адрес на другом домене</small></span></button></div>');
+      s.querySelector("[data-lnk]").onclick = () => { s.close(); linkSheet(() => { m.close(true); mailsPage("", acc0); }); };
       s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
     };
     host.insertAdjacentElement("afterbegin", d);
