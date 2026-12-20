@@ -21,6 +21,10 @@ write_rc_compose() {
   mkdir -p "$RC_DIR/db" "$RC_DIR/config" "$RC_DIR/logs"
   # Внутри контейнера Roundcube работает от www-data (uid 33)
   chown 33:33 "$RC_DIR/db" "$RC_DIR/logs"
+  # Настройки (с ключом шифрования сессий) — читает только www-data; папку создаёт и фоновая
+  # задача панели со строгой маской прав: без этого Roundcube не откроет js-mail.php и не
+  # подключится к Stalwart («Неудачное соединение с IMAP сервером»)
+  chown root:33 "$RC_DIR/config"; chmod 750 "$RC_DIR/config"
   touch "$RC_DIR/logs/errors.log" "$RC_DIR/logs/userlogins.log"
   chown 33:33 "$RC_DIR/logs/errors.log" "$RC_DIR/logs/userlogins.log"
   cat >"$RC_DIR/compose.yaml" <<EOF

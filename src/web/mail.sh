@@ -2,11 +2,19 @@
 qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
 
 # Входящие постранично: АДРЕС С_КАКОГО
-web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам]
+web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам] [ФИЛЬТРЫ JSON {u, a, fr, d, all}]
   local id inb r
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
-  local flt
-  if [[ "${3:-}" == "@flagged" ]]; then
+  local flt fx='{}' all
+  # Фильтры поиска: непрочитанные (u), с вложениями (a), от кого (fr), за последние d дней, во всех папках (all)
+  if [[ -n "${5:-}" && "${5:-}" != "{}" ]]; then
+    fx=$(jq -c --arg now "$(date -u +%s)" '{} + (if .u == true then {notKeyword: "$seen"} else {} end)
+      + (if .a == true then {hasAttachment: true} else {} end)
+      + (if (.fr // "" | tostring | gsub("[[:cntrl:]]"; "") | length) > 0 then {from: (.fr | tostring | gsub("[[:cntrl:]]"; "") | .[0:100])} else {} end)
+      + (if (.d // 0 | tonumber? // 0) > 0 then {after: (($now | tonumber) - ((.d | tonumber | floor | if . > 3650 then 3650 else . end) * 86400) | todate)} else {} end)' <<<"$5" 2>/dev/null) || fx='{}'
+    all=$(jq -r '.all == true' <<<"$5" 2>/dev/null || echo false)
+  fi
+  if [[ "${3:-}" == "@flagged" || "${all:-}" == true ]]; then
     inb=""
   elif [[ -n "${3:-}" ]]; then
     [[ "$3" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такой папки"; return; }
@@ -15,17 +23,18 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
     inb=$(jm_role_box "$id" inbox 2>/dev/null) || inb=""
     [[ -n "$inb" ]] || { werr "Нет папки «Входящие»"; return; }
   fi
-  # «Отмеченные» — из всех папок, кроме корзины и спама
+  # «Отмеченные» и поиск во всех папках — кроме корзины и спама
   if [[ -z "$inb" ]]; then
     flt=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null \
-      | jq -c '{hasKeyword: "$flagged", inMailboxOtherThan: [.methodResponses[0][1].list[]? | select(.role == "trash" or .role == "junk") | .id]}') \
+      | jq -c --arg fl "$( [[ "${all:-}" == true ]] || echo 1)" '(if $fl == "1" then {hasKeyword: "$flagged"} else {} end) + {inMailboxOtherThan: [.methodResponses[0][1].list[]? | select(.role == "trash" or .role == "junk") | .id]}') \
       || { werr "Почтовый сервер не ответил"; return; }
   else
     flt=$(jq -cn --arg b "$inb" '{inMailbox: $b}')
   fi
+  flt=$(jq -c --argjson x "$fx" '. + $x' <<<"$flt")
   r=$(jm "$(jq -cn --arg i "$id" --argjson f "$flt" --argjson p "${2:-0}" --arg q "${4:-}" '[
       ["Email/query", {accountId: $i, filter: ($f + (if $q != "" then {text: $q} else {} end)), sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
-      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId"]}, "1"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId", "mailboxIds", "size"]}, "1"],
       ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
   jq -c --arg dre "$DSN_SUBJ_RE" --argjson snz "$(snooze_list "$1")" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
@@ -33,7 +42,7 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
     | {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
     list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), fe: ((.from // [])[0].email // "" | ascii_downcase), te: ((.to // [])[0].email // "" | ascii_downcase), more: (((.to // []) | length) > 1),
       subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), snz: ($snz[.id] // 0), prev: ((.preview // "") | .[0:140]),
-      att: (.hasAttachment // false),
+      att: (.hasAttachment // false), mb: ((.mailboxIds // {}) | keys | .[0] // ""), sz: (if (.hasAttachment // false) then (.size // 0) else 0 end),
       dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"
 }
 

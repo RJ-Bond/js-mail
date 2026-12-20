@@ -230,6 +230,8 @@ do_post_update() {
   web_sync >/dev/null 2>&1 || true
   web_autoenable >/dev/null 2>&1 || true
   npm_hsts_all >/dev/null 2>&1 || true
+  # Roundcube: папка настроек должна открываться www-data (раньше её могла закрыть фоновая задача)
+  if [[ -d "$RC_DIR/config" ]]; then chown root:33 "$RC_DIR/config" 2>/dev/null || true; chmod 750 "$RC_DIR/config" 2>/dev/null || true; fi
   # QR-коды приглашений в панели
   command -v qrencode >/dev/null 2>&1 || timeout 300 apt-get install -y qrencode >/dev/null 2>&1 || true
 }

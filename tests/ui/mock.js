@@ -45,7 +45,18 @@
   R.myfolders.folders.push({ id: "f7", role: "", name: "Клиенты", total: 3, unread: 1, parent: "f6" }, { id: "f8", role: "", name: "Отложено", total: 1, parent: "" });
   R.myfolders.fp = { c: { f6: "green" }, i: { f6: "work" }, o: [], h: [] };
   R.mymails.list.forEach((x, i) => { x.fe = ["anna@example.com", "noreply@yandex.ru", "ivan@example.com", "news@shop.ru", "mailer-daemon@x"][i]; });
-  { const ml = R.mymails; R.mymails = (a) => (a && a.pos ? { total: ml.total, list: [] } : ml); }
+  R.mymails.list[0].sz = 3565000; R.mymails.list.forEach((x, i) => { x.mb = i === 3 ? "f6" : "f1"; });
+  { const ml = R.mymails; R.mymails = (a) => (a && a.pos ? { total: ml.total, list: [] } : a && (a.q || a.f) ? { total: 2, list: ml.list.slice(0, 2) } : ml); }
+  // Письма по id: с картинкой из интернета, недоставленное, с несколькими получателями и вложениями
+  { const m0 = R.mymail;
+    m0.to = "Админ <admin@example.com>, Иван Петров <ivan@example.com>, Ольга <olga@example.net>"; m0.toe = ["admin@example.com", "ivan@example.com", "olga@example.net"];
+    m0.att = m0.att.concat([{ name: "фото-склада.jpg", size: 1250000, type: "image/jpeg" }, { name: "смета.xlsx", size: 38000, type: "application/vnd.ms-excel" }]);
+    R.mymail = (a) => (a && a.id === "m5" ? { subj: "Undelivered Mail Returned to Sender", from: "Mail Delivery System <mailer-daemon@example.com>", fe: "mailer-daemon@example.com", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(86400 * 9), role: "inbox", text: "This is the mail system.", att: [],
+        dsn: { temp: false, why: "У получателя нет такого адреса — проверьте написание", rcpt: ["olga@exampel.net"], line: "550 5.1.1 <olga@exampel.net>: Recipient address rejected: User unknown", kind: "user", subj: "Смета на январь" } }
+      : a && a.id === "m2" ? { subj: "Вход в аккаунт", from: "Яндекс <noreply@yandex.ru>", fe: "noreply@yandex.ru", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(7200), role: "inbox", text: "Выполнен вход с нового устройства",
+        html: '<div style="font-family:Arial"><img src="https://img.example.net/logo.png" width="120" height="40" alt="Логотип"><h2>Выполнен вход</h2><p>С нового устройства выполнен вход в ваш аккаунт.</p><img src="https://img.example.net/banner.png" width="400" height="120" alt=""></div>', att: [] }
+      : m0); }
+  R.myatt = { url: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#cbd5e1"/><rect x="20" y="40" width="50" height="35" fill="#94a3b8"/><rect x="80" y="25" width="60" height="50" fill="#64748b"/></svg>') };
   R.myfpref = (a) => { const fp = R.myfolders.fp; if (a.op === "set") { fp.c[a.id] = a.c; fp.i[a.id] = a.i; } if (a.op === "order") fp.o = a.o; if (a.op === "hide") fp.h = (fp.h || []).filter((x) => x !== a.id).concat(a.on ? [a.id] : []); window.LOGQ && LOGQ.push("fpref " + JSON.stringify(a)); return { ok: true, fp: fp }; };
   R.mybulk = (a) => { window.LOGQ && LOGQ.push("bulk " + a.op + " " + a.ids.join(",") + " " + (a.to || "")); return { ok: true, n: a.ids.length, gone: ["move", "del", "spam", "notspam", "restore"].includes(a.op), message: "Готово: " + a.ids.length }; };
   R.mysnooze = (a) => { window.LOGQ && LOGQ.push("snooze " + a.ids.join(",")); return { ok: true, gone: true, message: "Письмо вернётся во «Входящие» в срок" }; };

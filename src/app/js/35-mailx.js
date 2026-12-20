@@ -207,14 +207,18 @@ async function mailsPage(fid, acc) {
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
   SHBOX = acc || "";
+  // Поиск: «/» — к полю; под ним фильтры (непрочитанные, с вложениями, от кого, период, во всех папках)
+  const srch = '<div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск" aria-label="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search">' + (W3 && !TOUCH ? '<kbd title="Нажмите «/», чтобы искать">/</kbd>' : "") + '</div><div class="mflt" id="mflt" hidden></div>';
   const m = W3
-    ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
-    : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
+    ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
+    : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div><div class="card" id="mlist">' + SK.mrows(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
+  else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
   m.onclose = () => { if (SHBOX === acc0) SHBOX = ""; if (oc0) oc0(); };
-  accBar(m, acc0);
-  m.querySelector("#mnew").onclick = () => compose();
+  let SHL = [], SHC = {};
+  accBar(m, acc0, (L, c) => { SHL = L; SHC = c; });
+  m.querySelector("#mnew").onclick = () => compose(acc0 ? { acc: acc0 } : {});
   const schedBtn = () => call("mysched").then((r) => {
     const n = (r.list || []).length, old = m.querySelector("#msch"); if (old) old.remove();
     if (!n) return;
@@ -224,16 +228,19 @@ async function mailsPage(fid, acc) {
     (W3 ? m.querySelector(".m3f") : m.querySelector("#mlist")).insertAdjacentElement(W3 ? "beforeend" : "beforebegin", b);
   }).catch(() => null);
   schedBtn();
-  const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread");
-  // Телефон: папки не влезают — стрелка «ещё» прокручивает ленту
+  const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread"), m3 = m.querySelector(".m3");
+  // Телефон: папки — списком под названием папки в шапке, поиск — за значком
+  const hdb = m.querySelector(".pghd b");
+  let mft = null;
   if (!W3) {
-    const w = document.createElement("div"), nb = document.createElement("button");
-    w.className = "segw"; seg.before(w); w.appendChild(seg);
-    nb.className = "segm"; nb.type = "button"; nb.setAttribute("aria-label", "Ещё папки"); nb.innerHTML = ic("chev");
-    nb.onclick = () => { hap("s"); seg.scrollBy({ left: seg.clientWidth * 0.7, behavior: "smooth" }); };
-    w.appendChild(nb);
+    hdb.outerHTML = '<button class="mft" id="mft" aria-haspopup="dialog">' + (acc0 ? '<small class="mfa">' + e(acc0) + "</small>" : "") + '<span class="mfn">Почта</span>' + ic("chev", "dn") + '</button><span class="pgsp"></span><button class="ib mfsr" id="mfsr" aria-label="Поиск" title="Поиск">' + ic("search") + "</button>";
+    mft = m.querySelector("#mft");
+    mft.onclick = () => { hap("s"); fsheet(); };
+    m.querySelector("#mfsr").onclick = () => { const w = m.querySelector("#msw"); w.hidden = !w.hidden; if (!w.hidden) qi.focus(); else if (qi.value || fAct()) { qi.value = ""; Q = ""; for (const k in F) F[k] = k === "d" ? 0 : k === "fr" ? "" : false; fdraw(); open(cur); } };
   }
   let ALL = [], FL = [], FP = {}, showHid = false, cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0, busy = false, IO = null;
+  const F = { u: false, a: false, fr: "", d: 0, all: false };
+  const fAct = () => !!(F.u || F.a || F.fr || F.d || F.all);
   const SEL = new Set();
   let lastPick = null;
   const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0, parent: "" }); return l; };
@@ -360,25 +367,28 @@ async function mailsPage(fid, acc) {
   };
   const head = () => {
     const f = fo(), h2 = box.querySelector("h2"); if (!h2) return;
-    if (Q) { h2.innerHTML = "Найдено в «" + e(fnm(f)) + "»: " + total; return; }
+    if (Q || fAct()) { h2.innerHTML = "Найдено " + (F.all ? "во всех папках" : "в «" + e(fnm(f)) + "»") + ": " + total; return; }
     h2.innerHTML = e(fnm(f)) + ": " + total + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
-      '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>";
-    h2.querySelector(".fopt").onclick = () => fmenu(f);
+      '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>" +
+      (W3 ? '<button class="fopt flay" aria-label="Вид" title="Вид списка и письма">' + ic("cols") + "</button>" : "");
+    h2.querySelector(".fopt:not(.flay)").onclick = () => fmenu(f);
+    const lb = h2.querySelector(".flay"); if (lb) lb.onclick = laySheet;
   };
   const more = async () => {
     if (busy) return;
     busy = true;
     const g = gen, f = fo();
     try {
-      const r = await call("mymails", Q ? { pos: pos, box: cur, q: Q } : { pos: pos, box: cur });
+      const r = await call("mymails", Object.assign({ pos: pos, box: cur }, Q ? { q: Q } : {}, fAct() ? { f: F } : {}));
       if (g !== gen) return;
       total = r.total;
       if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); }
       const old = box.querySelector("#mm"); if (old) old.remove();
-      if (!r.list.length && !pos && Q) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
+      if (!r.list.length && !pos && (Q || fAct())) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
       else if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
       if (!pos) st = { g: "" };
-      box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st));
+      box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName }));
+      if (Q) hlRows(box, Q);
       pos += r.list.length;
       if (pos < total && r.list.length) {
         box.insertAdjacentHTML("beforeend", '<div class="btns" id="mm"><button class="sec">Показать ещё</button></div>');
@@ -396,7 +406,7 @@ async function mailsPage(fid, acc) {
     drag: W3 && !TOUCH,
   });
   const open = (id) => {
-    if (rd && id !== cur) rd.innerHTML = mEmpty();
+    if (rd && id !== cur) { if (rd.dataset.mid && rd.close) rd.close(); else paneHome(rd); }
     if (id !== cur) { SEL.clear(); lastPick = null; }
     cur = id; pos = 0; gen++; busy = false;
     if (IO) IO.disconnect();
@@ -442,15 +452,119 @@ async function mailsPage(fid, acc) {
     const on = seg.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" });
     const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
     seg.onscroll = fend; fend();
-    const ib = ALL.find((x) => x.role === "inbox"); if (ib) setUnread(ib.unread);
+    const ib = ALL.find((x) => x.role === "inbox"); if (ib && !acc0) setUnread(ib.unread);
+    if (mft) { const f = fo(); mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (f.unread && f.role !== "trash" ? ' <span class="cnt">' + f.unread + "</span>" : ""); }
+    if (rd && !rd.dataset.mid) paneHome(rd);
   };
   // Счётчики папок — тихо, без перерисовки списка
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); }).catch(() => null);
-  if (FL.length) chips(); else seg.style.display = "none";
+  if (FL.length) chips(); else if (W3) seg.style.display = "none";
   // Поиск по текущей папке: через полсекунды после ввода
   const qi = m.querySelector("#msq");
-  qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { const v = qi.value.trim(); if (v === Q) return; Q = v; open(cur, true); }, 450); };
+  qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { const v = qi.value.trim(); if (v === Q) return; Q = v; fshow(); open(cur, true); }, 450); };
   qi.onkeydown = (ev) => { if (ev.key === "Escape" && qi.value) { ev.stopPropagation(); qi.value = ""; qi.oninput(); } };
+  // Фильтры поиска
+  const flt = m.querySelector("#mflt");
+  let qfoc = false;
+  const fshow = () => { flt.hidden = !(qfoc || Q || fAct()); };
+  const PER = { 7: "За неделю", 30: "За месяц", 365: "За год" };
+  const fdraw = () => {
+    flt.innerHTML = [["u", "Непрочитанные", "mail"], ["a", "С вложениями", "clip"], ["fr", F.fr ? "От: " + F.fr : "От кого…", "user"], ["d", PER[F.d] || "За всё время", "clock"], ["all", "Во всех папках", "folder"]]
+      .map((x) => '<button type="button" data-fk="' + x[0] + '" class="' + (F[x[0]] ? "on" : "") + '">' + ic(x[2]) + e(x[1]) + "</button>").join("") +
+      (fAct() ? '<button type="button" data-fk="x" class="mut">' + ic("x") + "Сбросить</button>" : "");
+    flt.querySelectorAll("[data-fk]").forEach((b) => {
+      b.onmousedown = (ev) => ev.preventDefault();
+      b.onclick = async () => {
+        const k = b.dataset.fk;
+        if (k === "x") { F.u = F.a = F.all = false; F.fr = ""; F.d = 0; }
+        else if (k === "fr") { const v = await askText("От кого", "Имя, адрес или домен отправителя", F.fr, "Найти"); if (v === null) return; F.fr = v.trim().slice(0, 100); }
+        else if (k === "d") F.d = F.d === 0 ? 7 : F.d === 7 ? 30 : F.d === 30 ? 365 : 0;
+        else F[k] = !F[k];
+        hap("s"); fdraw(); fshow(); open(cur, true);
+      };
+    });
+  };
+  fdraw();
+  qi.addEventListener("focus", () => { qfoc = true; fshow(); });
+  qi.addEventListener("blur", () => { qfoc = false; setTimeout(fshow, 150); });
+  // Имя папки у строки — когда список из разных папок
+  const fName = (id) => (cur === "@flagged" || F.all ? (ALL.find((x) => x.id === id) ? fnm(ALL.find((x) => x.id === id)) : "") : "");
+  // Телефон: папки шторкой (и общие ящики сверху)
+  const fsheet = () => {
+    const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
+    const s = sheet((SHL.length ? '<div class="lbl">Ящики</div><div class="mmenu accl">' + SHL.map((x) => '<button data-sa="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) + '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + "</small></span>" + (SHC[x.a] ? '<span class="cnt">' + SHC[x.a] + "</span>" : "") + "</button>").join("") + "</div>" : "") +
+      '<div class="lbl">Папки</div><div class="mmenu fsh">' + FL.map((x) => {
+        const c = fColor(x, FP);
+        return '<button data-sf="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" + ic(fIcon(x, FP), c ? "fcol" : "") + "<span>" + e(fnm(x)) + "</span>" +
+          (x.unread && x.role !== "trash" ? '<span class="cnt">' + x.unread + "</span>" : "") + "</button>";
+      }).join("") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
+      '<div class="muted fshh">Долгое нажатие на папку — переименовать, цвет, порядок</div>');
+    s.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.sa === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.sa); }));
+    s.querySelectorAll("[data-sf]").forEach((b) => {
+      const id = b.dataset.sf, f = ALL.find((x) => x.id === id);
+      let tm = 0, lp = false;
+      b.onclick = () => {
+        if (lp) { lp = false; return; }
+        s.close();
+        if (id === "@new") return folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
+        if (id === "@hid") { showHid = !showHid; FL = folderTree(ALL, FP, showHid); chips(); return fsheet(); }
+        if (id !== cur || Q || fAct()) { hap("s"); open(id); }
+      };
+      if (!f) return;
+      b.addEventListener("pointerdown", () => { lp = false; clearTimeout(tm); tm = setTimeout(() => { lp = true; hap("i", "medium"); s.close(); fmenu(f); }, 480); });
+      for (const t of ["pointerup", "pointercancel", "pointerleave", "pointermove"]) b.addEventListener(t, (ev) => { if (t !== "pointermove" || Math.abs(ev.movementY) > 3) clearTimeout(tm); });
+      b.addEventListener("contextmenu", (ev) => { ev.preventDefault(); clearTimeout(tm); if (!lp) { s.close(); fmenu(f); } });
+    });
+  };
+  // Компьютер: вид — письмо справа, письмо вместо списка, компактный список
+  const lay = () => {
+    if (!m3) return;
+    m3.classList.toggle("nop", PREF.mlay === "nop"); m3.classList.toggle("cmp", PREF.mlay === "cmp");
+    if (PREF.mlay === "nop") rd.dataset.back = "1"; else { delete rd.dataset.back; m3.classList.remove("rd"); }
+    if (PREF.mlay === "nop" && rd.dataset.mid) m3.classList.add("rd");
+  };
+  const laySheet = () => {
+    const o = [["", "cols", "Письмо справа", "Список и письмо рядом"], ["nop", "mail", "Письмо на месте списка", "Письмо открывается крупно, назад — стрелкой или Esc"], ["cmp", "list", "Компактный список", "Одна строка на письмо, больше писем на экране"]];
+    const s = sheet("<h3>" + ic("cols") + ' Вид почты</h3><div class="mmenu lays">' + o.map((x) => '<button data-ly="' + x[0] + '" class="' + ((PREF.mlay || "") === x[0] ? "on" : "") + '">' + ic(x[1]) + '<span class="t"><b>' + x[2] + "</b><small>" + x[3] + "</small></span>" + ((PREF.mlay || "") === x[0] ? ic("check") : "") + "</button>").join("") + "</div>");
+    s.querySelectorAll("[data-ly]").forEach((b) => (b.onclick = () => { PREF.mlay = b.dataset.ly; savePrefs(); s.close(); hap("s"); lay(); }));
+  };
+  if (rd) {
+    rd.onopen = () => { if (PREF.mlay === "nop") m3.classList.add("rd"); };
+    rd.onshut = () => m3.classList.remove("rd");
+    // Пустая правая колонка: сколько непрочитанных, «Ждут ответа», клавиши
+    let WAIT = null;
+    rd.home = () => {
+      const ib = ALL.find((x) => x.role === "inbox"), un = ib ? ib.unread || 0 : 0;
+      rd.innerHTML = '<div class="m3e mhome"><span class="mhi">' + ic(un ? "mail" : "check") + "</span><h3>" + (un ? un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + (cur === (ib || {}).id ? "" : " во «Входящих»") : "Всё прочитано") + "</h3>" +
+        '<div class="muted">Выберите письмо в списке — оно откроется здесь.</div>' + (un && ib && cur !== ib.id ? '<div class="btns"><button class="sec" id="mhin">' + ic("in") + "Открыть «Входящие»</button></div>" : "") +
+        '<div id="mhw"></div>' +
+        (TOUCH ? "" : '<div class="mkeys"><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></div>') + "</div>";
+      const hi = rd.querySelector("#mhin"); if (hi) hi.onclick = () => { hap("s"); open(ib.id); };
+      const wd = () => {
+        const w = rd.querySelector("#mhw"); if (!w || !WAIT || !WAIT.length) return;
+        w.innerHTML = '<div class="card feed mhwt"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + '</span></span></h2>' + WAIT.slice(0, 5).map((x) => mailRow(x, false)).join("") + "</div>";
+        w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
+      };
+      if (WAIT || acc0) wd();
+      else { WAIT = []; call0("my_more").then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
+    };
+    lay();
+    if (!rd.dataset.mid) paneHome(rd);
+  }
+  // Клавиши (компьютер): / — поиск, J/K — соседние письма, C — новое, R — ответить
+  if (W3) m.addEventListener("keydown", (ev) => {
+    const t = ev.target;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector(".modal") || (t && (t.closest("input,textarea,select,[contenteditable]")))) return;
+    const k = ev.key.toLowerCase();
+    if (ev.key === "/") { ev.preventDefault(); qi.focus(); qi.select(); }
+    else if (k === "j" || k === "k" || k === "о" || k === "л") {
+      ev.preventDefault(); const d = k === "j" || k === "о" ? 1 : -1;
+      if (rd.dataset.mid && rd.mnav) rd.mnav(d); else { const r = box.querySelector(".ml[data-mid]"); if (r) r.click(); }
+    }
+    else if (k === "c" || k === "с") { ev.preventDefault(); compose(acc0 ? { acc: acc0 } : {}); }
+    else if ((k === "r" || k === "к") && rd.dataset.mid) { const b = rd.querySelector('[data-rp="re"]'); if (b) { ev.preventDefault(); b.click(); } }
+    else if (ev.key === "Escape" && rd.dataset.mid && rd.close && !SEL.size) { ev.preventDefault(); rd.close(); box.querySelectorAll(".ml.sel").forEach((x) => x.classList.remove("sel")); }
+  });
   m.refresh = async () => {
     try { await loadFL(); if (FL.length) { seg.style.display = ""; chips(); } } catch (x) { /* список останется прежним */ }
     if (!ALL.some((x) => x.id === cur)) cur = (ALL.find((x) => x.role === "inbox") || {}).id || "";
@@ -459,10 +573,10 @@ async function mailsPage(fid, acc) {
   // Новые письма появляются сами: раз в 30 секунд, пока страница на экране
   const live = setInterval(async () => {
     if (!m.isConnected) return clearInterval(live);
-    if (document.hidden || Q || SEL.size || busy || cur === "@flagged" || !box.querySelector("h2")) return;
+    if (document.hidden || Q || fAct() || SEL.size || busy || cur === "@flagged" || !box.querySelector("h2")) return;
     let r;
     try { r = await call0("mymails", { pos: 0, box: cur }); } catch (x) { return; }
-    if (!m.isConnected || Q || SEL.size) return;
+    if (!m.isConnected || Q || fAct() || SEL.size) return;
     const have = new Set([...box.querySelectorAll(".ml[data-mid]")].map((x) => x.dataset.mid)), top = [];
     for (const x of r.list || []) { if (have.has(x.id)) break; top.push(x); }
     if (!top.length) return;
@@ -476,16 +590,46 @@ async function mailsPage(fid, acc) {
   }, 30000);
   open(cur);
 }
-// Переключатель «мой ящик / общие» над письмами — если пользователь участник общего ящика
-function accBar(m, acc0) {
-  call("myshared").then((r) => {
+// Переключатель ящиков (мой и общие: info@, sales@) — с непрочитанными во «Входящих» каждого.
+// Компьютер: кнопка над «Написать»; телефон: список ящиков в шторке папок (cb отдаёт его странице)
+function accBar(m, acc0, cb) {
+  call("myshared").then(async (r) => {
     const L = r.list || [];
     if (!L.length || !m.isConnected) return;
-    const d = document.createElement("div"); d.className = "accb";
-    d.innerHTML = ic("userp") + '<div class="seg">' + [{ a: "", name: "Мой ящик" }].concat(L).map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '" title="' + e(x.a || myBox()) + '">' + e(x.a ? x.a.split("@")[0] + "@" : x.name) + "</button>").join("") + "</div>";
-    d.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
-    const host = m.querySelector(".m3f") || m.querySelector(".pgc");
-    host.insertAdjacentElement("afterbegin", d);
+    const all = [{ a: "", name: "" }].concat(L), cnt = {};
+    await Promise.all(all.slice(0, 8).map((x) => call0("myfolders", { acc: x.a || myBox() }).then((f) => { const ib = (f.folders || []).find((y) => y.role === "inbox"); cnt[x.a] = ib ? ib.unread || 0 : 0; }).catch(() => null)));
+    if (!m.isConnected) return;
+    if (cb) cb(all, cnt);
     if (acc0) { const t = m.querySelector(".pghd b"); if (t) t.textContent = "Общий ящик " + acc0; }
+    const host = m.querySelector(".m3f"); if (!host) return;
+    const c = all.find((x) => x.a === acc0) || all[0], other = all.filter((x) => x.a !== acc0).reduce((s, x) => s + (cnt[x.a] || 0), 0);
+    const d = document.createElement("button"); d.className = "accd"; d.type = "button"; d.setAttribute("aria-haspopup", "dialog");
+    d.innerHTML = avatar(c.name || c.a || ME.name, c.a || myBox()) + '<span class="t"><b>' + e(c.a ? c.name || c.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(c.a || myBox()) + "</small></span>" +
+      (other ? '<span class="cnt" title="Непрочитанные в других ящиках">' + other + "</span>" : "") + ic("chev", "dn");
+    d.onclick = () => {
+      const s = sheet("<h3>" + ic("userp") + ' Ящики</h3><div class="mmenu accl">' + all.map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) +
+        '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + (x.a === acc0 ? ic("check") : "") + "</button>").join("") + "</div>");
+      s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
+    };
+    host.insertAdjacentElement("afterbegin", d);
   }).catch(() => null);
+}
+// Найденные слова — подсветкой в строках писем
+function hlRows(root, q) {
+  const w = String(q || "").trim().split(/\s+/).filter((x) => x.length > 1).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!w.length) return;
+  const re = new RegExp("(" + w.join("|") + ")", "gi");
+  root.querySelectorAll(".ml:not([data-hl])").forEach((r) => {
+    r.dataset.hl = "1";
+    r.querySelectorAll(".mf>span:first-child, .ms, .mp").forEach((el) => {
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), ns = [];
+      while (tw.nextNode()) ns.push(tw.currentNode);
+      ns.forEach((n) => {
+        if (n.parentNode.closest(".tnb,.msz,.mfc,.dsn,.snz")) return;
+        re.lastIndex = 0; if (!re.test(n.nodeValue)) return;
+        const f = document.createElement("span"); f.innerHTML = e(n.nodeValue).replace(re, "<mark>$1</mark>");
+        n.replaceWith(...f.childNodes);
+      });
+    });
+  });
 }

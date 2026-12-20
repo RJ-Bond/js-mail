@@ -47,7 +47,7 @@ const BC = {
   keep: ["me", "my", "my_more", "myfolders", "mymails", "dash"],
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
   put(a, x, r) {
-    if (PREVIEW || !BC.keep.includes(a) || (x && x.pos) || (a === "mymails" && x && x.q)) return;
+    if (PREVIEW || !BC.keep.includes(a) || (x && x.pos) || (a === "mymails" && x && (x.q || x.f))) return;
     const w = BC.who(); if (!w) return;
     let o = BC.get() || { w, d: {} };
     o.w = w; o.at = Date.now(); o.d[preKey(a, x)] = r;

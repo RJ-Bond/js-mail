@@ -83,7 +83,28 @@ async function vPeople() {
   bindSwipe(M);
 }
 let UNREAD = 0;
-function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); }
+function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); tabUnread(UNREAD); }
+// Сайт в браузере: число непрочитанных в заголовке вкладки и кружок на значке
+function tabUnread(n) {
+  if (INMAX() || PREVIEW) return;
+  const t0 = tabUnread.t0 || (tabUnread.t0 = document.title.replace(/^\(\d+\+?\)\s*/, ""));
+  document.title = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + t0;
+  const ln = document.querySelector('link[rel="icon"]'); if (!ln) return;
+  if (!tabUnread.h0) tabUnread.h0 = ln.href;
+  if (!n) { ln.href = tabUnread.h0; return; }
+  const im = tabUnread.im || (tabUnread.im = new Image());
+  const draw = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const x = c.getContext("2d"); x.drawImage(im, 0, 0, 64, 64);
+      const s = n > 99 ? "99" : String(n), r = s.length > 1 ? 19 : 16;
+      x.fillStyle = "#ef4444"; x.beginPath(); x.arc(64 - r, r, r, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#fff"; x.font = "bold " + (s.length > 1 ? 22 : 26) + "px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(s, 64 - r, r + 1);
+      ln.href = c.toDataURL("image/png");
+    } catch (y) { /* значок без кружка */ }
+  };
+  if (im.complete && im.naturalWidth) draw(); else { im.onload = draw; if (!im.src) im.src = tabUnread.h0; }
+}
 function setBadge(n, t, cls) {
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");

@@ -36,6 +36,9 @@ check "список писем" '.total >= 1 and (.list | length) >= 1 and (.lis
 MID=$(jq -r '.list[0].id' <<<"$L"); W=$(jq -r '.list[0].subj | split(" ")[0]' <<<"$L")
 r=$(api mymails "$(jq -cn --arg b "$IB" --arg q "$W" '{pos: 0, box: $b, q: $q}')"); check "поиск по слову из темы «$W»" '.total >= 1' "$r"
 r=$(api mymails "$(jq -cn --arg b "$IB" '{pos: 0, box: $b, q: "zzqqxxnotfound123"}')"); check "поиск без совпадений" '.total == 0' "$r"
+r=$(api mymails "$(jq -cn --arg b "$IB" '{pos: 0, box: $b, f: {all: true, d: 3650}}')"); check "фильтры: во всех папках за 10 лет, у строки папка" '.total >= 1 and (.list[0].mb | length) > 0 and (.list[0] | has("sz"))' "$r"
+r=$(api mymails "$(jq -cn --arg b "$IB" '{pos: 0, box: $b, f: {fr: "zzqq-nobody-sender"}}')"); check "фильтр «от кого» без совпадений" '.total == 0' "$r"
+r=$(api mysend '{"to":"x@example.com","subj":"t","text":"t","acc":"nobody-shared@example.invalid"}'); check "отправка от чужого общего ящика — отказ" '.error | test("Нет доступа")' "$r"
 r=$(api mymail "$(jq -cn --arg i "$MID" '{id: $i}')"); check "письмо открывается" 'has("subj") and has("thr") and has("unsub") and (.error == null)' "$r"
 
 r=$(api mymailact "$(jq -cn --arg i "$MID" '{id: $i, op: "flag"}')"); check "отметить важным" '.ok == true' "$r"

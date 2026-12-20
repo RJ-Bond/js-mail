@@ -291,27 +291,30 @@ dsn_is() { # АДРЕС_ОТПРАВИТЕЛЯ ТЕМА
   [[ "${2,,}" =~ $DSN_SUBJ_RE ]]
 }
 dsn_info() { # СВОЙ_АДРЕС ТЕМА ТЕКСТ → {why, rcpt:[…], line, temp}
-  local own="${1,,}" s="${2,,}" t="${3:0:20000}" why temp=false rc line
+  local own="${1,,}" s="${2,,}" t="${3:0:20000}" why temp=false rc line kind=other osj
   if [[ "$s" =~ delay|задерж|warning ]] || grep -qiE 'still (trying|attempting)|will (retry|continue to (try|attempt))|temporary (problem|failure)|временн' <<<"$t"; then
-    temp=true; why="Письмо пока не доставлено — сервер ещё пытается. Если не получится, придёт ещё одно сообщение"
+    temp=true; kind=temp; why="Письмо пока не доставлено — сервер ещё пытается. Если не получится, придёт ещё одно сообщение"
   elif grep -qiE 'no mx record|failed to lookup|nxdomain|host or domain name not found|domain (name )?not found|unrouteable|no such domain' <<<"$t"; then
-    why="Нет такого домена — проверьте часть адреса после @"
+    kind=domain; why="Нет такого домена — проверьте часть адреса после @"
   elif grep -qiE '5\.1\.[0-9]|user unknown|unknown user|no such (user|mailbox|recipient)|does ?n.t exist|not exist|recipient address rejected|mailbox unavailable|mailbox not found|invalid (recipient|mailbox)|address rejected|not found|нет такого|не существует' <<<"$t"; then
-    why="У получателя нет такого адреса — проверьте написание"
+    kind=user; why="У получателя нет такого адреса — проверьте написание"
   elif grep -qiE '5\.2\.2|4\.2\.2|quota|mailbox (is )?full|insufficient storage|переполнен' <<<"$t"; then
-    why="Ящик получателя переполнен — попробуйте позже или свяжитесь с ним иначе"
+    kind=full; why="Ящик получателя переполнен — попробуйте позже или свяжитесь с ним иначе"
   elif grep -qiE '5\.3\.4|too (large|big)|size limit|exceeds.*size|message size' <<<"$t"; then
-    why="Письмо слишком большое для получателя — уменьшите вложения или отправьте ссылкой"
+    kind=big; why="Письмо слишком большое для получателя — уменьшите вложения или отправьте ссылкой"
   elif grep -qiE '5\.7\.[0-9]|spam|block(ed|list)|black ?list|policy|spf|dkim|dmarc|reputation|refused|denied' <<<"$t"; then
-    why="Сервер получателя отклонил письмо как подозрительное. Сообщите администратору — он проверит настройки сервера"
+    kind=spam; why="Сервер получателя отклонил письмо как подозрительное. Сообщите администратору — он проверит настройки сервера"
   elif grep -qiE 'timed? ?out|connection refused|could not connect|unreachable|network' <<<"$t"; then
-    why="Сервер получателя не отвечает — попробуйте позже"
+    kind=down; why="Сервер получателя не отвечает — попробуйте позже"
   else
     why="Сервер получателя не принял письмо"
   fi
   rc=$(grep -oiE '[a-z0-9._%+=-]+@[a-z0-9.-]+\.[a-z]{2,}' <<<"$t" | tr 'A-Z' 'a-z' | awk -v o="$own" '$0 != o && $0 !~ /^(mailer-daemon|postmaster)@/ && !s[$0]++ && n++ < 3' || true)
   line=$(grep -m1 -iE 'code [45][0-9][0-9]|[45][0-9][0-9][ -][45]\.[0-9]|failed to lookup|rejected|said:' <<<"$t" | tr -s ' \t' ' ' | cut -c1-300 || true)
-  jq -cn --arg w "$why" --arg r "$rc" --arg l "$line" --argjson tp "$temp" '{why: $w, rcpt: ($r | split("\n") | map(select(. != ""))), line: $l, temp: $tp}'
+  # Тема исходного письма — если сервер вложил его заголовки в отчёт
+  osj=$(grep -m1 -iE '^Subject: ' <<<"$t" | sed -E 's/^[Ss]ubject: *//' | tr -d '\r' | cut -c1-250 || true)
+  [[ "$osj" != *"=?"* ]] || osj=""
+  jq -cn --arg w "$why" --arg r "$rc" --arg l "$line" --argjson tp "$temp" --arg k "$kind" --arg sj "$osj" '{why: $w, rcpt: ($r | split("\n") | map(select(. != ""))), line: $l, temp: $tp, kind: $k, subj: $sj}'
 }
 
 # Очистить корзину или спам: АДРЕС trash|junk → сколько писем удалено
