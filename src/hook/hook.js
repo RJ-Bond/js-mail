@@ -1,10 +1,10 @@
 // JS Mail: события MAX (webhook) и веб-панель / мини-приложение MAX.
 // Запросы панели проверяются здесь (подпись MAX или одноразовая ссылка из бота),
 // а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
-const http = require('http'), fs = require('fs'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
 const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
-let n = 0;
+let n = 0, PAGE = null;
 for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
@@ -17,6 +17,12 @@ const put = (dir, body) => {
 const base = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const send = (res, code, type, body, extra) => { res.writeHead(code, Object.assign({ 'Content-Type': type }, base, extra || {})); res.end(body); };
 const json = (res, code, o) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(o));
+// Большие ответы (списки писем, обзор) — сжатыми, если клиент умеет
+const jsonz = (req, res, o) => {
+  const b = Buffer.from(JSON.stringify(o));
+  if (b.length < 1400 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'application/json; charset=utf-8', b);
+  return send(res, 200, 'application/json; charset=utf-8', zlib.gzipSync(b), { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+};
 const text = (res, code, s) => send(res, code, 'text/plain; charset=utf-8', s);
 function body(req, max, cb) {
   const parts = []; let size = 0, big = false;
@@ -112,10 +118,10 @@ function api(req, res) {
         }
         if (o.error === 'auth' && String(sid || '').startsWith('w.')) return json(res, 401, { error: 'auth' });
         o.sid = sid;
-        return json(res, 200, o);
+        return jsonz(req, res, o);
       }
       if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя', sid }); }
-      setTimeout(tick, 100);
+      setTimeout(tick, Date.now() - t0 < 3000 ? 40 : 150);
     });
     tick();
   });
@@ -173,9 +179,19 @@ http.createServer((req, res) => {
   if (WEB && url.startsWith(APP)) {
     const rest = url.slice(APP.length);
     if (req.method === 'GET' && (rest === '' || rest === 'index.html')) {
-      let html;
-      try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-      return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': CSP });
+      // Страница ~0,5 МБ: отдаём сжатой и с ETag — повторное открытие получает «304, не изменилась»
+      let st;
+      try { st = fs.statSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
+      const key = st.mtimeMs + ':' + st.size;
+      if (!PAGE || PAGE.key !== key) {
+        let html;
+        try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
+        PAGE = { key, html, gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+      }
+      const hd = { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache', ETag: PAGE.etag, Vary: 'Accept-Encoding' };
+      if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
+      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', PAGE.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      return send(res, 200, 'text/html; charset=utf-8', PAGE.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));

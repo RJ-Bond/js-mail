@@ -34,7 +34,10 @@ sys_json() {
   local l1 l5 l15 st sw cr ca
   read -r l1 l5 l15 _ </proc/loadavg
   sw=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{printf "%d %d", (t-f)*1024, t*1024}' /proc/meminfo)
-  cr=$(docker ps -q 2>/dev/null | grep -c . || true); ca=$(docker ps -aq 2>/dev/null | grep -c . || true)
+  # Служебные контейнеры Nextcloud AIO запускаются ненадолго и сами останавливаются — их не считаем
+  local cl
+  cl=$(docker ps -a --format '{{.Names}} {{.State}}' 2>/dev/null | grep -Ev '^nextcloud-aio-(watchtower|domaincheck|borgbackup) (exited|created)$' || true)
+  cr=$(grep -c ' running$' <<<"$cl" || true); ca=$(grep -c . <<<"$cl" || true)
   st=$( { [[ -r "$SYS_HISTORY" ]] && cat "$SYS_HISTORY"; } | awk 'NF == 3 { printf "[%d,%d,%d]\n", $1, $2, $3 }' | jq -sc .)
   jq -cn --arg c "$(cpu_pct)" --arg l1 "$l1" --arg l5 "$l5" --arg l15 "$l15" --arg n "$(nproc 2>/dev/null || echo 1)" --arg t "$(cpu_temp)" \
     --arg su "${sw% *}" --arg stt "${sw#* }" --arg cr "${cr:-0}" --arg ca "${ca:-0}" --argjson h "${st:-[]}" \

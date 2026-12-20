@@ -12,7 +12,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       k=$(jq -r '.inv // ""' <<<"$args"); l=""
       [[ -z "$k" ]] || l=$(inv_valid "$k") || l=""
       jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" \
-        '{host: $h, mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), quota: ($q | tonumber? // 0),
+        '{host: $h, mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), bot: (if $bu != "" then "https://max.ru/" + $bu else "" end), quota: ($q | tonumber? // 0),
           inv: (if $iv == "" then null else ($iv | split("\t") | {dom: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)}) end)}' ;;
     wlogin)
       a=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); p=$(jq -r '.pass // ""' <<<"$args")

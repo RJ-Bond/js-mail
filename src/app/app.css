@@ -1399,3 +1399,58 @@ button.sec>.mxi:first-child{margin-right:8px}
 @media (min-width:760px){
   .pfh::after{content:"";position:absolute;top:0;right:0;bottom:0;height:auto;border:0;border-radius:0;width:min(58%,620px);background:url(img/prof.webp) right center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%);pointer-events:none;z-index:0}
 }
+
+/* Ленты кнопок: тающий край, пока не докрутили; короткие наборы — на всю ширину */
+.seg.ovf:not(.end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.seg.fit{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}
+.seg.fit button{padding:8px 4px;white-space:normal;text-align:center;line-height:1.2;min-width:0}
+/* Адрес сервера в тексте не рвётся посередине; если совсем не влезает — переносится целиком */
+p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* «Обзор»: числа месяца не рвутся по буквам; нагрузка на телефоне — в одну строку */
+.mvals{flex-wrap:wrap;justify-content:flex-end;gap:2px 10px!important}
+.mvals>span{white-space:nowrap}
+.ldh{display:none;font-size:11px;color:var(--mute)}
+.ldb{flex-wrap:nowrap}
+@media (max-width:520px){.ldc small{display:none}.ldc{padding:3px 7px}.ldh{display:block}}
+/* «Почта»: поиск над списком */
+.msrch{position:relative;margin:0 0 12px}
+.msrch .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mute);pointer-events:none}
+.msrch input{width:100%;padding-left:36px;margin:0;border-radius:12px}
+/* «Почта» на ПК — раздел, а не страница поверх: без «Назад» и без второй полосы прокрутки */
+.page.full{overflow:hidden}
+.page.full .pghd .pgb{display:none}
+.page.full .pghd b{font-size:17px;padding-left:8px}
+.page.full .m3{grid-template-columns:220px minmax(340px,1fr) minmax(0,1.35fr)}
+.page.full .m3l,.page.full .m3r{height:calc(100vh - 80px);max-height:none}
+.page.full .m3f{max-height:calc(100vh - 80px);overflow:auto;scrollbar-width:thin}
+.cnt.warn{background:rgba(217,119,6,.12);color:var(--warn)}
+.sph2{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
+/* «Ещё N» под длинным списком; ссылка-кнопка на бота */
+.morer{width:100%;margin-top:8px}
+#pfbot{margin-top:10px}
+#pfbot a{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+/* Ящик без ограничения размера: та же полоса, пунктиром */
+.bar.inf{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
+/* «Люди»: переключатель в строке, кнопки приглашения в одну строку */
+.nw{white-space:nowrap}
+.swv{display:inline-block;position:relative;width:44px;height:26px;border-radius:99px;background:var(--line);transition:background .2s;vertical-align:middle}
+.swv i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.swv.on{background:var(--ok)}
+.swv.on i{transform:translateX(18px)}
+.iact{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+.iact .ib{padding:9px 11px;flex:none}
+.iact .ib .ico{margin:0}
+.iact .dz{color:var(--bad)}
+/* «События»: цвет — у самого кружка значка, без точки поверх */
+.evt .ev .i::after{display:none}
+.ev .i:not(.ok):not(.bad):not(.warn){background:rgba(79,70,229,.12);color:var(--acc)}
+.evt .ev .i.ok{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px rgba(22,163,74,.35)}
+.evt .ev .i.bad{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px rgba(220,38,38,.4)}
+.evt .ev .i.warn{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px rgba(217,119,6,.4)}
+/* «Обзор» на ПК: число и график в одну строку — плитки ниже, без пустоты */
+@media (min-width:900px){
+  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar)){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:14px}
+  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.th{grid-column:1/-1;align-self:start}
+  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk{margin-top:0!important}
+  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk svg{margin-top:0!important}
+}

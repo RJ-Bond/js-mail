@@ -167,8 +167,17 @@ st_configure() {
 }
 
 # Домены Stalwart: строки "id<TAB>имя"
+# Список доменов почти не меняется: обработчик сайта (MB_RES_CACHE=1) берёт его из файла не старше минуты.
+# Добавление и удаление домена файл сбрасывают.
+ST_DOM_FILE="$BASE_DIR/st-domains.cache"
 st_domains() {
-  st_cli query domain --fields id,name --json 2>/dev/null | jq -r '[.id, .name] | @tsv' 2>/dev/null
+  local out
+  if [[ "${MB_RES_CACHE:-0}" == "1" && -s "$ST_DOM_FILE" ]] && (( $(date +%s) - $(stat -c %Y "$ST_DOM_FILE" 2>/dev/null || echo 0) < 60 )); then
+    cat "$ST_DOM_FILE"; return 0
+  fi
+  out=$(st_cli query domain --fields id,name --json 2>/dev/null | jq -r '[.id, .name] | @tsv' 2>/dev/null)
+  if [[ "${MB_RES_CACHE:-0}" == "1" && -n "$out" ]]; then printf '%s\n' "$out" >"$ST_DOM_FILE.$$" && mv -f "$ST_DOM_FILE.$$" "$ST_DOM_FILE"; fi
+  [[ -z "$out" ]] || printf '%s\n' "$out"
 }
 
 st_domain_id() {
@@ -180,6 +189,7 @@ st_ensure_domain() {
   local id
   id=$(st_domain_id "$1")
   if [[ -z "$id" ]]; then
+    rm -f "$ST_DOM_FILE"
     st_cli create domain --field name="$1" >/dev/null 2>&1 || { warn "Stalwart: не удалось добавить домен $1."; return 1; }
     id=$(st_domain_id "$1")
     [[ -n "$id" ]] || return 1
@@ -197,6 +207,7 @@ st_domain_accounts() {
 # Удаляет домен вместе с его ключами DKIM; домены с ящиками не удаляются
 st_delete_domain() {
   local id="$1" ids
+  rm -f "$ST_DOM_FILE"
   if [[ -n "$(st_domain_accounts "$id")" ]]; then return 2; fi
   ids=$(st_cli query dkimsignature --where domainId="$id" --fields id --json 2>/dev/null \
     | jq -r '.id' 2>/dev/null | paste -sd, - || true)

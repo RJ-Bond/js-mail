@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" me my mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+WEB_RO=" multi me my my_more mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
 web_one() { # ИМЯ ЗАПРОС
   local out
   out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
@@ -38,6 +38,24 @@ web_api() {
   local q="$1" uid nm act args role=none box out rc=0 a np x
   uid=$(jq -r '.uid // empty' <<<"$q"); nm=$(jq -r '.name // empty' <<<"$q")
   act=$(jq -r '.action // "me"' <<<"$q"); args=$(jq -c '.args // {} | if type == "object" then . else {} end' <<<"$q")
+  # Несколько читающих запросов одним (первый экран): каждый — как отдельный, параллельно
+  if [[ "$act" == multi ]]; then
+    local mt i n sub
+    mt=$(mktemp -d) || { werr "Нет места на сервере"; return; }
+    n=$(jq -r '.list // [] | if type == "array" then length else 0 end' <<<"$args"); (( n <= 6 )) || n=6
+    for (( i = 0; i < n; i++ )); do
+      sub=$(jq -c --argjson i "$i" '.args.list[$i] as $x | del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {})' <<<"$q") || sub=""
+      a=$(jq -r '.action' <<<"$sub" 2>/dev/null)
+      if [[ -n "$a" && "$a" != multi && "$WEB_RO" == *" $a "* && "$a" != pre:* ]]; then
+        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'; printf '%s' "$out" >"$mt/$i" ) &
+      else
+        werr "Неизвестное действие" >"$mt/$i"
+      fi
+    done
+    wait
+    for (( i = 0; i < n; i++ )); do cat "$mt/$i" 2>/dev/null || werr "Нет ответа"; printf '\n'; done | jq -cs '{res: .}'
+    rm -rf "$mt"; return
+  fi
   # До входа: сайт без MAX
   if [[ -n "$(jq -r '.pre // empty' <<<"$q")" ]]; then
     printf '%s pre %s\n' "$(date -Is)" "$(jq -r '.pre' <<<"$q")" >&2
@@ -163,7 +181,7 @@ web_api() {
     my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_json 1)" '{box: ($b + {wp: $wp, ask: $ask, news: ($nw[0] // null)})}' ;;
     mymails)
       a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
-      web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" ;;
+      web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" "$(jq -r '.q // "" | tostring | gsub("[[:cntrl:]]"; " ") | .[0:100]' <<<"$args")" ;;
     mymail) web_mail "$box" "$(jq -r '.id // ""' <<<"$args")" ;;
     mymailact)
       a=$(jq -r '.op // ""' <<<"$args")
@@ -529,8 +547,13 @@ web_box_more() { # АДРЕС
        ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 5}, "rq"],
        ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords"]}, "rg"]]')" 2>/dev/null) || r='{}'
   [[ -n "$inb" ]] || r='{}'
-  # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем
-  lg=$(docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' \
+  # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
+  # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
+  local lf="$BASE_DIR/auth72.cache"
+  if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
+    ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+  fi
+  lg=$(cat "$lf" 2>/dev/null \
     | awk -v a="$a" -v n="${a%@*}" '{
         an = ""; ip = ""; l = ""
         if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
