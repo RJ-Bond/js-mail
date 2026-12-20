@@ -83,12 +83,34 @@ web_health() {
                   | select((.items | length > 0) or (.id | IN("dns", "ssl", "mail", "svc", "backup")))]}'
 }
 
+# Провайдер IP по обратной записи — с запоминанием на неделю (пустой ответ тоже запоминается)
+IP_ORG_CACHE="$BASE_DIR/ip-org"
+ip_org_get() { [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$1" '$1 == ip { o = $2 } END { printf "%s", o }' "$IP_ORG_CACHE"; }
+ip_org_fill() { # IP… — узнать недостающие параллельно, не дольше ~5 с
+  local ip t now k pids=(); now=$(date +%s); t=$(mktemp) || return 0
+  for ip in "$@"; do
+    [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] && ! ip_private "$ip" || continue
+    [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$ip" -v t=$(( now - 7 * 86400 )) '$1 == ip && $3 >= t { f = 1 } END { exit !f }' "$IP_ORG_CACHE" && continue
+    ( o=$(ip_org "$ip" 2>/dev/null); printf '%s\t%s\t%s\n' "$ip" "${o//$'\t'/ }" "$now" >>"$t" ) </dev/null >/dev/null 2>&1 &
+    pids+=("$!")
+  done
+  if (( ${#pids[@]} )); then
+    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+    wait "${pids[@]}" 2>/dev/null; kill "$k" 2>/dev/null; wait "$k" 2>/dev/null
+  fi
+  if [[ -s "$t" ]]; then
+    { [[ -r "$IP_ORG_CACHE" ]] && tail -n 400 "$IP_ORG_CACHE"; cat "$t"; } >"$IP_ORG_CACHE.tmp" && mv -f "$IP_ORG_CACHE.tmp" "$IP_ORG_CACHE"
+  fi
+  rm -f "$t"
+}
+
 # Лента событий за 3 дня: время, значок, заголовок, подробности, переход
 web_events() {
   local since now ev="" ts l a b c d e n
   now=$(date +%s); since=$(( now - 3 * 86400 ))
-  ev_add() { (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" \
-    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k}')$'\n'; return 0; }
+  ev_add() { local x="${7:-}"; [[ -n "$x" ]] || x='{}'
+    (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" --argjson x "$x" \
+    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k} + $x')$'\n'; return 0; }
   if [[ -r "$HEALTH_LAST" ]]; then
     IFS=$' \t' read -r ts n _ _ <"$HEALTH_LAST" || true
     if [[ "$n" == "0" ]]; then ev_add "$ts" "🩺" "Проверка: всё в порядке" "" "" ok
@@ -110,17 +132,26 @@ web_events() {
   # Блокировки Fail2ban
   while read -r d e a b; do
     ts=$(date -d "$d ${e%%,*}" +%s 2>/dev/null) || continue
-    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad
+    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
   done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
     | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
-  # Входы в ящики за сутки (последний вход с каждого адреса)
+  # Входы в ящики за сутки (последний вход с каждого адреса): провайдер по обратной записи IP
+  # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
+  local rl nlip o
+  rl=$(recent_logins 2>/dev/null | head -n 10)
+  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $3 }' "$BASE_DIR/new-logins.log"; } | sort -u)
+  local -a rlip=()
+  mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
+  ip_org_fill "${rlip[@]}"
   while read -r d e a b c n; do
     [[ -n "$a" && "$a" != admin ]] || continue
     ! ip_private "$b" || continue
     ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
-    ev_add "$ts" "🔐" "Вход в $a" "IP $b · ${c:-?} · $n" "" info
-  done < <(recent_logins 2>/dev/null | head -n 10)
+    o=$(ip_org_get "$b")
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
+      "$(jq -cn --arg ip "$b" --arg o "$o" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw}')"
+  done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)
   [[ -z "$l" ]] || { read -r ts _ <"$LATEST_STATE" 2>/dev/null || ts=$now; ev_add "${ts:-$now}" "⚡" "Вышла JS Mail $l" "у вас $JS_VERSION · js-mail self-update" "" warn; }

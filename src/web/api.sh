@@ -48,7 +48,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
-  det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
+  det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
   # Храним последние 2000 строк
@@ -62,7 +62,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_job) echo "запустил задачу" ;;
-    adm_bot) echo "действие в боте" ;; *) echo "${1#adm_}" ;;
+    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; *) echo "${1#adm_}" ;;
   esac
 }
 
@@ -166,7 +166,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -415,6 +415,16 @@ web_api() {
       out=$(mb_send "$a" "$(jq -r 'if .on then "on" else "off" end' <<<"$args")" 2>&1) || { werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
       jq -cn '{ok: true}' ;;
     adm_jobst) jq -cn --argjson j "$(web_jobst)" '{job: $j}' ;;
+    adm_restart)
+      # Только свои контейнеры JS Mail: чужие контейнеры на сервере панель не трогает
+      a=$(jq -r '.cont // "" | tostring' <<<"$args")
+      jsm_own_cont "$a" && [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { werr "Этот контейнер не относится к JS Mail — перезапустите его сами"; return; }
+      rc=0; jsm_restart_cont "$a" || rc=$?
+      case "$rc" in
+        0) jq -cn --arg n "$a" '{ok: true, message: "Контейнер \($n) запущен"}' ;;
+        3) werr "Контейнера $a нет на сервере" ;;
+        *) werr "Контейнер $a не запустился — посмотрите журнал: docker logs $a" ;;
+      esac ;;
     adm_boxadd)
       local bl bd bn bq
       bl=$(jq -r '.local // ""' <<<"$args"); bl="${bl,,}"; bl="${bl//[[:space:]]/}"

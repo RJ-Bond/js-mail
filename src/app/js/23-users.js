@@ -1,5 +1,6 @@
 // ---------- Пользователи: заявки, приглашения, пользователи MAX (администратор)
 const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
+let PTAB = "";
 async function vPeople() {
   const d = await call("adm_users");
   setBadge(d.requests.length);
@@ -7,35 +8,43 @@ async function vPeople() {
   const RM = { open: ["Открытая", "Любой, кто найдёт бота в MAX, сразу получает ящик — один на человека, не больше " + d.reg.dmax + " в сутки" + (d.reg.mode === "open" ? " (сегодня: " + d.reg.today + ")" : "") + ". Привязка уже существующего ящика — всё равно по вашему подтверждению."],
     req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
   const mode = d.reg.mode || (d.reg.on ? "req" : "off");
-  let h = '<div id="pnews"></div><div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
+  // Вкладки внутри страницы: заявки, приглашения, пользователи MAX, новости, регистрация
+  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["news", "news", "Новости", 0], ["reg", "sliders", "Регистрация", 0]];
+  if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
+  let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
+  const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
+  h += sec("reg", '<div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
+    regSteps(mode, d) +
     '<div class="muted"' + (mode === "open" ? ' style="color:var(--warn)"' : "") + ">" + e(RM[mode][1]) + "</div>" +
     '<div class="row tap" id="rwrow"><span class="k">Регистрация на сайте' + (d.reg.url ? '<div class="muted" style="font-size:12px">' + e(d.reg.url) + "</div>" : "") + '</span><span class="v"><span class="swv' + (d.reg.web ? " on" : "") + '" role="switch" aria-checked="' + !!d.reg.web + '"><i></i></span></span></div>' +
     '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
-    '<div class="row tap" id="rqrow"><span class="k">Размер нового ящика</span><span class="v">' + qLabel(d.reg.quota) + " " + ic("chev", "chev") + "</span></div></div>";
-  h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
-  if (!d.requests.length) h += empty("userp", "Заявок нет", "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре».");
+    '<div class="row tap" id="rqrow"><span class="k">Размер нового ящика</span><span class="v">' + qLabel(d.reg.quota) + " " + ic("chev", "chev") + "</span></div></div>");
+  let rh = '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
+  if (!d.requests.length) rh += empty("userp", "Заявок нет", mode === "req" ? "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре»." : "Сейчас регистрация «" + RM[mode][0].toLowerCase() + "» — заявки приходят только в режиме «По заявкам» и при привязке своего ящика.");
   for (const r of d.requests)
-    h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
+    rh += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
       '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
-  h += "</div></div>";
-  h += '<div class="card"><h2>Приглашения</h2><div class="list">';
-  if (!d.invites.length) h += empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.");
-  for (const i of d.invites)
-    h += '<div class="item" style="cursor:default"><div class="t"><span>@' + e(i.domain) + '</span><span class="muted">осталось ' + i.left + " · до " + fmtD(i.exp) + "</span></div>" +
-      (i.link ? '<div class="link">' + e(i.link) + "</div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
-      '<div class="act iact">' + (i.link ? '<button data-cp="' + e(i.link) + '">' + ic("copy") + 'Копировать</button><button class="sec ib" data-sh="' + e(i.link) + '" title="Поделиться" aria-label="Поделиться">' + ic("share") + "</button>" : "") +
-      (i.link ? '<button class="sec ib" data-qr="' + e(i.link) + '" title="QR-код" aria-label="QR-код">' + ic("qr") + "</button>" : "") + '<button class="sec ib dz" data-del="' + e(i.code) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div></div>";
-  h += '</div><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+  h += sec("req", rh + "</div></div>");
+  let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
+  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
-  h += '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
-  if (!d.users.length) h += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
+  h += sec("inv", ih);
+  let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
+  if (!d.users.length) uh += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
   for (const u of d.users)
-    h += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
+    uh += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
-  h += "</div></div>";
+  h += sec("users", uh + "</div></div>");
+  h += sec("news", '<div id="pnews">' + SK.card(3) + "</div>");
   $("#main").innerHTML = h;
   newsAdmin($("#pnews"));
+  invQrs($("#main"));
+  $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
+    PTAB = b.dataset.pt; hap("s");
+    $("#main").querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b));
+    $("#main").querySelectorAll("[data-pp]").forEach((x) => (x.hidden = x.dataset.pp !== PTAB));
+  }));
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
   const unlink = async (uid, name) => { if ((await ask("Отвязать " + name + " от MAX? Сам ящик останется."))) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
   M.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => {
@@ -74,10 +83,11 @@ async function vPeople() {
 }
 let UNREAD = 0;
 function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); }
-function setBadge(n, t) {
+function setBadge(n, t, cls) {
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");
   if (!n) { if (i) i.remove(); return; }
-  if (!i) { i = document.createElement("i"); i.className = "badge"; b.appendChild(i); }
+  if (!i) { i = document.createElement("i"); b.appendChild(i); }
+  i.className = "badge" + (cls ? " " + cls : "") + (i.classList.contains("bump") ? " bump" : "");
   if (i.textContent !== String(n > 99 ? "99+" : n)) { i.textContent = n > 99 ? "99+" : n; i.classList.remove("bump"); void i.offsetWidth; i.classList.add("bump"); }
 }

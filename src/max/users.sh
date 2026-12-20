@@ -4,7 +4,7 @@
 MU_FILE="$BASE_DIR/max-users"     # uid  чат  адрес  имя  уведомления(0|1)  создан
 REG_ENV="$BASE_DIR/selfreg.env"
 REG_REQ="$BASE_DIR/reg-requests"  # id  вид(new|link)  uid  чат  адрес  имя  время
-INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан
+INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан  всего_мест
 REG_RESERVED_BASE="admin administrator postmaster abuse hostmaster webmaster root info support noreply no-reply mailer-daemon security dmarc js-mail-test"
 
 reg_load() {
@@ -101,7 +101,7 @@ req_of_addr() { tsv_get "$REG_REQ" 5 "${1,,}"; }
 inv_new() { # ДОМЕН КОЛ-ВО ДНЕЙ → код
   local code
   code="j$(openssl rand -hex 5)"
-  tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"
+  tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"$'\t'"$2"
   printf '%s' "$code"
 }
 inv_valid() { # КОД → строка приглашения, если оно действует

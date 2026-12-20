@@ -84,7 +84,9 @@ function boxTable(list) {
         "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
         // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
-        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') + "</td></tr>";
+        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') +
+        // Быстрые действия появляются при наведении на строку
+        '<span class="rha"><button class="sec ib" data-rp="' + e(b.a) + '" title="Новый пароль" aria-label="Пароль">' + ic("key") + '</button><button class="sec ib" data-rq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер">' + ic("gauge") + '</button><button class="sec ib" data-rv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button></span></td></tr>";
     }).join("") + "</tbody></table>";
 }
 function bindBoxTable(M, d) {
@@ -92,7 +94,7 @@ function bindBoxTable(M, d) {
   const bulk = M.querySelector("#bulk");
   const upd = () => {
     const n = sel().length;
-    bulk.hidden = !n; M.querySelector("#bseln").textContent = "Выбрано: " + n;
+    bulk.hidden = !n; M.querySelector("#bseln").textContent = "Выбрано: " + n; document.body.classList.toggle("fbon", !!n);
     M.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("chk", !!r.querySelector("[data-c]:checked")));
     const all = M.querySelector("#ball"), vis = [...M.querySelectorAll("tbody tr:not([hidden]) [data-c]")];
     all.checked = vis.length > 0 && vis.every((x) => x.checked); all.indeterminate = n > 0 && !all.checked;
@@ -101,6 +103,9 @@ function bindBoxTable(M, d) {
   M.querySelectorAll("td.cb").forEach((td) => (td.onclick = (ev) => { ev.stopPropagation(); if (ev.target.tagName !== "INPUT") { const c = td.querySelector("input"); c.checked = !c.checked; upd(); } }));
   M.querySelector("#ball").onchange = (ev) => { M.querySelectorAll("tbody tr:not([hidden]) [data-c]").forEach((x) => (x.checked = ev.target.checked)); upd(); };
   M.querySelectorAll("th[data-s]").forEach((h) => (h.onclick = () => { const k = h.dataset.s; BSORT = { k: k, d: BSORT.k === k ? -BSORT.d : k === "a" ? 1 : -1 }; hap("s"); vBoxes(d); }));
+  M.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); passSheet(b.dataset.rp, false); }));
+  M.querySelectorAll("[data-rq]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); quotaQuick(b.dataset.rq, Number(b.dataset.u), Number(b.dataset.q)); }));
+  M.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); previewStart(b.dataset.rv, b.dataset.n); }));
   M.querySelector("#bclr").onclick = () => { M.querySelectorAll("[data-c]").forEach((x) => (x.checked = false)); upd(); };
   const each = async (list, fn, okText) => {
     let ok = 0, bad = 0;
@@ -124,6 +129,8 @@ function bindBoxTable(M, d) {
 function hdrX() {
   const x = $("#hx"); if (!x) return;
   const adm = admMode();
+  // Видно, что открыта панель сервера: полоса над шапкой и щит у заголовка
+  document.body.classList.toggle("admm", adm && !PREVIEW);
   x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Найти ящик…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +

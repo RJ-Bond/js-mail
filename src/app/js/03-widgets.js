@@ -150,9 +150,14 @@ function diskFc(d) {
     (rate > 0 ? '<div class="row"><span class="k">Растёт</span><span class="v">~' + e(fmtB(rate)) + " в день</span></div>" : "");
 }
 // Карточки «Обзора»: скрыть и поменять порядок
-const DKN = { st: "Состояние", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", ctl: "Управление сервером", disk: "Место на диске", wm: "Веб-почта" };
+const DKN = { pass: "Паспорт сервера", st: "Состояние", why: "Что не так", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", ctl: "Управление сервером", disk: "Место на диске", wm: "Веб-почта" };
 const DKD = Object.keys(DKN);
-function dashOrder() { const o = ((PREF.dash && PREF.dash.o) || []).filter((k) => DKN[k]); return o.concat(DKD.filter((k) => !o.includes(k))); }
+// Карточка, которой ещё не было в сохранённом порядке, встаёт после своей соседки по умолчанию, а не в конец
+function dashOrder() {
+  const o = ((PREF.dash && PREF.dash.o) || []).filter((k) => DKN[k]);
+  DKD.forEach((k, i) => { if (o.includes(k)) return; const prev = DKD.slice(0, i).reverse().find((x) => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); });
+  return o;
+}
 function applyDash(M) {
   const hid = new Set((PREF.dash && PREF.dash.h) || []);
   for (const k of dashOrder()) M.querySelectorAll(':scope > [data-dk="' + k + '"]').forEach((el) => (hid.has(k) ? el.remove() : M.appendChild(el)));
@@ -165,7 +170,8 @@ function applyDash(M) {
 // Широкий экран: карточка, оставшаяся в ряду одна, растягивается на всю ширину — без пустой половины
 function dashLone(M) {
   if (!wide()) return;
-  const cs = [...M.children].filter((x) => x.dataset.dk && !["st", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
+  const R = M.querySelector(":scope > .dmain") || M;
+  const cs = [...R.children].filter((x) => x.dataset.dk && !["pass", "st", "why", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
   cs.forEach((x) => x.classList.remove("lone"));
   for (const x of cs) { const t = x.offsetTop; if (!cs.some((y) => y !== x && Math.abs(y.offsetTop - t) < 4)) x.classList.add("lone"); }
 }

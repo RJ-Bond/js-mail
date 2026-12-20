@@ -66,6 +66,7 @@ const IC = {
   quote: '<path d="M4 17h4l2-4V7H4v6h3zM14 17h4l2-4V7h-6v6h3z"/>',
   clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  chart: '<path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
 };
 const ic = (n, c) => '<svg class="ico' + (c ? " " + c : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || IC.more) + "</svg>";
@@ -85,7 +86,11 @@ const ILL = {
   news: '<g class="ilf"><path d="M50 46h12l32-18v52L62 62H50a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z" fill="url(#ilg)"/><path d="M58 63l5 18h9l-4-18" fill="var(--acc)"/></g><path d="M104 44a12 12 0 0 1 0 16M112 36a22 22 0 0 1 0 32" fill="none" stroke="var(--acc2)" stroke-width="3" stroke-linecap="round"/>',
   chart: '<rect x="44" y="20" width="72" height="64" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><rect x="56" y="54" width="10" height="20" rx="3" fill="var(--acc)" opacity=".5"/><rect x="72" y="42" width="10" height="32" rx="3" fill="url(#ilg)"/><rect x="88" y="32" width="10" height="42" rx="3" fill="var(--acc2)"/></g>',
 };
-const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "user", news: "news", gauge: "chart", clock: "chart", globe: "chart" };
+ILL.ticket = '<g class="ilf"><path d="M40 34h80v10a8 8 0 0 0 0 16v10H40V60a8 8 0 0 0 0-16z" fill="url(#ilg)"/><path d="M96 36v32" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 4"/><path d="M54 48h28M54 56h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>';
+ILL.calm = '<g class="ilf"><path d="M92 22a28 28 0 1 0 24 40 24 24 0 0 1-24-40z" fill="url(#ilg)"/></g><circle cx="58" cy="36" r="3" fill="var(--acc2)"/><circle cx="50" cy="62" r="2" fill="var(--acc)"/><path d="M118 30h10l-10 12h10" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+ILL.shield = '<path class="ilf" d="M80 16l30 12v22c0 20-13 32-30 38-17-6-30-18-30-38V28z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><path d="M66 52h28M66 62h18M66 42h22" stroke="url(#ilg)" stroke-width="4" stroke-linecap="round"/>';
+ILL.list = '<rect x="48" y="18" width="64" height="68" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><circle cx="62" cy="36" r="5" fill="url(#ilg)"/><circle cx="62" cy="52" r="5" fill="var(--acc2)" opacity=".7"/><circle cx="62" cy="68" r="5" fill="var(--acc)" opacity=".5"/></g><path d="M74 36h26M74 52h20M74 68h24" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>';
+const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
 // Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
 const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'none\')">' + (alt || "") + "</span>";

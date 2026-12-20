@@ -12,6 +12,7 @@
 @@include js/21-events.js
 @@include js/22-boxes.js
 @@include js/23-users.js
+@@include js/24-admx.js
 @@include js/30-mybox.js
 @@include js/31-profile.js
 @@include js/32-setup.js

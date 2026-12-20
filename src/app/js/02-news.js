@@ -125,10 +125,16 @@ async function newsAdmin(box, again) {
   let r;
   try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
   const st = (n) => !n.sent ? "не рассылалась" : n.sent.done ? "доставлено " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
-  box.innerHTML = '<div class="card"><h2>' + ic("news") + " Новости</h2>" +
-    (r.news.length ? r.news.slice(0, 5).map((n) => '<div class="li" style="cursor:default"><div class="t"><div class="a">' + e(n.t) + '</div><div class="muted">' + fmtD(n.ts) + " · " + st(n) + '</div></div><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div>").join("")
-      : '<div class="muted">Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.</div>') +
-    '<div class="btns"><button id="nwa">' + ic("pen") + "Написать новость</button></div></div>";
+  // Каждая новость — как её увидят в боте: пузырь сообщения, под ним — полоса доставки
+  const dlv = (n) => {
+    if (!n.sent) return '<div class="nwd"><span class="muted">' + ic("bell") + " в MAX не рассылалась — видна в приложении и на сайте</span></div>";
+    const t = Math.max(1, n.sent.tot), ok = Math.round((n.sent.ok / t) * 100), bad = Math.round((n.sent.bad / t) * 100);
+    return '<div class="nwd"><div class="nwdl"><i class="ok" style="width:' + ok + '%"></i><i class="bad" style="width:' + bad + '%"></i></div><span class="muted">' + e(st(n)) + "</span></div>";
+  };
+  box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
+    (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
+      '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
+      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.")) + "</div>";
   box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
   box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {

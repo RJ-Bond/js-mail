@@ -330,7 +330,9 @@ web_boxes() {
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
   acc=$(st_cli query account --fields emailAddress,usedDiskQuota,quotas,description,permissions --json 2>/dev/null || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
+  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" \
+    --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
+    "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), disk: {used: ($du * 1024), total: ($dt * 1024)}, boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""), seen: seen($s; .emailAddress),
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
 }
@@ -349,7 +351,7 @@ web_users() {
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
-      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
+      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
@@ -425,6 +427,17 @@ svc_week() {
     | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1:] | map(fromjson))}] | add // {}'
 }
 
+# Паспорт сервера для «Обзора»: версии, внешний IP, система. Запоминается на 6 часов
+srv_passport() {
+  local f="$BASE_DIR/passport.json" stv ip os k
+  if [[ -s "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) < 21600 )); then cat "$f"; return; fi
+  stv=$(timeout 10 docker exec stalwart-mail stalwart --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
+  ip=$(public_ip 2>/dev/null); [[ "$ip" != unknown ]] || ip=""
+  os=$( (. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-}") )
+  k=$(uname -r 2>/dev/null)
+  jq -cn --arg s "$stv" --arg i "$ip" --arg o "$os" --arg k "$k" '{stv: $s, ip: $i, os: $o, kern: $k}' | tee "$f.tmp" && mv -f "$f.tmp" "$f"
+}
+
 web_dash() {
   local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
   local since rs si
@@ -466,14 +479,14 @@ web_dash() {
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
-    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" \
+    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" \
     '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
       mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
       sec: $sec, dparts: $dp, lupd: {cont: ($lu | tonumber? // 0), self: ($ls | tonumber? // 0)},
-      wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
+      pass: $pp, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
 
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)

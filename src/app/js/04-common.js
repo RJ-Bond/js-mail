@@ -97,6 +97,9 @@ function bindSpark(root) {
   root.querySelectorAll(".spk").forEach((k) => {
     const v = k.dataset.sv.split(",").map(Number), l = k.dataset.sl.split("|"), u = k.dataset.su, d = k.querySelector(".spd"), t = k.querySelector(".spt");
     const mn = Number(k.dataset.mn), mx = Number(k.dataset.mx);
+    // Мышь — при наведении; палец — касанием (и плитка тогда не открывается)
+    k.onclick = (ev) => { if (k._touch) { ev.stopPropagation(); k._touch = false; } };
+    k.onpointerdown = (ev) => { if (ev.pointerType !== "mouse") { k._touch = true; k.onmousemove(ev); clearTimeout(k._t); k._t = setTimeout(() => k.classList.remove("on"), 2500); } };
     k.onmousemove = (ev) => {
       const r = k.getBoundingClientRect(), i = Math.max(0, Math.min(v.length - 1, Math.round(((ev.clientX - r.left) / r.width) * (v.length - 1))));
       const x = (i / (v.length - 1)) * 100, y = ((24 - ((v[i] - mn) / (mx - mn)) * 20) / 26) * 100;

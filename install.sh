@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.11"
+JS_VERSION="1.36.12"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3042,7 +3042,21 @@ sys_history_add() {
   { [[ -r "$SYS_HISTORY" ]] && tail -n 143 "$SYS_HISTORY"; printf '%s %s %s\n' "$(date +%s)" "$c" "$(mem_pct)"; } >"$SYS_HISTORY.tmp"
   mv "$SYS_HISTORY.tmp" "$SYS_HISTORY"
 }
-# JSON для «Обзора»: {cpu, load[3], cores, temp, swap{used,total}, cont{run,all}, hist[[ts,cpu,mem]…]}
+# Контейнер JS Mail (его можно перезапускать из панели); чужие контейнеры сервера не трогаем
+jsm_own_cont() {
+  case "$1" in
+    npm|stalwart-mail|js-mail-*|nextcloud-aio-*|"$RC_NAME") return 0 ;;
+    *) return 1 ;;
+  esac
+}
+# Запустить или перезапустить свой контейнер: остановленный — start, работающий — restart
+jsm_restart_cont() {
+  jsm_own_cont "$1" && [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || return 2
+  docker inspect "$1" >/dev/null 2>&1 || return 3
+  if container_running "$1"; then timeout 120 docker restart "$1" >/dev/null 2>&1; else timeout 120 docker start "$1" >/dev/null 2>&1; fi || return 1
+  sleep 2; container_running "$1"
+}
+# JSON для «Обзора»: {cpu, load[3], cores, temp, swap{used,total}, cont{run,all,down[{n,own}]}, hist[[ts,cpu,mem]…]}
 sys_json() {
   local l1 l5 l15 st sw cr ca
   read -r l1 l5 l15 _ </proc/loadavg
@@ -3051,11 +3065,16 @@ sys_json() {
   local cl
   cl=$(docker ps -a --format '{{.Names}} {{.State}}' 2>/dev/null | grep -Ev '^nextcloud-aio-(watchtower|domaincheck|borgbackup) (exited|created)$' || true)
   cr=$(grep -c ' running$' <<<"$cl" || true); ca=$(grep -c . <<<"$cl" || true)
+  # Что остановлено: имя и можно ли перезапустить из панели (только свои контейнеры JS Mail)
+  local dn
+  dn=$(awk 'NF >= 2 && $2 != "running" { print $1 }' <<<"$cl" | head -n 20 | while read -r n; do
+    if jsm_own_cont "$n"; then printf '%s\t1\n' "$n"; else printf '%s\t0\n' "$n"; fi; done \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {n: .[0], own: (.[1] == "1")})')
   st=$( { [[ -r "$SYS_HISTORY" ]] && cat "$SYS_HISTORY"; } | awk 'NF == 3 { printf "[%d,%d,%d]\n", $1, $2, $3 }' | jq -sc .)
   jq -cn --arg c "$(cpu_pct)" --arg l1 "$l1" --arg l5 "$l5" --arg l15 "$l15" --arg n "$(nproc 2>/dev/null || echo 1)" --arg t "$(cpu_temp)" \
-    --arg su "${sw% *}" --arg stt "${sw#* }" --arg cr "${cr:-0}" --arg ca "${ca:-0}" --argjson h "${st:-[]}" \
+    --arg su "${sw% *}" --arg stt "${sw#* }" --arg cr "${cr:-0}" --arg ca "${ca:-0}" --argjson h "${st:-[]}" --argjson dn "${dn:-[]}" \
     '{cpu: ($c | tonumber? // 0), load: [$l1, $l5, $l15] | map(tonumber? // 0), cores: ($n | tonumber? // 1), temp: ($t | tonumber? // null),
-      swap: {used: ($su | tonumber? // 0), total: ($stt | tonumber? // 0)}, cont: {run: ($cr | tonumber? // 0), all: ($ca | tonumber? // 0)}, hist: $h}'
+      swap: {used: ($su | tonumber? // 0), total: ($stt | tonumber? // 0)}, cont: {run: ($cr | tonumber? // 0), all: ($ca | tonumber? // 0), down: $dn}, hist: $h}'
 }
 # Строка-график за сутки для бота: по квадрату на час (🟩 до 50% · 🟨 до 75% · 🟧 до 90% · 🟥 выше);
 # КОЛОНКА 2 — процессор, 3 — память. Эмодзи, а не ▁▂▃: блоки в шрифте MAX сливаются в сплошную полосу
@@ -3697,7 +3716,7 @@ bot_screen_dmarc() {
 MU_FILE="$BASE_DIR/max-users"     # uid  чат  адрес  имя  уведомления(0|1)  создан
 REG_ENV="$BASE_DIR/selfreg.env"
 REG_REQ="$BASE_DIR/reg-requests"  # id  вид(new|link)  uid  чат  адрес  имя  время
-INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан
+INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан  всего_мест
 REG_RESERVED_BASE="admin administrator postmaster abuse hostmaster webmaster root info support noreply no-reply mailer-daemon security dmarc js-mail-test"
 
 reg_load() {
@@ -3794,7 +3813,7 @@ req_of_addr() { tsv_get "$REG_REQ" 5 "${1,,}"; }
 inv_new() { # ДОМЕН КОЛ-ВО ДНЕЙ → код
   local code
   code="j$(openssl rand -hex 5)"
-  tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"
+  tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"$'\t'"$2"
   printf '%s' "$code"
 }
 inv_valid() { # КОД → строка приглашения, если оно действует
@@ -6032,6 +6051,158 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .attv img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain;border-radius:8px}
 .attv.pdf iframe{width:100%;height:calc(100vh - 200px);border:0;border-radius:8px;background:#fff}
 .m3l .selo button{min-width:40px;padding:8px 6px}.m3l .selo button span{display:none}.m3l .selo button .ico{width:19px;height:19px}
+/* --- Админка 1.36.12: паспорт, «Что не так?», две колонки, лента, сводка ящиков, вкладки «Пользователей» --- */
+.ico.spin{animation:ptrs .9s linear infinite}
+.ib .ico{margin:0}
+/* Режим администратора: полоса над шапкой и щит у заголовка */
+body.admm header{box-shadow:inset 0 3px 0 var(--warn)}
+body.admm #ttl:after{content:"админ";display:inline-block;margin-left:8px;padding:1px 8px 1px 20px;border-radius:99px;font-size:11px;font-weight:700;vertical-align:2px;color:var(--warn);background:rgba(245,158,11,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d97706' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z'/%3E%3C/svg%3E") 6px 50%/11px no-repeat}
+.badge.warn{background:var(--warn)}
+/* Паспорт сервера */
+.pport{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 2px 12px}
+.ppc{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.ppc b{color:var(--ink);font-weight:650}
+.ppc .ico{width:13px;height:13px;opacity:.8}
+.ppc.tap{cursor:pointer}.ppc.tap:hover{border-color:var(--acc);color:var(--acc)}
+.ppc.warn{color:var(--warn);border-color:rgba(245,158,11,.35)}.ppc.warn b{color:var(--warn)}
+.ppc.ok{color:var(--ok);border-color:rgba(34,197,94,.3)}
+#stcard .status .stx{flex:1;min-width:0}
+#stcard .status>.chev{width:16px;height:16px;opacity:.45;flex:none}
+/* Что не так? */
+.why{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.why:first-of-type{border-top:0}
+.why .t{flex:1;min-width:0}.why .t b{font-size:14.5px}
+.why code{font-size:12px}
+.why button{flex:none;padding:8px 14px;font-size:13.5px}
+.tic[style*="--mute"]{color:var(--mute)}
+/* Две колонки «Обзора»: карточки слева, лента и заявки справа */
+#main[data-v=dash].dsplit{grid-template-columns:minmax(0,1fr) 340px!important;align-items:start}
+#main[data-v=dash].dsplit>.pport{grid-column:1/-1}
+#main[data-v=dash] .dmain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;grid-auto-flow:row dense;min-width:0}
+#main[data-v=dash] .dmain>*{margin:0!important;min-width:0}
+#main[data-v=dash] .dmain>.kpis,#main[data-v=dash] .dmain>[data-dk=todo],#main[data-v=dash] .dmain>[data-dk=upd],#main[data-v=dash] .dmain>[data-dk=why],#main[data-v=dash] .dmain>.lone{grid-column:1/-1}
+#main[data-v=dash] .dmain>.kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#main[data-v=dash] .dside{position:sticky;top:76px;display:flex;flex-direction:column;gap:16px;min-width:0;max-height:calc(100vh - 96px);overflow:auto;scrollbar-width:thin}
+#main[data-v=dash] .dside>*{margin:0!important}
+@media (max-width:1179px){#main[data-v=dash].dsplit{grid-template-columns:repeat(2,minmax(0,1fr))!important}#main[data-v=dash] .dmain,#main[data-v=dash] .dside{display:contents}}
+@media (min-width:900px){#main[data-v=dash]>.pport,#main[data-v=dash]>[data-dk=why]{grid-column:1/-1}}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:8px;vertical-align:2px;animation:pulse 2s infinite}
+.evl{cursor:pointer;border-radius:12px;transition:background .15s}
+.evl:hover{background:var(--tint)}
+.evl.fresh{animation:evfr 2.4s ease}
+@keyframes evfr{0%{background:rgba(34,197,94,.22)}100%{background:transparent}}
+.flg{font-size:13px}
+/* Графики по нажатию на плитку */
+.tch{margin-top:12px}
+svg.bch,svg.hch{width:100%;height:auto;display:block;touch-action:none}
+.spk{touch-action:pan-y}
+/* События: график по часам, лента и подробности */
+.evch{padding-bottom:10px}
+.evch .chead .legend{margin:0}
+.ev{cursor:pointer;border-radius:12px;transition:background .15s}
+.ev:hover{background:var(--tint)}
+.ev.sel{background:var(--tint);box-shadow:inset 3px 0 0 var(--acc)}
+.ev.nwp .i{box-shadow:0 0 0 2px var(--warn)}
+.ev .chev{width:14px;height:14px;opacity:.4;flex:none}
+.evsplit{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.evsplit .evfeed>.day:first-child{margin-top:0}
+.evside{position:sticky;top:76px;margin:0}
+.evside.in{animation:in .25s ease}
+.evd .evdh{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.evd h3{margin:6px 0 0;font-size:17px;line-height:1.3;word-break:break-word}
+.evd .tic.big{width:46px;height:46px;border-radius:15px}
+.evd .tic.big .ico{width:22px;height:22px}
+.evds{color:var(--mute);font-size:14px;margin-bottom:8px;word-break:break-word}
+/* Ящики: сводка, действия в строке, плавающая панель, кольцо */
+.bsts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.bst{display:flex;gap:12px;align-items:flex-start;margin:0;padding:14px}
+.bst .tic{width:38px;height:38px;border-radius:12px}
+.bst .tic .ico{width:19px;height:19px}
+.bst .l{font-size:12.5px;color:var(--mute);font-weight:500}
+.bst .n{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.bst .n small{font-size:13px;color:var(--mute);font-weight:600}
+.bst .muted{font-size:12px}
+.bst.tap{cursor:pointer}.bst.tap:hover{box-shadow:0 0 0 1.5px var(--acc)}
+.bst.on{box-shadow:0 0 0 2px var(--acc)}
+@media (max-width:899px){.bsts{grid-template-columns:1fr 1fr;gap:10px}.bst{padding:12px}.bst .n{font-size:20px}.bst .tic{width:32px;height:32px}}
+.btab td{position:relative}
+.rha{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity .15s;background:var(--card);padding-left:8px}
+.btab tbody tr:hover .rha,.btab tbody tr:focus-within .rha{opacity:1;pointer-events:auto}
+.rha .ib{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
+.rha .ib .ico{width:15px;height:15px}
+.fbar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 18px 40px -14px rgba(15,23,42,.45);animation:pop .2s ease}
+.fbar[hidden]{display:none}
+.fbar b{font-size:13.5px;color:var(--acc);margin-right:4px;white-space:nowrap}
+.fbar button{padding:8px 12px;font-size:13px;white-space:nowrap}
+.fbar .ib{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+body.fbon .fab{opacity:0;pointer-events:none}
+.frg{position:relative;width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center}
+.frg svg{position:absolute;inset:0;width:44px;height:44px}
+.frg b{font-size:10.5px;font-weight:800;color:var(--mute);position:relative}
+.bxc .t .muted+.muted{font-size:12px}
+@media (max-width:899px){#main[data-v=boxes] .swr .bxc{background:var(--card)}#main[data-v=boxes] .list .swr+.swr{margin-top:2px}}
+/* Пользователи: вкладки, схема регистрации, карточки приглашений, новости */
+.ptabs{margin-bottom:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.ptabs button .ico{width:15px;height:15px;margin:0}
+.ptabs .cnt{min-width:0;height:18px;padding:0 6px;font-size:11px;background:rgba(127,127,127,.14);color:inherit}
+.ptabs .cnt.bad{background:var(--bad);color:#fff;opacity:1}
+.ptabs button.on .cnt{background:rgba(255,255,255,.22)}
+.rgsteps{display:flex;align-items:stretch;gap:4px;margin:6px 0 12px;overflow-x:auto;scrollbar-width:none}
+.rgst{flex:1;margin:0;min-width:110px;display:flex;flex-direction:column;gap:6px;background:var(--bg);border-radius:14px;padding:10px;font-size:12.5px;line-height:1.35;position:relative}
+.rgst .rgsn{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;color:var(--mute)}
+.rgsa{display:flex;align-items:center;color:var(--mute);flex:none}
+.rgsa .ico{width:14px;height:14px}
+@media (max-width:640px){.rgsteps{flex-direction:column}.rgst{flex-direction:row;align-items:center;min-width:0}.rgsa{justify-content:center;transform:rotate(90deg);height:14px}}
+.invs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
+.inv{display:flex;gap:14px;margin:0;align-items:flex-start}
+.iqr{flex:none;width:84px;height:84px;padding:6px;border-radius:14px;background:#fff;border:1px solid var(--line);box-shadow:none;display:flex;align-items:center;justify-content:center}
+.iqr .qrs{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#111}
+.iqr .qrs svg{width:100%;height:100%}
+.iqr .qrs .ico{width:28px;height:28px;opacity:.4}
+.ivb{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ivh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ivh b{font-size:15px;word-break:break-all}
+.inv .bar{margin:2px 0 0}
+.ivl{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:10px;padding:4px 4px 4px 10px}
+.ivl .mono{flex:1;min-width:0;background:none;padding:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ivl .ib{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.nwi{padding:12px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:start}
+.nwi:first-of-type{border-top:0}
+.nwi .bub{grid-column:1;max-width:520px}
+.nwi .act{grid-column:2;grid-row:1;display:flex;gap:6px}
+.nwi .nwd{grid-column:1/-1}
+.bubh{font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:5px;margin-bottom:4px}
+.bubh .ico{width:12px;height:12px}
+.nwd{display:flex;align-items:center;gap:10px;font-size:12.5px}
+.nwd .ico{width:13px;height:13px;vertical-align:-2px}
+.nwdl{flex:0 0 120px;height:6px;border-radius:3px;background:var(--line);display:flex;overflow:hidden}
+.nwdl i{display:block;height:100%}.nwdl i.ok{background:var(--ok)}.nwdl i.bad{background:var(--bad)}
+/* Телефон: строка состояния в одну линию и плотные плитки */
+@media (max-width:899px){
+  #stcard{padding:10px 14px}
+  #stcard .status{gap:10px}
+  #stcard .status .ic{width:32px;height:32px;border-radius:11px;font-size:15px}
+  #stcard .status b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #stcard .status .muted{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #main[data-v=dash] .kpis{gap:8px}
+  #main[data-v=dash] .kpis .tile{padding:10px 12px}
+  #main[data-v=dash] .kpis .tile .n{font-size:22px}
+  #main[data-v=dash] .kpis .tile .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #main[data-v=dash] .kpis .tile .muted{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #main[data-v=dash] .kpis .tile svg{height:20px}
+  .pport{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}
+  .pport::-webkit-scrollbar{display:none}
+  .fbar{bottom:calc(98px + env(safe-area-inset-bottom))}
+}
+/* Тёмная тема: цветные плашки и подписи графиков контрастнее */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pill.bad{background:rgba(244,63,94,.2)}:root:not([data-theme=light]) .pill.warn{background:rgba(245,158,11,.2)}:root:not([data-theme=light]) .pill.ok{background:rgba(34,197,94,.18)}:root:not([data-theme=light]) svg text[fill="var(--mute)"]{fill:#a8b3c4}:root:not([data-theme=light]) .iqr{border-color:transparent}}
+:root[data-theme=dark] .pill.bad{background:rgba(244,63,94,.2)}:root[data-theme=dark] .pill.warn{background:rgba(245,158,11,.2)}:root[data-theme=dark] .pill.ok{background:rgba(34,197,94,.18)}:root[data-theme=dark] svg text[fill="var(--mute)"]{fill:#a8b3c4}:root[data-theme=dark] .iqr{border-color:transparent}
+@media (min-width:900px){#main[data-v=dash] .dmain>[data-dk=st]{display:none}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root:not([data-theme=light]) .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}}
+:root[data-theme=dark] .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root[data-theme=dark] .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}
+@media (max-width:640px){.why{flex-wrap:wrap}.why button{margin-left:42px}}
 </style>
 </head>
 <body>
@@ -6419,10 +6590,16 @@ async function newsAdmin(box, again) {
   let r;
   try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
   const st = (n) => !n.sent ? "не рассылалась" : n.sent.done ? "доставлено " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
-  box.innerHTML = '<div class="card"><h2>' + ic("news") + " Новости</h2>" +
-    (r.news.length ? r.news.slice(0, 5).map((n) => '<div class="li" style="cursor:default"><div class="t"><div class="a">' + e(n.t) + '</div><div class="muted">' + fmtD(n.ts) + " · " + st(n) + '</div></div><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div>").join("")
-      : '<div class="muted">Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.</div>') +
-    '<div class="btns"><button id="nwa">' + ic("pen") + "Написать новость</button></div></div>";
+  // Каждая новость — как её увидят в боте: пузырь сообщения, под ним — полоса доставки
+  const dlv = (n) => {
+    if (!n.sent) return '<div class="nwd"><span class="muted">' + ic("bell") + " в MAX не рассылалась — видна в приложении и на сайте</span></div>";
+    const t = Math.max(1, n.sent.tot), ok = Math.round((n.sent.ok / t) * 100), bad = Math.round((n.sent.bad / t) * 100);
+    return '<div class="nwd"><div class="nwdl"><i class="ok" style="width:' + ok + '%"></i><i class="bad" style="width:' + bad + '%"></i></div><span class="muted">' + e(st(n)) + "</span></div>";
+  };
+  box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
+    (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
+      '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
+      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.")) + "</div>";
   box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
   box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
@@ -6583,9 +6760,14 @@ function diskFc(d) {
     (rate > 0 ? '<div class="row"><span class="k">Растёт</span><span class="v">~' + e(fmtB(rate)) + " в день</span></div>" : "");
 }
 // Карточки «Обзора»: скрыть и поменять порядок
-const DKN = { st: "Состояние", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", ctl: "Управление сервером", disk: "Место на диске", wm: "Веб-почта" };
+const DKN = { pass: "Паспорт сервера", st: "Состояние", why: "Что не так", tiles: "Показатели", todo: "Что сделать сегодня", upd: "Обновления", rq: "Заявки", sec: "Безопасность", dl: "Сроки", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", ctl: "Управление сервером", disk: "Место на диске", wm: "Веб-почта" };
 const DKD = Object.keys(DKN);
-function dashOrder() { const o = ((PREF.dash && PREF.dash.o) || []).filter((k) => DKN[k]); return o.concat(DKD.filter((k) => !o.includes(k))); }
+// Карточка, которой ещё не было в сохранённом порядке, встаёт после своей соседки по умолчанию, а не в конец
+function dashOrder() {
+  const o = ((PREF.dash && PREF.dash.o) || []).filter((k) => DKN[k]);
+  DKD.forEach((k, i) => { if (o.includes(k)) return; const prev = DKD.slice(0, i).reverse().find((x) => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); });
+  return o;
+}
 function applyDash(M) {
   const hid = new Set((PREF.dash && PREF.dash.h) || []);
   for (const k of dashOrder()) M.querySelectorAll(':scope > [data-dk="' + k + '"]').forEach((el) => (hid.has(k) ? el.remove() : M.appendChild(el)));
@@ -6598,7 +6780,8 @@ function applyDash(M) {
 // Широкий экран: карточка, оставшаяся в ряду одна, растягивается на всю ширину — без пустой половины
 function dashLone(M) {
   if (!wide()) return;
-  const cs = [...M.children].filter((x) => x.dataset.dk && !["st", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
+  const R = M.querySelector(":scope > .dmain") || M;
+  const cs = [...R.children].filter((x) => x.dataset.dk && !["pass", "st", "why", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
   cs.forEach((x) => x.classList.remove("lone"));
   for (const x of cs) { const t = x.offsetTop; if (!cs.some((y) => y !== x && Math.abs(y.offsetTop - t) < 4)) x.classList.add("lone"); }
 }
@@ -6717,6 +6900,9 @@ function bindSpark(root) {
   root.querySelectorAll(".spk").forEach((k) => {
     const v = k.dataset.sv.split(",").map(Number), l = k.dataset.sl.split("|"), u = k.dataset.su, d = k.querySelector(".spd"), t = k.querySelector(".spt");
     const mn = Number(k.dataset.mn), mx = Number(k.dataset.mx);
+    // Мышь — при наведении; палец — касанием (и плитка тогда не открывается)
+    k.onclick = (ev) => { if (k._touch) { ev.stopPropagation(); k._touch = false; } };
+    k.onpointerdown = (ev) => { if (ev.pointerType !== "mouse") { k._touch = true; k.onmousemove(ev); clearTimeout(k._t); k._t = setTimeout(() => k.classList.remove("on"), 2500); } };
     k.onmousemove = (ev) => {
       const r = k.getBoundingClientRect(), i = Math.max(0, Math.min(v.length - 1, Math.round(((ev.clientX - r.left) / r.width) * (v.length - 1))));
       const x = (i / (v.length - 1)) * 100, y = ((24 - ((v[i] - mn) / (mx - mn)) * 20) / 26) * 100;
@@ -6796,6 +6982,7 @@ const IC = {
   quote: '<path d="M4 17h4l2-4V7H4v6h3zM14 17h4l2-4V7h-6v6h3z"/>',
   clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  chart: '<path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
 };
 const ic = (n, c) => '<svg class="ico' + (c ? " " + c : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || IC.more) + "</svg>";
@@ -6815,7 +7002,11 @@ const ILL = {
   news: '<g class="ilf"><path d="M50 46h12l32-18v52L62 62H50a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z" fill="url(#ilg)"/><path d="M58 63l5 18h9l-4-18" fill="var(--acc)"/></g><path d="M104 44a12 12 0 0 1 0 16M112 36a22 22 0 0 1 0 32" fill="none" stroke="var(--acc2)" stroke-width="3" stroke-linecap="round"/>',
   chart: '<rect x="44" y="20" width="72" height="64" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><rect x="56" y="54" width="10" height="20" rx="3" fill="var(--acc)" opacity=".5"/><rect x="72" y="42" width="10" height="32" rx="3" fill="url(#ilg)"/><rect x="88" y="32" width="10" height="42" rx="3" fill="var(--acc2)"/></g>',
 };
-const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "user", news: "news", gauge: "chart", clock: "chart", globe: "chart" };
+ILL.ticket = '<g class="ilf"><path d="M40 34h80v10a8 8 0 0 0 0 16v10H40V60a8 8 0 0 0 0-16z" fill="url(#ilg)"/><path d="M96 36v32" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 4"/><path d="M54 48h28M54 56h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>';
+ILL.calm = '<g class="ilf"><path d="M92 22a28 28 0 1 0 24 40 24 24 0 0 1-24-40z" fill="url(#ilg)"/></g><circle cx="58" cy="36" r="3" fill="var(--acc2)"/><circle cx="50" cy="62" r="2" fill="var(--acc)"/><path d="M118 30h10l-10 12h10" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+ILL.shield = '<path class="ilf" d="M80 16l30 12v22c0 20-13 32-30 38-17-6-30-18-30-38V28z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><path d="M66 52h28M66 62h18M66 42h22" stroke="url(#ilg)" stroke-width="4" stroke-linecap="round"/>';
+ILL.list = '<rect x="48" y="18" width="64" height="68" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><circle cx="62" cy="36" r="5" fill="url(#ilg)"/><circle cx="62" cy="52" r="5" fill="var(--acc2)" opacity=".7"/><circle cx="62" cy="68" r="5" fill="var(--acc)" opacity=".5"/></g><path d="M74 36h26M74 52h20M74 68h24" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>';
+const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
 // Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
 const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'none\')">' + (alt || "") + "</span>";
@@ -7200,7 +7391,9 @@ function boxTable(list) {
         "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
         // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
-        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') + "</td></tr>";
+        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') +
+        // Быстрые действия появляются при наведении на строку
+        '<span class="rha"><button class="sec ib" data-rp="' + e(b.a) + '" title="Новый пароль" aria-label="Пароль">' + ic("key") + '</button><button class="sec ib" data-rq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер">' + ic("gauge") + '</button><button class="sec ib" data-rv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button></span></td></tr>";
     }).join("") + "</tbody></table>";
 }
 function bindBoxTable(M, d) {
@@ -7208,7 +7401,7 @@ function bindBoxTable(M, d) {
   const bulk = M.querySelector("#bulk");
   const upd = () => {
     const n = sel().length;
-    bulk.hidden = !n; M.querySelector("#bseln").textContent = "Выбрано: " + n;
+    bulk.hidden = !n; M.querySelector("#bseln").textContent = "Выбрано: " + n; document.body.classList.toggle("fbon", !!n);
     M.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("chk", !!r.querySelector("[data-c]:checked")));
     const all = M.querySelector("#ball"), vis = [...M.querySelectorAll("tbody tr:not([hidden]) [data-c]")];
     all.checked = vis.length > 0 && vis.every((x) => x.checked); all.indeterminate = n > 0 && !all.checked;
@@ -7217,6 +7410,9 @@ function bindBoxTable(M, d) {
   M.querySelectorAll("td.cb").forEach((td) => (td.onclick = (ev) => { ev.stopPropagation(); if (ev.target.tagName !== "INPUT") { const c = td.querySelector("input"); c.checked = !c.checked; upd(); } }));
   M.querySelector("#ball").onchange = (ev) => { M.querySelectorAll("tbody tr:not([hidden]) [data-c]").forEach((x) => (x.checked = ev.target.checked)); upd(); };
   M.querySelectorAll("th[data-s]").forEach((h) => (h.onclick = () => { const k = h.dataset.s; BSORT = { k: k, d: BSORT.k === k ? -BSORT.d : k === "a" ? 1 : -1 }; hap("s"); vBoxes(d); }));
+  M.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); passSheet(b.dataset.rp, false); }));
+  M.querySelectorAll("[data-rq]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); quotaQuick(b.dataset.rq, Number(b.dataset.u), Number(b.dataset.q)); }));
+  M.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); previewStart(b.dataset.rv, b.dataset.n); }));
   M.querySelector("#bclr").onclick = () => { M.querySelectorAll("[data-c]").forEach((x) => (x.checked = false)); upd(); };
   const each = async (list, fn, okText) => {
     let ok = 0, bad = 0;
@@ -7240,6 +7436,8 @@ function bindBoxTable(M, d) {
 function hdrX() {
   const x = $("#hx"); if (!x) return;
   const adm = admMode();
+  // Видно, что открыта панель сервера: полоса над шапкой и щит у заголовка
+  document.body.classList.toggle("admm", adm && !PREVIEW);
   x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Найти ящик…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
@@ -7578,14 +7776,27 @@ async function vDash() {
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
   const days = d.mail.days || [], last7 = days.slice(-7), today = days[days.length - 1] || { in: 0, out: 0, spam: 0 };
   let h = "", st;
+  // Что остановлено: свои контейнеры JS Mail можно перезапустить отсюда, чужие — только показываем
+  const down = (d.sys && d.sys.cont && d.sys.cont.down) || [], ownDown = down.filter((x) => x.own), alienDown = down.filter((x) => !x.own);
+  const svDown = d.services.filter((x) => !x.ok && (x.n === "Fail2ban" || x.n === "Бот MAX"));
   if (d.health.stale) st = ["warn", "↻", "После перезагрузки ещё не проверялось", "проверка запустится сама через пару минут"];
   else if (d.health.n === null) st = ["none", "?", "Проверка ещё не выполнялась", "нажмите «Проверить»"];
-  else if (d.health.n === 0 && d.sys && d.sys.cont && d.sys.cont.run < d.sys.cont.all) st = ["warn", "!", "Проверка в порядке, но не всё запущено", "работает " + d.sys.cont.run + " из " + d.sys.cont.all + " контейнеров · проверка " + ago(d.health.ts)];
+  else if (d.health.n === 0 && (ownDown.length || svDown.length)) st = ["warn", "!", "Проверка в порядке, но не всё запущено", "остановлено: " + [...svDown.map((x) => x.n), ...ownDown.map((x) => CNM(x.n))].slice(0, 3).join(", ") + " · проверка " + ago(d.health.ts)];
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
   const mails = today.in + today.out;
-  h += '<div class="greet"><span>Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + st[0] + '" id="stp" title="' + e(st[3]) + '"><i>' + st[1] + "</i>" + e(st[2]) + "<small>" + e(st[3]) + "</small></button></div>";
-  h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + "</span><div><b>" + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div></div></div>";
+  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + st[0] + '" id="stp" title="' + e(st[3]) + '"><i>' + st[1] + "</i>" + e(st[2]) + "<small>" + e(st[3]) + "</small></button></div>";
+  h += passport(d);
+  h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
+  // «Что не так?»: какие контейнеры и службы стоят, с кнопкой «Перезапустить» для своих
+  if (ownDown.length || svDown.length || alienDown.length) {
+    const wr = (i, c, t, sub, btn) => '<div class="why"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + '</span><div class="t"><b>' + t + '</b><div class="muted">' + sub + "</div></div>" + (btn || "") + "</div>";
+    h += '<div class="card' + (ownDown.length || svDown.length ? " lb-warn" : "") + '" id="whycard" data-dk="why"><h2>' + ic("zap") + " Что не так?</h2>" +
+      ownDown.map((x) => wr("pkg", "bad", e(CNM(x.n)), "контейнер <code>" + e(x.n) + "</code> остановлен", '<button data-rs="' + e(x.n) + '">' + ic("refresh") + "Перезапустить</button>")).join("") +
+      svDown.map((x) => wr(x.n === "Fail2ban" ? "shield" : "bell", "bad", e(x.n), "служба остановлена · в консоли: <code>sudo systemctl restart " + (x.n === "Fail2ban" ? "fail2ban" : "js-mail-bot") + "</code>", "")).join("") +
+      (alienDown.length ? wr("server", "mute", "Не запущено вне JS Mail: " + alienDown.length, alienDown.slice(0, 6).map((x) => "<code>" + e(x.n) + "</code>").join(", ") + (alienDown.length > 6 ? " и ещё " + (alienDown.length - 6) : "") + " — это ваши контейнеры, панель их не трогает", "") : "") +
+      "</div>";
+  }
   // Что сделать сегодня: самое важное из проверки, бэкапов, диска и обновлений
   const tH = [], todo = [];
   if (hl && hl.sections) for (const sc of hl.sections) for (const it of sc.items) tH.push({ i: SECI[sc.id] || "more", t: it.text, f: it.fix, sec: sc.id, job: it.job, box: it.box });
@@ -7625,7 +7836,7 @@ async function vDash() {
     h += "</div>";
   } else if (rqShort && !todo.length) h += '<div class="card" data-dk="rq"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
   // Плитки: нажатие ведёт к подробностям
-  const tile = (o) => '<div class="card tile" data-to="' + o.to + '"><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
+  const tile = (o) => '<div class="card tile" data-to="' + o.to + '"' + (o.tr ? ' data-tr="' + o.tr + '" title="Нажмите — график за ' + (o.tr === "cpu" || o.tr === "mem" ? "сутки" : "30 дней") + '"' : "") + '><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
     '<div class="nr"><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.dl || "") + "</div>" + (o.x || "") + "</div>";
   // Изменение к вчерашнему дню: ▲/▼ и цвет — хорошо это или плохо
   const yest = days[days.length - 2], dlt = (k, badUp) => {
@@ -7636,14 +7847,14 @@ async function vDash() {
   };
   const dlab = last7.map((x) => x.d || ""), hlab = (hs) => hs.map((x) => hhmm(new Date(x[0] * 1000)));
   h += '<div class="tiles kpis" data-dk="tiles">' +
-    tile({ to: "mailcard", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, dl: dlt("in"), x: spark(last7.map((x) => x.in), "var(--in)", false, dlab) }) +
-    tile({ to: "mailcard", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
-    tile({ to: "mailcard", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
-    tile({ to: "diskcard", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => Math.round((x[1] / Math.max(1, d.disk.total)) * 100)), "var(--acc)", true, (d.diskh || []).slice(-14).map((x) => fmtD(x[0])), "%") + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
+    tile({ to: "mailcard", tr: "in", i: "in", c: "var(--in)", l: "Принято сегодня", n: today.in, dl: dlt("in"), x: spark(last7.map((x) => x.in), "var(--in)", false, dlab) }) +
+    tile({ to: "mailcard", tr: "out", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
+    tile({ to: "mailcard", tr: "spam", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
+    tile({ to: "diskcard", tr: "disk", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => Math.round((x[1] / Math.max(1, d.disk.total)) * 100)), "var(--acc)", true, (d.diskh || []).slice(-14).map((x) => fmtD(x[0])), "%") + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
     tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="bar"><i class="' + (d.queue ? "warn" : "ok") + '" style="width:' + (d.queue ? Math.min(100, 10 + d.queue * 3) : 100) + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
     tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, x: d.ssl === null ? '<div class="muted">нет данных</div>' : '<div class="bar"><i class="' + (d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "") + '" style="width:' + Math.max(3, Math.min(100, Math.round((d.ssl / 90) * 100))) + '%"></i></div><div class="muted" style="margin-top:4px">дней до продления · ' + fmtD(now + d.ssl * 86400) + "</div>" }) +
-    (d.sys ? tile({ to: "syscard", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
-      tile({ to: "syscard", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
+    (d.sys ? tile({ to: "syscard", tr: "cpu", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
+      tile({ to: "syscard", tr: "mem", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
   // Безопасность за сутки
   const sc = d.sec;
   if (sc) {
@@ -7666,10 +7877,7 @@ async function vDash() {
   h += '<div class="card' + (DLC.includes("bad") ? " lb-bad" : DLC.includes("warn") ? " lb-warn" : "") + '" id="dlcard" data-dk="dl"><h2>' + ic("clock") + " Сроки</h2>" + dlh + "</div>";
   // Последние события
   if (evs && evs.events) {
-    const ev = evs.events.slice(0, 5);
-    h += '<div class="card" id="evcard" data-dk="ev"><div class="chead"><h2>' + ic("list") + ' Последние события</h2><a href="#" id="evall">Все →</a></div>' +
-      (ev.length ? ev.map((x) => '<div class="li" style="cursor:default"><span class="tic" style="--c:var(--' + (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : "acc") + ')">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="a">' + e(x.title) + '</div><div class="muted">' + (x.sub ? e(x.sub) + " · " : "") + ago(x.ts) + "</div></div></div>").join("")
-        : '<div class="muted">За три дня событий не было.</div>') + "</div>";
+    h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 12 : 5) + "</div>";
   }
   // Проверка по разделам
   const hn = hl && hl.sections ? hl.sections.reduce((a, x) => a + x.items.length, 0) : (d.health.n || 0);
@@ -7719,7 +7927,7 @@ async function vDash() {
   const hint = sy && sy.load[0] > sy.cores ? "Процессор перегружен: задач больше, чем ядер. Посмотрите «Состояние» — что занимает сервер."
     : mp >= 85 && swp !== null && swp >= 40 ? "Памяти мало — сервер уходит в подкачку, и почта работает медленнее. Поможет добавить ОЗУ."
     : dp >= 90 ? "Диск почти заполнен — освободите место, иначе письма перестанут приходить." : "";
-  h += '<div class="card' + (hint ? " lb-warn" : "") + '" id="syscard" data-dk="sys"><div class="chead"><h2>' + ic("server") + " Сервер</h2>" + (sy ? '<span class="pill ' + (sy.cont.run < sy.cont.all ? "warn" : "ok") + '">' + (sy.cont.run < sy.cont.all ? "не всё запущено" : "всё работает") + "</span>" : "") + "</div>" +
+  h += '<div class="card' + (hint ? " lb-warn" : "") + '" id="syscard" data-dk="sys"><div class="chead"><h2>' + ic("server") + " Сервер</h2>" + (sy ? '<span class="pill ' + (ownDown.length ? "warn" : "ok") + '">' + (ownDown.length ? "не всё запущено" : "всё работает") + "</span>" : "") + "</div>" +
     '<div class="gaus">' + (sy ? gauge(sy.cpu, "Процессор", sy.cores + " " + plural(sy.cores, "ядро", "ядра", "ядер"), cpuCol(sy.cpu)) : "") +
     gauge(mp, "Память", fmtB(d.mem.used) + " из " + fmtB(d.mem.total), cpuCol(mp)) +
     (swp !== null ? gauge(swp, "Подкачка", fmtB(sy.swap.used) + " из " + fmtB(sy.swap.total), swp >= 50 ? "var(--warn)" : "var(--ok)") : "") +
@@ -7730,7 +7938,7 @@ async function vDash() {
       sy.load.map((x, i) => { const q = Math.min(100, Math.round((x * 100) / Math.max(1, sy.cores))); return '<span class="ldc"><i style="background:' + cpuCol(q) + '"></i><small>' + ["1", "5", "15"][i] + " мин</small><b>" + x.toFixed(2) + "</b></span>"; }).join("") +
       "</span></div>" : "") +
     (sy && sy.temp !== null ? srow("sun", sy.temp >= 80 ? "var(--bad)" : sy.temp >= 65 ? "var(--warn)" : "var(--ok)", "Температура", sy.temp + " °C") : "") +
-    (sy ? srow("pkg", sy.cont.run < sy.cont.all ? "var(--warn)" : "var(--ok)", "Контейнеры", '<span class="cdots">' + Array.from({ length: Math.min(sy.cont.all, 24) }, (_, i) => '<i class="' + (i < sy.cont.run ? "" : "off") + '"></i>').join("") + "</span>" + sy.cont.run + " из " + sy.cont.all) : "") +
+    (sy ? srow("pkg", ownDown.length ? "var(--warn)" : "var(--ok)", "Контейнеры", '<span class="cdots">' + Array.from({ length: Math.min(sy.cont.all, 24) }, (_, i) => '<i class="' + (i < sy.cont.run ? "" : "off") + '"></i>').join("") + "</span>" + sy.cont.run + " из " + sy.cont.all) : "") +
     srow("cloud", d.backup.conf ? "var(--ok)" : "var(--bad)", "Бэкап", d.backup.conf ? ago(d.backup.last) : '<span class="pill bad">не настроен</span>') +
     srow("clock", "var(--acc)", "Работает", e(d.uptime)) +
     srow("up", d.newv ? "var(--warn)" : "var(--acc)", "JS Mail", e(d.version) + (d.newv ? ' <span class="pill warn">есть ' + e(d.newv) + "</span>" : ' <span class="pill ok">последняя</span>')) + "</div>";
@@ -7738,22 +7946,39 @@ async function vDash() {
   if (TAB === "dash") $("#lt").textContent = greet();
   const M = $("#main");
   applyDash(M);
+  dashSplit(M);
   dashLone(M);
   bindSpark(M);
   bindSys(M);
   ringGo(M);
   hbell(hn, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
+  setBadge(hn + ownDown.length + svDown.length, "dash");
   if (d.people) setCnt("people", d.people.users);
-  if (!("boxes" in CNT)) { CNT.boxes = 0; call("boxes").then((r) => setCnt("boxes", r.boxes.length)).catch(() => null); }
+  if (!("boxes" in CNT) || !dashBoxes.t || Date.now() - dashBoxes.t > 300000) { dashBoxes.t = Date.now(); CNT.boxes = CNT.boxes || 0; call("boxes").then((r) => { setCnt("boxes", r.boxes.length); fullBadge(r.boxes); }).catch(() => null); }
   if ($("#gp")) $("#gp").onclick = () => go("people");
   bindChart($("#mailcard"), d.mail.days);
   const openSec = (id) => { const b = M.querySelector('[data-secb="' + id + '"]'); if (b) b.hidden = false; return M.querySelector('[data-sec="' + id + '"]'); };
   M.querySelectorAll("[data-bot]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot, b.textContent.trim())));
-  M.querySelectorAll("[data-to]").forEach((t) => (t.onclick = () => { const to = t.dataset.to; if (to.startsWith("sec:")) { const x = openSec(to.slice(4)); jump(x ? x.closest(".card") : $("#hcard")); } else jump($("#" + to)); }));
+  M.querySelectorAll("[data-to]").forEach((t) => (t.onclick = () => {
+    const to = t.dataset.to, tr = t.dataset.tr;
+    if (tr) return trendSheet(d, tr, () => jump($("#" + to)));
+    if (to.startsWith("sec:")) { const x = openSec(to.slice(4)); jump(x ? x.closest(".card") : $("#hcard")); } else jump($("#" + to));
+  }));
+  M.querySelectorAll("[data-rs]").forEach((b) => (b.onclick = async () => {
+    const n = b.dataset.rs;
+    if (!(await ask("Перезапустить " + CNM(n) + "? Контейнер " + n + " запустится заново — это займёт до минуты."))) return;
+    b.disabled = true; b.innerHTML = ic("refresh", "spin") + "Запускаю…";
+    try { const r = await call("adm_restart", { cont: n }); hap("n", "success"); toast(r.message || "Запущено"); vDash(); } catch (x) { fail(x); b.disabled = false; b.innerHTML = ic("refresh") + "Перезапустить"; }
+  }));
+  M.querySelectorAll("[data-ip]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); copyText(b.dataset.ip, "IP скопирован"); }));
+  M.querySelectorAll("[data-pu]").forEach((b) => (b.onclick = () => ($("#updcard") ? jump($("#updcard")) : botPage("e/updates", "Обновления"))));
+  bindEvFeed(M);
+  evLive();
   M.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { const x = openSec(b.dataset.show); jump(x || $("#hcard")); }));
   // Карточка состояния ведёт к проблеме: первый раздел проверки с замечаниями
   const stGo = () => {
+    if ($("#whycard") && (ownDown.length || svDown.length)) return jump($("#whycard"));
     if (st[0] === "none" || st[0] === "warn") { runJob("health").catch(fail); return; }
     const sb = hl && hl.sections ? hl.sections.find((x) => x.items.length) : null;
     const x = sb ? openSec(sb.id) : null;
@@ -7809,36 +8034,79 @@ function wmSwitch(d) {
     try { await runJob(job); s.close(); } catch (x) { fail(x); b.disabled = false; }
   };
 }
+let EVSEL = "";
+const EVKN = { bad: "Проблема", warn: "Внимание", ok: "Успешно", info: "Сведения", adm: "Действие администратора" };
+// Подробности события: на компьютере — панелью справа, на телефоне — листом снизу
+function evDetail(x) {
+  const dt = new Date(x.ts * 1000);
+  return '<div class="evd"><div class="evdh"><span class="tic big" style="--c:var(--' + EVK(x) + ')">' + ic(EVI[x.icon] || "more") + '</span><div><span class="pill ' + (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "") + '">' + e(EVKN[x.kind] || "Событие") + "</span>" +
+    (x.nw ? ' <span class="pill warn">новое место</span>' : "") + "<h3>" + e(x.title) + "</h3></div></div>" +
+    (x.sub ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
+    '<div class="row"><span class="k">Когда</span><span class="v">' + String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts) + "</span></div>" +
+    (x.ip ? '<div class="row"><span class="k">IP</span><span class="v mono">' + e(x.ip) + "</span></div>" : "") +
+    (x.org ? '<div class="row"><span class="k">Провайдер</span><span class="v">' + flag(x.org) + e(x.org) + "</span></div>" : "") +
+    (x.nw ? '<div class="syh">' + ic("zap") + "<span>С этого места в ящик ещё не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</span></div>" : "") +
+    '<div class="btns">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
+    (x.ip ? '<button class="sec" data-cp="' + e(x.ip) + '">' + ic("copy") + "IP</button>" : "") +
+    (x.icon === "🔐" ? '<button class="sec" data-bot="e/logins">' + ic("lock") + "Входы за сутки</button>" : "") +
+    (x.icon === "🛡" || x.nw ? '<button class="sec" data-bot="e/unban">' + ic("shield") + "Блокировки</button>" : "") + "</div></div>";
+}
+function bindEvd(root) {
+  root.querySelectorAll("[data-eg]").forEach((b) => (b.onclick = () => go(b.dataset.eg)));
+  root.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "IP скопирован")));
+  root.querySelectorAll("[data-bot]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot, b.textContent.trim())));
+}
 async function vEvents() {
   const d = await call("adm_events");
   const flt = { all: () => true, bad: (x) => x.kind === "bad" || x.kind === "warn", login: (x) => x.icon === "🔐", adm: (x) => x.kind === "adm", upd: (x) => ["📦", "🔄", "💾"].includes(x.icon) };
   if (!flt[EVF]) EVF = "all";
+  const list = d.events.filter(flt[EVF]), side = wide() && window.innerWidth >= 1100;
+  const hc = hourChart(list);
   let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["adm", "Действия админа"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
-  const list = d.events.filter(flt[EVF]);
-  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
+  h += '<div class="card evch"><div class="chead"><h2>' + ic("chart") + ' По часам <span class="muted" style="font-weight:400">· 3 дня</span></h2><span class="legend"><span style="--c:var(--acc)">события</span><span style="--c:var(--bad)">проблемы</span></span></div>' + hc.html + '<div class="cd" id="hcd">' + list.length + " " + plural(list.length, "событие", "события", "событий") + " · проведите по графику</div></div>";
+  let f = "";
+  if (!list.length) f += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За сутки в ящики никто не входил.") : EVF === "adm" ? empty("shield", "Действий не было", "Здесь появится, кто и что менял в панели.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
     return ts >= t0 ? "Сегодня" : ts >= t0 - 86400 ? "Вчера" : String(a.getDate()).padStart(2, "0") + "." + String(a.getMonth() + 1).padStart(2, "0"); };
   let cur = "";
-  for (const x of list) {
+  list.forEach((x, i) => {
     const dn = dayName(x.ts);
-    if (dn !== cur) { if (cur) h += "</div>"; h += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
-    h += '<div class="ev k-' + e(x.kind || "info") + '"' + (x.go ? ' data-go="' + e(x.go) + '" style="cursor:pointer"' : "") + '><span class="i ' + e(x.kind) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + '</div><div class="muted">' + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + (x.go ? ic("chev", "chev") : "") + "</div>";
-  }
-  if (cur) h += "</div>";
-  h += '<div class="btns"><button class="sec" id="evrep">' + ic("list") + "Отчёт за месяц</button></div>";
+    if (dn !== cur) { if (cur) f += "</div>"; f += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
+    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
+  });
+  if (cur) f += "</div>";
+  f += '<div class="btns"><button class="sec" id="evrep">' + ic("list") + "Отчёт за месяц</button></div>";
+  h += side ? '<div class="evsplit"><div class="evfeed">' + f + '</div><aside class="card evside" id="evside">' + empty("list", "Выберите событие", "Подробности, IP и что можно сделать — появятся здесь.") + "</aside></div>" : f;
   $("#main").innerHTML = h;
+  const M = $("#main");
   $("#evrep").onclick = () => reportSheet("");
-  $("#main").querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { EVF = b.dataset.f; hap("s"); vEvents(); }));
-  $("#main").querySelectorAll("[data-go]").forEach((x) => (x.onclick = () => go(x.dataset.go)));
+  M.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { EVF = b.dataset.f; hap("s"); vEvents(); }));
+  const open = (i) => {
+    const x = list[i]; if (!x) return;
+    M.querySelectorAll("[data-ei]").forEach((r) => r.classList.toggle("sel", Number(r.dataset.ei) === i));
+    if (side) { const sd = $("#evside"); sd.innerHTML = evDetail(x); bindEvd(sd); sd.classList.remove("in"); void sd.offsetWidth; sd.classList.add("in"); }
+    else { const m = sheet(evDetail(x)); bindEvd(m); }
+  };
+  M.querySelectorAll("[data-ei]").forEach((r) => { r.onclick = () => { hap("s"); open(Number(r.dataset.ei)); }; r.onkeydown = (ev) => { if (ev.key === "Enter") open(Number(r.dataset.ei)); }; });
+  // Переход из ленты «Обзора»: сразу показать нужное событие
+  if (EVSEL) { const i = list.findIndex((x) => x.ts + "|" + x.title === EVSEL); EVSEL = ""; if (i >= 0) { open(i); const r = M.querySelector('[data-ei="' + i + '"]'); if (r) r.scrollIntoView({ block: "center" }); } }
+  else if (side && list.length) open(0);
+  // Подсказка над почасовым графиком
+  const sv = M.querySelector("svg.hch"), out = M.querySelector("#hcd");
+  scrub(sv, (x) => Math.floor(x / (760 / 72)), 72, (i) => {
+    sv.querySelectorAll(".hl").forEach((r) => r.classList.toggle("on", Number(r.dataset.i) === i));
+    const t = new Date((hc.h0 + i * 3600) * 1000);
+    out.innerHTML = "<b>" + dayName(hc.h0 + i * 3600) + ", " + String(t.getHours()).padStart(2, "0") + ":00–" + String((t.getHours() + 1) % 24).padStart(2, "0") + ":00</b>: " + hc.all[i] + " " + plural(hc.all[i], "событие", "события", "событий") + (hc.bad[i] ? ', <span style="color:var(--bad)">проблем ' + hc.bad[i] + "</span>" : "");
+  });
 }
 // ---------- Ящики (администратор)
 async function vBoxes(d0) {
   const d = d0 && d0.boxes ? d0 : await call("boxes");
-  setCnt("boxes", d.boxes.length);
+  setCnt("boxes", d.boxes.length); fullBadge(d.boxes);
   const touch = "ontouchstart" in window, tab = wide() && d.boxes.length > 0;
-  let h = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "") +
-    (tab ? '<div class="bulk" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bclr">' + ic("x") + "</button></div>" : "") +
-    "</div>";
+  let h = d.boxes.length ? boxStats(d) : "";
+  h += '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "") + "</div>" +
+    (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
   if (d.boxes.length > 1) {
     const fc = (f) => d.boxes.filter((b) => boxFlags(b).split(" ").includes(f)).length;
     h += '<div class="seg bfc" id="bfc">' + [["", "Все", d.boxes.length], ["full", "Почти полные", fc("full")], ["nolog", "Не заходили", fc("nolog")], ["nosend", "Не отправляют", fc("nosend")]]
@@ -7851,9 +8119,9 @@ async function vBoxes(d0) {
     const p = pct(b.used, b.q);
     h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
-      (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : '<div class="bar inf" title="Размер не ограничен"></div>') +
-      '<div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " · " + fmtB(b.q) : " · без ограничения") + (b.name ? " · " + e(b.name) : "") + " · " + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + ic("chev", "chev") + "</div></div>";
+      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
+      '<div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : " · без ограничения") + (b.name ? " · " + e(b.name) : "") + "</div>" +
+      '<div class="muted">' + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div></div>";
@@ -7863,7 +8131,11 @@ async function vBoxes(d0) {
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
-  M.querySelectorAll("[data-bf]").forEach((b) => (b.onclick = () => { BFLT = b.dataset.bf; hap("s"); M.querySelectorAll("[data-bf]").forEach((x) => x.classList.toggle("on", x === b)); boxFilter(); }));
+  M.querySelectorAll("[data-bf]").forEach((b) => (b.onclick = () => {
+    BFLT = b.classList.contains("bst") && BFLT === b.dataset.bf ? "" : b.dataset.bf; hap("s");
+    M.querySelectorAll("[data-bf]").forEach((x) => x.classList.toggle("on", x.dataset.bf === BFLT && (BFLT !== "" || !x.classList.contains("bst"))));
+    boxFilter();
+  }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   $("#dadd").onclick = () => domainAdd();
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
@@ -7981,6 +8253,7 @@ async function boxSheet(a, quiet) {
 }
 // ---------- Пользователи: заявки, приглашения, пользователи MAX (администратор)
 const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
+let PTAB = "";
 async function vPeople() {
   const d = await call("adm_users");
   setBadge(d.requests.length);
@@ -7988,35 +8261,43 @@ async function vPeople() {
   const RM = { open: ["Открытая", "Любой, кто найдёт бота в MAX, сразу получает ящик — один на человека, не больше " + d.reg.dmax + " в сутки" + (d.reg.mode === "open" ? " (сегодня: " + d.reg.today + ")" : "") + ". Привязка уже существующего ящика — всё равно по вашему подтверждению."],
     req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
   const mode = d.reg.mode || (d.reg.on ? "req" : "off");
-  let h = '<div id="pnews"></div><div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
+  // Вкладки внутри страницы: заявки, приглашения, пользователи MAX, новости, регистрация
+  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["news", "news", "Новости", 0], ["reg", "sliders", "Регистрация", 0]];
+  if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
+  let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
+  const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
+  h += sec("reg", '<div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
+    regSteps(mode, d) +
     '<div class="muted"' + (mode === "open" ? ' style="color:var(--warn)"' : "") + ">" + e(RM[mode][1]) + "</div>" +
     '<div class="row tap" id="rwrow"><span class="k">Регистрация на сайте' + (d.reg.url ? '<div class="muted" style="font-size:12px">' + e(d.reg.url) + "</div>" : "") + '</span><span class="v"><span class="swv' + (d.reg.web ? " on" : "") + '" role="switch" aria-checked="' + !!d.reg.web + '"><i></i></span></span></div>' +
     '<div class="row"><span class="k">Домены</span><span class="v">' + e(d.reg.domains.join(", ")) + "</span></div>" +
-    '<div class="row tap" id="rqrow"><span class="k">Размер нового ящика</span><span class="v">' + qLabel(d.reg.quota) + " " + ic("chev", "chev") + "</span></div></div>";
-  h += '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
-  if (!d.requests.length) h += empty("userp", "Заявок нет", "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре».");
+    '<div class="row tap" id="rqrow"><span class="k">Размер нового ящика</span><span class="v">' + qLabel(d.reg.quota) + " " + ic("chev", "chev") + "</span></div></div>");
+  let rh = '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list">';
+  if (!d.requests.length) rh += empty("userp", "Заявок нет", mode === "req" ? "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре»." : "Сейчас регистрация «" + RM[mode][0].toLowerCase() + "» — заявки приходят только в режиме «По заявкам» и при привязке своего ящика.");
   for (const r of d.requests)
-    h += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
+    rh += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
       '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
-  h += "</div></div>";
-  h += '<div class="card"><h2>Приглашения</h2><div class="list">';
-  if (!d.invites.length) h += empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.");
-  for (const i of d.invites)
-    h += '<div class="item" style="cursor:default"><div class="t"><span>@' + e(i.domain) + '</span><span class="muted">осталось ' + i.left + " · до " + fmtD(i.exp) + "</span></div>" +
-      (i.link ? '<div class="link">' + e(i.link) + "</div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
-      '<div class="act iact">' + (i.link ? '<button data-cp="' + e(i.link) + '">' + ic("copy") + 'Копировать</button><button class="sec ib" data-sh="' + e(i.link) + '" title="Поделиться" aria-label="Поделиться">' + ic("share") + "</button>" : "") +
-      (i.link ? '<button class="sec ib" data-qr="' + e(i.link) + '" title="QR-код" aria-label="QR-код">' + ic("qr") + "</button>" : "") + '<button class="sec ib dz" data-del="' + e(i.code) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div></div>";
-  h += '</div><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+  h += sec("req", rh + "</div></div>");
+  let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
+  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
-  h += '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
-  if (!d.users.length) h += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
+  h += sec("inv", ih);
+  let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
+  if (!d.users.length) uh += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
   for (const u of d.users)
-    h += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
+    uh += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
-  h += "</div></div>";
+  h += sec("users", uh + "</div></div>");
+  h += sec("news", '<div id="pnews">' + SK.card(3) + "</div>");
   $("#main").innerHTML = h;
   newsAdmin($("#pnews"));
+  invQrs($("#main"));
+  $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
+    PTAB = b.dataset.pt; hap("s");
+    $("#main").querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b));
+    $("#main").querySelectorAll("[data-pp]").forEach((x) => (x.hidden = x.dataset.pp !== PTAB));
+  }));
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
   const unlink = async (uid, name) => { if ((await ask("Отвязать " + name + " от MAX? Сам ящик останется."))) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
   M.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => {
@@ -8055,12 +8336,210 @@ async function vPeople() {
 }
 let UNREAD = 0;
 function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); }
-function setBadge(n, t) {
+function setBadge(n, t, cls) {
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");
   if (!n) { if (i) i.remove(); return; }
-  if (!i) { i = document.createElement("i"); i.className = "badge"; b.appendChild(i); }
+  if (!i) { i = document.createElement("i"); b.appendChild(i); }
+  i.className = "badge" + (cls ? " " + cls : "") + (i.classList.contains("bump") ? " bump" : "");
   if (i.textContent !== String(n > 99 ? "99+" : n)) { i.textContent = n > 99 ? "99+" : n; i.classList.remove("bump"); void i.offsetWidth; i.classList.add("bump"); }
+}
+// ---------- Админка: общие части «Обзора», «Событий», «Ящиков» и «Пользователей»
+// Понятное имя контейнера JS Mail
+function CNM(n) {
+  const k = { npm: "NPM — сайты и сертификаты", "stalwart-mail": "Почта (Stalwart)", "js-mail-roundcube": "Roundcube", "js-mail-hook": "Приём запросов панели", "nextcloud-aio-mastercontainer": "Nextcloud — мастер AIO" };
+  if (k[n]) return k[n];
+  if (/^nextcloud-aio-/.test(n)) return "Nextcloud · " + n.replace("nextcloud-aio-", "");
+  return n;
+}
+// Паспорт сервера: версии, IP, система, время работы, обновления — одной строкой фишек
+function passport(d) {
+  const p = d.pass || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0);
+  const chip = (i, t, attr, c) => '<span class="ppc' + (c ? " " + c : "") + '"' + (attr || "") + ">" + ic(i) + t + "</span>";
+  return '<div class="pport" data-dk="pass">' +
+    chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"') +
+    (p.stv ? chip("mail", "Stalwart <b>" + e(p.stv) + "</b>", ' title="Версия почтового сервера"') : "") +
+    (p.ip ? chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap") : "") +
+    (p.os ? chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"') : "") +
+    chip("clock", "работает <b>" + e(d.uptime) + "</b>", ' title="Время с последней перезагрузки"') +
+    (upd ? chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "warn tap") : chip("ok", "всё обновлено", "", "ok")) + "</div>";
+}
+// Две колонки на широком экране: слева карточки, справа живая лента событий и заявки
+const dsplit = () => window.innerWidth >= 1180;
+function dashSplit(M) {
+  if (!dsplit()) return;
+  const side = ["rq", "ev", "sec"].map((k) => M.querySelector(':scope > [data-dk="' + k + '"]')).filter(Boolean);
+  if (!side.length) return;
+  const dm = document.createElement("div"), ds = document.createElement("aside");
+  dm.className = "dmain"; ds.className = "dside";
+  const head = [...M.children].filter((x) => x.classList.contains("greet") || x.dataset.dk === "pass");
+  const rest = [...M.children].filter((x) => !head.includes(x) && !side.includes(x) && !x.classList.contains("btns"));
+  const tail = [...M.children].filter((x) => x.classList.contains("btns"));
+  rest.forEach((x) => dm.appendChild(x));
+  side.forEach((x) => ds.appendChild(x));
+  M.append(dm, ds, ...tail);
+  M.classList.add("dsplit");
+}
+// Лента событий для «Обзора»: последние N, новые подсвечиваются
+const EVK = (x) => (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "acc");
+function evLine(x, fresh) {
+  return '<div class="li evl' + (fresh ? " fresh" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:var(--' + EVK(x) + ')">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="a">' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) + " · " : "") + ago(x.ts) + "</div></div></div>";
+}
+function evFeed(list, n, old) {
+  const ev = (list || []).slice(0, n), seen = old ? new Set(old) : null;
+  return '<div class="chead"><h2>' + ic("list") + ' Последние события' + (dsplit() ? '<i class="live" title="Обновляется сама"></i>' : "") + '</h2><a href="#" id="evall">Все →</a></div>' +
+    (ev.length ? ev.map((x) => evLine(x, seen && !seen.has(x.ts + "|" + x.title))).join("") : empty("clock", "Тихо", "За три дня на сервере ничего не произошло."));
+}
+function bindEvFeed(M) {
+  const a = M.querySelector("#evall"); if (a) a.onclick = (ev) => { ev.preventDefault(); go("events"); };
+  M.querySelectorAll("#evcard .evl").forEach((x) => (x.onclick = () => { EVSEL = x.dataset.ek; go("events"); }));
+}
+// Раз в 30 секунд — свежие события в ленту справа, пока открыт «Обзор»
+function evLive() {
+  clearInterval(evLive.t);
+  if (!dsplit()) return;
+  evLive.t = setInterval(async () => {
+    const c = $("#evcard");
+    if (TAB !== "dash" || !c || document.hidden) { if (!c || TAB !== "dash") clearInterval(evLive.t); return; }
+    try {
+      const r = await call0("adm_events");
+      const old = [...c.querySelectorAll(".evl")].map((x) => x.dataset.ek);
+      const nw = (r.events || []).slice(0, 12).map((x) => x.ts + "|" + x.title);
+      if (nw.join() === old.join()) return;
+      c.innerHTML = evFeed(r.events, 12, old); bindEvFeed(c.parentNode || c);
+    } catch (x) { /* тихо: попробуем в следующий раз */ }
+  }, 30000);
+}
+// Флаг страны по домену провайдера (mts.ru → 🇷🇺); без внешних служб, поэтому не у всех
+function flag(org) {
+  const t = String(org || "").toLowerCase().split(".").pop();
+  if (!/^[a-z]{2}$/.test(t) || ["io", "me", "tv", "co", "cc", "ai", "fm", "ws", "su", "to", "ly", "gg", "eu"].includes(t)) return "";
+  const c = (t === "uk" ? "gb" : t).toUpperCase();
+  return '<span class="flg" title="' + e(c) + '">' + String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0))) + "</span> ";
+}
+// Столбики с подсказкой: pts — [[подпись, значение]], fmt — как показать значение
+function barChart(pts, color, fmt) {
+  const W0 = 480, H = 130, n = pts.length, bw = W0 / Math.max(1, n), mx = niceMax(Math.max(1, ...pts.map((x) => x[1])));
+  let s = '<svg class="scr bch" viewBox="0 0 ' + W0 + " " + (H + 16) + '" role="img">' +
+    '<line x1="0" x2="' + W0 + '" y1="6" y2="6" stroke="var(--line)" stroke-dasharray="3 3"/><text x="2" y="17" font-size="10" fill="var(--mute)">' + e(fmt(mx)) + "</text>";
+  pts.forEach((p, i) => {
+    const hh = Math.max(1.5, (p[1] / mx) * (H - 8)), x = i * bw;
+    s += '<rect class="hl" data-i="' + i + '" x="' + x.toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"/>' +
+      '<rect x="' + (x + bw * 0.16).toFixed(1) + '" y="' + (H - hh).toFixed(1) + '" width="' + (bw * 0.68).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + Math.min(3, bw * 0.3).toFixed(1) + '" fill="' + color + '"' + (i === n - 1 ? "" : ' opacity=".72"') + "/>";
+  });
+  const lab = (i) => '<text x="' + (i === 0 ? 0 : i === n - 1 ? W0 : i * bw + bw / 2).toFixed(1) + '" y="' + (H + 13) + '" font-size="10" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" fill="var(--mute)">' + e(pts[i][0]) + "</text>";
+  if (n) s += lab(0) + (n > 2 ? lab(Math.floor(n / 2)) : "") + lab(n - 1);
+  return s + "</svg>";
+}
+function bindBar(box, pts, fmt, out) {
+  const sv = box.querySelector("svg.bch"); if (!sv) return;
+  const bw = 480 / pts.length;
+  scrub(sv, (x) => Math.floor(x / bw), pts.length, (i) => {
+    sv.querySelectorAll(".hl").forEach((r) => r.classList.toggle("on", Number(r.dataset.i) === i));
+    out.innerHTML = "<b>" + e(pts[i][0]) + "</b>: " + e(fmt(pts[i][1]));
+  });
+}
+// Нажатие на плитку: график за 30 дней (письма, диск) или за сутки (процессор, память)
+function trendSheet(d, k, more) {
+  const dd = (ts) => { const x = new Date(ts * 1000); return String(x.getDate()).padStart(2, "0") + "." + String(x.getMonth() + 1).padStart(2, "0"); };
+  const days = d.mail.days || [], sy = d.sys || { hist: [] };
+  const T = {
+    in: ["in", "Принято писем", "var(--in)", days.map((x) => [x.d, x.in]), (v) => v + " " + plural(v, "письмо", "письма", "писем")],
+    out: ["send", "Отправлено писем", "var(--out)", days.map((x) => [x.d, x.out]), (v) => v + " " + plural(v, "письмо", "письма", "писем")],
+    spam: ["spam", "Спам", "var(--spam)", days.map((x) => [x.d, x.spam]), (v) => v + " " + plural(v, "письмо", "письма", "писем")],
+    disk: ["disk", "Занято на диске", "var(--acc)", (d.diskh || []).slice(-30).map((x) => [dd(x[0]), x[1]]), (v) => fmtB(v)],
+    cpu: ["cpu", "Процессор за сутки", cpuCol(sy.cpu || 0), (sy.hist || []).map((x) => [hhmm(new Date(x[0] * 1000)), x[1]]), (v) => Math.round(v) + "%"],
+    mem: ["gauge", "Память за сутки", "var(--acc2)", (sy.hist || []).map((x) => [hhmm(new Date(x[0] * 1000)), x[2]]), (v) => Math.round(v) + "%"],
+  }[k];
+  if (!T) return more();
+  const pts = T[3], vals = pts.map((x) => x[1]), sum = vals.reduce((a, v) => a + v, 0), mx = vals.length ? Math.max(...vals) : 0;
+  const avg = vals.length ? sum / vals.length : 0, per = k === "cpu" || k === "mem" ? "сутки" : pts.length + " " + plural(pts.length, "день", "дня", "дней");
+  const st = (l, v) => '<div class="tile"><div class="l">' + l + '</div><div class="n">' + e(v) + "</div></div>";
+  const m = sheet("<h3>" + ic(T[0]) + " " + T[1] + ' <span class="muted" style="font-weight:400">· ' + per + "</span></h3>" +
+    (pts.length < 2 ? empty("gauge", "Данных пока мало", "График появится, когда накопится хотя бы два дня.") :
+      '<div class="tiles st3">' + (k === "disk" ? st("сейчас", fmtB(vals[vals.length - 1])) + st("было", fmtB(vals[0])) + st("рост", fmtB(Math.max(0, vals[vals.length - 1] - vals[0])))
+        : k === "cpu" || k === "mem" ? st("сейчас", T[4](vals[vals.length - 1])) + st("в среднем", T[4](avg)) + st("пик", T[4](mx))
+          : st("всего", String(sum)) + st("в день", String(Math.round(avg * 10) / 10)) + st("максимум", String(mx))) + "</div>" +
+      '<div class="tch">' + barChart(pts, T[2], T[4]) + '</div><div class="cd" id="tcd">Проведите по графику — покажу значение</div>') +
+    '<div class="btns"><button class="sec" id="tmore">' + ic("chev") + "Подробнее на «Обзоре»</button></div>");
+  if (pts.length >= 2) bindBar(m, pts, T[4], m.querySelector("#tcd"));
+  m.querySelector("#tmore").onclick = () => { m.close(); setTimeout(more, 260); };
+}
+// Красная метка «почти полных» ящиков у пункта «Ящики»
+const dashBoxes = {};
+function fullBadge(boxes) { setBadge(boxes.filter((b) => b.q > 0 && pct(b.used, b.q) >= 90).length, "boxes", "warn"); }
+// Кольцо заполнения для карточки ящика на телефоне
+function fillRing(p, inf) {
+  const R = 15, C = 2 * Math.PI * R, col = inf ? "var(--mute)" : p >= 90 ? "var(--bad)" : p >= 80 ? "var(--warn)" : "var(--acc)";
+  return '<span class="frg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="4"/>' +
+    (inf ? "" : '<circle cx="18" cy="18" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + ((Math.max(p, 2) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 18 18)"/>') +
+    "</svg><b" + (inf ? "" : ' style="color:' + col + '"') + ">" + (inf ? "∞" : p + "%") + "</b></span>";
+}
+// Сводка над списком ящиков: место, активность, кто не заходил, почти полные
+function boxStats(d) {
+  const L = d.boxes, now = Date.now() / 1000, used = L.reduce((a, b) => a + (b.used || 0), 0);
+  const act = L.filter((b) => { const s = seenBest(b.seen); return s && now - s[0] < 7 * 86400; }).length;
+  const nol = L.filter((b) => !seenBest(b.seen)).length, full = L.filter((b) => b.q > 0 && pct(b.used, b.q) >= 80).length;
+  const dk = d.disk || {}, free = dk.total ? Math.max(0, dk.total - dk.used) : 0;
+  const c = (i, col, l, n, sub, f) => '<div class="card bst' + (f ? " tap" : "") + '"' + (f ? ' data-bf="' + f + '"' : "") + '><span class="tic" style="--c:var(--' + col + ')">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n">' + n + '</div><div class="muted">' + sub + "</div></div></div>";
+  return '<div class="bsts">' +
+    c("disk", "acc", "Занято ящиками", e(fmtB(used)), dk.total ? "на диске свободно " + e(fmtB(free)) : "всего " + L.length + " " + plural(L.length, "ящик", "ящика", "ящиков")) +
+    c("zap", "ok", "Активны за неделю", act + '<small> из ' + L.length + "</small>", L.length ? Math.round((act / L.length) * 100) + "% ящиков" : "—") +
+    c("clock", nol ? "warn" : "mute", "Не заходили", String(nol), nol ? "ни одного входа" : "все хоть раз входили", nol ? "nolog" : "") +
+    c("gauge", full ? "bad" : "mute", "Почти полные", String(full), full ? "заняты на 80% и больше" : "места всем хватает", full ? "full" : "") + "</div>";
+}
+// Быстрая смена размера ящика (из строки таблицы)
+function quotaQuick(a, used, q) {
+  const s = sheet("<h3>" + ic("gauge") + " Размер ящика</h3><p class=\"muted\">" + e(a) + ": сейчас " + (q > 0 ? fmtB(q) : "без ограничения") + ", занято " + fmtB(used) + '. Владельцу придёт сообщение в MAX.</p><div id="qqp"></div><div class="btns"><button id="qqs">Сохранить</button></div>');
+  const qp = qPicker(s.querySelector("#qqp"), q > 0 ? Math.round(q / 1073741824) : 0, used);
+  s.querySelector("#qqs").onclick = async () => { const g = qp.val(); if (!Number.isInteger(g)) return toast("Укажите размер в ГБ", true); try { const r = await mbcall(a, "quota", { gb: g }); s.close(); toast(r.message || "Сохранено"); vBoxes(); } catch (y) { fail(y); } };
+}
+// Схема регистрации: что происходит по шагам в выбранном режиме
+function regSteps(mode, d) {
+  const S = {
+    open: [["search", "Человек находит бота в MAX"], ["userp", "Нажимает «Получить ящик» и выбирает адрес"], ["ok", "Ящик создаётся сразу — без вас"], ["gauge", "Не больше " + d.reg.dmax + " в сутки, один на человека"]],
+    req: [["userp", "Человек просит ящик в боте"], ["bell", "Заявка приходит вам — сюда и в MAX"], ["ok", "Вы создаёте ящик или отклоняете"], ["send", "Бот сообщает человеку итог"]],
+    off: [["ticket", "Вы создаёте приглашение"], ["share", "Отправляете ссылку или QR-код"], ["ok", "По ссылке ящик создаётся сразу"], ["ban", "Без приглашения бот ящик не даст"]],
+  }[mode] || [];
+  return '<div class="rgsteps">' + S.map((x, i) => '<div class="rgst"><span class="rgsn">' + (i + 1) + '</span><span class="tic">' + ic(x[0]) + "</span><span>" + e(x[1]) + "</span></div>").join('<i class="rgsa">' + ic("chev") + "</i>") + "</div>";
+}
+// Короткий вид ссылки: max.ru/бот?start=j…7f3a
+const shortLink = (u) => { const m = String(u || "").match(/^https?:\/\/([^/?]+)(\/[^?]*)?\?(?:start|inv)=(\w+)$/); if (!m) return String(u || "").replace(/^https?:\/\//, ""); const c = m[3].length > 8 ? m[3].slice(0, 3) + "…" + m[3].slice(-4) : m[3]; return (m[1] === "max.ru" ? "@" + (m[2] || "").replace(/^\//, "") : m[1]) + " · " + c; };
+function invCard(i) {
+  const used = i.n ? Math.max(0, i.n - i.left) : null, now = Date.now() / 1000, dl = Math.max(0, Math.ceil((i.exp - now) / 86400));
+  const p = i.n ? Math.round((used / i.n) * 100) : 0, ln = i.link || i.web || "";
+  return '<div class="card inv">' + (i.link ? '<button class="iqr" data-qr="' + e(i.link) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(i.link) + '">' + ic("qr") + "</span></button>" : "") +
+    '<div class="ivb"><div class="ivh"><b>@' + e(i.domain) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
+    (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">использовано <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
+      : '<div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
+    (ln ? '<div class="ivl"><span class="mono" title="' + e(ln) + '">' + e(shortLink(ln)) + '</span><button class="sec ib" data-cp="' + e(ln) + '" title="Копировать ссылку" aria-label="Копировать">' + ic("copy") + "</button></div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
+    '<div class="act iact">' + (ln ? '<button data-cp="' + e(ln) + '">' + ic("copy") + 'Копировать</button><button class="sec ib" data-sh="' + e(ln) + '" title="Поделиться" aria-label="Поделиться">' + ic("share") + "</button>" : "") +
+    '<button class="sec ib dz" data-del="' + e(i.code) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div></div></div>";
+}
+// Маленькие QR-коды в карточках приглашений: по одному запросу на каждое, не больше шести
+function invQrs(root) {
+  [...root.querySelectorAll("[data-qrl]")].slice(0, 6).forEach((el) => call0("adm_qr", { text: el.dataset.qrl }).then((r) => {
+    const s = String(r.svg || ""), k = s.indexOf("<svg"); if (k >= 0 && el.isConnected) { el.innerHTML = s.slice(k); el.classList.add("on"); }
+  }).catch(() => null));
+}
+// Почасовая активность над лентой: 72 столбика за три дня, проблемы — красным
+function hourChart(list) {
+  const now = Date.now() / 1000, h0 = Math.floor(now / 3600) * 3600 - 71 * 3600, all = Array(72).fill(0), bad = Array(72).fill(0);
+  for (const x of list) { const i = Math.floor((x.ts - h0) / 3600); if (i >= 0 && i < 72) { all[i]++; if (x.kind === "bad" || x.kind === "warn") bad[i]++; } }
+  const mx = Math.max(1, ...all), W0 = 760, H = 50, bw = W0 / 72;
+  let s = '<svg class="scr hch" viewBox="0 0 ' + W0 + " " + (H + 12) + '" role="img" aria-label="События по часам">';
+  for (let i = 0; i < 72; i++) {
+    const t = new Date((h0 + i * 3600) * 1000), x = i * bw;
+    if (t.getHours() === 0) s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="0" y2="' + H + '" stroke="var(--line)"/><text x="' + (x + 2).toFixed(1) + '" y="' + (H + 10) + '" font-size="10" fill="var(--mute)">' + String(t.getDate()).padStart(2, "0") + "." + String(t.getMonth() + 1).padStart(2, "0") + "</text>";
+    s += '<rect class="hl" data-i="' + i + '" x="' + x.toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"/>';
+    if (all[i]) {
+      const ha = Math.max(2, (all[i] / mx) * (H - 4)), hb = (bad[i] / mx) * (H - 4);
+      s += '<rect x="' + (x + 0.6).toFixed(1) + '" y="' + (H - ha).toFixed(1) + '" width="' + (bw - 1.2).toFixed(1) + '" height="' + ha.toFixed(1) + '" rx="1" fill="var(--acc)" opacity=".7"/>' +
+        (hb ? '<rect x="' + (x + 0.6).toFixed(1) + '" y="' + (H - hb).toFixed(1) + '" width="' + (bw - 1.2).toFixed(1) + '" height="' + hb.toFixed(1) + '" rx="1" fill="var(--bad)"/>' : "");
+    }
+  }
+  s += "</svg>";
+  return { html: s, all: all, bad: bad, h0: h0 };
 }
 // ---------- Мой ящик
 function myFwd(d) {
@@ -9491,7 +9970,7 @@ async function go(t) {
   TAB = t;
   // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
   const n = go.n = (go.n || 0) + 1;
-  document.body.classList.remove("tdn");
+  document.body.classList.remove("tdn", "fbon");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
   markTab(t, first);
@@ -10786,7 +11265,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
-  det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
+  det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
   # Храним последние 2000 строк
@@ -10800,7 +11279,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_job) echo "запустил задачу" ;;
-    adm_bot) echo "действие в боте" ;; *) echo "${1#adm_}" ;;
+    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; *) echo "${1#adm_}" ;;
   esac
 }
 
@@ -10904,7 +11383,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -11153,6 +11632,16 @@ web_api() {
       out=$(mb_send "$a" "$(jq -r 'if .on then "on" else "off" end' <<<"$args")" 2>&1) || { werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
       jq -cn '{ok: true}' ;;
     adm_jobst) jq -cn --argjson j "$(web_jobst)" '{job: $j}' ;;
+    adm_restart)
+      # Только свои контейнеры JS Mail: чужие контейнеры на сервере панель не трогает
+      a=$(jq -r '.cont // "" | tostring' <<<"$args")
+      jsm_own_cont "$a" && [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { werr "Этот контейнер не относится к JS Mail — перезапустите его сами"; return; }
+      rc=0; jsm_restart_cont "$a" || rc=$?
+      case "$rc" in
+        0) jq -cn --arg n "$a" '{ok: true, message: "Контейнер \($n) запущен"}' ;;
+        3) werr "Контейнера $a нет на сервере" ;;
+        *) werr "Контейнер $a не запустился — посмотрите журнал: docker logs $a" ;;
+      esac ;;
     adm_boxadd)
       local bl bd bn bq
       bl=$(jq -r '.local // ""' <<<"$args"); bl="${bl,,}"; bl="${bl//[[:space:]]/}"
@@ -12542,7 +13031,9 @@ web_boxes() {
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
   acc=$(st_cli query account --fields emailAddress,usedDiskQuota,quotas,description,permissions --json 2>/dev/null || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
+  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" \
+    --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
+    "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), disk: {used: ($du * 1024), total: ($dt * 1024)}, boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""), seen: seen($s; .emailAddress),
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
 }
@@ -12561,7 +13052,7 @@ web_users() {
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
-      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0),
+      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
@@ -12637,6 +13128,17 @@ svc_week() {
     | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1:] | map(fromjson))}] | add // {}'
 }
 
+# Паспорт сервера для «Обзора»: версии, внешний IP, система. Запоминается на 6 часов
+srv_passport() {
+  local f="$BASE_DIR/passport.json" stv ip os k
+  if [[ -s "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) < 21600 )); then cat "$f"; return; fi
+  stv=$(timeout 10 docker exec stalwart-mail stalwart --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
+  ip=$(public_ip 2>/dev/null); [[ "$ip" != unknown ]] || ip=""
+  os=$( (. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-}") )
+  k=$(uname -r 2>/dev/null)
+  jq -cn --arg s "$stv" --arg i "$ip" --arg o "$os" --arg k "$k" '{stv: $s, ip: $i, os: $o, kern: $k}' | tee "$f.tmp" && mv -f "$f.tmp" "$f"
+}
+
 web_dash() {
   local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
   local since rs si
@@ -12678,14 +13180,14 @@ web_dash() {
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
-    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" \
+    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" \
     '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
       mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
       sec: $sec, dparts: $dp, lupd: {cont: ($lu | tonumber? // 0), self: ($ls | tonumber? // 0)},
-      wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
+      pass: $pp, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
 
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)
@@ -13963,12 +14465,34 @@ web_health() {
                   | select((.items | length > 0) or (.id | IN("dns", "ssl", "mail", "svc", "backup")))]}'
 }
 
+# Провайдер IP по обратной записи — с запоминанием на неделю (пустой ответ тоже запоминается)
+IP_ORG_CACHE="$BASE_DIR/ip-org"
+ip_org_get() { [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$1" '$1 == ip { o = $2 } END { printf "%s", o }' "$IP_ORG_CACHE"; }
+ip_org_fill() { # IP… — узнать недостающие параллельно, не дольше ~5 с
+  local ip t now k pids=(); now=$(date +%s); t=$(mktemp) || return 0
+  for ip in "$@"; do
+    [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] && ! ip_private "$ip" || continue
+    [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$ip" -v t=$(( now - 7 * 86400 )) '$1 == ip && $3 >= t { f = 1 } END { exit !f }' "$IP_ORG_CACHE" && continue
+    ( o=$(ip_org "$ip" 2>/dev/null); printf '%s\t%s\t%s\n' "$ip" "${o//$'\t'/ }" "$now" >>"$t" ) </dev/null >/dev/null 2>&1 &
+    pids+=("$!")
+  done
+  if (( ${#pids[@]} )); then
+    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+    wait "${pids[@]}" 2>/dev/null; kill "$k" 2>/dev/null; wait "$k" 2>/dev/null
+  fi
+  if [[ -s "$t" ]]; then
+    { [[ -r "$IP_ORG_CACHE" ]] && tail -n 400 "$IP_ORG_CACHE"; cat "$t"; } >"$IP_ORG_CACHE.tmp" && mv -f "$IP_ORG_CACHE.tmp" "$IP_ORG_CACHE"
+  fi
+  rm -f "$t"
+}
+
 # Лента событий за 3 дня: время, значок, заголовок, подробности, переход
 web_events() {
   local since now ev="" ts l a b c d e n
   now=$(date +%s); since=$(( now - 3 * 86400 ))
-  ev_add() { (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" \
-    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k}')$'\n'; return 0; }
+  ev_add() { local x="${7:-}"; [[ -n "$x" ]] || x='{}'
+    (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" --argjson x "$x" \
+    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k} + $x')$'\n'; return 0; }
   if [[ -r "$HEALTH_LAST" ]]; then
     IFS=$' \t' read -r ts n _ _ <"$HEALTH_LAST" || true
     if [[ "$n" == "0" ]]; then ev_add "$ts" "🩺" "Проверка: всё в порядке" "" "" ok
@@ -13990,17 +14514,26 @@ web_events() {
   # Блокировки Fail2ban
   while read -r d e a b; do
     ts=$(date -d "$d ${e%%,*}" +%s 2>/dev/null) || continue
-    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad
+    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
   done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
     | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
-  # Входы в ящики за сутки (последний вход с каждого адреса)
+  # Входы в ящики за сутки (последний вход с каждого адреса): провайдер по обратной записи IP
+  # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
+  local rl nlip o
+  rl=$(recent_logins 2>/dev/null | head -n 10)
+  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $3 }' "$BASE_DIR/new-logins.log"; } | sort -u)
+  local -a rlip=()
+  mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
+  ip_org_fill "${rlip[@]}"
   while read -r d e a b c n; do
     [[ -n "$a" && "$a" != admin ]] || continue
     ! ip_private "$b" || continue
     ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
-    ev_add "$ts" "🔐" "Вход в $a" "IP $b · ${c:-?} · $n" "" info
-  done < <(recent_logins 2>/dev/null | head -n 10)
+    o=$(ip_org_get "$b")
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
+      "$(jq -cn --arg ip "$b" --arg o "$o" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw}')"
+  done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)
   [[ -z "$l" ]] || { read -r ts _ <"$LATEST_STATE" 2>/dev/null || ts=$now; ev_add "${ts:-$now}" "⚡" "Вышла JS Mail $l" "у вас $JS_VERSION · js-mail self-update" "" warn; }

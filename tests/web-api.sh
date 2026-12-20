@@ -86,6 +86,14 @@ MAX_ADMINS="$U" web_handle
 r=$(cat "$HOOK_DIR/resp/ci1.json" 2>/dev/null); rm -f "$HOOK_DIR/resp/ci1.json"
 check "действие администратора выполнено" '.error == null' "$r"
 if [[ -r "$BASE_DIR/admin-actions.log" ]] && grep -q $'CI Admin\tadm_regquota' "$BASE_DIR/admin-actions.log"; then echo "  ✔ запись в журнале"; else echo "  ✖ записи в журнале нет"; FAILS=$(( FAILS + 1 )); fi
+r=$(web_api "$(qa dash)" 2>/dev/null)
+check "обзор: паспорт и остановленные контейнеры" '(.pass | type == "object") and (.sys.cont.down | type == "array")' "$r"
+r=$(web_api "$(qa adm_restart '{"cont":"ci-not-ours"}')" 2>/dev/null)
+check "чужой контейнер не перезапускается" '.error | test("не относится")' "$r"
+c=$(inv_new "$(mail_domains | head -n 1)" 3 1)
+r=$(web_api "$(qa adm_users)" 2>/dev/null); tsv_del "$INV_FILE" 1 "$c"
+check "приглашение: всего мест" "[.invites[] | select(.code == \"$c\") | .n] == [3]" "$r"
+r=$(web_api "$(qa boxes)" 2>/dev/null); check "ящики: место на диске" '.disk.total > 0' "$r"
 
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

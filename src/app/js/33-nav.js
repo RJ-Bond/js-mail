@@ -20,7 +20,7 @@ async function go(t) {
   TAB = t;
   // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
   const n = go.n = (go.n || 0) + 1;
-  document.body.classList.remove("tdn");
+  document.body.classList.remove("tdn", "fbon");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
   markTab(t, first);
