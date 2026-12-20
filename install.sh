@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.19"
+JS_VERSION="1.36.20"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2601,6 +2601,28 @@ dns_show() {
   esac >>"$DNS_DIR/import-$zone.zone.tmp"
 }
 
+# Записи одного почтового домена — в общий список (dns_add): MX, SPF, DMARC, DKIM и по желанию SRV/CNAME/TXT
+dns_domain_rows() {
+  local d="$1" r name type val
+  local -a recs=()
+  dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
+  dns_add 1 TXT "$d" "$(spf_value)"
+  dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
+  mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
+  for r in "${recs[@]}"; do
+    IFS=$'\t' read -r name type val <<<"$r"
+    if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_add 1 TXT "$name" "$val"; fi
+  done
+  for r in "${recs[@]}"; do
+    IFS=$'\t' read -r name type val <<<"$r"
+    case "$type:$name" in
+      TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*|MX:*) continue ;;
+      TXT:"$d") continue ;;
+      SRV:*|CNAME:*|TXT:*) dns_add 0 "$type" "$name" "$val" ;;
+    esac
+  done
+}
+
 print_dns_table() {
   local ip d n z r name type val zone req t v f p
   local -a recs=()
@@ -2622,24 +2644,7 @@ print_dns_table() {
   dns_add 1 A "$NC_DOMAIN" "$ip"
   dns_add 1 A "$MAIL_HOSTNAME" "$ip"
   dns_add 1 A "$NPM_DOMAIN" "$ip"
-  while read -r d; do
-    dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
-    dns_add 1 TXT "$d" "$(spf_value)"
-    dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
-    mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
-    for r in "${recs[@]}"; do
-      IFS=$'\t' read -r name type val <<<"$r"
-      if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_add 1 TXT "$name" "$val"; fi
-    done
-    for r in "${recs[@]}"; do
-      IFS=$'\t' read -r name type val <<<"$r"
-      case "$type:$name" in
-        TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*|MX:*) continue ;;
-        TXT:"$d") continue ;;
-        SRV:*|CNAME:*|TXT:*) dns_add 0 "$type" "$name" "$val" ;;
-      esac
-    done
-  done < <(mail_domains)
+  while read -r d; do dns_domain_rows "$d"; done < <(mail_domains)
 
   hdr "🌍 DNS-ЗАПИСИ"
   note "Как вносить: панель регистратора домена → «DNS» / «Управление зоной» → «Добавить запись»."
@@ -6761,6 +6766,46 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mkeys div{display:flex;align-items:center;gap:6px}
 .mkeys span{margin-left:4px}
 @media (max-width:899px){.mtool{display:none}}
+/* --- DNS-записи домена: копирование и проверка --- */
+.ddb{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:12.5px;border-radius:10px;margin-left:6px}
+.ddb .ico{width:15px;height:15px}
+.ddh .ddt{display:flex;gap:16px;align-items:center}
+.ddh h3{margin:0 0 4px;font-size:18px}
+.ddh.st-ok{background:linear-gradient(135deg,rgba(22,163,74,.14),rgba(22,163,74,.02) 70%),var(--card)}
+.ddr{flex:none;width:72px;height:72px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,var(--card) 76%,transparent 78%),conic-gradient(var(--ok) calc(var(--p) * 1%),var(--line) 0)}
+.ddr b{font-size:22px;line-height:1}.ddr small{font-size:11px;color:var(--mute)}
+.ddc{font-size:12px;margin-top:6px}
+.ddsp{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:ddsp 1s linear infinite}
+@keyframes ddsp{to{transform:rotate(360deg)}}
+.ddi p{margin:4px 0 8px;font-size:14px}
+.ddl{margin:0 0 8px;padding-left:18px;font-size:13px;color:var(--mute);display:grid;gap:3px}
+.ddl b{color:var(--ink)}
+.dnr{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:var(--sh);border-left:4px solid var(--line)}
+.dnr.s-ok{border-left-color:var(--ok)}.dnr.s-miss{border-left-color:var(--bad)}.dnr.s-diff{border-left-color:var(--warn)}
+.dnr.opt.s-miss{border-left-color:var(--line)}
+.dnh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dtp{flex:none;font:700 12px/1 ui-monospace,Menlo,Consolas,monospace;padding:5px 8px;border-radius:7px;background:var(--tint);color:var(--acc)}
+.dwh{flex:1;min-width:0;font-size:13px;color:var(--mute)}
+.dst{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+.dst .ico{width:13px;height:13px}
+.dst.ok{background:rgba(22,163,74,.12);color:var(--ok)}.dst.bad{background:rgba(225,29,72,.1);color:var(--bad)}.dst.warn{background:rgba(245,158,11,.14);color:var(--warn)}
+.dnr.opt:not(.s-ok) .dst{background:var(--bg);color:var(--mute)}
+.dfl{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.dfl .k{flex:none;width:84px;color:var(--mute);font-size:12.5px;padding-top:6px}
+.dfl .v{flex:1;min-width:0;font-size:14px;font-weight:600;padding-top:5px;overflow-wrap:anywhere}
+.dfl .v.mono{font:500 13px/1.45 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.dfl.dreq .v{font-weight:500;font-size:13px}
+.dcp{flex:none;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--tint);color:var(--acc);box-shadow:none;border:0}
+.dcp .ico{width:16px;height:16px}
+.dcp.on{background:var(--ok);color:#fff}
+.dcur{display:flex;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:12.5px;overflow-wrap:anywhere}
+.dcur .ico{flex:none;width:15px;height:15px;color:var(--warn);margin-top:2px}
+.dptr{font-size:12.5px;margin-bottom:6px}
+.ddo summary{cursor:pointer;list-style:none}
+.ddo summary::-webkit-details-marker{display:none}
+.ddo summary::before{content:"▸ ";color:var(--mute)}
+.ddo[open] summary::before{content:"▾ "}
+.ddf{font-size:12.5px;margin:6px 2px 20px}
 </style>
 </head>
 <body>
@@ -8022,6 +8067,8 @@ const EN = {
   "· так видят ваши письма": "· as your emails show it", "· бот поздравит": "· the bot will congratulate you", "· нужен, если забудете пароль": "· needed if you forget your password", "· сейчас как у сервера": "· now same as the server",
   "Анна Петрова": "Anna Peters", "Встреча в четверг": "Meeting on Thursday", "Привет! Давай перенесём на 15:00, если удобно.": "Hi! Let's move it to 3 pm if that works.",
   "Бухгалтерия": "Accounting", "Счёт за декабрь": "December invoice", "Документы во вложении, проверьте, пожалуйста.": "Documents attached, please take a look.",
+  // DNS домена
+  "Куда доставлять почту для домена": "Where to deliver mail for the domain", "Адрес сервера": "Server address", "Обратная запись IP — без неё письма уходят в спам": "Reverse IP record — without it emails land in spam", "Какие серверы могут отправлять письма от имени домена": "Which servers may send mail for the domain", "Что делать с поддельными письмами от имени домена": "What to do with forged mail from the domain", "Цифровая подпись писем": "Email digital signature", "Автонастройка почтовых программ": "Mail app auto-setup", "Защищённая доставка (MTA-STS)": "Secure delivery (MTA-STS)", "Отчёты о защищённой доставке": "Secure delivery reports", "Служебная запись": "Service record", "Работает": "Works", "Нужно добавить": "Add it", "Стоит другое значение": "Different value", "По желанию": "Optional", "Значение": "Value", "Приоритет": "Priority", "Вес": "Weight", "Порт": "Port", "Текст": "Text", "Проверить сейчас": "Check now", "Всё одним текстом": "All as text", "Где вписывать": "Where to add them", "Обязательные": "Required", "Домен готов к почте": "The domain is ready for mail", "Сейчас в DNS:": "Now in DNS:", "SPF на домене может быть только одна — замените её значением выше.": "A domain can have only one SPF — replace it with the value above.", "Удалите старые MX-записи (от прежней почты) и оставьте эту.": "Remove old MX records (from the previous mail) and keep this one.", "Замените на значение выше.": "Replace it with the value above.", "DNS-записи": "DNS records", "Новая запись заработала": "A new record works", "Все записи на месте": "All records are in place", "Создаю ключи подписи и настраиваю сервер — около минуты. Потом здесь появятся записи для регистратора.": "Creating signing keys and setting up the server — about a minute. Then the records for your registrar will appear here.",
   // Почта 1.36.19
   "Поиск": "Search", "Непрочитанные": "Unread", "С вложениями": "With attachments", "От кого…": "From…", "За всё время": "Any time", "За неделю": "Past week", "За месяц": "Past month", "За год": "Past year", "Во всех папках": "All folders", "Сбросить": "Reset", "От кого": "From", "Имя, адрес или домен отправителя": "Sender name, address or domain", "Найти": "Find", "Ящики": "Mailboxes", "Папки": "Folders", "Новая папка": "New folder", "Долгое нажатие на папку — переименовать, цвет, порядок": "Long-press a folder to rename, recolor or reorder", "Вид почты": "Mail layout", "Вид списка и письма": "List and reading layout", "Письмо справа": "Reading pane on the right", "Список и письмо рядом": "List and email side by side", "Письмо на месте списка": "Email replaces the list", "Письмо открывается крупно, назад — стрелкой или Esc": "The email opens full size; go back with the arrow or Esc", "Компактный список": "Compact list", "Одна строка на письмо, больше писем на экране": "One line per email, more on screen", "Всё прочитано": "All caught up", "Выберите письмо в списке — оно откроется здесь.": "Pick an email in the list — it opens here.", "Открыть «Входящие»": "Open Inbox", "Клавиши": "Shortcuts", "поиск": "search", "следующее и предыдущее письмо": "next and previous email", "новое письмо": "new email", "ответить": "reply", "+ щелчок — выбрать несколько": "+ click — select several", "закрыть письмо, снять выбор": "close the email, clear selection", "Предыдущее письмо": "Previous email", "Следующее письмо": "Next email", "К списку писем": "Back to list", "Это последнее письмо в списке": "This is the last email in the list", "Это первое письмо в списке": "This is the first email in the list", "Картинки из интернета скрыты — так отправитель не узнает, что вы открыли письмо": "Remote images are hidden so the sender can't tell you opened the email", "Показать": "Show", "Всегда от отправителя": "Always from this sender", "Скачать все": "Download all", "Ваше письмо не доставлено": "Your email wasn't delivered", "Письмо пока не доставлено": "Not delivered yet", "Исправить адрес и отправить снова": "Fix the address and resend", "Отправить снова": "Send again", "Делать ничего не нужно — сервер сам попробует ещё раз.": "Nothing to do — the server will try again by itself.", "Ответ сервера получателя": "Recipient server response", "Проверьте адрес и нажмите «Отправить»": "Check the address and press Send", "Исходное письмо не нашлось — допишите текст": "Couldn't find the original email — please retype the text", "Развернуть": "Expand", "Оформление, копия и файлы": "Formatting, Cc and files", "Ваш ответ…": "Your reply…", "Ваш ответ": "Your reply", "Напишите ответ": "Write a reply", "Ответ уходит…": "Sending reply…", "Ответ отправлен": "Reply sent", "Ответ уже отправлен": "Reply already sent", "Насовсем": "Forever", "добавить подпись": "add signature", "Большое вложение": "Large attachment", "Непрочитанные в других ящиках": "Unread in other mailboxes", "мне": "me", "Кому:": "To:", "Дата": "Date", "Отправить без вложения?": "Send without the attachment?", "В письме говорится о файле, но он не прикреплён.": "The email mentions a file, but none is attached.",
   "Удалить ящик навсегда?": "Delete the mailbox forever?", "Чтобы подтвердить, впишите": "To confirm, type", "Письма удалятся.": "Emails will be deleted.",
@@ -8060,6 +8107,8 @@ const ENR = [
   [/^Ответить: (.+)…$/, "Reply to $1…"], [/^Ответ: (.+)$/, "Reply: $1"], [/^Найдено во всех папках: (\d+)$/, "Found in all folders: $1"], [/^Найдено в «(.+)»: (\d+)$/, (m, f, n) => "Found in “" + enTr(f) + "”: " + n],
   [/^(\d+) непрочитанн(ое|ых)( во «Входящих»)?$/, (m, n, x, i) => n + " unread" + (i ? " in Inbox" : "")], [/^Скачать все · (.+)$/, (m, x) => "Download all · " + enTr(x)], [/^Скачано файлов: (\d+)$/, "Files downloaded: $1"],
   [/^Картинки от (.+) будут показываться сразу$/, "Images from $1 will show right away"], [/^От: (.+)$/, (m, x) => "From: " + enTr(x)], [/^и ещё (\d+)$/, "and $1 more"], [/^(.+) и ещё (\d+)$/, (m, a, n) => enTr(a) + " and " + n + " more"],
+  [/^Готово (\d+) из (\d+) записей$/, "$1 of $2 records ready"], [/^Подключаю (.+)$/, "Connecting $1"], [/^Не хватает записей: (\d+)$/, "Records missing: $1"], [/^Проверено (.+)$/, (m, x) => "Checked " + (x === "только что" ? "just now" : x.replace(/ с назад/, " s ago").replace(/ мин назад/, " min ago")) ],
+  [/^DNS-серверы зоны: (.+)$/, "Zone name servers: $1"], [/^По желанию: автонастройка программ и защита доставки · (\d+) из (\d+)$/, "Optional: app auto-setup and delivery security · $1 of $2"],
   [/^Общий ящик (.+)$/, "Shared mailbox $1"],
 
 ];
@@ -8427,13 +8476,13 @@ function botPage(p, title) {
 }
 // Добавить почтовый домен
 function domainAdd() {
-  const m = sheet("<h3>" + ic("globe") + ' Новый почтовый домен</h3><p class="muted">Например, example.org. Сервер подключит домен к почте и пришлёт в бот MAX DNS-записи, которые нужно добавить у регистратора домена.</p><input id="dna" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.org"><div class="btns"><button class="big" id="dns">' + ic("plus") + "Добавить домен</button></div>");
+  const m = sheet("<h3>" + ic("globe") + ' Новый почтовый домен</h3><p class="muted">Например, example.org. Сервер подключит домен к почте и сразу покажет DNS-записи для регистратора — с кнопками «Скопировать» и проверкой: видно, какие уже работают.</p><input id="dna" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.org"><div class="btns"><button class="big" id="dns">' + ic("plus") + "Добавить домен</button></div>");
   const i = m.querySelector("#dna"); setTimeout(() => i.focus(), 250);
   m.querySelector("#dns").onclick = async () => {
     const v = i.value.trim().toLowerCase().replace(/^@/, "");
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) return toast("Это не похоже на домен", true);
     const b = m.querySelector("#dns"); b.disabled = true;
-    try { await call("adm_botwait", { kind: "domadd", arg: "", text: v }); m.close(); hap("n", "success"); toast("Добавляю " + v + " — DNS-записи придут в бот"); } catch (x) { fail(x); b.disabled = false; }
+    try { await call("adm_botwait", { kind: "domadd", arg: "", text: v }); m.close(); hap("n", "success"); toast("Добавляю " + v + "…"); domDnsPage(v, { wait: true }); } catch (x) { fail(x); b.disabled = false; }
   };
 }
 // Выпадающие списки — в стиле приложения: кнопка и шторка с вариантами вместо системного окна.
@@ -8996,8 +9045,9 @@ async function vBoxes(d0) {
   h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" + ic("chev", "chev") + "</div>"; }).join("") +
-    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" data-bot2=\"job:dns\">" + ic("globe") + "DNS-записи</button></div></div>";
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
+      '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
+    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
@@ -9011,6 +9061,8 @@ async function vBoxes(d0) {
   $("#dsig").onclick = () => domSigSheet(d.domains, d.domains[0]);
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
   M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
+  M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
+  if ($("#ddall")) $("#ddall").onclick = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -9212,19 +9264,104 @@ function domQSheet(d, x) {
     '<div class="lbl">Лимит домена</div><div class="chips qchips">' + DLIM.map((g) => '<button type="button" class="chip' + (g === lim ? " on" : "") + '" data-l="' + g + '">' + (g ? g + " ГБ" : "∞ Без лимита") + "</button>").join("") +
     '<button type="button" class="chip' + (DLIM.includes(lim) ? "" : " on") + '" data-l="x">' + ic("pen") + 'Другой</button></div><input type="number" class="qx" id="dqx" min="1" max="100000" inputmode="numeric" placeholder="Сколько ГБ на весь домен"' + (DLIM.includes(lim) ? " hidden" : ' value="' + lim + '"') + ">" +
     '<div class="muted" style="margin-top:6px">Сколько всего можно раздать ящикам домена — например, по договору с клиентом. При лимите у каждого ящика должен быть размер.</div>' +
-    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
+    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqn">' + ic("globe") + 'DNS-записи</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
   const dp = qPicker(m.querySelector("#dqd"), q.def, null), lx = m.querySelector("#dqx");
   m.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => {
     m.querySelectorAll("[data-l]").forEach((y) => y.classList.toggle("on", y === b));
     lx.hidden = b.dataset.l !== "x"; if (!lx.hidden) lx.focus(); else lim = +b.dataset.l;
   }));
   m.querySelector("#dqb").onclick = () => { m.close(); botPage("e/domains", "Домены"); };
+  m.querySelector("#dqn").onclick = () => { m.close(); domDnsPage(x); };
   m.querySelector("#dqs").onclick = async () => {
     const def = dp.val(), l = lx.hidden ? lim : parseInt(lx.value, 10);
     if (!Number.isInteger(def)) return toast("Выберите размер новых ящиков", true);
     if (!Number.isInteger(l) || l < 0) return toast("Лимит — целое число ГБ", true);
     try { const r = await call("adm_domq", { dom: x, def: def, lim: l }); toast(r.message); m.close(); vBoxes(); } catch (y) { fail(y); }
   };
+}
+// DNS-записи почтового домена: что вписать у регистратора — с копированием и проверкой.
+// wait — домен только что добавлен: ждём, пока сервер его подключит
+const DNSW = {
+  MX: "Куда доставлять почту для домена", A: "Адрес сервера", PTR: "Обратная запись IP — без неё письма уходят в спам",
+  spf: "Какие серверы могут отправлять письма от имени домена", dmarc: "Что делать с поддельными письмами от имени домена", dkim: "Цифровая подпись писем",
+  SRV: "Автонастройка почтовых программ", CNAME: "Автонастройка почтовых программ", sts: "Защищённая доставка (MTA-STS)", rpt: "Отчёты о защищённой доставке",
+};
+const dnsWhy = (r) => (r.t === "TXT" ? (/^v=spf1/i.test(r.v) ? DNSW.spf : /^v=DMARC1/i.test(r.v) ? DNSW.dmarc : /_domainkey/.test(r.full) ? DNSW.dkim : /^v=STSv1/i.test(r.v) ? DNSW.sts : /^v=TLSRPT/i.test(r.v) ? DNSW.rpt : "Служебная запись") : DNSW[r.t] || "");
+// Подсказка по регистратору — по NS-серверам зоны
+function dnsReg(ns) {
+  const s = (ns || []).join(" ").toLowerCase();
+  const R = [[/cloudflare/, "Cloudflare", "DNS → Records → «Add record». У записей A выключите оранжевое облако — должно быть «DNS only»."],
+    [/reg\.ru/, "Рег.ру", "«Домены» → домен → «DNS-серверы и управление зоной» → «Добавить запись»."],
+    [/timeweb/, "Timeweb", "«Домены и SSL» → домен → «Настройки DNS» → «Добавить запись»."],
+    [/beget/, "Beget", "Раздел «DNS» → домен → «Редактировать» у нужного типа записи."],
+    [/nic\.ru/, "RU-CENTER", "«DNS-хостинг» → «Управление DNS-зонами» → домен → «Добавить новую запись», затем «Выгрузить зону»."],
+    [/yandex/, "Яндекс 360", "admin.yandex.ru → «Домены» → домен → «DNS-записи» → «Добавить»."],
+    [/selectel/, "Selectel", "«DNS-хостинг» → зона → «Добавить запись»."],
+    [/sprinthost|ns\d?\.spaceweb|jino|hostland|masterhost|ihc/, "ваш хостинг", "Раздел «DNS» или «Управление зоной» в панели хостинга."],
+    [/domaincontrol|godaddy/, "GoDaddy", "My Products → домен → DNS → «Add New Record»."],
+    [/namecheap|registrar-servers/, "Namecheap", "Domain List → Manage → Advanced DNS → «Add new record»."]];
+  for (const x of R) if (x[0].test(s)) return { n: x[1], h: x[2] };
+  return null;
+}
+async function domDnsPage(dom, o) {
+  o = o || {};
+  const pg = page('<div id="ddw">' + SK.card(3) + SK.card(5) + "</div>", "DNS · " + dom);
+  const w = pg.querySelector("#ddw");
+  let R = null, tm = 0, t0 = Date.now(), busy = false;
+  const st = { ok: ["check", "Работает", "ok"], miss: ["plus", "Нужно добавить", "bad"], diff: ["x", "Стоит другое значение", "warn"] };
+  const cp = (v, t) => '<button class="dcp" data-cp="' + e(v) + '" title="Скопировать ' + t + '" aria-label="Скопировать ' + t + '">' + ic("copy") + "</button>";
+  const fld = (k, v, t, mono) => '<div class="dfl"><span class="k">' + k + '</span><span class="v' + (mono ? " mono" : "") + '">' + e(v) + "</span>" + cp(v, t) + "</div>";
+  const card = (r) => {
+    const s = st[r.st] || st.miss, opt = !r.req;
+    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
+      (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
+          fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
+        : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true)) +
+      (r.st === "diff" && r.cur ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
+  };
+  const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
+  const draw = () => {
+    const req = R.rows.filter((r) => r.req), okN = req.filter((r) => r.st === "ok").length, opt = R.rows.filter((r) => !r.req), reg = dnsReg(R.ns), done = okN === req.length;
+    const zones = [...new Set(req.filter((r) => !r.ptr).map((r) => r.zone))];
+    w.innerHTML = '<div class="card ddh' + (done ? " st-ok" : "") + '"><div class="ddt"><div class="ddr" style="--p:' + Math.round((okN / Math.max(1, req.length)) * 100) + '"><b>' + okN + "</b><small>из " + req.length + "</small></div><div>" +
+      "<h3>" + (done ? "Домен готов к почте" : "Готово " + okN + " из " + req.length + " записей") + '</h3><div class="muted">' + (done ? "Все обязательные записи на месте — письма с @" + e(dom) + " будут доходить и не попадать в спам." : "Добавьте записи у регистратора домена " + e(zones.join(", ") || R.zone) + ". Статус обновляется сам, пока страница открыта.") + "</div>" +
+      '<div class="muted ddc" id="ddc"></div></div></div><div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
+      '<div class="card ddi"><h2>' + ic("help") + " Где вписывать</h2>" + (reg ? '<p><b>' + e(reg.n) + ":</b> " + e(reg.h) + "</p>" : "<p>В панели компании, где куплен домен: раздел «DNS», «Управление зоной» или «DNS-записи» → «Добавить запись».</p>") +
+      '<ul class="ddl"><li><b>Имя</b> (хост, поддомен) — как в карточке; <b>@</b> — сам домен. Домен к имени дописывать не нужно.</li><li><b>Значение</b> — целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).</li><li>У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.</li><li>Новые записи видны через 5–60 минут, иногда до суток.</li></ul>' +
+      (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</div>" +
+      '<div class="lbl">Обязательные</div>' + req.map(card).join("") +
+      (opt.length ? '<details class="ddo"' + (done ? " open" : "") + '><summary class="lbl">По желанию: автонастройка программ и защита доставки · ' + opt.filter((r) => r.st === "ok").length + " из " + opt.length + "</summary>" + opt.map(card).join("") + "</details>" : "") +
+      '<div class="muted ddf">⛔ Не создавайте AAAA-запись для ' + e(R.host) + ": почта работает только по IPv4.</div>";
+    pg.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { hap("s"); copyText(b.dataset.cp); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1200); }));
+    pg.querySelector("#ddr").onclick = () => load(true);
+    pg.querySelector("#ddz").onclick = () => copyText(zoneTxt(), "Записи скопированы — формат зоны BIND, подходит для импорта");
+    tick();
+  };
+  const tick = () => { const c = pg.querySelector("#ddc"); if (c) { const s = Math.round((Date.now() - t0) / 1000); c.textContent = "Проверено " + (s < 10 ? "только что" : s < 60 ? s + " с назад" : Math.round(s / 60) + " мин назад") + (busy ? " · проверяю…" : ""); } };
+  const load = async (loud) => {
+    if (busy || !pg.isConnected) return;
+    busy = true; tick();
+    const b = pg.querySelector("#ddr"); if (b) b.disabled = true;
+    try {
+      const r = await call0("adm_domdns", { dom: dom });
+      const was = R ? R.rows.filter((x) => x.req && x.st === "ok").length : -1;
+      R = r; t0 = Date.now(); busy = false; draw();
+      const now = R.rows.filter((x) => x.req && x.st === "ok").length;
+      if (was >= 0 && now > was) { hap("n", "success"); toast("Новая запись заработала: " + now + " из " + R.rows.filter((x) => x.req).length); }
+      else if (loud) toast(R.need ? "Не хватает записей: " + R.need : "Все записи на месте");
+    } catch (x) {
+      busy = false;
+      // Домен ещё подключается (фоновая задача) — ждём
+      if (o.wait && /не подключён/.test(x.message) && Date.now() - t0 < 300000) { w.innerHTML = '<div class="card ddh"><div class="ddt"><span class="ddsp"></span><div><h3>Подключаю ' + e(dom) + '</h3><div class="muted">Создаю ключи подписи и настраиваю сервер — около минуты. Потом здесь появятся записи для регистратора.</div></div></div></div>'; }
+      else if (!R) { w.innerHTML = errBox(x.message); return; }
+      else { fail(x); if (b) b.disabled = false; }
+    }
+  };
+  // Пока домен подключается — раз в 8 секунд, потом раз в 30, пока не хватает записей
+  const next = () => { clearTimeout(tm); tm = setTimeout(async () => { if (!pg.isConnected) return; if (!document.hidden && (!R || R.need)) await load(false); next(); }, R ? 30000 : 8000); };
+  const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); tick(); }, 5000);
+  pg.refresh = () => load(true);
+  load(false).then(next);
 }
 // ---------- Пользователи: заявки, приглашения, пользователи MAX (администратор)
 const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
@@ -13122,7 +13259,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   local act args who what det
   act=$(jq -r '.action // ""' <<<"$1")
   [[ "$act" == adm_* ]] || return 0
-  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait " != *" $act "* ]] || return 0
+  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns " != *" $act "* ]] || return 0
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
@@ -13260,7 +13397,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -13584,6 +13721,7 @@ web_api() {
     adm_monitor) web_monitor "$args" ;;
     adm_status) web_status "$args" ;;
     adm_domq) web_domq "$args" ;;
+    adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)
       a=$(jq -r '.id // ""' <<<"$args")
@@ -21610,6 +21748,59 @@ domain_submenu() {
   esac
 }
 
+
+# Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
+# ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
+web_domdns() {
+  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+  dns_init
+  [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
+  DNS_ROWS=(); DNS_ZONES=(); declare -gA DNS_SEEN=()
+  zone=$(dns_zone_of "$d"); DNS_ZONES+=("$zone")
+  # Основной домен: ещё адреса сервера (почта, веб-почта, панель NPM) и обратная запись IP
+  if [[ "$d" == "$MAIL_DOMAIN" ]]; then
+    own=1; ip=$(public_ip)
+    for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
+  fi
+  dns_domain_rows "$d"
+  for row in "${DNS_ROWS[@]}"; do
+    IFS=$'\t' read -r req z n t v <<<"$row"
+    exp=$(dns_expect "$t" "$v"); cur=""
+    if dns_present "$t" "$n" "$exp"; then st=ok
+    else
+      cur=$(dnsq +short "$t" "$n" 2>/dev/null | sed 's/" "//g; s/"//g; s/\.$//' || true)
+      case "$t:$v" in
+        TXT:v=spf1*)   cur=$(grep -i 'v=spf1' <<<"$cur" || true) ;;
+        TXT:v=DMARC1*) cur=$(grep -i 'v=DMARC1' <<<"$cur" || true) ;;
+        TXT:*)         cur=$(grep -iE 'v=|p=' <<<"$cur" || true) ;;
+      esac
+      cur=$(head -n 4 <<<"$cur" | cut -c1-300)
+      if [[ -n "$cur" ]]; then st="diff"; else st="miss"; fi
+    fi
+    if [[ "$st" == ok ]]; then ok=$(( ok + 1 )); elif [[ "$req" == 1 ]]; then need=$(( need + 1 )); fi
+    if [[ "$n" == "$z" ]]; then rel="@"; else rel="${n%".$z"}"; fi
+    p=""; w=""; port=""; val="$v"
+    case "$t" in
+      MX)  read -r p val <<<"$v" ;;
+      SRV) read -r p w port val <<<"$v" ;;
+    esac
+    val="${val%.}"
+    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" \
+      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c}]' <<<"$out")
+  done
+  # PTR — у провайдера сервера, не у регистратора
+  if (( own )); then
+    if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then st=ok; ok=$(( ok + 1 )); else st=miss; need=$(( need + 1 )); fi
+    cur=$( [[ "$st" == ok ]] || dnsq +short -x "$ip" 2>/dev/null | sed 's/\.$//' | head -n 2 || true)
+    [[ -z "$cur" || "$st" == ok ]] || st="diff"
+    out=$(jq -c --arg ip "$ip" --arg h "$MAIL_HOSTNAME" --arg s "$st" --arg c "$cur" --arg nat "$(behind_nat && echo 1)" \
+      '. + [{req: true, zone: "", n: $ip, full: $ip, t: "PTR", v: $h, pr: "", w: "", port: "", st: $s, cur: $c, ptr: true, nat: ($nat == "1")}]' <<<"$out")
+  fi
+  ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
+  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl}'
+}
 # ============================================================================
 # Еженедельная сводка в MAX
 # ============================================================================

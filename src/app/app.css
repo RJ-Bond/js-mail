@@ -2143,3 +2143,43 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mkeys div{display:flex;align-items:center;gap:6px}
 .mkeys span{margin-left:4px}
 @media (max-width:899px){.mtool{display:none}}
+/* --- DNS-записи домена: копирование и проверка --- */
+.ddb{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:12.5px;border-radius:10px;margin-left:6px}
+.ddb .ico{width:15px;height:15px}
+.ddh .ddt{display:flex;gap:16px;align-items:center}
+.ddh h3{margin:0 0 4px;font-size:18px}
+.ddh.st-ok{background:linear-gradient(135deg,rgba(22,163,74,.14),rgba(22,163,74,.02) 70%),var(--card)}
+.ddr{flex:none;width:72px;height:72px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,var(--card) 76%,transparent 78%),conic-gradient(var(--ok) calc(var(--p) * 1%),var(--line) 0)}
+.ddr b{font-size:22px;line-height:1}.ddr small{font-size:11px;color:var(--mute)}
+.ddc{font-size:12px;margin-top:6px}
+.ddsp{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:ddsp 1s linear infinite}
+@keyframes ddsp{to{transform:rotate(360deg)}}
+.ddi p{margin:4px 0 8px;font-size:14px}
+.ddl{margin:0 0 8px;padding-left:18px;font-size:13px;color:var(--mute);display:grid;gap:3px}
+.ddl b{color:var(--ink)}
+.dnr{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:var(--sh);border-left:4px solid var(--line)}
+.dnr.s-ok{border-left-color:var(--ok)}.dnr.s-miss{border-left-color:var(--bad)}.dnr.s-diff{border-left-color:var(--warn)}
+.dnr.opt.s-miss{border-left-color:var(--line)}
+.dnh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dtp{flex:none;font:700 12px/1 ui-monospace,Menlo,Consolas,monospace;padding:5px 8px;border-radius:7px;background:var(--tint);color:var(--acc)}
+.dwh{flex:1;min-width:0;font-size:13px;color:var(--mute)}
+.dst{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+.dst .ico{width:13px;height:13px}
+.dst.ok{background:rgba(22,163,74,.12);color:var(--ok)}.dst.bad{background:rgba(225,29,72,.1);color:var(--bad)}.dst.warn{background:rgba(245,158,11,.14);color:var(--warn)}
+.dnr.opt:not(.s-ok) .dst{background:var(--bg);color:var(--mute)}
+.dfl{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.dfl .k{flex:none;width:84px;color:var(--mute);font-size:12.5px;padding-top:6px}
+.dfl .v{flex:1;min-width:0;font-size:14px;font-weight:600;padding-top:5px;overflow-wrap:anywhere}
+.dfl .v.mono{font:500 13px/1.45 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.dfl.dreq .v{font-weight:500;font-size:13px}
+.dcp{flex:none;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--tint);color:var(--acc);box-shadow:none;border:0}
+.dcp .ico{width:16px;height:16px}
+.dcp.on{background:var(--ok);color:#fff}
+.dcur{display:flex;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:12.5px;overflow-wrap:anywhere}
+.dcur .ico{flex:none;width:15px;height:15px;color:var(--warn);margin-top:2px}
+.dptr{font-size:12.5px;margin-bottom:6px}
+.ddo summary{cursor:pointer;list-style:none}
+.ddo summary::-webkit-details-marker{display:none}
+.ddo summary::before{content:"▸ ";color:var(--mute)}
+.ddo[open] summary::before{content:"▾ "}
+.ddf{font-size:12.5px;margin:6px 2px 20px}

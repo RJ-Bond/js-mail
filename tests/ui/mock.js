@@ -105,6 +105,15 @@
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
   R.adm_sigtpl = (a) => (a.op === "get" ? { tpl: { text: "С уважением,\n{name}\n{addr}", logo: "" } } : { ok: true, message: "Готово" });
   R.adm_domq = () => ({ ok: true, message: "Сохранено" });
+  R.adm_domdns = (a) => ({ dom: a.dom, zone: a.dom, host: "mail.example.com", ok: 3, need: 3, ns: ["ns1.reg.ru", "ns2.reg.ru"], dns: "1.1.1.1", rows: [
+    { req: true, zone: a.dom, n: "@", full: a.dom, t: "MX", pr: "10", w: "", port: "", v: "mail.example.com", st: "diff", cur: "10 mx.old-hosting.example" },
+    { req: true, zone: a.dom, n: "@", full: a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=spf1 mx -all", st: "ok", cur: "" },
+    { req: true, zone: a.dom, n: "_dmarc", full: "_dmarc." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DMARC1; p=quarantine; rua=mailto:postmaster@" + a.dom, st: "ok", cur: "" },
+    { req: true, zone: a.dom, n: "202612r._domainkey", full: "202612r._domainkey." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx0example0key0only0for0tests", st: "miss", cur: "" },
+    { req: true, zone: a.dom, n: "202612e._domainkey", full: "202612e._domainkey." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DKIM1; k=ed25519; h=sha256; p=Example0Ed25519Key0ForTests0Only=", st: "miss", cur: "" },
+    { req: true, zone: "", n: "203.0.113.10", full: "203.0.113.10", t: "PTR", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "", ptr: true, nat: false },
+    { req: false, zone: a.dom, n: "_imaps._tcp", full: "_imaps._tcp." + a.dom, t: "SRV", pr: "0", w: "1", port: "993", v: "mail.example.com", st: "miss", cur: "" },
+    { req: false, zone: a.dom, n: "autoconfig", full: "autoconfig." + a.dom, t: "CNAME", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "" }] });
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
   window.LOGQ = [];

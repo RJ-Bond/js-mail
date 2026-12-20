@@ -144,13 +144,13 @@ function botPage(p, title) {
 }
 // Добавить почтовый домен
 function domainAdd() {
-  const m = sheet("<h3>" + ic("globe") + ' Новый почтовый домен</h3><p class="muted">Например, example.org. Сервер подключит домен к почте и пришлёт в бот MAX DNS-записи, которые нужно добавить у регистратора домена.</p><input id="dna" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.org"><div class="btns"><button class="big" id="dns">' + ic("plus") + "Добавить домен</button></div>");
+  const m = sheet("<h3>" + ic("globe") + ' Новый почтовый домен</h3><p class="muted">Например, example.org. Сервер подключит домен к почте и сразу покажет DNS-записи для регистратора — с кнопками «Скопировать» и проверкой: видно, какие уже работают.</p><input id="dna" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.org"><div class="btns"><button class="big" id="dns">' + ic("plus") + "Добавить домен</button></div>");
   const i = m.querySelector("#dna"); setTimeout(() => i.focus(), 250);
   m.querySelector("#dns").onclick = async () => {
     const v = i.value.trim().toLowerCase().replace(/^@/, "");
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) return toast("Это не похоже на домен", true);
     const b = m.querySelector("#dns"); b.disabled = true;
-    try { await call("adm_botwait", { kind: "domadd", arg: "", text: v }); m.close(); hap("n", "success"); toast("Добавляю " + v + " — DNS-записи придут в бот"); } catch (x) { fail(x); b.disabled = false; }
+    try { await call("adm_botwait", { kind: "domadd", arg: "", text: v }); m.close(); hap("n", "success"); toast("Добавляю " + v + "…"); domDnsPage(v, { wait: true }); } catch (x) { fail(x); b.disabled = false; }
   };
 }
 // Выпадающие списки — в стиле приложения: кнопка и шторка с вариантами вместо системного окна.

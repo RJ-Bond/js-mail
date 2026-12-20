@@ -27,8 +27,9 @@ async function vBoxes(d0) {
   h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" + ic("chev", "chev") + "</div>"; }).join("") +
-    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" data-bot2=\"job:dns\">" + ic("globe") + "DNS-записи</button></div></div>";
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
+      '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
+    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
@@ -42,6 +43,8 @@ async function vBoxes(d0) {
   $("#dsig").onclick = () => domSigSheet(d.domains, d.domains[0]);
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
   M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
+  M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
+  if ($("#ddall")) $("#ddall").onclick = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -243,17 +246,102 @@ function domQSheet(d, x) {
     '<div class="lbl">Лимит домена</div><div class="chips qchips">' + DLIM.map((g) => '<button type="button" class="chip' + (g === lim ? " on" : "") + '" data-l="' + g + '">' + (g ? g + " ГБ" : "∞ Без лимита") + "</button>").join("") +
     '<button type="button" class="chip' + (DLIM.includes(lim) ? "" : " on") + '" data-l="x">' + ic("pen") + 'Другой</button></div><input type="number" class="qx" id="dqx" min="1" max="100000" inputmode="numeric" placeholder="Сколько ГБ на весь домен"' + (DLIM.includes(lim) ? " hidden" : ' value="' + lim + '"') + ">" +
     '<div class="muted" style="margin-top:6px">Сколько всего можно раздать ящикам домена — например, по договору с клиентом. При лимите у каждого ящика должен быть размер.</div>' +
-    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
+    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqn">' + ic("globe") + 'DNS-записи</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
   const dp = qPicker(m.querySelector("#dqd"), q.def, null), lx = m.querySelector("#dqx");
   m.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => {
     m.querySelectorAll("[data-l]").forEach((y) => y.classList.toggle("on", y === b));
     lx.hidden = b.dataset.l !== "x"; if (!lx.hidden) lx.focus(); else lim = +b.dataset.l;
   }));
   m.querySelector("#dqb").onclick = () => { m.close(); botPage("e/domains", "Домены"); };
+  m.querySelector("#dqn").onclick = () => { m.close(); domDnsPage(x); };
   m.querySelector("#dqs").onclick = async () => {
     const def = dp.val(), l = lx.hidden ? lim : parseInt(lx.value, 10);
     if (!Number.isInteger(def)) return toast("Выберите размер новых ящиков", true);
     if (!Number.isInteger(l) || l < 0) return toast("Лимит — целое число ГБ", true);
     try { const r = await call("adm_domq", { dom: x, def: def, lim: l }); toast(r.message); m.close(); vBoxes(); } catch (y) { fail(y); }
   };
+}
+// DNS-записи почтового домена: что вписать у регистратора — с копированием и проверкой.
+// wait — домен только что добавлен: ждём, пока сервер его подключит
+const DNSW = {
+  MX: "Куда доставлять почту для домена", A: "Адрес сервера", PTR: "Обратная запись IP — без неё письма уходят в спам",
+  spf: "Какие серверы могут отправлять письма от имени домена", dmarc: "Что делать с поддельными письмами от имени домена", dkim: "Цифровая подпись писем",
+  SRV: "Автонастройка почтовых программ", CNAME: "Автонастройка почтовых программ", sts: "Защищённая доставка (MTA-STS)", rpt: "Отчёты о защищённой доставке",
+};
+const dnsWhy = (r) => (r.t === "TXT" ? (/^v=spf1/i.test(r.v) ? DNSW.spf : /^v=DMARC1/i.test(r.v) ? DNSW.dmarc : /_domainkey/.test(r.full) ? DNSW.dkim : /^v=STSv1/i.test(r.v) ? DNSW.sts : /^v=TLSRPT/i.test(r.v) ? DNSW.rpt : "Служебная запись") : DNSW[r.t] || "");
+// Подсказка по регистратору — по NS-серверам зоны
+function dnsReg(ns) {
+  const s = (ns || []).join(" ").toLowerCase();
+  const R = [[/cloudflare/, "Cloudflare", "DNS → Records → «Add record». У записей A выключите оранжевое облако — должно быть «DNS only»."],
+    [/reg\.ru/, "Рег.ру", "«Домены» → домен → «DNS-серверы и управление зоной» → «Добавить запись»."],
+    [/timeweb/, "Timeweb", "«Домены и SSL» → домен → «Настройки DNS» → «Добавить запись»."],
+    [/beget/, "Beget", "Раздел «DNS» → домен → «Редактировать» у нужного типа записи."],
+    [/nic\.ru/, "RU-CENTER", "«DNS-хостинг» → «Управление DNS-зонами» → домен → «Добавить новую запись», затем «Выгрузить зону»."],
+    [/yandex/, "Яндекс 360", "admin.yandex.ru → «Домены» → домен → «DNS-записи» → «Добавить»."],
+    [/selectel/, "Selectel", "«DNS-хостинг» → зона → «Добавить запись»."],
+    [/sprinthost|ns\d?\.spaceweb|jino|hostland|masterhost|ihc/, "ваш хостинг", "Раздел «DNS» или «Управление зоной» в панели хостинга."],
+    [/domaincontrol|godaddy/, "GoDaddy", "My Products → домен → DNS → «Add New Record»."],
+    [/namecheap|registrar-servers/, "Namecheap", "Domain List → Manage → Advanced DNS → «Add new record»."]];
+  for (const x of R) if (x[0].test(s)) return { n: x[1], h: x[2] };
+  return null;
+}
+async function domDnsPage(dom, o) {
+  o = o || {};
+  const pg = page('<div id="ddw">' + SK.card(3) + SK.card(5) + "</div>", "DNS · " + dom);
+  const w = pg.querySelector("#ddw");
+  let R = null, tm = 0, t0 = Date.now(), busy = false;
+  const st = { ok: ["check", "Работает", "ok"], miss: ["plus", "Нужно добавить", "bad"], diff: ["x", "Стоит другое значение", "warn"] };
+  const cp = (v, t) => '<button class="dcp" data-cp="' + e(v) + '" title="Скопировать ' + t + '" aria-label="Скопировать ' + t + '">' + ic("copy") + "</button>";
+  const fld = (k, v, t, mono) => '<div class="dfl"><span class="k">' + k + '</span><span class="v' + (mono ? " mono" : "") + '">' + e(v) + "</span>" + cp(v, t) + "</div>";
+  const card = (r) => {
+    const s = st[r.st] || st.miss, opt = !r.req;
+    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
+      (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
+          fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
+        : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true)) +
+      (r.st === "diff" && r.cur ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
+  };
+  const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
+  const draw = () => {
+    const req = R.rows.filter((r) => r.req), okN = req.filter((r) => r.st === "ok").length, opt = R.rows.filter((r) => !r.req), reg = dnsReg(R.ns), done = okN === req.length;
+    const zones = [...new Set(req.filter((r) => !r.ptr).map((r) => r.zone))];
+    w.innerHTML = '<div class="card ddh' + (done ? " st-ok" : "") + '"><div class="ddt"><div class="ddr" style="--p:' + Math.round((okN / Math.max(1, req.length)) * 100) + '"><b>' + okN + "</b><small>из " + req.length + "</small></div><div>" +
+      "<h3>" + (done ? "Домен готов к почте" : "Готово " + okN + " из " + req.length + " записей") + '</h3><div class="muted">' + (done ? "Все обязательные записи на месте — письма с @" + e(dom) + " будут доходить и не попадать в спам." : "Добавьте записи у регистратора домена " + e(zones.join(", ") || R.zone) + ". Статус обновляется сам, пока страница открыта.") + "</div>" +
+      '<div class="muted ddc" id="ddc"></div></div></div><div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
+      '<div class="card ddi"><h2>' + ic("help") + " Где вписывать</h2>" + (reg ? '<p><b>' + e(reg.n) + ":</b> " + e(reg.h) + "</p>" : "<p>В панели компании, где куплен домен: раздел «DNS», «Управление зоной» или «DNS-записи» → «Добавить запись».</p>") +
+      '<ul class="ddl"><li><b>Имя</b> (хост, поддомен) — как в карточке; <b>@</b> — сам домен. Домен к имени дописывать не нужно.</li><li><b>Значение</b> — целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).</li><li>У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.</li><li>Новые записи видны через 5–60 минут, иногда до суток.</li></ul>' +
+      (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</div>" +
+      '<div class="lbl">Обязательные</div>' + req.map(card).join("") +
+      (opt.length ? '<details class="ddo"' + (done ? " open" : "") + '><summary class="lbl">По желанию: автонастройка программ и защита доставки · ' + opt.filter((r) => r.st === "ok").length + " из " + opt.length + "</summary>" + opt.map(card).join("") + "</details>" : "") +
+      '<div class="muted ddf">⛔ Не создавайте AAAA-запись для ' + e(R.host) + ": почта работает только по IPv4.</div>";
+    pg.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { hap("s"); copyText(b.dataset.cp); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1200); }));
+    pg.querySelector("#ddr").onclick = () => load(true);
+    pg.querySelector("#ddz").onclick = () => copyText(zoneTxt(), "Записи скопированы — формат зоны BIND, подходит для импорта");
+    tick();
+  };
+  const tick = () => { const c = pg.querySelector("#ddc"); if (c) { const s = Math.round((Date.now() - t0) / 1000); c.textContent = "Проверено " + (s < 10 ? "только что" : s < 60 ? s + " с назад" : Math.round(s / 60) + " мин назад") + (busy ? " · проверяю…" : ""); } };
+  const load = async (loud) => {
+    if (busy || !pg.isConnected) return;
+    busy = true; tick();
+    const b = pg.querySelector("#ddr"); if (b) b.disabled = true;
+    try {
+      const r = await call0("adm_domdns", { dom: dom });
+      const was = R ? R.rows.filter((x) => x.req && x.st === "ok").length : -1;
+      R = r; t0 = Date.now(); busy = false; draw();
+      const now = R.rows.filter((x) => x.req && x.st === "ok").length;
+      if (was >= 0 && now > was) { hap("n", "success"); toast("Новая запись заработала: " + now + " из " + R.rows.filter((x) => x.req).length); }
+      else if (loud) toast(R.need ? "Не хватает записей: " + R.need : "Все записи на месте");
+    } catch (x) {
+      busy = false;
+      // Домен ещё подключается (фоновая задача) — ждём
+      if (o.wait && /не подключён/.test(x.message) && Date.now() - t0 < 300000) { w.innerHTML = '<div class="card ddh"><div class="ddt"><span class="ddsp"></span><div><h3>Подключаю ' + e(dom) + '</h3><div class="muted">Создаю ключи подписи и настраиваю сервер — около минуты. Потом здесь появятся записи для регистратора.</div></div></div></div>'; }
+      else if (!R) { w.innerHTML = errBox(x.message); return; }
+      else { fail(x); if (b) b.disabled = false; }
+    }
+  };
+  // Пока домен подключается — раз в 8 секунд, потом раз в 30, пока не хватает записей
+  const next = () => { clearTimeout(tm); tm = setTimeout(async () => { if (!pg.isConnected) return; if (!document.hidden && (!R || R.need)) await load(false); next(); }, R ? 30000 : 8000); };
+  const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); tick(); }, 5000);
+  pg.refresh = () => load(true);
+  load(false).then(next);
 }

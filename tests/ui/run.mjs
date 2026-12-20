@@ -31,6 +31,8 @@ const SC = [
   ["adm-people", "", D, A("people")], ["adm-monitor", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); __f.monSheet()'], ["adm-status", "", W, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-stp]").click()'],
   ["adm-shared", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-sh]").click()'],
   ["adm-domq", "", W, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-dom]").click()'],
+  ["adm-dns", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-dns-m", "", W, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-domsig", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
   ["my-mail", "", D, '__mode(""); __mp()'], ["my-mail-open", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'],

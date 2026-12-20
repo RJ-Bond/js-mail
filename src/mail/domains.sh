@@ -84,3 +84,56 @@ domain_submenu() {
   esac
 }
 
+
+# Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
+# ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
+web_domdns() {
+  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+  dns_init
+  [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
+  DNS_ROWS=(); DNS_ZONES=(); declare -gA DNS_SEEN=()
+  zone=$(dns_zone_of "$d"); DNS_ZONES+=("$zone")
+  # Основной домен: ещё адреса сервера (почта, веб-почта, панель NPM) и обратная запись IP
+  if [[ "$d" == "$MAIL_DOMAIN" ]]; then
+    own=1; ip=$(public_ip)
+    for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
+  fi
+  dns_domain_rows "$d"
+  for row in "${DNS_ROWS[@]}"; do
+    IFS=$'\t' read -r req z n t v <<<"$row"
+    exp=$(dns_expect "$t" "$v"); cur=""
+    if dns_present "$t" "$n" "$exp"; then st=ok
+    else
+      cur=$(dnsq +short "$t" "$n" 2>/dev/null | sed 's/" "//g; s/"//g; s/\.$//' || true)
+      case "$t:$v" in
+        TXT:v=spf1*)   cur=$(grep -i 'v=spf1' <<<"$cur" || true) ;;
+        TXT:v=DMARC1*) cur=$(grep -i 'v=DMARC1' <<<"$cur" || true) ;;
+        TXT:*)         cur=$(grep -iE 'v=|p=' <<<"$cur" || true) ;;
+      esac
+      cur=$(head -n 4 <<<"$cur" | cut -c1-300)
+      if [[ -n "$cur" ]]; then st="diff"; else st="miss"; fi
+    fi
+    if [[ "$st" == ok ]]; then ok=$(( ok + 1 )); elif [[ "$req" == 1 ]]; then need=$(( need + 1 )); fi
+    if [[ "$n" == "$z" ]]; then rel="@"; else rel="${n%".$z"}"; fi
+    p=""; w=""; port=""; val="$v"
+    case "$t" in
+      MX)  read -r p val <<<"$v" ;;
+      SRV) read -r p w port val <<<"$v" ;;
+    esac
+    val="${val%.}"
+    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" \
+      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c}]' <<<"$out")
+  done
+  # PTR — у провайдера сервера, не у регистратора
+  if (( own )); then
+    if dns_present PTR "$ip" "$MAIL_HOSTNAME."; then st=ok; ok=$(( ok + 1 )); else st=miss; need=$(( need + 1 )); fi
+    cur=$( [[ "$st" == ok ]] || dnsq +short -x "$ip" 2>/dev/null | sed 's/\.$//' | head -n 2 || true)
+    [[ -z "$cur" || "$st" == ok ]] || st="diff"
+    out=$(jq -c --arg ip "$ip" --arg h "$MAIL_HOSTNAME" --arg s "$st" --arg c "$cur" --arg nat "$(behind_nat && echo 1)" \
+      '. + [{req: true, zone: "", n: $ip, full: $ip, t: "PTR", v: $h, pr: "", w: "", port: "", st: $s, cur: $c, ptr: true, nat: ($nat == "1")}]' <<<"$out")
+  fi
+  ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
+  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl}'
+}

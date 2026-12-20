@@ -372,6 +372,28 @@ dns_show() {
   esac >>"$DNS_DIR/import-$zone.zone.tmp"
 }
 
+# Записи одного почтового домена — в общий список (dns_add): MX, SPF, DMARC, DKIM и по желанию SRV/CNAME/TXT
+dns_domain_rows() {
+  local d="$1" r name type val
+  local -a recs=()
+  dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
+  dns_add 1 TXT "$d" "$(spf_value)"
+  dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
+  mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
+  for r in "${recs[@]}"; do
+    IFS=$'\t' read -r name type val <<<"$r"
+    if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_add 1 TXT "$name" "$val"; fi
+  done
+  for r in "${recs[@]}"; do
+    IFS=$'\t' read -r name type val <<<"$r"
+    case "$type:$name" in
+      TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*|MX:*) continue ;;
+      TXT:"$d") continue ;;
+      SRV:*|CNAME:*|TXT:*) dns_add 0 "$type" "$name" "$val" ;;
+    esac
+  done
+}
+
 print_dns_table() {
   local ip d n z r name type val zone req t v f p
   local -a recs=()
@@ -393,24 +415,7 @@ print_dns_table() {
   dns_add 1 A "$NC_DOMAIN" "$ip"
   dns_add 1 A "$MAIL_HOSTNAME" "$ip"
   dns_add 1 A "$NPM_DOMAIN" "$ip"
-  while read -r d; do
-    dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
-    dns_add 1 TXT "$d" "$(spf_value)"
-    dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
-    mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
-    for r in "${recs[@]}"; do
-      IFS=$'\t' read -r name type val <<<"$r"
-      if [[ "$name" == *._domainkey.* && "$type" == "TXT" ]]; then dns_add 1 TXT "$name" "$val"; fi
-    done
-    for r in "${recs[@]}"; do
-      IFS=$'\t' read -r name type val <<<"$r"
-      case "$type:$name" in
-        TLSA:*|SRV:_pop3s.*|*:*._domainkey.*|TXT:_dmarc.*|MX:*) continue ;;
-        TXT:"$d") continue ;;
-        SRV:*|CNAME:*|TXT:*) dns_add 0 "$type" "$name" "$val" ;;
-      esac
-    done
-  done < <(mail_domains)
+  while read -r d; do dns_domain_rows "$d"; done < <(mail_domains)
 
   hdr "🌍 DNS-ЗАПИСИ"
   note "Как вносить: панель регистратора домена → «DNS» / «Управление зоной» → «Добавить запись»."
