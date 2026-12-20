@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.10"
+JS_VERSION="1.36.11"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -5974,6 +5974,64 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .rph b{font-size:17px}
 .rph .ib{padding:8px 10px}
 .rpt{white-space:pre-wrap;line-height:1.55;font-size:14.5px}
+/* --- Почта: папки (цвет, значок, вложенность), выбор писем, перетаскивание, редактор, вложения --- */
+.seg button .ico.fcol{color:var(--fc)}
+.seg button.fhid{opacity:.55}
+.m3 .seg button.fd1{padding-left:28px}.m3 .seg button.fd2{padding-left:42px}.m3 .seg button.fd3{padding-left:56px}
+.seg button.dro{background:var(--tint)!important;color:var(--acc)!important;border-color:var(--acc)!important;box-shadow:0 0 0 2px var(--acc) inset}
+.li.fd1{padding-left:18px}.li.fd2{padding-left:34px}.li.fd3{padding-left:50px}
+.fcols,.fics{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.fcols button{width:34px;height:34px;border-radius:50%;padding:0;background:var(--fc);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.fcols button.fc0{background:var(--bg);color:var(--mute);display:flex;align-items:center;justify-content:center}
+.fcols button.on{box-shadow:0 0 0 2px var(--ink)}
+.fics button{width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:none}
+.fics button.on{background:var(--tint);box-shadow:0 0 0 2px var(--acc) inset}
+.snz{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--acc);white-space:nowrap}.snz .ico{width:13px;height:13px}
+/* выбор нескольких писем: галочка вместо аватара */
+.ml .avw{cursor:pointer}
+.ml.pick{background:var(--tint);border-radius:12px}
+.ml.pick .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-9'/%3E%3C/svg%3E") center/60% no-repeat}
+@media (hover:hover){.m3l .ml:not(.pick) .avw:hover::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='4'/%3E%3C/svg%3E") center/62% no-repeat;box-shadow:0 0 0 1px var(--line)}}
+.selm .ml{user-select:none}
+.selb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;width:min(680px,calc(100% - 20px));background:var(--ink);color:var(--card);border-radius:18px;padding:8px 10px;box-shadow:0 14px 40px -12px rgba(0,0,0,.5);animation:pop .2s cubic-bezier(.2,.8,.2,1)}
+.m3l .selb{position:sticky;top:0;bottom:auto;left:auto;transform:none;width:auto;margin:-4px 0 8px}
+.selh{display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:6px}
+.selh .ib{background:none;color:inherit;box-shadow:none;padding:4px;width:30px;height:30px}
+.selh .lnk{margin-left:auto;background:none;box-shadow:none;color:inherit;opacity:.8;padding:4px 8px;font-weight:600}
+.selo{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.selo::-webkit-scrollbar{display:none}
+.selo button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 8px;background:none;color:inherit;box-shadow:none;font-size:11.5px;font-weight:600;border-radius:12px;min-width:62px}
+.selo button:hover{background:rgba(127,127,127,.18)}
+.selo button.dng{color:#fda4af}
+.ml.drg{opacity:.45}
+.dragc{position:fixed;top:-100px;left:0;background:var(--acc);color:#fff;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.ml.fresh{animation:fresh 1.6s ease}
+@keyframes fresh{0%{background:var(--tint)}100%{background:transparent}}
+.m3l .mgrp{position:sticky;top:0;z-index:2;background:var(--card);margin:0 -4px;padding-left:4px;padding-right:4px}
+/* редактор письма */
+.cmp .edt{display:flex;align-items:center;gap:2px;margin:8px 0 0;padding:4px;border-radius:12px;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.cmp .edt::-webkit-scrollbar{display:none}
+.cmp .edt button{flex:none;width:34px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--ink);box-shadow:none;border-radius:9px;font-size:15px}
+.cmp .edt button .ico{width:17px;height:17px}
+.cmp .edt button.on,.cmp .edt button:hover{background:var(--card);color:var(--acc)}
+.cmp .edt .sp{flex:1}
+.ced{min-height:220px;padding:10px 2px;outline:none;font-size:15px;line-height:1.55;overflow-wrap:anywhere;cursor:text}
+.ced.emp::before{content:attr(data-ph);color:var(--mute);pointer-events:none;position:absolute}
+.ced blockquote{margin:6px 0;padding:2px 0 2px 12px;border-left:3px solid var(--line);color:var(--mute)}
+.ced ul,.ced ol{margin:4px 0;padding-left:24px}
+.ced a{color:var(--acc)}
+.cmp.drop{box-shadow:0 0 0 2px var(--acc) inset;background:var(--tint)}
+.cfl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.cfile{position:relative;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cfile img{width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none}
+.cfile .t{flex:1;min-width:0;display:flex;flex-direction:column}.cfile .t b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cfile small{color:var(--mute);font-size:12px}
+.cfile.bad{border-color:var(--bad)}.cfile.bad small{color:var(--bad)}
+.cfile .ib{background:none;box-shadow:none;color:var(--mute);width:30px;height:30px;padding:0}
+.cfile i{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);transition:width .2s}
+/* просмотр вложения */
+.attv{display:flex;justify-content:center;background:var(--card);border-radius:var(--r);padding:10px;margin-bottom:12px}
+.attv img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain;border-radius:8px}
+.attv.pdf iframe{width:100%;height:calc(100vh - 200px);border:0;border-radius:8px;background:#fff}
+.m3l .selo button{min-width:40px;padding:8px 6px}.m3l .selo button span{display:none}.m3l .selo button .ico{width:19px;height:19px}
 </style>
 </head>
 <body>
@@ -6013,7 +6071,7 @@ if (location.hash) try { history.replaceState(null, "", location.pathname); } ca
 
 // Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
 let PREVIEW = null;
-const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mychat", "myonb", "mywprefs", "myqr", "regdo", "reglink", "reglinkchk", "mysend", "myatt", "myfolder", "mylogoutall", "mywelcome", "mycontacts", "mysched", "myschedx", "myimport", "myprofset", "myname", "myrec", "mydraft", "myrules", "myrule"];
+const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mychat", "myonb", "mywprefs", "myqr", "regdo", "reglink", "reglinkchk", "mysend", "myatt", "myfolder", "mylogoutall", "mywelcome", "mycontacts", "mysched", "myschedx", "myimport", "myprofset", "myname", "myrec", "mydraft", "myrules", "myrule", "mybulk", "mysnooze", "myfpref", "mybook", "mysubs"];
 const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
 // Готовые ответы: общий стартовый запрос, предзагрузка, последние данные с прошлого раза
 const PRE = new Map();
@@ -6053,6 +6111,12 @@ async function call(action, args) {
   if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
   try { const r = await call0(action, args); BC.put(action, args, r); return r; } finally { busyOff(bs); }
+}
+// Запрос, который уйдёт даже при закрытии страницы (письмо, ещё не отправленное из-за «Отменить»)
+function beacon(action, args) {
+  const q = { action, args: args || {} };
+  if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData;
+  try { return !!(navigator.sendBeacon && navigator.sendBeacon(API, new Blob([JSON.stringify(q)], { type: "application/json" }))); } catch (x) { return false; }
 }
 async function call0(action, args) {
   const q = { action, args: args || {} };
@@ -6720,6 +6784,16 @@ const IC = {
   reply: '<path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
   rall: '<path d="M7 17 2 12l5-5"/><path d="M12 17 7 12l5-5"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  work: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  home: '<path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11.5L22 7H6.2"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9.3-9.2A5 5 0 0 1 12 6.6a5 5 0 0 1 9.3 4.2C19.5 15.4 12 20 12 20z"/>',
+  img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  sel: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
+  ul: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  ol: '<path d="M10 6h11M10 12h11M10 18h11"/><path d="M4 4h1v4M3.5 8h2M3 14h2.5L3 17.5h3"/>',
+  quote: '<path d="M4 17h4l2-4V7H4v6h3zM14 17h4l2-4V7h-6v6h3z"/>',
   clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
@@ -6819,6 +6893,7 @@ function applyPrefs() {
   if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
 }
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
+const isDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (!t && !!window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); };
 async function loadPrefs() {
   let v = sget(LS, "jsm_pref");
   if (!v && W && W.DeviceStorage && INMAX()) {
@@ -7997,12 +8072,12 @@ function myVac(d) {
   s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
 }
 // Письма, папки, устройства — общие помощники экрана «Мой ящик»
-const FNAME = { flagged: "Отмеченные", inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
+const FNAME = { snoozed: "Отложено", flagged: "Отмеченные", inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
 // Папки без роли, но с привычным английским именем (их создают Thunderbird, Outlook, iPhone) — по-русски
-const FALIAS = { archive: "archive", archives: "archive", "sent items": "sent", "sent messages": "sent", "deleted items": "trash", "deleted messages": "trash", "junk e-mail": "junk", "junk email": "junk" };
+const FALIAS = { "отложено": "snoozed", archive: "archive", archives: "archive", "sent items": "sent", "sent messages": "sent", "deleted items": "trash", "deleted messages": "trash", "junk e-mail": "junk", "junk email": "junk" };
 const frole = (x) => x.role || FALIAS[String(x.name || "").trim().toLowerCase()] || "";
 const fnm = (x) => FNAME[frole(x)] || x.name;
-const FICON = { flagged: "star", inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: "spam", archive: "pkg" };
+const FICON = { snoozed: "clock", flagged: "star", inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: "spam", archive: "pkg" };
 const fmtDT = (iso) => { const t = isoTs(iso); if (!t) return ""; const d = new Date(t * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
   return (t >= t0 ? "сегодня" : t >= t0 - 86400 ? "вчера" : String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + (d.getFullYear() !== n.getFullYear() ? "." + d.getFullYear() : "")) + " " + hhmm(d); };
 // HTML письма → обычный текст: разбор в «неживом» документе, ничего не загружается и не выполняется
@@ -8015,9 +8090,16 @@ async function saveFile(url, name) {
   a.href = u; a.download = name || "файл"; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
+// Вложение смотрим прямо в приложении: картинки — везде, PDF — на компьютере (в телефоне его откроет система)
+const canView = (a) => !!a && a.size <= 26214400 && (/^image\/(png|jpeg|gif|webp)$/i.test(a.type || "") || (/^application\/pdf$/i.test(a.type || "") && wide() && !INMAX()));
+function attView(url, a) {
+  const img = /^image\//i.test(a.type || "");
+  const pg = page('<div class="attv' + (img ? "" : " pdf") + '">' + (img ? '<img alt="" src="' + e(url) + '">' : '<iframe title="' + e(a.name) + '" src="' + e(url) + '"></iframe>') + '</div><div class="btns"><button class="sec" id="avd">' + ic("down") + "Скачать · " + fmtB(a.size) + "</button></div>", a.name || "Вложение");
+  pg.querySelector("#avd").onclick = () => saveFile(url, a.name).catch(fail);
+}
 // Письмо как его сверстали: HTML в изолированной рамке (без скриптов, форм и встроенных окон).
 // Картинки показываются сразу (mailClean умеет и скрывать их — параметр imgs).
-function mailClean(html, imgs, cids) {
+function mailClean(html, imgs, cids, dark) {
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
   doc.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,template,svg script").forEach((x) => x.remove());
   let hid = 0;
@@ -8048,12 +8130,14 @@ function mailClean(html, imgs, cids) {
   if (!imgs) doc.querySelectorAll("style").forEach((st) => { st.textContent = strip(st.textContent); });
   const css = "<style>html,body{margin:0;padding:0;background:#fff;color:#111;font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}" +
     "body{padding:4px 2px}img{max-width:100%!important;height:auto!important}table{max-width:100%!important}img[data-hid]{display:inline-block;min-width:24px;min-height:12px;background:#eef0f6;border-radius:4px}" +
-    "pre{white-space:pre-wrap}a{color:#4f46e5}</style>";
+    "pre{white-space:pre-wrap}a{color:#4f46e5}</style>" +
+    // Тёмная тема: письмо «негативом», картинки — как есть
+    (dark ? "<style>html{background:#ececf1!important;filter:invert(1) hue-rotate(180deg)}img,video,picture,svg,[background],[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)}</style>" : "");
   return { html: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + css + (doc.head ? doc.head.innerHTML : "") + "</head><body>" + (doc.body ? doc.body.innerHTML : "") + "</body></html>", hid: hid };
 }
 function mailFrame(box, html, cids) {
   const draw = (imgs) => {
-    const c = mailClean(html, imgs, cids);
+    const c = mailClean(html, imgs, cids, isDark() && PREF.mlight !== "1" && box.dataset.light !== "1");
     box.innerHTML = '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
     const f = box.querySelector("iframe");
     const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight) + "px"; } catch (x) { /* недоступно */ } };
@@ -8075,6 +8159,7 @@ function mailFrame(box, html, cids) {
     });
     f.srcdoc = c.html;
   };
+  box.redraw = () => draw(true);
   draw(true);
 }
 function html2text(h) {
@@ -8090,6 +8175,7 @@ const NOPV = "Это просмотр: письма пользователя н�
 const MACT = {
   junk: [["notspam", "in", "Не спам", "sec"], ["del", "trash", "Удалить навсегда", "danger"]],
   trash: [["restore", "in", "Восстановить", "sec"], ["del", "trash", "Удалить навсегда", "danger"]],
+  snoozed: [["restore", "in", "Вернуть сейчас", "sec"], ["del", "trash", "Удалить", "sec"]],
   sent: [["del", "trash", "Удалить", "sec"]], drafts: [["edit", "pen", "Продолжить", ""], ["del", "trash", "Удалить", "sec"]],
   "": [["unread", "mail", "Непрочитанным", "sec"], ["spam", "spam", "Это спам", "sec"], ["del", "trash", "Удалить", "sec"]],
 };
@@ -8115,6 +8201,7 @@ async function mailPage(id, hk) {
   const ds = m.dsn;
   const acts = (MACT[m.role] || MACT[""]).slice();
   if (!["junk", "trash", "drafts"].includes(m.role)) acts.splice(acts.length - 1, 0, ["move", "folder", "В папку", "sec"]);
+  if (["inbox", "", "archive"].includes(m.role) && !hk.snz) acts.splice(1, 0, ["snooze", "clock", "Напомнить", "sec"]);
   const self = (myBox() || "").toLowerCase();
   const others = (m.toe || []).concat(m.cce || []).filter((a) => a && a.toLowerCase() !== self && a.toLowerCase() !== (m.fe || "").toLowerCase());
   const canRe = !["drafts", "junk", "sent"].includes(m.role) && !!(m.rt || m.fe);
@@ -8123,14 +8210,14 @@ async function mailPage(id, hk) {
   const pg_html = (ds ? '<div class="card ' + (ds.temp ? "st-warn" : "st-bad") + '"><div class="status"><span class="ic">' + (ds.temp ? "…" : "!") + "</span><div><b>" + (ds.temp ? "Письмо пока не доставлено" : "Ваше письмо не доставлено") + '</b><div class="muted">' + e(ds.why) + "</div></div></div>" +
       (ds.rcpt && ds.rcpt.length ? '<div class="dsnr"><span class="k">Кому</span> ' + ds.rcpt.map(e).join(", ") + "</div>" : "") +
       (ds.line ? '<div class="dsnl">Ответ сервера: ' + e(ds.line) + "</div>" : "") + "</div>" : "") +
-    '<div class="card"><div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + '</h3><button class="mstar' + (m.fl ? " on" : "") + '" id="mstar" title="' + (m.fl ? "Снять отметку" : "Отметить как важное") + '" aria-pressed="' + !!m.fl + '">' + ic("star") + "</button></div>" +
+    '<div class="card"><div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + '</h3><button class="mstar' + (m.fl ? " on" : "") + '" id="mstar" title="' + (m.fl ? "Снять отметку" : "Отметить как важное") + '" aria-pressed="' + !!m.fl + '">' + ic("star") + '</button><button class="mstar" id="mmore" title="Ещё" aria-label="Ещё">' + ic("more") + "</button></div>" +
     '<div class="mhd">' + mWho(m.from, ds) + (m.to ? '<div><span class="k">Кому</span> ' + e(m.to) + "</div>" : "") + (m.cc ? '<div><span class="k">Копия</span> ' + e(m.cc) + "</div>" : "") +
     '<div class="muted">' + e(fmtDT(m.ts)) + "</div></div>" +
-    (m.unsub ? '<div class="unsub">' + ic("mail") + '<span>Это рассылка</span><button class="sec" id="munsub">Отписаться</button></div>' : "") +
+    (m.unsub ? '<div class="unsub">' + ic("mail") + '<span>Это рассылка · <a href="#" id="msubs">все рассылки</a></span><button class="sec" id="munsub">Отписаться</button></div>' : "") +
     (m.html && /\S/.test(m.html) ? '<div class="mhtml" id="mhtml"></div>' : '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>") +
     (m.trunc ? '<div class="muted" style="margin-top:10px">Письмо длинное — здесь его начало. Целиком — в почтовой программе.</div>' : "") +
     '<div class="btns mact">' + acts.map((a) => '<button class="' + a[3] + '" data-op="' + a[0] + '">' + ic(a[1]) + a[2] + "</button>").join("") + "</div></div>" +
-    (m.att && m.att.length ? '<div class="card"><h2>' + ic("clip") + " Вложения: " + m.att.length + "</h2>" + m.att.map((a, i) => '<div class="li att" data-att="' + i + '"><span class="tic">' + ic(/image/.test(a.type) ? "eye" : "clip") + '</span><div class="t"><div class="a">' + e(a.name) + '</div><div class="muted">' + fmtB(a.size) + (a.size > 26214400 ? " · больше 25 МБ — только в почтовой программе" : " · нажмите, чтобы открыть") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : "") +
+    (m.att && m.att.length ? '<div class="card"><h2>' + ic("clip") + " Вложения: " + m.att.length + "</h2>" + m.att.map((a, i) => '<div class="li att" data-att="' + i + '"><span class="tic">' + ic(/^image\//.test(a.type) ? "img" : "clip") + '</span><div class="t"><div class="a">' + e(a.name) + '</div><div class="muted">' + fmtB(a.size) + (a.size > 26214400 ? " · больше 25 МБ — только в почтовой программе" : canView(a) ? " · нажмите, чтобы посмотреть" : " · нажмите, чтобы скачать") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : "") +
     (m.thr && m.thr.length ? '<div class="card"><h2>' + ic("list") + " В переписке ещё " + m.thr.length + "</h2>" + m.thr.slice().reverse().map((t) => '<div class="li thr' + (t.seen ? "" : " new") + '" data-thr="' + e(t.id) + '"><span class="tic">' + ic("mail") + '</span><div class="t"><div class="a">' + e(t.from || "без отправителя") + ' <span class="muted">· ' + ago(isoTs(t.ts)) + '</span></div><div class="muted">' + e(pvClean(t.prev) || "…") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : "") +
     rbar;
   let pg;
@@ -8162,16 +8249,26 @@ async function mailPage(id, hk) {
   };
   // Отписка: ссылка из письма открывается в браузере, mailto — готовое письмо отправителю рассылки
   const ub = pg.querySelector("#munsub");
-  if (ub) ub.onclick = async () => {
-    const u = String(m.unsub);
-    if (/^https:/i.test(u)) {
-      if (!(await ask("Открыть страницу отписки отправителя? Обычно отписка срабатывает сразу или после одной кнопки."))) return;
-      if (INMAX()) openLink(u); else window.open(u, "_blank", "noopener");
-    } else {
-      const mm = /^mailto:([^?]+)(?:\?(.*))?$/i.exec(u); if (!mm) return toast("Ссылка отписки непонятная", true);
-      const qs = new URLSearchParams(mm[2] || "");
-      compose({ to: decodeURIComponent(mm[1]), subj: qs.get("subject") || "unsubscribe", text: qs.get("body") || "unsubscribe" });
-    }
+  if (ub) ub.onclick = () => unsubGo(m.unsub);
+  const sl = pg.querySelector("#msubs");
+  if (sl) sl.onclick = (ev) => { ev.preventDefault(); subsPage(); };
+  // «Ещё»: напомнить, адресная книга, блокировка, правило, светлое письмо
+  pg.querySelector("#mmore").onclick = () => {
+    const fe = (m.fe || "").toLowerCase(), nm = (/^(.*?)\s*</.exec(m.from || "") || [])[1] || "";
+    const hb = pg.querySelector("#mhtml");
+    const it = [].concat(["inbox", "", "archive"].includes(m.role) && !hk.snz ? [["snooze", "clock", "Напомнить позже"]] : [])
+      .concat(fe ? [["book", "user", "В адресную книгу"]] : [])
+      .concat(fe && !["sent", "drafts"].includes(m.role) ? [["rule", "sliders", "Правило для этого отправителя"], ["block", "ban", "Заблокировать отправителя"]] : [])
+      .concat(hb && isDark() && PREF.mlight !== "1" ? [["light", "sun", hb.dataset.light === "1" ? "Тёмное письмо" : "Светлое письмо"]] : []);
+    const s = sheet('<div class="mmh"><b>' + e(m.subj || "(без темы)") + '</b><div class="muted">' + e(m.from || "") + '</div></div><div class="mmenu">' + it.map((x) => '<button data-mx="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
+    s.querySelectorAll("[data-mx]").forEach((b) => (b.onclick = () => {
+      const op = b.dataset.mx; s.close();
+      if (op === "snooze") return snoozeAsk([id], () => { if (hk.gone) hk.gone(); pg.close(); });
+      if (op === "book") return bookSheet({ e: fe, n: nm });
+      if (op === "rule") return rulesSheet(null, { kind: "from", v: fe });
+      if (op === "block") return blockSender(fe, async () => { if (m.role !== "junk") { try { await call("mymailact", { id: id, op: "spam" }); if (hk.gone) hk.gone(); pg.close(); } catch (x) { fail(x); } } });
+      if (op === "light") { hb.dataset.light = hb.dataset.light === "1" ? "" : "1"; hb.redraw(); }
+    }));
   };
   // Другие письма переписки
   pg.querySelectorAll("[data-thr]").forEach((r) => (r.onclick = () => mailPage(r.dataset.thr, into ? hk : {})));
@@ -8179,12 +8276,13 @@ async function mailPage(id, hk) {
     const a = m.att[Number(r.dataset.att)];
     if (a && a.size > 26214400) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
     r.classList.add("busy");
-    try { const x = await call("myatt", { id: id, n: Number(r.dataset.att) }); await saveFile(x.url, a ? a.name : ""); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
+    try { const x = await call("myatt", { id: id, n: Number(r.dataset.att) }); if (canView(a)) attView(x.url, a); else await saveFile(x.url, a ? a.name : ""); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
   }));
   pg.querySelectorAll("[data-op]").forEach((b) => (b.onclick = async () => {
     const op = b.dataset.op;
     if (op === "move") return moveSheet(id, () => { if (hk.gone) hk.gone(); pg.close(); });
-    if (op === "edit") { if (!into) pg.close(); return compose({ to: (m.toe || []).join(", "), cc: (m.cce || []).join(", "), subj: m.subj || "", text: body0, did: id }); }
+    if (op === "snooze") return snoozeAsk([id], () => { if (hk.gone) hk.gone(); pg.close(); });
+    if (op === "edit") { if (!into) pg.close(); return compose({ to: (m.toe || []).join(", "), cc: (m.cce || []).join(", "), subj: m.subj || "", text: body0, html: m.html || "", did: id, fwd: (m.att || []).length ? id : "", natt: (m.att || []).length }); }
     if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
     b.disabled = true;
     try {
@@ -8206,7 +8304,7 @@ function pvClean(t) {
 // Строка письма; to — показывать получателя (для «Отправленных» и «Черновиков»)
 // Фото коллег из MAX (ME.phs: адрес → картинка) — для писем со своего сервера
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
-const mailRow = (x, to) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span><span class="muted">' + ago(isoTs(x.ts)) + "</span></div>" +
+const mailRow = (x, to) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : '<span class="muted">' + ago(isoTs(x.ts)) + "</span>") + "</div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.fl ? '<span class="mfl" title="Важное">' + ic("star") + "</span>" : "") + (x.att ? '<span title="Есть вложения">' + ic("clip", "att") + "</span>" : "") + e(x.subj || "(без темы)") + (x.tn > 1 ? ' <span class="tnb" title="Писем в переписке">' + x.tn + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
 const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
@@ -8284,7 +8382,8 @@ function bindMails(root, onGone, role, o) {
   o = o || {};
   const inbox = role === "inbox";
   root.querySelectorAll("[data-mid]").forEach((r) => {
-    if (!r.dataset.mid) return;
+    if (!r.dataset.mid || r.dataset.bd) return;
+    r.dataset.bd = "1";
     const hk = {
       flag: (on) => { const ms = r.querySelector(".ms"), f = ms && ms.querySelector(".mfl"); if (on && ms && !f) ms.insertAdjacentHTML("afterbegin", '<span class="mfl" title="Важное">' + ic("star") + "</span>"); if (!on && f) f.remove(); },
       seen: () => { if (r.classList.contains("new")) { r.classList.remove("new"); if (inbox && !PREVIEW) setUnread(UNREAD - 1); } },
@@ -8292,7 +8391,21 @@ function bindMails(root, onGone, role, o) {
       gone: () => { if (o.into && o.into.dataset.mid === r.dataset.mid && o.into.close) o.into.close(); rowOut(r, onGone); },
       fid: o.fid || "", reload: o.reload || null, into: o.into || null,
       closed: () => r.classList.remove("sel"),
+      pick: o.sel ? () => o.sel.toggle(r) : null,
     };
+    // Перетащить на папку (компьютер): выбранные письма или это одно
+    if (o.drag) {
+      r.draggable = true;
+      r.addEventListener("dragstart", (ev) => {
+        clearTimeout(tm);
+        const ids = o.sel && o.sel.has(r.dataset.mid) ? o.sel.ids() : [r.dataset.mid];
+        ev.dataTransfer.setData("text/x-jsm-mails", JSON.stringify(ids)); ev.dataTransfer.effectAllowed = "move";
+        const g = document.createElement("div"); g.className = "dragc"; g.textContent = ids.length > 1 ? ids.length + " " + plural(ids.length, "письмо", "письма", "писем") : (r.querySelector(".ms") || r).textContent.slice(0, 60);
+        document.body.appendChild(g); try { ev.dataTransfer.setDragImage(g, 12, 12); } catch (x) { /* старый браузер */ } setTimeout(() => g.remove(), 0);
+        r.classList.add("drg");
+      });
+      r.addEventListener("dragend", () => r.classList.remove("drg"));
+    }
     // Долгое нажатие (или правая кнопка мыши) — меню действий
     let tm = 0, sx = 0, sy = 0, lp = false;
     const menu = () => { lp = true; hap("i", "medium"); r.classList.add("lp"); setTimeout(() => r.classList.remove("lp"), 260); mailMenu(r, role || "", hk); };
@@ -8301,9 +8414,11 @@ function bindMails(root, onGone, role, o) {
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) r.addEventListener(t, () => clearTimeout(tm));
     r.addEventListener("contextmenu", (ev) => { ev.preventDefault(); clearTimeout(tm); if (!lp) menu(); });
     if ("ontouchstart" in window && !PREVIEW) mailSwipe(r, role || "", hk);
-    r.onclick = () => {
+    r.onclick = (ev) => {
       if (lp) { lp = false; return; }
       if (r.dataset.sw) return;
+      // Выбор: нажатие на аватар, Ctrl/⌘ или Shift — или уже что-то выбрано
+      if (o.sel && !PREVIEW && (o.sel.active() || ev.ctrlKey || ev.metaKey || ev.shiftKey || (ev.target.closest && ev.target.closest(".avw")))) { o.sel.toggle(r, ev); return; }
       if (o.into) { root.querySelectorAll(".ml.sel").forEach((x) => x.classList.remove("sel")); r.classList.add("sel"); }
       mailPage(r.dataset.mid, hk);
     };
@@ -8317,18 +8432,73 @@ function mailMenu(r, role, hk) {
     .concat(role === "junk" || role === "trash" ? [] : [[isNew ? "read" : "unread", "mail", isNew ? "Прочитанным" : "Непрочитанным"]])
     .concat(["junk", "trash", "drafts"].includes(role) ? [] : [["move", "folder", "В папку…"]])
     .concat(["junk", "trash", "drafts"].includes(role) ? [] : [r.querySelector(".mfl") ? ["unflag", "star", "Снять отметку"] : ["flag", "star", "Важное"]])
-    .concat((MACT[role] || MACT[""]).filter((a) => a[0] !== "unread" && a[0] !== "edit").map((a) => [a[0], a[1], a[2]]));
+    .concat(hk.pick ? [["pick", "sel", "Выбрать"]] : [])
+    .concat(["", "inbox", "archive"].includes(role) ? [["snooze", "clock", "Напомнить позже"]] : [])
+    .concat((MACT[role] || MACT[""]).filter((a) => a[0] !== "unread" && a[0] !== "edit").map((a) => [a[0], a[1], a[2]]))
+    .concat(r.dataset.fe && !["sent", "drafts"].includes(role) ? [["block", "ban", "Заблокировать отправителя"]] : []);
   const m = sheet('<div class="mmh"><b>' + e(fr ? fr.textContent : "") + '</b><div class="muted">' + e(sj ? sj.textContent : "") + '</div></div><div class="mmenu">' +
     it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-mo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
   m.querySelectorAll("[data-mo]").forEach((b) => (b.onclick = async () => {
     const op = b.dataset.mo; m.close();
     if (op === "open") return mailPage(r.dataset.mid, hk);
+    if (op === "pick") return hk.pick();
+    if (op === "snooze") return snoozeAsk([r.dataset.mid], () => hk.gone());
+    if (op === "block") return blockSender(r.dataset.fe, () => { if (role !== "junk") mailAct(r, "spam", role, hk); });
     if (op === "move") return moveSheet(r.dataset.mid, () => hk.gone());
     if (op === "flag" || op === "unflag") { try { await call("mymailact", { id: r.dataset.mid, op: op }); hk.flag(op === "flag"); hap("s"); } catch (x) { fail(x); } return; }
     return mailAct(r, op, role, hk);
   }));
 }
-// Новое письмо, ответ (re — id исходного) или пересылка (fwd — id; вложения перешлёт сервер)
+// Текст письма в редакторе: только безопасная разметка (жирный, курсив, списки, цитаты, ссылки)
+const ED_OK = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "BR", "P", "DIV", "SPAN", "UL", "OL", "LI", "A", "BLOCKQUOTE", "H1", "H2", "H3", "PRE", "CODE"]);
+function edClean(html) {
+  const d = new DOMParser().parseFromString(String(html || ""), "text/html");
+  d.querySelectorAll("script,style,head,title,meta,link,iframe,frame,object,embed,form,input,button,textarea,select,img,svg,video,audio,template,noscript").forEach((x) => x.remove());
+  const walk = (n) => [...n.children].forEach((c) => {
+    walk(c);
+    if (!ED_OK.has(c.tagName)) { c.replaceWith(...c.childNodes); return; }
+    for (const at of [...c.attributes]) if (!(c.tagName === "A" && at.name === "href" && /^(https?:|mailto:)/i.test(at.value.trim()))) c.removeAttribute(at.name);
+  });
+  walk(d.body);
+  return d.body.innerHTML;
+}
+// Тот же текст без разметки — для почтовых программ, которые HTML не показывают
+function edToText(html) {
+  const d = new DOMParser().parseFromString(String(html || ""), "text/html");
+  d.querySelectorAll("li").forEach((li) => { const ol = li.parentElement && li.parentElement.tagName === "OL"; li.insertBefore(d.createTextNode(ol ? [...li.parentElement.children].indexOf(li) + 1 + ". " : "• "), li.firstChild); });
+  d.querySelectorAll("a[href]").forEach((a) => { const h = a.getAttribute("href"); if (h && a.textContent.trim() !== h.replace(/^mailto:/i, "")) a.appendChild(d.createTextNode(" (" + h + ")")); });
+  [...d.querySelectorAll("blockquote")].reverse().forEach((q) => { const p = d.createElement("div"); p.textContent = html2text(q.innerHTML).split("\n").map((l) => "> " + l).join("\n"); q.replaceWith(p); });
+  return html2text(d.body.innerHTML);
+}
+// Обычный текст → разметка редактора; строки с «>» — цитатой
+function txt2html(t) {
+  const out = []; let q = [];
+  const flush = () => { if (q.length) { out.push("<blockquote>" + txt2html(q.join("\n")) + "</blockquote>"); q = []; } };
+  String(t || "").split("\n").forEach((l) => { if (/^>/.test(l)) q.push(l.replace(/^> ?/, "")); else { flush(); out.push("<div>" + (l ? e(l) : "<br>") + "</div>"); } });
+  flush();
+  return out.join("");
+}
+// Вложение с устройства: файл сразу уходит на сервер, письмо потом ссылается на него
+function upFile(f, it, redraw) {
+  const x = new XMLHttpRequest(); it.xhr = x;
+  x.open("POST", API.replace(/api$/, "up"));
+  x.setRequestHeader("X-Sid", SID || "");
+  x.setRequestHeader("X-Name", encodeURIComponent(it.name));
+  x.setRequestHeader("Content-Type", f.type || "application/octet-stream");
+  x.upload.onprogress = (ev) => { if (ev.lengthComputable) { it.p = Math.round((ev.loaded * 100) / ev.total); redraw(it); } };
+  x.onload = () => {
+    let r = {}; try { r = JSON.parse(x.responseText); } catch (y) { r = {}; }
+    if (x.status === 200 && r.f) { it.f = r.f; it.st = "ok"; } else { it.st = "err"; it.err = x.status === 401 ? "вход устарел — обновите страницу" : r.error || "не загрузился"; }
+    redraw();
+  };
+  x.onerror = () => { it.st = "err"; it.err = "нет связи"; redraw(); };
+  x.send(f);
+}
+const MAXATT = 26214400;
+// Письма, которые ещё можно отменить: уйдут даже при закрытии страницы
+const PEND = new Set();
+window.addEventListener("pagehide", () => PEND.forEach((g) => { if (beacon("mysend", g.args)) g.cancel(); }));
+// Новое письмо, ответ (re — id исходного) или пересылка (fwd — id; вложения перешлёт сервер); did — черновик из папки
 function compose(o) {
   if (PREVIEW) return toast(NOPV, true);
   if (!myBox()) return toast("Сначала нужен почтовый ящик", true);
@@ -8338,39 +8508,118 @@ function compose(o) {
   const plain = ck !== null;
   const DK = "jm_draft_" + myBox() + (ck || "");
   let dr = null, did = o.did || "", sent = false, srvAt = "";
-  if (plain && !o.did) try { dr = JSON.parse(localStorage.getItem(DK) || "null"); } catch (x) { dr = null; }
+  if (plain && !o.did && !o.keep) try { dr = JSON.parse(localStorage.getItem(DK) || "null"); } catch (x) { dr = null; }
   if (dr && dr.did) did = dr.did;
+  const tb = (c, icn, t) => '<button type="button" data-cmd="' + c + '" title="' + t + '" aria-label="' + t + '">' + icn + "</button>";
   const pg = page('<div class="card cmp"><label class="cf"><span>Кому</span><input id="cto" inputmode="email" autocapitalize="off" autocomplete="email" spellcheck="false" placeholder="адрес@почта.ру, …"></label>' +
     '<label class="cf" id="ccw" hidden><span>Копия</span><input id="ccc" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="ещё адреса через запятую"></label>' +
     '<button class="ccb" id="ccb">+ Копия</button>' +
     '<label class="cf"><span>Тема</span><input id="csj" maxlength="250" placeholder="О чём письмо"></label>' +
-    '<textarea id="ctx" placeholder="Текст письма"></textarea>' +
-    (o.natt ? '<div class="cmf">' + ic("clip") + "Вложения исходного письма (" + o.natt + ") уйдут вместе с ним</div>" : "") +
+    '<div class="edt" id="cbar">' + tb("bold", "<b>Ж</b>", "Жирный") + tb("italic", "<i>К</i>", "Курсив") + tb("underline", "<u>Ч</u>", "Подчёркнутый") +
+      tb("insertUnorderedList", ic("ul"), "Список") + tb("insertOrderedList", ic("ol"), "Нумерованный список") + tb("quote", ic("quote"), "Цитата") + tb("link", ic("link"), "Ссылка") +
+      tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
+    '<div id="ctx" class="ced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст письма" data-ph="Текст письма"></div>' +
+    '<div class="cfl" id="cfl"></div><input type="file" id="cfi" multiple hidden>' +
+    (o.natt ? '<div class="cmf">' + ic("clip") + (o.did ? "Вложения черновика" : "Вложения исходного письма") + " (" + o.natt + ") уйдут вместе с ним</div>" : "") +
     '<div class="cmf" id="csig">' + ic("mail") + "От: " + e(myBox()) + "</div>" +
-    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div>", o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо");
+    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div>",
+    o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо");
   const T = pg.querySelector("#cto"), C = pg.querySelector("#ccc"), J = pg.querySelector("#csj"), X = pg.querySelector("#ctx"), B = pg.querySelector("#csend");
   const src = dr || o;
-  T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || ""; X.value = src.text || "";
+  T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || "";
+  X.innerHTML = src.html && /\S/.test(src.html) ? edClean(src.html) : txt2html(src.text || "");
+  const rich = () => /<(b|strong|i|em|u|s|ul|ol|blockquote|a|h[1-3])\b/i.test(X.innerHTML);
+  const edHtml = () => edClean(X.innerHTML), edText = () => edToText(X.innerHTML);
+  const emp = () => X.classList.toggle("emp", !X.textContent.trim() && !X.querySelector("li,blockquote"));
+  emp();
   const showCc = () => { pg.querySelector("#ccw").hidden = false; pg.querySelector("#ccb").hidden = true; };
   if (C.value) showCc();
   pg.querySelector("#ccb").onclick = () => { showCc(); C.focus(); };
-  const grow = () => { X.style.height = "auto"; X.style.height = Math.max(220, X.scrollHeight + 4) + "px"; };
+  // Вложения: кнопка, перетаскивание файлов на письмо, вставка картинки из буфера
+  const FILES = (o.files || []).map((x) => Object.assign({}, x));
+  const fl = pg.querySelector("#cfl");
+  const fdraw = (one) => {
+    if (one && one.el) { const b = one.el.querySelector("i"), sm = one.el.querySelector("small"); if (b) b.style.width = (one.p || 0) + "%"; if (sm) sm.textContent = "загрузка " + (one.p || 0) + "%"; return; }
+    fl.innerHTML = FILES.map((x, i) => '<div class="cfile' + (x.st === "err" ? " bad" : "") + '" data-fi="' + i + '">' + (x.th ? '<img alt="" src="' + x.th + '">' : '<span class="tic">' + ic("clip") + "</span>") +
+      '<span class="t"><b>' + e(x.name) + "</b><small>" + (x.st === "up" ? "загрузка " + (x.p || 0) + "%" : x.st === "err" ? e(x.err || "не загрузился") : fmtB(x.size)) + "</small></span>" +
+      '<button type="button" class="ib" data-fx="' + i + '" aria-label="Убрать" title="Убрать">' + ic("x") + "</button>" + (x.st === "up" ? '<i style="width:' + (x.p || 0) + '%"></i>' : "") + "</div>").join("");
+    fl.querySelectorAll(".cfile").forEach((el) => { FILES[+el.dataset.fi].el = el; });
+    fl.querySelectorAll("[data-fx]").forEach((b) => (b.onclick = () => { const x = FILES.splice(+b.dataset.fx, 1)[0]; if (x && x.xhr && x.st === "up") x.xhr.abort(); hap("s"); fdraw(); }));
+  };
+  const addFiles = (list) => {
+    for (const f of list) {
+      if (FILES.length >= 10) { toast("Не больше 10 файлов в одном письме", true); break; }
+      const tot = FILES.reduce((a, x) => a + (x.size || 0), 0) + f.size;
+      if (!f.size) { toast("Файл «" + (f.name || "") + "» пустой", true); continue; }
+      if (tot > MAXATT) { toast("Вложения больше 25 МБ — отправьте часть отдельным письмом", true); continue; }
+      const it = { name: f.name || "картинка.png", size: f.size, type: f.type, st: "up", p: 0 };
+      if (/^image\//.test(f.type) && window.URL) it.th = URL.createObjectURL(f);
+      FILES.push(it); upFile(f, it, fdraw);
+    }
+    fdraw(); hap("s");
+  };
+  fdraw();
+  const fi = pg.querySelector("#cfi");
+  fi.onchange = () => { addFiles([...fi.files]); fi.value = ""; };
+  const card = pg.querySelector(".cmp");
+  card.addEventListener("dragover", (ev) => { if ([...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); card.classList.add("drop"); } });
+  card.addEventListener("dragleave", (ev) => { if (!card.contains(ev.relatedTarget)) card.classList.remove("drop"); });
+  card.addEventListener("drop", (ev) => { card.classList.remove("drop"); if (ev.dataTransfer.files && ev.dataTransfer.files.length) { ev.preventDefault(); addFiles([...ev.dataTransfer.files]); } });
+  X.addEventListener("paste", (ev) => {
+    const cd = ev.clipboardData; if (!cd) return;
+    const fs = [...(cd.files || [])];
+    if (fs.length) { ev.preventDefault(); addFiles(fs); return; }
+    const h = cd.getData("text/html");
+    if (h) { ev.preventDefault(); document.execCommand("insertHTML", false, edClean(h)); }
+  });
+  // Панель оформления
+  const bar = pg.querySelector("#cbar");
+  const upd = () => bar.querySelectorAll("[data-cmd]").forEach((b) => { const c = b.dataset.cmd; let on = false; try { on = ["bold", "italic", "underline", "insertUnorderedList", "insertOrderedList"].includes(c) && document.queryCommandState(c); } catch (x) { on = false; } b.classList.toggle("on", on); });
+  bar.querySelectorAll("[data-cmd]").forEach((b) => {
+    b.onmousedown = (ev) => ev.preventDefault();
+    b.onclick = async () => {
+      const c = b.dataset.cmd;
+      if (c === "attach") return fi.click();
+      X.focus();
+      if (c === "quote") {
+        let inQ = false; try { inQ = /blockquote/i.test(document.queryCommandValue("formatBlock")); } catch (x) { inQ = false; }
+        document.execCommand("formatBlock", false, inQ ? "div" : "blockquote");
+      } else if (c === "link") {
+        const sel = window.getSelection(), rng = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        const u = await askText("Ссылка", "Адрес страницы", "https://", "Вставить");
+        if (!u || u === "https://") return;
+        X.focus(); if (rng) { sel.removeAllRanges(); sel.addRange(rng); }
+        const href = /^(https?:|mailto:)/i.test(u) ? u : "https://" + u;
+        if (rng && !rng.collapsed) document.execCommand("createLink", false, href);
+        else document.execCommand("insertHTML", false, '<a href="' + e(href) + '">' + e(href) + "</a>");
+      } else document.execCommand(c, false, null);
+      hap("s"); emp(); save(); upd();
+    };
+  });
+  X.addEventListener("keyup", upd); X.addEventListener("mouseup", upd);
   let tm = 0;
-  const cur = () => JSON.stringify({ to: T.value, cc: C.value, subj: J.value, text: X.value });
-  const save = () => { if (!plain) return; clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(DK, JSON.stringify({ to: T.value, cc: C.value, subj: J.value, text: X.value, did: did })); } catch (x) { /* нет места */ } }, 400); };
-  X.addEventListener("input", () => { grow(); save(); });
+  const okFiles = () => FILES.filter((x) => x.st === "ok");
+  const cur = () => JSON.stringify({ to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, f: okFiles().map((x) => x.f) });
+  const save = () => { if (!plain) return; clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(DK, JSON.stringify({ to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, did: did })); } catch (x) { /* нет места */ } }, 400); };
+  X.addEventListener("input", () => { emp(); save(); });
   for (const i of [T, C, J]) i.addEventListener("input", save);
-  setTimeout(() => { grow(); if (!T.value) T.focus(); else { X.focus(); try { X.setSelectionRange(0, 0); } catch (x) { /* старый браузер */ } X.scrollTop = 0; } }, 320);
-  if (dr && (dr.to || dr.text)) toast("Черновик восстановлен");
+  setTimeout(() => {
+    if (!T.value) return T.focus();
+    X.focus();
+    try { const r = document.createRange(); r.setStart(X, 0); r.collapse(true); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (x) { /* старый браузер */ }
+    X.scrollTop = 0;
+  }, 320);
+  if (dr && (dr.to || dr.text || dr.html)) toast("Черновик восстановлен");
   const init = cur(); srvAt = o.did ? init : "";
-  // Закрыли, не отправив: черновик — в папку «Черновики», чтобы продолжить с любого устройства
+  const draftArgs = () => ({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", did: did, fwd: o.fwd || "", up: okFiles().map((x) => ({ f: x.f })) });
+  // Закрыли, не отправив: черновик — в папку «Черновики» (с вложениями), чтобы продолжить с любого устройства
   pg.onclose = () => {
     if (sent) return;
-    const v = cur(), has = /\S/.test(J.value + X.value);
+    const v = cur(), has = /\S/.test(J.value + X.textContent) || okFiles().length;
     if (!has || v === srvAt || v === init) return;
-    call0("mydraft", { to: T.value, cc: C.value, subj: J.value, text: X.value, did: did }).then((r) => {
+    call0("mydraft", draftArgs()).then((r) => {
       did = r.id; srvAt = v;
-      if (plain) try { localStorage.setItem(DK, JSON.stringify({ to: T.value, cc: C.value, subj: J.value, text: X.value, did: did })); } catch (x) { /* нет места */ }
+      if (plain) try { localStorage.setItem(DK, JSON.stringify({ to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, did: did })); } catch (x) { /* нет места */ }
       toast("Сохранено в «Черновики»");
     }).catch(() => toast("Черновик сохранён только на этом устройстве"));
   };
@@ -8384,18 +8633,42 @@ function compose(o) {
   };
   call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); }).catch(() => null);
   acBind(T, () => CT); acBind(C, () => CT);
+  // Отменили отправку или она не удалась — письмо открывается снова, со всем написанным
+  const reopen = () => compose(Object.assign({}, o, { keep: true, to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, text: "", did: did, files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })) }));
   const send = async (at) => {
     if (!T.value.trim() && !C.value.trim()) { toast("Укажите, кому отправить", true); return T.focus(); }
+    if (FILES.some((x) => x.st === "up")) return toast("Подождите, вложения ещё загружаются", true);
+    if (FILES.some((x) => x.st === "err")) return toast("Уберите вложения, которые не загрузились", true);
     if (!J.value.trim() && !(await ask(at ? "Запланировать письмо без темы?" : "Отправить письмо без темы?"))) return;
-    B.disabled = true; L.disabled = true;
-    try {
-      const r = await call("mysend", Object.assign({ to: T.value, cc: C.value, subj: J.value, text: X.value, re: o.re || "", fwd: o.fwd || "", did: did }, at ? { at: at } : {}));
-      sent = true;
-      if (plain) try { localStorage.removeItem(DK); } catch (x) { /* нет хранилища */ }
-      clearTimeout(tm); pg.close(); hap("n", "success");
-      toast(r.sched ? "Письмо уйдёт " + whenTxt(r.at * 1000) + " · список — в «Почте»" : r.message || "Письмо отправлено");
-      if (TAB === "my") vMy();
-    } catch (x) { fail(x); B.disabled = false; L.disabled = false; }
+    const a = Object.assign({ to: T.value, cc: C.value, subj: J.value, text: edText(), html: rich() ? edHtml() : "", re: o.re || "", fwd: o.fwd || "", did: did, up: okFiles().map((x) => ({ f: x.f })) }, at ? { at: at } : {});
+    if (at) {
+      B.disabled = true; L.disabled = true;
+      try {
+        const r = await call("mysend", a);
+        sent = true;
+        if (plain) try { localStorage.removeItem(DK); } catch (x) { /* нет хранилища */ }
+        clearTimeout(tm); pg.close(); hap("n", "success");
+        toast("Письмо уйдёт " + whenTxt(r.at * 1000) + " · список — в «Почте»");
+      } catch (x) { fail(x); B.disabled = false; L.disabled = false; }
+      return;
+    }
+    // «Отменить» ещё 5 секунд: письмо уходит после того, как подсказка исчезнет
+    sent = true; clearTimeout(tm); pg.close();
+    let done = false;
+    const go = async () => {
+      if (done) return; done = true; PEND.delete(go);
+      try {
+        const r = await call("mysend", a);
+        if (plain) try { localStorage.removeItem(DK); } catch (x) { /* нет хранилища */ }
+        hap("n", "success"); toast(r.message || "Письмо отправлено");
+        if (TAB === "my") vMy();
+      } catch (x) { fail(x); reopen(); }
+    };
+    go.args = a; go.cancel = () => { done = true; PEND.delete(go); };
+    PEND.add(go);
+    const t = setTimeout(go, 5300);
+    hap("s");
+    toast("Письмо уходит…", false, async () => { if (done) throw new Error("Письмо уже отправлено"); done = true; PEND.delete(go); clearTimeout(t); reopen(); });
   };
   const L = pg.querySelector("#clat");
   B.onclick = () => send(0);
@@ -8412,8 +8685,8 @@ async function reportSheet(m) {
   s.querySelector("#rpn").onclick = () => { s.close(); reportSheet(nx); };
 }
 // Правила для входящих: «если отправитель или тема содержит … — в папку, прочитанным, важным, в корзину»
-const RACT = { move: "в папку", read: "отметить прочитанным", flag: "отметить важным", trash: "в корзину", other: "своё действие" };
-async function rulesSheet(after) {
+const RACT = { block: "в «Спам» (заблокирован)", move: "в папку", read: "отметить прочитанным", flag: "отметить важным", trash: "в корзину", other: "своё действие" };
+async function rulesSheet(after, pre) {
   let R, F;
   try { [R, F] = await Promise.all([call("myrules"), call("myfolders")]); } catch (x) { return fail(x); }
   const fl = F.folders.filter((x) => !["drafts", "sent", "trash", "junk"].includes(x.role));
@@ -8430,6 +8703,7 @@ async function rulesSheet(after) {
   const A = m.querySelector("#ra"), T = m.querySelector("#rt");
   m.querySelectorAll("#rk button").forEach((b) => (b.onclick = () => { K = b.dataset.k; m.querySelectorAll("#rk button").forEach((x) => x.classList.toggle("on", x === b)); m.querySelector("#rv").placeholder = K === "subj" ? "тема содержит слово или фразу" : "содержит: адрес, домен или слово"; }));
   A.onchange = () => { T.hidden = A.value !== "move"; };
+  if (pre) { if (pre.act) A.value = pre.act; if (pre.to) T.value = pre.to; if (pre.kind) m.querySelector('#rk [data-k="' + pre.kind + '"]').click(); if (pre.v) m.querySelector("#rv").value = pre.v; A.onchange(); setTimeout(() => m.querySelector("#rv").focus(), 300); }
   const bindDel = () => m.querySelectorAll("[data-rd]").forEach((b) => (b.onclick = async () => {
     if (!(await ask("Удалить это правило?"))) return;
     try { const r = await call("myrule", { op: "del", id: b.dataset.rd }); toast(r.message); R = await call("myrules"); m.querySelector("#rlist").innerHTML = list(); bindDel(); if (after) after(); } catch (x) { fail(x); }
@@ -8477,23 +8751,30 @@ function whenTxt(ms) {
   if (dd === 2) return "послезавтра в " + hm;
   return ["вс", "пн", "вт", "ср", "чт", "пт", "сб"][d.getDay()] + ", " + String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + " в " + hm;
 }
-// Выбор времени отправки: готовые варианты и своё время
-function laterSheet(cb) {
+// Выбор времени: «Отправить позже» (kind пусто) или «Напомнить позже» (kind = "snz")
+function laterSheet(cb, kind) {
+  const snz = kind === "snz", maxD = snz ? 90 : 30;
   const now = new Date(), at = (dd, h) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dd, h, 0, 0); return d.getTime(); };
   const opts = [];
   if (now.getHours() < 17) opts.push(["Сегодня вечером", at(0, 18)]);
-  opts.push(["Завтра утром", at(1, 9)], ["Завтра днём", at(1, 14)]);
+  opts.push(["Завтра утром", at(1, 9)]);
+  if (!snz) opts.push(["Завтра днём", at(1, 14)]);
+  const toSat = (6 - now.getDay() + 7) % 7;
+  if (snz && toSat > 1) opts.push(["В выходные", at(toSat, 10)]);
   const toMon = (8 - now.getDay()) % 7 || 7;
   if (toMon > 1) opts.push(["В понедельник", at(toMon, 9)]);
+  if (snz) opts.push(["Через неделю", at(7, 9)]);
   const iso = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
-  const m = sheet("<h3>" + ic("clock") + ' Отправить позже</h3><div class="whn">' + opts.slice(0, 4).map((x, i) => '<button class="sec" data-w="' + i + '"><b>' + x[0] + "</b><small>" + whenTxt(x[1]) + "</small></button>").join("") + "</div>" +
-    '<div class="lbl">Своё время</div><input type="datetime-local" id="wdt" min="' + iso(Date.now() + 120000) + '" max="' + iso(Date.now() + 30 * 864e5) + '" value="' + iso(at(1, 9)) + '">' +
-    '<div class="btns"><button id="wok">' + ic("clock") + 'Запланировать</button></div><p class="muted">Письмо полежит в «Черновиках» и уйдёт само, даже если телефон выключен. Отменить можно в «Почте» → «Запланированные».</p>');
+  const m = sheet("<h3>" + ic("clock") + (snz ? " Напомнить позже" : " Отправить позже") + '</h3><div class="whn">' + opts.slice(0, 4).map((x, i) => '<button class="sec" data-w="' + i + '"><b>' + x[0] + "</b><small>" + whenTxt(x[1]) + "</small></button>").join("") + "</div>" +
+    '<div class="lbl">Своё время</div><input type="datetime-local" id="wdt" min="' + iso(Date.now() + 120000) + '" max="' + iso(Date.now() + maxD * 864e5) + '" value="' + iso(at(1, 9)) + '">' +
+    '<div class="btns"><button id="wok">' + ic("clock") + (snz ? "Напомнить" : "Запланировать") + '</button></div><p class="muted">' +
+    (snz ? "Письмо спрячется в папку «Отложено» и в срок вернётся во «Входящие» непрочитанным; если ящик привязан к MAX — бот напомнит."
+      : "Письмо полежит в «Черновиках» и уйдёт само, даже если телефон выключен. Отменить можно в «Почте» → «Запланированные».") + "</p>");
   m.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { m.close(); cb(opts[+b.dataset.w][1]); }));
   m.querySelector("#wok").onclick = () => {
     const v = m.querySelector("#wdt").value, t = v ? new Date(v).getTime() : 0;
     if (!t || t < Date.now() + 60000) return toast("Выберите время позже, чем сейчас", true);
-    if (t > Date.now() + 30 * 864e5) return toast("Не дальше чем через месяц", true);
+    if (t > Date.now() + maxD * 864e5) return toast(snz ? "Не дальше чем через три месяца" : "Не дальше чем через месяц", true);
     m.close(); cb(t);
   };
 }
@@ -8525,12 +8806,13 @@ function folderName(title, val, cb) {
   };
 }
 // «В папку…»: выбрать, куда перенести письмо
-async function moveSheet(id, done) {
-  let fl;
-  try { fl = (await call("myfolders")).folders.filter((x) => !["drafts", "sent", "junk", "trash"].includes(x.role)); } catch (x) { return fail(x); }
-  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li" data-to="' + e(x.id) + '" data-tn="' + e(fnm(x)) + '"><span class="tic">' + ic(FICON[frole(x)] || "folder") + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
+async function moveSheet(id, done, pickTo) {
+  let fl, fp = {};
+  try { const r = await call("myfolders"); fp = r.fp || {}; fl = folderTree(r.folders, fp).filter((x) => !["drafts", "sent", "junk", "trash"].includes(x.role)); } catch (x) { return fail(x); }
+  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li' + (x.depth ? " fd" + Math.min(x.depth, 3) : "") + '" data-to="' + e(x.id) + '" data-tn="' + e(fnm(x)) + '"><span class="tic"' + (fColor(x, fp) ? ' style="--c:' + fColor(x, fp) + '"' : "") + ">" + ic(fIcon(x, fp)) + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '</div><div class="btns"><button class="sec" id="mvn">' + ic("plus") + "Новая папка</button></div>");
   const mv = async (to, nm) => {
+    if (pickTo) { m.close(); return pickTo(to, nm); }
     try { await call("mymailact", { id: id, op: "move", to: to }); m.close(); hap("s"); toast("Перенесено в «" + nm + "»"); if (done) done(); } catch (x) { fail(x); }
   };
   m.querySelectorAll("[data-to]").forEach((r) => (r.onclick = () => mv(r.dataset.to, r.dataset.tn)));
@@ -8539,89 +8821,6 @@ async function moveSheet(id, done) {
     const f = (await call("myfolders")).folders.find((x) => !x.role && x.name.toLowerCase() === v.toLowerCase());
     if (f) await mv(f.id, f.name); else m.close();
   });
-}
-// Почта по папкам, по 25 писем; fid — с какой папки начать (по умолчанию «Входящие»)
-async function mailsPage(fid) {
-  if (PREVIEW) return toast(NOPV, true);
-  const W3 = wide();
-  markTab("mail");
-  const m = W3
-    ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
-    : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
-  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
-  m.querySelector("#mnew").onclick = () => compose();
-  const schedBtn = () => call("mysched").then((r) => {
-    const n = (r.list || []).length, old = m.querySelector("#msch"); if (old) old.remove();
-    if (!n) return;
-    const b = document.createElement("button"); b.className = "sec schb"; b.id = "msch";
-    b.innerHTML = ic("clock") + "Запланированные" + '<span class="pill info">' + n + "</span>";
-    b.onclick = () => schedSheet(schedBtn);
-    (W3 ? m.querySelector(".m3f") : m.querySelector("#mlist")).insertAdjacentElement(W3 ? "beforeend" : "beforebegin", b);
-  }).catch(() => null);
-  schedBtn();
-  const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread");
-  let FL = [], cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0;
-  const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0 }); return l; };
-  try { FL = withFl((await call("myfolders")).folders.filter((x) => !x.sub || x.total)); } catch (x) { FL = []; }
-  if (!cur) cur = (FL.find((x) => x.role === "inbox") || {}).id || "";
-  const fo = () => FL.find((x) => x.id === cur) || { role: "inbox", name: "Inbox" };
-  const head = () => {
-    const f = fo(), h2 = box.querySelector("h2");
-    h2.innerHTML = e(fnm(f)) + ": " + total + (f.role === "trash" || f.role === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
-      (f.role ? "" : '<button class="fopt" aria-label="Папка">' + ic("more") + "</button>");
-    const fb = h2.querySelector(".fopt");
-    if (fb) fb.onclick = () => {
-      const s = sheet('<div class="mmh"><b>' + ic("folder") + " " + e(f.name) + '</b><div class="muted">' + total + " " + plural(total, "письмо", "письма", "писем") + '</div></div><div class="mmenu"><button data-fo="ren">' + ic("pen") + 'Переименовать</button><button class="dng" data-fo="del">' + ic("trash") + "Удалить папку</button></div>");
-      s.querySelector("[data-fo=ren]").onclick = () => { s.close(); folderName("Переименовать папку", f.name, async (v) => { const r = await call("myfolder", { op: "ren", id: f.id, name: v }); toast(r.message); m.refresh(); }); };
-      s.querySelector("[data-fo=del]").onclick = async () => {
-        if (!(await ask("Удалить папку «" + f.name + "»?" + (total ? " " + total + " " + plural(total, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : "")))) return;
-        s.close();
-        try { const r = await call("myfolder", { op: "del", id: f.id }); toast(r.message); cur = (FL.find((x) => x.role === "inbox") || {}).id || ""; m.refresh(); } catch (x) { fail(x); }
-      };
-    };
-  };
-  const more = async () => {
-    const g = gen, f = fo();
-    const r = await call("mymails", Q ? { pos: pos, box: cur, q: Q } : { pos: pos, box: cur });
-    if (g !== gen) return;
-    total = r.total;
-    if (!pos) { box.innerHTML = "<h2></h2>"; head(); if (Q) box.querySelector("h2").innerHTML = "Найдено в «" + e(fnm(f)) + "»: " + total; }
-    const old = box.querySelector("#mm"); if (old) old.remove();
-    if (!r.list.length && !pos && Q) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
-    else if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
-    if (!pos) st = { g: "" };
-    box.insertAdjacentHTML("beforeend", mailRows(r.list, f.role === "sent" || f.role === "drafts", st));
-    pos += r.list.length;
-    if (pos < total) { box.insertAdjacentHTML("beforeend", '<div class="btns" id="mm"><button class="sec">Показать ещё</button></div>'); box.querySelector("#mm button").onclick = () => more().catch(fail); }
-    bindMails(box, () => { total--; pos--; head(); }, f.role, { fid: cur, reload: () => open(cur), into: rd });
-  };
-  const open = (id) => {
-    if (rd && id !== cur) rd.innerHTML = mEmpty();
-    cur = id; pos = 0; gen++;
-    seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
-    box.innerHTML = SK.mrows(6);
-    more().catch((x) => { box.innerHTML = errBox(x.message); });
-  };
-  const chips = () => {
-    seg.innerHTML = FL.map((x) => '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + '">' + ic(FICON[frole(x)] || "folder") + e(fnm(x)) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>").join("") +
-      '<button data-nf="1" class="mut">' + ic("plus") + "Папка</button>";
-    seg.querySelector("[data-nf]").onclick = () => folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
-    seg.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { if (b.dataset.f !== cur) { hap("s"); open(b.dataset.f); } }));
-    const on = seg.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" });
-    const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
-    seg.onscroll = fend; fend();
-    const ib = FL.find((x) => x.role === "inbox"); if (ib) setUnread(ib.unread);
-  };
-  if (FL.length) chips(); else seg.style.display = "none";
-  // Поиск по текущей папке: через полсекунды после ввода
-  const qi = m.querySelector("#msq");
-  qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { const v = qi.value.trim(); if (v === Q) return; Q = v; open(cur, true); }, 450); };
-  qi.onkeydown = (ev) => { if (ev.key === "Escape" && qi.value) { ev.stopPropagation(); qi.value = ""; qi.oninput(); } };
-  m.refresh = async () => {
-    try { FL = withFl((await call("myfolders")).folders.filter((x) => !x.sub || x.total)); if (FL.length) { seg.style.display = ""; chips(); } } catch (x) { /* список останется прежним */ }
-    open(cur);
-  };
-  open(cur);
 }
 // Устройства: отдельный пароль на каждое
 function addDevice(after) {
@@ -8922,6 +9121,7 @@ function looksHtml() {
   return '<div class="card" id="pflook"><h2>' + ic("sun") + ' Оформление</h2><div class="seg fit">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"], ["time", "По времени"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')"></button>').join("") + "</div>" +
     '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. Оформление запоминается на этом устройстве.</div></div>';
 }
@@ -8931,6 +9131,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-ac]").forEach((b) => (b.onclick = () => set("acc", b.dataset.ac)));
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => set("fs", b.dataset.fs)));
   M.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => set("dense", b.dataset.dn)));
+  M.querySelectorAll("[data-ml]").forEach((b) => (b.onclick = () => set("mlight", b.dataset.ml)));
 }
 const pfRow = (k, icn, t, v, warn) => '<div class="li" data-pe="' + k + '"><span class="tic"' + (warn ? ' style="--c:var(--warn)"' : "") + ">" + ic(icn) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + v + "</div></div>" + ic("chev", "chev") + "</div>";
 
@@ -8974,6 +9175,8 @@ async function vProf() {
     tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
     tgl("vac", "Автоответ", d.vac.on ? (vt ? "«" + e(vt) + "» · " : "включён · ") + '<a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") + sigRow(d.sig) +
     '<div class="tg lnk" id="myrul"><span class="tl"><span class="tic">' + ic("sliders") + '</span><span class="tt">Правила для входящих<small id="myruls">сами раскладывают письма по папкам</small></span></span>' + ic("chev", "chev") + "</div>" +
+    '<div class="tg lnk" id="mybook"><span class="tl"><span class="tic">' + ic("user") + '</span><span class="tt">Адресная книга<small>подсказываются первыми, когда пишете письмо</small></span></span>' + ic("chev", "chev") + "</div>" +
+    '<div class="tg lnk" id="mysubs"><span class="tl"><span class="tic">' + ic("news") + '</span><span class="tt">Мои рассылки<small>отписаться или убрать в «Спам» одной кнопкой</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="myimp"><span class="tl"><span class="tic">' + ic("down") + '</span><span class="tt">Перенести почту из старого ящика<small id="myimps">Яндекс, Mail.ru, Gmail и другие</small></span></span>' + ic("chev", "chev") + "</div></div>";
   const qt = wp.quiet ? "тихо " + wp.quiet.replace("-", "–") : "без тихих часов";
   h += '<div class="card" id="pfntf"><h2>' + ic("bell") + " Уведомления</h2>" + (ME.web && !PREVIEW
@@ -9042,6 +9245,8 @@ async function vProf() {
   });
   $("#myimp").onclick = () => (PREVIEW ? call("myimport").catch(fail) : impSheet(again));
   $("#myrul").onclick = () => (PREVIEW ? toast(NOPV, true) : rulesSheet(again));
+  $("#mybook").onclick = () => (PREVIEW ? toast(NOPV, true) : bookSheet());
+  $("#mysubs").onclick = () => subsPage();
   if (!PREVIEW) call("myrules").then((r) => { const n = (r.rules || []).length; if (n && $("#myruls")) $("#myruls").textContent = n + " " + plural(n, "правило", "правила", "правил"); }).catch(() => null);
   if (!PREVIEW) call("myimport").then((r) => { const t = impLine(r.imp); if (t && $("#myimps")) $("#myimps").innerHTML = t; }).catch(() => null);
   if (!PREVIEW) looksBind(M, again);
@@ -9365,6 +9570,396 @@ function preMails(f) {
     prePut("myfolders", null, Promise.resolve(f), 60000);
     prePut("mymails", a, call0("mymails", a).then((r) => { BC.put("mymails", a, r); return r; }), 60000);
   }, 1200);
+}
+// ---------- Почта: папки (цвет, значок, порядок, меню), выбор писем, перетаскивание, «Напомнить позже», адресная книга, рассылки
+const FCOL = { red: "#ef4444", orange: "#f97316", yellow: "#eab308", green: "#22c55e", teal: "#14b8a6", blue: "#3b82f6", violet: "#8b5cf6", pink: "#ec4899", gray: "#94a3b8" };
+const FCOLN = { red: "Красный", orange: "Оранжевый", yellow: "Жёлтый", green: "Зелёный", teal: "Бирюзовый", blue: "Синий", violet: "Фиолетовый", pink: "Розовый", gray: "Серый" };
+const FICS = ["folder", "work", "home", "cart", "card", "heart", "star", "tag", "user", "gift", "pkg", "news", "globe", "lock", "chart", "bell"];
+const FSYS = ["inbox", "flagged", "drafts", "sent", "snoozed", "archive", "junk", "trash"];
+// Дерево папок списком: системные, затем свои (в порядке пользователя, иначе по имени); подпапки — сразу под родителем
+function folderTree(list, fp, all) {
+  fp = fp || {};
+  const o = fp.o || [], hid = new Set(fp.h || []), ids = new Set(list.map((x) => x.id)), kids = {};
+  list.forEach((x) => { const p = x.parent && ids.has(x.parent) ? x.parent : ""; (kids[p] = kids[p] || []).push(x); });
+  const rk = (x) => { const i = FSYS.indexOf(frole(x)); return i < 0 ? 50 : i; };
+  const ps = (x) => { const i = o.indexOf(x.id); return i < 0 ? 1e4 : i; };
+  const cmp = (a, b) => rk(a) - rk(b) || ps(a) - ps(b) || fnm(a).localeCompare(fnm(b), "ru");
+  const out = [];
+  const walk = (p, d, h) => (kids[p] || []).sort(cmp).forEach((x) => { const hh = h || hid.has(x.id); x.depth = d; x.hid = hh; if (all || !hh) out.push(x); walk(x.id, d + 1, hh); });
+  walk("", 0, false);
+  return out;
+}
+const fIcon = (x, fp) => ((fp && fp.i) || {})[x.id] || FICON[frole(x)] || "folder";
+const fColor = (x, fp) => FCOL[((fp && fp.c) || {})[x.id]] || "";
+const ownFolder = (x) => !x.role && x.id !== "@flagged" && frole(x) !== "snoozed";
+
+// Цвет и значок папки
+function fstyleSheet(f, fp, done) {
+  let c = ((fp && fp.c) || {})[f.id] || "", i = ((fp && fp.i) || {})[f.id] || "";
+  const m = sheet("<h3>" + ic("folder") + " " + e(fnm(f)) + '</h3><div class="lbl">Цвет</div><div class="fcols">' +
+    '<button data-c="" class="fc0" title="Без цвета" aria-label="Без цвета">' + ic("x") + "</button>" +
+    Object.keys(FCOL).map((k) => '<button data-c="' + k + '" style="--fc:' + FCOL[k] + '" title="' + FCOLN[k] + '" aria-label="' + FCOLN[k] + '"></button>').join("") +
+    '</div><div class="lbl">Значок</div><div class="fics">' + FICS.map((k) => '<button data-i="' + k + '" aria-label="Значок">' + ic(k) + "</button>").join("") +
+    '</div><div class="btns"><button id="fss">' + ic("check") + "Сохранить</button></div>");
+  const mark = () => {
+    m.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === c));
+    m.querySelectorAll("[data-i]").forEach((b) => { b.classList.toggle("on", b.dataset.i === (i || "folder")); b.style.color = FCOL[c] || ""; });
+  };
+  m.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { c = b.dataset.c; hap("s"); mark(); }));
+  m.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { i = b.dataset.i === "folder" ? "" : b.dataset.i; hap("s"); mark(); }));
+  mark();
+  m.querySelector("#fss").onclick = async () => { try { const r = await call("myfpref", { op: "set", id: f.id, c: c, i: i }); m.close(); hap("s"); done(r.fp); } catch (x) { fail(x); } };
+}
+
+// «Напомнить позже»: письма уходят в «Отложено» и в срок возвращаются во «Входящие»
+function snoozeAsk(ids, done) {
+  laterSheet(async (ts) => {
+    try { const r = await call("mysnooze", { ids: ids, at: Math.floor(ts / 1000) }); hap("s"); toast(r.message.replace("в срок", whenTxt(ts))); if (done) done(); } catch (x) { fail(x); }
+  }, "snz");
+}
+
+// Заблокировать отправителя: новые письма от него — сразу в «Спам»
+async function blockSender(addr, done) {
+  addr = String(addr || "").trim().toLowerCase();
+  if (!addr) return toast("Адрес отправителя неизвестен", true);
+  if (!(await ask("Заблокировать " + addr + "? Его новые письма будут сразу уходить в «Спам». Снять блокировку — в «Профиль» → «Почта» → «Правила для входящих»."))) return;
+  try { const r = await call("myrule", { op: "add", kind: "from", v: addr, act: "block" }); hap("s"); toast(r.message); if (done) done(); } catch (x) { fail(x); }
+}
+
+// Отписка: https — страница отправителя, mailto — готовое письмо
+async function unsubGo(u) {
+  u = String(u || "");
+  if (/^https:/i.test(u)) {
+    if (!(await ask("Открыть страницу отписки отправителя? Обычно отписка срабатывает сразу или после одной кнопки."))) return;
+    if (INMAX()) openLink(u); else window.open(u, "_blank", "noopener");
+    return;
+  }
+  const mm = /^mailto:([^?]+)(?:\?(.*))?$/i.exec(u); if (!mm) return toast("Ссылка отписки непонятная", true);
+  const qs = new URLSearchParams(mm[2] || "");
+  compose({ to: decodeURIComponent(mm[1]), subj: qs.get("subject") || "unsubscribe", text: qs.get("body") || "unsubscribe" });
+}
+
+// Адресная книга: свои контакты; они первыми подсказываются при вводе адреса
+async function bookSheet(pre) {
+  let L;
+  try { L = (await call("mybook", { op: "list" })).list || []; } catch (x) { return fail(x); }
+  const row = (c) => '<div class="li" style="cursor:default">' + avatar(c.n || c.e, c.e) + '<div class="t"><div class="a">' + e(c.n || c.e) + "</div>" + (c.n ? '<div class="muted">' + e(c.e) + "</div>" : "") +
+    '</div><button class="sec ib" data-bw="' + e(c.e) + '" data-bn="' + e(c.n || "") + '" title="Написать" aria-label="Написать">' + ic("pen") + '</button><button class="sec ib dz" data-bd="' + e(c.e) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div>";
+  const list = () => (L.length ? L.map(row).join("") : '<div class="muted" style="margin:4px 0 8px">Пока пусто. Адреса из книги первыми подсказываются, когда вы пишете письмо.</div>');
+  const m = sheet("<h3>" + ic("user") + ' Адресная книга</h3><div class="list" id="bkl">' + list() + '</div><div class="rform"><div class="lbl">Новый контакт</div>' +
+    '<input id="bkn" maxlength="80" placeholder="Имя"><input id="bke" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="адрес@почта.ру">' +
+    '<div class="btns"><button id="bka">' + ic("plus") + "Сохранить</button></div></div>");
+  if (pre) { m.querySelector("#bkn").value = pre.n || ""; m.querySelector("#bke").value = pre.e || ""; }
+  const bind = () => {
+    m.querySelectorAll("[data-bw]").forEach((b) => (b.onclick = () => { m.close(); compose({ to: b.dataset.bn ? b.dataset.bn.replace(/[<>",;]/g, "") + " <" + b.dataset.bw + ">" : b.dataset.bw }); }));
+    m.querySelectorAll("[data-bd]").forEach((b) => (b.onclick = async () => {
+      try { await call("mybook", { op: "del", e: b.dataset.bd }); L = L.filter((x) => x.e !== b.dataset.bd); m.querySelector("#bkl").innerHTML = list(); bind(); hap("s"); } catch (x) { fail(x); }
+    }));
+  };
+  bind();
+  m.querySelector("#bka").onclick = async () => {
+    const n = m.querySelector("#bkn").value.trim(), a = m.querySelector("#bke").value.trim(), b = m.querySelector("#bka");
+    if (!a) return toast("Введите адрес", true);
+    b.disabled = true;
+    try {
+      const r = await call("mybook", { op: "add", e: a, n: n }); toast(r.message);
+      L = L.filter((x) => x.e !== a.toLowerCase()).concat([{ e: a.toLowerCase(), n: n }]);
+      m.querySelector("#bkl").innerHTML = list(); bind(); m.querySelector("#bkn").value = ""; m.querySelector("#bke").value = "";
+    } catch (x) { fail(x); } finally { b.disabled = false; }
+  };
+}
+
+// Мои рассылки: кто присылает, сколько, отписаться или заблокировать
+async function subsPage() {
+  if (PREVIEW) return toast(NOPV, true);
+  const sk = skPage(SK.card(6), "Мои рассылки");
+  let L;
+  try { L = (await call("mysubs")).list || []; } catch (x) { sk.close(true); return fail(x); }
+  if (sk.gone()) return;
+  sk.close(true);
+  const row = (s, i) => '<div class="li sbs" style="cursor:default">' + avatar(s.n || s.e, s.e) + '<div class="t"><div class="a">' + e(s.n || s.e) + '</div><div class="muted">' + (s.n ? e(s.e) + " · " : "") + s.c + " " + plural(s.c, "письмо", "письма", "писем") + " · последнее " + ago(isoTs(s.ts)) + (s.b ? " · заблокирован" : "") + "</div>" +
+    '<div class="btns" style="margin-top:6px">' + (s.u ? '<button class="sec" data-su="' + i + '">' + ic("x") + "Отписаться</button>" : "") +
+    (s.b ? '<button class="sec" data-sub="' + i + '">' + ic("check") + "Разблокировать</button>" : '<button class="sec" data-sb="' + i + '">' + ic("ban") + "В «Спам»</button>") + "</div></div></div>";
+  const pg = page('<div class="card"><h2>' + ic("news") + " Рассылки: " + L.length + '</h2><div class="muted" style="margin:-4px 0 8px">Отправители писем с кнопкой отписки — по последним 400 письмам. Заблокированные сразу попадают в «Спам».</div><div class="list" id="sbl">' +
+    (L.length ? L.map(row).join("") : empty("news", "Рассылок не найдено", "Здесь появятся магазины, сервисы и новостные письма, от которых можно отписаться.")) + "</div></div>", "Мои рассылки");
+  const draw = () => { pg.querySelector("#sbl").innerHTML = L.map(row).join(""); bind(); };
+  const bind = () => {
+    pg.querySelectorAll("[data-su]").forEach((b) => (b.onclick = () => unsubGo(L[+b.dataset.su].u)));
+    pg.querySelectorAll("[data-sb]").forEach((b) => (b.onclick = () => { const s = L[+b.dataset.sb]; blockSender(s.e, () => { s.b = true; draw(); }); }));
+    pg.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = async () => {
+      const s = L[+b.dataset.sub];
+      try {
+        const rl = ((await call("myrules")).rules || []).filter((r) => r.act === "block" && s.e.indexOf(r.v) >= 0);
+        for (const r of rl) await call("myrule", { op: "del", id: r.id });
+        s.b = false; draw(); toast("Блокировка снята");
+      } catch (x) { fail(x); }
+    }));
+  };
+  bind();
+}
+
+// Почта по папкам, по 25 писем; fid — с какой папки начать (по умолчанию «Входящие»)
+async function mailsPage(fid) {
+  if (PREVIEW) return toast(NOPV, true);
+  const W3 = wide(), TOUCH = "ontouchstart" in window;
+  markTab("mail");
+  const m = W3
+    ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
+    : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
+  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
+  m.querySelector("#mnew").onclick = () => compose();
+  const schedBtn = () => call("mysched").then((r) => {
+    const n = (r.list || []).length, old = m.querySelector("#msch"); if (old) old.remove();
+    if (!n) return;
+    const b = document.createElement("button"); b.className = "sec schb"; b.id = "msch";
+    b.innerHTML = ic("clock") + "Запланированные" + '<span class="pill info">' + n + "</span>";
+    b.onclick = () => schedSheet(schedBtn);
+    (W3 ? m.querySelector(".m3f") : m.querySelector("#mlist")).insertAdjacentElement(W3 ? "beforeend" : "beforebegin", b);
+  }).catch(() => null);
+  schedBtn();
+  const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread");
+  let ALL = [], FL = [], FP = {}, showHid = false, cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0, busy = false, IO = null;
+  const SEL = new Set();
+  let lastPick = null;
+  const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0, parent: "" }); return l; };
+  const loadFL = async (quiet) => {
+    const r = quiet ? await call0("myfolders") : await call("myfolders");
+    ALL = withFl(r.folders); FP = r.fp || {};
+    FL = folderTree(ALL, FP, showHid);
+  };
+  try { await loadFL(); } catch (x) { FL = []; }
+  if (!cur) cur = (FL.find((x) => x.role === "inbox") || {}).id || "";
+  const fo = () => ALL.find((x) => x.id === cur) || { role: "inbox", name: "Inbox" };
+  const isTo = () => ["sent", "drafts"].includes(frole(fo()));
+  // ---- Выбор нескольких писем: панель действий
+  const bar = document.createElement("div"); bar.className = "selb"; bar.hidden = true;
+  (W3 ? box : m.querySelector(".pgc") || m).appendChild(bar);
+  const rowOf = (id) => box.querySelector('.ml[data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  const selUpd = () => {
+    box.classList.toggle("selm", SEL.size > 0);
+    box.querySelectorAll(".ml[data-mid]").forEach((r) => r.classList.toggle("pick", SEL.has(r.dataset.mid)));
+    bar.hidden = !SEL.size;
+    if (!SEL.size) return;
+    const role = frole(fo()), bin = role === "trash" || role === "junk";
+    const b = (op, icn, t, cls) => '<button class="' + (cls || "") + '" data-bk="' + op + '" title="' + t + '" aria-label="' + t + '">' + ic(icn) + "<span>" + t + "</span></button>";
+    bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button><b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") +
+      '<button class="lnk" data-bk="all">Все</button></div><div class="selo">' +
+      (bin ? b(role === "junk" ? "notspam" : "restore", "in", role === "junk" ? "Не спам" : "Вернуть") :
+        b("read", "check", "Прочитано") + b("unread", "mail", "Непрочитано") + b("flag", "star", "Важное") + (role === "drafts" || role === "sent" ? "" : b("snooze", "clock", "Напомнить")) + b("move", "folder", "В папку") + (role === "drafts" || role === "sent" ? "" : b("spam", "spam", "Спам"))) +
+      b("del", "trash", bin ? "Насовсем" : "Удалить", "dng") + "</div>";
+    bar.querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => selAct(x.dataset.bk)));
+  };
+  const selClear = () => { SEL.clear(); lastPick = null; selUpd(); };
+  const pick = (r, ev) => {
+    const id = r.dataset.mid; hap("s");
+    if (ev && ev.shiftKey && lastPick) {
+      const rows = [...box.querySelectorAll(".ml[data-mid]")], a = rows.findIndex((x) => x.dataset.mid === lastPick), z = rows.indexOf(r);
+      if (a >= 0 && z >= 0) rows.slice(Math.min(a, z), Math.max(a, z) + 1).forEach((x) => SEL.add(x.dataset.mid));
+    } else if (SEL.has(id)) SEL.delete(id); else SEL.add(id);
+    lastPick = id; selUpd();
+  };
+  const rowFlag = (r, on) => { const ms = r.querySelector(".ms"), f = ms && ms.querySelector(".mfl"); if (on && ms && !f) ms.insertAdjacentHTML("afterbegin", '<span class="mfl" title="Важное">' + ic("star") + "</span>"); if (!on && f) f.remove(); };
+  // Действие над письмами (выбранными или перетащенными)
+  const bulk = async (op, to, ids) => {
+    ids = ids || [...SEL];
+    if (!ids.length) return;
+    const role = frole(fo()), bin = role === "trash" || role === "junk", n = ids.length;
+    if (op === "del" && bin && !(await ask("Удалить насовсем " + n + " " + plural(n, "письмо", "письма", "писем") + "? Вернуть их не получится."))) return;
+    try {
+      const r = await call("mybulk", { ids: ids, op: op, to: to || "" });
+      hap("s");
+      const back = r.gone && cur !== "@flagged" && !Q && !(op === "del" && bin) && to !== cur ? async () => { await call("mybulk", { ids: ids, op: "move", to: cur }); open(cur); } : null;
+      toast(r.message, false, back);
+      ids.forEach((id) => {
+        const row = rowOf(id); if (!row) return;
+        if (r.gone) { rowOut(row); total--; pos--; if (rd && rd.dataset.mid === id && rd.close) rd.close(); }
+        else if (op === "read") row.classList.remove("new"); else if (op === "unread") row.classList.add("new");
+        else if (op === "flag" || op === "unflag") rowFlag(row, op === "flag");
+      });
+      if (r.gone) setTimeout(head, 340);
+      ids.forEach((id) => SEL.delete(id)); selUpd();
+      counts();
+    } catch (x) { fail(x); }
+  };
+  const selAct = async (op) => {
+    if (op === "x") return selClear();
+    if (op === "all") { box.querySelectorAll(".ml[data-mid]").forEach((r) => SEL.add(r.dataset.mid)); return selUpd(); }
+    const ids = [...SEL];
+    if (op === "snooze") return snoozeAsk(ids, () => { ids.forEach((id) => { const r = rowOf(id); if (r) { rowOut(r); total--; pos--; } }); selClear(); setTimeout(head, 340); counts(); });
+    if (op === "move") return moveSheet(null, () => null, (to) => bulk("move", to, ids));
+    bulk(op, "", ids);
+  };
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  // ---- Папки: меню (правая кнопка, долгое нажатие, «⋯» в заголовке)
+  const kidsOf = (id) => ALL.filter((x) => x.parent === id);
+  const fmenu = (f) => {
+    const role = frole(f), own = ownFolder(f), n = f.id === cur ? total : f.total || 0;
+    const it = [];
+    if (f.unread || f.id === "@flagged") it.push(["read", "check", "Прочитать все"]);
+    if (f.id !== "@flagged" && role !== "drafts" && n) it.push(["clear", "trash", role === "trash" || role === "junk" ? "Очистить насовсем" : "Очистить — всё в «Корзину»"]);
+    if (own) it.push(["ren", "pen", "Переименовать"], ["sub", "plus", "Подпапка"]);
+    if (f.id !== "@flagged") it.push(["sty", "sliders", "Цвет и значок"]);
+    if (own) {
+      const sib = FL.filter((x) => ownFolder(x) && (x.parent || "") === (f.parent || "") && !x.hid);
+      const i = sib.findIndex((x) => x.id === f.id);
+      if (i > 0) it.push(["up", "up", "Выше"]);
+      if (i >= 0 && i < sib.length - 1) it.push(["down", "down", "Ниже"]);
+      it.push(["rule", "sliders", "Правило: письма сюда"], [f.hid ? "show" : "hide", "eye", f.hid ? "Показывать в списке" : "Скрыть из списка"], ["del", "trash", "Удалить папку"]);
+    }
+    if (!it.length) return;
+    const s = sheet('<div class="mmh"><b>' + ic(fIcon(f, FP)) + " " + e(fnm(f)) + '</b><div class="muted">' + n + " " + plural(n, "письмо", "письма", "писем") + (f.unread ? " · непрочитанных " + f.unread : "") + '</div></div><div class="mmenu">' +
+      it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
+    s.querySelectorAll("[data-fo]").forEach((b) => (b.onclick = async () => {
+      const op = b.dataset.fo;
+      if (op === "ren") { s.close(); return folderName("Переименовать папку", f.name, async (v) => { const r = await call("myfolder", { op: "ren", id: f.id, name: v }); toast(r.message); m.refresh(); }); }
+      if (op === "sub") { s.close(); return folderName("Подпапка в «" + fnm(f) + "»", "", async (v) => { const r = await call("myfolder", { op: "add", name: v, parent: f.id }); toast(r.message); m.refresh(); }); }
+      if (op === "sty") { s.close(); return fstyleSheet(f, FP, (fp) => { FP = fp; FL = folderTree(ALL, FP, showHid); chips(); head(); }); }
+      if (op === "rule") { s.close(); return rulesSheet(null, { act: "move", to: f.id }); }
+      s.close();
+      try {
+        if (op === "read" || op === "clear") {
+          if (op === "clear" && !(await ask((role === "trash" || role === "junk" ? "Удалить насовсем все письма в «" : "Переложить в «Корзину» все письма из «") + fnm(f) + "»? Писем: " + n + "."))) return;
+          const r = await call("myfolder", { op: op, id: f.id }); hap("s"); toast(r.message);
+          if (f.id === cur) open(cur); counts(); return;
+        }
+        if (op === "up" || op === "down") {
+          const own2 = folderTree(ALL, FP, true).filter(ownFolder).map((x) => x.id);
+          const sib = FL.filter((x) => ownFolder(x) && (x.parent || "") === (f.parent || "") && !x.hid).map((x) => x.id);
+          const j = sib.indexOf(f.id), k = op === "up" ? j - 1 : j + 1, a = own2.indexOf(sib[j]), z = own2.indexOf(sib[k]);
+          [own2[a], own2[z]] = [own2[z], own2[a]];
+          const r = await call("myfpref", { op: "order", o: own2 }); FP = r.fp; FL = folderTree(ALL, FP, showHid); chips(); hap("s"); return;
+        }
+        if (op === "hide" || op === "show") {
+          const r = await call("myfpref", { op: "hide", id: f.id, on: op === "hide" }); FP = r.fp; FL = folderTree(ALL, FP, showHid); chips(); hap("s");
+          toast(op === "hide" ? "Папка скрыта — «Скрытые» внизу списка" : "Папка снова в списке"); return;
+        }
+        if (op === "del") {
+          if (kidsOf(f.id).length) return toast("Сначала удалите подпапки «" + fnm(f) + "»", true);
+          if (!(await ask("Удалить папку «" + fnm(f) + "»?" + (n ? " " + n + " " + plural(n, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : "")))) return;
+          const r = await call("myfolder", { op: "del", id: f.id }); toast(r.message);
+          if (cur === f.id) cur = (ALL.find((x) => x.role === "inbox") || {}).id || "";
+          m.refresh();
+        }
+      } catch (x) { fail(x); }
+    }));
+  };
+  const head = () => {
+    const f = fo(), h2 = box.querySelector("h2"); if (!h2) return;
+    if (Q) { h2.innerHTML = "Найдено в «" + e(fnm(f)) + "»: " + total; return; }
+    h2.innerHTML = e(fnm(f)) + ": " + total + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+      '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>";
+    h2.querySelector(".fopt").onclick = () => fmenu(f);
+  };
+  const more = async () => {
+    if (busy) return;
+    busy = true;
+    const g = gen, f = fo();
+    try {
+      const r = await call("mymails", Q ? { pos: pos, box: cur, q: Q } : { pos: pos, box: cur });
+      if (g !== gen) return;
+      total = r.total;
+      if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); }
+      const old = box.querySelector("#mm"); if (old) old.remove();
+      if (!r.list.length && !pos && Q) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
+      else if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
+      if (!pos) st = { g: "" };
+      box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st));
+      pos += r.list.length;
+      if (pos < total && r.list.length) {
+        box.insertAdjacentHTML("beforeend", '<div class="btns" id="mm"><button class="sec">Показать ещё</button></div>');
+        const mb = box.querySelector("#mm"); mb.querySelector("button").onclick = () => more().catch(fail);
+        // Дальше — сами, когда список докрутили до конца
+        if (window.IntersectionObserver) { if (IO) IO.disconnect(); IO = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { IO.disconnect(); more().catch(() => null); } }, { rootMargin: "400px" }); IO.observe(mb); }
+      }
+      bind();
+      selUpd();
+    } finally { busy = false; }
+  };
+  const bind = () => bindMails(box, () => { total--; pos--; head(); }, frole(fo()), {
+    fid: cur, reload: () => open(cur), into: rd,
+    sel: { active: () => SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
+    drag: W3 && !TOUCH,
+  });
+  const open = (id) => {
+    if (rd && id !== cur) rd.innerHTML = mEmpty();
+    if (id !== cur) { SEL.clear(); lastPick = null; }
+    cur = id; pos = 0; gen++; busy = false;
+    if (IO) IO.disconnect();
+    seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
+    box.innerHTML = SK.mrows(6);
+    more().catch((x) => { box.innerHTML = errBox(x.message); });
+  };
+  // Перетаскивание писем на папку (компьютер)
+  const dropOp = (x) => { const r = frole(x); return r === "trash" ? ["del", ""] : r === "junk" ? ["spam", ""] : r === "flagged" ? ["flag", ""] : ["drafts", "sent"].includes(r) ? null : frole(fo()) === "junk" && r === "inbox" ? ["notspam", ""] : ["move", x.id]; };
+  const chips = () => {
+    const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
+    seg.innerHTML = FL.map((x) => {
+      const c = fColor(x, FP);
+      return '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" +
+        ic(fIcon(x, FP), c ? "fcol" : "") + e(fnm(x)) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>";
+    }).join("") +
+      (nh ? '<button data-hd="1" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") +
+      '<button data-nf="1" class="mut">' + ic("plus") + "Папка</button>";
+    seg.querySelector("[data-nf]").onclick = () => folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
+    const hb = seg.querySelector("[data-hd]"); if (hb) hb.onclick = () => { showHid = !showHid; FL = folderTree(ALL, FP, showHid); chips(); };
+    seg.querySelectorAll("[data-f]").forEach((b) => {
+      let lp = false, tm = 0, sx = 0, sy = 0;
+      const f = ALL.find((x) => x.id === b.dataset.f);
+      b.onclick = () => { if (lp) { lp = false; return; } if (b.dataset.f !== cur || Q) { hap("s"); open(b.dataset.f); } };
+      if (!f) return;
+      const menu = () => { lp = true; hap("i", "medium"); fmenu(f); };
+      b.addEventListener("pointerdown", (ev) => { lp = false; sx = ev.clientX; sy = ev.clientY; clearTimeout(tm); if (ev.pointerType !== "mouse") tm = setTimeout(menu, 480); });
+      b.addEventListener("pointermove", (ev) => { if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) clearTimeout(tm); });
+      for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, () => clearTimeout(tm));
+      b.addEventListener("contextmenu", (ev) => { ev.preventDefault(); clearTimeout(tm); if (!lp) menu(); });
+      if (!W3 || TOUCH) return;
+      const op = dropOp(f);
+      b.addEventListener("dragover", (ev) => { if (!op || f.id === cur || ![...ev.dataTransfer.types].includes("text/x-jsm-mails")) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; b.classList.add("dro"); });
+      b.addEventListener("dragleave", () => b.classList.remove("dro"));
+      b.addEventListener("drop", (ev) => {
+        b.classList.remove("dro"); if (!op) return;
+        let ids = [];
+        try { ids = JSON.parse(ev.dataTransfer.getData("text/x-jsm-mails") || "[]"); } catch (x) { ids = []; }
+        if (!ids.length) return;
+        ev.preventDefault(); bulk(op[0], op[1], ids);
+      });
+    });
+    const on = seg.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" });
+    const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
+    seg.onscroll = fend; fend();
+    const ib = ALL.find((x) => x.role === "inbox"); if (ib) setUnread(ib.unread);
+  };
+  // Счётчики папок — тихо, без перерисовки списка
+  const counts = () => loadFL(true).then(() => { if (FL.length) chips(); }).catch(() => null);
+  if (FL.length) chips(); else seg.style.display = "none";
+  // Поиск по текущей папке: через полсекунды после ввода
+  const qi = m.querySelector("#msq");
+  qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { const v = qi.value.trim(); if (v === Q) return; Q = v; open(cur, true); }, 450); };
+  qi.onkeydown = (ev) => { if (ev.key === "Escape" && qi.value) { ev.stopPropagation(); qi.value = ""; qi.oninput(); } };
+  m.refresh = async () => {
+    try { await loadFL(); if (FL.length) { seg.style.display = ""; chips(); } } catch (x) { /* список останется прежним */ }
+    if (!ALL.some((x) => x.id === cur)) cur = (ALL.find((x) => x.role === "inbox") || {}).id || "";
+    open(cur);
+  };
+  // Новые письма появляются сами: раз в 30 секунд, пока страница на экране
+  const live = setInterval(async () => {
+    if (!m.isConnected) return clearInterval(live);
+    if (document.hidden || Q || SEL.size || busy || cur === "@flagged" || !box.querySelector("h2")) return;
+    let r;
+    try { r = await call0("mymails", { pos: 0, box: cur }); } catch (x) { return; }
+    if (!m.isConnected || Q || SEL.size) return;
+    const have = new Set([...box.querySelectorAll(".ml[data-mid]")].map((x) => x.dataset.mid)), top = [];
+    for (const x of r.list || []) { if (have.has(x.id)) break; top.push(x); }
+    if (!top.length) return;
+    if (!have.size) return open(cur);
+    const tmp = document.createElement("div"); tmp.innerHTML = mailRows(top, isTo(), { g: "" });
+    tmp.querySelectorAll(".ml").forEach((x) => x.classList.add("fresh"));
+    const anchor = box.querySelector(".mgrp, .ml"), lastG = [...tmp.querySelectorAll(".mgrp")].pop();
+    [...tmp.childNodes].forEach((x) => box.insertBefore(x, anchor));
+    if (anchor && anchor.classList.contains("mgrp") && lastG && anchor.textContent === lastG.textContent) anchor.remove();
+    total = r.total; pos += top.length; head(); bind(); counts();
+  }, 30000);
+  open(cur);
 }
 // ---------- Сайт без MAX: вход паролем ящика, через MAX, регистрация
 async function pre(action, args) {
@@ -10144,7 +10739,7 @@ web_button() { # UID → «текст|действие» для kb_row
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my my_more myrules mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+WEB_RO=" multi me my my_more myrules mysubs mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
 web_one() { # ИМЯ ЗАПРОС
   local out
   out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
@@ -10311,7 +10906,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -10373,14 +10968,22 @@ web_api() {
       local sf="$BASE_DIR/send-$uid" now
       now=$(date +%s)
       if [[ -r "$sf" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$sf" | wc -l) >= 40 )); then werr "Слишком много писем за час — подождите немного"; return; fi
-      MS_NAME="$nm" MS_UID="$uid" mb_mail_send "$box" "$args" || { werr "$MS_ERR"; return; }
+      MS_NAME="$nm" MS_UID="$uid" MS_OWN="$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" \
+        mb_mail_send "$box" "$args" || { werr "$MS_ERR"; return; }
       # Письмо из черновика: черновик больше не нужен
       a=$(jq -r '.did // ""' <<<"$args"); [[ -z "$a" ]] || draft_drop "$(mb_resolve "$box")" "$a"
+      # Файлы с устройства ушли с письмом — с сервера их можно убрать
+      while read -r a; do [[ "$a" =~ ^[a-f0-9]{32}$ ]] && rm -f "$HOOK_DIR/up/$a" "$HOOK_DIR/up/$a.meta"; done < <(jq -r '.up // [] | .[]?.f // empty' <<<"$args")
       { [[ -r "$sf" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$sf"; echo "$now"; } >"$sf.tmp" && mv -f "$sf.tmp" "$sf"
       if [[ -n "$MS_SCHED" ]]; then jq -cn --arg i "$MS_SCHED" --argjson at "$(jq -r '.at | floor' <<<"$args")" '{ok: true, sched: $i, at: $at}'
       else jq -cn '{ok: true, message: "Письмо отправлено"}'; fi ;;
-    mydraft) web_draft "$box" "$args" ;;
+    mydraft) MS_OWN="$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" web_draft "$box" "$args" ;;
     myrules) web_rules "$box" ;;
+    mybulk) web_bulk "$box" "$args" ;;
+    mysnooze) web_snooze "$box" "$args" ;;
+    myfpref) web_fpref "$box" "$args" ;;
+    mybook) web_book "$box" "$args" ;;
+    mysubs) web_subs "$box" ;;
     myrule) web_rule "$box" "$args" ;;
     mycontacts)
       mb_contacts "$box" 2>/dev/null || jq -cn '{list: [], sig: ""}' ;;
@@ -10424,7 +11027,9 @@ web_api() {
       jq -cn --arg u "$x" '{url: $u}' ;;
     myfolder)
       a=$(jq -r '.op // ""' <<<"$args")
-      [[ "$a" =~ ^(add|ren|del)$ ]] || { werr "Неизвестное действие"; return; }
+      [[ "$a" =~ ^(add|ren|del|read|clear)$ ]] || { werr "Неизвестное действие"; return; }
+      if [[ "$a" == read || "$a" == clear ]]; then web_folder_bulk "$box" "$a" "$(jq -r '.id // ""' <<<"$args")"; return; fi
+      if [[ "$a" == add && -n "$(jq -r '.parent // ""' <<<"$args")" ]]; then web_subfolder "$box" "$(jq -r '.parent' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")"; return; fi
       mb_folder "$box" "$a" "$(jq -r '.id // ""' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")" || { werr "$MS_ERR"; return; }
       jq -cn --arg op "$a" '{ok: true, message: ({add: "Папка создана", ren: "Папка переименована", del: "Папка удалена"}[$op])}' ;;
     mylogoutall)
@@ -10787,11 +11392,11 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
       ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId"]}, "1"],
       ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
-  jq -c --arg dre "$DSN_SUBJ_RE" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
+  jq -c --arg dre "$DSN_SUBJ_RE" --argjson snz "$(snooze_list "$1")" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
     ([.methodResponses[2][1].list[]? | {key: .id, value: (.emailIds | length)}] | from_entries) as $tn
     | {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
     list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), fe: ((.from // [])[0].email // "" | ascii_downcase), te: ((.to // [])[0].email // "" | ascii_downcase), more: (((.to // []) | length) > 1),
-      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), prev: ((.preview // "") | .[0:140]),
+      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), snz: ($snz[.id] // 0), prev: ((.preview // "") | .[0:140]),
       att: (.hasAttachment // false),
       dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"
 }
@@ -10874,12 +11479,12 @@ web_folders() {
         ["Email/get", {accountId: $i, "#ids": {resultOf: "\($k)q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "\($k)g"]]')
   r='{}'
   [[ "$q" == "[]" ]] || r=$(jm "$q" 2>/dev/null) || r='{}'
-  jq -cn --argjson b "$bx" --argjson r "$r" '
+  jq -cn --argjson b "$bx" --argjson r "$r" --argjson fp "$(fp_get "$1")" '
     ($r.methodResponses // []) as $m
     | def sz($k): ([$m[] | select(.[2] == $k + "g")][0][1].list // []) | {n: length, size: (map(.size // 0) | add // 0)};
-    {folders: [$b[] | {id: .id, name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null)}]
+    {folders: [$b[] | {id: .id, name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null), parent: (.parentId // "")}]
        | sort_by(.role as $r | (["inbox", "drafts", "sent", "archive", "junk", "trash"] | map(. == $r) | index(true)) // 50, .name),
-     trash: sz("t"), junk: sz("j")}'
+     trash: sz("t"), junk: sz("j"), fp: $fp}'
 }
 
 
@@ -10893,8 +11498,9 @@ web_rules() { # АДРЕС → {rules:[{id,kind,v,act,to}]}
   jq -c --arg p "$RULE_PFX" '{rules: [.methodResponses[0][1].list[]? | select((.name // "") | startswith($p))
     | (.conditions.matchAll // {} | to_entries | .[0].value // {}) as $c
     | (.actions // {}) as $a
+    | ((.name // "") | split(" ") | last) as $na
     | {id: .id, kind: (if $c["@type"] == "Subject" then "subj" else "from" end), v: (($c.values // {}) | keys | .[0] // ""),
-       act: (if ($a.moveTo // {}) | length > 0 then "move" elif (($a.addKeywords // {})["$seen"] // false) then "read"
+       act: (if $na == "block" or $na == "trash" then $na elif ($a.moveTo // {}) | length > 0 then "move" elif (($a.addKeywords // {})["$seen"] // false) then "read"
              elif (($a.addKeywords // {})["$flagged"] // false) then "flag" else "other" end),
        to: (($a.moveTo // {}) | keys | .[0] // "")}]}' <<<"$r"
 }
@@ -10912,7 +11518,7 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
   [[ "$op" == add ]] || { werr "Неизвестное действие"; return; }
   kind=$(jq -r '.kind // ""' <<<"$2"); act=$(jq -r '.act // ""' <<<"$2"); to=$(jq -r '.to // ""' <<<"$2")
   v=$(jq -r '.v // "" | gsub("[[:cntrl:]]"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[0:120]' <<<"$2")
-  [[ "$kind" =~ ^(from|subj)$ && "$act" =~ ^(move|read|flag|trash)$ ]] || { werr "Неизвестное правило"; return; }
+  [[ "$kind" =~ ^(from|subj)$ && "$act" =~ ^(move|read|flag|trash|block)$ ]] || { werr "Неизвестное правило"; return; }
   [[ -n "${v// /}" ]] || { werr "Укажите, что искать"; return; }
   [[ "$kind" == subj ]] || v="${v,,}"
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"], ["x:MailRule/get", {accountId: $i}, "1"]]')" 2>/dev/null) \
@@ -10926,6 +11532,13 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
     trash) fid=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // empty' <<<"$r")
            [[ -n "$fid" ]] || { werr "Нет папки «Корзина»"; return; }
            actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, stopProcessing: true}') ;;
+    block) fid=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "junk") | .id][0] // empty' <<<"$r")
+           [[ -n "$fid" ]] || { werr "Нет папки «Спам»"; return; }
+           [[ "$kind" == from ]] || { werr "Заблокировать можно только отправителя"; return; }
+           # Уже заблокирован — второе правило не нужно
+           jq -e --arg p "$RULE_PFX from block" --arg v "$v" '[.methodResponses[1][1].list[]? | select(.name == $p and (.conditions.matchAll["0"].values // {} | has($v)))] | length == 0' >/dev/null <<<"$r" \
+             || { jq -cn '{ok: true, message: "Отправитель уже заблокирован"}'; return; }
+           actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, addKeywords: {"$junk": true}, stopProcessing: true}') ;;
     read) actions='{"addKeywords":{"$seen":true}}' ;;
     flag) actions='{"addKeywords":{"$flagged":true}}' ;;
   esac
@@ -10934,7 +11547,7 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
       '[["x:MailRule/set", {accountId: $i, create: {r: {name: $nm, position: 10, conditions: $c, actions: $a}}}, "0"]]')" 2>&1) \
     || { werr "Stalwart не сохранил правило: $(sed 's/^JMAP: //' <<<"$r" | head -c 200)"; return; }
   jq -e '.methodResponses[0][1].created.r.id' >/dev/null 2>&1 <<<"$r" || { werr "Stalwart не сохранил правило"; return; }
-  jq -cn '{ok: true, message: "Правило добавлено — сработает для новых писем"}'
+  jq -cn --arg a "$act" '{ok: true, message: (if $a == "block" then "Отправитель заблокирован — его новые письма уйдут в «Спам»" else "Правило добавлено — сработает для новых писем" end)}'
 }
 # ---- Мини-приложение: написать письмо, ответить, переслать, вложения, папки ----------
 # «a@b.ru, Имя <c@d.ru>» → JSON [{email, name?}]
@@ -10943,6 +11556,18 @@ mail_addrs() {
     | if test("<[^<>]+>\\s*$") then {name: (capture("^(?<n>[^<]*)<").n | gsub("^[\\s\"]+|[\\s\"]+$"; "")), email: (capture("<(?<e>[^<>]+)>").e | gsub("\\s"; ""))}
       else {email: .} end
     | .email |= ascii_downcase | if (.name // "") == "" then del(.name) else . end]'
+}
+
+# Тело письма для Email/set из ARGS{text, html} и подписи: {bodyValues, textBody, htmlBody?}.
+# Идёт в jq через stdin: длинный текст не упирается в предел длины аргумента
+mail_body() { # ARGS ПОДПИСЬ
+  jq -c --arg sig "$2" '
+    (.text // "" | tostring | .[0:100000]) as $t | (.html // "" | tostring | .[0:400000]) as $h
+    | ($sig | gsub("^\\s+|\\s+$"; "")) as $s
+    | {bodyValues: ({t: {value: ($t + (if $s != "" then "\n\n-- \n" + $s else "" end))}}
+        + (if ($h | test("\\S")) then {h: {value: ($h + (if $s != "" then "<br><br>-- <br>" + ($s | @html | gsub("\n"; "<br>")) else "" end))}} else {} end)),
+       textBody: [{partId: "t", type: "text/plain"}]}
+    + (if ($h | test("\\S")) then {htmlBody: [{partId: "h", type: "text/html"}]} else {} end)' <<<"$1"
 }
 
 # Скачать вложение из ящика: УЧЁТКА BLOB ИМЯ ТИП → stdout
@@ -10957,7 +11582,7 @@ mb_blob() {
 # mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.
 # at (время UNIX) — отправить позже: письмо ложится в «Черновики», в срок его отправит sched_tick
 mb_mail_send() {
-  local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig fname calls orig att='[]' extra='{}' at now
+  local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig fname calls orig att='[]' extra='{}' at now bd ua
   MS_ERR=""; MS_SCHED=""
   now=$(date +%s)
   at=$(jq -r '.at // 0 | tonumber? // 0 | floor' <<<"$args" 2>/dev/null || echo 0)
@@ -10988,7 +11613,6 @@ mb_mail_send() {
   [[ -n "$drafts$sent" ]] || { MS_ERR="В ящике нет папки «Отправленные»"; return 1; }
   sig=$(jq -r '.textSignature // ""' <<<"$ident"); fname=$(jq -r '.name // ""' <<<"$ident")
   [[ -n "$fname" ]] || fname="${MS_NAME:-}"
-  [[ -z "${sig//[[:space:]]/}" ]] || text+=$'\n\n-- \n'"$sig"
   if [[ -n "$re$fw" ]]; then
     orig=$(jq -c '.methodResponses[2][1].list[0] // empty' <<<"$r")
     [[ -n "$orig" ]] || { MS_ERR="Исходное письмо не найдено — возможно, его удалили"; return 1; }
@@ -11000,15 +11624,21 @@ mb_mail_send() {
       (( $(jq '[.attachments[]?.size // 0] | add // 0' <<<"$orig") <= 26214400 )) || { MS_ERR="Вложения больше 25 МБ — перешлите из почтовой программы"; return 1; }
     fi
   fi
+  # Файлы с устройства (загружены в hook заранее)
+  if [[ "$(jq '.up // [] | length' <<<"$args")" != 0 ]]; then
+    ua=$(up_attach "${MS_OWN:-}" "$id" "$(jq -c '.up // []' <<<"$args")") || { MS_ERR="$ua"; return 1; }
+    att=$(jq -c --argjson u "$ua" '. + $u' <<<"$att")
+  fi
+  bd=$(mail_body "$args" "$sig") || { MS_ERR="Не разобрал текст письма"; return 1; }
   local box="${drafts:-$sent}" upd
   if (( at > 0 )); then
     [[ -n "$drafts" ]] || { MS_ERR="В ящике нет папки «Черновики» — отложить письмо нельзя"; return 1; }
-    calls=$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" \
-        --arg b "$drafts" --argjson at "$att" --argjson x "$extra" --arg sa "$(date -d "@$at" +%FT%T%:z)" '
-      [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true}, sentAt: $sa,
-          from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
-          bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}
-          + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end) + $x)}}, "0"]]')
+    calls=$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
+        --arg b "$drafts" --argjson at "$att" --argjson x "$extra" --arg sa "$(date -d "@$at" +%FT%T%:z)" '. as $bd
+      | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true}, sentAt: $sa,
+          from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
+          + $bd
+          + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end) + $x)}}, "0"]]' <<<"$bd")
     r=$(jm "$calls" 2>&1) || { MS_ERR="Не сохранилось: $(sed 's/^JMAP: //' <<<"$r" | head -c 300)"; return 1; }
     local eid
     eid=$(jq -r '.methodResponses[0][1].created.e.id // empty' <<<"$r")
@@ -11019,15 +11649,15 @@ mb_mail_send() {
   fi
   upd=$(jq -cn --arg d "$drafts" --arg s "$sent" 'if $d != "" and $s != "" then {("mailboxIds/" + $d): null, ("mailboxIds/" + $s): true, "keywords/$draft": null}
       elif $d != "" then {"keywords/$draft": null} else {} end')
-  calls=$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" \
-      --arg b "$box" --argjson at "$att" --argjson x "$extra" --arg ii "$(jq -r '.id // ""' <<<"$ident")" --argjson u "$upd" --arg re "$re" '
-    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
-        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
-        bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}
+  calls=$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" \
+      --arg b "$box" --argjson at "$att" --argjson x "$extra" --arg ii "$(jq -r '.id // ""' <<<"$ident")" --argjson u "$upd" --arg re "$re" '. as $bd
+    | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
+        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
+        + $bd
         + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end) + $x)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: ({emailId: "#e"} + (if $ii != "" then {identityId: $ii} else {} end))},
         onSuccessUpdateEmail: {"#s": $u}}, "1"]]
-    + (if $re != "" then [["Email/set", {accountId: $i, update: {($re): {"keywords/$answered": true}}}, "2"]] else [] end)')
+    + (if $re != "" then [["Email/set", {accountId: $i, update: {($re): {"keywords/$answered": true}}}, "2"]] else [] end)' <<<"$bd")
   r=$(jm "$calls" 2>&1) || {
     MS_ERR="Не отправилось: $(sed 's/^JMAP: //' <<<"$r" | head -c 300)"
     return 1; }
@@ -11046,7 +11676,7 @@ draft_drop() { # ID_ЯЩИКА ID_ПИСЬМА — удалить свой че�
   jm "$(jq -cn --arg i "$1" --arg e "$2" '[["Email/set", {accountId: $i, destroy: [$e]}, "0"]]')" >/dev/null 2>&1 || true
 }
 web_draft() {
-  local a="$1" args="$2" id r drafts to cc subj text did fname eid
+  local a="$1" args="$2" id r drafts to cc subj text did fname eid bd att='[]' fw ua
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   # Адреса в черновике могут быть недописаны — берём то, что разбирается
   to=$(mail_addrs "$(jq -r '.to // ""' <<<"$args")" 2>/dev/null) || to='[]'
@@ -11054,20 +11684,275 @@ web_draft() {
   subj=$(jq -r '.subj // "" | gsub("[\\r\\n\\t]+"; " ") | .[0:250]' <<<"$args")
   text=$(jq -r '.text // "" | .[0:100000]' <<<"$args")
   did=$(jq -r '.did // ""' <<<"$args")
-  [[ -n "${subj//[[:space:]]/}${text//[[:space:]]/}" || "$to" != "[]" ]] || { werr "Черновик пустой"; return; }
+  [[ -n "${subj//[[:space:]]/}${text//[[:space:]]/}" || "$to" != "[]" || "$(jq '.up // [] | length' <<<"$args")" != 0 ]] || { werr "Черновик пустой"; return; }
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
   drafts=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "drafts")][0].id // empty' <<<"$r")
   [[ -n "$drafts" ]] || { werr "В ящике нет папки «Черновики»"; return; }
   fname=$(prof_dn "$a" 2>/dev/null || true)
-  r=$(jm "$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" --arg b "$drafts" '
-    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
-        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
-        bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]} + (if ($c | length) > 0 then {cc: $c} else {} end))}}, "0"]]')" 2>&1) \
+  bd=$(mail_body "$args" "") || { werr "Черновик не сохранился"; return; }
+  # Вложения: исходного письма или прежнего черновика (fwd) и загруженные с устройства (up)
+  fw=$(jq -r '.fwd // ""' <<<"$args")
+  if [[ "$fw" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+    att=$(jm "$(jq -cn --arg i "$id" --arg e "$fw" '[["Email/get", {accountId: $i, ids: [$e], properties: ["attachments"]}, "0"]]')" 2>/dev/null \
+      | jq -c '[.methodResponses[0][1].list[0].attachments[]? | select(.type != "message/delivery-status") | {blobId, type, name, disposition: "attachment"} | with_entries(select(.value != null))]') || att='[]'
+  fi
+  if [[ "$(jq '.up // [] | length' <<<"$args")" != 0 ]]; then
+    ua=$(up_attach "${MS_OWN:-}" "$id" "$(jq -c '.up // []' <<<"$args")") || { werr "$ua"; return; }
+    att=$(jq -c --argjson u "$ua" '. + $u' <<<"$att")
+  fi
+  r=$(jm "$(jq -c --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg b "$drafts" --argjson at "$att" '. as $bd
+    | [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
+        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj}
+        + $bd + (if ($c | length) > 0 then {cc: $c} else {} end) + (if ($at | length) > 0 then {attachments: $at} else {} end))}}, "0"]]' <<<"$bd")" 2>&1) \
     || { werr "Черновик не сохранился"; return; }
   eid=$(jq -r '.methodResponses[0][1].created.e.id // empty' <<<"$r")
   [[ -n "$eid" ]] || { werr "Черновик не сохранился"; return; }
   [[ -z "$did" || "$did" == "$eid" ]] || draft_drop "$id" "$did"
   jq -cn --arg i "$eid" '{ok: true, id: $i}'
+}
+# ---- Почта в мини-приложении: много писем сразу, папки, «Напомнить позже», вложения, адресная книга, рассылки ----
+
+# Email/set по частям: Stalwart принимает не больше 500 изменений за раз. УЧЁТКА JSON{update?, destroy?}
+jm_set_chunks() {
+  local id="$1" all="$2" i n part
+  n=$(jq '[(.update // {} | length), (.destroy // [] | length)] | max' <<<"$all")
+  for (( i = 0; i < n; i += 400 )); do
+    part=$(jq -c --argjson i "$i" '{update: (.update // {} | to_entries | .[$i:$i + 400] | from_entries), destroy: (.destroy // [] | .[$i:$i + 400])}
+      | with_entries(select(.value | length > 0))' <<<"$all")
+    [[ "$part" == "{}" ]] && continue
+    jm "$(jq -cn --arg a "$id" --argjson p "$part" '[["Email/set", ({accountId: $a} + $p), "0"]]')" >/dev/null || return 1
+  done
+}
+
+# Действие над несколькими письмами: АДРЕС ARGS{ids:[…], op, to}
+web_bulk() {
+  local id ids op to r upd n
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  ids=$(jq -c '[.ids // [] | .[]? | strings | select(test("^[A-Za-z0-9_-]{1,64}$"))] | unique | .[0:500]' <<<"$2")
+  n=$(jq 'length' <<<"$ids"); (( n > 0 )) || { werr "Не выбрано ни одного письма"; return; }
+  op=$(jq -r '.op // ""' <<<"$2"); to=$(jq -r '.to // ""' <<<"$2")
+  [[ "$op" =~ ^(read|unread|flag|unflag|move|del|spam|notspam|restore)$ ]] || { werr "Неизвестное действие"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --argjson l "$ids" '[["Email/get", {accountId: $i, ids: $l, properties: ["mailboxIds"]}, "0"],
+      ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  if [[ "$op" == move ]]; then
+    jq -e --arg t "$to" '[.methodResponses[1][1].list[]? | select(.id == $t)] | length == 1' >/dev/null <<<"$r" || { werr "Нет такой папки"; return; }
+  fi
+  upd=$(jq -c --arg op "$op" --arg to "$to" '
+    ([.methodResponses[1][1].list[]? | {key: .id, value: (.role // "")}] | from_entries) as $R
+    | ([.methodResponses[1][1].list[]? | select((.role // "") != "") | {key: .role, value: .id}] | from_entries) as $B
+    | [.methodResponses[0][1].list[]?] as $L
+    | def bin: .mailboxIds | keys | any($R[.] == "trash" or $R[.] == "junk");
+      def box($r): if $B[$r] then {mailboxIds: {($B[$r]): true}} else error("нет папки " + $r) end;
+    if $op == "del" then {destroy: [$L[] | select(bin) | .id], update: ([$L[] | select(bin | not) | {key: .id, value: box("trash")}] | from_entries)}
+    else {update: ([$L[] | {key: .id, value: (
+      if $op == "read" then {"keywords/$seen": true} elif $op == "unread" then {"keywords/$seen": null}
+      elif $op == "flag" then {"keywords/$flagged": true} elif $op == "unflag" then {"keywords/$flagged": null}
+      elif $op == "move" then {mailboxIds: {($to): true}}
+      elif $op == "spam" then box("junk") + {"keywords/$junk": true, "keywords/$notjunk": null}
+      elif $op == "notspam" then box("inbox") + {"keywords/$notjunk": true, "keywords/$junk": null}
+      else box("inbox") end)}] | from_entries)} end' <<<"$r" 2>/dev/null) || { werr "В ящике нет нужной папки"; return; }
+  n=$(jq '(.update // {} | length) + (.destroy // [] | length)' <<<"$upd")
+  (( n > 0 )) || { werr "Письма не найдены — возможно, их уже удалили"; return; }
+  jm_set_chunks "$id" "$upd" || { werr "Не получилось — попробуйте ещё раз"; return; }
+  jq -cn --arg op "$op" --argjson n "$n" --argjson d "$(jq '.destroy // [] | length' <<<"$upd")" '
+    {ok: true, n: $n, gone: ($op | IN("move", "del", "spam", "notspam", "restore")),
+     message: (({read: "Прочитано", unread: "Непрочитанными", flag: "Отмечено важным", unflag: "Отметка снята", move: "Перенесено в папку",
+       del: (if $d == $n then "Удалено насовсем" else "В «Корзину»" end), spam: "В «Спам»", notspam: "Во «Входящие»", restore: "Во «Входящие»"}[$op]) + ": \($n)")}'
+}
+
+# Папка целиком: прочитать всё или очистить (в «Корзину»; из «Корзины» и «Спама» — насовсем). АДРЕС ОП ID_ПАПКИ
+web_folder_bulk() {
+  local id r role filt ids n upd
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  if [[ "$3" == "@flagged" && "$2" == read ]]; then
+    filt='{"hasKeyword":"$flagged","notKeyword":"$seen"}'
+  else
+    role=$(jq -r --arg x "$3" '[.methodResponses[0][1].list[]? | select(.id == $x) | .role // ""][0] // "-"' <<<"$r")
+    [[ "$role" != "-" ]] || { werr "Папка не найдена"; return; }
+    filt=$(jq -cn --arg x "$3" --arg op "$2" '{inMailbox: $x} + (if $op == "read" then {notKeyword: "$seen"} else {} end)')
+  fi
+  ids=$(jm "$(jq -cn --arg i "$id" --argjson f "$filt" '[["Email/query", {accountId: $i, filter: $f, limit: 5000}, "0"]]')" 2>/dev/null \
+    | jq -c '.methodResponses[0][1].ids // []') || { werr "Почтовый сервер не ответил"; return; }
+  n=$(jq 'length' <<<"$ids")
+  (( n > 0 )) || { jq -cn --arg op "$2" '{ok: true, n: 0, message: (if $op == "read" then "Непрочитанных нет" else "Папка уже пустая" end)}'; return; }
+  case "$2" in
+    read) upd=$(jq -c '{update: (map({key: ., value: {"keywords/$seen": true}}) | from_entries)}' <<<"$ids") ;;
+    clear)
+      if [[ "$role" == trash || "$role" == junk ]]; then upd=$(jq -c '{destroy: .}' <<<"$ids")
+      else
+        local tr; tr=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // empty' <<<"$r")
+        [[ -n "$tr" ]] || { werr "Нет папки «Корзина»"; return; }
+        upd=$(jq -c --arg t "$tr" '{update: (map({key: ., value: {mailboxIds: {($t): true}}}) | from_entries)}' <<<"$ids")
+      fi ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  jm_set_chunks "$id" "$upd" || { werr "Получилось не до конца — попробуйте ещё раз"; return; }
+  jq -cn --arg op "$2" --argjson n "$n" --arg r "${role:-}" '{ok: true, n: $n, message: (if $op == "read" then "Прочитано: \($n)"
+    elif $r == "trash" or $r == "junk" then "Удалено насовсем: \($n)" else "В «Корзину»: \($n)" end)}'
+}
+
+# Вид папок (цвет, значок, порядок, скрытые) — на сервере, одинаковый на всех устройствах
+fp_file() { printf '%s/fprefs/%s' "$BASE_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-16)"; }
+fp_get() { local f; f=$(fp_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null; } || echo '{}'; }
+web_fpref() { # АДРЕС ARGS{op:set|order|hide, id, c, i, o, on}
+  local f cur
+  f=$(fp_file "$1")
+  cur=$(jq -c --argjson a "$2" '
+    def okid: type == "string" and test("^[A-Za-z0-9_@-]{1,64}$");
+    ($a.id // "") as $id
+    | if $a.op == "set" and ($id | okid) then
+        .c = ((.c // {}) + {($id): ($a.c // "" | tostring | .[0:12])} | with_entries(select(.value | test("^[a-z]{1,12}$"))))
+        | .i = ((.i // {}) + {($id): ($a.i // "" | tostring | .[0:12])} | with_entries(select(.value | test("^[a-z]{1,12}$"))))
+      elif $a.op == "order" then .o = [$a.o // [] | .[]? | select(okid)][0:200]
+      elif $a.op == "hide" and ($id | okid) then .h = ((.h // []) - [$id] + (if $a.on then [$id] else [] end))
+      else error("bad") end' <<<"$(fp_get "$1")" 2>/dev/null) || { werr "Неизвестное действие"; return; }
+  mkdir -p "$BASE_DIR/fprefs"; chmod 700 "$BASE_DIR/fprefs"
+  printf '%s' "$cur" >"$f.tmp" && mv -f "$f.tmp" "$f"
+  jq -cn --argjson p "$cur" '{ok: true, fp: $p}'
+}
+
+# Подпапка: создать внутри другой папки. АДРЕС ID_РОДИТЕЛЯ ИМЯ
+web_subfolder() {
+  local id r name
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  name=$(jq -rn --arg n "$3" '$n | gsub("[\\r\\n\\t/]+"; " ") | gsub("^\\s+|\\s+$"; "") | .[0:60]')
+  [[ -n "$name" ]] || { werr "Введите название папки"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "parentId"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -e --arg p "$2" '[.methodResponses[0][1].list[]? | select(.id == $p and (.role // "") != "trash" and (.role // "") != "junk")] | length == 1' >/dev/null <<<"$r" \
+    || { werr "Папка не найдена"; return; }
+  jq -e --arg p "$2" --arg n "$name" '[.methodResponses[0][1].list[]? | select(.parentId == $p and ((.name // "") | ascii_downcase) == ($n | ascii_downcase))] | length == 0' >/dev/null <<<"$r" \
+    || { werr "Папка «$name» здесь уже есть"; return; }
+  jm "$(jq -cn --arg i "$id" --arg n "$name" --arg p "$2" '[["Mailbox/set", {accountId: $i, create: {m: {name: $n, parentId: $p}}}, "0"]]')" >/dev/null 2>&1 \
+    || { werr "Папка не создалась"; return; }
+  jq -cn '{ok: true, message: "Папка создана"}'
+}
+
+# ---- «Напомнить позже»: письмо уходит в папку «Отложено» и в срок возвращается во «Входящие» непрочитанным
+SNOOZE_FILE="$BASE_DIR/snooze"   # когда  адрес  id_письма  id_папки_«Отложено»
+SNOOZE_NAME="Отложено"
+web_snooze() { # АДРЕС ARGS{ids:[…], at}
+  local id ids at now r sid n tmp
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  ids=$(jq -c '[.ids // [] | .[]? | strings | select(test("^[A-Za-z0-9_-]{1,64}$"))] | unique | .[0:100]' <<<"$2")
+  n=$(jq 'length' <<<"$ids"); (( n > 0 )) || { werr "Не выбрано ни одного письма"; return; }
+  at=$(jq -r '.at // 0 | tonumber? // 0 | floor' <<<"$2"); now=$(date +%s)
+  (( at >= now + 60 )) || { werr "Это время уже прошло — выберите другое"; return; }
+  (( at <= now + 92 * 86400 )) || { werr "Не дальше чем через три месяца"; return; }
+  (( $(awk -F'\t' -v a="${1,,}" '$2 == a' "$SNOOZE_FILE" 2>/dev/null | wc -l) + n <= 300 )) || { werr "Отложено уже слишком много писем"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "parentId"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  sid=$(jq -r --arg n "$SNOOZE_NAME" '[.methodResponses[0][1].list[]? | select(.parentId == null and .name == $n) | .id][0] // empty' <<<"$r")
+  if [[ -z "$sid" ]]; then
+    r=$(jm "$(jq -cn --arg i "$id" --arg n "$SNOOZE_NAME" '[["Mailbox/set", {accountId: $i, create: {s: {name: $n, parentId: null}}}, "0"]]')" 2>/dev/null) || { werr "Не создалась папка «$SNOOZE_NAME»"; return; }
+    sid=$(jq -r '.methodResponses[0][1].created.s.id // empty' <<<"$r"); [[ -n "$sid" ]] || { werr "Не создалась папка «$SNOOZE_NAME»"; return; }
+  fi
+  jm_set_chunks "$id" "$(jq -c --arg s "$sid" '{update: (map({key: ., value: {mailboxIds: {($s): true}, "keywords/$seen": true}}) | from_entries)}' <<<"$ids")" \
+    || { werr "Не получилось отложить"; return; }
+  tmp=$(jq -r --arg at "$at" --arg a "${1,,}" --arg s "$sid" '.[] | [$at, $a, ., $s] | @tsv' <<<"$ids")
+  ( flock 7; awk -F'\t' -v a="${1,,}" -v l="$(jq -r 'join(" ")' <<<"$ids")" 'BEGIN { split(l, x, " "); for (k in x) d[x[k]] = 1 } !($2 == a && ($3 in d))' "$SNOOZE_FILE" 2>/dev/null >"$SNOOZE_FILE.tmp"
+    printf '%s\n' "$tmp" >>"$SNOOZE_FILE.tmp"; mv -f "$SNOOZE_FILE.tmp" "$SNOOZE_FILE"; chmod 600 "$SNOOZE_FILE" ) 7>>"$SNOOZE_FILE.lock"
+  jq -cn --argjson n "$n" '{ok: true, gone: true, message: (if $n == 1 then "Письмо вернётся во «Входящие» в срок" else "Письма вернутся во «Входящие» в срок" end)}'
+}
+snooze_list() { # АДРЕС → {id: когда}
+  { [[ -s "$SNOOZE_FILE" ]] && awk -F'\t' -v a="${1,,}" '$2 == a' "$SNOOZE_FILE"; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {key: .[2], value: (.[0] | tonumber)}) | from_entries'
+}
+# Раз в минуту из бота: вернуть письма, которым пришёл срок
+snooze_tick() {
+  local now due a e s id r ib subj from
+  [[ -s "$SNOOZE_FILE" ]] || return 0
+  now=$(date +%s)
+  due=$( ( flock 7; awk -F'\t' -v n="$now" '$1 <= n' "$SNOOZE_FILE"
+    awk -F'\t' -v n="$now" '$1 > n' "$SNOOZE_FILE" >"$SNOOZE_FILE.tmp" && mv -f "$SNOOZE_FILE.tmp" "$SNOOZE_FILE"; chmod 600 "$SNOOZE_FILE" ) 7>>"$SNOOZE_FILE.lock")
+  [[ -n "$due" ]] || return 0
+  container_running stalwart-mail || { printf '%s\n' "$due" >>"$SNOOZE_FILE"; return 0; }
+  while IFS=$'\t' read -r _ a e s; do
+    [[ "$e" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || continue
+    id=$(mb_resolve "$a"); [[ -n "$id" ]] || continue
+    r=$(jm "$(jq -cn --arg i "$id" --arg e "$e" '[["Email/get", {accountId: $i, ids: [$e], properties: ["mailboxIds", "subject", "from"]}, "0"],
+        ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) || continue
+    # Письмо уже переложили сами — не трогаем
+    jq -e --arg s "$s" '.methodResponses[0][1].list[0].mailboxIds[$s] == true' >/dev/null 2>&1 <<<"$r" || continue
+    ib=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "inbox") | .id][0] // empty' <<<"$r"); [[ -n "$ib" ]] || continue
+    jm "$(jq -cn --arg i "$id" --arg e "$e" --arg b "$ib" '[["Email/set", {accountId: $i, update: {($e): {mailboxIds: {($b): true}, "keywords/$seen": null}}}, "0"]]')" >/dev/null 2>&1 || continue
+    subj=$(jq -r '.methodResponses[0][1].list[0].subject // "" | .[0:120]' <<<"$r")
+    from=$(jq -r '.methodResponses[0][1].list[0].from[0] | (.name // .email // "") | .[0:60]' <<<"$r" 2>/dev/null)
+    printf '%s отложенное письмо вернулось: %s\n' "$(date -Is)" "$a"
+    quota_max_owner "$a" "$(mx_msg "⏰" "Напоминание о письме" "👤 $(h "$(nolink "${from:-без отправителя}")")" "📝 $(h "${subj:-без темы}")" "<i>Оно снова во «Входящих».</i>")" || true
+  done <<<"$due"
+}
+
+# ---- Вложения с устройства: файл приходит в hook (/up), здесь уходит в Stalwart. УЧЁТКА ФАЙЛ ТИП → blobId
+mb_upload() {
+  local auth tmp="/tmp/jsm-up-$$-$RANDOM"
+  if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
+  else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
+  docker exec -i stalwart-mail sh -c "cat > $tmp" <"$2" || return 1
+  printf '%s\nheader = %s\ndata-binary = "@%s"\nurl = %s\n' "$auth" "$(curl_cfg_q "Content-Type: $3")" "$tmp" "$(curl_cfg_q "http://stalwart-mail:8080/jmap/upload/$1/")" \
+    | docker exec -i stalwart-mail sh -c "curl -sS -f -m 300 -K -; rc=\$?; rm -f $tmp; exit \$rc" | jq -r '.blobId // empty'
+}
+# Загруженные файлы письма → JSON для attachments. ВЛАДЕЛЕЦ УЧЁТКА СПИСОК[{f}]; ошибка — текстом и код 1
+up_attach() {
+  local own="$1" acc="$2" f meta nm ty sz tot=0 out='[]' b
+  while read -r f; do
+    [[ "$f" =~ ^[a-f0-9]{32}$ ]] || { echo "Вложение не найдено — прикрепите файл ещё раз"; return 1; }
+    [[ -s "$HOOK_DIR/up/$f" && -r "$HOOK_DIR/up/$f.meta" ]] || { echo "Вложение устарело — прикрепите файл ещё раз"; return 1; }
+    meta=$(cat "$HOOK_DIR/up/$f.meta")
+    [[ "$(jq -r '.o // ""' <<<"$meta")" == "$own" ]] || { echo "Вложение не найдено — прикрепите файл ещё раз"; return 1; }
+    nm=$(jq -r '.n // "файл" | gsub("[/\\\\\\r\\n]"; "_") | .[0:120]' <<<"$meta")
+    ty=$(jq -r '.t // ""' <<<"$meta"); [[ "$ty" =~ ^[A-Za-z0-9.+-]{1,60}/[A-Za-z0-9.+-]{1,80}$ ]] || ty="application/octet-stream"
+    sz=$(stat -c %s "$HOOK_DIR/up/$f"); tot=$(( tot + sz ))
+    (( tot <= 26214400 )) || { echo "Вложения больше 25 МБ — отправьте часть файлов отдельным письмом"; return 1; }
+    b=$(mb_upload "$acc" "$HOOK_DIR/up/$f" "$ty") && [[ -n "$b" ]] || { echo "Файл «$nm» не загрузился на почтовый сервер"; return 1; }
+    out=$(jq -c --arg b "$b" --arg n "$nm" --arg t "$ty" '. + [{blobId: $b, name: $n, type: $t, disposition: "attachment"}]' <<<"$out")
+  done < <(jq -r '.[]?.f // empty' <<<"$3" | head -n 10)
+  printf '%s' "$out"
+}
+
+# ---- Адресная книга: свои контакты, кроме тех, что собираются из переписки
+book_file() { printf '%s/contacts/%s.book' "$BASE_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-16)"; }
+book_get() { local f; f=$(book_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null; } || echo '[]'; }
+web_book() { # АДРЕС ARGS{op:list|add|del, e, n}
+  local f cur op e n
+  f=$(book_file "$1"); cur=$(book_get "$1"); op=$(jq -r '.op // "list"' <<<"$2")
+  case "$op" in
+    list) jq -cn --argjson l "$cur" '{list: ($l | sort_by(.n // .e | ascii_downcase))}'; return ;;
+    add)
+      e=$(jq -r '.e // "" | ascii_downcase | gsub("\\s"; "")' <<<"$2"); n=$(jq -r '.n // "" | gsub("[[:cntrl:]<>\",;]"; " ") | gsub("^\\s+|\\s+$"; "") | .[0:80]' <<<"$2")
+      [[ "$e" =~ ^[^@[:space:]\<\>\",\;]+@[a-z0-9.-]+\.[a-z0-9-]{2,}$ ]] || { werr "Неверный адрес"; return; }
+      (( $(jq 'length' <<<"$cur") < 1000 )) || { werr "В книге уже 1000 адресов"; return; }
+      cur=$(jq -c --arg e "$e" --arg n "$n" '[.[] | select(.e != $e)] + [{e: $e, n: $n}]' <<<"$cur") ;;
+    del)
+      e=$(jq -r '.e // "" | ascii_downcase' <<<"$2")
+      cur=$(jq -c --arg e "$e" '[.[] | select(.e != $e)]' <<<"$cur") ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  mkdir -p "$BASE_DIR/contacts"; chmod 700 "$BASE_DIR/contacts"
+  printf '%s' "$cur" >"$f.tmp" && mv -f "$f.tmp" "$f"
+  rm -f "${f%.book}"   # подсказки адресов пересоберутся с книгой
+  jq -cn --arg op "$op" '{ok: true, message: (if $op == "add" then "Сохранено в адресной книге" else "Удалено из адресной книги" end)}'
+}
+
+# ---- Мои рассылки: отправители писем с «List-Unsubscribe» за последнее время
+web_subs() { # АДРЕС
+  local id r tr
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"], ["x:MailRule/get", {accountId: $i}, "1"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  tr=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "trash") | .id]' <<<"$r")
+  # Фильтр по заголовку Stalwart не умеет — смотрим последние 400 писем (кроме «Корзины»)
+  r=$(jq -c '.methodResponses[1]' <<<"$r")
+  r=$(jm "$(jq -cn --arg i "$id" --argjson t "$tr" '[["Email/query", {accountId: $i, filter: {inMailboxOtherThan: $t}, sort: [{property: "receivedAt", isAscending: false}], limit: 400}, "0"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "receivedAt", "header:List-Unsubscribe:asURLs"]}, "1"]]')" 2>/dev/null \
+    | jq -c --argjson rl "$r" '. + {rules: $rl}') || { werr "Почтовый сервер не ответил"; return; }
+  jq -c --arg p "$RULE_PFX" '
+    [.rules[1].list[]? | select((.name // "") == $p + " from block") | .conditions.matchAll["0"].values // {} | keys[]] as $blk
+    | {list: ([.methodResponses[1][1].list[]? | select((."header:List-Unsubscribe:asURLs" // []) | length > 0)
+        | {e: (.from[0].email // "" | ascii_downcase), n: (.from[0].name // ""), ts: .receivedAt,
+           u: ((."header:List-Unsubscribe:asURLs" // []) | (map(select(test("^https:"; "i"))) + map(select(test("^mailto:"; "i"))))[0] // "")}
+        | select(.e != "")]
+      | group_by(.e) | map({e: .[0].e, n: ([.[].n | select(. != "")][0] // ""), c: length, ts: (map(.ts) | max), u: ([.[].u | select(. != "")][0] // "")}
+        | .b = (.e as $e | any($blk[]; . as $x | $e | contains($x))))
+      | sort_by(-.c) | .[0:100])}' <<<"$r"
 }
 # ---- Отложенные письма: лежат в «Черновиках», в срок их отправляет бот (sched_tick) -----
 SCHED_FILE="$BASE_DIR/sched"   # id  когда  адрес  id_письма  ответ_на  uid  кому  тема
@@ -11161,7 +12046,8 @@ mb_contacts() {
     mkdir -p "$BASE_DIR/contacts"; chmod 700 "$BASE_DIR/contacts"
     printf '%s' "$list" >"$f"
   fi
-  jq -cn --argjson l "$list" --arg s "$sig" '{list: $l, sig: $s}'
+  # Адресная книга — первой, затем адреса из переписки
+  jq -cn --argjson l "$list" --argjson b "$(book_get "$a")" --arg s "$sig" '{list: ([$b[] | . + {bk: true}] + [$l[] | select(.e as $e | $b | any(.e == $e) | not)]), sig: $s}'
 }
 
 # Действия с папками ящика: АДРЕС add|ren|del ID ИМЯ
@@ -15062,7 +15948,7 @@ const http = require('http'), fs = require('fs'), crypto = require('crypto'), zl
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
 const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
 let n = 0, PAGE = null;
-for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app']) fs.mkdirSync(SP + '/' + d, { recursive: true });
+for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
 const put = (dir, body) => {
@@ -15184,6 +16070,28 @@ function api(req, res) {
   });
 }
 
+// Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
+function upload(req, res) {
+  const sid = String(req.headers['x-sid'] || '');
+  const u = sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
+  if (!u) return json(res, 401, { error: 'auth' });
+  const MAXB = 25 * 1048576;
+  if ((+req.headers['content-length'] || 0) > MAXB) return json(res, 413, { error: 'Файл больше 25 МБ' });
+  let cnt = 0;
+  try { cnt = fs.readdirSync(SP + '/up').length; } catch (e) { /* папки нет */ }
+  if (cnt > 400) return json(res, 503, { error: 'Сервер занят — попробуйте через несколько минут' });
+  body(req, MAXB, (b) => {
+    if (!b.length) return json(res, 400, { error: 'Файл пустой' });
+    let nm = '';
+    try { nm = decodeURIComponent(String(req.headers['x-name'] || '')); } catch (e) { nm = ''; }
+    nm = nm.replace(/[\x00-\x1f/\\]/g, '_').slice(0, 120) || 'файл';
+    const t = crypto.randomBytes(16).toString('hex'), f = SP + '/up/' + t;
+    fs.writeFileSync(f, b, { mode: 0o600 });
+    fs.writeFileSync(f + '.meta', JSON.stringify({ o: u.box ? 'b:' + String(u.box).toLowerCase() : String(u.id), n: nm, t: String(req.headers['content-type'] || '').slice(0, 140) }), { mode: 0o600 });
+    json(res, 200, { f: t, size: b.length });
+  });
+}
+
 // Файл по ссылке: живёт 15 минут; профиль для iPhone (в нём пароль) отдаётся один раз
 function file(res, t) {
   if (!/^[a-f0-9]{32}$/.test(t)) return text(res, 404, 'Not found');
@@ -15208,7 +16116,7 @@ function file(res, t) {
 // Уборка: зависшие запросы, старые файлы и ссылки
 setInterval(() => {
   const now = Date.now();
-  for (const [d, ttl] of [['req', 120e3], ['resp', 120e3], ['files', 20 * 60e3], ['tokens', 20 * 60e3]]) {
+  for (const [d, ttl] of [['req', 120e3], ['resp', 120e3], ['files', 20 * 60e3], ['tokens', 20 * 60e3], ['up', 120 * 60e3]]) {
     let list = [];
     try { list = fs.readdirSync(SP + '/' + d); } catch (e) { continue; }
     for (const x of list) {
@@ -15271,6 +16179,7 @@ http.createServer((req, res) => {
       return send(res, 200, 'text/html; charset=utf-8', PAGE.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
+    if (req.method === 'POST' && rest === 'up') return upload(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
@@ -15534,6 +16443,7 @@ bot_run() {
       ( login_scan ) >/dev/null 2>&1
       ( mailwatch_tick ) >/dev/null 2>&1
       ( sched_tick ) >>"$BOT_LOG" 2>&1
+      ( snooze_tick ) >>"$BOT_LOG" 2>&1
       ( spam_digest_tick ) >>"$BOT_LOG" 2>&1
       ( bday_tick ) >>"$BOT_LOG" 2>&1
       ( svc_tick ) >>"$BOT_LOG" 2>&1
@@ -17966,7 +18876,7 @@ st_jmap() {
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e
-  out=$(st_jmap "$(jq -cn --argjson u "$JMAP_USING" --argjson c "$1" '{using: $u, methodCalls: $c}')" 2>&1) || {
+  out=$(st_jmap "$(jq -c --argjson u "$JMAP_USING" '{using: $u, methodCalls: .}' <<<"$1")" 2>&1) || {
     printf 'JMAP: %s\n' "$out" >&2; return 1; }
   if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then
     printf 'JMAP: %s\n' "$(jq -r '.detail // .title // .' <<<"$out" 2>/dev/null | head -c 300)" >&2
@@ -19385,6 +20295,7 @@ do_health() (
     login_scan
     mail_stats_scan
     ( sched_tick ) || true
+    ( snooze_tick ) || true
     check_ip_change
     wm_rc || aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз

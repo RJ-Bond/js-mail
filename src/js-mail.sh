@@ -28,6 +28,7 @@
 @@include web/api.sh
 @@include web/mail.sh
 @@include web/compose.sh
+@@include web/mailx.sh
 @@include mail/scheduled.sh
 @@include mail/contacts.sh
 @@include mail/folders.sh

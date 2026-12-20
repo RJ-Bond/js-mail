@@ -447,6 +447,7 @@ do_health() (
     login_scan
     mail_stats_scan
     ( sched_tick ) || true
+    ( snooze_tick ) || true
     check_ip_change
     wm_rc || aio_post_deploy >/dev/null 2>&1 || true
     # О новой версии js-mail сообщаем один раз

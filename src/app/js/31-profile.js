@@ -62,6 +62,7 @@ function looksHtml() {
   return '<div class="card" id="pflook"><h2>' + ic("sun") + ' Оформление</h2><div class="seg fit">' + [["", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"], ["time", "По времени"]].map(([k, t]) => '<button class="' + (PREF.theme === k ? "on" : "") + '" data-th="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (PREF.acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')"></button>').join("") + "</div>" +
     '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. Оформление запоминается на этом устройстве.</div></div>';
 }
@@ -71,6 +72,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-ac]").forEach((b) => (b.onclick = () => set("acc", b.dataset.ac)));
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => set("fs", b.dataset.fs)));
   M.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => set("dense", b.dataset.dn)));
+  M.querySelectorAll("[data-ml]").forEach((b) => (b.onclick = () => set("mlight", b.dataset.ml)));
 }
 const pfRow = (k, icn, t, v, warn) => '<div class="li" data-pe="' + k + '"><span class="tic"' + (warn ? ' style="--c:var(--warn)"' : "") + ">" + ic(icn) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + v + "</div></div>" + ic("chev", "chev") + "</div>";
 
@@ -114,6 +116,8 @@ async function vProf() {
     tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
     tgl("vac", "Автоответ", d.vac.on ? (vt ? "«" + e(vt) + "» · " : "включён · ") + '<a href="#" data-ed="vac">изменить</a>' : "ответ всем, кто пишет, пока вас нет", d.vac.on, "sun") + sigRow(d.sig) +
     '<div class="tg lnk" id="myrul"><span class="tl"><span class="tic">' + ic("sliders") + '</span><span class="tt">Правила для входящих<small id="myruls">сами раскладывают письма по папкам</small></span></span>' + ic("chev", "chev") + "</div>" +
+    '<div class="tg lnk" id="mybook"><span class="tl"><span class="tic">' + ic("user") + '</span><span class="tt">Адресная книга<small>подсказываются первыми, когда пишете письмо</small></span></span>' + ic("chev", "chev") + "</div>" +
+    '<div class="tg lnk" id="mysubs"><span class="tl"><span class="tic">' + ic("news") + '</span><span class="tt">Мои рассылки<small>отписаться или убрать в «Спам» одной кнопкой</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="myimp"><span class="tl"><span class="tic">' + ic("down") + '</span><span class="tt">Перенести почту из старого ящика<small id="myimps">Яндекс, Mail.ru, Gmail и другие</small></span></span>' + ic("chev", "chev") + "</div></div>";
   const qt = wp.quiet ? "тихо " + wp.quiet.replace("-", "–") : "без тихих часов";
   h += '<div class="card" id="pfntf"><h2>' + ic("bell") + " Уведомления</h2>" + (ME.web && !PREVIEW
@@ -182,6 +186,8 @@ async function vProf() {
   });
   $("#myimp").onclick = () => (PREVIEW ? call("myimport").catch(fail) : impSheet(again));
   $("#myrul").onclick = () => (PREVIEW ? toast(NOPV, true) : rulesSheet(again));
+  $("#mybook").onclick = () => (PREVIEW ? toast(NOPV, true) : bookSheet());
+  $("#mysubs").onclick = () => subsPage();
   if (!PREVIEW) call("myrules").then((r) => { const n = (r.rules || []).length; if (n && $("#myruls")) $("#myruls").textContent = n + " " + plural(n, "правило", "правила", "правил"); }).catch(() => null);
   if (!PREVIEW) call("myimport").then((r) => { const t = impLine(r.imp); if (t && $("#myimps")) $("#myimps").innerHTML = t; }).catch(() => null);
   if (!PREVIEW) looksBind(M, again);

@@ -28,11 +28,11 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
       ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId"]}, "1"],
       ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
-  jq -c --arg dre "$DSN_SUBJ_RE" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
+  jq -c --arg dre "$DSN_SUBJ_RE" --argjson snz "$(snooze_list "$1")" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
     ([.methodResponses[2][1].list[]? | {key: .id, value: (.emailIds | length)}] | from_entries) as $tn
     | {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
     list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), fe: ((.from // [])[0].email // "" | ascii_downcase), te: ((.to // [])[0].email // "" | ascii_downcase), more: (((.to // []) | length) > 1),
-      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), prev: ((.preview // "") | .[0:140]),
+      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), snz: ($snz[.id] // 0), prev: ((.preview // "") | .[0:140]),
       att: (.hasAttachment // false),
       dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"
 }
@@ -115,12 +115,12 @@ web_folders() {
         ["Email/get", {accountId: $i, "#ids": {resultOf: "\($k)q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "\($k)g"]]')
   r='{}'
   [[ "$q" == "[]" ]] || r=$(jm "$q" 2>/dev/null) || r='{}'
-  jq -cn --argjson b "$bx" --argjson r "$r" '
+  jq -cn --argjson b "$bx" --argjson r "$r" --argjson fp "$(fp_get "$1")" '
     ($r.methodResponses // []) as $m
     | def sz($k): ([$m[] | select(.[2] == $k + "g")][0][1].list // []) | {n: length, size: (map(.size // 0) | add // 0)};
-    {folders: [$b[] | {id: .id, name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null)}]
+    {folders: [$b[] | {id: .id, name: (.name // ""), role: (.role // ""), total: (.totalEmails // 0), unread: (.unreadEmails // 0), sub: (.parentId != null), parent: (.parentId // "")}]
        | sort_by(.role as $r | (["inbox", "drafts", "sent", "archive", "junk", "trash"] | map(. == $r) | index(true)) // 50, .name),
-     trash: sz("t"), junk: sz("j")}'
+     trash: sz("t"), junk: sz("j"), fp: $fp}'
 }
 
 
@@ -134,8 +134,9 @@ web_rules() { # АДРЕС → {rules:[{id,kind,v,act,to}]}
   jq -c --arg p "$RULE_PFX" '{rules: [.methodResponses[0][1].list[]? | select((.name // "") | startswith($p))
     | (.conditions.matchAll // {} | to_entries | .[0].value // {}) as $c
     | (.actions // {}) as $a
+    | ((.name // "") | split(" ") | last) as $na
     | {id: .id, kind: (if $c["@type"] == "Subject" then "subj" else "from" end), v: (($c.values // {}) | keys | .[0] // ""),
-       act: (if ($a.moveTo // {}) | length > 0 then "move" elif (($a.addKeywords // {})["$seen"] // false) then "read"
+       act: (if $na == "block" or $na == "trash" then $na elif ($a.moveTo // {}) | length > 0 then "move" elif (($a.addKeywords // {})["$seen"] // false) then "read"
              elif (($a.addKeywords // {})["$flagged"] // false) then "flag" else "other" end),
        to: (($a.moveTo // {}) | keys | .[0] // "")}]}' <<<"$r"
 }
@@ -153,7 +154,7 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
   [[ "$op" == add ]] || { werr "Неизвестное действие"; return; }
   kind=$(jq -r '.kind // ""' <<<"$2"); act=$(jq -r '.act // ""' <<<"$2"); to=$(jq -r '.to // ""' <<<"$2")
   v=$(jq -r '.v // "" | gsub("[[:cntrl:]]"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[0:120]' <<<"$2")
-  [[ "$kind" =~ ^(from|subj)$ && "$act" =~ ^(move|read|flag|trash)$ ]] || { werr "Неизвестное правило"; return; }
+  [[ "$kind" =~ ^(from|subj)$ && "$act" =~ ^(move|read|flag|trash|block)$ ]] || { werr "Неизвестное правило"; return; }
   [[ -n "${v// /}" ]] || { werr "Укажите, что искать"; return; }
   [[ "$kind" == subj ]] || v="${v,,}"
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"], ["x:MailRule/get", {accountId: $i}, "1"]]')" 2>/dev/null) \
@@ -167,6 +168,13 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
     trash) fid=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // empty' <<<"$r")
            [[ -n "$fid" ]] || { werr "Нет папки «Корзина»"; return; }
            actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, stopProcessing: true}') ;;
+    block) fid=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "junk") | .id][0] // empty' <<<"$r")
+           [[ -n "$fid" ]] || { werr "Нет папки «Спам»"; return; }
+           [[ "$kind" == from ]] || { werr "Заблокировать можно только отправителя"; return; }
+           # Уже заблокирован — второе правило не нужно
+           jq -e --arg p "$RULE_PFX from block" --arg v "$v" '[.methodResponses[1][1].list[]? | select(.name == $p and (.conditions.matchAll["0"].values // {} | has($v)))] | length == 0' >/dev/null <<<"$r" \
+             || { jq -cn '{ok: true, message: "Отправитель уже заблокирован"}'; return; }
+           actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, addKeywords: {"$junk": true}, stopProcessing: true}') ;;
     read) actions='{"addKeywords":{"$seen":true}}' ;;
     flag) actions='{"addKeywords":{"$flagged":true}}' ;;
   esac
@@ -175,5 +183,5 @@ web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
       '[["x:MailRule/set", {accountId: $i, create: {r: {name: $nm, position: 10, conditions: $c, actions: $a}}}, "0"]]')" 2>&1) \
     || { werr "Stalwart не сохранил правило: $(sed 's/^JMAP: //' <<<"$r" | head -c 200)"; return; }
   jq -e '.methodResponses[0][1].created.r.id' >/dev/null 2>&1 <<<"$r" || { werr "Stalwart не сохранил правило"; return; }
-  jq -cn '{ok: true, message: "Правило добавлено — сработает для новых писем"}'
+  jq -cn --arg a "$act" '{ok: true, message: (if $a == "block" then "Отправитель заблокирован — его новые письма уйдут в «Спам»" else "Правило добавлено — сработает для новых писем" end)}'
 }

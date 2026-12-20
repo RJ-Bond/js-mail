@@ -273,6 +273,7 @@ bot_run() {
       ( login_scan ) >/dev/null 2>&1
       ( mailwatch_tick ) >/dev/null 2>&1
       ( sched_tick ) >>"$BOT_LOG" 2>&1
+      ( snooze_tick ) >>"$BOT_LOG" 2>&1
       ( spam_digest_tick ) >>"$BOT_LOG" 2>&1
       ( bday_tick ) >>"$BOT_LOG" 2>&1
       ( svc_tick ) >>"$BOT_LOG" 2>&1

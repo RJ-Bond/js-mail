@@ -1479,3 +1479,61 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .rph b{font-size:17px}
 .rph .ib{padding:8px 10px}
 .rpt{white-space:pre-wrap;line-height:1.55;font-size:14.5px}
+/* --- Почта: папки (цвет, значок, вложенность), выбор писем, перетаскивание, редактор, вложения --- */
+.seg button .ico.fcol{color:var(--fc)}
+.seg button.fhid{opacity:.55}
+.m3 .seg button.fd1{padding-left:28px}.m3 .seg button.fd2{padding-left:42px}.m3 .seg button.fd3{padding-left:56px}
+.seg button.dro{background:var(--tint)!important;color:var(--acc)!important;border-color:var(--acc)!important;box-shadow:0 0 0 2px var(--acc) inset}
+.li.fd1{padding-left:18px}.li.fd2{padding-left:34px}.li.fd3{padding-left:50px}
+.fcols,.fics{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.fcols button{width:34px;height:34px;border-radius:50%;padding:0;background:var(--fc);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.fcols button.fc0{background:var(--bg);color:var(--mute);display:flex;align-items:center;justify-content:center}
+.fcols button.on{box-shadow:0 0 0 2px var(--ink)}
+.fics button{width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:none}
+.fics button.on{background:var(--tint);box-shadow:0 0 0 2px var(--acc) inset}
+.snz{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--acc);white-space:nowrap}.snz .ico{width:13px;height:13px}
+/* выбор нескольких писем: галочка вместо аватара */
+.ml .avw{cursor:pointer}
+.ml.pick{background:var(--tint);border-radius:12px}
+.ml.pick .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-9'/%3E%3C/svg%3E") center/60% no-repeat}
+@media (hover:hover){.m3l .ml:not(.pick) .avw:hover::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='4'/%3E%3C/svg%3E") center/62% no-repeat;box-shadow:0 0 0 1px var(--line)}}
+.selm .ml{user-select:none}
+.selb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;width:min(680px,calc(100% - 20px));background:var(--ink);color:var(--card);border-radius:18px;padding:8px 10px;box-shadow:0 14px 40px -12px rgba(0,0,0,.5);animation:pop .2s cubic-bezier(.2,.8,.2,1)}
+.m3l .selb{position:sticky;top:0;bottom:auto;left:auto;transform:none;width:auto;margin:-4px 0 8px}
+.selh{display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:6px}
+.selh .ib{background:none;color:inherit;box-shadow:none;padding:4px;width:30px;height:30px}
+.selh .lnk{margin-left:auto;background:none;box-shadow:none;color:inherit;opacity:.8;padding:4px 8px;font-weight:600}
+.selo{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.selo::-webkit-scrollbar{display:none}
+.selo button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 8px;background:none;color:inherit;box-shadow:none;font-size:11.5px;font-weight:600;border-radius:12px;min-width:62px}
+.selo button:hover{background:rgba(127,127,127,.18)}
+.selo button.dng{color:#fda4af}
+.ml.drg{opacity:.45}
+.dragc{position:fixed;top:-100px;left:0;background:var(--acc);color:#fff;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.ml.fresh{animation:fresh 1.6s ease}
+@keyframes fresh{0%{background:var(--tint)}100%{background:transparent}}
+.m3l .mgrp{position:sticky;top:0;z-index:2;background:var(--card);margin:0 -4px;padding-left:4px;padding-right:4px}
+/* редактор письма */
+.cmp .edt{display:flex;align-items:center;gap:2px;margin:8px 0 0;padding:4px;border-radius:12px;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.cmp .edt::-webkit-scrollbar{display:none}
+.cmp .edt button{flex:none;width:34px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--ink);box-shadow:none;border-radius:9px;font-size:15px}
+.cmp .edt button .ico{width:17px;height:17px}
+.cmp .edt button.on,.cmp .edt button:hover{background:var(--card);color:var(--acc)}
+.cmp .edt .sp{flex:1}
+.ced{min-height:220px;padding:10px 2px;outline:none;font-size:15px;line-height:1.55;overflow-wrap:anywhere;cursor:text}
+.ced.emp::before{content:attr(data-ph);color:var(--mute);pointer-events:none;position:absolute}
+.ced blockquote{margin:6px 0;padding:2px 0 2px 12px;border-left:3px solid var(--line);color:var(--mute)}
+.ced ul,.ced ol{margin:4px 0;padding-left:24px}
+.ced a{color:var(--acc)}
+.cmp.drop{box-shadow:0 0 0 2px var(--acc) inset;background:var(--tint)}
+.cfl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.cfile{position:relative;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cfile img{width:38px;height:38px;object-fit:cover;border-radius:8px;flex:none}
+.cfile .t{flex:1;min-width:0;display:flex;flex-direction:column}.cfile .t b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cfile small{color:var(--mute);font-size:12px}
+.cfile.bad{border-color:var(--bad)}.cfile.bad small{color:var(--bad)}
+.cfile .ib{background:none;box-shadow:none;color:var(--mute);width:30px;height:30px;padding:0}
+.cfile i{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);transition:width .2s}
+/* просмотр вложения */
+.attv{display:flex;justify-content:center;background:var(--card);border-radius:var(--r);padding:10px;margin-bottom:12px}
+.attv img{max-width:100%;max-height:calc(100vh - 220px);object-fit:contain;border-radius:8px}
+.attv.pdf iframe{width:100%;height:calc(100vh - 200px);border:0;border-radius:8px;background:#fff}
+.m3l .selo button{min-width:40px;padding:8px 6px}.m3l .selo button span{display:none}.m3l .selo button .ico{width:19px;height:19px}

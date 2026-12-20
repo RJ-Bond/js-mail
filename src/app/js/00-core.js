@@ -24,7 +24,7 @@ if (location.hash) try { history.replaceState(null, "", location.pathname); } ca
 
 // Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
 let PREVIEW = null;
-const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mychat", "myonb", "mywprefs", "myqr", "regdo", "reglink", "reglinkchk", "mysend", "myatt", "myfolder", "mylogoutall", "mywelcome", "mycontacts", "mysched", "myschedx", "myimport", "myprofset", "myname", "myrec", "mydraft", "myrules", "myrule"];
+const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mychat", "myonb", "mywprefs", "myqr", "regdo", "reglink", "reglinkchk", "mysend", "myatt", "myfolder", "mylogoutall", "mywelcome", "mycontacts", "mysched", "myschedx", "myimport", "myprofset", "myname", "myrec", "mydraft", "myrules", "myrule", "mybulk", "mysnooze", "myfpref", "mybook", "mysubs"];
 const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
 // Готовые ответы: общий стартовый запрос, предзагрузка, последние данные с прошлого раза
 const PRE = new Map();
@@ -64,6 +64,12 @@ async function call(action, args) {
   if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
   try { const r = await call0(action, args); BC.put(action, args, r); return r; } finally { busyOff(bs); }
+}
+// Запрос, который уйдёт даже при закрытии страницы (письмо, ещё не отправленное из-за «Отменить»)
+function beacon(action, args) {
+  const q = { action, args: args || {} };
+  if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData;
+  try { return !!(navigator.sendBeacon && navigator.sendBeacon(API, new Blob([JSON.stringify(q)], { type: "application/json" }))); } catch (x) { return false; }
 }
 async function call0(action, args) {
   const q = { action, args: args || {} };

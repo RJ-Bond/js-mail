@@ -24,6 +24,7 @@ mb_contacts() {
     mkdir -p "$BASE_DIR/contacts"; chmod 700 "$BASE_DIR/contacts"
     printf '%s' "$list" >"$f"
   fi
-  jq -cn --argjson l "$list" --arg s "$sig" '{list: $l, sig: $s}'
+  # Адресная книга — первой, затем адреса из переписки
+  jq -cn --argjson l "$list" --argjson b "$(book_get "$a")" --arg s "$sig" '{list: ([$b[] | . + {bk: true}] + [$l[] | select(.e as $e | $b | any(.e == $e) | not)]), sig: $s}'
 }
 

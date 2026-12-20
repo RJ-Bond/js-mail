@@ -59,6 +59,23 @@ RID=$(jq -r '.rules[] | select(.v == "newsletter@shop.example") | .id' <<<"$r")
 r=$(api myrule "$(jq -cn --arg i "$RID" '{op: "del", id: $i}')"); check "правило удалено" '.ok == true' "$r"
 r=$(api myrules); check "правил не осталось" '[.rules[] | select(.v == "newsletter@shop.example")] | length == 0' "$r"
 
+# Несколько писем сразу, папки (вид, подпапка, «прочитать все»), адресная книга, рассылки
+r=$(api mybulk "$(jq -cn --arg i "$MID" '{ids: [$i], op: "unread"}')"); check "несколько писем: непрочитанным" '.ok == true and .n == 1' "$r"
+r=$(api mybulk "$(jq -cn --arg i "$MID" '{ids: [$i], op: "read"}')"); check "несколько писем: прочитано" '.ok == true and .gone == false' "$r"
+r=$(api mybulk '{"ids": [], "op": "read"}'); check "несколько писем: пустой выбор — отказ" '.error != null' "$r"
+r=$(api myfolder "$(jq -cn --arg i "$IB" '{op: "read", id: $i}')"); check "папка: прочитать все" '.ok == true' "$r"
+r=$(api myfolder '{"op": "add", "name": "CI папка"}'); check "своя папка создана" '.ok == true' "$r"
+FID=$(api myfolders | jq -r '.folders[] | select(.name == "CI папка") | .id')
+r=$(api myfolder "$(jq -cn --arg p "$FID" '{op: "add", name: "CI подпапка", parent: $p}')"); check "подпапка создана" '.ok == true' "$r"
+r=$(api myfpref "$(jq -cn --arg i "$FID" '{op: "set", id: $i, c: "green", i: "work"}')"); check "цвет и значок папки" ".fp.c[\"$FID\"] == \"green\" and .fp.i[\"$FID\"] == \"work\"" "$r"
+r=$(api myfolders); check "папки: родитель и вид" "([.folders[] | select(.parent == \"$FID\")] | length == 1) and .fp.c[\"$FID\"] == \"green\"" "$r"
+SID2=$(jq -r --arg p "$FID" '.folders[] | select(.parent == $p) | .id' <<<"$r")
+api myfolder "$(jq -cn --arg i "$SID2" '{op: "del", id: $i}')" >/dev/null; r=$(api myfolder "$(jq -cn --arg i "$FID" '{op: "del", id: $i}')"); check "папки удалены" '.ok == true' "$r"
+r=$(api mybook '{"op": "add", "e": "Friend@Example.org", "n": "CI друг"}'); check "адресная книга: добавлен" '.ok == true' "$r"
+r=$(api mycontacts); check "адресная книга — первой в подсказках" '.list[0].e == "friend@example.org" and .list[0].bk == true' "$r"
+api mybook '{"op": "del", "e": "friend@example.org"}' >/dev/null
+r=$(api mysubs); check "мои рассылки" '.list | type == "array"' "$r"
+
 # Администратор: отчёт за месяц и журнал действий
 U=4242; export MAX_ADMINS="$U"
 qa() { jq -cn --arg u "$U" --arg a "$1" --argjson x "${2:-{\}}" '{uid: $u, name: "CI Admin", action: $a, args: $x}'; }

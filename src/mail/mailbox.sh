@@ -295,7 +295,7 @@ st_jmap() {
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e
-  out=$(st_jmap "$(jq -cn --argjson u "$JMAP_USING" --argjson c "$1" '{using: $u, methodCalls: $c}')" 2>&1) || {
+  out=$(st_jmap "$(jq -c --argjson u "$JMAP_USING" '{using: $u, methodCalls: .}' <<<"$1")" 2>&1) || {
     printf 'JMAP: %s\n' "$out" >&2; return 1; }
   if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then
     printf 'JMAP: %s\n' "$(jq -r '.detail // .title // .' <<<"$out" 2>/dev/null | head -c 300)" >&2

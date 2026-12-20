@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), crypto = require('crypto'), zl
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
 const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
 let n = 0, PAGE = null;
-for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app']) fs.mkdirSync(SP + '/' + d, { recursive: true });
+for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
 const put = (dir, body) => {
@@ -127,6 +127,28 @@ function api(req, res) {
   });
 }
 
+// Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
+function upload(req, res) {
+  const sid = String(req.headers['x-sid'] || '');
+  const u = sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
+  if (!u) return json(res, 401, { error: 'auth' });
+  const MAXB = 25 * 1048576;
+  if ((+req.headers['content-length'] || 0) > MAXB) return json(res, 413, { error: 'Файл больше 25 МБ' });
+  let cnt = 0;
+  try { cnt = fs.readdirSync(SP + '/up').length; } catch (e) { /* папки нет */ }
+  if (cnt > 400) return json(res, 503, { error: 'Сервер занят — попробуйте через несколько минут' });
+  body(req, MAXB, (b) => {
+    if (!b.length) return json(res, 400, { error: 'Файл пустой' });
+    let nm = '';
+    try { nm = decodeURIComponent(String(req.headers['x-name'] || '')); } catch (e) { nm = ''; }
+    nm = nm.replace(/[\x00-\x1f/\\]/g, '_').slice(0, 120) || 'файл';
+    const t = crypto.randomBytes(16).toString('hex'), f = SP + '/up/' + t;
+    fs.writeFileSync(f, b, { mode: 0o600 });
+    fs.writeFileSync(f + '.meta', JSON.stringify({ o: u.box ? 'b:' + String(u.box).toLowerCase() : String(u.id), n: nm, t: String(req.headers['content-type'] || '').slice(0, 140) }), { mode: 0o600 });
+    json(res, 200, { f: t, size: b.length });
+  });
+}
+
 // Файл по ссылке: живёт 15 минут; профиль для iPhone (в нём пароль) отдаётся один раз
 function file(res, t) {
   if (!/^[a-f0-9]{32}$/.test(t)) return text(res, 404, 'Not found');
@@ -151,7 +173,7 @@ function file(res, t) {
 // Уборка: зависшие запросы, старые файлы и ссылки
 setInterval(() => {
   const now = Date.now();
-  for (const [d, ttl] of [['req', 120e3], ['resp', 120e3], ['files', 20 * 60e3], ['tokens', 20 * 60e3]]) {
+  for (const [d, ttl] of [['req', 120e3], ['resp', 120e3], ['files', 20 * 60e3], ['tokens', 20 * 60e3], ['up', 120 * 60e3]]) {
     let list = [];
     try { list = fs.readdirSync(SP + '/' + d); } catch (e) { continue; }
     for (const x of list) {
@@ -214,6 +236,7 @@ http.createServer((req, res) => {
       return send(res, 200, 'text/html; charset=utf-8', PAGE.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
+    if (req.method === 'POST' && rest === 'up') return upload(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
