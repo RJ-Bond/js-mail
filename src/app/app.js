@@ -6,6 +6,7 @@
 @@include js/03-widgets.js
 @@include js/04-common.js
 @@include js/05-icons.js
+@@include js/06-i18n.js
 @@include js/10-jobs.js
 @@include js/11-pwa.js
 @@include js/20-dash.js

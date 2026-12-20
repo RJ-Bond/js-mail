@@ -22,7 +22,7 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   fi
   local wb
   if wb=$(web_button "$uid"); then rows+=("$(kb_row "✨ ${wb#* }")"); fi
-  rows+=("$(kb_row "🔗 У меня уже есть ящик|u/link")" "$(kb_row "📲 Как настроить почту|u/help" "🛠 Я администратор|u/admreq")")
+  rows+=("$(kb_row "🔗 У меня уже есть ящик|u/link")" "$(kb_row "📲 Как настроить почту|u/help" "🛠 Я администратор|u/admreq")" "$(bot_lang_row "$uid")")
   scr "$(mx_msg "👋" "$title" "${L[@]}")" "$(kb "${rows[@]}")"
 }
 
@@ -96,7 +96,7 @@ bot_user_box() { # UID АДРЕС
   rows+=("$(kb_row "🔐 Новый пароль|u/pass" "🔑 Пароль для телефона|u/app")"
         "$(kb_row "$( [[ $vac == true ]] && echo "🏖️ Выключить автоответ" || echo "🏖️ Автоответ")|u/vac" "↪️ Пересылка|u/fwd")"
         "$(kb_row "$( [[ $w == 1 ]] && echo "🔕 Не присылать письма" || echo "📩 Письма в MAX")|u/watch" "📲 Настроить почту|u/help")"
-        "$(kb_row "🔄 Обновить|u/home")")
+        "$(kb_row "🔄 Обновить|u/home" "$(bot_lang_btn "$uid")")")
   local nm="${BU_NAME:-}"
   [[ -n "$nm" ]] || nm=$(mu_line "$uid" | cut -f4)
   [[ "$nm" == "-" ]] && nm=""
@@ -312,6 +312,10 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
   cancel=$(kb "$(kb_row "✖ Отмена|u/home")")
   case "$act" in
     home) rm -f "$wait"; body=$(bot_user_home "$uid" "$chat") ;;
+    lang)
+      [[ "$arg" =~ ^(ru|en)$ ]] || { bot_answer "$cb" "" ""; return 0; }
+      bot_lang_set "$uid" "$chat" "$arg"; BOT_LANG="$arg"
+      bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "$([[ "$arg" == en ]] && echo "🌐 English" || echo "🌐 Русский")"; return 0 ;;
     help)
       if [[ -z "$arg" ]]; then body=$(bot_help_menu "$a")
       else

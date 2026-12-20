@@ -13,8 +13,10 @@ bad() { printf '  \033[31m✖\033[0m %s\n' "$1"; fail=1; }
 skip() { printf '  \033[33m–\033[0m %s\n' "$1"; }
 
 if bash build.sh --check >/dev/null 2>&1; then ok "install.sh собран из src/"; else bad "install.sh не совпадает с src/ — запустите ./build.sh"; fi
-if bash -n install.sh && bash -n tests/web-api.sh; then ok "синтаксис bash"; else bad "синтаксис bash"; fi
-if grep -rlq $'\r' install.sh build.sh src tests; then bad "есть CRLF: $(grep -rl $'\r' install.sh build.sh src tests | head -n 3 | tr '\n' ' ')"; else ok "окончания строк LF"; fi
+if bash -n install.sh && bash -n tests/web-api.sh && bash -n tests/bot.sh; then ok "синтаксис bash"; else bad "синтаксис bash"; fi
+# Текстовые файлы; скриншоты UI-теста (tests/ui/out) и картинки не проверяем
+crlf=$(grep -rlI --exclude-dir=out $'\r' install.sh build.sh src tests | head -n 3 | tr '\n' ' ')
+if [[ -n "$crlf" ]]; then bad "есть CRLF: $crlf"; else ok "окончания строк LF"; fi
 dup=$(grep -ohE '^[a-z_][a-z0-9_]*\(\) [{(]' install.sh | sed 's/().*//' | sort | uniq -d)
 if [[ -z "$dup" ]]; then ok "имена функций не повторяются"; else bad "функции объявлены дважды: $(tr '\n' ' ' <<<"$dup")"; fi
 
@@ -32,8 +34,21 @@ else
   skip "node не установлен — JS не проверен"
 fi
 
+# JMAP: больше 16 вызовов jm делит на части, не разрывая ссылки (#ids → resultOf)
+if command -v jq >/dev/null 2>&1; then
+  eval "$(sed -n '/^JM_MAX=16$/,/^jm_big() {$/p' install.sh | sed '$d')"
+  calls=$(jq -cn '[range(0; 40) | if . % 5 == 1 then ["Email/get", {"#ids": {resultOf: ("c\(. - 1)"), name: "Email/query", path: "/ids"}}, "c\(.)"] else ["Email/query", {}, "c\(.)"] end]')
+  parts=$(jm_split_calls "$calls" 2>/dev/null)
+  if jq -se --argjson c "$calls" 'all(.[]; length <= 16) and ([.[][][2]] | sort) == ($c | map(.[2]) | sort)
+      and all(.[]; [.[][2]] as $in | all(.[] | select(.[1]["#ids"]); .[1]["#ids"].resultOf as $r | $in | index($r)))' >/dev/null 2>&1 <<<"$parts"; then
+    ok "JMAP: большие запросы делятся по 16, ссылки не разрываются"
+  else bad "JMAP: jm_split_calls делит неверно"; fi
+else
+  skip "jq не установлен — разбиение JMAP не проверено"
+fi
+
 if command -v shellcheck >/dev/null 2>&1; then
-  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
+  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
 else
   skip "shellcheck не установлен"
 fi

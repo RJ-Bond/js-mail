@@ -75,7 +75,31 @@ async function bookSheet(pre) {
   const list = () => (L.length ? L.map(row).join("") : '<div class="muted" style="margin:4px 0 8px">Пока пусто. Адреса из книги первыми подсказываются, когда вы пишете письмо.</div>');
   const m = sheet("<h3>" + ic("user") + ' Адресная книга</h3><div class="list" id="bkl">' + list() + '</div><div class="rform"><div class="lbl">Новый контакт</div>' +
     '<input id="bkn" maxlength="80" placeholder="Имя"><input id="bke" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="адрес@почта.ру">' +
-    '<div class="btns"><button id="bka">' + ic("plus") + "Сохранить</button></div></div>");
+    '<div class="btns"><button id="bka">' + ic("plus") + "Сохранить</button></div></div>" +
+    '<div class="rform"><div class="lbl">Загрузить контакты</div><div class="muted">Файл vCard (.vcf) или CSV. <b>Gmail:</b> contacts.google.com → «Экспортировать» → vCard или Google CSV. <b>Яндекс:</b> Почта → «Контакты» → «⋯» → «Сохранить контакты в файл». <b>iPhone:</b> iCloud.com → «Контакты» → выбрать все → «Экспортировать vCard». <b>Outlook:</b> «Люди» → «Управление» → «Экспорт контактов».</div>' +
+    '<div class="btns"><label class="btn sec" for="bkf">' + ic("clip") + 'Выбрать файл</label><input type="file" id="bkf" accept=".vcf,.vcard,.csv,text/vcard,text/x-vcard,text/csv" hidden></div><div class="muted" id="bki"></div></div>');
+  m.querySelector("#bkf").onchange = async (ev) => {
+    const f = ev.target.files && ev.target.files[0], st = m.querySelector("#bki");
+    ev.target.value = "";
+    if (!f) return;
+    if (f.size > 8 * 1048576) return toast("Файл больше 8 МБ", true);
+    let c;
+    try { c = bookParse(await bookRead(f)); } catch (x) { return toast("Не удалось прочитать файл", true); }
+    if (!c.length) return toast("В файле не нашлось адресов почты", true);
+    if (!(await ask("Загрузить " + c.length + " " + plural(c.length, "адрес", "адреса", "адресов") + "? Уже записанные в книге не изменятся, у них только дополнится пустое имя.", { ok: "Загрузить" }))) return;
+    let add = 0, upd = 0, skip = 0;
+    try {
+      for (let i = 0; i < c.length && i < 3000; i += 300) {
+        st.textContent = "Загружаю… " + Math.min(i + 300, c.length) + " из " + c.length;
+        const r = await call("mybook", { op: "import", list: c.slice(i, i + 300) });
+        add += r.add || 0; upd += r.upd || 0; skip += r.skip || 0;
+      }
+      st.textContent = "";
+      toast("Добавлено: " + add + (upd ? ", дополнено имён: " + upd : "") + (skip ? ", пропущено: " + skip : ""));
+      L = (await call("mybook", { op: "list" })).list || [];
+      m.querySelector("#bkl").innerHTML = list(); bind();
+    } catch (x) { st.textContent = ""; fail(x); }
+  };
   if (pre) { m.querySelector("#bkn").value = pre.n || ""; m.querySelector("#bke").value = pre.e || ""; }
   const bind = () => {
     m.querySelectorAll("[data-bw]").forEach((b) => (b.onclick = () => { m.close(); compose({ to: b.dataset.bn ? b.dataset.bn.replace(/[<>",;]/g, "") + " <" + b.dataset.bw + ">" : b.dataset.bw }); }));
@@ -94,6 +118,58 @@ async function bookSheet(pre) {
       m.querySelector("#bkl").innerHTML = list(); bind(); m.querySelector("#bkn").value = ""; m.querySelector("#bke").value = "";
     } catch (x) { fail(x); } finally { b.disabled = false; }
   };
+}
+
+// Файл контактов: UTF-8, а если в нём «кракозябры» — Windows-1251 (старые выгрузки Outlook и Яндекса)
+async function bookRead(f) {
+  const b = await f.arrayBuffer();
+  let t = new TextDecoder("utf-8").decode(b);
+  if (/\uFFFD/.test(t)) { try { t = new TextDecoder("windows-1251").decode(b); } catch (x) { /* нет такой кодировки */ } }
+  return t.replace(/^\uFEFF/, "");
+}
+// vCard (Gmail, Яндекс, iPhone, Android) или CSV (Google CSV, Outlook, Яндекс) → [{e, n}]
+function bookParse(t) {
+  const out = [], seen = new Set();
+  const put = (e0, n) => { const e1 = String(e0 || "").trim().toLowerCase().replace(/^mailto:/, ""); if (/^[^@\s<>",;]+@[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(e1) && !seen.has(e1)) { seen.add(e1); out.push({ e: e1, n: String(n || "").replace(/\s+/g, " ").trim().slice(0, 80) }); } };
+  if (/BEGIN:VCARD/i.test(t)) {
+    const qp = (s) => { try { return decodeURIComponent(s.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, "%$1")); } catch (x) { return s; } };
+    const lines = t.replace(/\r\n|\r/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+    let n = "", fn = "", em = [];
+    for (const l of lines) {
+      const i = l.indexOf(":"); if (i < 0) continue;
+      const k = l.slice(0, i).toUpperCase(), v0 = l.slice(i + 1), v = /QUOTED-PRINTABLE/.test(k) ? qp(v0) : v0;
+      const un = (s) => s.replace(/\\([,;nN\\])/g, (x, c) => (c === "n" || c === "N" ? " " : c));
+      if (k === "BEGIN") { n = ""; fn = ""; em = []; }
+      else if (/^(ITEM\d+\.)?FN\b/.test(k)) fn = un(v);
+      else if (/^(ITEM\d+\.)?N\b/.test(k)) { const p = v.split(";").map(un); n = [p[1], p[2], p[0]].filter(Boolean).join(" "); }
+      else if (/^(ITEM\d+\.)?EMAIL\b/.test(k)) em.push(v.trim());
+      else if (k === "END") { em.forEach((x) => put(x, fn || n)); em = []; }
+    }
+    return out;
+  }
+  // CSV: разделитель — запятая или точка с запятой, поля в кавычках
+  const sep = (t.split("\n")[0].match(/;/g) || []).length > (t.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(f); f = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  if (rows.length < 2) return out;
+  const h = rows[0].map((x) => x.trim().toLowerCase());
+  const col = (re) => h.findIndex((x) => re.test(x));
+  const ce = h.map((x, i) => (/e-?mail|почт|адрес эл/.test(x) && !/type|тип|label|метка/.test(x) ? i : -1)).filter((i) => i >= 0);
+  const cn = col(/^(name|display name|отображаемое имя|имя и фамилия|полное имя|full name)$/), cf = col(/^(first name|given name|имя)$/), cl = col(/^(last name|family name|фамилия)$/);
+  for (const r of rows.slice(1)) {
+    const nm = cn >= 0 && r[cn] ? r[cn] : [cf >= 0 ? r[cf] : "", cl >= 0 ? r[cl] : ""].filter(Boolean).join(" ");
+    const es = ce.length ? ce.map((i) => r[i] || "") : r.filter((x) => /@/.test(x));
+    es.forEach((x) => String(x).split(/\s*:::\s*|[\s,;]+/).forEach((y) => put(y, nm)));
+  }
+  return out;
 }
 
 // Мои рассылки: кто присылает, сколько, отписаться или заблокировать
@@ -126,14 +202,18 @@ async function subsPage() {
 }
 
 // Почта по папкам, по 25 писем; fid — с какой папки начать (по умолчанию «Входящие»)
-async function mailsPage(fid) {
+async function mailsPage(fid, acc) {
   if (PREVIEW) return toast(NOPV, true);
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
+  SHBOX = acc || "";
   const m = W3
     ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
     : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search"></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
+  const acc0 = SHBOX, oc0 = m.onclose;
+  m.onclose = () => { if (SHBOX === acc0) SHBOX = ""; if (oc0) oc0(); };
+  accBar(m, acc0);
   m.querySelector("#mnew").onclick = () => compose();
   const schedBtn = () => call("mysched").then((r) => {
     const n = (r.list || []).length, old = m.querySelector("#msch"); if (old) old.remove();
@@ -387,4 +467,17 @@ async function mailsPage(fid) {
     total = r.total; pos += top.length; head(); bind(); counts();
   }, 30000);
   open(cur);
+}
+// Переключатель «мой ящик / общие» над письмами — если пользователь участник общего ящика
+function accBar(m, acc0) {
+  call("myshared").then((r) => {
+    const L = r.list || [];
+    if (!L.length || !m.isConnected) return;
+    const d = document.createElement("div"); d.className = "accb";
+    d.innerHTML = ic("userp") + '<div class="seg">' + [{ a: "", name: "Мой ящик" }].concat(L).map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '" title="' + e(x.a || myBox()) + '">' + e(x.a ? x.a.split("@")[0] + "@" : x.name) + "</button>").join("") + "</div>";
+    d.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
+    const host = m.querySelector(".m3f") || m.querySelector(".pgc");
+    host.insertAdjacentElement("afterbegin", d);
+    if (acc0) { const t = m.querySelector(".pghd b"); if (t) t.textContent = "Общий ящик " + acc0; }
+  }).catch(() => null);
 }

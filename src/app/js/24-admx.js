@@ -8,7 +8,7 @@ function CNM(n) {
 }
 // Паспорт сервера: версии, IP, система, время работы, обновления — одной строкой фишек
 function passport(d) {
-  const p = d.pass || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0);
+  const p = d.pass || {}, os = d.os || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0) + (os.n > 0 ? 1 : 0);
   const chip = (i, t, attr, c) => '<span class="ppc' + (c ? " " + c : "") + '"' + (attr || "") + ">" + ic(i) + t + "</span>";
   return '<div class="pport" data-dk="pass">' +
     chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"') +
@@ -16,7 +16,10 @@ function passport(d) {
     (p.ip ? chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap") : "") +
     (p.os ? chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"') : "") +
     chip("clock", "работает <b>" + e(d.uptime) + "</b>", ' title="Время с последней перезагрузки"') +
-    (upd ? chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "warn tap") : chip("ok", "всё обновлено", "", "ok")) + "</div>";
+    chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap") +
+    (d.stp !== undefined ? chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap") : "") +
+    (upd ? chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "warn tap") : chip("ok", "всё обновлено", "", "ok")) +
+    (os.reboot ? chip("refresh", "нужна перезагрузка", ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot) + '"', "warn tap") : "") + "</div>";
 }
 // Две колонки на широком экране: слева карточки, справа живая лента событий и заявки
 const dsplit = () => window.innerWidth >= 1180;
@@ -194,4 +197,58 @@ function hourChart(list) {
   }
   s += "</svg>";
   return { html: s, all: all, bad: bad, h0: h0 };
+}
+// Внешний сторож: сервер раз в 30 минут шлёт «я жив» в healthchecks.io или Uptime Kuma.
+// Пропал сервер (свет, интернет, зависание) — сервис сам напишет на почту или в Telegram
+async function monSheet() {
+  let r;
+  try { r = await call("adm_monitor", { op: "st" }); } catch (x) { return fail(x); }
+  const st = r.on
+    ? '<div class="status"><span class="ic">' + ic("eye") + "</span><div><b>Сторож включён</b><div class=\"muted\">" + e(r.kind === "kuma" ? "Uptime Kuma" : "healthchecks") + " · " + e(r.host) +
+      (r.last ? " · последний сигнал " + ago(r.last.ts) + (r.last.ok ? "" : ' · <span style="color:var(--bad)">сервис не ответил</span>') : "") + "</div></div></div>"
+    : "";
+  const m = sheet("<h3>" + ic("eye") + ' Внешний сторож</h3><p class="muted">Если пропадёт свет или интернет или зависнет сервер, ни бот, ни панель ничего не сообщат — они на этом же сервере. Поэтому сервер каждые 30 минут шлёт сигнал «я жив» во внешний сервис. Нет сигнала час — сервис сам пришлёт вам письмо или сообщение в Telegram.</p>' + st +
+    (r.on ? '<div class="btns"><button id="mot">' + ic("send") + 'Отправить сигнал</button><button class="sec dng" id="moo">' + ic("x") + "Выключить</button></div>"
+      : '<div class="steps">' + [["Зарегистрируйтесь на healthchecks.io", 'Бесплатно: <a href="https://healthchecks.io" target="_blank" rel="noopener">healthchecks.io</a> → «Sign Up», вход по ссылке из письма.'],
+        ["Создайте проверку", "«Add Check» → «Change Schedule…»: Period — 30 minutes, Grace Time — 30 minutes → «Save»."],
+        ["Вставьте Ping URL", "Адрес вида https://hc-ping.com/1a2b… — сюда. Свой Uptime Kuma тоже подойдёт: монитор «Push», адрес Push URL."]]
+        .map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
+        '<input id="mou" type="url" autocomplete="off" spellcheck="false" placeholder="https://hc-ping.com/…"><div class="btns"><button class="big" id="mos">' + ic("check") + "Включить</button></div>"));
+  const run = async (op, a) => { try { const z = await call("adm_monitor", Object.assign({ op: op }, a || {})); toast(z.message); m.close(); if (op !== "test") vDash(); } catch (x) { fail(x); } };
+  if (m.querySelector("#mos")) m.querySelector("#mos").onclick = () => run("set", { url: m.querySelector("#mou").value.trim() });
+  if (m.querySelector("#mot")) m.querySelector("#mot").onclick = () => run("test");
+  if (m.querySelector("#moo")) m.querySelector("#moo").onclick = async () => { if (await ask("Выключить сторожа? Сервис перестанет получать сигналы и сообщит, что сервер пропал, — удалите проверку и там.")) run("off"); };
+}
+// Публичная страница состояния: ссылка, «Идут работы», скрыть / показать
+async function stpSheet() {
+  let r;
+  try { r = await call("adm_status", { op: "st" }); } catch (x) { return fail(x); }
+  const s = r.s || {}, mt = s.state === "maint";
+  const lbl = { ok: "Всё работает", down: "Есть сбой: " + (s.svc || []).filter((x) => !x.ok).map((x) => x.n).join(", "), maint: "Идут работы: " + (s.note || "") }[s.state] || "Ещё нет данных";
+  const m = sheet("<h3>" + ic("globe") + ' Страница состояния</h3><p class="muted">Открывается без входа: пользователи сами видят, работает ли почта, и не пишут «у меня не приходят письма». Сервер проверяет приём, отправку и чтение почты каждые 5 минут. Адресов, IP и текстов ошибок на странице нет.</p>' +
+    (r.on ? '<div class="status"><span class="ic">' + ic(s.state === "ok" ? "check" : "zap") + "</span><div><b>" + e(lbl) + '</b><div class="muted">' + (s.up30 !== undefined ? "доступность за 30 дней " + e(s.up30) + "%" : "") + (s.ts ? " · проверено " + ago(s.ts) : "") + "</div></div></div>" +
+      '<div class="secret">' + e(r.url) + '</div><div class="btns"><button class="sec" id="stc">' + ic("copy") + 'Скопировать</button><button class="sec" id="sto">' + ic("link") + "Открыть</button></div>" +
+      "<h4>Работы на сервере</h4>" + (mt ? '<div class="btns"><button id="stm0">' + ic("check") + "Работы завершены</button></div>"
+        : '<input id="stn" type="text" maxlength="200" placeholder="Например: обновляем сервер, до 23:30"><div class="btns"><button class="sec" id="stm">' + ic("sliders") + "Идут работы</button></div>") +
+      '<div class="btns"><button class="sec dng" id="sth">' + ic("ban") + "Скрыть страницу</button></div>"
+      : '<div class="btns"><button class="big" id="sts">' + ic("globe") + "Открыть страницу</button></div>"));
+  const run = async (op, a) => { try { const z = await call("adm_status", Object.assign({ op: op }, a || {})); toast(z.message || "Готово"); m.close(); vDash(); } catch (x) { fail(x); } };
+  const q = (s2) => m.querySelector(s2);
+  if (q("#stc")) q("#stc").onclick = () => copyText(r.url);
+  if (q("#sto")) q("#sto").onclick = () => openLink(r.url);
+  if (q("#stm")) q("#stm").onclick = () => run("maint", { note: q("#stn").value.trim() });
+  if (q("#stm0")) q("#stm0").onclick = () => run("maintoff");
+  if (q("#sth")) q("#sth").onclick = async () => { if (await ask("Скрыть страницу состояния? По ссылке будет «не найдено». Открыть снова можно здесь же.")) run("hide"); };
+  if (q("#sts")) q("#sts").onclick = () => run("show");
+}
+// Debian: сколько пакетов ждёт (и сколько — безопасность), нужна ли перезагрузка
+function osUpdHtml(os, busy) {
+  const n = os.n || 0;
+  return '<div class="up osu"><span class="tic">' + ic("cpu") + '</span><div class="t"><b>Система Debian</b><div class="muted">' +
+    (n ? n + " " + plural(n, "пакет", "пакета", "пакетов") + (os.sec ? ' · <span style="color:var(--bad)">безопасность: ' + os.sec + "</span>" : "") : "пакеты обновлены") +
+    (os.auto ? " · заплатки безопасности ставятся сами" + (os.ua ? " (" + ago(os.ua) + ")" : "") : "") +
+    (os.reboot ? '<br><span style="color:var(--warn)">Нужна перезагрузка: ' + e(os.reboot) + "</span>" : "") + "</div>" +
+    (os.pkgs && os.pkgs.length ? '<details class="osp"><summary class="muted">Что обновится</summary><div class="muted">' + e(os.pkgs.join(", ")) + (n > os.pkgs.length ? " и ещё " + (n - os.pkgs.length) : "") + "</div></details>" : "") + "</div></div>" +
+    '<div class="btns">' + (n ? '<button class="sec" id="osupd"' + (busy ? " disabled" : "") + ">" + ic("up") + "Обновить Debian</button>" : "") +
+    (os.reboot ? '<button class="sec" id="osrb"' + (busy ? " disabled" : "") + ">" + ic("refresh") + "Перезагрузить</button>" : "") + "</div>";
 }

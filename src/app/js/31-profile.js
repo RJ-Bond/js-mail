@@ -64,6 +64,7 @@ function looksHtml() {
     '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
+    langSeg() +
     '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. Оформление запоминается на этом устройстве.</div></div>';
 }
 function looksBind(M, again) {
@@ -73,6 +74,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => set("fs", b.dataset.fs)));
   M.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => set("dense", b.dataset.dn)));
   M.querySelectorAll("[data-ml]").forEach((b) => (b.onclick = () => set("mlight", b.dataset.ml)));
+  langBind(M);
 }
 const pfRow = (k, icn, t, v, warn) => '<div class="li" data-pe="' + k + '"><span class="tic"' + (warn ? ' style="--c:var(--warn)"' : "") + ">" + ic(icn) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + v + "</div></div>" + ic("chev", "chev") + "</div>";
 
@@ -105,6 +107,7 @@ async function vProf() {
     pfRow("tz", "clock", "Часовой пояс", e(tzName(p.tz)) + " · для уведомлений и поздравлений") +
     pfRow("rec", "mail", "Запасной адрес", p.rec ? e(p.rec) + (p.recok ? " · подтверждён" : " · не подтверждён") : "не указан — нужен, если забудете пароль", !p.recok) + "</div></div>";
   h += secHtml(secItems(d, x, p));
+  if (!PREVIEW) h += '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
   if (x) {
     h += '<div class="card" id="mydev"><h2>' + ic("phone") + " Мои устройства</h2>" + (x.apps.length ? x.apps.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic("phone") + '</span><div class="t"><div class="a">' + e(a.desc || "без названия") + '</div><div class="muted">свой пароль' + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : "") + "</div></div>" +
       (a.id ? '<button class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" aria-label="Удалить">' + ic("trash") + "</button>" : "") + "</div>").join("") : empty("phone", "Отдельных паролей нет", "Все устройства входят основным паролем. Свой пароль у телефона пригодится, если он потеряется.")) +
@@ -174,8 +177,9 @@ async function vProf() {
     try { await call("myappdel", { id: b.dataset.ad }); toast("Устройство отключено"); again(); } catch (y) { fail(y); }
   }));
   if ($("#ma2")) $("#ma2").onclick = () => (PREVIEW ? call("myapp").catch(fail) : addDevice(again));
+  if ($("#pfweb")) webSec($("#pfweb"));
   // Почта и уведомления
-  M.querySelector("[data-sig]").onclick = () => sigSheet(d.sig, name, d.a, async (t) => { await call("mysig", { text: t }); again(); });
+  M.querySelector("[data-sig]").onclick = () => sigSheet(d.sig, name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); again(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) });
   onTg(M, {
     fwd: async (on) => { if (on) { myFwd(d); return false; } await call("myfwd", { to: "off" }); toast("Пересылка выключена"); again(); },
     vac: async (on) => { if (on) { myVac(d); return false; } await call("myvac", { on: false }); toast("Автоответ выключен"); again(); },
@@ -276,9 +280,67 @@ function forgotSheet(inf) {
     try {
       const r = await pre("wreset", { addr: A.value.trim(), code: C.value });
       m.close(); hap("n", "success");
+      if (r.need2fa) { secretSheet("Новый пароль", A.value.trim(), r.password, "Старый пароль больше не работает. Войдите с ним — сайт спросит код из приложения-аутентификатора."); return; }
       secretSheet("Новый пароль", A.value.trim(), r.password, "Старый пароль больше не работает — обновите его в почтовых программах. Вы уже вошли на сайт.");
       loggedIn();
     } catch (y) { S.className = "rst bad"; S.textContent = y.message; C.select(); }
   };
   setTimeout(() => A.focus(), 300);
+}
+// Вход на сайт: второй фактор, где выполнен вход, «Выйти на сайте везде»
+async function webSec(C) {
+  let st, ss;
+  try { [st, ss] = await Promise.all([call("my2fa", { op: "st" }), call("mywebsess")]); } catch (x) { C.remove(); return; }
+  if (!C.isConnected) return;
+  const ttl = ss.admin ? "Вы администратор — вход на сайт действует сутки." : "Вход на сайт действует 30 дней или до закрытия браузера.";
+  C.innerHTML = "<h2>" + ic("shield") + " Вход на сайт</h2>" +
+    tgl("tfa", "Код из приложения", st.on ? "включён · резервных кодов: " + st.left : "второй шаг после пароля: 6 цифр из Яндекс Ключа, Google Authenticator и т. п.", st.on, "lock") +
+    (st.on || !ss.admin ? "" : '<div class="tfwarn">' + ic("shield") + "<span>У ящика администратора второй фактор особенно важен: по паролю открывается панель сервера.</span></div>") +
+    '<div class="lbl">Входы паролем на сайт</div>' +
+    (ss.list.length ? ss.list.map((l) => '<div class="li" style="cursor:default"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(l.org || (innerIp(l.ip) ? "внутренняя сеть" : "IP " + l.ip)) + (l.live ? ' <span class="pill ok">действует</span>' : "") + '</div><div class="muted">' + e(l.ip) + " · " + ago(isoTs(l.ts)) + "</div></div></div>").join("")
+      : '<div class="muted">На сайт паролем этого ящика ещё не входили.</div>') +
+    '<div class="muted" style="margin-top:8px">' + ttl + "</div>" +
+    '<div class="btns"><button class="sec dng" id="wsout">' + ic("logout") + "Выйти на сайте везде</button></div>";
+  moreRows(C, 3);
+  C.querySelector("#wsout").onclick = async () => {
+    if (!(await ask("Завершить все входы на сайт паролем? Пароль не меняется, почтовые программы продолжат работать." + (ME.web ? " Этот браузер останется в почте." : "")))) return;
+    try { const r = await call("mywebout"); toast(r.message); webSec(C); } catch (y) { fail(y); }
+  };
+  onTg(C, { tfa: async (on) => { if (on) { tfaSetup(() => webSec(C)); return false; } tfaOff(() => webSec(C)); return false; } });
+}
+async function tfaSetup(after) {
+  let r;
+  try { r = await call("my2fa", { op: "new" }); } catch (x) { return fail(x); }
+  const i = r.svg.indexOf("<svg"), sec = r.secret.replace(/(.{4})/g, "$1 ").trim();
+  const m = sheet("<h3>" + ic("shield") + ' Код из приложения</h3><p class="muted">1. Установите приложение-аутентификатор: Яндекс Ключ, Google Authenticator, Microsoft Authenticator или 1Password.<br>2. Отсканируйте код' + (wide() ? " телефоном" : "") + " или добавьте ключ вручную.</p>" +
+    (i >= 0 ? '<div class="qr">' + r.svg.slice(i) + "</div>" : "") +
+    '<div class="tfk"><code>' + e(sec) + '</code><button class="sec ib" id="tfcp" aria-label="Скопировать">' + ic("copy") + "</button></div>" +
+    (wide() ? "" : '<div class="btns"><a class="btn sec" href="' + e(r.uri) + '">' + ic("share") + "Открыть в приложении</a></div>") +
+    '<div class="lbl">3. Введите 6 цифр из приложения</div><input id="tfn" class="tfc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><div class="rst" id="tfs"></div>' +
+    '<div class="btns"><button id="tfon" disabled>' + ic("check") + "Включить</button></div>");
+  const N = m.querySelector("#tfn"), O = m.querySelector("#tfon"), S = m.querySelector("#tfs");
+  m.querySelector("#tfcp").onclick = () => copyText(r.secret, "Ключ скопирован");
+  N.oninput = () => { N.value = N.value.replace(/\D/g, "").slice(0, 6); O.disabled = N.value.length !== 6; };
+  O.onclick = async () => {
+    O.disabled = true;
+    try {
+      const z = await call("my2fa", { op: "on", code: N.value });
+      m.close(); hap("n", "success"); after();
+      const b = sheet("<h3>" + ic("key") + ' Резервные коды</h3><p class="muted">Если телефон потеряется — войдите одним из этих кодов. Каждый работает один раз. Сохраните их в надёжном месте: больше они не покажутся.</p>' +
+        '<div class="tfbk">' + z.codes.map((c) => "<code>" + e(c) + "</code>").join("") + "</div>" +
+        '<div class="btns"><button id="tfbc">' + ic("copy") + 'Скопировать все</button><button class="sec" id="tfbx">Сохранил</button></div>');
+      b.querySelector("#tfbc").onclick = () => copyText(z.codes.join("\n"), "Коды скопированы");
+      b.querySelector("#tfbx").onclick = () => b.close();
+    } catch (y) { S.className = "rst bad"; S.textContent = y.message; N.select(); O.disabled = false; }
+  };
+  setTimeout(() => N.focus(), 300);
+}
+function tfaOff(after) {
+  const m = sheet("<h3>" + ic("lock") + ' Выключить второй фактор?</h3><p class="muted">Вход на сайт снова будет только по паролю. Подтвердите кодом из приложения или резервным кодом.</p>' +
+    '<input id="tfx" class="tfc" autocomplete="one-time-code" maxlength="12" placeholder="код"><div class="rst" id="tfs"></div><div class="btns"><button class="dng" id="tfxo">' + ic("x") + "Выключить</button></div>");
+  const X = m.querySelector("#tfx"), S = m.querySelector("#tfs");
+  m.querySelector("#tfxo").onclick = async () => {
+    try { const r = await call("my2fa", { op: "off", code: X.value.trim() }); m.close(); toast(r.message); after(); } catch (y) { S.className = "rst bad"; S.textContent = y.message; X.select(); }
+  };
+  setTimeout(() => X.focus(), 300);
 }

@@ -1,0 +1,106 @@
+// Подставной сервер для проверки вида мини-приложения (только для стенда)
+(function () {
+  const P = new URLSearchParams(location.search);
+  const scn = P.get("s") || "admin";
+  const theme = P.get("theme") || "";
+  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: "violet", onb: 1 })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
+  if (scn !== "login") { try { sessionStorage.setItem("jsm_sid", "test"); } catch (x) {} }
+  const now = Math.floor(Date.now() / 1000);
+  const iso = (s) => new Date((now - s) * 1000).toISOString();
+  const days = Array.from({ length: 30 }, (_, i) => ({ d: String((i % 28) + 1).padStart(2, "0") + ".12", in: (i * 7) % 23, out: (i * 3) % 9, spam: i % 4 }));
+  const boxes = [
+    ["ivan@example.com", "Иван Петров", 1.2e9, 5368709120, true, 1, 3600],
+    ["anna@example.com", "Анна Смирнова", 4.9e9, 5368709120, true, 0, 86400 * 2],
+    ["info@example.com", "", 0.3e9, 0, true, 0, 0],
+    ["sales@example.com", "Отдел продаж", 2.2e9, 10737418240, false, 0, 600],
+    ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
+  ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "" }));
+  const R = {
+    me: { role: "admin", name: "Админ", host: "mail.example.com", version: "1.34.0", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
+    dash: {
+      services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
+      mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
+      health: { ts: now - 1800, n: 0, stale: false, problems: [], cats: "" }, queue: 0, people: { requests: 1, users: 4 },
+      backup: { conf: true, last: now - 7200 }, ssl: 62, version: "1.34.0", newv: "", uptime: "12 дн. 3 ч",
+      mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: null, dparts: null,
+      lupd: { cont: now - 86400 * 3, self: now - 86400 }, wm: { rc: true, label: "Roundcube", url: "https://webmail.example.com" },
+    },
+    boxes: { boxes: boxes, domains: ["example.com"], quota: 5, dq: { "example.com": { def: 5, lim: 100 } }, disk: { used: 18e9, total: 40e9 } },
+    myfolders: { folders: [{ id: "f1", role: "inbox", name: "Inbox", total: 42, unread: 3 }, { id: "f2", role: "sent", name: "Sent", total: 17 }, { id: "f3", role: "drafts", name: "Drafts", total: 1 }, { id: "f4", role: "junk", name: "Junk", total: 5 }, { id: "f5", role: "trash", name: "Trash", total: 2 }, { id: "f6", role: "", name: "Проекты", total: 6 }] },
+    mymails: { total: 42, list: [
+      { id: "m1", from: "Анна Смирнова", to: "", subj: "Отчёт за ноябрь", prev: "Привет! Отправляю отчёт, посмотри, пожалуйста, до пятницы…", ts: iso(600), seen: false, att: true },
+      { id: "m2", from: "Яндекс", subj: "Вход в аккаунт", prev: "Выполнен вход с нового устройства", ts: iso(7200), seen: false },
+      { id: "m3", from: "Иван Петров", subj: "Re: встреча", prev: "Давай в четверг в 15:00", ts: iso(86400 + 100), seen: true },
+      { id: "m4", from: "Сервис доставки", subj: "Ваш заказ в пути", prev: "Трек-номер: 12345", ts: iso(86400 * 3), seen: true },
+      { id: "m5", from: "Mailer-Daemon", subj: "Не доставлено", prev: "", ts: iso(86400 * 9), seen: true, dsn: true },
+    ] },
+    mymail: { subj: "Отчёт за ноябрь", from: "Анна Смирнова <anna@example.com>", fe: "anna@example.com", rt: "anna@example.com", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(600), role: "inbox",
+      text: "Привет!\n\nОтправляю отчёт за ноябрь. Посмотри, пожалуйста, до пятницы — особенно раздел про продажи.\n\nСпасибо,\nАнна", att: [{ name: "отчёт-ноябрь.pdf", size: 482000, type: "application/pdf" }] },
+    winfo: { host: "mail.example.com", domains: ["example.com"], mode: "open", web: true, max: true, quota: 5 },
+    box: { box: Object.assign({}, boxes[0], { fw: "", vac: false, sig: "", unread: 3 }) },
+    box_more: {},
+    events: { events: [] },
+    mymailact: { ok: true, message: "Перенесено в «Корзину»", gone: true },
+  };
+  R.myfolders.folders.push({ id: "f7", role: "", name: "Клиенты", total: 3, unread: 1, parent: "f6" }, { id: "f8", role: "", name: "Отложено", total: 1, parent: "" });
+  R.myfolders.fp = { c: { f6: "green" }, i: { f6: "work" }, o: [], h: [] };
+  R.mymails.list.forEach((x, i) => { x.fe = ["anna@example.com", "noreply@yandex.ru", "ivan@example.com", "news@shop.ru", "mailer-daemon@x"][i]; });
+  { const ml = R.mymails; R.mymails = (a) => (a && a.pos ? { total: ml.total, list: [] } : ml); }
+  R.myfpref = (a) => { const fp = R.myfolders.fp; if (a.op === "set") { fp.c[a.id] = a.c; fp.i[a.id] = a.i; } if (a.op === "order") fp.o = a.o; if (a.op === "hide") fp.h = (fp.h || []).filter((x) => x !== a.id).concat(a.on ? [a.id] : []); window.LOGQ && LOGQ.push("fpref " + JSON.stringify(a)); return { ok: true, fp: fp }; };
+  R.mybulk = (a) => { window.LOGQ && LOGQ.push("bulk " + a.op + " " + a.ids.join(",") + " " + (a.to || "")); return { ok: true, n: a.ids.length, gone: ["move", "del", "spam", "notspam", "restore"].includes(a.op), message: "Готово: " + a.ids.length }; };
+  R.mysnooze = (a) => { window.LOGQ && LOGQ.push("snooze " + a.ids.join(",")); return { ok: true, gone: true, message: "Письмо вернётся во «Входящие» в срок" }; };
+  R.mybook = (a) => (a.op === "list" ? { list: [{ e: "anna@example.com", n: "Анна Смирнова" }] } : { ok: true, message: "Сохранено в адресной книге" });
+  R.mysubs = { list: [{ e: "news@shop.ru", n: "Магазин", c: 12, ts: iso(3600), u: "https://shop.ru/u", b: false }, { e: "digest@site.com", n: "", c: 3, ts: iso(86400 * 4), u: "mailto:u@site.com", b: true }] };
+  R.mycontacts = { list: [{ e: "anna@example.com", n: "Анна Смирнова" }, { e: "ivan@example.com", n: "Иван Петров" }, { e: "andrey@firma.ru", n: "" }, { e: "sales@example.com", n: "Отдел продаж" }], sig: "С уважением,\nАдмин\nadmin@example.com" };
+  R.mysched = { list: [{ id: "a1b2", at: now + 86400 - (now % 86400) + 6 * 3600, to: "anna@example.com", subj: "Поздравление с праздником" }, { id: "c3d4", at: now + 3 * 86400, to: "ivan@example.com, sales@example.com", subj: "Напоминание: отчёт" }] };
+  R.myimport = { imp: P.get("imp") === "run" ? { st: "run", n: 412, t: 1290, from: "ivan.petrov@yandex.ru", ts: now - 300 } : P.get("imp") === "ok" ? { st: "ok", moved: 1290, skipped: 0, errs: 0, from: "ivan.petrov@yandex.ru", ts: now - 7200 } : { st: "none" } };
+  R.my = { box: { a: "admin@example.com", q: 5368709120, used: 1.2e9, unread: 3, last: now - 600, lfrom: "Анна", vac: { on: false, text: "" }, fw: "", watch: true, wp: { quiet: "23-8", prev: true, from: "", sd: true }, sig: "С уважением,\nАдмин", seen: null, ask: null, news: null } };
+  R.my_more = { recent: [], apps: [], logins: [] };
+  R.me.prof = { bday: "", sex: "", tz: "Europe/Moscow", rec: "", recok: false, photo: "", asked: false, since: now - 86400 * 200, dn: "Админ Админов" };
+  R.myprof = { prof: Object.assign({}, R.me.prof, P.get("full") ? { bday: "1990-03-12", sex: "m", rec: "admin.home@yandex.ru", recok: true, asked: true } : {}) };
+  R.mystats = { started: now - 86400 * 200, months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({ m: m, in: [120, 98, 143, 160, 151, 87][i], out: [34, 22, 41, 52, 47, 19][i], spam: [12, 9, 15, 20, 18, 6][i], size: 1.0e9 + i * 3e7 })) };
+  R.my_more = { recent: [{ id: "r1", from: "Книжный клуб", fe: "news@example.org", subj: "Подборка книг на зимние каникулы", ts: iso(600), seen: false }, { id: "r2", from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", ts: iso(3600 * 5), seen: false }, { id: "r3", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 3), seen: true }, { id: "r4", from: "Спортзал", fe: "club@example.org", subj: "Расписание тренировок на январь", ts: iso(86400 * 8), seen: true }], wait: [{ id: "w1", from: "Иван Петров", fe: "ivan@example.com", subj: "Когда сможешь посмотреть смету?", ts: iso(86400 * 3), seen: true }, { id: "w2", from: "Ольга", fe: "olga@example.net", subj: "Фото с выходных", ts: iso(86400 * 6), seen: false }], apps: [{ id: "a1", desc: "iPhone Ивана", ts: iso(86400 * 400) }, { id: "a2", desc: "Ноутбук", ts: iso(86400 * 30) }], logins: [{ ts: iso(600), ip: "198.51.100.23", via: "imaps", n: 4 }, { ts: iso(7200), ip: "192.168.1.5", via: "https", n: 1 }] };
+  R.my.box.pts = now - 86400 * 250; R.my.box.doms = ["example.com"];
+  R.adm_news = { ok: true, bot: true, users: 4, news: [{ id: "a1a1a1a1a1a1", ts: now - 86400 * 2, t: "Плановые работы", b: "**Когда:** суббота", sent: { ok: 4, bad: 0, tot: 4, done: true } }] };
+  R.dash.sys = { cpu: 2, load: [0.03, 0.13, 0.14], cores: 2, temp: null, swap: { used: 1.1e9, total: 2e9 }, cont: { run: 12, all: 14, down: [{ n: "js-mail-roundcube", own: true }, { n: "vrising-server", own: false }] }, hist: Array.from({ length: 98 }, (_, i) => [now - (97 - i) * 600, i % 23 === 0 ? 18 : 3 + (i % 5), 56 + Math.round(Math.sin(i / 9) * 3)]) };
+  R.dash.mem = { used: 1.1e9, total: 1.9e9 }; R.dash.backup = { conf: false, last: 0 }; R.dash.uptime = "20 ч 8 мин";
+  if (P.get("tight")) { R.dash.mem = { used: 1.75e9, total: 1.9e9 }; R.dash.sys.load = [2.6, 1.9, 1.2]; }
+  R.dash.services.forEach((x, i) => { x.wk = i === 1 ? [1, 1, 0.92, 1, 1, 1, 1] : i === 3 ? [null, null, 1, 1, 0.7, 1, 1] : [1, 1, 1, 1, 1, 1, 1]; });
+  R.dash.services[3].rs = 2;
+  R.dash.pass = { stv: "0.12.4", ip: "203.0.113.24", os: "Debian GNU/Linux 13 (trixie)", kern: "6.12.38" }; R.dash.dparts = { mail: 6.2e9, cloud: 0, docker: 9.1e9, logs: 0.4e9 };
+  R.adm_events = R.events = { events: [{ ts: now - 300, icon: "🔐", kind: "info", title: "Вход в anna@example.com", sub: "IP 198.51.100.23 · mts.ru · почтовая программа (IMAP) · ×3", ip: "198.51.100.23", org: "mts.ru", nw: true }, { ts: now - 1500, icon: "🔐", kind: "info", title: "Вход в ivan@example.com", sub: "IP 88.12.4.1 · telekom.de · веб / JMAP · ×1", ip: "88.12.4.1", org: "telekom.de" }, { ts: now - 5000, icon: "🧑‍💼", kind: "adm", title: "admin@example.com: изменил размер ящика", sub: "anna@example.com" }, { ts: now - 3600, icon: "💾", kind: "ok", title: "Бэкап готов", sub: "1.2 ГБ за 48 с" }, { ts: now - 7200, icon: "🛡", kind: "info", title: "Заблокирован IP 45.1.2.3", sub: "подбор пароля", ip: "45.1.2.3" }, { ts: now - 40000, icon: "🛡", kind: "bad", title: "Заблокирован IP 45.1.2.9", sub: "Fail2ban · stalwart", ip: "45.1.2.9" }, { ts: now - 60000, icon: "🙋", kind: "info", title: "Заявка: Пётр → petr@example.com", sub: "новый ящик · ждёт решения", go: "people" }, { ts: now - 90000, icon: "📦", kind: "ok", title: "Обновлены контейнеры", sub: "Почта 0.11 → 0.12" }, { ts: now - 95000, icon: "🩺", kind: "bad", title: "Проверка: 1 проблема", sub: "SPF не найден" }] };
+  if (P.get("inv")) R.winfo.inv = { dom: "example.com", left: 7, exp: now + 86400 * 5 };
+  R.wregcheck = (a) => a.login === "ivan" ? { ok: false, msg: "Адрес ivan@example.com уже занят", addr: "ivan@example.com", sug: ["ivan26", "ivan.mail", "i.van"] } : { ok: true, msg: "", addr: a.login + "@example.com", sug: [] };
+  R.wlstart = { code: "0123456789abcdef", key: "k", link: "https://max.ru/bot?start=wl", svg: '<svg viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>' + Array.from({ length: 160 }, (_, i) => '<rect x="' + ((i * 7) % 29) + '" y="' + ((i * 11) % 29) + '" width="1" height="1"/>').join("") + "</svg>" };
+  R.wlpoll = { wait: true };
+  if (P.get("user")) { R.me.web = false; R.me.role = "user"; }
+  if (P.get("empty")) { R.boxes.boxes = []; R.mymails = { total: 0, list: [] }; }
+  R.multi = (a) => ({ res: a.list.map((x) => { const f = R[x.action]; return typeof f === "function" ? f(x.args || {}) : f !== undefined ? f : { error: "Неизвестное действие" }; }) });
+  R.adm_users = { requests: [{ uid: "5", name: "Пётр", ts: now - 600, want: "petr" }], reg: { mode: "req", on: true, web: true, url: "https://mail.example.com/js-mail-app/", dmax: 1, quota: 1073741824, domains: ["example.com"], today: 0 }, domains: ["example.com"],
+    invites: [{ domain: "example.com", left: 9, n: 10, exp: now + 86400 * 5, code: "jec1f2a7b3c", link: "https://max.ru/jsmail_bot?start=jec1f2a7b3c" }, { domain: "example.com", left: 2, n: 20, exp: now + 86400 * 1, code: "j0a9b8c7d6e", link: "https://max.ru/jsmail_bot?start=j0a9b8c7d6e" }, { domain: "example.com", left: 5, exp: now + 86400 * 30, code: "j11aa22bb33", link: "" , web: "https://mail.example.com/js-mail-app/?inv=j11aa22bb33"}],
+    users: [{ uid: "7", name: "Алексей", addr: "aleksey@example.com", ts: now - 86400 * 2, bday: "1990-11-22", sex: "m" }, { uid: "8", name: "Анна", addr: "anna@example.com", ts: now - 86400 * 9 }], news: [], bot: true };
+  R.myspace = { list: [{ id: "f1", name: "Inbox", role: "inbox", total: 15, size: 14e6 }, { id: "f3", name: "Sent", role: "sent", total: 40, size: 4.2e6 }, { id: "f5", name: "Trash", role: "trash", total: 12, size: 1.8e6 }, { id: "f6", name: "Junk", role: "junk", total: 5, size: 0.6e6 }, { id: "f7", name: "Работа", role: "", total: 3, size: 0.4e6, est: true }] };
+  R.adm_qr = { svg: '<svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg"><path fill="#111" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM9 2h2v2H9zM10 9h3v3h-3zM15 10h2v4h-2zM9 15h3v2H9zM16 16h4v3h-4z"/><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"/><path fill="#111" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z"/></svg>' }; R.adm_restart = { ok: true, message: "Контейнер запущен" };
+  R.adm_news = R.adm_news || { news: [{ id: "a1", ts: now - 86400, t: "Привет! Мы обновили почту", b: "Текст", sent: 0 }], bot: true, users: 2 };
+  // 1.36.14: второй фактор, входы на сайт, общие ящики, сторож, Debian, подпись домена
+  R.dash.pass = R.dash.pass || { stv: "1.3.1", ip: "203.0.113.7", os: "Debian GNU/Linux 13 (trixie)", kern: "6.12.0" };
+  R.dash.mon = false; R.dash.stp = "ok";
+  R.dash.os = { n: 7, sec: 2, pkgs: ["openssl", "libssl3", "tzdata", "curl"], ts: now - 3600, auto: true, ua: now - 86400, reboot: "новое ядро 6.12.9 (работает 6.12.0)" };
+  R.my2fa = (a) => (a.op === "new" ? { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", uri: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", svg: R.adm_qr.svg } : a.op === "on" ? { ok: true, codes: ["a1b2c3d4e5", "f6a7b8c9d0", "0a1b2c3d4e", "5f6a7b8c9d", "e0f1a2b3c4", "d5e6f7a8b9", "c0d1e2f3a4", "b5c6d7e8f9"] } : { on: false, left: 0, admin: true });
+  R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
+  R.myshared = { list: [{ a: "sales@example.com", name: "Отдел продаж" }] };
+  R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
+  R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
+  R.adm_sigtpl = (a) => (a.op === "get" ? { tpl: { text: "С уважением,\n{name}\n{addr}", logo: "" } } : { ok: true, message: "Готово" });
+  R.adm_domq = () => ({ ok: true, message: "Сохранено" });
+  R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
+  R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
+  window.LOGQ = [];
+  if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
+  window.fetch = async (u, o) => {
+    const q = JSON.parse((o && o.body) || "{}"), a = q.action || q.pre; window.LOGQ.push(a + (a === "multi" ? ":" + q.args.list.map((x) => x.action).join(",") : ""));
+    await new Promise((r) => setTimeout(r, 60));
+    const body = typeof R[a] === "function" ? R[a](q.args || {}) : R[a] !== undefined ? R[a] : { ok: true, message: "Готово" };
+    return { status: 200, json: async () => JSON.parse(JSON.stringify(body)) };
+  };
+})();

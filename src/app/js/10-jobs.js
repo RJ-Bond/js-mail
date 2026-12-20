@@ -1,11 +1,15 @@
 // ---------- Задания на сервере: запуск и ход
-const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud" };
+const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
-  selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится." };
+  selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится.",
+  osupd: "Обновить пакеты Debian? Почта не останавливается. Если обновится ядро, потом понадобится перезагрузка." };
+const TYPET = { reboot: "Почта, сайты и панель будут недоступны 1–3 минуты. Бот напишет до и после.", wmrc: "Почта не остановится, но веб-почта будет недоступна несколько минут.", wmnc: "Почта не остановится, но веб-почта будет недоступна несколько минут." };
 async function runJob(job) {
   if (JOBASK[job] && !(await ask(JOBASK[job]))) return;
-  const r = await call("adm_job", { job: job });
+  let typed = "";
+  if (TYPEW[job] && (typed = await askTyped(JOBN[job] + "?", TYPET[job] || "", TYPEW[job], "Начать")) === null) return;
+  const r = await call("adm_job", { job: job, typed: typed });
   toast(r.message || "Запущено");
   if (r.track) { if (TAB === "dash") vDash(); else go("dash"); }
 }

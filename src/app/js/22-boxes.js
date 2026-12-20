@@ -24,9 +24,11 @@ async function vBoxes(d0) {
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div></div>";
+  h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
-    d.domains.map((x) => '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + ((n) => n + " " + plural(n, "ящик", "ящика", "ящиков"))(d.boxes.filter((b) => b.a.endsWith("@" + x)).length) + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
-    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" data-bot2=\"job:dns\">" + ic("globe") + "DNS-записи</button></div></div>";
+    d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" + ic("chev", "chev") + "</div>"; }).join("") +
+    '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" data-bot2=\"job:dns\">" + ic("globe") + "DNS-записи</button></div></div>";
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
   const M = $("#main");
@@ -37,8 +39,9 @@ async function vBoxes(d0) {
   }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   $("#dadd").onclick = () => domainAdd();
+  $("#dsig").onclick = () => domSigSheet(d.domains, d.domains[0]);
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
-  M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => botPage("e/domains", "Домены")));
+  M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -52,6 +55,46 @@ async function vBoxes(d0) {
     try { await call("adm_send", { addr: a, on: !on }); toast(on ? "Отправка запрещена" : "Отправка разрешена"); vBoxes(); } catch (y) { fail(y); }
   }));
   bindSwipe(M);
+  sharedCard($("#shc"), d);
+}
+// Общие ящики (info@, sales@): письма видят все участники
+async function sharedCard(C, d) {
+  let r;
+  try { r = await call("adm_shared", { op: "list" }); } catch (x) { C.remove(); return; }
+  if (!C.isConnected) return;
+  const L = r.list || [];
+  C.innerHTML = '<div class="chead"><h2>' + ic("userp") + " Общие ящики" + (L.length ? ": " + L.length : "") + "</h2></div>" +
+    (L.length ? '<div class="list">' + L.map((g, i) => '<div class="li" data-sh="' + i + '"><span class="tic">' + ic("userp") + '</span><div class="t"><div class="a">' + e(g.a) + (g.name ? ' <span class="muted">· ' + e(g.name) + "</span>" : "") + "</div>" +
+      '<div class="muted">' + (g.mem.length ? g.mem.length + " " + plural(g.mem.length, "участник", "участника", "участников") + ": " + e(g.mem.map((x) => x.split("@")[0]).join(", ")) : '<span style="color:var(--warn)">нет участников — письма никто не видит</span>') + (g.used ? " · " + fmtB(g.used) : "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>"
+      : '<div class="muted" style="margin-bottom:8px">Один адрес на нескольких человек — info@, sales@, support@. Письма лежат в отдельном ящике, его видит каждый участник: в «Почте» мини-приложения и в почтовой программе.</div>') +
+    '<div class="btns"><button class="sec" id="shadd">' + ic("plus") + "Создать общий ящик</button></div>";
+  C.querySelector("#shadd").onclick = () => sharedNew(r.domains || d.domains, () => sharedCard(C, d));
+  C.querySelectorAll("[data-sh]").forEach((x) => (x.onclick = () => sharedSheet(L[+x.dataset.sh], d, () => sharedCard(C, d))));
+}
+function sharedNew(doms, after) {
+  const m = sheet("<h3>" + ic("userp") + ' Общий ящик</h3><p class="muted">Например, info или sales. Пароля у общего ящика нет — в него входят участники своими паролями.</p>' +
+    '<div class="lbl">Адрес</div><div class="addr"><input id="shl" placeholder="info" autocapitalize="off" autocomplete="off" spellcheck="false"><span>@</span><select id="shd">' + doms.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div class="lbl">Название</div><input id="shn" maxlength="60" placeholder="Отдел продаж"><div class="btns"><button class="big" id="shok">' + ic("plus") + "Создать</button></div>");
+  setTimeout(() => m.querySelector("#shl").focus(), 250);
+  m.querySelector("#shok").onclick = async () => {
+    const a = m.querySelector("#shl").value.trim().toLowerCase() + "@" + m.querySelector("#shd").value;
+    try { const z = await call("adm_shared", { op: "add", addr: a, name: m.querySelector("#shn").value.trim() }); m.close(); toast(z.message); after(); } catch (x) { fail(x); }
+  };
+}
+function sharedSheet(g, d, after) {
+  const free = d.boxes.map((b) => b.a.toLowerCase()).filter((a) => !g.mem.includes(a));
+  const m = sheet("<h3>" + ic("userp") + " " + e(g.a) + '</h3><p class="muted">' + e(g.name || "Общий ящик") + (g.used ? " · " + fmtB(g.used) : "") + "</p>" +
+    '<div class="lbl">Участники — видят и разбирают письма</div><div class="list">' + (g.mem.length ? g.mem.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic("user") + '</span><div class="t"><div class="a">' + e(a) + '</div></div><button class="sec ib" data-shr="' + e(a) + '" aria-label="Убрать">' + ic("x") + "</button></div>").join("") : '<div class="muted">Пока никого.</div>') + "</div>" +
+    (free.length ? '<div class="lbl">Добавить участника</div><div class="row2"><select id="shm">' + free.map((a) => "<option>" + e(a) + "</option>").join("") + '</select><button id="shma">' + ic("plus") + "Добавить</button></div>" : "") +
+    '<div class="btns"><button class="sec dng" id="shdel">' + ic("trash") + "Удалить общий ящик</button></div>");
+  const mem = async (op, a) => { try { const z = await call("adm_shared", { op: op, addr: g.a, member: a }); toast(z.message); m.close(); after(); } catch (x) { fail(x); } };
+  if (m.querySelector("#shma")) m.querySelector("#shma").onclick = () => mem("mem_add", m.querySelector("#shm").value);
+  m.querySelectorAll("[data-shr]").forEach((b) => (b.onclick = async () => { if (await ask("Убрать " + b.dataset.shr + " из участников? Письма общего ящика у него пропадут из почты.")) mem("mem_del", b.dataset.shr); }));
+  m.querySelector("#shdel").onclick = async () => {
+    const ty = await askTyped("Удалить общий ящик?", "Все его письма удалятся без возможности вернуть.", g.a, "Удалить");
+    if (ty === null) return;
+    try { const z = await call("adm_shared", { op: "del", addr: g.a, typed: ty }); toast(z.message); m.close(); after(); } catch (x) { fail(x); }
+  };
 }
 const mbcall = (a, op, extra) => call("adm_mb", Object.assign({ addr: a, op: op }, extra || {}));
 async function boxSheet(a, quiet) {
@@ -69,7 +112,9 @@ async function boxSheet(a, quiet) {
     '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
     '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
-    tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + sigRow(b.sig) + "</div>" +
+    tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + sigRow(b.sig) +
+    '<div class="tg lnk" id="bslim"><span class="tl"><span class="tic">' + ic("zap") + '</span><span class="tt">Порог отправки<small>' + (b.slim === null || b.slim === undefined ? "общий: " + (b.slg ? b.slg + " писем в час" : "не следим") : b.slim ? "свой: " + b.slim + " писем в час" : "без порога") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
+    (b.tfa ? '<div class="tg lnk" id="btfa"><span class="tl"><span class="tic">' + ic("shield") + '</span><span class="tt">Второй фактор включён<small>потерян телефон — сбросить</small></span></span>' + ic("chev", "chev") + "</div>" : "") + "</div>" +
     '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
     // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
@@ -90,7 +135,17 @@ async function boxSheet(a, quiet) {
   m.dataset.box = a;
   const mark = (on) => document.querySelectorAll("#main [data-a]").forEach((x) => x.classList.toggle("sel", on && x.dataset.a === a));
   mark(true); m.onclose = () => { if (!document.querySelector(".page[data-box]")) mark(false); };
-  m.querySelector("[data-sig]").onclick = () => sigSheet(b.sig, b.name, a, async (t) => { await mbcall(a, "sig", { text: t }); again(); });
+  m.querySelector("[data-sig]").onclick = () => sigSheet(b.sig, b.name, a, async (t, l) => { await mbcall(a, "sig", { text: t, logo: l }); again(); },
+    { logo: b.sigl, tpl: () => call("adm_sigtpl", { op: "get", dom: a.split("@")[1] }).then((r) => (r.tpl && r.tpl.text ? Object.assign({}, r.tpl, { text: r.tpl.text.replace(/\{name\}/g, b.name || "").replace(/\{addr\}/g, a) }) : r.tpl)) });
+  m.querySelector("#bslim").onclick = async () => {
+    const v = await askText("Порог отправки для " + a, "Писем на внешние адреса в час. Пусто — общий порог сервера (" + (b.slg || "выключен") + "), 0 — не следить. Ближе к порогу владелец получит предупреждение в MAX.", b.slim === null || b.slim === undefined ? "" : String(b.slim), "Сохранить");
+    if (v === null) return;
+    try { const z = await mbcall(a, "slim", { n: v.trim() }); toast(z.message); again(); } catch (y) { fail(y); }
+  };
+  if (m.querySelector("#btfa")) m.querySelector("#btfa").onclick = async () => {
+    if (!(await ask("Выключить второй фактор у " + a + "? Делайте это, только если владелец потерял телефон и резервные коды — и вы уверены, что просит именно он. Входы на сайте завершатся."))) return;
+    try { const z = await mbcall(a, "tfa_off"); toast(z.message); again(); } catch (y) { fail(y); }
+  };
   const act = {
     pass: async () => { passSheet(a, false); },
     send: async () => { if (b.send && !(await ask("Запретить отправку писем с " + a + "?"))) return; await call("adm_send", { addr: a, on: !b.send }); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); again(); if (TAB === "boxes") vBoxes(); },
@@ -149,4 +204,56 @@ async function boxSheet(a, quiet) {
     send: async (on) => { if (!on && !(await ask("Запретить отправку писем с " + a + "?"))) return false; await call("adm_send", { addr: a, on: on }); toast(on ? "Отправка разрешена" : "Отправка запрещена"); if (TAB === "boxes") vBoxes(); },
     ed_fwd: () => act.fwd(), ed_vac: () => act.vac(),
   });
+}
+// Шаблон подписи для домена: пользователи подставляют его кнопкой «Шаблон», администратор — всем сразу
+async function domSigSheet(doms, dom) {
+  let r;
+  try { r = await call("adm_sigtpl", { op: "get", dom: dom }); } catch (x) { return fail(x); }
+  const t = r.tpl || {};
+  let logo = "keep", lsrc = t.logo || "";
+  const m = sheet("<h3>" + ic("pen") + ' Подпись домена</h3><p class="muted">Общий вид подписи для всех ящиков домена. <code>{name}</code> заменится именем владельца, <code>{addr}</code> — адресом.</p>' +
+    (doms.length > 1 ? '<div class="seg" id="dsd">' + doms.map((x) => '<button data-dd="' + e(x) + '" class="' + (x === dom ? "on" : "") + '">' + e(x) + "</button>").join("") + "</div>" : "") +
+    '<textarea id="dst" rows="5" placeholder="С уважением,\n{name}\nООО «Ромашка» · +7 900 000-00-00\n{addr}">' + e(t.text || "") + "</textarea>" +
+    '<div class="sgl"><div class="sgi" id="dsi"></div><div class="sgb"><label class="btn sec">' + ic("img") + '<span>Логотип</span><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="dsf"></label><button class="sec" id="dslx">' + ic("x") + "Убрать</button></div></div>" +
+    '<div class="btns"><button id="dss">' + ic("check") + 'Сохранить</button><button class="sec" id="dsa">' + ic("userp") + "Применить ко всем ящикам</button></div>");
+  const li = m.querySelector("#dsi"), show = () => { li.innerHTML = lsrc ? '<img src="' + e(lsrc) + '" alt="">' : '<span class="muted">Без логотипа</span>'; m.querySelector("#dslx").hidden = !lsrc; };
+  show();
+  m.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { m.close(); domSigSheet(doms, b.dataset.dd); }));
+  m.querySelector("#dsf").onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { lsrc = logo = await logoPng(f); show(); } catch (x) { fail(x); } };
+  m.querySelector("#dslx").onclick = () => { lsrc = ""; logo = ""; show(); };
+  const saveT = async () => { const z = await call("adm_sigtpl", { op: "set", dom: dom, text: m.querySelector("#dst").value.replace(/\s+$/, ""), logo: logo }); logo = "keep"; return z; };
+  m.querySelector("#dss").onclick = async () => { try { toast((await saveT()).message); m.close(); } catch (x) { fail(x); } };
+  m.querySelector("#dsa").onclick = async () => {
+    if (!(await ask("Заменить подпись у всех ящиков " + dom + "? Свои подписи пользователей будут заменены шаблоном."))) return;
+    try { await saveT(); const z = await call("adm_sigtpl", { op: "apply", dom: dom }); toast(z.message); m.close(); } catch (x) { fail(x); }
+  };
+}
+
+// Домен: сколько ящиков, размер новых ящиков и лимит на весь домен
+function domQ(d, x) {
+  const c = (d.dq || {})[x] || {}, bx = d.boxes.filter((b) => b.a.endsWith("@" + x));
+  return { n: bx.length, def: c.def != null ? c.def : d.quota || 0, own: c.def != null, lim: c.lim || 0, alloc: bx.reduce((s, b) => s + (b.q > 0 ? b.q : b.used || 0), 0) };
+}
+const DLIM = [10, 50, 100, 500, 0];
+function domQSheet(d, x) {
+  const q = domQ(d, x);
+  let lim = q.lim;
+  const m = sheet("<h3>" + ic("globe") + " @" + e(x) + '</h3><p class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") + " · роздано " + fmtB(q.alloc) + (q.lim ? " из " + q.lim + " ГБ" : "") + "</p>" +
+    '<div class="lbl">Размер новых ящиков</div><div id="dqd"></div><div class="muted" style="margin-top:6px">Так создаются ящики этого домена: в панели (можно поменять), в боте и при регистрации.</div>' +
+    '<div class="lbl">Лимит домена</div><div class="chips qchips">' + DLIM.map((g) => '<button type="button" class="chip' + (g === lim ? " on" : "") + '" data-l="' + g + '">' + (g ? g + " ГБ" : "∞ Без лимита") + "</button>").join("") +
+    '<button type="button" class="chip' + (DLIM.includes(lim) ? "" : " on") + '" data-l="x">' + ic("pen") + 'Другой</button></div><input type="number" class="qx" id="dqx" min="1" max="100000" inputmode="numeric" placeholder="Сколько ГБ на весь домен"' + (DLIM.includes(lim) ? " hidden" : ' value="' + lim + '"') + ">" +
+    '<div class="muted" style="margin-top:6px">Сколько всего можно раздать ящикам домена — например, по договору с клиентом. При лимите у каждого ящика должен быть размер.</div>' +
+    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
+  const dp = qPicker(m.querySelector("#dqd"), q.def, null), lx = m.querySelector("#dqx");
+  m.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => {
+    m.querySelectorAll("[data-l]").forEach((y) => y.classList.toggle("on", y === b));
+    lx.hidden = b.dataset.l !== "x"; if (!lx.hidden) lx.focus(); else lim = +b.dataset.l;
+  }));
+  m.querySelector("#dqb").onclick = () => { m.close(); botPage("e/domains", "Домены"); };
+  m.querySelector("#dqs").onclick = async () => {
+    const def = dp.val(), l = lx.hidden ? lim : parseInt(lx.value, 10);
+    if (!Number.isInteger(def)) return toast("Выберите размер новых ящиков", true);
+    if (!Number.isInteger(l) || l < 0) return toast("Лимит — целое число ГБ", true);
+    try { const r = await call("adm_domq", { dom: x, def: def, lim: l }); toast(r.message); m.close(); vBoxes(); } catch (y) { fail(y); }
+  };
 }

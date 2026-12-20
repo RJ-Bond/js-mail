@@ -159,6 +159,9 @@ mb_add() {
   q="${MB_QUOTA_GB:-}"
   if [[ -z "$q" ]] && has_tty; then ask q "Квота, ГБ (Enter — без ограничения)" ""; fi
   [[ -z "$q" || "$q" =~ ^[0-9]+$ ]] || die "Квота — целое число гигабайт."
+  # Размер по умолчанию и лимит домена (mail/domquota.sh)
+  if [[ -z "$q" ]] && ! has_tty; then local dq; dq=$(domq_line "$d" | cut -f2); [[ "$dq" =~ ^[0-9]+$ ]] && q="$dq"; fi
+  local dqm; dqm=$(domq_check "$d" "${q:-0}") || die "$dqm"
   local -a args=(create account --field '@type=User' --field name="$l" --field domainId="$did"
     --field "credentials=$(jq -cn --arg p "$pass" '{"0": {"@type": "Password", secret: $p}}')")
   [[ -n "$name" ]] && args+=(--field "description=$name")
@@ -268,6 +271,7 @@ mb_quota() {
   id=$(mb_find "$addr")
   if [[ -z "$gb" ]]; then has_tty || die "Укажите квоту в ГБ (0 — без ограничения)."; ask gb "Квота, ГБ (0 — без ограничения)" "0"; fi
   [[ "$gb" =~ ^[0-9]+$ ]] || die "Квота — целое число гигабайт."
+  local dqm; dqm=$(domq_check "${addr#*@}" "$gb" "$addr") || die "$dqm"
   if (( gb == 0 )); then val='{}'; else val="{\"maxDiskQuota\":$(( gb * 1073741824 ))}"; fi
   st_cli update account "$id" --field "quotas=$val" >/dev/null 2>&1 || die "Stalwart не изменил квоту."
   if (( gb == 0 )); then ok "Квота $addr снята."; else ok "Квота $addr: $gb ГБ."; fi
@@ -292,9 +296,36 @@ st_jmap() {
     | docker exec -i stalwart-mail curl -sS -m 60 -K - http://stalwart-mail:8080/jmap
 }
 
+# Stalwart принимает не больше 16 вызовов за запрос. Больше — jm делит сам: вызов со ссылкой на
+# результат другого (#ids: {resultOf}) остаётся в одной части с ним; ответы — в исходном порядке
+JM_MAX=16
+jm_split_calls() { # ВЫЗОВЫ → по строке (JSON-массив вызовов) на часть
+  jq -c --argjson m "${JM_MAX:-16}" '
+    . as $c
+    | (reduce range(0; $c | length) as $i ({};
+        ($c[$i][2]) as $id
+        | ([$c[$i][1] | .. | objects | select(has("resultOf")) | .resultOf | strings | select(. != $id)]) as $refs
+        | . as $g | ([$refs[] | $g[.] | select(. != null)] | unique) as $gs
+        | if ($gs | length) == 0 then .[$id] = $i
+          else ($gs | min) as $t | with_entries(if (.value as $v | $gs | index($v)) != null then .value = $t else . end) | .[$id] = $t end)) as $G
+    | [$c[] | {g: $G[.[2]], c: .}] | group_by(.g) | map(map(.c))
+    | reduce .[] as $grp ([]; if length > 0 and ((.[-1] | length) + ($grp | length)) <= $m then .[-1] += $grp else . + [$grp] end)
+    | .[]' <<<"$1"
+}
+jm_big() {
+  local part out t
+  t=$(mktemp) || return 1
+  while IFS= read -r part; do
+    out=$(jm "$part") || { rm -f "$t"; return 1; }
+    jq -c '.methodResponses' <<<"$out" >>"$t"
+  done < <(jm_split_calls "$1")
+  { jq -c 'map(.[2])' <<<"$1"; cat "$t"; } | jq -sc '.[0] as $ids | {methodResponses: ([.[1:][][]] | sort_by(.[2] as $x | $ids | index($x)))}'
+  rm -f "$t"
+}
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e
+  if (( $(jq 'length' <<<"$1" 2>/dev/null || echo 0) > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
   out=$(st_jmap "$(jq -c --argjson u "$JMAP_USING" '{using: $u, methodCalls: .}' <<<"$1")" 2>&1) || {
     printf 'JMAP: %s\n' "$out" >&2; return 1; }
   if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then

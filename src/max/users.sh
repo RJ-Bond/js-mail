@@ -167,7 +167,7 @@ reg_problem() {
 reg_create() {
   local pass out
   pass=$(gen_password)
-  if ! out=$(MB_PASSWORD="$pass" MB_QUOTA_GB="${RC_QUOTA:-${REG_QUOTA:-0}}" mb_add "$3" "$4" 2>&1); then
+  if ! out=$(MB_PASSWORD="$pass" MB_QUOTA_GB="${RC_QUOTA:-$(domq_def "${3#*@}")}" mb_add "$3" "$4" 2>&1); then
     strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 3
     return 1
   fi
@@ -327,7 +327,8 @@ reg_confirm() { # ЧАТ АДРЕС ИМЯ
   reg_load
   if bot_inv_code "$chat" >/dev/null || [[ "$(reg_mode)" == open ]]; then how="⚡ Ящик создастся сразу — логин и пароль придут сюда."; btn="✅ Создать ящик"
   else how="⏳ Заявку подтвердит администратор — логин и пароль придут сюда."; btn="📨 Отправить заявку"; fi
-  [[ "${REG_QUOTA:-0}" =~ ^[1-9] ]] && q="💽 Размер ящика: $REG_QUOTA ГБ"
+  local dq; dq=$(domq_def "${ad#*@}")
+  [[ "$dq" =~ ^[1-9] ]] && q="💽 Размер ящика: $dq ГБ"
   scr "$(mx_msg "✅" "Шаг 2 из 2 · Всё верно?" "📮 <b>$(h "$(nolink "$ad")")</b>" "👤 $(h "${nm:-без имени}") — так будут подписаны письма" ${q:+"$q"} "" "$how")" \
     "$(kb "$(kb_row "$btn|u/regok:$ad")" "$(kb_row "✏️ Другое имя|u/regd:${ad#*@}" "✖ Отмена|u/home")")"
 }

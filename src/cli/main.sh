@@ -132,7 +132,12 @@ js-mail $JS_VERSION — управление почтой и облаком
   invite [list] | add [домен] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
   users [list] | requests | approve|reject <id> | unlink <адрес|id>   пользователи MAX, заявки на ящики
   web on|off|status|link|maxapp on|off   веб-панель и мини-приложение MAX
+  web 2fa АДРЕС [off]       второй фактор входа на сайт: состояние или сброс
   reboot [--yes]          перезагрузить сервер (с сообщением в MAX до и после)
+  move [dns|cancel]       переезд на другой сервер: последний бэкап, команда для нового сервера, DNS по шагам
+  data [check|list|migrate]   файлы данных JS Mail: проверка формата и прав, миграции между версиями
+  os-update [--check]     обновить пакеты Debian (или только проверить, что ждёт и нужна ли перезагрузка)
+  status-page [maint ТЕКСТ|done|off|on]  публичная страница состояния: «идут работы», скрыть, показать
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
@@ -192,6 +197,8 @@ main() {
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
     restore)      do_restore ;;
+    move)         do_move "${2:-}" ;;
+    data)         do_data "${2:-}" "${3:-}" ;;
     migrate)      case "${2:-}" in
                     status) migrate_status ;;
                     stop)   migrate_stop ;;
@@ -208,6 +215,8 @@ main() {
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;
     reboot)       do_reboot "${2:-}" ;;
+    os-update)    do_os_update "${2:-}" ;;
+    status-page)  shift; do_status_page "$@" ;;
     clients)      do_clients "${2:-status}" "${3:-}" ;;
     health)       do_health "${2:-}" ;;
     npm-login)    acquire_lock; do_npm_login ;;

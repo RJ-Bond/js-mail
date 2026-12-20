@@ -1184,6 +1184,7 @@ body:has(#tabs[hidden]){--sbw:0px}
 .thsw button{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border-radius:9px}
 .thsw button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .thsw .ico{width:15px;height:15px;margin:0}
+.thsw .lgsw{width:auto;padding:0 7px;font-size:11px;font-weight:700;letter-spacing:.04em}
 .authc>h1{margin-top:6px}
 .pwf{position:relative}
 .pwf input{padding-right:46px}
@@ -1721,3 +1722,24 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .mck:not(.open) .td{display:none}
 .mck:not(.open) .mckh{margin-bottom:0}
 @media (min-width:900px){.mckh{cursor:default}.mckh>.chev,.mckh .mckn{display:none}}
+
+/* ---- 1.36.14: второй фактор, входы на сайт ---- */
+.tfc{font:600 26px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.35em;text-align:center;padding:12px 8px}
+.tfk{display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0}
+.tfk code{font:600 15px/1.4 ui-monospace,Menlo,monospace;background:var(--tint);padding:6px 10px;border-radius:10px;word-break:break-all}
+.tfbk{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.tfbk code{font:600 16px/1.4 ui-monospace,Menlo,monospace;text-align:center;background:var(--tint);padding:8px;border-radius:10px;letter-spacing:.06em}
+.tfwarn{display:flex;gap:10px;align-items:flex-start;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,.12);color:var(--warn);font-size:13.5px}
+.tfwarn svg{flex:none;width:18px;height:18px;margin-top:1px}
+.tyw{margin:8px 0 6px;font-size:14px}.tyw b{font-family:ui-monospace,Menlo,monospace;background:rgba(225,29,72,.1);color:var(--bad);padding:1px 6px;border-radius:6px;user-select:all}
+.accb{display:flex;align-items:center;gap:8px;margin:0 0 10px;overflow-x:auto}
+.accb>svg{flex:none;width:18px;height:18px;opacity:.6}
+.accb .seg{margin:0;flex-wrap:nowrap}
+.accb .seg button{white-space:nowrap}
+.row2{display:flex;gap:8px;align-items:center}.row2 select{flex:1;min-width:0}
+.sgl{display:flex;align-items:center;gap:12px;margin:10px 0 2px;flex-wrap:wrap}
+.sgi{min-height:44px;min-width:120px;display:flex;align-items:center;padding:6px 10px;border-radius:12px;background:var(--tint)}
+.sgi img{max-height:56px;max-width:200px;display:block}
+.sgb{display:flex;gap:8px;flex-wrap:wrap}
+label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.osu{margin-top:6px}.osp summary{cursor:pointer;font-size:12.5px;margin-top:4px}

@@ -1,0 +1,89 @@
+// UI-тест мини-приложения: страница из src/app с подставным сервером (mock.js) открывается в
+// headless Chrome на каждом экране — светлая и тёмная тема, телефон и компьютер. Любая ошибка JS
+// роняет тест; скриншоты — в tests/ui/out (в CI — артефакт). Нужны Node 22+ и Chrome.
+// node tests/ui/run.mjs [фильтр]   (CHROME=путь — если Chrome не находится сам)
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, copyFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url)), SRC = join(HERE, "..", "..", "src", "app"), OUT = join(HERE, "out");
+mkdirSync(OUT, { recursive: true });
+// Страница как у build.sh: index.html + app.css + части app.js; перед стилями — подставной сервер
+let html = readFileSync(join(SRC, "index.html"), "utf8");
+const js = readFileSync(join(SRC, "app.js"), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => readFileSync(join(SRC, l.slice(10).trim()), "utf8")).join("");
+html = html.replace("@@include app.css", () => readFileSync(join(SRC, "app.css"), "utf8")).replace("@@include app.js", () => js);
+const anchor = "async function mailsPage(";
+if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
+html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec };\n" + anchor);
+html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
+writeFileSync(join(OUT, "app.html"), html);
+copyFileSync(join(HERE, "mock.js"), join(OUT, "mock.js"));
+const PAGE = pathToFileURL(join(OUT, "app.html")).href;
+
+// Экраны: [имя, параметры адреса, ширина, высота, действие после загрузки]
+const W = [390, 844], D = [1366, 900];
+const A = (v) => `__mode("adm"); __go("${v}")`, U = (v) => `__mode(""); __go("${v}")`;
+const SC = [
+  ["adm-dash", "", D, A("dash")], ["adm-dash-m", "", W, A("dash")], ["adm-dash-dark", "theme=dark", D, A("dash")],
+  ["adm-upd", "", W, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#updcard").scrollIntoView()'], ["adm-events", "", D, A("events")], ["adm-boxes", "", D, A("boxes")], ["adm-boxes-m", "", W, A("boxes")],
+  ["adm-people", "", D, A("people")], ["adm-monitor", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); __f.monSheet()'], ["adm-status", "", W, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-stp]").click()'],
+  ["adm-shared", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-sh]").click()'],
+  ["adm-domq", "", W, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-dom]").click()'],
+  ["adm-domsig", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
+  ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
+  ["my-mail", "", D, '__mode(""); __mp()'], ["my-mail-m", "", W, '__mode(""); __mp()'],
+  ["my-prof", "", D, U("prof")], ["my-prof-m", "", W, U("prof")], ["my-web", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#pfweb").scrollIntoView()'], ["my-2fa", "", W, U("prof") + "; await new Promise((r) => setTimeout(r, 1200)); __f.tfaSetup(() => {})"],
+  ["my-setup", "", D, U("setup")], ["my-setup-m", "", W, U("setup")],
+  ["my-compose", "", D, '__mode(""); __c({})'], ["typed", "", W, '__f.askTyped("Удалить ящик навсегда?", "Письма удалятся.", "ivan@example.com", "Удалить")'],
+  ["en-home", "lang=en", D, U("my")], ["en-mail", "lang=en", W, '__mode(""); __mp()'], ["en-prof", "lang=en", W, U("prof")], ["en-setup", "lang=en", D, U("setup")], ["en-login", "s=login&lang=en", D, ""],
+  ["login", "s=login", W, ""], ["login-d", "s=login", D, ""], ["login-2fa", "s=login", W, '__f.tfaStep({ addr: "ivan@example.com", pass: "x" }, () => {})'],
+];
+const want = process.argv[2] || "";
+const chrome = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
+if (!chrome) throw new Error("Chrome не найден — укажите CHROME=путь");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function shoot([name, qs, [w, h], act]) {
+  const port = 9300 + Math.floor(Math.random() * 600), prof = mkdtempSync(join(tmpdir(), "jsm-ui-"));
+  const ch = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, "about:blank"], { stdio: "ignore" });
+  try {
+    let tabs = [];
+    for (let i = 0; i < 75 && !tabs.length; i++) { try { tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((x) => x.type === "page"); } catch (x) { /* ещё стартует */ } if (!tabs.length) await sleep(200); }
+    if (!tabs.length) throw new Error("Chrome не запустился");
+    const ws = new WebSocket(tabs[0].webSocketDebuggerUrl);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0; const wait = {}, errs = [];
+    ws.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.id && wait[d.id]) { wait[d.id](d); delete wait[d.id]; }
+      if (d.method === "Runtime.exceptionThrown") { const x = d.params.exceptionDetails; errs.push((x.exception && x.exception.description) || x.text); }
+      if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errs.push("console.error: " + d.params.args.map((a) => a.value || a.description).join(" "));
+    };
+    const cmd = (method, params) => new Promise((r) => { const i = ++id; wait[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+    await cmd("Runtime.enable"); await cmd("Page.enable");
+    await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+    if (w < 600) await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await cmd("Page.navigate", { url: PAGE + (qs ? "?" + qs : "") });
+    await sleep(2500);
+    if (act) {
+      const r = await cmd("Runtime.evaluate", { expression: "(async () => { " + act + " })()", awaitPromise: true });
+      if (r.result && r.result.exceptionDetails) errs.push("действие: " + ((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text));
+      await sleep(1800);
+    }
+    const shot = await cmd("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
+    ws.close();
+    return errs;
+  } finally { ch.kill(); }
+}
+
+let bad = 0;
+for (const s of SC.filter((x) => x[0].includes(want))) {
+  let errs;
+  try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
+  if (errs.length) { bad++; console.log("✖ " + s[0] + "\n    " + errs.join("\n    ")); } else console.log("✔ " + s[0]);
+}
+console.log(bad ? `Экранов с ошибками: ${bad}` : "Ошибок JS нет. Скриншоты: tests/ui/out");
+process.exit(bad ? 1 : 0);

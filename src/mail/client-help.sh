@@ -76,6 +76,7 @@ mobileconfig() {
       <key>PayloadUUID</key><string>$u1</string>
       <key>PayloadVersion</key><integer>1</integer>
     </dict>
+$(mobileconfig_dav "$a" "$p" "$id")
   </array>
   <key>PayloadDescription</key><string>Настройка почты $(h "$a") (сервер $MAIL_HOSTNAME)</string>
   <key>PayloadDisplayName</key><string>Почта $(h "$a")</string>
@@ -88,6 +89,33 @@ mobileconfig() {
 </dict>
 </plist>
 EOF
+}
+
+# Календарь и контакты почтового сервера (CalDAV/CardDAV Stalwart) — в тот же профиль.
+# При веб-почте Nextcloud календари живут в облаке, тогда не добавляем, чтобы не было двух.
+mobileconfig_dav() { # АДРЕС ПАРОЛЬ ID
+  if wm_ready 2>/dev/null && ! wm_rc; then return 0; fi
+  local k t n u
+  for k in cal card; do
+    u=$(tr 'a-z' 'A-Z' </proc/sys/kernel/random/uuid)
+    if [[ "$k" == cal ]]; then t=CalDAV; n="Календарь"; else t=CardDAV; n="Контакты"; fi
+    cat <<EOF
+    <dict>
+      <key>${t}AccountDescription</key><string>$n $(h "$1")</string>
+      <key>${t}HostName</key><string>$MAIL_HOSTNAME</string>
+      <key>${t}Port</key><integer>443</integer>
+      <key>${t}PrincipalURL</key><string>https://$MAIL_HOSTNAME/dav/$k/$(h "$1")/</string>
+      <key>${t}UseSSL</key><true/>
+      <key>${t}Username</key><string>$(h "$1")</string>
+      <key>${t}Password</key><string>$(h "$2")</string>
+      <key>PayloadDisplayName</key><string>$n $(h "$1")</string>
+      <key>PayloadIdentifier</key><string>$3.$k</string>
+      <key>PayloadType</key><string>com.apple.${t,,}.account</string>
+      <key>PayloadUUID</key><string>$u</string>
+      <key>PayloadVersion</key><integer>1</integer>
+    </dict>
+EOF
+  done
 }
 
 # mb_app_create АДРЕС НАЗВАНИЕ — новый пароль приложения (печатает его)

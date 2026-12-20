@@ -495,3 +495,53 @@ do_self_update() (
   if [[ -z "${INVOCATION_ID:-}" ]] && bot_active; then systemctl restart js-mail-bot 2>/dev/null || true; fi
 )
 
+
+# ----------------------------------------------------------------------------
+# Обновления Debian: что ждёт установки (и сколько из них — безопасность), нужна ли перезагрузка.
+# Проверка — раз в 6 часов из js-mail health (apt-get update + пробный upgrade), результат в кэше
+# ----------------------------------------------------------------------------
+OS_UPD_CACHE="$BASE_DIR/os-upd.json"
+os_upd_check() {
+  local l n s pk ua=""
+  timeout 300 apt-get update -qq >/dev/null 2>&1 || true
+  l=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst ' || true)
+  n=$(grep -c . <<<"$l" || true); s=$(grep -ci 'security' <<<"$l" || true)
+  pk=$(awk '{ print $2 }' <<<"$l" | head -n 15 | paste -sd' ' -)
+  [[ -r /var/log/unattended-upgrades/unattended-upgrades.log ]] && ua=$(grep -E '^[0-9]{4}-' /var/log/unattended-upgrades/unattended-upgrades.log | tail -n 1 | cut -c1-19)
+  jq -cn --argjson n "${n:-0}" --argjson s "${s:-0}" --arg p "$pk" --arg ua "$ua" --arg ts "$(date +%s)" \
+    --arg au "$(systemctl is-enabled unattended-upgrades 2>/dev/null)" \
+    '{n: $n, sec: $s, pkgs: ($p | split(" ") | map(select(. != ""))), ts: ($ts | tonumber), auto: ($au == "enabled"),
+      ua: (if $ua == "" then 0 else ($ua | sub(" "; "T") + "Z" | try fromdateiso8601 catch 0) end)}' >"$OS_UPD_CACHE.tmp" \
+    && mv -f "$OS_UPD_CACHE.tmp" "$OS_UPD_CACHE"
+}
+os_upd_refresh() { # раз в 6 часов, в фоне
+  local t; t=$(stat -c %Y "$OS_UPD_CACHE" 2>/dev/null || echo 0)
+  (( $(date +%s) - t > 21600 )) || return 0
+  ( os_upd_check ) </dev/null >/dev/null 2>&1 &
+}
+os_upd_json() {
+  local why=""
+  why=$(reboot_needed 2>/dev/null) || why=""
+  jq -c --arg r "$why" '. + {reboot: $r}' "$OS_UPD_CACHE" 2>/dev/null || jq -cn --arg r "$why" '{n: null, reboot: $r}'
+}
+# Установить обновления Debian (как unattended-upgrades, но всё сразу); контейнеры не трогает
+do_os_update() (
+  require_root
+  export DEBIAN_FRONTEND=noninteractive
+  case "${1:-}" in
+    --check|check)
+      os_upd_check; local j; j=$(os_upd_json)
+      kv "📦" "Обновлений Debian" "$(jq -r '.n // 0' <<<"$j") (безопасность: $(jq -r '.sec // 0' <<<"$j"))"
+      kv "🔁" "Перезагрузка" "$(jq -r 'if .reboot != "" then "нужна — " + .reboot else "не нужна" end' <<<"$j")"
+      return 0 ;;
+  esac
+  acquire_lock
+  log "apt-get update…"
+  timeout 600 apt-get update -qq || die "Не удалось обновить списки пакетов."
+  log "Установка обновлений (настройки сервисов сохраняются)…"
+  timeout 3600 apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold dist-upgrade || die "Обновление прервалось — повторите: js-mail os-update"
+  apt-get -y autoremove --purge >/dev/null 2>&1 || true
+  os_upd_check
+  local why
+  if why=$(reboot_needed); then warn "Нужна перезагрузка: $why — js-mail reboot"; else ok "Система обновлена, перезагрузка не нужна."; fi
+)

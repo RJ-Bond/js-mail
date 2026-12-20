@@ -96,7 +96,7 @@ function botPage(p, title) {
     box.innerHTML = '<div class="card bscr">' + (crumb ? '<div class="muted" style="font-size:12px;margin-bottom:2px">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + botHtml(head) + '</div><div class="bst">' + botHtml(lines.join("\n").replace(/^\n+/, "")) + "</div></div>" +
       (rows.length ? '<div class="bkb">' + rows.map((row) => '<div class="bkr">' + row.filter((b) => b.type !== "open_app").map((b) =>
         '<button class="' + (/^(⬅️|↩️|🏠|✖|🔄)/.test(b.text) ? "sec" : "") + '" data-bt="' + e(b.type) + '" data-bp="' + e(b.payload || b.url || "") + '">' + e(b.text) + "</button>").join("") + "</div>").join("") + "</div>" : "");
-    box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp)));
+    box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
   };
   const ask = (w) => {
     box.innerHTML = '<div class="card bscr"><div class="bsh">' + ic("pen") + ' <b>Жду ответ</b></div><div class="bst">' + e(w.prompt) + '</div><textarea id="bwt" rows="3" placeholder="Ваш ответ"></textarea><div class="btns"><button id="bws">' + ic("send") + 'Отправить</button><button class="sec" id="bwc">Отмена</button></div></div>';
@@ -107,15 +107,21 @@ function botPage(p, title) {
       try { const r = await call("adm_botwait", { kind: w.kind, arg: w.arg, text: tx.value }); if (r.note) toast(r.note); render(r); } catch (x) { fail(x); b.disabled = false; }
     };
   };
-  const press = (t, v) => {
+  const press = (t, v, lbl) => {
     hap("s");
     if (t === "link") return openLink(v);
     if (/^u\//.test(v)) { m.close(); return go(ME.box ? "my" : "setup"); }
+    const dm = /^(?:e\/)?do:\d+:(mbdel|mbren|rollback|reboot|wmrc|wmnc)(?::(.*))?$/.exec(v);
+    if (dm) {
+      const arg = dm[2] || "", w = dm[1] === "mbdel" ? arg : dm[1] === "mbren" ? arg.split("/")[0] : TYPEW[dm[1]];
+      const ttl = { mbdel: "Удалить ящик навсегда?", mbren: "Сменить адрес ящика?", rollback: "Откатить контейнеры?", reboot: "Перезагрузить сервер?", wmrc: "Перейти на Roundcube?", wmnc: "Перейти на Nextcloud?" }[dm[1]];
+      return askTyped(ttl, dm[1] === "mbdel" ? "Письма, папки и пароли удалятся без возможности вернуть." : "", w, String(lbl || "").replace(/^[^\p{L}]+/u, "").trim() || "Подтвердить").then((ty) => { if (ty !== null) run(v, ty); });
+    }
     run(v);
   };
-  const run = async (v) => {
+  const run = async (v, typed) => {
     try {
-      const r = await call("adm_bot", { p: v });
+      const r = await call("adm_bot", typed ? { p: v, typed: typed } : { p: v });
       if (r.wait) return ask(r.wait);
       if (r.note) toast(r.note);
       if (r.scr) cur = v;
@@ -217,7 +223,10 @@ async function newBox() {
     '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
     '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
     '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
-  const nl = m.querySelector("#nl"), nqp = qPicker(m.querySelector("#nqp"), d.quota || 0, null);
+  const nl = m.querySelector("#nl"), nd = m.querySelector("#nd");
+  let nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null);
+  // У каждого домена свой размер новых ящиков
+  nd.addEventListener("change", () => { nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null); });
   nl.addEventListener("input", () => {
     const v = nl.value; if (!v.includes("@")) return;
     const k = v.indexOf("@"), dd = v.slice(k + 1).toLowerCase(); nl.value = v.slice(0, k);
@@ -265,15 +274,53 @@ function invCreated(r) {
 }
 // Подпись к письмам
 const sigRow = (sig) => '<div class="tg lnk" data-sig><span class="tl"><span class="tic">' + ic("pen") + '</span><span class="tt">Подпись<small>' + (sig ? "«" + e(sig.split("\n").filter(Boolean).slice(0, 2).join(" · ").slice(0, 48)) + "»" : "не задана") + "</small></span></span>" + ic("chev", "chev") + "</div>";
-function sigSheet(cur, name, addr, save) {
+// Подпись: текст, логотип (PNG, уменьшается на устройстве) и шаблон домена. save(текст, логотип):
+// логотип "keep" — не менять, "" — убрать, data:… — новый
+function sigSheet(cur, name, addr, save, o) {
+  o = o || {};
   const tpl = "С уважением,\n" + (name || "Имя Фамилия") + "\n" + addr;
+  let logo = "keep", lsrc = o.logo || "";
   const m = sheet("<h3>" + ic("pen") + " Подпись</h3>" + '<textarea id="sg" rows="5" placeholder="' + e(tpl) + '">' + e(cur || "") + "</textarea>" +
-    '<div class="btns"><button id="sv">Сохранить</button>' + (cur ? "" : '<button class="sec" id="st">Шаблон</button>') + '<button class="sec" id="sc">' + ic("copy") + "Скопировать</button>" + (cur ? '<button class="sec" id="sd">' + ic("trash") + "Убрать</button>" : "") + "</div>" +
-    '<p class="muted">Подпись хранится на почтовом сервере. В Thunderbird, Outlook и почте на телефоне подпись задаётся в самой программе — скопируйте её туда: Thunderbird — «Параметры учётной записи» → «Текст подписи»; iPhone — «Настройки» → «Почта» → «Подпись»; Android — настройки учётной записи → «Подпись».</p>');
-  const ta = m.querySelector("#sg");
-  const save2 = async (t) => { try { await save(t); toast(t ? "Подпись сохранена" : "Подпись убрана"); m.close(); } catch (x) { fail(x); } };
-  m.querySelector("#sv").onclick = () => save2(ta.value.replace(/\s+$/, ""));
+    '<div class="sgl"><div class="sgi" id="sgi"></div><div class="sgb"><label class="btn sec" id="sglb">' + ic("img") + '<span>Логотип</span><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="sgf"></label><button class="sec" id="sglx" hidden>' + ic("x") + "Убрать логотип</button></div></div>" +
+    '<div class="btns"><button id="sv">Сохранить</button><button class="sec" id="st">' + ic("list") + 'Шаблон</button><button class="sec" id="sc">' + ic("copy") + "Скопировать</button>" + (cur ? '<button class="sec" id="sd">' + ic("trash") + "Убрать</button>" : "") + "</div>" +
+    '<p class="muted">Подпись с логотипом добавляется к письмам из мини-приложения и сайта. В Thunderbird, Outlook и почте на телефоне подпись задаётся в самой программе — скопируйте её туда: Thunderbird — «Параметры учётной записи» → «Текст подписи»; iPhone — «Настройки» → «Почта» → «Подпись»; Android — настройки учётной записи → «Подпись».</p>');
+  const ta = m.querySelector("#sg"), li = m.querySelector("#sgi"), lx = m.querySelector("#sglx");
+  const showL = () => { li.innerHTML = lsrc ? '<img src="' + e(lsrc) + '" alt="Логотип">' : '<span class="muted">Без логотипа</span>'; lx.hidden = !lsrc; m.querySelector("#sglb span").textContent = lsrc ? "Заменить" : "Логотип"; };
+  showL();
+  m.querySelector("#sgf").onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { lsrc = logo = await logoPng(f); showL(); } catch (x) { fail(x); }
+  };
+  lx.onclick = () => { lsrc = ""; logo = ""; showL(); };
+  const save2 = async (t, l) => { try { await save(t, l); toast(t || (l && l !== "keep") ? "Подпись сохранена" : "Подпись убрана"); m.close(); } catch (x) { fail(x); } };
+  m.querySelector("#sv").onclick = () => save2(ta.value.replace(/\s+$/, ""), logo);
   m.querySelector("#sc").onclick = () => { const t = ta.value.trim(); if (!t) return toast("Подпись пустая", true); copyText(t, "Подпись скопирована"); };
-  if (m.querySelector("#st")) m.querySelector("#st").onclick = () => { ta.value = tpl; ta.focus(); };
-  if (m.querySelector("#sd")) m.querySelector("#sd").onclick = () => save2("");
+  // Шаблон домена (если администратор задал), иначе — простой
+  m.querySelector("#st").onclick = async () => {
+    let t = null;
+    try { t = o.tpl ? await o.tpl() : null; } catch (x) { t = null; }
+    if (t && t.text) { ta.value = t.text; if (t.logo) { lsrc = logo = t.logo; showL(); } toast("Шаблон домена"); } else ta.value = tpl;
+    ta.focus();
+  };
+  if (m.querySelector("#sd")) m.querySelector("#sd").onclick = () => save2("", "");
+}
+// Картинка → PNG не больше 480×160 (в письме — до 240×80) и до 60 КБ
+function logoPng(f) {
+  return new Promise((ok, no) => {
+    if (f.size > 8 * 1048576) return no(new Error("Картинка больше 8 МБ"));
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error("Не получилось открыть картинку")); };
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      for (const k of [1, 0.75, 0.5, 0.35]) {
+        const sc = Math.min(1, (480 * k) / im.width, (160 * k) / im.height), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const d = c.toDataURL("image/png");
+        if (d.length * 0.75 < 60000) return ok(d);
+      }
+      no(new Error("Логотип слишком подробный — возьмите картинку попроще"));
+    };
+    im.src = u;
+  });
 }

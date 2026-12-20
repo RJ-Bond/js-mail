@@ -23,6 +23,7 @@ bot_handle() {
       [[ -n "$cb" ]] || return 0
       [[ "$ctype" != "dialog" ]] || mu_fix_chat "$uid" "$chat"
       # Подтверждение входа на сайт — любой пользователь, своей кнопкой
+      BOT_LANG=$(bot_lang_of "$uid")
       if [[ "$payload" =~ ^wl(ok|no):([0-9a-f]{16})$ ]]; then
         bot_wl_answer "$cb" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$uid" "$(bot_name_of "$(jq -c '.callback.user // {}' <<<"$up")")"
         return 0
@@ -32,6 +33,7 @@ bot_handle() {
         bot_user_action "$payload" "$chat" "$cb" "$uid" "$(bot_name_of "$(jq -c '.callback.user // {}' <<<"$up")")"
         return 0
       fi
+      BOT_LANG=ru
       if ! bot_is_admin "$uid" "$chat" "$ctype"; then
         # Кнопку «Присылать сюда» в группе нажимает администратор — остальные отказы
         bot_answer "$cb" "" "⛔ Только для администратора"
@@ -70,6 +72,13 @@ bot_handle() {
           bot_send_panel "$chat"
         fi
       elif [[ "$ctype" == "dialog" ]]; then
+        bot_lang_auto "$uid" "$chat" "$(jq -r '.user_locale // empty' <<<"$up")"
+        # /en, /ru — язык бота
+        if [[ "${text,,}" =~ ^[[:space:]]*/?(en|english|eng|ru|русский|рус|lang|язык)[[:space:]]*$ ]]; then
+          local lg="${BASH_REMATCH[1]}"
+          case "$lg" in en|english|eng) lg=en ;; ru|русский|рус) lg=ru ;; *) [[ "$(bot_lang_of "$uid")" == en ]] && lg=ru || lg=en ;; esac
+          bot_lang_set "$uid" "$chat" "$lg"
+        fi
         if bot_user_wait "$chat" "$uid" "$nm" "$text"; then return 0; fi
         # Код приглашения, присланный текстом
         if [[ "$text" =~ ^[[:space:]]*(j[0-9a-f]{10})[[:space:]]*$ ]] && inv_valid "${BASH_REMATCH[1]}" >/dev/null; then
@@ -85,6 +94,7 @@ bot_handle() {
       if bot_is_admin "$uid" "$chat" dialog; then
         bot_send_panel "$chat"
       elif [[ -n "$chat" ]]; then
+        bot_lang_auto "$uid" "$chat" "$(jq -r '.user_locale // .user.locale // empty' <<<"$up")"
         # Пришёл по ссылке-приглашению max.ru/<бот>?start=<код>
         if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then echo "$payload" >"$BASE_DIR/bot-inv-$chat"; fi
         BU_NAME="$nm" bot_user_panel "$chat" "$uid"

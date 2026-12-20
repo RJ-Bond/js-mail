@@ -77,6 +77,28 @@ function ask(msg, o) {
     setTimeout(() => { const b = m.querySelector('[data-a="1"]'); if (b) b.focus(); }, 30);
   });
 }
+// Необратимое действие: кнопка включается, только когда вписан адрес или слово. Promise<string|null>
+const TYPEW = { rollback: "ОТКАТ", reboot: "ПЕРЕЗАГРУЗКА", wmrc: "ROUNDCUBE", wmnc: "NEXTCLOUD" };
+function askTyped(title, text, word, ok) {
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal askm";
+    m.innerHTML = '<div class="sheet ask dng" role="alertdialog" aria-modal="true"><span class="aski">' + ic("ban") + "</span><h3>" + e(title) + "</h3>" + (text ? '<p class="muted">' + e(text) + "</p>" : "") +
+      '<p class="tyw">Чтобы подтвердить, впишите <b>' + e(word) + "</b></p>" +
+      '<input class="askin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + e(word) + '">' +
+      '<div class="btns"><button class="sec" data-a="0">Отмена</button><button class="dng" data-a="1" disabled>' + e(ok || "Подтвердить") + "</button></div></div>";
+    const inp = m.querySelector("input"), b1 = m.querySelector('[data-a="1"]');
+    const good = () => inp.value.trim().toUpperCase() === word.toUpperCase();
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; m.classList.add("out"); setTimeout(() => m.remove(), 160);
+      const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); if (v !== null) hap("n", "warning"); res(v); };
+    const cl = () => fin(null);
+    inp.oninput = () => { b1.disabled = !good(); };
+    m.addEventListener("click", (ev) => { if (ev.target === m) fin(null); const b = ev.target.closest("[data-a]"); if (b && !b.disabled) fin(b.dataset.a === "1" ? inp.value.trim() : null); });
+    inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && good()) { ev.preventDefault(); fin(inp.value.trim()); } else if (ev.key === "Escape") { ev.preventDefault(); fin(null); } });
+    document.body.appendChild(m); BACK.push(cl); syncBack();
+    setTimeout(() => inp.focus(), 30);
+  });
+}
 // Ввод строки в стиле приложения вместо системного prompt(): Promise<string|null>
 function askText(title, hint, val, ok) {
   return new Promise((res) => {

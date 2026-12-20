@@ -42,6 +42,7 @@ web_bulk() {
   n=$(jq '(.update // {} | length) + (.destroy // [] | length)' <<<"$upd")
   (( n > 0 )) || { werr "Письма не найдены — возможно, их уже удалили"; return; }
   jm_set_chunks "$id" "$upd" || { werr "Не получилось — попробуйте ещё раз"; return; }
+  [[ "$op" != spam && "$op" != notspam ]] || spam_train "$id" "$( [[ "$op" == spam ]] && echo true || echo false)" "$(jq -c '.update // {} | keys' <<<"$upd")"
   jq -cn --arg op "$op" --argjson n "$n" --argjson d "$(jq '.destroy // [] | length' <<<"$upd")" '
     {ok: true, n: $n, gone: ($op | IN("move", "del", "spam", "notspam", "restore")),
      message: (({read: "Прочитано", unread: "Непрочитанными", flag: "Отмечено важным", unflag: "Отметка снята", move: "Перенесено в папку",
@@ -212,11 +213,31 @@ web_book() { # АДРЕС ARGS{op:list|add|del, e, n}
     del)
       e=$(jq -r '.e // "" | ascii_downcase' <<<"$2")
       cur=$(jq -c --arg e "$e" '[.[] | select(.e != $e)]' <<<"$cur") ;;
+    # Импорт из файла (vCard, CSV Gmail/Яндекса/Outlook разбирает страница): новые добавляются,
+    # у известных адресов пустое имя дополняется; всего не больше 1000
+    import)
+      local res
+      # книга до 1000 адресов — через файл, не аргументом (предел длины аргумента)
+      res=$(jq -c --slurpfile cur <(printf '%s' "$cur") '
+        ([.list // [] | .[0:3000][] | {e: (.e // "" | tostring | ascii_downcase | gsub("\\s"; "")), n: (.n // "" | tostring | gsub("[[:cntrl:]<>\",;]"; " ") | gsub("\\s+"; " ") | gsub("^ | $"; "") | .[0:80])}
+          | select(.e | test("^[^@\\s<>\",;]+@[a-z0-9.-]+\\.[a-z0-9-]{2,}$"))] | unique_by(.e)) as $in
+        | ($cur[0] | map({(.e): .}) | add // {}) as $m
+        | reduce $in[] as $c ({m: $m, add: 0, upd: 0, skip: 0, n: ($cur[0] | length)};
+            if .m[$c.e] then (if (.m[$c.e].n // "") == "" and $c.n != "" then .m[$c.e].n = $c.n | .upd += 1 else .skip += 1 end)
+            elif .n >= 1000 then .skip += 1
+            else .m[$c.e] = $c | .add += 1 | .n += 1 end)
+        | {list: [.m[]], add, upd, skip, total: ($in | length)}' <<<"$2") || { werr "Не удалось разобрать список"; return; }
+      [[ "$(jq '.total' <<<"$res")" != 0 ]] || { werr "В файле не нашлось адресов почты"; return; }
+      cur=$(jq -c '.list' <<<"$res") ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   mkdir -p "$BASE_DIR/contacts"; chmod 700 "$BASE_DIR/contacts"
   printf '%s' "$cur" >"$f.tmp" && mv -f "$f.tmp" "$f"
   rm -f "${f%.book}"   # подсказки адресов пересоберутся с книгой
+  if [[ "$op" == import ]]; then
+    jq -c '{ok: true, add, upd, skip, message: ("Добавлено: " + (.add | tostring) + (if .upd > 0 then ", дополнено имён: " + (.upd | tostring) else "" end) + (if .skip > 0 then ", уже были или не поместились: " + (.skip | tostring) else "" end))}' <<<"$res"
+    return
+  fi
   jq -cn --arg op "$op" '{ok: true, message: (if $op == "add" then "Сохранено в адресной книге" else "Удалено из адресной книги" end)}'
 }
 

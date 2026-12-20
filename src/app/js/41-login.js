@@ -43,8 +43,8 @@ function addrSug(inp, doms, next) {
   inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 120));
 }
 // Переключатель темы прямо на экране входа
-const thSw = () => '<div class="thsw" id="thsw">' + [["", "auto", "Как в системе"], ["light", "sun", "Светлая"], ["dark", "moon", "Тёмная"]].map((x) => '<button type="button" data-th="' + x[0] + '" class="' + ((PREF.theme || "") === x[0] ? "on" : "") + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + ic(x[1]) + "</button>").join("") + "</div>";
-function thBind() { document.querySelectorAll("#thsw [data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); document.querySelectorAll("#thsw [data-th]").forEach((x) => x.classList.toggle("on", x === b)); })); }
+const thSw = () => '<div class="thsw" id="thsw">' + [["", "auto", "Как в системе"], ["light", "sun", "Светлая"], ["dark", "moon", "Тёмная"]].map((x) => '<button type="button" data-th="' + x[0] + '" class="' + ((PREF.theme || "") === x[0] ? "on" : "") + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + ic(x[1]) + "</button>").join("") + '<button type="button" class="lgsw" data-noen data-lang="' + (LANG === "en" ? "ru" : "en") + '" title="' + (LANG === "en" ? "Русский" : "English") + '">' + (LANG === "en" ? "RU" : "EN") + "</button></div>";
+function thBind() { document.querySelectorAll("#thsw [data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); document.querySelectorAll("#thsw [data-th]").forEach((x) => x.classList.toggle("on", x === b)); })); langBind(document.getElementById("thsw") || document); }
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
@@ -152,7 +152,11 @@ async function vLogin(tab) {
       ev.preventDefault();
       if (!A.value.trim() || !P.value) return toast("Введите адрес и пароль", true);
       B.disabled = true;
-      try { await pre("wlogin", { addr: A.value.trim(), pass: P.value, rem: $("#lgr").checked }); P.value = ""; loggedIn(); }
+      try {
+        const a0 = { addr: A.value.trim(), pass: P.value, rem: $("#lgr").checked }, r = await pre("wlogin", a0);
+        if (r.need2fa) { B.disabled = false; return tfaStep(a0, () => { P.value = ""; loggedIn(); }); }
+        P.value = ""; loggedIn();
+      }
       catch (x) {
         B.disabled = false;
         if (x.wait) { lockRun(Date.now() / 1000 + x.wait); return; }
@@ -298,4 +302,29 @@ async function boot(prefsP) {
   go(tabs[0]);
   try { const o = BC.get(); if (o && o.tab !== tabs[0]) { o.tab = tabs[0]; sset(BC.st(), "jsm_boot", JSON.stringify(o)); } } catch (x) { /* не важно */ }
   if (ME.role === "user" && prefsP) { await prefsP; if (!PREF.onb && !ME.onb) onboard(true); }
+}
+// Второй фактор при входе: 6 цифр из приложения или резервный код
+function tfaStep(a0, done) {
+  let bk = false;
+  const m = sheet("<h3>" + ic("shield") + ' Код из приложения</h3><p class="muted" id="tfh">Откройте приложение-аутентификатор (Яндекс Ключ, Google Authenticator и т. п.) и введите 6 цифр для ' + e(a0.addr) + ".</p>" +
+    '<input id="tfc" class="tfc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">' + '<div class="rst" id="tfs"></div>' +
+    '<div class="btns"><button id="tfo" disabled>' + ic("ok") + 'Войти</button></div><div class="muted" style="margin-top:10px;font-size:13px"><a href="#" id="tfb">Нет телефона? Резервный код</a></div>');
+  const C = m.querySelector("#tfc"), O = m.querySelector("#tfo"), S = m.querySelector("#tfs");
+  const okLen = () => (bk ? /^[a-z0-9]{10}$/i.test(C.value.trim()) : /^\d{6}$/.test(C.value));
+  const go = async () => {
+    if (!okLen()) return;
+    O.disabled = true; S.className = "rst wait"; S.textContent = "Проверяем…";
+    try { const r = await pre("wlogin", Object.assign({}, a0, { code: C.value.trim() })); if (r.wsid) { m.close(); hap("n", "success"); toast("Вход выполнен"); done(); } }
+    catch (x) { S.className = "rst bad"; S.textContent = x.message + (x.left !== undefined && x.left <= 3 ? " · осталось попыток: " + x.left : ""); C.select(); O.disabled = false; hap("n", "error"); }
+  };
+  C.oninput = () => { if (!bk) C.value = C.value.replace(/\D/g, "").slice(0, 6); O.disabled = !okLen(); if (!bk && C.value.length === 6) go(); };
+  O.onclick = go;
+  C.onkeydown = (ev) => { if (ev.key === "Enter") go(); };
+  m.querySelector("#tfb").onclick = (ev) => {
+    ev.preventDefault(); bk = !bk; C.value = ""; O.disabled = true;
+    C.maxLength = bk ? 12 : 6; C.inputMode = bk ? "text" : "numeric"; C.placeholder = bk ? "резервный код" : "••••••";
+    m.querySelector("#tfh").textContent = bk ? "Введите один из резервных кодов, сохранённых при включении. Каждый работает один раз." : "Введите 6 цифр из приложения-аутентификатора.";
+    ev.target.textContent = bk ? "Ввести код из приложения" : "Нет телефона? Резервный код"; C.focus();
+  };
+  setTimeout(() => C.focus(), 250);
 }

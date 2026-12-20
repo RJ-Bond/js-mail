@@ -1,0 +1,133 @@
+# ---- Вход на сайт: второй фактор (код из приложения), «Выйти на сайте везде», сессии администратора ----
+# Второй фактор — стандартный TOTP (RFC 6238): Google Authenticator, Яндекс Ключ, 1Password и др.
+# Файл на ящик (имя — хеш адреса): «секрет состояние последний_шаг резервные_коды».
+# Состояние new — секрет выдан, ждёт подтверждения кодом; on — включён. Резервные коды — sha256 через запятую.
+TOTP_DIR="$BASE_DIR/totp"
+WEB_EPOCH="$BASE_DIR/web-epoch"   # ящик → время «Выйти на сайте везде»: входы до него недействительны
+ADM_WEB_TTL=86400                 # вход администратора паролем на сайте — на сутки
+totp_file() { printf '%s/%s' "$TOTP_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-24)"; }
+totp_line() { local f; f=$(totp_file "$1"); [[ -r "$f" ]] && head -n1 "$f"; }
+totp_on() { [[ "$(totp_line "$1" | cut -f2)" == on ]]; }
+totp_save() { # ЯЩИК СТРОКА
+  mkdir -p "$TOTP_DIR"; chmod 700 "$TOTP_DIR"
+  local f; f=$(totp_file "$1")
+  printf '%s\n' "$2" >"$f.tmp" && chmod 600 "$f.tmp" && mv -f "$f.tmp" "$f"
+}
+# Код для шага времени: HMAC-SHA1 секрета (base32) и номера шага, динамическое усечение до 6 цифр
+totp_at() { # СЕКРЕТ ШАГ
+  local key h o
+  key=$(printf '%s' "$1" | base32 -d 2>/dev/null | od -An -tx1 -v | tr -d ' \n')
+  [[ -n "$key" ]] || return 1
+  # shellcheck disable=SC2059  # формат — байты шага \xNN
+  h=$(printf "$(printf '%016x' "$2" | sed 's/../\\x&/g')" | openssl dgst -sha1 -mac HMAC -macopt "hexkey:$key" 2>/dev/null | awk '{print $NF}')
+  [[ ${#h} -eq 40 ]] || return 1
+  o=$(( 16#${h:39:1} ))
+  printf '%06d\n' $(( (16#${h:o*2:8} & 0x7fffffff) % 1000000 ))
+}
+# Подходит ли код (шаг ±1, то есть ±30 с). Печатает шаг; уже использованный шаг второй раз не принимается
+totp_match() { # СЕКРЕТ КОД ПОСЛЕДНИЙ_ШАГ
+  local t d s
+  [[ "$2" =~ ^[0-9]{6}$ ]] || return 1
+  t=$(( $(date +%s) / 30 ))
+  for d in 0 -1 1; do
+    s=$(( t + d ))
+    (( s > ${3:-0} )) || continue
+    [[ "$(totp_at "$1" "$s")" == "$2" ]] && { echo "$s"; return 0; }
+  done
+  return 1
+}
+# Проверка при входе: код из приложения или резервный (одноразовый). 0 — подошёл
+totp_verify() { # ЯЩИК КОД
+  local l sec st last bk c s h
+  l=$(totp_line "$1") || return 1
+  IFS=$'\t' read -r sec st last bk <<<"$l"
+  [[ "$st" == on ]] || return 1
+  c=$(tr -d ' -' <<<"$2" | tr '[:upper:]' '[:lower:]')
+  if s=$(totp_match "$sec" "$c" "${last:-0}"); then
+    totp_save "$1" "$sec"$'\t'on$'\t'"$s"$'\t'"$bk"; return 0
+  fi
+  [[ "$c" =~ ^[a-z0-9]{8,12}$ && -n "$bk" ]] || return 1
+  h=$(printf '%s' "$c" | sha256sum | cut -c1-64)
+  [[ ",$bk," == *",$h,"* ]] || return 1
+  bk=$(tr ',' '\n' <<<"$bk" | grep -vxF "$h" | paste -sd, -)
+  totp_save "$1" "$sec"$'\t'on$'\t'"${last:-0}"$'\t'"$bk"
+  printf '%s резервный код второго фактора: %s\n' "$(date -Is)" "${1,,}" >>"$BASE_DIR/web-logins.log"
+}
+totp_left() { totp_line "$1" | cut -f4 | tr ',' '\n' | grep -c . || true; }
+totp_off() { rm -f "$(totp_file "$1")"; }
+# Ящик администратора (привязан в MAX к uid из MAX_ADMINS)
+box_is_admin() { local x; x=$(mu_line_addr "$1" 2>/dev/null | cut -f1); [[ "$x" =~ ^[0-9]+$ && " $MAX_ADMINS " == *" $x "* ]]; }
+web_epoch_get() { tsv_get "$WEB_EPOCH" 1 "${1,,}" 2>/dev/null | cut -f2; }
+web_epoch_set() { tsv_set "$WEB_EPOCH" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || true; }
+# Вход паролем на сайте ещё действует? (пароль не меняли, «выйти везде» не нажимали, у администратора — не старше суток)
+web_sess_ok() { # ЯЩИК IAT
+  local pt ep
+  pt=$(pass_ts_get "$1"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
+  ep=$(web_epoch_get "$1"); [[ "$ep" =~ ^[0-9]+$ ]] || ep=0
+  (( pt <= $2 && ep <= $2 )) || return 1
+  ! box_is_admin "$1" || (( $(date +%s) - $2 <= ADM_WEB_TTL ))
+}
+# Последние входы на сайт паролем этого ящика: из web-logins.log («время ip адрес»)
+web_sess_list() { # ЯЩИК
+  local ep a="${1,,}" ips
+  ep=$(web_epoch_get "$a"); [[ "$ep" =~ ^[0-9]+$ ]] || ep=0
+  ips=$(awk -v a="$a" 'NF == 3 && $3 == a { print $2 }' "$BASE_DIR/web-logins.log" 2>/dev/null | tail -n 10 | sort -u)
+  # shellcheck disable=SC2086  # список IP — словами
+  [[ -z "$ips" ]] || ip_org_fill $ips >/dev/null 2>&1 || true
+  awk -v a="$a" 'NF == 3 && $3 == a { print $1 "\t" $2 }' "$BASE_DIR/web-logins.log" 2>/dev/null | tail -n 10 | tac \
+    | while IFS=$'\t' read -r t i; do printf '%s\t%s\t%s\n' "$t" "$i" "$(ip_org_get "$i" 2>/dev/null)"; done \
+    | jq -R -s --argjson ep "$ep" --argjson ttl "$(if box_is_admin "$a"; then echo "$ADM_WEB_TTL"; else echo 2592000; fi)" '
+      [split("\n")[] | select(. != "") | split("\t") | {ts: .[0], ip: .[1], org: (.[2] // ""),
+        ep: (.[0] | sub("[+-][0-9:]+$"; "Z") | try fromdateiso8601 catch 0)}
+       | .live = (.ep >= $ep and (now - .ep) < $ttl) | del(.ep)]'
+}
+# Действия профиля: второй фактор и входы на сайт
+web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
+  local act="$1" box="${2,,}" args="$3" op sec st c l bk codes i k
+  [[ -n "$box" ]] || { werr "Нет ящика"; return; }
+  case "$act" in
+    my2fa)
+      op=$(jq -r '.op // "st"' <<<"$args")
+      l=$(totp_line "$box"); IFS=$'\t' read -r sec st _ bk <<<"$l"
+      case "$op" in
+        st) jq -cn --arg s "${st:-}" --argjson n "$(totp_left "$box")" --argjson a "$(box_is_admin "$box" && echo true || echo false)" \
+              '{on: ($s == "on"), left: $n, admin: $a}' ;;
+        new)
+          [[ "$st" != on ]] || { werr "Второй фактор уже включён"; return; }
+          sec=$(openssl rand 20 | base32 | tr -d '=\n')
+          totp_save "$box" "$sec"$'\t'new$'\t'0$'\t'
+          k="otpauth://totp/$(jq -rn --arg a "$MAIL_HOSTNAME:$box" '$a | @uri')?secret=$sec&issuer=$(jq -rn --arg a "JS Mail $MAIL_DOMAIN" '$a | @uri')&digits=6&period=30"
+          jq -cn --arg s "$sec" --arg u "$k" --arg q "$(qr_svg "$k")" '{secret: $s, uri: $u, svg: $q}' ;;
+        on)
+          [[ "$st" == new && -n "$sec" ]] || { werr "Начните заново — секрет устарел"; return; }
+          c=$(jq -r '.code // "" | gsub("\\s"; "")' <<<"$args")
+          i=$(totp_match "$sec" "$c" 0) || { werr "Код не подошёл — проверьте время на телефоне и введите свежий"; return; }
+          codes=""; bk=""
+          for _ in 1 2 3 4 5 6 7 8; do
+            k=$(openssl rand -hex 5)
+            codes+="$k "; bk+="$(printf '%s' "$k" | sha256sum | cut -c1-64),"
+          done
+          totp_save "$box" "$sec"$'\t'on$'\t'"$i"$'\t'"${bk%,}"
+          printf '%s второй фактор включён: %s\n' "$(date -Is)" "$box" >>"$BASE_DIR/web-logins.log"
+          jq -cn --arg c "$codes" '{ok: true, codes: ($c | split(" ") | map(select(. != ""))), message: "Второй фактор включён"}' ;;
+        off)
+          [[ "$st" == on ]] || { totp_off "$box"; jq -cn '{ok: true}'; return; }
+          c=$(jq -r '.code // ""' <<<"$args")
+          totp_verify "$box" "$c" || { werr "Код не подошёл"; return; }
+          totp_off "$box"
+          printf '%s второй фактор выключен: %s\n' "$(date -Is)" "$box" >>"$BASE_DIR/web-logins.log"
+          notify_info "$(mx_msg "🔓" "Второй фактор выключен" "📮 $(h "$(nolink "$box")")")" 2>/dev/null || true
+          jq -cn '{ok: true, message: "Второй фактор выключен"}' ;;
+        *) werr "Неизвестное действие" ;;
+      esac ;;
+    mywebsess)
+      jq -cn --argjson l "$(web_sess_list "$box")" --argjson a "$(box_is_admin "$box" && echo true || echo false)" --argjson t "$ADM_WEB_TTL" \
+        '{list: $l, admin: $a, ttl: (if $a then $t else 2592000 end)}' ;;
+    mywebout)
+      # Все входы на сайте паролем — недействительны; этому браузеру hook.js выдаст новый вход (поле wl)
+      web_epoch_set "$box"
+      printf '%s выход на сайте везде: %s\n' "$(date -Is)" "$box" >>"$BASE_DIR/web-logins.log"
+      jq -cn --arg b "$box" --arg w "${WEB_WBOX:-}" '{ok: true, message: "Все входы на сайте завершены"} + (if $w == $b then {wl: {b: $b}} else {} end)' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}

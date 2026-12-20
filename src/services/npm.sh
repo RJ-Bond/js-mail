@@ -161,7 +161,7 @@ npm_ensure_host() {
   fi
 
   cert_id=$(jq -r --arg d "$domain" '[.[] | select(.domain_names | index($d))][0].certificate_id // 0' <<<"$hosts")
-  if [[ "${cert_id:-0}" != "0" ]]; then return 0; fi
+  if [[ "${cert_id:-0}" != "0" ]]; then npm_hsts_host "$hosts" "$domain"; return 0; fi
 
   certs=$(npm_api GET /nginx/certificates)
   cert_id=$(jq -r --arg d "$domain" \
@@ -185,7 +185,7 @@ npm_ensure_host() {
     fi
   fi
   resp=$(npm_api PUT "/nginx/proxy-hosts/$id" "$(jq --argjson c "$cert_id" \
-    '. + {certificate_id:$c,ssl_forced:true,http2_support:true}' <<<"$payload")")
+    '. + {certificate_id:$c,ssl_forced:true,http2_support:true,hsts_enabled:true,hsts_subdomains:false}' <<<"$payload")")
   if [[ -n "$(jq -r '.id // empty' <<<"$resp" 2>/dev/null || true)" ]]; then
     ok "SSL для $domain подключён."
   else
@@ -193,6 +193,22 @@ npm_ensure_host() {
   fi
 }
 
+# HSTS: браузер ходит на хосты JS Mail только по HTTPS (без поддоменов — чужие сайты не трогаем)
+npm_hsts_host() { # СПИСОК_ХОСТОВ ДОМЕН
+  local id
+  id=$(jq -r --arg d "$2" '[.[] | select((.domain_names | index($d)) and (.certificate_id // 0) != 0 and (.hsts_enabled | not))][0].id // empty' <<<"$1" 2>/dev/null)
+  [[ -n "$id" ]] || return 0
+  npm_api PUT "/nginx/proxy-hosts/$id" '{"hsts_enabled":true,"hsts_subdomains":false}' >/dev/null 2>&1 && log "NPM: HSTS для $2 включён." || true
+}
+npm_hsts_all() {
+  container_running npm && npm_authenticate >/dev/null 2>&1 || return 0
+  local hosts d h
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || return 0
+  for d in "$MAIL_HOSTNAME" "$NPM_DOMAIN" "${NC_DOMAIN:-}"; do [[ -z "$d" ]] || npm_hsts_host "$hosts" "$d"; done
+  while read -r d; do
+    [[ -z "$d" ]] || for h in mta-sts autoconfig autodiscover ua-auto-config; do npm_hsts_host "$hosts" "$h.$d"; done
+  done < <(mail_domains 2>/dev/null)
+}
 setup_npm() {
   step "Nginx Proxy Manager"
   local first=0

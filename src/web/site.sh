@@ -26,9 +26,17 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
         link_fail_add "ip:$ip" "$a"
         jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)}'; return
       fi
+      # Второй фактор: пароль верный — просим код из приложения; неверный код считается неудачей
+      if totp_on "$a"; then
+        c=$(jq -r '.code // ""' <<<"$args")
+        [[ -n "$c" ]] || { jq -cn '{need2fa: true}'; return; }
+        totp_verify "$a" "$c" || { link_fail_add "ip:$ip" "$a"; jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Код не подошёл", need2fa: true, left: (if $l < 0 then 0 else $l end)}'; return; }
+      fi
       n=$(mu_line_addr "$a" 2>/dev/null | cut -f4 | sed 's/^-$//')
       printf '%s %s %s\n' "$(date -Is)" "$ip" "$a" >>"$BASE_DIR/web-logins.log"
-      jq -cn --arg b "$a" --arg n "$n" --arg r "$(jq -r '.rem // true' <<<"$args")" '{wl: {b: $b, n: $n, rem: ($r != "false")}}' ;;
+      # Администратору — вход на сутки, остальным — 30 дней (или до закрытия браузера)
+      jq -cn --arg b "$a" --arg n "$n" --arg r "$(jq -r '.rem // true' <<<"$args")" --argjson t "$(if box_is_admin "$a"; then echo "$ADM_WEB_TTL"; else echo 0; fi)" \
+        '{wl: ({b: $b, n: $n, rem: ($r != "false")} + (if $t > 0 then {ttl: $t} else {} end))}' ;;
     wregcheck)
       a=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); a="${a%%@*}"
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
@@ -82,7 +90,8 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       case "$st" in
         ok) l=$(sed -n 2p "$f"); n=$(sed -n 3p "$f"); rm -f "$f"
             [[ "$l" =~ ^[0-9]+$ ]] || { werr "Вход не удался — начните заново"; return; }
-            jq -cn --arg u "$l" --arg n "$n" '{wl: {u: $u, n: $n}}' ;;
+            jq -cn --arg u "$l" --arg n "$n" --argjson t "$(if [[ " $MAX_ADMINS " == *" $l "* ]]; then echo "$ADM_WEB_TTL"; else echo 0; fi)" \
+              '{wl: ({u: $u, n: $n} + (if $t > 0 then {ttl: $t} else {} end))}' ;;
         no) rm -f "$f"; werr "Вход отклонён в MAX" ;;
         *)  jq -cn '{wait: true}' ;;
       esac ;;
@@ -186,7 +195,19 @@ web_bot_cap() { # КАТАЛОГ КОМАНДА... — выполнить, пе�
   note="${note//ход будет виден в сообщении ниже/итог придёт в бот MAX}"
   jq -cn --argjson s "$sc" --arg n "$note" '{scr: $s, note: $n}' 2>/dev/null || jq -cn --arg n "$note" '{scr: null, note: $n}'
 }
-web_bot() { # {p: кнопка}
+# Что вписать для подтверждения необратимого действия
+web_typed_word() { # ДЕЙСТВИЕ АРГУМЕНТ
+  case "$1" in
+    mbdel) printf '%s' "${2,,}" ;; mbren) printf '%s' "${2%%/*}" ;;
+    rollback) echo "ОТКАТ" ;; reboot) echo "ПЕРЕЗАГРУЗКА" ;; wmrc) echo "ROUNDCUBE" ;; wmnc) echo "NEXTCLOUD" ;;
+  esac
+}
+web_typed_ok() { # ДЕЙСТВИЕ АРГУМЕНТ ВПИСАНО
+  local w t
+  w=$(web_typed_word "$1" "$2"); t=$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//' <<<"$3")
+  [[ -n "$w" && "${t^^}" == "${w^^}" ]]
+}
+web_bot() { # {p: кнопка, typed: подтверждение}
   local p k cap
   p=$(jq -r '.p // ""' <<<"$1")
   [[ "$p" =~ ^(e/)?[a-z]+(:[A-Za-z0-9@._:/+-]*)?$ ]] || { werr "Неизвестная кнопка"; return; }
@@ -197,6 +218,10 @@ web_bot() { # {p: кнопка}
     jq -cn --arg k "${k%%:*}" --arg a "$( [[ "$k" == *:* ]] && echo "${k#*:}")" --arg t "$(bot_wait_prompt "${k%%:*}" "$( [[ "$k" == *:* ]] && echo "${k#*:}")")" \
       '{wait: {kind: $k, arg: $a, prompt: $t}}'
     return
+  fi
+  # Необратимое — только если администратор вписал адрес или слово (защита от случайного нажатия)
+  if [[ "$k" =~ ^do:[0-9]+:(mbdel|mbren|rollback|reboot|wmrc|wmnc)(:(.*))?$ ]]; then
+    web_typed_ok "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "$(jq -r '.typed // ""' <<<"$1")" || { werr "Для подтверждения впишите: $(web_typed_word "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}")"; return; }
   fi
   cap=$(mktemp -d)
   web_bot_cap "$cap" bot_action "$p" "$MAX_CHAT_ID" web
@@ -255,6 +280,7 @@ mb_mail_act() {
   jm "$(jq -cn --arg i "$id" --arg e "$2" --arg t "${tid:-}" --argjson k "$kw" \
       '[["Email/set", {accountId: $i, update: {($e): ({keywords: $k} + (if $t != "" then {mailboxIds: {($t): true}} else {} end))}}, "0"]]')" >/dev/null \
     || die "Не получилось."
+  [[ "$3" != spam && "$3" != notspam ]] || spam_train "$id" "$( [[ "$3" == spam ]] && echo true || echo false)" "[\"$2\"]"
   echo "$msg"
 }
 
@@ -328,11 +354,11 @@ web_boxes() {
   local acc users doms
   reg_load
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
-  acc=$(st_cli query account --fields emailAddress,usedDiskQuota,quotas,description,permissions --json 2>/dev/null || true)
+  acc=$(st_cli query account --fields 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' --json 2>/dev/null || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" \
+  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" --argjson dq "$(domq_cfg_json 2>/dev/null || echo '{}')" \
     --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
-    "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), disk: {used: ($du * 1024), total: ($dt * 1024)}, boxes: [.[] | select(.emailAddress) | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
+    "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), dq: $dq, disk: {used: ($du * 1024), total: ($dt * 1024)}, boxes: [.[] | select(.emailAddress and ."@type" != "Group") | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""), seen: seen($s; .emailAddress),
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
 }
@@ -479,14 +505,14 @@ web_dash() {
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
-    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" \
+    --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" --arg mon "${MONITOR_URL:+1}" --arg stp "$( [[ -f "$STATUS_OFF" ]] && echo off || jq -r '.state // ""' "$STATUS_JSON" 2>/dev/null)" --argjson os "$(os_upd_json 2>/dev/null || echo null)" \
     '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
       mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
       sec: $sec, dparts: $dp, lupd: {cont: ($lu | tonumber? // 0), self: ($ls | tonumber? // 0)},
-      pass: $pp, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
+      pass: $pp, mon: ($mon == "1"), stp: $stp, os: $os, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
 
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)
@@ -531,6 +557,12 @@ do_web() (
         off) WEB_MAXAPP=0; save_notify; ok "Кнопка «📊 Панель» открывает панель в браузере по одноразовой ссылке." ;;
         *) die "Использование: js-mail web maxapp on|off" ;;
       esac ;;
+    2fa)
+      # js-mail web 2fa АДРЕС [off] — состояние второго фактора или сброс (потерян телефон)
+      local a="${2,,}"; valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || die "Использование: js-mail web 2fa АДРЕС [off]"
+      if [[ "${3:-}" == off ]]; then totp_off "$a"; web_epoch_set "$a"; ok "Второй фактор у $a выключен, входы на сайте завершены."
+      elif totp_on "$a"; then ok "Второй фактор у $a включён, резервных кодов: $(totp_left "$a")."
+      else note "Второй фактор у $a не включён."; fi ;;
     link)
       web_on || die "Панель выключена: js-mail web on"
       local id="${2:-}"

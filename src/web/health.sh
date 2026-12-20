@@ -204,9 +204,19 @@ web_mb() {
       [[ -n "$x" ]] || x='{}'
       jq -cn --argjson v "$x" '{on: ($v.isEnabled // false), text: ($v.textBody // "")}'; return ;;
     folders) web_folders "$a"; return ;;
+    slim)
+      x=$(jq -r '.n // "" | tostring' <<<"$args")
+      [[ -z "$x" || "$x" =~ ^[0-9]{1,5}$ ]] || { werr "Порог — число писем в час (пусто — общий)"; return; }
+      send_limit_set "$a" "$x"
+      jq -cn --arg x "$x" --arg g "$(send_limit)" '{ok: true, message: (if $x == "" then "Общий порог: " + $g + " писем в час" elif $x == "0" then "Без порога для этого ящика" else "Порог ящика: " + $x + " писем в час" end)}'; return ;;
+    tfa_off)
+      totp_on "$a" || { werr "Второй фактор у ящика не включён"; return; }
+      totp_off "$a"; web_epoch_set "$a"
+      mu_tell "$a" "$(mx_msg "🔓" "Второй фактор выключен администратором" "📮 $(h "$(nolink "$a")")" "Включите его снова в «Мой профиль» → «Безопасность».")" 2>/dev/null || true
+      jq -cn '{ok: true, message: "Второй фактор выключен, входы на сайте завершены"}'; return ;;
     sig)
       x=$(jq -r '.text // ""' <<<"$args"); x="${x:0:2000}"
-      out=$(mb_signature "$a" "$x" </dev/null 2>&1) || rc=$? ;;
+      out=$(sig_save "$a" "$x" "$(jq -r '.logo // "keep"' <<<"$args")" 2>&1) || rc=$? ;;
     quota)
       x=$(jq -r '.gb // "" | tostring' <<<"$args")
       q_gb_ok "$x" || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }

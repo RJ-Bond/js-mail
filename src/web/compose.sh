@@ -9,12 +9,14 @@ mail_addrs() {
 
 # Тело письма для Email/set из ARGS{text, html} и подписи: {bodyValues, textBody, htmlBody?}.
 # Идёт в jq через stdin: длинный текст не упирается в предел длины аргумента
-mail_body() { # ARGS ПОДПИСЬ
-  jq -c --arg sig "$2" '
-    (.text // "" | tostring | .[0:100000]) as $t | (.html // "" | tostring | .[0:400000]) as $h
+mail_body() { # ARGS ПОДПИСЬ [HTML-ПОДПИСЬ — с логотипом письмо уходит и в HTML]
+  jq -c --arg sig "$2" --arg sh "${3:-}" '
+    (.text // "" | tostring | .[0:100000]) as $t | (.html // "" | tostring | .[0:400000]) as $h0
     | ($sig | gsub("^\\s+|\\s+$"; "")) as $s
+    | ($sh | test("<img ")) as $logo
+    | (if ($h0 | test("\\S")) then $h0 elif $logo then ($t | @html | gsub("\n"; "<br>")) else "" end) as $h
     | {bodyValues: ({t: {value: ($t + (if $s != "" then "\n\n-- \n" + $s else "" end))}}
-        + (if ($h | test("\\S")) then {h: {value: ($h + (if $s != "" then "<br><br>-- <br>" + ($s | @html | gsub("\n"; "<br>")) else "" end))}} else {} end)),
+        + (if ($h | test("\\S")) then {h: {value: ($h + (if $logo then "<br><br>-- <br>" + $sh elif $s != "" then "<br><br>-- <br>" + ($s | @html | gsub("\n"; "<br>")) else "" end))}} else {} end)),
        textBody: [{partId: "t", type: "text/plain"}]}
     + (if ($h | test("\\S")) then {htmlBody: [{partId: "h", type: "text/html"}]} else {} end)' <<<"$1"
 }
@@ -31,7 +33,7 @@ mb_blob() {
 # mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.
 # at (время UNIX) — отправить позже: письмо ложится в «Черновики», в срок его отправит sched_tick
 mb_mail_send() {
-  local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig fname calls orig att='[]' extra='{}' at now bd ua
+  local a="$1" args="$2" id to cc n bad subj text re fw r ident drafts sent sig sigh fname calls orig att='[]' extra='{}' at now bd ua
   MS_ERR=""; MS_SCHED=""
   now=$(date +%s)
   at=$(jq -r '.at // 0 | tonumber? // 0 | floor' <<<"$args" 2>/dev/null || echo 0)
@@ -60,7 +62,7 @@ mb_mail_send() {
   drafts=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "drafts")][0].id // empty' <<<"$r")
   sent=$(jq -r '[.methodResponses[1][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r")
   [[ -n "$drafts$sent" ]] || { MS_ERR="В ящике нет папки «Отправленные»"; return 1; }
-  sig=$(jq -r '.textSignature // ""' <<<"$ident"); fname=$(jq -r '.name // ""' <<<"$ident")
+  sig=$(jq -r '.textSignature // ""' <<<"$ident"); sigh=$(jq -r '.htmlSignature // ""' <<<"$ident"); fname=$(jq -r '.name // ""' <<<"$ident")
   [[ -n "$fname" ]] || fname="${MS_NAME:-}"
   if [[ -n "$re$fw" ]]; then
     orig=$(jq -c '.methodResponses[2][1].list[0] // empty' <<<"$r")
@@ -78,7 +80,7 @@ mb_mail_send() {
     ua=$(up_attach "${MS_OWN:-}" "$id" "$(jq -c '.up // []' <<<"$args")") || { MS_ERR="$ua"; return 1; }
     att=$(jq -c --argjson u "$ua" '. + $u' <<<"$att")
   fi
-  bd=$(mail_body "$args" "$sig") || { MS_ERR="Не разобрал текст письма"; return 1; }
+  bd=$(mail_body "$args" "$sig" "$sigh") || { MS_ERR="Не разобрал текст письма"; return 1; }
   local box="${drafts:-$sent}" upd
   if (( at > 0 )); then
     [[ -n "$drafts" ]] || { MS_ERR="В ящике нет папки «Черновики» — отложить письмо нельзя"; return 1; }

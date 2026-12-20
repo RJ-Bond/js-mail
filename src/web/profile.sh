@@ -170,7 +170,10 @@ web_forgot() { # ДЕЙСТВИЕ IP ARGS
         "Если это были не вы — смените пароль в «Мой профиль» и напишите администратору.")"
       notify_info "$(mx_msg "🔑" "Пароль сброшен через запасной адрес" "📮 $(h "$(nolink "$a")")" "🌐 IP: <code>$(h "$2")</code>")"
       l=$(mu_line_addr "$a" 2>/dev/null | cut -f4 | sed 's/^-$//')
-      jq -cn --arg p "$np" --arg b "$a" --arg n "$l" '{password: $p, wl: {b: $b, n: $n}}' ;;
+      # Со вторым фактором сразу не входим: новый пароль, а вход — с кодом из приложения
+      if totp_on "$a"; then jq -cn --arg p "$np" '{password: $p, need2fa: true}'; return; fi
+      jq -cn --arg p "$np" --arg b "$a" --arg n "$l" --argjson t "$(if box_is_admin "$a"; then echo "$ADM_WEB_TTL"; else echo 0; fi)" \
+        '{password: $p, wl: ({b: $b, n: $n} + (if $t > 0 then {ttl: $t} else {} end))}' ;;
   esac
 }
 

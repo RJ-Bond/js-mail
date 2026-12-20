@@ -12,6 +12,8 @@ do_health() (
   local full=0 h_title="" h_ok=0 h_iss=0 h_gap=1
   local -a h_lines=() warns=()
   [[ "$cron_mode" == "--full" || "${HEALTH_FULL:-0}" == "1" ]] && { full=1; cron_mode=""; }
+  # Идёт переезд: почта здесь остановлена нарочно — не тревожим
+  if [[ "$cron_mode" == "--cron" && -f "$BASE_DIR/moving" ]]; then echo "$(date -Is) идёт переезд — проверка пропущена"; return 0; fi
   quiet() { [[ "$cron_mode" == "--cron" || "${HEALTH_QUIET:-0}" == "1" ]]; }
   hflush() {
     [[ -n "$h_title" ]] || return 0
@@ -226,7 +228,7 @@ do_health() (
     if ping -4 -c 1 -W 2 -M "do" -s 1472 1.1.1.1 >/dev/null 2>&1; then
       good "MTU 1500: большие пакеты проходят"
     else
-      bad mtu "Большие пакеты не проходят (MTU < 1500) — включите на роутере MSS clamping (README, «Решение проблем»)"
+      bad mtu "Большие пакеты не проходят (MTU < 1500) — включите на роутере MSS clamping (docs/faq.md)"
     fi
   fi
   if behind_nat; then
@@ -435,6 +437,7 @@ do_health() (
   fi
 
   printf '%s %s %s\t%s\n' "$(date +%s)" "${#problems[@]}" "$hq" "${problems[0]:-}" >"$HEALTH_LAST" 2>/dev/null || true
+  os_upd_refresh 2>/dev/null || true
   printf '%s\n' "${problems[@]}" >"$BASE_DIR/health-problems" 2>/dev/null || true
   printf '%s\n' "${keys[@]}" >"$BASE_DIR/health-keys" 2>/dev/null || true
   local text

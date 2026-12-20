@@ -18,6 +18,14 @@ send_limit() {
   v=$(cat "$SEND_LIMIT_FILE" 2>/dev/null || true)
   if [[ "$v" =~ ^[0-9]+$ ]]; then printf '%s' "$v"; else printf '100'; fi
 }
+# Свой порог у ящика (рассылки отдела продаж — больше, у стажёра — меньше): «адрес писем_в_час»
+SEND_LIMITS="$BASE_DIR/send-limits"
+send_limit_box() { awk -v a="${1,,}" '$1 == a { v = $2 } END { if (v != "") print v }' "$SEND_LIMITS" 2>/dev/null; }
+send_limit_for() { local v; v=$(send_limit_box "$1"); [[ "$v" =~ ^[0-9]+$ ]] && printf '%s' "$v" || send_limit; }
+send_limit_set() { # АДРЕС ЧИСЛО|"" (пусто — общий порог)
+  { [[ -r "$SEND_LIMITS" ]] && awk -v a="${1,,}" '$1 != a' "$SEND_LIMITS"; [[ -z "$2" ]] || printf '%s %s\n' "${1,,}" "$2"; } >"$SEND_LIMITS.tmp"
+  mv -f "$SEND_LIMITS.tmp" "$SEND_LIMITS"; chmod 600 "$SEND_LIMITS"
+}
 
 # log_list ПОЛЕ СТРОКА — значения поля-списка из строки журнала: to = ["a", "b"]
 log_list() {
@@ -95,10 +103,20 @@ mail_stats_scan() {
 
 send_alert_check() {
   local lim from cnt first last=0 nowe
-  lim=$(send_limit); (( lim > 0 )) || return 0
+  (( $(send_limit) > 0 )) || [[ -s "$SEND_LIMITS" ]] || return 0
   nowe=$(date +%s)
   while read -r from cnt first; do
-    [[ -n "$from" ]] && (( cnt > lim )) || continue
+    [[ -n "$from" ]] || continue
+    lim=$(send_limit_for "$from"); (( lim > 0 )) || continue
+    # Близко к порогу (80%) — заранее сказать владельцу, раз в 6 часов
+    if (( cnt <= lim )); then
+      (( cnt * 5 >= lim * 4 )) || continue
+      last=$(awk -v f="$from" '$1 == f { print $2 }' "$STATS_DIR/send-near" 2>/dev/null | tail -n 1)
+      (( nowe - ${last:-0} > 6 * 3600 )) || continue
+      { grep -v "^$from " "$STATS_DIR/send-near" 2>/dev/null; echo "$from $nowe"; } >"$STATS_DIR/send-near.tmp" && mv "$STATS_DIR/send-near.tmp" "$STATS_DIR/send-near"
+      send_owner_near "$from" "$cnt" "$lim"
+      continue
+    fi
     last=$(awk -v f="$from" '$1 == f { print $2 }' "$STATS_DIR/send-alerted" 2>/dev/null | tail -n 1)
     (( nowe - ${last:-0} > 6 * 3600 )) || continue
     { grep -v "^$from " "$STATS_DIR/send-alerted" 2>/dev/null; echo "$from $nowe"; } >"$STATS_DIR/send-alerted.tmp"
@@ -126,6 +144,18 @@ send_alert_check() {
   done < <(awk -v t=$(( nowe - 3600 )) '$1 >= t { c[$2] += $3; if (!($2 in f)) f[$2] = $4 } END { for (k in c) print k, c[k], f[k] }' "$STATS_DIR/out-recent" 2>/dev/null)
 }
 
+# Владельцу ящика в MAX: близко к порогу отправки
+send_owner_near() { # АДРЕС ЧИСЛО ПОРОГ
+  local l chat
+  l=$(mu_line_addr "$1" 2>/dev/null) || return 0
+  chat=$(cut -f2 <<<"$l")
+  [[ "$chat" =~ ^(-?[0-9]+|u[0-9]+)$ ]] || return 0
+  max_send_to "$chat" "$(mx_msg "📨" "Много писем за час" "📮 $(h "$(nolink "$1")")" "" \
+    "За последний час с ящика ушло <b>$2</b> писем на внешние адреса — порог <b>$3</b>." \
+    "Если отправите больше, администратор получит сигнал$(send_auto && echo ", а отправка с ящика остановится до его проверки")." "" \
+    "Делаете рассылку — разбейте её на части или попросите администратора поднять порог. Не вы — смените пароль.")" \
+    "$(kb "$(kb_row "🔐 Новый пароль|u/pass")")" >/dev/null 2>&1 || true
+}
 # Владельцу ящика в MAX: с его ящика шла рассылка, отправка остановлена
 send_owner_warn() { # АДРЕС ЧИСЛО
   local l chat

@@ -95,7 +95,7 @@ collect_install_params() {
   aio_dom=$(wm_rc || aio_configured_domain)
   if [[ -n "$aio_dom" && "$aio_dom" != "${NC_DOMAIN,,}" ]]; then
     warn "Nextcloud уже развёрнут на домене $aio_dom, а вы указали ${NC_DOMAIN,,}."
-    warn "  Сам Nextcloud AIO про новый домен не узнает — см. README, раздел «Смена домена»."
+    warn "  Сам Nextcloud AIO про новый домен не узнает — см. docs/faq.md, «Смена домена»."
   fi
   MAIL_HOSTNAME="${MAIL_HOSTNAME:-mail.$MAIL_DOMAIN}"
   NPM_DOMAIN="${NPM_DOMAIN:-npm.$MAIL_DOMAIN}"
@@ -461,7 +461,7 @@ print_dns_table() {
     note "     Обратную запись для вашего IP делает интернет-провайдер: напишите в поддержку"
     note "     «Прошу настроить PTR (обратную DNS-запись) для IP $ip на имя $MAIL_HOSTNAME»."
     note "     Нужен статический («белый») IP; часто это услуга для юрлиц и ИП."
-    note "     Если провайдер отказывает — отправляйте почту через SMTP-релей (README, «Домашний сервер»)."
+    note "     Если провайдер отказывает — отправляйте почту через SMTP-релей (docs/admin.md, «Домашний сервер»)."
   else
     note "     Обратная запись (rDNS): в панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку."
   fi

@@ -34,6 +34,9 @@
 @@include mail/folders.sh
 @@include web/news.sh
 @@include web/site.sh
+@@include web/secure.sh
+@@include web/shared.sh
+@@include web/sig.sh
 @@include web/profile.sh
 @@include bot/user.sh
 @@include bot/admin-users.sh
@@ -43,6 +46,7 @@
 @@include mail/weekly-test.sh
 @@include security/logins.sh
 @@include mail/spam-learn.sh
+@@include bot/i18n.sh
 @@include bot/core.sh
 @@include bot/screens.sh
 @@include bot/jobs.sh
@@ -54,6 +58,9 @@
 @@include bot/webhook.sh
 @@include ops/backup.sh
 @@include ops/restore.sh
+@@include ops/move.sh
+@@include ops/data.sh
+@@include ops/status.sh
 @@include mail/migrate.sh
 @@include ops/updates.sh
 @@include services/nextcloud-setup.sh
@@ -67,6 +74,7 @@
 @@include mail/mailbox.sh
 @@include mail/app-passwords.sh
 @@include mail/quota.sh
+@@include mail/domquota.sh
 @@include mail/test-send.sh
 @@include system/memory.sh
 @@include ops/health.sh

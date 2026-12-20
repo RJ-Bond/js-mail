@@ -81,7 +81,9 @@ bot_answer() {
     if [[ "${BOT_LKIND:-e}" == "u" ]]; then m=$(scr "$(mx_msg "✔" "Готово")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
     else m=$(scr "$(mx_msg "✔" "Готово")" "$(kb "$(kb_row "🏠 Панель|menu")")"); fi
   fi
-  body=$(jq -cn --argjson m "${m:-null}" --arg n "${3:-}" \
+  local nt="${3:-}"
+  if [[ "${BOT_LANG:-}" == en ]]; then m=$(bot_tr_json "$m"); nt=$(bot_tr "$nt"); fi
+  body=$(jq -cn --argjson m "${m:-null}" --arg n "$nt" \
     '(if $m then {message: $m} else {} end) + (if $n != "" then {notification: $n} else {} end)')
   local resp
   resp=$(bot_api POST "/answers?callback_id=$(jq -rn --arg c "$1" '$c | @uri')" "$body") || true
@@ -101,7 +103,7 @@ bot_loader_start() { # e|u
     for _ in 1 2 3 4 5; do sleep 0.3; [[ ! -e "$BOT_LDONE" ]] || exit 0; done
     : >"$BOT_LDONE.fired"
     bot_api PUT "/messages?message_id=$(jq -rn --arg m "$BOT_MID" '$m | @uri')" \
-      "$(jq -cn --arg t "$(mx_msg "⏳" "Загружаю…")" '{text: $t, format: "html", attachments: []}')" >/dev/null 2>&1 || true
+      "$(jq -cn --arg t "$(bot_tr "$(mx_msg "⏳" "Загружаю…")")" '{text: $t, format: "html", attachments: []}')" >/dev/null 2>&1 || true
   ) &
   BOT_LOADER=$!
 }

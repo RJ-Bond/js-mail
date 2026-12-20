@@ -14,7 +14,8 @@ const put = (dir, body) => {
   fs.renameSync(f + '.tmp', f + '.json');
   return f + '.json';
 };
-const base = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const base = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+  'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' };
 const send = (res, code, type, body, extra) => { res.writeHead(code, Object.assign({ 'Content-Type': type }, base, extra || {})); res.end(body); };
 const json = (res, code, o) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(o));
 // Большие ответы (списки писем, обзор) — сжатыми, если клиент умеет
@@ -111,12 +112,19 @@ function api(req, res) {
         if (pre) {
           if (o.wl && typeof o.wl === 'object') {
             const now = Math.floor(Date.now() / 1000);
-            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.rem === false ? 12 * 3600 : 30 * 86400) });
+            const ttl = o.wl.rem === false ? 12 * 3600 : 30 * 86400;
+            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.ttl > 0 ? Math.min(ttl, o.wl.ttl) : ttl) });
           }
           delete o.wl;
           return json(res, 200, o);
         }
         if (o.error === 'auth' && String(sid || '').startsWith('w.')) return json(res, 401, { error: 'auth' });
+        // «Выйти на сайте везде»: этот браузер получает новый вход, остальные — нет
+        if (o.wl && typeof o.wl === 'object' && u.box && String(o.wl.b || '') === u.box) {
+          const now = Math.floor(Date.now() / 1000), w0 = (() => { try { return JSON.parse(Buffer.from(String(sid).split('.')[1], 'base64url').toString()); } catch (x) { return {}; } })();
+          sid = wSign({ u: '', b: u.box, n: String(u.name || '').slice(0, 60), iat: now, exp: Math.max(now + 60, Number(w0.exp) || now + 12 * 3600) });
+        }
+        delete o.wl;
         o.sid = sid;
         return jsonz(req, res, o);
       }
@@ -206,6 +214,39 @@ self.addEventListener('fetch', (e) => {
   }
 });
 self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow(APP)))); });`;
+// Публичная страница состояния: без входа, данные — status.json (пишет js-mail status-page --cron)
+const STATUS_PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Состояние почты</title><meta name="robots" content="noindex"><link rel="icon" href="img/icon-192.png"><style>
+:root{--bg:#f4f4fb;--card:#fff;--tx:#151826;--mu:#6b7085;--ln:#e6e7f0;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--acc:#7c3aed}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#181b24;--tx:#eceef5;--mu:#9aa0b4;--ln:#262a36}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 16px 40px}h1{font-size:22px;margin:0 0 4px}.mu{color:var(--mu);font-size:13px}
+.hero{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px;margin:18px 0}
+.dot{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:700}
+.ok .dot{background:var(--ok)}.down .dot{background:var(--bad)}.maint .dot{background:var(--warn)}.hero b{font-size:18px;display:block}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:6px 18px;margin:14px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--ln)}.row:first-child{border-top:0}
+.s{font-weight:600;white-space:nowrap}.s.y{color:var(--ok)}.s.n{color:var(--bad)}
+.bars{display:flex;gap:3px;height:34px;align-items:stretch;margin:14px 0 6px}.bars i{flex:1;border-radius:3px;background:var(--ok)}
+.bars i.w{background:var(--warn)}.bars i.b{background:var(--bad)}.bars i.e{background:var(--ln)}h2{font-size:15px;margin:18px 0 4px}
+.ev{padding:10px 0;border-top:1px solid var(--ln)}.ev:first-child{border-top:0}footer{margin-top:24px;text-align:center}
+</style></head><body><main><h1 id="h">Состояние почты</h1><div class="mu" id="u">Загрузка…</div><div id="c"></div>
+<footer class="mu">Страница обновляется сама каждую минуту</footer></main><script>
+const $=(s)=>document.querySelector(s),e=(s)=>String(s==null?"":s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const en=!/^(ru|uk|be|kk)/i.test(navigator.language||"ru");const T=(r,n)=>(en?n:r);if(en)document.documentElement.lang="en";
+const fd=(t)=>new Date(t*1e3).toLocaleString(en?"en-GB":"ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const SV={in:["Приём писем","Receiving mail"],out:["Отправка писем","Sending mail"],imap:["Почта в программах и на телефоне","Mail apps and phones"],web:["Веб-почта","Webmail"]};
+async function load(){let s;try{const r=await fetch("status.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;s=await r.json();}catch(x){$("#u").textContent=T("Нет данных — сервер не отвечает или страница выключена","No data — the server is not responding or the page is off");return;}
+const st=s.state,H={ok:["Всё работает","All systems operational","✓"],down:["Есть сбой","Partial outage","!"],maint:["Идут работы","Maintenance in progress","⚙"]}[st]||["?","?","?"];
+$("#h").textContent=T("Состояние почты","Mail status")+(s.domain?" · "+s.domain:"");document.title=$("#h").textContent;
+$("#u").textContent=T("Проверено ","Checked ")+fd(s.ts)+(Date.now()/1e3-s.ts>900?T(" — данные устарели"," — data is stale"):"");
+let h='<div class="hero '+e(st)+'"><span class="dot">'+H[2]+"</span><div><b>"+T(H[0],H[1])+'</b><div class="mu">'+(st==="maint"?e(s.note)+(s.since?" · "+T("с ","since ")+fd(s.since):""):st==="down"?T("Мы уже знаем и чиним. Письма не потеряются: отправители повторят доставку.","We are on it. No mail will be lost: senders will retry delivery."):T("Почта принимается, отправляется и открывается","Mail is being received, sent and delivered"))+"</div></div></div>";
+h+='<div class="card">'+(s.svc||[]).map((x)=>'<div class="row"><span>'+e(SV[x.k]?T(SV[x.k][0],SV[x.k][1]):x.n)+'</span><span class="s '+(x.ok?"y":"n")+'">'+(x.ok?T("работает","operational"):T("не отвечает","down"))+"</span></div>").join("")+"</div>";
+h+="<h2>"+T("Доступность за 30 дней","Uptime, last 30 days")+" · "+e(s.up30)+'%</h2><div class="bars">'+(s.days||[]).map((d)=>'<i class="'+(d<0?"e":d>0.05?"b":d>0?"w":"")+'" title="'+(d<0?"—":(100-d*100).toFixed(1)+"%")+'"></i>').join("")+'</div><div class="mu" style="display:flex;justify-content:space-between"><span>'+T("30 дней назад","30 days ago")+"</span><span>"+T("сегодня","today")+"</span></div>";
+const ev=(s.events||[]).slice(0,10);if(ev.length)h+="<h2>"+T("Последние события","Recent events")+'</h2><div class="card">'+ev.map((x)=>'<div class="ev"><b>'+({ok:T("Всё снова работает","Resolved"),down:T("Сбой","Outage"),maint:T("Работы","Maintenance")}[x.st]||e(x.st))+'</b> <span class="mu">'+fd(x.ts)+"</span>"+(x.t?'<div class="mu">'+e(x.t)+"</div>":"")+"</div>").join("")+"</div>";
+$("#c").innerHTML=h;}
+load();setInterval(load,60e3);
+</script></body></html>`;
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 http.createServer((req, res) => {
@@ -240,9 +281,20 @@ http.createServer((req, res) => {
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
+    // Страница состояния — без входа; выключена администратором — status.json нет, страница 404
+    if (req.method === 'GET' && (rest === 'status' || rest === 'status.json')) {
+      return fs.readFile(SP + '/app/status.json', (er, d) => {
+        if (er) return text(res, 404, 'Not found');
+        if (rest === 'status.json') return send(res, 200, 'application/json; charset=utf-8', d, { 'Cache-Control': 'no-cache' });
+        return send(res, 200, 'text/html; charset=utf-8', STATUS_PAGE, { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache' });
+      });
+    }
     // Установка как приложения (PWA): описание и фоновый помощник
     if (req.method === 'GET' && rest === 'manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, { 'Cache-Control': 'public, max-age=3600' });
     if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', SW, { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': APP });
+    // Логотип в подписи письма: открывается у получателей, поэтому без входа и надолго в кэше
+    if (req.method === 'GET' && /^sig\/[a-f0-9]{24}\.png$/.test(rest))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=31536000, immutable' })));
     // Фото профиля из MAX: имя файла случайное, меняется вместе с фото
     const av = /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.exec(rest);
     if (req.method === 'GET' && av)

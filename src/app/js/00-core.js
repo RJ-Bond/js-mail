@@ -71,8 +71,11 @@ function beacon(action, args) {
   if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData;
   try { return !!(navigator.sendBeacon && navigator.sendBeacon(API, new Blob([JSON.stringify(q)], { type: "application/json" }))); } catch (x) { return false; }
 }
+// Открытый в «Почте» общий ящик (info@, sales@): действия с письмами идут в него
+let SHBOX = "";
+const SHBA = ["mymails", "mymail", "mymailact", "mybulk", "myfolders", "myfolder", "myatt"];
 async function call0(action, args) {
-  const q = { action, args: args || {} };
+  const q = { action, args: SHBOX && SHBA.includes(action) && !(args || {}).acc ? Object.assign({ acc: SHBOX }, args || {}) : args || {} };
   if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData; else if (TOKEN) { q.token = TOKEN; TOKEN = ""; }
   let r, o;
   const ac = typeof AbortController === "function" ? new AbortController() : null;

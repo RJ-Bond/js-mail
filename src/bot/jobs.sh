@@ -261,6 +261,7 @@ bot_job() {
     # Смена веб-почты: без вопросов (домен по умолчанию, данные Nextcloud сохраняются для возврата)
     wmrc)       title="Переход на Roundcube";   out=$(webmail_switch roundcube </dev/null 2>&1) || rc=$? ;;
     wmnc)       title="Переход на Nextcloud";   out=$(webmail_switch nextcloud </dev/null 2>&1) || rc=$? ;;
+    osupd)      title="Обновление Debian";      out=$(do_os_update 2>&1) || rc=$? ;;
     reboot)     do_reboot --yes >/dev/null 2>&1; return 0 ;;
     *) return 1 ;;
   esac

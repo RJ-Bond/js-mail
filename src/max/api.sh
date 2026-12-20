@@ -35,9 +35,11 @@ max_chats() { printf '%s\n' $MAX_CHAT_ID $MAX_CHATS | awk 'NF && !seen[$0]++'; }
 # max_send_to ЧАТ ТЕКСТ [КНОПКИ] — одно сообщение в один чат; если MAX не примет
 # разметку, уходит простым текстом. MAX_SILENT=1 — без звука.
 max_send_to() {
-  local chat="$1" text="${2:0:3900}" kbd="${3:-}" plain n=true
+  local chat="$1" text="${2:0:3900}" kbd="${3:-}" plain n=true BOT_LANG=ru
   [[ "${MAX_SILENT:-0}" == "1" ]] && n=false
   [[ -n "$kbd" ]] || kbd=null
+  # Человек выбрал английский — сообщение переводится (bot/i18n.sh)
+  if declare -F bot_lang_chat >/dev/null && bot_lang_chat "$chat"; then BOT_LANG=en; text=$(bot_tr "$text"); kbd=$(bot_tr_json "$kbd"); fi
   max_post "$chat" "$(jq -cn --arg t "$text" --argjson k "$kbd" --argjson n "$n" \
     '{text: $t, format: "html", notify: $n} + (if $k then {attachments: $k} else {} end)')" && return 0
   if [[ "$kbd" != null ]] && grep -q '"type":"image"' <<<"$kbd"; then

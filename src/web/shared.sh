@@ -1,0 +1,64 @@
+# ---- Общие ящики (info@, sales@): группа Stalwart ----
+# Письма на адрес группы лежат в её собственном ящике; каждый участник видит его вторым ящиком:
+# в почтовой программе — папкой «Shared Folders», в мини-приложении — переключателем над письмами.
+sh_groups_json() { # → [{id, a, name, used, mem: [адреса]}]
+  st_cli query account --fields 'id,emailAddress,@type,memberGroupIds,description,usedDiskQuota' --json 2>/dev/null | jq -sc '
+    [.[] | select(."@type" == "User" and .emailAddress)] as $U
+    | [.[] | select(."@type" == "Group" and .emailAddress) | . as $g
+        | {id, a: (.emailAddress | ascii_downcase), name: (.description // ""), used: (.usedDiskQuota // 0),
+           mem: [$U[] | select((.memberGroupIds // {})[$g.id]) | .emailAddress | ascii_downcase] | sort}] | sort_by(.a)' 2>/dev/null || echo '[]'
+}
+# Общие ящики, где ЯЩИК — участник
+sh_member_of() { sh_groups_json | jq -c --arg a "${1,,}" '[.[] | select(.mem | index($a)) | {a, name}]'; }
+sh_is_member() { # ЯЩИК ОБЩИЙ
+  sh_groups_json | jq -e --arg a "${1,,}" --arg g "${2,,}" 'any(.[]; .a == $g and (.mem | index($a)))' >/dev/null
+}
+sh_gid() { sh_groups_json | jq -r --arg g "${1,,}" '[.[] | select(.a == $g) | .id][0] // empty'; }
+sh_add() { # АДРЕС НАЗВАНИЕ
+  local a="${1,,}" l d did
+  l="${a%@*}"; d="${a#*@}"
+  [[ "$a" == ?*@?* && "$l" =~ ^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$ ]] || { echo "Адрес — латиница, цифры, точка и дефис, например info@$MAIL_DOMAIN"; return 1; }
+  is_mail_domain "$d" || { echo "Домен $d не подключён к почте"; return 1; }
+  ! addr_taken "$a" || { echo "Адрес $a уже занят ящиком или псевдонимом"; return 1; }
+  did=$(st_domain_id "$d"); [[ -n "$did" ]] || { echo "Домен $d не найден в Stalwart"; return 1; }
+  st_cli create account --field '@type=Group' --field name="$l" --field domainId="$did" --field description="${2:0:60}" >/dev/null 2>&1 \
+    || { echo "Stalwart не создал общий ящик"; return 1; }
+}
+sh_del() { # АДРЕС — группа удаляется вместе с письмами
+  local g u m
+  g=$(sh_gid "$1"); [[ -n "$g" ]] || { echo "Нет такого общего ящика"; return 1; }
+  # Пока в группе есть участники, Stalwart её не удалит («Linked by») — сначала исключаем их
+  while IFS=$'\t' read -r u m; do
+    [[ -n "$u" ]] || continue
+    st_cli update account "$u" --json "$(jq -cn --argjson m "$m" '{memberGroupIds: $m}')" >/dev/null 2>&1 || true
+  done < <(st_cli query account --fields 'id,memberGroupIds' --json 2>/dev/null \
+    | jq -r --arg g "$g" 'select((.memberGroupIds // {}) | has($g)) | [.id, (.memberGroupIds | del(.[$g]) | tojson)] | @tsv' 2>/dev/null)
+  st_cli delete account --ids "$g" >/dev/null 2>&1 || { echo "Stalwart не удалил общий ящик"; return 1; }
+}
+sh_member() { # ОБЩИЙ УЧАСТНИК add|del
+  local g u cur new
+  g=$(sh_gid "$1"); [[ -n "$g" ]] || { echo "Нет такого общего ящика"; return 1; }
+  u=$(mb_resolve "${2,,}"); [[ -n "$u" ]] || { echo "Ящика ${2,,} нет"; return 1; }
+  cur=$(st_cli get account "$u" --json 2>/dev/null | jq -c '.memberGroupIds // {}') || cur='{}'
+  if [[ "$3" == add ]]; then new=$(jq -c --arg g "$g" '. + {($g): true}' <<<"$cur"); else new=$(jq -c --arg g "$g" 'del(.[$g])' <<<"$cur"); fi
+  st_cli update account "$u" --json "$(jq -cn --argjson m "$new" '{memberGroupIds: $m}')" >/dev/null 2>&1 || { echo "Stalwart не изменил участников"; return 1; }
+  mu_tell "${2,,}" "$(mx_msg "👥" "$( [[ "$3" == add ]] && echo "Вам открыт общий ящик" || echo "Доступ к общему ящику закрыт")" "📮 $(h "$(nolink "${1,,}")")" \
+    "$( [[ "$3" == add ]] && echo "Он появился в «Почте» мини-приложения и в почтовой программе (папка «Shared Folders»).")")" 2>/dev/null || true
+}
+# Панель: {op: list|add|del|mem_add|mem_del, addr, name, member}
+web_shared() {
+  local op a out
+  op=$(jq -r '.op // "list"' <<<"$1"); a=$(jq -r '.addr // "" | ascii_downcase | gsub("\\s"; "")' <<<"$1")
+  case "$op" in
+    list) jq -cn --argjson l "$(sh_groups_json)" --argjson d "$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')" '{list: $l, domains: $d}'; return ;;
+    add) out=$(sh_add "$a" "$(jq -r '.name // "" | gsub("[\\t\\r\\n]"; " ")' <<<"$1")") || { werr "$out"; return; }
+         jq -cn --arg a "$a" '{ok: true, message: ("Общий ящик " + $a + " создан — добавьте участников")}' ;;
+    del) [[ "$(jq -r '.typed // "" | ascii_downcase | gsub("\\s"; "")' <<<"$1")" == "$a" ]] || { werr "Для подтверждения впишите адрес $a"; return; }
+         out=$(sh_del "$a") || { werr "$out"; return; }
+         jq -cn '{ok: true, message: "Общий ящик удалён"}' ;;
+    mem_add|mem_del)
+      out=$(sh_member "$a" "$(jq -r '.member // ""' <<<"$1")" "${op#mem_}") || { werr "$out"; return; }
+      jq -cn --arg o "$op" '{ok: true, message: (if $o == "mem_add" then "Участник добавлен" else "Участник убран" end)}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}

@@ -27,11 +27,32 @@ jobs:
           grep -q "^## $v\$" CHANGELOG.md || { echo "В CHANGELOG.md нет раздела ## $v"; exit 1; }
           bash install.sh help
 
+  ui:
+    name: Мини-приложение в Chrome
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Все экраны без ошибок JS
+        # Chrome предустановлен на раннерах GitHub; подставной сервер — tests/ui/mock.js
+        run: node tests/ui/run.mjs
+      - name: Скриншоты
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screens
+          path: tests/ui/out/*.png
+          retention-days: 14
+
   smoke:
     name: Установка в Debian 13
     needs: lint
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -113,6 +134,7 @@ jobs:
           docker exec vps js-mail mailbox forward ci off
           docker exec vps js-mail mailbox vacation ci off
           docker exec vps bash /src/tests/web-api.sh ci@example.net
+          docker exec vps bash /src/tests/bot.sh ci@example.net
           docker exec vps js-mail spam allow ci @example.org
           docker exec vps js-mail spam allowed | grep -q '@example.org'
           docker exec vps js-mail spam disallow ci @example.org
@@ -175,6 +197,31 @@ jobs:
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci
           docker exec -e ASSUME_YES=1 vps js-mail mailbox del ci3
           ! docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
+
+      - name: Бэкап и восстановление
+        run: |
+          # S3 — MinIO внутри «сервера»; restic сам создаст бакет
+          docker exec vps docker run -d --name jsmci-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER=ciminio -e MINIO_ROOT_PASSWORD=ciminio-secret-123 \
+            quay.io/minio/minio:latest server /data
+          for i in $(seq 1 30); do docker exec vps curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 2; done
+          docker exec -e MB_PASSWORD=CiBack_Pass_123 vps js-mail mailbox add bk@example.net "Backup Test"
+          docker exec vps sh -c 'printf "From: bk@example.net\r\nTo: bk@example.net\r\nSubject: before-backup\r\n\r\nkeep me\r\n" > /tmp/bk.eml'
+          docker exec vps curl -sS -k --resolve mail.example.net:465:127.0.0.1 --url smtps://mail.example.net:465 \
+            --user 'bk@example.net:CiBack_Pass_123' --mail-from bk@example.net --mail-rcpt bk@example.net -T /tmp/bk.eml
+          sleep 5
+          S3="-e S3_ENDPOINT=http://127.0.0.1:9000 -e S3_REGION=us-east-1 -e S3_BUCKET=jsmci -e S3_ACCESS_KEY=ciminio -e S3_SECRET_KEY=ciminio-secret-123 -e BACKUP_KEY=ci-backup-key-0123456789"
+          docker exec $S3 vps js-mail backup-setup
+          docker exec vps js-mail backup
+          docker exec -e ASSUME_YES=1 vps js-mail mailbox del bk
+          ! docker exec vps js-mail mailbox list | grep -q 'bk@example.net'
+          docker exec $S3 -e ASSUME_YES=1 -e RESTORE_SNAPSHOT=latest -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 vps js-mail restore
+          for i in $(seq 1 60); do docker exec vps js-mail mailbox list 2>/dev/null | grep -q 'bk@example.net' && break; sleep 5; done
+          docker exec vps js-mail mailbox list | grep -q 'bk@example.net'
+          docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
+            --user 'bk@example.net:CiBack_Pass_123' 'imaps://mail.example.net:993/INBOX' -X 'SEARCH SUBJECT before-backup' | tee /tmp/bks.txt
+          grep -Eq 'SEARCH [0-9]+' /tmp/bks.txt
+          docker exec vps docker rm -f jsmci-minio
 
       - name: Журналы при ошибке
         if: failure()

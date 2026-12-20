@@ -15,6 +15,31 @@ monitor_ping() {
     if [[ "$state" == "down" ]]; then url="${url%/}/fail"; fi
     curl -fsS -m 15 --retry 2 -o /dev/null --data-raw "${msg:0:10000}" "$url" 2>/dev/null
   fi
+  local rc=$?
+  printf '%s %s %s\n' "$(date +%s)" "$rc" "$state" >"$BASE_DIR/monitor-last" 2>/dev/null || true
+  return "$rc"
+}
+# Панель: {op: st|set|test|off, url}
+web_monitor() {
+  local op u l
+  op=$(jq -r '.op // "st"' <<<"$1")
+  case "$op" in
+    st) l=$(cat "$BASE_DIR/monitor-last" 2>/dev/null)
+        jq -cn --arg u "$MONITOR_URL" --arg l "$l" '{on: ($u != ""), host: ($u | capture("^https?://(?<h>[^/]+)").h? // ""),
+          kind: (if ($u | test("/api/push/")) then "kuma" elif $u != "" then "hc" else "" end),
+          last: ($l | split(" ") | if length >= 2 then {ts: (.[0] | tonumber? // 0), ok: (.[1] == "0"), state: (.[2] // "up")} else null end)}' ;;
+    set) u=$(jq -r '.url // "" | gsub("\\s"; "")' <<<"$1")
+         [[ "$u" =~ ^https://[^[:space:]\"\'\<\>]{8,300}$ ]] || { werr "Нужен адрес вида https://hc-ping.com/…"; return; }
+         MONITOR_URL="$u"
+         monitor_ping 0 || { werr "Сервис не ответил — проверьте адрес. Ничего не сохранено"; return; }
+         save_notify
+         jq -cn '{ok: true, message: "Сторож включён: первый сигнал ушёл"}' ;;
+    test) [[ -n "$MONITOR_URL" ]] || { werr "Сторож не настроен"; return; }
+          monitor_ping 0 && jq -cn '{ok: true, message: "Сигнал отправлен"}' || werr "Сервис не ответил" ;;
+    off) MONITOR_URL=""; save_notify; rm -f "$BASE_DIR/monitor-last"
+         jq -cn '{ok: true, message: "Сторож выключен — удалите проверку и в самом сервисе"}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
 }
 
 do_monitor() (

@@ -222,12 +222,14 @@ st_spam_threshold() {
 # После self-update: новая версия донастраивает сервер — задания cron, служба бота,
 # лёгкие настройки Stalwart (без переустановки контейнеров)
 do_post_update() {
+  data_migrate >/dev/null 2>&1 || true
   setup_logrotate >/dev/null 2>&1 || true
   docker_dns_guard >/dev/null 2>&1 || true
   setup_cron_jobs
   if container_running stalwart-mail; then st_spam_threshold; postmaster_ensure; fi
   web_sync >/dev/null 2>&1 || true
   web_autoenable >/dev/null 2>&1 || true
+  npm_hsts_all >/dev/null 2>&1 || true
   # QR-коды приглашений в панели
   command -v qrencode >/dev/null 2>&1 || timeout 300 apt-get install -y qrencode >/dev/null 2>&1 || true
 }
@@ -237,6 +239,7 @@ setup_cron_jobs() {
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
+*/5 * * * * root /usr/local/bin/js-mail status-page --cron >/dev/null 2>&1
 @reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
