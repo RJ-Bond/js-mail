@@ -1,19 +1,35 @@
 # ---- Обработка запросов панели ----------------------------------------------------
+# Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
+# несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
+WEB_RO=" me my mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+web_one() { # ИМЯ ЗАПРОС
+  local out
+  out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
+  printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
+}
 web_handle() {
-  local f id q out n=0
+  local f id q act n=0
   exec 7>"$BASE_DIR/web.lock"
   flock -n 7 || return 0
+  export MB_RES_CACHE=1
   mkdir -p "$HOOK_DIR/resp"
   while compgen -G "$HOOK_DIR/req/*.json" >/dev/null && (( n < 500 )); do
     for f in "$HOOK_DIR"/req/*.json; do
       [[ -f "$f" ]] || continue
       n=$(( n + 1 ))
       id="${f##*/}"; q=$(<"$f"); rm -f "$f"
-      out=$( (web_api "$q") 2>>"$WEB_LOG" ) || true
-      jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
-      printf '%s' "$out" >"$HOOK_DIR/resp/$id.tmp" && mv "$HOOK_DIR/resp/$id.tmp" "$HOOK_DIR/resp/$id"
+      act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "me" | tostring) end' <<<"$q" 2>/dev/null) || act=""
+      if [[ -n "$act" && "$WEB_RO" == *" $act "* ]]; then
+        while (( $(jobs -rp | wc -l) >= 4 )); do wait -n 2>/dev/null || break; done
+        web_one "$id" "$q" 7>&- &
+      else
+        wait
+        web_one "$id" "$q"
+      fi
     done
   done
+  wait
 }
 
 werr() { jq -cn --arg e "$1" '{error: $e}'; }
@@ -36,6 +52,10 @@ web_api() {
     pt=$(pass_ts_get "$wbox"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
     (( pt <= wiat )) || { werr auth; return; }
     uid="w$(printf '%s' "$wbox" | md5sum | cut -c1-12)"
+    # Ящик, который администратор привязал к себе в MAX («Это мой ящик»): по его паролю — та же
+    # учётная запись, с панелью сервера
+    x=$(mu_line_addr "$wbox" 2>/dev/null | cut -f1)
+    if [[ "$x" =~ ^[0-9]+$ && " $MAX_ADMINS " == *" $x "* ]]; then uid="$x"; role="admin"; fi
     [[ -n "$nm" ]] || nm=$(mu_line_addr "$wbox" 2>/dev/null | cut -f4 | sed 's/^-$//')
   fi
   [[ "$uid" =~ ^[0-9]+$ || -n "$wbox" ]] || { werr auth; return; }
@@ -350,6 +370,7 @@ web_api() {
         wmrc|wmnc)
           if [[ "$a" == wmrc ]] && wm_rc && [[ -f "$RC_DIR/compose.yaml" ]]; then werr "Веб-почта уже Roundcube"; return; fi
           if [[ "$a" == wmnc ]] && ! wm_rc && [[ -f "$AIO_DIR/compose.yaml" ]]; then werr "Веб-почта уже Nextcloud"; return; fi
+          container_running npm && npm_authenticate || { werr "$(npm_auth_hint)"; return; }
           jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
           : >"$BASE_DIR/job-step" 2>/dev/null || true
           bot_spawn "$MAX_CHAT_ID" "$a"

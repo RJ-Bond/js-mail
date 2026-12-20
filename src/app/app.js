@@ -718,9 +718,11 @@ const ILL = {
 };
 const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "user", news: "news", gauge: "chart", clock: "chart", globe: "chart" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
-const empty = (icn, title, text, btn) => '<div class="empty">' + (ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+// Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
+const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'none\')">' + (alt || "") + "</span>";
+const empty = (icn, title, text, btn, pk) => '<div class="empty">' + (pk ? pic(pk, ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") : ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
 // Ошибка загрузки с понятным объяснением
-const errBox = (msg, auth) => '<div class="card errb"><div class="eic bad">' + ic(auth ? "lock" : "cloudoff") + "</div><b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
+const errBox = (msg, auth) => '<div class="card errb">' + (auth ? '<div class="eic bad">' + ic("lock") + "</div>" : pic("offline", '<div class="eic bad">' + ic("cloudoff") + "</div>")) + "<b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
 // Переключатель: подпись, пояснение (готовый HTML), значок
 const tgl = (id, title, sub, on, icn) => '<label class="tg"><span class="tl">' + (icn ? '<span class="tic">' + ic(icn) + "</span>" : "") + '<span class="tt">' + title + (sub ? "<small>" + sub + "</small>" : "") + '</span></span><input type="checkbox" data-tg="' + id + '"' + (on ? " checked" : "") + "><i></i></label>";
 function onTg(root, map) {
@@ -825,6 +827,7 @@ function page(html, title, quiet) {
     document.body.classList.toggle("noscroll", rest.length > 0);
     document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full")));
     if (m.onclose) m.onclose();
+    if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
@@ -1001,7 +1004,7 @@ function busyOff(st) { if (!st) return; clearTimeout(st.tm); if (st.shown && --B
     if (x0 === null) return;
     const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
+    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t).filter((x) => VIEWS[x] && VIEWS[x][2]), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < order.length) { hap("s"); go(order[i]); }
   }, { passive: true });
 })();
@@ -1657,7 +1660,7 @@ async function vEvents() {
   if (!flt[EVF]) EVF = "all";
   let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
   const list = d.events.filter(flt[EVF]);
-  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
+  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
     return ts >= t0 ? "Сегодня" : ts >= t0 - 86400 ? "Вчера" : String(a.getDate()).padStart(2, "0") + "." + String(a.getMonth() + 1).padStart(2, "0"); };
   let cur = "";
@@ -1696,7 +1699,7 @@ async function vBoxes(d0) {
       (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
       '<div class="muted">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + " · " + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + ic("chev", "chev") + "</div></div>";
   }
-  h += '<div class="muted" id="bnone" hidden style="padding:14px 4px">Таких ящиков нет.</div>';
+  h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div>" + (d.boxes.length ? '<div class="btns"><button class="sec" id="nb1">' + ic("plus") + "Новый ящик</button></div>" : "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + d.boxes.filter((b) => b.a.endsWith("@" + x)).length + " ящ.</div></div>" + ic("chev", "chev") + "</div>").join("") +
@@ -1896,7 +1899,7 @@ async function vPeople() {
   bindSwipe(M);
 }
 let UNREAD = 0;
-function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, "my"); }
+function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); }
 function setBadge(n, t) {
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");
@@ -1916,6 +1919,10 @@ function myVac(d) {
 }
 // Письма, папки, устройства — общие помощники экрана «Мой ящик»
 const FNAME = { inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
+// Папки без роли, но с привычным английским именем (их создают Thunderbird, Outlook, iPhone) — по-русски
+const FALIAS = { archive: "archive", archives: "archive", "sent items": "sent", "sent messages": "sent", "deleted items": "trash", "deleted messages": "trash", "junk e-mail": "junk", "junk email": "junk" };
+const frole = (x) => x.role || FALIAS[String(x.name || "").trim().toLowerCase()] || "";
+const fnm = (x) => FNAME[frole(x)] || x.name;
 const FICON = { inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: "spam", archive: "pkg" };
 const fmtDT = (iso) => { const t = isoTs(iso); if (!t) return ""; const d = new Date(t * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
   return (t >= t0 ? "сегодня" : t >= t0 - 86400 ? "вчера" : String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + (d.getFullYear() !== n.getFullYear() ? "." + d.getFullYear() : "")) + " " + hhmm(d); };
@@ -1930,9 +1937,8 @@ async function saveFile(url, name) {
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 // Письмо как его сверстали: HTML в изолированной рамке (без скриптов, форм и встроенных окон).
-// Картинки из интернета скрыты, пока их не разрешат: по ним отправитель узнаёт, что письмо открыли.
-const IMGOK = () => { try { return JSON.parse(sget(LS, "jsm_imgok") || "[]"); } catch (x) { return []; } };
-function mailClean(html, imgs) {
+// Картинки показываются сразу (mailClean умеет и скрывать их — параметр imgs).
+function mailClean(html, imgs, cids) {
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
   doc.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,template,svg script").forEach((x) => x.remove());
   let hid = 0;
@@ -1948,7 +1954,14 @@ function mailClean(html, imgs) {
     if (el.tagName === "IMG" || el.tagName === "SOURCE") {
       const src = el.getAttribute("src") || "";
       el.removeAttribute("srcset");
-      if (/^cid:/i.test(src)) { el.remove(); return; }
+      // Картинка внутри письма: сервер отдал её временной ссылкой (cids), иначе убираем
+      if (/^cid:/i.test(src)) {
+        let k = src.slice(4).trim().replace(/^<|>$/g, "");
+        try { k = decodeURIComponent(k); } catch (x) { /* как есть */ }
+        const u = cids && (cids[k] || cids[k.toLowerCase()]);
+        if (u && /^https:\/\//.test(u)) el.setAttribute("src", u); else el.remove();
+        return;
+      }
       if (!imgs && /^\s*(https?:)?\/\//i.test(src)) { el.removeAttribute("src"); el.setAttribute("data-hid", "1"); hid++; }
     }
     if (el.tagName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
@@ -1959,13 +1972,10 @@ function mailClean(html, imgs) {
     "pre{white-space:pre-wrap}a{color:#4f46e5}</style>";
   return { html: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + css + (doc.head ? doc.head.innerHTML : "") + "</head><body>" + (doc.body ? doc.body.innerHTML : "") + "</body></html>", hid: hid };
 }
-function mailFrame(box, html, from) {
-  const fr = (from || "").toLowerCase();
+function mailFrame(box, html, cids) {
   const draw = (imgs) => {
-    const c = mailClean(html, imgs);
-    box.innerHTML = (c.hid && !imgs ? '<div class="mimg">' + ic("eye") + "<span>Картинки скрыты — так отправитель не узнает, что вы открыли письмо.</span>" +
-      '<button class="sec" data-im="1">Показать</button>' + (fr ? '<button class="sec" data-im="2">Всегда от ' + e(fr) + "</button>" : "") + "</div>" : "") +
-      '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
+    const c = mailClean(html, imgs, cids);
+    box.innerHTML = '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
     const f = box.querySelector("iframe");
     const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight) + "px"; } catch (x) { /* недоступно */ } };
     f.addEventListener("load", () => {
@@ -1985,12 +1995,8 @@ function mailFrame(box, html, from) {
       } catch (x) { /* рамка недоступна */ }
     });
     f.srcdoc = c.html;
-    box.querySelectorAll("[data-im]").forEach((b) => (b.onclick = () => {
-      if (b.dataset.im === "2" && fr) { const l = IMGOK().filter((x) => x !== fr); l.unshift(fr); sset(LS, "jsm_imgok", JSON.stringify(l.slice(0, 300))); toast("Картинки от " + fr + " будут видны сразу"); }
-      draw(true);
-    }));
   };
-  draw(!!fr && IMGOK().includes(fr));
+  draw(true);
 }
 function html2text(h) {
   try {
@@ -2065,7 +2071,7 @@ async function mailPage(id, hk) {
       text: "\n\n" + qhead + " пишет:\n" + body0.split("\n").slice(0, 300).map((l) => "> " + l).join("\n") });
   }));
   const hb = pg.querySelector("#mhtml");
-  if (hb) mailFrame(hb, m.html, m.fe || "");
+  if (hb) mailFrame(hb, m.html, m.cids || {});
   pg.querySelectorAll("[data-att]").forEach((r) => (r.onclick = async () => {
     const a = m.att[Number(r.dataset.att)];
     if (a && a.size > 26214400) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
@@ -2085,11 +2091,18 @@ async function mailPage(id, hk) {
     } catch (x) { fail(x); b.disabled = false; }
   }));
 }
+// Начало письма без служебного: ссылки-разметки [текст](адрес) → текст, голые адреса и
+// «Если письмо не отображается…» убираются — остаётся то, что читается
+function pvClean(t) {
+  return String(t || "").replace(/\[([^\]]*)\]\((?:https?:|mailto:)[^)]*\)/gi, "$1").replace(/<?\bhttps?:\/\/\S+>?/gi, " ")
+    .replace(/^\s*(если|if)\s[^.!?]{0,60}(не\s*отобража|не\s*видн|display|view)[^.!?]*[.!?]?/gi, " ").replace(/[\u200b-\u200f\u034f\u00ad]+/g, "")
+    .replace(/\s{2,}/g, " ").trim();
+}
 // Строка письма; to — показывать получателя (для «Отправленных» и «Черновиков»)
 // Фото коллег из MAX (ME.phs: адрес → картинка) — для писем со своего сервера
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 const mailRow = (x, to) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span><span class="muted">' + ago(isoTs(x.ts)) + "</span></div>" +
-  '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (x.prev ? '<div class="mp">' + e(x.prev) + "</div>" : "") + "</div></div>";
+  '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
 const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 function dayGrp(iso) {
@@ -2344,7 +2357,7 @@ function folderName(title, val, cb) {
 async function moveSheet(id, done) {
   let fl;
   try { fl = (await call("myfolders")).folders.filter((x) => !["drafts", "sent", "junk", "trash"].includes(x.role)); } catch (x) { return fail(x); }
-  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li" data-to="' + e(x.id) + '" data-tn="' + e(FNAME[x.role] || x.name) + '"><span class="tic">' + ic(FICON[x.role] || "folder") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
+  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li" data-to="' + e(x.id) + '" data-tn="' + e(fnm(x)) + '"><span class="tic">' + ic(FICON[frole(x)] || "folder") + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '</div><div class="btns"><button class="sec" id="mvn">' + ic("plus") + "Новая папка</button></div>");
   const mv = async (to, nm) => {
     try { await call("mymailact", { id: id, op: "move", to: to }); m.close(); hap("s"); toast("Перенесено в «" + nm + "»"); if (done) done(); } catch (x) { fail(x); }
@@ -2360,6 +2373,7 @@ async function moveSheet(id, done) {
 async function mailsPage(fid) {
   if (PREVIEW) return toast(NOPV, true);
   const W3 = wide();
+  markTab("mail");
   const m = W3
     ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
     : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
@@ -2381,7 +2395,7 @@ async function mailsPage(fid) {
   const fo = () => FL.find((x) => x.id === cur) || { role: "inbox", name: "Inbox" };
   const head = () => {
     const f = fo(), h2 = box.querySelector("h2");
-    h2.innerHTML = e(FNAME[f.role] || f.name) + ": " + total + (f.role === "trash" || f.role === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+    h2.innerHTML = e(fnm(f)) + ": " + total + (f.role === "trash" || f.role === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
       (f.role ? "" : '<button class="fopt" aria-label="Папка">' + ic("more") + "</button>");
     const fb = h2.querySelector(".fopt");
     if (fb) fb.onclick = () => {
@@ -2401,7 +2415,7 @@ async function mailsPage(fid) {
     total = r.total;
     if (!pos) { box.innerHTML = "<h2></h2>"; head(); }
     const old = box.querySelector("#mm"); if (old) old.remove();
-    if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[f.role] || "in", "Писем нет", "В папке «" + (FNAME[f.role] || f.name) + "» пусто."));
+    if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
     if (!pos) st = { g: "" };
     box.insertAdjacentHTML("beforeend", mailRows(r.list, f.role === "sent" || f.role === "drafts", st));
     pos += r.list.length;
@@ -2416,11 +2430,13 @@ async function mailsPage(fid) {
     more().catch((x) => { box.innerHTML = errBox(x.message); });
   };
   const chips = () => {
-    seg.innerHTML = FL.map((x) => '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + '">' + ic(FICON[x.role] || "folder") + e(FNAME[x.role] || x.name) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>").join("") +
+    seg.innerHTML = FL.map((x) => '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + '">' + ic(FICON[frole(x)] || "folder") + e(fnm(x)) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>").join("") +
       '<button data-nf="1" class="mut">' + ic("plus") + "Папка</button>";
     seg.querySelector("[data-nf]").onclick = () => folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
     seg.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { if (b.dataset.f !== cur) { hap("s"); open(b.dataset.f); } }));
     const on = seg.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" });
+    const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
+    seg.onscroll = fend; fend();
     const ib = FL.find((x) => x.role === "inbox"); if (ib) setUnread(ib.unread);
   };
   if (FL.length) chips(); else seg.style.display = "none";
@@ -2557,7 +2573,7 @@ function myCheck(d, x, f, p) {
   if (!d.watch && !ME.web) it.push(["info", "bell", "Уведомления о письмах выключены", "Бот может сообщать о каждом новом письме.", "watch", "Включить"]);
   if (p && !p.bday && !p.asked) it.push(["info", "gift", "Расскажите о себе", "Дата рождения — и бот поздравит вас в этот день.", "prof", "Заполнить"]);
   if (!it.length && pq >= 90) return "";
-  if (!it.length) return '<div class="card st-ok"><div class="status"><span class="ic">✓</span><div><b>С ящиком всё в порядке</b><div class="muted">место есть, пересылок наружу нет, входы обычные</div></div></div></div>';
+  if (!it.length) return '<div class="card allok">' + pic("all-ok", '<span class="ic">✓</span>') + '<div><b>С ящиком всё в порядке</b><div class="muted">место есть, пересылок наружу нет, входы обычные</div></div></div>';
   const col = { bad: "bad", warn: "warn", info: "acc" };
   return '<div class="card"><h2>' + ic("check") + " Проверка ящика</h2>" + it.map((x) => '<div class="td"><span class="tic" style="--c:var(--' + col[x[0]] + ')">' + ic(x[1]) + '</span><div class="t"><b>' + e(x[2]) + '</b><div class="muted">' + e(x[3]) + '</div><div class="act"><button class="' + (x[0] === "info" ? "sec" : "") + '" data-fix="' + x[4] + '">' + e(x[5]) + "</button></div></div></div>").join("") + "</div>";
 }
@@ -2566,9 +2582,9 @@ function spaceHtml(d, f) {
   const cnt = (n) => n + " " + plural(n, "письмо", "письма", "писем");
   return '<div class="card" id="myspace"><h2>' + ic("disk") + " Место в ящике</h2>" + usage(d.used, d.q) +
     (d.q > 0 ? '<div class="btns" style="margin:4px 0 8px"><button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button></div>" : "") +
-    f.folders.filter((x) => !x.sub || x.total).map((x) => {
+    f.folders.filter((x) => x.total || (x.role && x.role !== "archive")).map((x) => {
       const cl = x.role === "trash" ? f.trash : x.role === "junk" ? f.junk : null;
-      return '<div class="li" data-fid="' + e(x.id || "") + '"><span class="tic"' + (cl ? ' style="--c:var(--mute)"' : "") + ">" + ic(FICON[x.role] || "list") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
+      return '<div class="li" data-fid="' + e(x.id || "") + '"><span class="tic"' + (cl ? ' style="--c:var(--mute)"' : "") + ">" + ic(FICON[frole(x)] || "list") + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
         (cl && cl.n ? '<button class="sec" data-clean="' + x.role + '" data-n="' + cl.n + '">' + ic("trash") + "Очистить</button>" : "") + "</div>";
     }).join("") + "</div>";
 }
@@ -2593,7 +2609,7 @@ async function vMy() {
     '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
   if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button>" + (d.q > 0 ? '<button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button>" : "") + "</div></div>";
   if (d.unread !== null && d.unread !== undefined)
-    h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
+    h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center">' + (d.unread > 0 ? '<div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">' + plural(d.unread, "непрочитанное", "непрочитанных", "непрочитанных") + "</div>" : '<div class="n tok">' + ic("check") + '</div><div class="l">всё прочитано</div>') + "</div>" +
       (d.last ? '<div class="card tile" id="tlast" style="text-align:center"><div class="n tln">' + (d.lfrom ? e(d.lfrom) : ago(d.last).replace(" назад", "")) + '</div><div class="l">' + (d.lfrom ? "письмо " + ago(d.last) : "последнее письмо") + "</div></div></div>"
         : '<div class="card tile emp" style="text-align:center;cursor:default"><div class="n">' + ic("gift") + '</div><div class="l">писем пока нет</div><button class="sec wel" id="mwel">Прислать приветствие</button></div></div>');
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
@@ -2601,9 +2617,11 @@ async function vMy() {
   if (d.news) hr += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
   hr += '<div id="myfeed"></div>';
   // Четыре круглых действия; профиль и настройка — в своих вкладках
-  const AG = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
-  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div></div>";
-  h += '<div class="myr">' + hr + '<div id="mycheck"></div><div id="myrest"></div></div>';
+  const AG0 = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
+  // На компьютере «Написать» и «Почта» уже в шапке — вместо них «Профиль» и «Визитка»
+  const AG = wide() && $("#hcw") ? [AG0[2], ["mpr", "user", "Профиль", "#8b5cf6"], ["mqr", "qr", "Визитка", "#10b981"], AG0[3]] : AG0;
+  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + '</div><div id="mycheck"></div></div>';
+  h += '<div class="myr">' + hr + '<div id="myrest"></div></div>';
 
   $("#main").innerHTML = h;
   const M = $("#main");
@@ -2628,7 +2646,8 @@ async function vMy() {
   $("#mycheck").innerHTML = myCheck(d, x, f, PREVIEW ? null : ME.prof);
   // Свежие письма сразу под карточкой
   if (x && x.recent.length) {
-    $("#myfeed").innerHTML = '<div class="card feed"><h2><span>Свежие письма</span><a href="#" id="ml2">Все →</a></h2>' + mailRows(x.recent.slice(0, 3), false) + "</div>";
+    const rn = x.recent.slice(0, 3), nn = rn.filter((y) => !y.seen).length;
+    $("#myfeed").innerHTML = '<div class="card feed"><h2><span>Свежие письма' + (nn ? ' <span class="pill">новых ' + nn + "</span>" : "") + '</span><a href="#" id="ml2">Все →</a></h2>' + mailRows(rn, false) + "</div>";
     bindMails($("#myfeed"), () => vMy(), "inbox", { reload: () => vMy() });
   }
   let rest = spaceHtml(d, f);
@@ -2648,13 +2667,15 @@ async function vMy() {
     try { const r = await call("myclean", { role: b.dataset.clean }); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
   }));
   for (const id of ["#ml", "#ml2", "#tun", "#tlast"]) if ($(id)) $(id).onclick = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); mailsPage(); };
-  $("#mw").onclick = () => compose();
+  if ($("#mw")) $("#mw").onclick = () => compose();
   if ($("#mwel")) $("#mwel").onclick = async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
     try { await call("mywelcome"); hap("n", "success"); toast("Письмо пришло — загляните во «Входящие»"); vMy(); } catch (y) { fail(y); b.disabled = false; }
   };
   for (const id of ["#ma", "#ma2"]) if ($(id)) $(id).onclick = () => { if (PREVIEW) return call("myapp").catch(fail); addDevice(vMy); };
   $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
+  if ($("#mpr")) $("#mpr").onclick = () => go("prof");
+  if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   if ($("#myans")) $("#myans").onclick = () => askAdmin();
   if ($("#mynews")) $("#mynews").onclick = (ev) => { ev.preventDefault(); newsPage(); };
   countUp(M);
@@ -3053,8 +3074,9 @@ const ICO = {
   prof: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   adm: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   mine: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
+  mail: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
 };
-const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 function posInd(quiet) {
   const nav = $("#tabs"), b = nav.querySelector("button.on"), i = nav.querySelector(".tabind");
   if (!b || !i) return;
@@ -3063,6 +3085,11 @@ function posInd(quiet) {
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
 window.addEventListener("resize", () => { posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
+// Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
+function markTab(t, quiet) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  posInd(quiet);
+}
 async function go(t) {
   const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t);
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
@@ -3073,8 +3100,7 @@ async function go(t) {
   document.body.classList.remove("tdn");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  posInd(first);
+  markTab(t, first);
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
   const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
@@ -3089,12 +3115,16 @@ async function go(t) {
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
 async function start() {
-  if (W && W.ready) try { W.ready(); } catch (x) { /* вне MAX */ }
+  if (W && W.ready) try { const r = W.ready(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* вне MAX */ }
   // Жест «вниз» — обновить панель, а не свернуть её
-  try { if (W && W.disableVerticalSwipes) W.disableVerticalSwipes(); } catch (x) { /* старый MAX */ }
+  try { if (W && W.disableVerticalSwipes) { const r = W.disableVerticalSwipes(); if (r && r.catch) r.catch(() => {}); } } catch (x) { /* старый MAX или обычный браузер */ }
   const prefsP = loadPrefs();
   // MAX может передать данные входа не сразу после загрузки
-  for (let i = 0; W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
+  // В обычном браузере MAX ничего не пришлёт — форма входа сразу; ждём только в MAX (фрейм, мост
+  // приложения или параметры WebApp в адресе)
+  let inMaxHost = false;
+  try { inMaxHost = window.self !== window.top || !!window.WebViewHandler || /WebApp/i.test(location.hash + sget(SS, "WebAppPlatform")); } catch (x) { inMaxHost = true; }
+  for (let i = 0; inMaxHost && W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
   if (!SID && !TOKEN && !INMAX()) { unsplash(); await prefsP; return vLogin(); }
   const slow = setTimeout(() => { unsplash(); $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   try { ME = await call("me"); }
@@ -3605,7 +3635,7 @@ let MODE = sget(SS, "jsm_mode");
 const admMode = () => ME && ME.role === "admin" && !PREVIEW && (!ME.box || MODE === "adm");
 function ownTabs() {
   if (admMode()) return ["dash", "events", "boxes", "people", ME.box ? "mine" : "setup"];
-  const tabs = ME.box ? ["my", "prof", "setup"] : ["setup"];
+  const tabs = ME.box ? ["my", "mail", "prof", "setup"] : ["setup"];
   if (ME.role === "admin") tabs.push("adm");
   return tabs;
 }
@@ -3628,7 +3658,7 @@ function setTabs(tabs) {
     '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
     '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "") + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
-  nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t !== TAB) go(t); }));
+  nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t === "mail") return mailsPage(); if (t !== TAB || document.querySelector(".page")) go(t); }));
   $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
   for (const k in CNT) setCnt(k, CNT[k]);
   FIRST = tabs[0];

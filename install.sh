@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.7"
+JS_VERSION="1.36.8"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1145,6 +1145,29 @@ npm_api() {
   printf 'header = "Authorization: Bearer %s"\n' "$NPM_TOKEN" | curl -K - "${args[@]}" "$NPM_API$path"
 }
 
+# Почему js-mail не вошёл в NPM — одной строкой для ошибок (бот, CLI)
+npm_auth_hint() {
+  if ! container_running npm; then echo "контейнер NPM не запущен (js-mail health)"; return; fi
+  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM. Выполните на сервере: sudo js-mail npm-login"
+}
+
+# js-mail npm-login — запомнить текущие email и пароль администратора NPM (если их сменили в NPM)
+do_npm_login() {
+  local e p
+  container_running npm || die "Контейнер NPM не запущен."
+  if npm_authenticate; then ok "js-mail входит в NPM под $ADMIN_EMAIL — менять ничего не нужно."; return 0; fi
+  has_tty || die "Нужен терминал: sudo js-mail npm-login"
+  warn "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL."
+  note "Введите email и пароль, с которыми вы входите в веб-интерфейс NPM (https://$NPM_DOMAIN)."
+  ask e "Email администратора NPM" "$ADMIN_EMAIL"
+  read -r -s -p "Пароль NPM: " p </dev/tty || die "Ввод прерван."
+  printf '\n' >/dev/tty
+  npm_login "${e,,}" "$p" || die "NPM не принял этот email и пароль — проверьте и повторите."
+  ADMIN_EMAIL="$e"; ADMIN_PASSWORD="$p"
+  save_cluster
+  ok "Готово: js-mail снова управляет NPM. Пароль показан в «js-mail info»."
+}
+
 npm_authenticate() {
   if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then return 0; fi
   # Старые версии NPM создавали учётную запись admin@example.com / changeme
@@ -1260,7 +1283,7 @@ setup_npm() {
   compose "$NPM_DIR" up -d
   npm_wait
   if ! npm_authenticate; then
-    warn "NPM: не удалось войти под $ADMIN_EMAIL (пароль меняли в веб-интерфейсе?). Прокси-хосты не настраиваются."
+    warn "$(npm_auth_hint). Прокси-хосты не настраиваются."
     write_npm_compose 0
     return 0
   fi
@@ -2023,7 +2046,7 @@ webmail_switch() {
     ok "Веб-почта уже Nextcloud."; webmail_status; return 0
   fi
   container_running stalwart-mail || die "Stalwart не запущен — сначала js-mail install."
-  container_running npm && npm_authenticate || die "NPM недоступен — прокси-хост веб-почты не настроить."
+  container_running npm && npm_authenticate || die "Прокси-хост веб-почты не настроить: $(npm_auth_hint)"
   if [[ "$to" == roundcube ]]; then def="webmail.$MAIL_DOMAIN"; else def="cloud.$MAIL_DOMAIN"; fi
   if [[ -z "$dom" ]]; then
     dom="$def"
@@ -4273,6 +4296,7 @@ mb_rename() {
     note "Письма, папки, пароль и пароли приложений останутся. $( ((keep)) && echo "Старый адрес станет псевдонимом: письма на него будут приходить сюда же.")"
     confirm "Сменить адрес $addr → $new?" || { log "Отменено."; return 0; }
   fi
+  mb_resolve_forget
   out=$(st_cli update account "$id" --field name="$nl" --field domainId="$did" --field "aliases=$cur" 2>&1) \
     || die "Stalwart не сменил адрес: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   [[ "$(mb_resolve "$new")" == "$id" ]] || die "Stalwart принял изменения, но ящик $new не найден — проверьте в админке."
@@ -4418,6 +4442,15 @@ web_write_app() {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>JS Mail</title>
+<meta name="description" content="Почта __JSM_DOM__: письма, уведомления в MAX и вход с любого устройства">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Почта __JSM_DOM__">
+<meta property="og:description" content="Письма, уведомления в MAX и вход с любого устройства">
+<meta property="og:url" content="https://__JSM_HOST__/js-mail-app/">
+<meta property="og:image" content="https://__JSM_HOST__/js-mail-app/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/webp;base64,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">
 <script src="https://st.max.ru/js/max-web-app.js"></script>
 <style>
@@ -4932,7 +4965,10 @@ h2+.td{border-top:0}
 .mcrow{display:flex;align-items:center;gap:16px;margin-top:12px;position:relative;z-index:1}
 .mcrow svg{width:108px;height:108px;flex:none;margin:0}
 .mct{min-width:0}
-.mct .h{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.mct .h{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+/* Узкая карточка (рядом открыто письмо): приветствие и адрес мельче, без обрезки */
+.mcard{container-type:inline-size}
+@container (max-width:380px){.mct .h{font-size:16px}.mct .a{font-size:12.5px}.mcq{font-size:11px}}
 .mct .a{font-size:14px;font-weight:600;opacity:.92;word-break:break-all;margin-top:4px}
 .mcq{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
 .mcq i{width:8px;height:8px;border-radius:50%}
@@ -5334,6 +5370,8 @@ input[type=date]{min-height:44px}
   body{--sbw:240px}
   body.sbc{--sbw:76px}
   header,.pvb,.lt,main{margin-left:var(--sbw)!important}
+  /* Почта во всю ширину — справа от боковой колонки, колонка остаётся видна */
+  .page.full{left:var(--sbw)!important;transition:left .25s cubic-bezier(.2,.8,.2,1)}
   .lt,main{max-width:none;padding-left:32px;padding-right:32px}
   main,.lt{max-width:1640px}
   .lt{margin-right:0;padding-top:22px}
@@ -5746,8 +5784,8 @@ button.sec>.mxi:first-child{margin-right:8px}
 @media (min-width:1200px){
   #main[data-v=my]{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
   #main[data-v=my]>.myl,#main[data-v=my]>.myr{display:flex;flex-direction:column;gap:12px;min-width:0}
-  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card{margin:0!important}
-  #main[data-v=my]>.myl{position:sticky;top:76px}
+  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card,#main[data-v=my]>.myl>div>.card{margin:0!important}
+  #main[data-v=my]>.myl>#mycheck:empty{display:none}
   #main[data-v=my]>.upd{grid-column:1/-1}
   #main[data-v=my] .ract{margin:2px 0 0}
 }
@@ -5794,10 +5832,29 @@ button.sec>.mxi:first-child{margin-right:8px}
 /* Письмо в оригинальной вёрстке: белая рамка (письма свёрстаны под светлый фон), полоса «Картинки скрыты» */
 .mhtml{margin:2px -4px 0}
 .mfr{display:block;width:100%;min-height:60px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
-.mimg{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:9px 12px;border-radius:14px;background:var(--tint);font-size:13px;color:var(--mute)}
-.mimg>.ico{width:16px;height:16px;color:var(--acc);flex:none}
-.mimg span{flex:1;min-width:160px}
-.mimg button{padding:6px 12px!important;font-size:12.5px!important;min-height:0!important}
+/* Плитка «всё прочитано» — зелёная галочка вместо нуля */
+.tile .n.tok{color:var(--ok,#10b981);display:flex;justify-content:center}
+.tile .n.tok .ico,.tile .n.tok svg{width:30px;height:30px}
+/* Папки на телефоне — лентой: у правого края затухание, видно, что дальше есть ещё */
+.page:not(.full) #fseg{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:36px}
+.page:not(.full) #fseg.end{-webkit-mask-image:none;mask-image:none}
+/* Картинки пустых экранов (assets/app): скруглённая плашка; нет картинки — прежний рисунок */
+.pic{display:block;margin:0 auto 12px;width:156px;max-width:72%}
+.pic img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:30px;box-shadow:0 12px 30px -18px rgba(79,70,229,.45)}
+.pic>:not(img){display:none!important}
+.pic.none img{display:none}
+.pic.none>:not(img){display:block!important}
+.pic.none>.eic,.pic.none>.ic{display:inline-flex!important}
+.errb .pic{width:128px}
+.allok{display:flex;align-items:center;gap:14px}
+.allok .pic{width:76px;margin:0;flex:none}
+.allok .pic img{border-radius:20px}
+.allok .pic .ic{width:44px;height:44px;border-radius:14px;align-items:center;justify-content:center;background:var(--ok,#10b981);color:#fff;font-weight:800}
+/* Шапка профиля: иллюстрация справа, плавно уходит в градиент */
+.pfh>*{position:relative;z-index:1}
+@media (min-width:760px){
+  .pfh::after{content:"";position:absolute;top:0;right:0;bottom:0;height:auto;border:0;border-radius:0;width:min(58%,620px);background:url(img/prof.webp) right center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%);pointer-events:none;z-index:0}
+}
 </style>
 </head>
 <body>
@@ -6529,9 +6586,11 @@ const ILL = {
 };
 const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "user", news: "news", gauge: "chart", clock: "chart", globe: "chart" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
-const empty = (icn, title, text, btn) => '<div class="empty">' + (ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+// Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
+const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'none\')">' + (alt || "") + "</span>";
+const empty = (icn, title, text, btn, pk) => '<div class="empty">' + (pk ? pic(pk, ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") : ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
 // Ошибка загрузки с понятным объяснением
-const errBox = (msg, auth) => '<div class="card errb"><div class="eic bad">' + ic(auth ? "lock" : "cloudoff") + "</div><b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
+const errBox = (msg, auth) => '<div class="card errb">' + (auth ? '<div class="eic bad">' + ic("lock") + "</div>" : pic("offline", '<div class="eic bad">' + ic("cloudoff") + "</div>")) + "<b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
 // Переключатель: подпись, пояснение (готовый HTML), значок
 const tgl = (id, title, sub, on, icn) => '<label class="tg"><span class="tl">' + (icn ? '<span class="tic">' + ic(icn) + "</span>" : "") + '<span class="tt">' + title + (sub ? "<small>" + sub + "</small>" : "") + '</span></span><input type="checkbox" data-tg="' + id + '"' + (on ? " checked" : "") + "><i></i></label>";
 function onTg(root, map) {
@@ -6636,6 +6695,7 @@ function page(html, title, quiet) {
     document.body.classList.toggle("noscroll", rest.length > 0);
     document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full")));
     if (m.onclose) m.onclose();
+    if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
@@ -6812,7 +6872,7 @@ function busyOff(st) { if (!st) return; clearTimeout(st.tm); if (st.shown && --B
     if (x0 === null) return;
     const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
+    const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t).filter((x) => VIEWS[x] && VIEWS[x][2]), i = order.indexOf(TAB) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < order.length) { hap("s"); go(order[i]); }
   }, { passive: true });
 })();
@@ -7468,7 +7528,7 @@ async function vEvents() {
   if (!flt[EVF]) EVF = "all";
   let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
   const list = d.events.filter(flt[EVF]);
-  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
+  if (!list.length) h += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За три дня в ящики никто не входил из новых мест.") : empty("clock", "Тихо", "За три дня ничего не произошло.")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
     return ts >= t0 ? "Сегодня" : ts >= t0 - 86400 ? "Вчера" : String(a.getDate()).padStart(2, "0") + "." + String(a.getMonth() + 1).padStart(2, "0"); };
   let cur = "";
@@ -7507,7 +7567,7 @@ async function vBoxes(d0) {
       (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
       '<div class="muted">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + " · " + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + ic("chev", "chev") + "</div></div>";
   }
-  h += '<div class="muted" id="bnone" hidden style="padding:14px 4px">Таких ящиков нет.</div>';
+  h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div>" + (d.boxes.length ? '<div class="btns"><button class="sec" id="nb1">' + ic("plus") + "Новый ящик</button></div>" : "") + "</div>";
   h += '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + d.boxes.filter((b) => b.a.endsWith("@" + x)).length + " ящ.</div></div>" + ic("chev", "chev") + "</div>").join("") +
@@ -7707,7 +7767,7 @@ async function vPeople() {
   bindSwipe(M);
 }
 let UNREAD = 0;
-function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, "my"); }
+function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); }
 function setBadge(n, t) {
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");
@@ -7727,6 +7787,10 @@ function myVac(d) {
 }
 // Письма, папки, устройства — общие помощники экрана «Мой ящик»
 const FNAME = { inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
+// Папки без роли, но с привычным английским именем (их создают Thunderbird, Outlook, iPhone) — по-русски
+const FALIAS = { archive: "archive", archives: "archive", "sent items": "sent", "sent messages": "sent", "deleted items": "trash", "deleted messages": "trash", "junk e-mail": "junk", "junk email": "junk" };
+const frole = (x) => x.role || FALIAS[String(x.name || "").trim().toLowerCase()] || "";
+const fnm = (x) => FNAME[frole(x)] || x.name;
 const FICON = { inbox: "in", sent: "send", drafts: "pen", trash: "trash", junk: "spam", archive: "pkg" };
 const fmtDT = (iso) => { const t = isoTs(iso); if (!t) return ""; const d = new Date(t * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
   return (t >= t0 ? "сегодня" : t >= t0 - 86400 ? "вчера" : String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + (d.getFullYear() !== n.getFullYear() ? "." + d.getFullYear() : "")) + " " + hhmm(d); };
@@ -7741,9 +7805,8 @@ async function saveFile(url, name) {
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 // Письмо как его сверстали: HTML в изолированной рамке (без скриптов, форм и встроенных окон).
-// Картинки из интернета скрыты, пока их не разрешат: по ним отправитель узнаёт, что письмо открыли.
-const IMGOK = () => { try { return JSON.parse(sget(LS, "jsm_imgok") || "[]"); } catch (x) { return []; } };
-function mailClean(html, imgs) {
+// Картинки показываются сразу (mailClean умеет и скрывать их — параметр imgs).
+function mailClean(html, imgs, cids) {
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
   doc.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,template,svg script").forEach((x) => x.remove());
   let hid = 0;
@@ -7759,7 +7822,14 @@ function mailClean(html, imgs) {
     if (el.tagName === "IMG" || el.tagName === "SOURCE") {
       const src = el.getAttribute("src") || "";
       el.removeAttribute("srcset");
-      if (/^cid:/i.test(src)) { el.remove(); return; }
+      // Картинка внутри письма: сервер отдал её временной ссылкой (cids), иначе убираем
+      if (/^cid:/i.test(src)) {
+        let k = src.slice(4).trim().replace(/^<|>$/g, "");
+        try { k = decodeURIComponent(k); } catch (x) { /* как есть */ }
+        const u = cids && (cids[k] || cids[k.toLowerCase()]);
+        if (u && /^https:\/\//.test(u)) el.setAttribute("src", u); else el.remove();
+        return;
+      }
       if (!imgs && /^\s*(https?:)?\/\//i.test(src)) { el.removeAttribute("src"); el.setAttribute("data-hid", "1"); hid++; }
     }
     if (el.tagName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
@@ -7770,13 +7840,10 @@ function mailClean(html, imgs) {
     "pre{white-space:pre-wrap}a{color:#4f46e5}</style>";
   return { html: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + css + (doc.head ? doc.head.innerHTML : "") + "</head><body>" + (doc.body ? doc.body.innerHTML : "") + "</body></html>", hid: hid };
 }
-function mailFrame(box, html, from) {
-  const fr = (from || "").toLowerCase();
+function mailFrame(box, html, cids) {
   const draw = (imgs) => {
-    const c = mailClean(html, imgs);
-    box.innerHTML = (c.hid && !imgs ? '<div class="mimg">' + ic("eye") + "<span>Картинки скрыты — так отправитель не узнает, что вы открыли письмо.</span>" +
-      '<button class="sec" data-im="1">Показать</button>' + (fr ? '<button class="sec" data-im="2">Всегда от ' + e(fr) + "</button>" : "") + "</div>" : "") +
-      '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
+    const c = mailClean(html, imgs, cids);
+    box.innerHTML = '<iframe class="mfr" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Письмо"></iframe>';
     const f = box.querySelector("iframe");
     const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight) + "px"; } catch (x) { /* недоступно */ } };
     f.addEventListener("load", () => {
@@ -7796,12 +7863,8 @@ function mailFrame(box, html, from) {
       } catch (x) { /* рамка недоступна */ }
     });
     f.srcdoc = c.html;
-    box.querySelectorAll("[data-im]").forEach((b) => (b.onclick = () => {
-      if (b.dataset.im === "2" && fr) { const l = IMGOK().filter((x) => x !== fr); l.unshift(fr); sset(LS, "jsm_imgok", JSON.stringify(l.slice(0, 300))); toast("Картинки от " + fr + " будут видны сразу"); }
-      draw(true);
-    }));
   };
-  draw(!!fr && IMGOK().includes(fr));
+  draw(true);
 }
 function html2text(h) {
   try {
@@ -7876,7 +7939,7 @@ async function mailPage(id, hk) {
       text: "\n\n" + qhead + " пишет:\n" + body0.split("\n").slice(0, 300).map((l) => "> " + l).join("\n") });
   }));
   const hb = pg.querySelector("#mhtml");
-  if (hb) mailFrame(hb, m.html, m.fe || "");
+  if (hb) mailFrame(hb, m.html, m.cids || {});
   pg.querySelectorAll("[data-att]").forEach((r) => (r.onclick = async () => {
     const a = m.att[Number(r.dataset.att)];
     if (a && a.size > 26214400) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
@@ -7896,11 +7959,18 @@ async function mailPage(id, hk) {
     } catch (x) { fail(x); b.disabled = false; }
   }));
 }
+// Начало письма без служебного: ссылки-разметки [текст](адрес) → текст, голые адреса и
+// «Если письмо не отображается…» убираются — остаётся то, что читается
+function pvClean(t) {
+  return String(t || "").replace(/\[([^\]]*)\]\((?:https?:|mailto:)[^)]*\)/gi, "$1").replace(/<?\bhttps?:\/\/\S+>?/gi, " ")
+    .replace(/^\s*(если|if)\s[^.!?]{0,60}(не\s*отобража|не\s*видн|display|view)[^.!?]*[.!?]?/gi, " ").replace(/[\u200b-\u200f\u034f\u00ad]+/g, "")
+    .replace(/\s{2,}/g, " ").trim();
+}
 // Строка письма; to — показывать получателя (для «Отправленных» и «Черновиков»)
 // Фото коллег из MAX (ME.phs: адрес → картинка) — для писем со своего сервера
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 const mailRow = (x, to) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span><span class="muted">' + ago(isoTs(x.ts)) + "</span></div>" +
-  '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (x.prev ? '<div class="mp">' + e(x.prev) + "</div>" : "") + "</div></div>";
+  '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.att ? ic("pkg", "att") : "") + e(x.subj || "(без темы)") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
 const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 function dayGrp(iso) {
@@ -8155,7 +8225,7 @@ function folderName(title, val, cb) {
 async function moveSheet(id, done) {
   let fl;
   try { fl = (await call("myfolders")).folders.filter((x) => !["drafts", "sent", "junk", "trash"].includes(x.role)); } catch (x) { return fail(x); }
-  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li" data-to="' + e(x.id) + '" data-tn="' + e(FNAME[x.role] || x.name) + '"><span class="tic">' + ic(FICON[x.role] || "folder") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
+  const m = sheet("<h3>" + ic("folder") + ' В папку</h3><div class="list">' + fl.map((x) => '<div class="li" data-to="' + e(x.id) + '" data-tn="' + e(fnm(x)) + '"><span class="tic">' + ic(FICON[frole(x)] || "folder") + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + x.total + " " + plural(x.total, "письмо", "письма", "писем") + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '</div><div class="btns"><button class="sec" id="mvn">' + ic("plus") + "Новая папка</button></div>");
   const mv = async (to, nm) => {
     try { await call("mymailact", { id: id, op: "move", to: to }); m.close(); hap("s"); toast("Перенесено в «" + nm + "»"); if (done) done(); } catch (x) { fail(x); }
@@ -8171,6 +8241,7 @@ async function moveSheet(id, done) {
 async function mailsPage(fid) {
   if (PREVIEW) return toast(NOPV, true);
   const W3 = wide();
+  markTab("mail");
   const m = W3
     ? page('<div class="m3"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + 'Написать</button><div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
     : page('<div class="seg" id="fseg">' + SK.chips(4) + '</div><div class="btns" style="margin:0 0 12px"><button class="big" id="mnew">' + ic("pen") + 'Написать письмо</button></div><div class="card" id="mlist">' + SK.mrows(6) + "</div>", "Почта");
@@ -8192,7 +8263,7 @@ async function mailsPage(fid) {
   const fo = () => FL.find((x) => x.id === cur) || { role: "inbox", name: "Inbox" };
   const head = () => {
     const f = fo(), h2 = box.querySelector("h2");
-    h2.innerHTML = e(FNAME[f.role] || f.name) + ": " + total + (f.role === "trash" || f.role === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+    h2.innerHTML = e(fnm(f)) + ": " + total + (f.role === "trash" || f.role === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
       (f.role ? "" : '<button class="fopt" aria-label="Папка">' + ic("more") + "</button>");
     const fb = h2.querySelector(".fopt");
     if (fb) fb.onclick = () => {
@@ -8212,7 +8283,7 @@ async function mailsPage(fid) {
     total = r.total;
     if (!pos) { box.innerHTML = "<h2></h2>"; head(); }
     const old = box.querySelector("#mm"); if (old) old.remove();
-    if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[f.role] || "in", "Писем нет", "В папке «" + (FNAME[f.role] || f.name) + "» пусто."));
+    if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
     if (!pos) st = { g: "" };
     box.insertAdjacentHTML("beforeend", mailRows(r.list, f.role === "sent" || f.role === "drafts", st));
     pos += r.list.length;
@@ -8227,11 +8298,13 @@ async function mailsPage(fid) {
     more().catch((x) => { box.innerHTML = errBox(x.message); });
   };
   const chips = () => {
-    seg.innerHTML = FL.map((x) => '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + '">' + ic(FICON[x.role] || "folder") + e(FNAME[x.role] || x.name) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>").join("") +
+    seg.innerHTML = FL.map((x) => '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + '">' + ic(FICON[frole(x)] || "folder") + e(fnm(x)) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>").join("") +
       '<button data-nf="1" class="mut">' + ic("plus") + "Папка</button>";
     seg.querySelector("[data-nf]").onclick = () => folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
     seg.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { if (b.dataset.f !== cur) { hap("s"); open(b.dataset.f); } }));
     const on = seg.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" });
+    const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
+    seg.onscroll = fend; fend();
     const ib = FL.find((x) => x.role === "inbox"); if (ib) setUnread(ib.unread);
   };
   if (FL.length) chips(); else seg.style.display = "none";
@@ -8368,7 +8441,7 @@ function myCheck(d, x, f, p) {
   if (!d.watch && !ME.web) it.push(["info", "bell", "Уведомления о письмах выключены", "Бот может сообщать о каждом новом письме.", "watch", "Включить"]);
   if (p && !p.bday && !p.asked) it.push(["info", "gift", "Расскажите о себе", "Дата рождения — и бот поздравит вас в этот день.", "prof", "Заполнить"]);
   if (!it.length && pq >= 90) return "";
-  if (!it.length) return '<div class="card st-ok"><div class="status"><span class="ic">✓</span><div><b>С ящиком всё в порядке</b><div class="muted">место есть, пересылок наружу нет, входы обычные</div></div></div></div>';
+  if (!it.length) return '<div class="card allok">' + pic("all-ok", '<span class="ic">✓</span>') + '<div><b>С ящиком всё в порядке</b><div class="muted">место есть, пересылок наружу нет, входы обычные</div></div></div>';
   const col = { bad: "bad", warn: "warn", info: "acc" };
   return '<div class="card"><h2>' + ic("check") + " Проверка ящика</h2>" + it.map((x) => '<div class="td"><span class="tic" style="--c:var(--' + col[x[0]] + ')">' + ic(x[1]) + '</span><div class="t"><b>' + e(x[2]) + '</b><div class="muted">' + e(x[3]) + '</div><div class="act"><button class="' + (x[0] === "info" ? "sec" : "") + '" data-fix="' + x[4] + '">' + e(x[5]) + "</button></div></div></div>").join("") + "</div>";
 }
@@ -8377,9 +8450,9 @@ function spaceHtml(d, f) {
   const cnt = (n) => n + " " + plural(n, "письмо", "письма", "писем");
   return '<div class="card" id="myspace"><h2>' + ic("disk") + " Место в ящике</h2>" + usage(d.used, d.q) +
     (d.q > 0 ? '<div class="btns" style="margin:4px 0 8px"><button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button></div>" : "") +
-    f.folders.filter((x) => !x.sub || x.total).map((x) => {
+    f.folders.filter((x) => x.total || (x.role && x.role !== "archive")).map((x) => {
       const cl = x.role === "trash" ? f.trash : x.role === "junk" ? f.junk : null;
-      return '<div class="li" data-fid="' + e(x.id || "") + '"><span class="tic"' + (cl ? ' style="--c:var(--mute)"' : "") + ">" + ic(FICON[x.role] || "list") + '</span><div class="t"><div class="a">' + e(FNAME[x.role] || x.name) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
+      return '<div class="li" data-fid="' + e(x.id || "") + '"><span class="tic"' + (cl ? ' style="--c:var(--mute)"' : "") + ">" + ic(FICON[frole(x)] || "list") + '</span><div class="t"><div class="a">' + e(fnm(x)) + '</div><div class="muted">' + cnt(x.total) + (x.unread ? " · новых " + x.unread : "") + (cl && cl.size ? " · " + fmtB(cl.size) : "") + "</div></div>" +
         (cl && cl.n ? '<button class="sec" data-clean="' + x.role + '" data-n="' + cl.n + '">' + ic("trash") + "Очистить</button>" : "") + "</div>";
     }).join("") + "</div>";
 }
@@ -8404,7 +8477,7 @@ async function vMy() {
     '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
   if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button>" + (d.q > 0 ? '<button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button>" : "") + "</div></div>";
   if (d.unread !== null && d.unread !== undefined)
-    h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center"><div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">непрочитанных</div></div>' +
+    h += '<div class="tiles"><div class="card tile" id="tun" style="text-align:center">' + (d.unread > 0 ? '<div class="n" style="color:var(--acc)" data-n="' + d.unread + '">' + d.unread + '</div><div class="l">' + plural(d.unread, "непрочитанное", "непрочитанных", "непрочитанных") + "</div>" : '<div class="n tok">' + ic("check") + '</div><div class="l">всё прочитано</div>') + "</div>" +
       (d.last ? '<div class="card tile" id="tlast" style="text-align:center"><div class="n tln">' + (d.lfrom ? e(d.lfrom) : ago(d.last).replace(" назад", "")) + '</div><div class="l">' + (d.lfrom ? "письмо " + ago(d.last) : "последнее письмо") + "</div></div></div>"
         : '<div class="card tile emp" style="text-align:center;cursor:default"><div class="n">' + ic("gift") + '</div><div class="l">писем пока нет</div><button class="sec wel" id="mwel">Прислать приветствие</button></div></div>');
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
@@ -8412,9 +8485,11 @@ async function vMy() {
   if (d.news) hr += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
   hr += '<div id="myfeed"></div>';
   // Четыре круглых действия; профиль и настройка — в своих вкладках
-  const AG = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
-  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div></div>";
-  h += '<div class="myr">' + hr + '<div id="mycheck"></div><div id="myrest"></div></div>';
+  const AG0 = [["mw", "pen", "Написать", ""], ["ml", "in", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "bell", "Админу", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
+  // На компьютере «Написать» и «Почта» уже в шапке — вместо них «Профиль» и «Визитка»
+  const AG = wide() && $("#hcw") ? [AG0[2], ["mpr", "user", "Профиль", "#8b5cf6"], ["mqr", "qr", "Визитка", "#10b981"], AG0[3]] : AG0;
+  h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:' + x[3] + '"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + '</div><div id="mycheck"></div></div>';
+  h += '<div class="myr">' + hr + '<div id="myrest"></div></div>';
 
   $("#main").innerHTML = h;
   const M = $("#main");
@@ -8439,7 +8514,8 @@ async function vMy() {
   $("#mycheck").innerHTML = myCheck(d, x, f, PREVIEW ? null : ME.prof);
   // Свежие письма сразу под карточкой
   if (x && x.recent.length) {
-    $("#myfeed").innerHTML = '<div class="card feed"><h2><span>Свежие письма</span><a href="#" id="ml2">Все →</a></h2>' + mailRows(x.recent.slice(0, 3), false) + "</div>";
+    const rn = x.recent.slice(0, 3), nn = rn.filter((y) => !y.seen).length;
+    $("#myfeed").innerHTML = '<div class="card feed"><h2><span>Свежие письма' + (nn ? ' <span class="pill">новых ' + nn + "</span>" : "") + '</span><a href="#" id="ml2">Все →</a></h2>' + mailRows(rn, false) + "</div>";
     bindMails($("#myfeed"), () => vMy(), "inbox", { reload: () => vMy() });
   }
   let rest = spaceHtml(d, f);
@@ -8459,13 +8535,15 @@ async function vMy() {
     try { const r = await call("myclean", { role: b.dataset.clean }); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
   }));
   for (const id of ["#ml", "#ml2", "#tun", "#tlast"]) if ($(id)) $(id).onclick = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); mailsPage(); };
-  $("#mw").onclick = () => compose();
+  if ($("#mw")) $("#mw").onclick = () => compose();
   if ($("#mwel")) $("#mwel").onclick = async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
     try { await call("mywelcome"); hap("n", "success"); toast("Письмо пришло — загляните во «Входящие»"); vMy(); } catch (y) { fail(y); b.disabled = false; }
   };
   for (const id of ["#ma", "#ma2"]) if ($(id)) $(id).onclick = () => { if (PREVIEW) return call("myapp").catch(fail); addDevice(vMy); };
   $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
+  if ($("#mpr")) $("#mpr").onclick = () => go("prof");
+  if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   if ($("#myans")) $("#myans").onclick = () => askAdmin();
   if ($("#mynews")) $("#mynews").onclick = (ev) => { ev.preventDefault(); newsPage(); };
   countUp(M);
@@ -8864,8 +8942,9 @@ const ICO = {
   prof: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   adm: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   mine: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
+  mail: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
 };
-const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Люди", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 function posInd(quiet) {
   const nav = $("#tabs"), b = nav.querySelector("button.on"), i = nav.querySelector(".tabind");
   if (!b || !i) return;
@@ -8874,6 +8953,11 @@ function posInd(quiet) {
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
 window.addEventListener("resize", () => { posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
+// Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
+function markTab(t, quiet) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  posInd(quiet);
+}
 async function go(t) {
   const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t);
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
@@ -8884,8 +8968,7 @@ async function go(t) {
   document.body.classList.remove("tdn");
   while (BACK.length) BACK[BACK.length - 1]();
   syncBack();
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  posInd(first);
+  markTab(t, first);
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
   const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
@@ -8900,12 +8983,16 @@ async function go(t) {
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
 async function start() {
-  if (W && W.ready) try { W.ready(); } catch (x) { /* вне MAX */ }
+  if (W && W.ready) try { const r = W.ready(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* вне MAX */ }
   // Жест «вниз» — обновить панель, а не свернуть её
-  try { if (W && W.disableVerticalSwipes) W.disableVerticalSwipes(); } catch (x) { /* старый MAX */ }
+  try { if (W && W.disableVerticalSwipes) { const r = W.disableVerticalSwipes(); if (r && r.catch) r.catch(() => {}); } } catch (x) { /* старый MAX или обычный браузер */ }
   const prefsP = loadPrefs();
   // MAX может передать данные входа не сразу после загрузки
-  for (let i = 0; W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
+  // В обычном браузере MAX ничего не пришлёт — форма входа сразу; ждём только в MAX (фрейм, мост
+  // приложения или параметры WebApp в адресе)
+  let inMaxHost = false;
+  try { inMaxHost = window.self !== window.top || !!window.WebViewHandler || /WebApp/i.test(location.hash + sget(SS, "WebAppPlatform")); } catch (x) { inMaxHost = true; }
+  for (let i = 0; inMaxHost && W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
   if (!SID && !TOKEN && !INMAX()) { unsplash(); await prefsP; return vLogin(); }
   const slow = setTimeout(() => { unsplash(); $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   try { ME = await call("me"); }
@@ -9416,7 +9503,7 @@ let MODE = sget(SS, "jsm_mode");
 const admMode = () => ME && ME.role === "admin" && !PREVIEW && (!ME.box || MODE === "adm");
 function ownTabs() {
   if (admMode()) return ["dash", "events", "boxes", "people", ME.box ? "mine" : "setup"];
-  const tabs = ME.box ? ["my", "prof", "setup"] : ["setup"];
+  const tabs = ME.box ? ["my", "mail", "prof", "setup"] : ["setup"];
   if (ME.role === "admin") tabs.push("adm");
   return tabs;
 }
@@ -9439,7 +9526,7 @@ function setTabs(tabs) {
     '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
     '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "") + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
-  nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t !== TAB) go(t); }));
+  nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t === "mail") return mailsPage(); if (t !== TAB || document.querySelector(".page")) go(t); }));
   $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
   for (const k in CNT) setCnt(k, CNT[k]);
   FIRST = tabs[0];
@@ -9542,25 +9629,34 @@ start();
 </body>
 </html>
 APPEOF
+  # Превью ссылки в мессенджерах (og:…): адрес сайта и домен почты
+  local hh="$MAIL_HOSTNAME" dd="${MAIL_DOMAIN:-$MAIL_HOSTNAME}"
+  [[ "$hh" =~ ^[A-Za-z0-9.-]+$ ]] || hh=""; [[ "$dd" =~ ^[A-Za-z0-9.-]+$ ]] || dd="$hh"
+  sed -i -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
   mv "$HOOK_DIR/app/index.html.tmp" "$HOOK_DIR/app/index.html"
   web_client_imgs || true
 }
 
 # Картинки почтовых программ для «Настройки»: assets/clients/*.webp из репозитория, обновляются раз в неделю.
 # Нет картинки — в приложении вместо неё заглушка.
+# Картинки самого приложения (assets/app): пустые экраны, «всё в порядке», шапка профиля, превью ссылки.
 WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
+WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp offline.webp all-ok.webp prof.webp og.jpg"
 web_client_imgs() {
-  local base="${GITHUB_REPO_URL%/*}/assets/clients" n f
+  local base="${GITHUB_REPO_URL%/*}/assets" n f ok
   [[ "$base" == https://* ]] || return 0
   mkdir -p "$HOOK_DIR/app/img"
-  for n in $WEB_IMGS; do
-    f="$HOOK_DIR/app/img/$n.webp"
+  for n in $(printf 'clients/%s.webp ' $WEB_IMGS) $(printf 'app/%s ' $WEB_UI_IMGS); do
+    f="$HOOK_DIR/app/img/${n##*/}"
     [[ -s "$f" && -z "$(find "$f" -mtime +7 2>/dev/null)" ]] && continue
-    if curl -fsSL -m 20 --max-filesize 1048576 -o "$f.tmp" "$base/$n.webp" 2>/dev/null && [[ "$(head -c 12 "$f.tmp" | tail -c 4)" == "WEBP" ]]; then
-      mv -f "$f.tmp" "$f"
-    else
-      rm -f "$f.tmp"
+    ok=0
+    if curl -fsSL -m 20 --max-filesize 1048576 -o "$f.tmp" "$base/$n" 2>/dev/null; then
+      case "$n" in
+        *.webp) [[ "$(head -c 12 "$f.tmp" | tail -c 4)" == "WEBP" ]] && ok=1 ;;
+        *.jpg) [[ "$(head -c 3 "$f.tmp" | od -An -tx1 | tr -d ' \n')" == "ffd8ff" ]] && ok=1 ;;
+      esac
     fi
+    if (( ok )); then mv -f "$f.tmp" "$f"; else rm -f "$f.tmp"; fi
   done
 }
 
@@ -9684,21 +9780,37 @@ web_button() { # UID → «текст|действие» для kb_row
 }
 
 # ---- Обработка запросов панели ----------------------------------------------------
+# Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
+# несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
+WEB_RO=" me my mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+web_one() { # ИМЯ ЗАПРОС
+  local out
+  out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
+  printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
+}
 web_handle() {
-  local f id q out n=0
+  local f id q act n=0
   exec 7>"$BASE_DIR/web.lock"
   flock -n 7 || return 0
+  export MB_RES_CACHE=1
   mkdir -p "$HOOK_DIR/resp"
   while compgen -G "$HOOK_DIR/req/*.json" >/dev/null && (( n < 500 )); do
     for f in "$HOOK_DIR"/req/*.json; do
       [[ -f "$f" ]] || continue
       n=$(( n + 1 ))
       id="${f##*/}"; q=$(<"$f"); rm -f "$f"
-      out=$( (web_api "$q") 2>>"$WEB_LOG" ) || true
-      jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
-      printf '%s' "$out" >"$HOOK_DIR/resp/$id.tmp" && mv "$HOOK_DIR/resp/$id.tmp" "$HOOK_DIR/resp/$id"
+      act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "me" | tostring) end' <<<"$q" 2>/dev/null) || act=""
+      if [[ -n "$act" && "$WEB_RO" == *" $act "* ]]; then
+        while (( $(jobs -rp | wc -l) >= 4 )); do wait -n 2>/dev/null || break; done
+        web_one "$id" "$q" 7>&- &
+      else
+        wait
+        web_one "$id" "$q"
+      fi
     done
   done
+  wait
 }
 
 werr() { jq -cn --arg e "$1" '{error: $e}'; }
@@ -9721,6 +9833,10 @@ web_api() {
     pt=$(pass_ts_get "$wbox"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
     (( pt <= wiat )) || { werr auth; return; }
     uid="w$(printf '%s' "$wbox" | md5sum | cut -c1-12)"
+    # Ящик, который администратор привязал к себе в MAX («Это мой ящик»): по его паролю — та же
+    # учётная запись, с панелью сервера
+    x=$(mu_line_addr "$wbox" 2>/dev/null | cut -f1)
+    if [[ "$x" =~ ^[0-9]+$ && " $MAX_ADMINS " == *" $x "* ]]; then uid="$x"; role="admin"; fi
     [[ -n "$nm" ]] || nm=$(mu_line_addr "$wbox" 2>/dev/null | cut -f4 | sed 's/^-$//')
   fi
   [[ "$uid" =~ ^[0-9]+$ || -n "$wbox" ]] || { werr auth; return; }
@@ -10035,6 +10151,7 @@ web_api() {
         wmrc|wmnc)
           if [[ "$a" == wmrc ]] && wm_rc && [[ -f "$RC_DIR/compose.yaml" ]]; then werr "Веб-почта уже Roundcube"; return; fi
           if [[ "$a" == wmnc ]] && ! wm_rc && [[ -f "$AIO_DIR/compose.yaml" ]]; then werr "Веб-почта уже Nextcloud"; return; fi
+          container_running npm && npm_authenticate || { werr "$(npm_auth_hint)"; return; }
           jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
           : >"$BASE_DIR/job-step" 2>/dev/null || true
           bot_spawn "$MAX_CHAT_ID" "$a"
@@ -10261,7 +10378,22 @@ web_mail() {
   if jq -e '((.keywords // {})["$seen"] // false) | not' >/dev/null <<<"$m"; then
     jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/set", {accountId: $i, update: {($e): {"keywords/$seen": true}}}, "0"]]')" >/dev/null 2>&1 || true
   fi
-  jq -c --arg role "$role" --argjson dsn "$dsn" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
+  # Картинки внутри письма (src="cid:…": логотипы, подписи) — временными ссылками на 15 минут
+  local cids='{}' cl c b t sz tf u tot=0
+  if jq -e '[(.htmlBody // [])[] | select(.type == "text/html")] | length > 0' >/dev/null 2>&1 <<<"$m"; then
+    cl=$(jq -r '[(.htmlBody // [])[], (.attachments // [])[] | select((.cid // "") != "" and ((.type // "") | test("^image/(png|jpe?g|gif|webp)$"; "i")))]
+      | unique_by(.cid) | .[0:20][] | [(.cid | gsub("^<|>$"; "")), .blobId, (.type | ascii_downcase), (.size // 0)] | @tsv' <<<"$m" 2>/dev/null)
+    while IFS=$'\t' read -r c b t sz; do
+      [[ -n "$c" && "$b" =~ ^[A-Za-z0-9_-]{1,128}$ && "$sz" =~ ^[0-9]+$ ]] || continue
+      (( sz <= 2097152 && tot + sz <= 8388608 )) || continue
+      tf=$(mktemp)
+      if mb_blob "$id" "$b" "image" "$t" >"$tf" 2>/dev/null && [[ -s "$tf" ]] && u=$(web_file_put "image" "$t" <"$tf"); then
+        cids=$(jq -c --arg k "$c" --arg u "$u" '. + {($k): $u}' <<<"$cids"); tot=$(( tot + sz ))
+      fi
+      rm -f "$tf"
+    done <<<"$cl"
+  fi
+  jq -c --arg role "$role" --argjson dsn "$dsn" --argjson cids "$cids" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
     . as $m | ($m.bodyValues // {}) as $bv
     | ([$m.textBody[]? | select(.type == "text/plain") | $bv[.partId].value // ""] | join("\n")) as $t
     | ([$m.htmlBody[]? | select(.type == "text/html") | $bv[.partId].value // ""] | join("\n")) as $h
@@ -10271,7 +10403,7 @@ web_mail() {
        att: [$m.attachments[]? | select(.type != "message/delivery-status") | {name: (.name // (if .type == "message/rfc822" then "исходное письмо" else "без имени" end)), size: (.size // 0), type: (.type // "")}],
        fe: (($m.from // [])[0].email // ""), rt: ([($m.replyTo // [])[] | .email] | join(", ")),
        toe: [($m.to // [])[] | .email], cce: [($m.cc // [])[] | .email],
-       role: $role, dsn: $dsn}' <<<"$m"
+       role: $role, dsn: $dsn, cids: $cids}' <<<"$m"
 }
 
 # Папки с числом писем; сколько весят корзина и спам. АДРЕС
@@ -14553,8 +14685,8 @@ http.createServer((req, res) => {
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
-    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.webp$/.test(rest))
-      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
+    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg)$/.test(rest))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, /\.jpg$/.test(rest) ? 'image/jpeg' : 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
     // Фото профиля из MAX: имя файла случайное, меняется вместе с фото
     const av = /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.exec(rest);
     if (req.method === 'GET' && av)
@@ -16962,14 +17094,31 @@ mb_addr() {
 }
 
 # Адрес → id учётной записи в Stalwart (пусто, если нет)
+# Каждый поиск — два вызова CLI Stalwart (~0,6 с). Обработчик сайта (MB_RES_CACHE=1) запоминает
+# найденные ящики: внутри запроса — в памяти, между запросами — на минуту в файле. Удаление и
+# переименование ящика файл сбрасывают; ненайденное не запоминается.
+MB_RES_FILE="$BASE_DIR/mb-resolve.cache"
+declare -gA MB_RES_MEMO=()
 mb_resolve() {
-  local addr="$1" did
+  local addr="$1" did id
   [[ "$addr" == ?*@?* ]] || return 0
+  if [[ "${MB_RES_CACHE:-0}" == "1" ]]; then
+    if [[ -n "${MB_RES_MEMO[$addr]:-}" ]]; then printf '%s\n' "${MB_RES_MEMO[$addr]}"; return 0; fi
+    id=$(awk -v a="$addr" -v t=$(( $(date +%s) - 60 )) '$1 == a && $3 >= t { i = $2 } END { print i }' "$MB_RES_FILE" 2>/dev/null)
+    if [[ -n "$id" ]]; then MB_RES_MEMO[$addr]="$id"; printf '%s\n' "$id"; return 0; fi
+  fi
   did=$(st_domain_id "${addr#*@}")
   [[ -n "$did" ]] || return 0
-  st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
-    | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1
+  id=$(st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
+    | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1)
+  if [[ -n "$id" && "${MB_RES_CACHE:-0}" == "1" && "$id" =~ ^[A-Za-z0-9]+$ ]]; then
+    MB_RES_MEMO[$addr]="$id"
+    (( $(stat -c %s "$MB_RES_FILE" 2>/dev/null || echo 0) < 65536 )) || : >"$MB_RES_FILE"
+    printf '%s %s %s\n' "$addr" "$id" "$(date +%s)" >>"$MB_RES_FILE" 2>/dev/null || true
+  fi
+  [[ -z "$id" ]] || printf '%s\n' "$id"
 }
+mb_resolve_forget() { rm -f "$MB_RES_FILE"; MB_RES_MEMO=(); }
 
 mb_find() {
   local id
@@ -17141,6 +17290,7 @@ mb_del() {
       "ящика и его псевдонимы. Восстановить можно только из бэкапа целиком."
     confirm "Удалить ящик $addr?" || { log "Отменено."; return 0; }
   fi
+  mb_resolve_forget
   st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
   ok "Ящик $addr удалён."
   tsv_del "$MU_FILE" 3 "$addr"
@@ -17999,6 +18149,14 @@ do_test_send() (
   if [[ -z "$to" ]]; then do_test_ru; return $?; fi
   if [[ "$to" == port25 ]]; then to="$TEST_VERIFIER"; verifier=1; fi
   [[ "$to" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес: $to"
+  # Домен получателя подключён на этом сервере: письмо не уйдёт наружу, а ящика здесь нет
+  if is_mail_domain "${to#*@}" && [[ -z "$(mb_resolve "${to,,}")" ]]; then
+    local mx; mx=$(dns_init >/dev/null 2>&1; dnsq +short MX "${to#*@}" 2>/dev/null | awk '{print $NF}' | sed 's/\.$//' | head -n 1)
+    if [[ -n "$mx" && "$mx" != "$MAIL_HOSTNAME" ]]; then
+      die "Домен ${to#*@} подключён на этом сервере, но его почта — на $mx. Сервер считает адреса @${to#*@} своими и не отправляет их туда, а ящика ${to,,} здесь нет. Если почта домена остаётся на $mx — удалите домен отсюда: js-mail domain remove ${to#*@}"
+    fi
+    die "Ящика ${to,,} на этом сервере нет (домен ${to#*@} — здешний). Проверьте адрес или создайте ящик."
+  fi
   addr="$TEST_USER@$MAIL_DOMAIN"
   did=$(st_domain_id "$MAIL_DOMAIN")
   [[ -n "$did" ]] || die "Домена $MAIL_DOMAIN нет в Stalwart."
@@ -18336,7 +18494,12 @@ do_health() (
   local md dk
   while read -r md; do
     res=$(dnsq +short MX "$md" || true)
-    if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"; else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
+    if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"
+    elif [[ -n "$res" && "$md" != "$MAIL_DOMAIN" ]]; then
+      # Почта домена у другого сервиса, а домен подключён и здесь: письма отсюда на @домен
+      # не уходят наружу — Stalwart ищет ящики у себя и отвечает «нет такого ящика»
+      bad "mx-$md" "Почта $md — на $(awk '{print $NF}' <<<"$res" | sed 's/\.$//' | head -n 1), а домен подключён и здесь: письма с этого сервера на @$md не дойдут. Если домен остаётся там — js-mail domain remove $md"
+    else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
     res=$(dnsq +short TXT "$md" || true)
     if ! grep -q 'v=spf1' <<<"$res"; then
       bad "spf-$md" "Нет SPF-записи для $md"
@@ -19328,7 +19491,7 @@ clients_status() {
 # Выпуск сертификатов для autoconfig/autodiscover/mta-sts (после появления DNS)
 clients_certs() {
   local d
-  npm_authenticate || die "NPM: не удалось войти под $ADMIN_EMAIL (пароль меняли в веб-интерфейсе?)."
+  npm_authenticate || die "$(npm_auth_hint)"
   while read -r d; do npm_mail_domain_hosts "$d"; done < <(mail_domains)
 }
 
@@ -19627,6 +19790,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
+  npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
   theme auto|plain|color   оформление: plain — без эмодзи (для текстовой консоли)
   uninstall        удаление js-mail (с сохранением данных или полностью)
@@ -19700,6 +19864,7 @@ main() {
     reboot)       do_reboot "${2:-}" ;;
     clients)      do_clients "${2:-status}" "${3:-}" ;;
     health)       do_health "${2:-}" ;;
+    npm-login)    acquire_lock; do_npm_login ;;
     *)            usage; return 1 ;;
   esac
 }

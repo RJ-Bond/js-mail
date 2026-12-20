@@ -45,7 +45,22 @@ web_mail() {
   if jq -e '((.keywords // {})["$seen"] // false) | not' >/dev/null <<<"$m"; then
     jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/set", {accountId: $i, update: {($e): {"keywords/$seen": true}}}, "0"]]')" >/dev/null 2>&1 || true
   fi
-  jq -c --arg role "$role" --argjson dsn "$dsn" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
+  # Картинки внутри письма (src="cid:…": логотипы, подписи) — временными ссылками на 15 минут
+  local cids='{}' cl c b t sz tf u tot=0
+  if jq -e '[(.htmlBody // [])[] | select(.type == "text/html")] | length > 0' >/dev/null 2>&1 <<<"$m"; then
+    cl=$(jq -r '[(.htmlBody // [])[], (.attachments // [])[] | select((.cid // "") != "" and ((.type // "") | test("^image/(png|jpe?g|gif|webp)$"; "i")))]
+      | unique_by(.cid) | .[0:20][] | [(.cid | gsub("^<|>$"; "")), .blobId, (.type | ascii_downcase), (.size // 0)] | @tsv' <<<"$m" 2>/dev/null)
+    while IFS=$'\t' read -r c b t sz; do
+      [[ -n "$c" && "$b" =~ ^[A-Za-z0-9_-]{1,128}$ && "$sz" =~ ^[0-9]+$ ]] || continue
+      (( sz <= 2097152 && tot + sz <= 8388608 )) || continue
+      tf=$(mktemp)
+      if mb_blob "$id" "$b" "image" "$t" >"$tf" 2>/dev/null && [[ -s "$tf" ]] && u=$(web_file_put "image" "$t" <"$tf"); then
+        cids=$(jq -c --arg k "$c" --arg u "$u" '. + {($k): $u}' <<<"$cids"); tot=$(( tot + sz ))
+      fi
+      rm -f "$tf"
+    done <<<"$cl"
+  fi
+  jq -c --arg role "$role" --argjson dsn "$dsn" --argjson cids "$cids" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
     . as $m | ($m.bodyValues // {}) as $bv
     | ([$m.textBody[]? | select(.type == "text/plain") | $bv[.partId].value // ""] | join("\n")) as $t
     | ([$m.htmlBody[]? | select(.type == "text/html") | $bv[.partId].value // ""] | join("\n")) as $h
@@ -55,7 +70,7 @@ web_mail() {
        att: [$m.attachments[]? | select(.type != "message/delivery-status") | {name: (.name // (if .type == "message/rfc822" then "исходное письмо" else "без имени" end)), size: (.size // 0), type: (.type // "")}],
        fe: (($m.from // [])[0].email // ""), rt: ([($m.replyTo // [])[] | .email] | join(", ")),
        toe: [($m.to // [])[] | .email], cce: [($m.cc // [])[] | .email],
-       role: $role, dsn: $dsn}' <<<"$m"
+       role: $role, dsn: $dsn, cids: $cids}' <<<"$m"
 }
 
 # Папки с числом писем; сколько весят корзина и спам. АДРЕС

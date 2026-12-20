@@ -184,7 +184,7 @@ webmail_switch() {
     ok "Веб-почта уже Nextcloud."; webmail_status; return 0
   fi
   container_running stalwart-mail || die "Stalwart не запущен — сначала js-mail install."
-  container_running npm && npm_authenticate || die "NPM недоступен — прокси-хост веб-почты не настроить."
+  container_running npm && npm_authenticate || die "Прокси-хост веб-почты не настроить: $(npm_auth_hint)"
   if [[ "$to" == roundcube ]]; then def="webmail.$MAIL_DOMAIN"; else def="cloud.$MAIL_DOMAIN"; fi
   if [[ -z "$dom" ]]; then
     dom="$def"

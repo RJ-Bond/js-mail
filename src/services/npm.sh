@@ -63,6 +63,29 @@ npm_api() {
   printf 'header = "Authorization: Bearer %s"\n' "$NPM_TOKEN" | curl -K - "${args[@]}" "$NPM_API$path"
 }
 
+# Почему js-mail не вошёл в NPM — одной строкой для ошибок (бот, CLI)
+npm_auth_hint() {
+  if ! container_running npm; then echo "контейнер NPM не запущен (js-mail health)"; return; fi
+  echo "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL — пароль или email меняли в веб-интерфейсе NPM. Выполните на сервере: sudo js-mail npm-login"
+}
+
+# js-mail npm-login — запомнить текущие email и пароль администратора NPM (если их сменили в NPM)
+do_npm_login() {
+  local e p
+  container_running npm || die "Контейнер NPM не запущен."
+  if npm_authenticate; then ok "js-mail входит в NPM под $ADMIN_EMAIL — менять ничего не нужно."; return 0; fi
+  has_tty || die "Нужен терминал: sudo js-mail npm-login"
+  warn "js-mail не может войти в Nginx Proxy Manager под $ADMIN_EMAIL."
+  note "Введите email и пароль, с которыми вы входите в веб-интерфейс NPM (https://$NPM_DOMAIN)."
+  ask e "Email администратора NPM" "$ADMIN_EMAIL"
+  read -r -s -p "Пароль NPM: " p </dev/tty || die "Ввод прерван."
+  printf '\n' >/dev/tty
+  npm_login "${e,,}" "$p" || die "NPM не принял этот email и пароль — проверьте и повторите."
+  ADMIN_EMAIL="$e"; ADMIN_PASSWORD="$p"
+  save_cluster
+  ok "Готово: js-mail снова управляет NPM. Пароль показан в «js-mail info»."
+}
+
 npm_authenticate() {
   if npm_login "${ADMIN_EMAIL,,}" "$ADMIN_PASSWORD"; then return 0; fi
   # Старые версии NPM создавали учётную запись admin@example.com / changeme
@@ -178,7 +201,7 @@ setup_npm() {
   compose "$NPM_DIR" up -d
   npm_wait
   if ! npm_authenticate; then
-    warn "NPM: не удалось войти под $ADMIN_EMAIL (пароль меняли в веб-интерфейсе?). Прокси-хосты не настраиваются."
+    warn "$(npm_auth_hint). Прокси-хосты не настраиваются."
     write_npm_compose 0
     return 0
   fi

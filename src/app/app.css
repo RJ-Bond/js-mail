@@ -509,7 +509,10 @@ h2+.td{border-top:0}
 .mcrow{display:flex;align-items:center;gap:16px;margin-top:12px;position:relative;z-index:1}
 .mcrow svg{width:108px;height:108px;flex:none;margin:0}
 .mct{min-width:0}
-.mct .h{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.mct .h{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+/* Узкая карточка (рядом открыто письмо): приветствие и адрес мельче, без обрезки */
+.mcard{container-type:inline-size}
+@container (max-width:380px){.mct .h{font-size:16px}.mct .a{font-size:12.5px}.mcq{font-size:11px}}
 .mct .a{font-size:14px;font-weight:600;opacity:.92;word-break:break-all;margin-top:4px}
 .mcq{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px}
 .mcq i{width:8px;height:8px;border-radius:50%}
@@ -911,6 +914,8 @@ input[type=date]{min-height:44px}
   body{--sbw:240px}
   body.sbc{--sbw:76px}
   header,.pvb,.lt,main{margin-left:var(--sbw)!important}
+  /* Почта во всю ширину — справа от боковой колонки, колонка остаётся видна */
+  .page.full{left:var(--sbw)!important;transition:left .25s cubic-bezier(.2,.8,.2,1)}
   .lt,main{max-width:none;padding-left:32px;padding-right:32px}
   main,.lt{max-width:1640px}
   .lt{margin-right:0;padding-top:22px}
@@ -1323,8 +1328,8 @@ button.sec>.mxi:first-child{margin-right:8px}
 @media (min-width:1200px){
   #main[data-v=my]{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
   #main[data-v=my]>.myl,#main[data-v=my]>.myr{display:flex;flex-direction:column;gap:12px;min-width:0}
-  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card{margin:0!important}
-  #main[data-v=my]>.myl{position:sticky;top:76px}
+  #main[data-v=my]>.myl>*,#main[data-v=my]>.myr>*,#main[data-v=my]>.myr>div>.card,#main[data-v=my]>.myl>div>.card{margin:0!important}
+  #main[data-v=my]>.myl>#mycheck:empty{display:none}
   #main[data-v=my]>.upd{grid-column:1/-1}
   #main[data-v=my] .ract{margin:2px 0 0}
 }
@@ -1371,7 +1376,26 @@ button.sec>.mxi:first-child{margin-right:8px}
 /* Письмо в оригинальной вёрстке: белая рамка (письма свёрстаны под светлый фон), полоса «Картинки скрыты» */
 .mhtml{margin:2px -4px 0}
 .mfr{display:block;width:100%;min-height:60px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
-.mimg{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:9px 12px;border-radius:14px;background:var(--tint);font-size:13px;color:var(--mute)}
-.mimg>.ico{width:16px;height:16px;color:var(--acc);flex:none}
-.mimg span{flex:1;min-width:160px}
-.mimg button{padding:6px 12px!important;font-size:12.5px!important;min-height:0!important}
+/* Плитка «всё прочитано» — зелёная галочка вместо нуля */
+.tile .n.tok{color:var(--ok,#10b981);display:flex;justify-content:center}
+.tile .n.tok .ico,.tile .n.tok svg{width:30px;height:30px}
+/* Папки на телефоне — лентой: у правого края затухание, видно, что дальше есть ещё */
+.page:not(.full) #fseg{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:36px}
+.page:not(.full) #fseg.end{-webkit-mask-image:none;mask-image:none}
+/* Картинки пустых экранов (assets/app): скруглённая плашка; нет картинки — прежний рисунок */
+.pic{display:block;margin:0 auto 12px;width:156px;max-width:72%}
+.pic img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:30px;box-shadow:0 12px 30px -18px rgba(79,70,229,.45)}
+.pic>:not(img){display:none!important}
+.pic.none img{display:none}
+.pic.none>:not(img){display:block!important}
+.pic.none>.eic,.pic.none>.ic{display:inline-flex!important}
+.errb .pic{width:128px}
+.allok{display:flex;align-items:center;gap:14px}
+.allok .pic{width:76px;margin:0;flex:none}
+.allok .pic img{border-radius:20px}
+.allok .pic .ic{width:44px;height:44px;border-radius:14px;align-items:center;justify-content:center;background:var(--ok,#10b981);color:#fff;font-weight:800}
+/* Шапка профиля: иллюстрация справа, плавно уходит в градиент */
+.pfh>*{position:relative;z-index:1}
+@media (min-width:760px){
+  .pfh::after{content:"";position:absolute;top:0;right:0;bottom:0;height:auto;border:0;border-radius:0;width:min(58%,620px);background:url(img/prof.webp) right center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%);pointer-events:none;z-index:0}
+}

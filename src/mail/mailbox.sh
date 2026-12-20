@@ -13,14 +13,31 @@ mb_addr() {
 }
 
 # Адрес → id учётной записи в Stalwart (пусто, если нет)
+# Каждый поиск — два вызова CLI Stalwart (~0,6 с). Обработчик сайта (MB_RES_CACHE=1) запоминает
+# найденные ящики: внутри запроса — в памяти, между запросами — на минуту в файле. Удаление и
+# переименование ящика файл сбрасывают; ненайденное не запоминается.
+MB_RES_FILE="$BASE_DIR/mb-resolve.cache"
+declare -gA MB_RES_MEMO=()
 mb_resolve() {
-  local addr="$1" did
+  local addr="$1" did id
   [[ "$addr" == ?*@?* ]] || return 0
+  if [[ "${MB_RES_CACHE:-0}" == "1" ]]; then
+    if [[ -n "${MB_RES_MEMO[$addr]:-}" ]]; then printf '%s\n' "${MB_RES_MEMO[$addr]}"; return 0; fi
+    id=$(awk -v a="$addr" -v t=$(( $(date +%s) - 60 )) '$1 == a && $3 >= t { i = $2 } END { print i }' "$MB_RES_FILE" 2>/dev/null)
+    if [[ -n "$id" ]]; then MB_RES_MEMO[$addr]="$id"; printf '%s\n' "$id"; return 0; fi
+  fi
   did=$(st_domain_id "${addr#*@}")
   [[ -n "$did" ]] || return 0
-  st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
-    | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1
+  id=$(st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
+    | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1)
+  if [[ -n "$id" && "${MB_RES_CACHE:-0}" == "1" && "$id" =~ ^[A-Za-z0-9]+$ ]]; then
+    MB_RES_MEMO[$addr]="$id"
+    (( $(stat -c %s "$MB_RES_FILE" 2>/dev/null || echo 0) < 65536 )) || : >"$MB_RES_FILE"
+    printf '%s %s %s\n' "$addr" "$id" "$(date +%s)" >>"$MB_RES_FILE" 2>/dev/null || true
+  fi
+  [[ -z "$id" ]] || printf '%s\n' "$id"
 }
+mb_resolve_forget() { rm -f "$MB_RES_FILE"; MB_RES_MEMO=(); }
 
 mb_find() {
   local id
@@ -192,6 +209,7 @@ mb_del() {
       "ящика и его псевдонимы. Восстановить можно только из бэкапа целиком."
     confirm "Удалить ящик $addr?" || { log "Отменено."; return 0; }
   fi
+  mb_resolve_forget
   st_cli delete account --ids "$id" >/dev/null 2>&1 || die "Stalwart не удалил ящик."
   ok "Ящик $addr удалён."
   tsv_del "$MU_FILE" 3 "$addr"

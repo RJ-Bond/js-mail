@@ -172,7 +172,12 @@ do_health() (
   local md dk
   while read -r md; do
     res=$(dnsq +short MX "$md" || true)
-    if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"; else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
+    if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"
+    elif [[ -n "$res" && "$md" != "$MAIL_DOMAIN" ]]; then
+      # Почта домена у другого сервиса, а домен подключён и здесь: письма отсюда на @домен
+      # не уходят наружу — Stalwart ищет ящики у себя и отвечает «нет такого ящика»
+      bad "mx-$md" "Почта $md — на $(awk '{print $NF}' <<<"$res" | sed 's/\.$//' | head -n 1), а домен подключён и здесь: письма с этого сервера на @$md не дойдут. Если домен остаётся там — js-mail domain remove $md"
+    else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
     res=$(dnsq +short TXT "$md" || true)
     if ! grep -q 'v=spf1' <<<"$res"; then
       bad "spf-$md" "Нет SPF-записи для $md"

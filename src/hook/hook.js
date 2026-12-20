@@ -179,8 +179,8 @@ http.createServer((req, res) => {
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
-    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.webp$/.test(rest))
-      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
+    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg)$/.test(rest))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, /\.jpg$/.test(rest) ? 'image/jpeg' : 'image/webp', d, { 'Cache-Control': 'public, max-age=86400' })));
     // Фото профиля из MAX: имя файла случайное, меняется вместе с фото
     const av = /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.exec(rest);
     if (req.method === 'GET' && av)

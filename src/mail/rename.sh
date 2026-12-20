@@ -40,6 +40,7 @@ mb_rename() {
     note "Письма, папки, пароль и пароли приложений останутся. $( ((keep)) && echo "Старый адрес станет псевдонимом: письма на него будут приходить сюда же.")"
     confirm "Сменить адрес $addr → $new?" || { log "Отменено."; return 0; }
   fi
+  mb_resolve_forget
   out=$(st_cli update account "$id" --field name="$nl" --field domainId="$did" --field "aliases=$cur" 2>&1) \
     || die "Stalwart не сменил адрес: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   [[ "$(mb_resolve "$new")" == "$id" ]] || die "Stalwart принял изменения, но ящик $new не найден — проверьте в админке."

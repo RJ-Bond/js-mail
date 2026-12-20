@@ -15,25 +15,34 @@ web_write_app() {
   cat >"$HOOK_DIR/app/index.html.tmp" <<'APPEOF'
 @@include ../app/index.html
 APPEOF
+  # Превью ссылки в мессенджерах (og:…): адрес сайта и домен почты
+  local hh="$MAIL_HOSTNAME" dd="${MAIL_DOMAIN:-$MAIL_HOSTNAME}"
+  [[ "$hh" =~ ^[A-Za-z0-9.-]+$ ]] || hh=""; [[ "$dd" =~ ^[A-Za-z0-9.-]+$ ]] || dd="$hh"
+  sed -i -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
   mv "$HOOK_DIR/app/index.html.tmp" "$HOOK_DIR/app/index.html"
   web_client_imgs || true
 }
 
 # Картинки почтовых программ для «Настройки»: assets/clients/*.webp из репозитория, обновляются раз в неделю.
 # Нет картинки — в приложении вместо неё заглушка.
+# Картинки самого приложения (assets/app): пустые экраны, «всё в порядке», шапка профиля, превью ссылки.
 WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
+WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp offline.webp all-ok.webp prof.webp og.jpg"
 web_client_imgs() {
-  local base="${GITHUB_REPO_URL%/*}/assets/clients" n f
+  local base="${GITHUB_REPO_URL%/*}/assets" n f ok
   [[ "$base" == https://* ]] || return 0
   mkdir -p "$HOOK_DIR/app/img"
-  for n in $WEB_IMGS; do
-    f="$HOOK_DIR/app/img/$n.webp"
+  for n in $(printf 'clients/%s.webp ' $WEB_IMGS) $(printf 'app/%s ' $WEB_UI_IMGS); do
+    f="$HOOK_DIR/app/img/${n##*/}"
     [[ -s "$f" && -z "$(find "$f" -mtime +7 2>/dev/null)" ]] && continue
-    if curl -fsSL -m 20 --max-filesize 1048576 -o "$f.tmp" "$base/$n.webp" 2>/dev/null && [[ "$(head -c 12 "$f.tmp" | tail -c 4)" == "WEBP" ]]; then
-      mv -f "$f.tmp" "$f"
-    else
-      rm -f "$f.tmp"
+    ok=0
+    if curl -fsSL -m 20 --max-filesize 1048576 -o "$f.tmp" "$base/$n" 2>/dev/null; then
+      case "$n" in
+        *.webp) [[ "$(head -c 12 "$f.tmp" | tail -c 4)" == "WEBP" ]] && ok=1 ;;
+        *.jpg) [[ "$(head -c 3 "$f.tmp" | od -An -tx1 | tr -d ' \n')" == "ffd8ff" ]] && ok=1 ;;
+      esac
     fi
+    if (( ok )); then mv -f "$f.tmp" "$f"; else rm -f "$f.tmp"; fi
   done
 }
 

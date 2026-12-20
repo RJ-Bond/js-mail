@@ -136,6 +136,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
+  npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
   theme auto|plain|color   оформление: plain — без эмодзи (для текстовой консоли)
   uninstall        удаление js-mail (с сохранением данных или полностью)
@@ -209,6 +210,7 @@ main() {
     reboot)       do_reboot "${2:-}" ;;
     clients)      do_clients "${2:-status}" "${3:-}" ;;
     health)       do_health "${2:-}" ;;
+    npm-login)    acquire_lock; do_npm_login ;;
     *)            usage; return 1 ;;
   esac
 }

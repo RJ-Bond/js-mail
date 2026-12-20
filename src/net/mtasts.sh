@@ -119,7 +119,7 @@ clients_status() {
 # Выпуск сертификатов для autoconfig/autodiscover/mta-sts (после появления DNS)
 clients_certs() {
   local d
-  npm_authenticate || die "NPM: не удалось войти под $ADMIN_EMAIL (пароль меняли в веб-интерфейсе?)."
+  npm_authenticate || die "$(npm_auth_hint)"
   while read -r d; do npm_mail_domain_hosts "$d"; done < <(mail_domains)
 }
 

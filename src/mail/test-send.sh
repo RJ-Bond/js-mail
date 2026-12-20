@@ -124,6 +124,14 @@ do_test_send() (
   if [[ -z "$to" ]]; then do_test_ru; return $?; fi
   if [[ "$to" == port25 ]]; then to="$TEST_VERIFIER"; verifier=1; fi
   [[ "$to" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес: $to"
+  # Домен получателя подключён на этом сервере: письмо не уйдёт наружу, а ящика здесь нет
+  if is_mail_domain "${to#*@}" && [[ -z "$(mb_resolve "${to,,}")" ]]; then
+    local mx; mx=$(dns_init >/dev/null 2>&1; dnsq +short MX "${to#*@}" 2>/dev/null | awk '{print $NF}' | sed 's/\.$//' | head -n 1)
+    if [[ -n "$mx" && "$mx" != "$MAIL_HOSTNAME" ]]; then
+      die "Домен ${to#*@} подключён на этом сервере, но его почта — на $mx. Сервер считает адреса @${to#*@} своими и не отправляет их туда, а ящика ${to,,} здесь нет. Если почта домена остаётся на $mx — удалите домен отсюда: js-mail domain remove ${to#*@}"
+    fi
+    die "Ящика ${to,,} на этом сервере нет (домен ${to#*@} — здешний). Проверьте адрес или создайте ящик."
+  fi
   addr="$TEST_USER@$MAIL_DOMAIN"
   did=$(st_domain_id "$MAIL_DOMAIN")
   [[ -n "$did" ]] || die "Домена $MAIL_DOMAIN нет в Stalwart."
