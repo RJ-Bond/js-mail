@@ -136,7 +136,7 @@ function hdrX() {
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
     '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>" +
     (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
-      : ME && ME.box && !PREVIEW ? '<button class="hb" id="hml" title="Все письма">' + ic("in") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
+      : ME && ME.box && !PREVIEW ? '<button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
   $("#hrf").onclick = () => { if (TAB) go(TAB); };
   if (!adm) {
     if ($("#hml")) $("#hml").onclick = () => mailsPage();

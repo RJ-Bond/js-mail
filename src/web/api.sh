@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my my_more myrules mysubs mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+WEB_RO=" multi me my my_more myrules mysubs myspace mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
 web_one() { # ИМЯ ЗАПРОС
   local out
   out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
@@ -168,7 +168,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -246,6 +246,7 @@ web_api() {
     myfpref) web_fpref "$box" "$args" ;;
     mybook) web_book "$box" "$args" ;;
     mysubs) web_subs "$box" ;;
+    myspace) web_myspace "$box" ;;
     myrule) web_rule "$box" "$args" ;;
     mycontacts)
       mb_contacts "$box" 2>/dev/null || jq -cn '{list: [], sig: ""}' ;;
@@ -601,12 +602,21 @@ web_box_more() { # АДРЕС
     days+=$(date -d "@$t0" +%d.%m)$'\t'$(date -u -d "@$t0" +%FT%TZ)$'\t'$(date -u -d "@$(( t0 + 86400 ))" +%FT%TZ)$'\n'
   done
   days=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))' <<<"$days")
+  # «Ждут ответа»: письма людям во «Входящих» за 2–14 дней, на которые не ответили (без рассылок и автописем)
+  local wa wb w
+  wa=$(date -u -d '-14 day' +%FT%TZ); wb=$(date -u -d '-2 day' +%FT%TZ)
   [[ -n "$inb" ]] && r=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg sn "$snt" --argjson d "$days" '
       [($d | to_entries[] | .key as $k | .value as $v
         | ["Email/query", {accountId: $i, filter: {inMailbox: $in, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "i\($k)"],
           (if $sn != "" then ["Email/query", {accountId: $i, filter: {inMailbox: $sn, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "o\($k)"] else empty end)),
        ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 5}, "rq"],
        ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords"]}, "rg"]]')" 2>/dev/null) || r='{}'
+  # Отдельным запросом: в одном Stalwart принимает не больше 16 вызовов
+  w='{}'
+  [[ -n "$inb" ]] && w=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg wa "$wa" --arg wb "$wb" '
+      [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
+         "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"]]')" 2>/dev/null) || w='{}'
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
@@ -624,13 +634,20 @@ web_box_more() { # АДРЕС
         k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
       } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
     | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
-  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" '
+  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" '
     ($r.methodResponses // []) as $m
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
          in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
        recent: ([([$m[] | select(.[2] == "rg")][0][1].list // [])[]
          | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), fe: ((.from // [])[0].email // "" | ascii_downcase), subj: (.subject // ""),
             ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | sort_by(.ts) | reverse),
+       wait: ([([($w.methodResponses // [])[] | select(.[2] == "wg")][0][1].list // [])[]
+         | ((.from // [])[0] // {}) as $f | ($f.email // "" | ascii_downcase) as $fe
+         | select($fe != "" and $fe != $me and ($fe | test("(^|[.+_-])(no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|notifications?|newsletter|news|info|support|robot|bounce)[@.+_-]|@(noreply|bounce|news)\\."; "i") | not))
+         | select(((.["header:List-Unsubscribe:asURLs"] // []) | length) == 0 and (.["header:List-Id:asText"] // "") == "")
+         | select(((.["header:Auto-Submitted:asText"] // "no") | ascii_downcase | ltrimstr(" ")) == "no")
+         | select((.["header:Precedence:asText"] // "" | ascii_downcase | test("bulk|list|junk|auto")) | not)
+         | {id: .id, from: (if ($f.name // "") != "" then $f.name else $fe end), fe: $fe, subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | .[:5]),
        logins: $l, apps: $ap}'
 }
 

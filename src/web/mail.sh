@@ -101,6 +101,28 @@ web_mail() {
                // [($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^mailto:"; "i"))][0] // "")}' <<<"$m"
 }
 
+# Сколько весит каждая папка — для полосы «Место в ящике». По 2000 последних писем папки;
+# в папке больше — размер оценивается по среднему письму (est: true). АДРЕС
+web_myspace() {
+  local id bx q r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  bx=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "totalEmails"]}, "0"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  bx=$(jq -c '[.methodResponses[0][1].list[]? | select((.totalEmails // 0) > 0)] | .[:30]' <<<"$bx")
+  q=$(jq -c --arg i "$id" '[to_entries[] | .key as $k
+      | ["Email/query", {accountId: $i, filter: {inMailbox: .value.id}, limit: 2000}, "q\($k)"],
+        ["Email/get", {accountId: $i, "#ids": {resultOf: "q\($k)", name: "Email/query", path: "/ids"}, properties: ["size"]}, "g\($k)"]]' <<<"$bx")
+  r='{}'
+  [[ "$q" == "[]" ]] || r=$(jm "$q" 2>/dev/null) || r='{}'
+  jq -cn --argjson b "$bx" --argjson r "$r" '($r.methodResponses // []) as $m
+    | {list: [$b | to_entries[] | .key as $k | .value as $x
+        | ([$m[] | select(.[2] == "g\($k)")][0][1].list // []) as $l
+        | ($l | map(.size // 0) | add // 0) as $s
+        | {id: $x.id, name: ($x.name // ""), role: ($x.role // ""), total: ($x.totalEmails // 0),
+           size: (if ($l | length) > 0 and ($x.totalEmails // 0) > ($l | length) then ($s / ($l | length) * $x.totalEmails | floor) else $s end),
+           est: (($x.totalEmails // 0) > ($l | length))}] | sort_by(-.size)}'
+}
+
 # Папки с числом писем; сколько весят корзина и спам. АДРЕС
 web_folders() {
   local id r bx tr jk q

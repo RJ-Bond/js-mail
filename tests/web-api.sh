@@ -75,6 +75,8 @@ r=$(api mybook '{"op": "add", "e": "Friend@Example.org", "n": "CI друг"}'); 
 r=$(api mycontacts); check "адресная книга — первой в подсказках" '.list[0].e == "friend@example.org" and .list[0].bk == true' "$r"
 api mybook '{"op": "del", "e": "friend@example.org"}' >/dev/null
 r=$(api mysubs); check "мои рассылки" '.list | type == "array"' "$r"
+r=$(api my_more); check "свежие письма и «Ждут ответа»" '(.recent | length > 0) and (.wait | type == "array")' "$r"
+r=$(api myspace); check "место по папкам" '(.list | length > 0) and (.list[0].size > 0)' "$r"
 
 # Администратор: отчёт за месяц и журнал действий
 U=4242; export MAX_ADMINS="$U"

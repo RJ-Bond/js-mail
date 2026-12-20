@@ -1689,3 +1689,35 @@ body.fbon .fab{opacity:0;pointer-events:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root:not([data-theme=light]) .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}}
 :root[data-theme=dark] .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root[data-theme=dark] .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}
 @media (max-width:640px){.why{flex-wrap:wrap}.why button{margin-left:42px}}
+/* --- «Мой ящик» 1.36.13: дата, действия в строке письма, «Ждут ответа», место по папкам, сворачиваемая проверка --- */
+.mcdt{font-size:12.5px;font-weight:600;opacity:.8;margin-bottom:2px}
+.feed .ml{position:relative;border-radius:12px;padding-left:6px;padding-right:6px;margin:0 -6px;cursor:pointer;transition:background .15s}
+.feed .ml:hover{background:var(--tint)}
+.feed .ml.new{background:linear-gradient(90deg,rgba(99,102,241,.09),transparent 70%)}
+.feed .ml.new .ms{font-weight:650;color:var(--ink)}
+.feed .ml.sel{background:var(--tint);box-shadow:inset 3px 0 0 var(--acc)}
+.feed .ml.fresh{animation:evfr 2.4s ease}
+.mha{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity .15s;background:var(--card);border-radius:12px;padding:3px;box-shadow:0 4px 14px -6px rgba(15,23,42,.3)}
+.mha .ib{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
+.mha .ib .ico{width:15px;height:15px;margin:0}
+.mha .dz{color:var(--bad)}
+@media (hover:hover){.feed .ml:hover .mha,.feed .ml:focus-within .mha{opacity:1;pointer-events:auto}}
+.wsub{font-size:12.5px;margin:-6px 0 4px}
+#mywait h2 .ico{width:16px;height:16px;vertical-align:-2px;color:var(--warn)}
+.spb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 10px;gap:2px;background:var(--bg)}
+.spb i{display:block;height:100%;min-width:3px}
+.spl{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.spi{display:flex;align-items:center;gap:7px;font-size:13px;padding:5px 6px;border-radius:10px;min-width:0}
+.spi[data-fid]{cursor:pointer}.spi[data-fid]:hover{background:var(--tint)}
+.spi i{width:9px;height:9px;border-radius:3px;flex:none}
+.spi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spi b{font-weight:650;white-space:nowrap}
+.spi em{font-style:normal;color:var(--mute);font-size:12px;width:34px;text-align:right}
+@media (max-width:520px){.spl{grid-template-columns:1fr}}
+.mckh{cursor:pointer;display:flex;align-items:center;gap:6px}
+.mckh .mckn{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--warn);background:rgba(245,158,11,.14);padding:2px 9px;border-radius:99px}
+.mckh>.chev{width:16px;height:16px;opacity:.5;transition:transform .2s}
+.mck.open .mckh>.chev{transform:rotate(90deg)}
+.mck:not(.open) .td{display:none}
+.mck:not(.open) .mckh{margin-bottom:0}
+@media (min-width:900px){.mckh{cursor:default}.mckh>.chev,.mckh .mckn{display:none}}
