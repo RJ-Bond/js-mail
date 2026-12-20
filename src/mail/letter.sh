@@ -1,0 +1,49 @@
+# ---- Оформление писем от JS Mail ------------------------------------------------
+# Коды подтверждения, приветствие, поздравление, заполнение ящика, письма администратора уходят
+# двумя частями: обычный текст (как раньше) и HTML — шапка-картинка, цветная полоса со значком,
+# крупный код, кнопка. Вёрстка таблицами и стилями в строке: так письмо одинаково выглядит в Gmail,
+# Яндексе, Mail.ru, Outlook и на телефоне. Картинки — с сайта почты (assets/app/mail-*.jpg);
+# если их нет или сайт выключен, письмо без картинки, но с той же полосой.
+letter_img() { # ВИД → адрес картинки-шапки или пусто
+  local f
+  web_on 2>/dev/null || return 0
+  for f in "mail-$1.jpg" mail-hero.jpg; do
+    [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
+  done
+}
+# letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА] → JSON для Email/set: {bodyValues, textBody, htmlBody}
+# Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
+letter_body() {
+  local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" dom
+  dom="${MAIL_DOMAIN:-${MAIL_HOSTNAME#mail.}}"
+  jq -cn --arg k "$kind" --arg s "$subj" --arg t "$text" --arg img "$(letter_img "$kind")" --arg dom "$dom" --arg host "${MAIL_HOSTNAME:-}" \
+    --arg btn "$btn" --arg url "$url" '
+    def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
+    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
+    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮"}[.] // "✉️";
+    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5"}[.] // "#7c3aed";
+    def para:
+      if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
+        capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
+          "<div style=\"display:inline-block;padding:14px 22px;border-radius:14px;background:#f3efff;border:1px solid #e3d9ff;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.28em;color:#4c1d95\">\(.c | esc)</div>"
+      elif (split("\n") | length > 1 and all(test("^\\s*([0-9]+[.)]|[-•]) "))) then
+        "<ol style=\"margin:12px 0;padding-left:22px;color:#151826\">" + (split("\n") | map("<li style=\"margin:6px 0\">" + (sub("^\\s*([0-9]+[.)]|[-•]) "; "") | esc | links) + "</li>") | join("")) + "</ol>"
+      else "<p style=\"margin:12px 0;color:#151826\">" + (esc | links | gsub("\n"; "<br>")) + "</p>" end;
+    ($t | split("\n\n") | map(select(test("\\S")))) as $p
+    | ($p[0] // "" | test("^(Здравствуйте|Добрый|Привет)")) as $hi
+    | (if $hi then $p[0] else "" end) as $g | (if $hi then $p[1:] else $p end) as $rest
+    | "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>\($s | esc)</title></head>" +
+      "<body style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
+      "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
+      "<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
+      (if $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
+      "<tr><td style=\"background:\($k | band);padding:18px 28px;color:#ffffff\"><span style=\"font-size:22px;vertical-align:middle\">\($k | ic)</span>" +
+      "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
+      "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
+      ($rest | map(para) | join("")) +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a></p>" else "" end) +
+      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">Почта \($dom | esc)" +
+      (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
+      (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"
+    | {bodyValues: {t: {value: $t}, h: {value: .}}, textBody: [{partId: "t", type: "text/plain"}], htmlBody: [{partId: "h", type: "text/html"}]}'
+}

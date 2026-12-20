@@ -75,6 +75,7 @@
 @@include mail/app-passwords.sh
 @@include mail/quota.sh
 @@include mail/domquota.sh
+@@include mail/letter.sh
 @@include mail/test-send.sh
 @@include system/memory.sh
 @@include ops/health.sh

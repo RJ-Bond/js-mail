@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.14"
+JS_VERSION="1.36.15"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7645,7 +7645,7 @@ if (LANG === "en") {
   if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
 }
 function setLang(v) { sset(LS, LANGK, v); location.reload(); }
-const langSeg = () => '<div class="lbl">Язык · Language</div><div class="seg fit" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + t + "</button>").join("") + "</div>";
+const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + t + "</button>").join("") + "</div>";
 const langBind = (M) => M.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
 // ---------- Задания на сервере: запуск и ход
 const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
@@ -11944,7 +11944,7 @@ APPEOF
 # Нет картинки — в приложении вместо неё заглушка.
 # Картинки самого приложения (assets/app): пустые экраны, «всё в порядке», шапка профиля, превью ссылки.
 WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
-WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp offline.webp all-ok.webp prof.webp og.jpg icon-192.png icon-512.png icon-mask.png icon-apple.png"
+WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp offline.webp all-ok.webp prof.webp og.jpg icon-192.png icon-512.png icon-mask.png icon-apple.png mail-hero.jpg mail-code.jpg mail-welcome.jpg mail-bday.jpg"
 web_client_imgs() {
   local base="${GITHUB_REPO_URL%/*}/assets" n f ok
   [[ "$base" == https://* ]] || return 0
@@ -13561,10 +13561,9 @@ mb_welcome() { # АДРЕС ИМЯ
 Если что-то не получается — «Написать админу» на экране «Мой ящик».
 
 Хорошей почты!"
-  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg tx "$tx" --arg ts "$(date -u +%FT%TZ)" '
-    [["Email/set", {accountId: $i, create: {w: {mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!",
-       bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" >/dev/null 2>&1
+  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body welcome "Добро пожаловать в почту!" "$tx")" '
+    [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
+       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
 # Новости: строки JSON {id, ts, t — заголовок, b — текст}; итог рассылки — NEWS_ST: id, доставлено, ошибок, всего, готово
@@ -13654,10 +13653,9 @@ mb_note() {
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || return 1
   inb=$(jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox")][0].id // empty' <<<"$r")
   [[ -n "$inb" ]] || return 1
-  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg s "$2" --arg tx "$3" --arg ts "$(date -u +%FT%TZ)" '
-    [["Email/set", {accountId: $i, create: {n: {mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Администратор \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: $s,
-       bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" 2>/dev/null) || return 1
+  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg s "$2" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body note "$2" "$3")" '
+    [["Email/set", {accountId: $i, create: {n: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
+       from: [{name: "Администратор \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: $s} + $lb)}}, "0"]]')" 2>/dev/null) || return 1
   jq -e '.methodResponses[0][1].created.n' >/dev/null <<<"$r"
 }
 
@@ -14636,9 +14634,9 @@ rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ
       | jq -r '.methodResponses[0][1].created.n.id // empty') || true
     [[ -n "$ii" ]] || return 1
   fi
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --arg tx "$4" --arg ii "$ii" '
-    [["Email/set", {accountId: $i, create: {e: {mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
-       to: [{email: $to}], subject: $sj, bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"],
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body code "$3" "$4")" --arg ii "$ii" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
+       to: [{email: $to}], subject: $sj} + $lb)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: {emailId: "#e", identityId: $ii}}, onSuccessDestroyEmail: ["#s"]}, "1"]]')" >/dev/null 2>&1
 }
 rec_rate() { # ЯЩИК → можно ли отправить ещё один код (не больше 3 в час на ящик и 30 в час всего)
@@ -14847,11 +14845,14 @@ bday_letter() { # АДРЕС ОБРАЩЕНИЕ
   local id b d="${1#*@}"
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || return 1
   b=$(jm_role_box "$id" inbox 2>/dev/null) || return 1
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg t "$2" --arg ts "$(date -u +%FT%TZ)" '
-    [["Email/set", {accountId: $i, create: {w: {mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!",
-       bodyValues: {t: {value: "\($t), поздравляем вас с днём рождения!\n\nПусть в этом году приходят только хорошие письма, а спам обходит стороной.\n\nПочта \($d)"}},
-       textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" >/dev/null 2>&1
+  local tx="$2, поздравляем вас с днём рождения!
+
+Пусть в этом году приходят только хорошие письма, а спам обходит стороной.
+
+Почта $d"
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
+    [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
+       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 # ---- Бот для пользователей (кнопки u/…): свой ящик, заявки, инструкции ----------
 
@@ -21962,16 +21963,15 @@ mb_quota_usage() {
         | [(.emailAddress // ""), .id, (.usedDiskQuota // 0), .quotas.maxDiskQuota] | map(tostring) | join("\t")' 2>/dev/null
 }
 
-# mail_to_inbox ID_ЯЩИКА АДРЕС ТЕМА ТЕКСТ — служебное письмо прямо во «Входящие»
+# mail_to_inbox ID_ЯЩИКА АДРЕС ТЕМА ТЕКСТ [ВИД] — служебное письмо прямо во «Входящие» (оформление — mail/letter.sh)
 # (без SMTP: доходит, даже если исходящая почта не работает)
 mail_to_inbox() {
   local box
   box=$(jm_role_box "$1" inbox 2>/dev/null) || return 1
   [[ -n "$box" ]] || return 1
-  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --arg t "$4" '
-    [["Email/set", {accountId: $a, create: {m: {mailboxIds: {($b): true}, keywords: {},
-       from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s,
-       bodyValues: {t: {value: $t}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" >/dev/null 2>&1
+  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4")" '
+    [["Email/set", {accountId: $a, create: {m: ({mailboxIds: {($b): true}, keywords: {},
+       from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
 # quota_notify_owner АДРЕС ID ЗАНЯТО КВОТА ПРОЦЕНТ — письмо владельцу при 90% и 98%
@@ -22157,6 +22157,55 @@ web_domq() { # ARGS{dom, def(null|ГБ), lim(ГБ)}
   fi
   domq_set "$d" "$def" "$lim" || { werr "Не удалось сохранить"; return; }
   jq -cn --arg d "$d" '{ok: true, message: ("Сохранено для @" + $d)}'
+}
+# ---- Оформление писем от JS Mail ------------------------------------------------
+# Коды подтверждения, приветствие, поздравление, заполнение ящика, письма администратора уходят
+# двумя частями: обычный текст (как раньше) и HTML — шапка-картинка, цветная полоса со значком,
+# крупный код, кнопка. Вёрстка таблицами и стилями в строке: так письмо одинаково выглядит в Gmail,
+# Яндексе, Mail.ru, Outlook и на телефоне. Картинки — с сайта почты (assets/app/mail-*.jpg);
+# если их нет или сайт выключен, письмо без картинки, но с той же полосой.
+letter_img() { # ВИД → адрес картинки-шапки или пусто
+  local f
+  web_on 2>/dev/null || return 0
+  for f in "mail-$1.jpg" mail-hero.jpg; do
+    [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
+  done
+}
+# letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА] → JSON для Email/set: {bodyValues, textBody, htmlBody}
+# Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
+letter_body() {
+  local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" dom
+  dom="${MAIL_DOMAIN:-${MAIL_HOSTNAME#mail.}}"
+  jq -cn --arg k "$kind" --arg s "$subj" --arg t "$text" --arg img "$(letter_img "$kind")" --arg dom "$dom" --arg host "${MAIL_HOSTNAME:-}" \
+    --arg btn "$btn" --arg url "$url" '
+    def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
+    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
+    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮"}[.] // "✉️";
+    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5"}[.] // "#7c3aed";
+    def para:
+      if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
+        capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
+          "<div style=\"display:inline-block;padding:14px 22px;border-radius:14px;background:#f3efff;border:1px solid #e3d9ff;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.28em;color:#4c1d95\">\(.c | esc)</div>"
+      elif (split("\n") | length > 1 and all(test("^\\s*([0-9]+[.)]|[-•]) "))) then
+        "<ol style=\"margin:12px 0;padding-left:22px;color:#151826\">" + (split("\n") | map("<li style=\"margin:6px 0\">" + (sub("^\\s*([0-9]+[.)]|[-•]) "; "") | esc | links) + "</li>") | join("")) + "</ol>"
+      else "<p style=\"margin:12px 0;color:#151826\">" + (esc | links | gsub("\n"; "<br>")) + "</p>" end;
+    ($t | split("\n\n") | map(select(test("\\S")))) as $p
+    | ($p[0] // "" | test("^(Здравствуйте|Добрый|Привет)")) as $hi
+    | (if $hi then $p[0] else "" end) as $g | (if $hi then $p[1:] else $p end) as $rest
+    | "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>\($s | esc)</title></head>" +
+      "<body style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
+      "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
+      "<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
+      (if $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
+      "<tr><td style=\"background:\($k | band);padding:18px 28px;color:#ffffff\"><span style=\"font-size:22px;vertical-align:middle\">\($k | ic)</span>" +
+      "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
+      "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
+      ($rest | map(para) | join("")) +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a></p>" else "" end) +
+      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">Почта \($dom | esc)" +
+      (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
+      (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"
+    | {bodyValues: {t: {value: $t}, h: {value: .}}, textBody: [{partId: "t", type: "text/plain"}], htmlBody: [{partId: "h", type: "text/html"}]}'
 }
 # ============================================================================
 # Тест доставки: письмо с временного ящика, слежение за очередью, отчёт SPF/DKIM/DMARC

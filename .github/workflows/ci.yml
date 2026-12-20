@@ -200,11 +200,10 @@ jobs:
 
       - name: Бэкап и восстановление
         run: |
-          # S3 — MinIO внутри «сервера»; restic сам создаст бакет
-          docker exec vps docker run -d --name jsmci-minio -p 127.0.0.1:9000:9000 \
-            -e MINIO_ROOT_USER=ciminio -e MINIO_ROOT_PASSWORD=ciminio-secret-123 \
-            quay.io/minio/minio:latest server /data
-          for i in $(seq 1 30); do docker exec vps curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 2; done
+          # S3 внутри «сервера»; restic сам создаст бакет
+          # SeaweedFS: образов MinIO больше нет в открытом доступе; без настроек ключей S3 принимает любые
+          docker exec vps docker run -d --name jsmci-minio -p 127.0.0.1:9000:8333 chrislusf/seaweedfs:latest server -s3 -dir=/data
+          for i in $(seq 1 40); do docker exec vps curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 2; done
           docker exec -e MB_PASSWORD=CiBack_Pass_123 vps js-mail mailbox add bk@example.net "Backup Test"
           docker exec vps sh -c 'printf "From: bk@example.net\r\nTo: bk@example.net\r\nSubject: before-backup\r\n\r\nkeep me\r\n" > /tmp/bk.eml'
           docker exec vps curl -sS -k --resolve mail.example.net:465:127.0.0.1 --url smtps://mail.example.net:465 \

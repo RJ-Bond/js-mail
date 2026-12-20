@@ -85,10 +85,9 @@ mb_note() {
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || return 1
   inb=$(jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox")][0].id // empty' <<<"$r")
   [[ -n "$inb" ]] || return 1
-  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg s "$2" --arg tx "$3" --arg ts "$(date -u +%FT%TZ)" '
-    [["Email/set", {accountId: $i, create: {n: {mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Администратор \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: $s,
-       bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" 2>/dev/null) || return 1
+  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg s "$2" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body note "$2" "$3")" '
+    [["Email/set", {accountId: $i, create: {n: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
+       from: [{name: "Администратор \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: $s} + $lb)}}, "0"]]')" 2>/dev/null) || return 1
   jq -e '.methodResponses[0][1].created.n' >/dev/null <<<"$r"
 }
 

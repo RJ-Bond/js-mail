@@ -179,5 +179,5 @@ if (LANG === "en") {
   if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
 }
 function setLang(v) { sset(LS, LANGK, v); location.reload(); }
-const langSeg = () => '<div class="lbl">Язык · Language</div><div class="seg fit" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + t + "</button>").join("") + "</div>";
+const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + t + "</button>").join("") + "</div>";
 const langBind = (M) => M.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));

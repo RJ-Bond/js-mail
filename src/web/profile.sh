@@ -100,9 +100,9 @@ rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ
       | jq -r '.methodResponses[0][1].created.n.id // empty') || true
     [[ -n "$ii" ]] || return 1
   fi
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --arg tx "$4" --arg ii "$ii" '
-    [["Email/set", {accountId: $i, create: {e: {mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
-       to: [{email: $to}], subject: $sj, bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]}}}, "0"],
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body code "$3" "$4")" --arg ii "$ii" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
+       to: [{email: $to}], subject: $sj} + $lb)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: {emailId: "#e", identityId: $ii}}, onSuccessDestroyEmail: ["#s"]}, "1"]]')" >/dev/null 2>&1
 }
 rec_rate() { # ЯЩИК → можно ли отправить ещё один код (не больше 3 в час на ящик и 30 в час всего)
@@ -311,9 +311,12 @@ bday_letter() { # АДРЕС ОБРАЩЕНИЕ
   local id b d="${1#*@}"
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || return 1
   b=$(jm_role_box "$id" inbox 2>/dev/null) || return 1
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg t "$2" --arg ts "$(date -u +%FT%TZ)" '
-    [["Email/set", {accountId: $i, create: {w: {mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!",
-       bodyValues: {t: {value: "\($t), поздравляем вас с днём рождения!\n\nПусть в этом году приходят только хорошие письма, а спам обходит стороной.\n\nПочта \($d)"}},
-       textBody: [{partId: "t", type: "text/plain"}]}}}, "0"]]')" >/dev/null 2>&1
+  local tx="$2, поздравляем вас с днём рождения!
+
+Пусть в этом году приходят только хорошие письма, а спам обходит стороной.
+
+Почта $d"
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
+    [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
+       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
