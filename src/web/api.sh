@@ -96,7 +96,8 @@ web_api() {
     web_pre "$(jq -r '.pre' <<<"$q")" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
   fi
   # Вход на сайте паролем ящика: действует, пока пароль не сменили
-  local wbox wiat WEB_WBOX=""
+  local wbox wiat WEB_WBOX="" WEB_RIP=""
+  WEB_RIP=$(jq -r '.ip // "" | sub("^::ffff:"; "")' <<<"$q"); [[ "$WEB_RIP" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || WEB_RIP=""
   wbox=$(jq -r '.wbox // "" | ascii_downcase' <<<"$q")
   if [[ -n "$wbox" ]]; then
     wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
@@ -181,7 +182,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -579,7 +580,7 @@ web_api() {
       a=$(mu_line "$uid" | cut -f5)
       mu_field_set "$uid" 5 "$([[ "$a" == "1" ]] && echo 0 || echo 1)"
       jq -cn '{ok: true}' ;;
-    myprof|myprofset|myname|myrec|mystats) web_profile "$act" "$box" "$uid" "$nm" "$args" ;;
+    myprof|myprofset|myname|myrec|myphoto|mystats) web_profile "$act" "$box" "$uid" "$nm" "$args" ;;
     profile)
       a=$(profile_link "$box" "$nm") || { werr "Не удалось создать профиль: у ящика уже 5 паролей приложений?"; return; }
       jq -cn --arg u "$a" '{url: $u}' ;;

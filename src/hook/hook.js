@@ -102,7 +102,7 @@ function api(req, res) {
     else u = sessUser(sid);
     if (!u && !pre) { fails.set(ip, { n: f0.n + 1, t: Date.now() }); return json(res, 401, { error: 'auth' }); }
     const f = put('req', JSON.stringify(pre ? { pre, ip, args: q.args || {} }
-      : { uid: u.id, name: u.name, photo: u.photo || '', wbox: u.box || '', iat: u.iat || 0, action: String(q.action || 'me').slice(0, 32), args: q.args || {} }));
+      : { uid: u.id, name: u.name, photo: u.photo || '', wbox: u.box || '', iat: u.iat || 0, ip, action: String(q.action || 'me').slice(0, 32), args: q.args || {} }));
     const r = f.replace('/req/', '/resp/'), t0 = Date.now();
     const tick = () => fs.readFile(r, 'utf8', (e, s) => {
       if (!e) {

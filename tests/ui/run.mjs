@@ -16,7 +16,7 @@ const js = readFileSync(join(SRC, "app.js"), "utf8").split("\n").filter((l) => l
 html = html.replace("@@include app.css", () => readFileSync(join(SRC, "app.css"), "utf8")).replace("@@include app.js", () => js);
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
-html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec };\n" + anchor);
+html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
 html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
 writeFileSync(join(OUT, "app.html"), html);
 copyFileSync(join(HERE, "mock.js"), join(OUT, "mock.js"));
@@ -35,6 +35,12 @@ const SC = [
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
   ["my-mail", "", D, '__mode(""); __mp()'], ["my-mail-m", "", W, '__mode(""); __mp()'],
   ["my-prof", "", D, U("prof")], ["my-prof-m", "", W, U("prof")], ["my-web", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#pfweb").scrollIntoView()'], ["my-2fa", "", W, U("prof") + "; await new Promise((r) => setTimeout(r, 1200)); __f.tfaSetup(() => {})"],
+  ["my-prof-dark", "theme=dark", D, U("prof")], ["my-prof-full", "full=1", W, U("prof")],
+  ["my-prof-av", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector(".pfav").click()'],
+  ["my-prof-bday", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pbb").click()'],
+  ["my-prof-mini", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); window.scrollTo(0, 900); await new Promise((r) => setTimeout(r, 500))'],
+  ["my-prof-space", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pfspb").click(); await new Promise((r) => setTimeout(r, 700)); document.querySelector("#pfspace").scrollIntoView()'],
+  ["my-prof-look", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pflook").scrollIntoView()'],
   ["my-setup", "", D, U("setup")], ["my-setup-m", "", W, U("setup")],
   ["my-compose", "", D, '__mode(""); __c({})'], ["typed", "", W, '__f.askTyped("Удалить ящик навсегда?", "Письма удалятся.", "ivan@example.com", "Удалить")'],
   ["en-home", "lang=en", D, U("my")], ["en-mail", "lang=en", W, '__mode(""); __mp()'], ["en-prof", "lang=en", W, U("prof")], ["en-setup", "lang=en", D, U("setup")], ["en-login", "s=login&lang=en", D, ""],

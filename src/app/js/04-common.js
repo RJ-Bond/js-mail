@@ -16,15 +16,18 @@ const SKEL = {
   events: () => SK.list(7), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
   my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + '<div class="ract">' + '<button disabled style="opacity:1"><b class="sk" style="margin:0 auto"></b><span class="sk" style="width:60%;height:10px;margin:8px auto 0;display:block"></span></button>'.repeat(4) + "</div>" + SK.rows(4),
   setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),
-  prof: () => SK.card(1) + SK.rows(5) + SK.card(4),
+  // Профиль: шапка с кругом, две колонки карточек
+  prof: () => '<div class="card pfh pfsk"><span class="sk" style="width:76px;height:76px;border-radius:24px;margin:0;opacity:.35;flex:none"></span><div style="flex:1"><div class="sk" style="width:45%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div><div class="sk" style="width:35%;opacity:.25"></div></div></div>' +
+    '<div class="pfgrid"><div class="pfcol">' + SK.rows(4) + SK.rows(2) + '</div><div class="pfcol">' + SK.card(4) + SK.rows(2) + "</div></div>",
 };
-// Цветной кружок с инициалами
-function avatar(name, addr, ph) {
+// Цветной кружок с инициалами; HUE — свой цвет из профиля
+function avatar(name, addr, ph, hue) {
   if (ph && /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(ph)) return '<span class="av avp"><img src="' + ph + '" alt="" loading="lazy"></span>';
   const src = (name || addr || "?").trim();
   const w = src.includes("@") ? src.split("@")[0].split(/[._-]+/) : src.split(/\s+/);
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
   let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
+  if (Number.isFinite(hue)) h = hue;
   return '<span class="av" style="background:hsl(' + h + ',55%,52%)">' + e(ini) + "</span>";
 }
 // Кольцо заполнения: доля 0..1, подписи в центре

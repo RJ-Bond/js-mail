@@ -87,7 +87,8 @@
   R.dash.mon = false; R.dash.stp = "ok";
   R.dash.os = { n: 7, sec: 2, pkgs: ["openssl", "libssl3", "tzdata", "curl"], ts: now - 3600, auto: true, ua: now - 86400, reboot: "новое ядро 6.12.9 (работает 6.12.0)" };
   R.my2fa = (a) => (a.op === "new" ? { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", uri: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", svg: R.adm_qr.svg } : a.op === "on" ? { ok: true, codes: ["a1b2c3d4e5", "f6a7b8c9d0", "0a1b2c3d4e", "5f6a7b8c9d", "e0f1a2b3c4", "d5e6f7a8b9", "c0d1e2f3a4", "b5c6d7e8f9"] } : { on: false, left: 0, admin: true });
-  R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
+  R.myphoto = (a) => ({ ok: true, prof: Object.assign({}, R.myprof.prof, a.op === "color" ? { avc: a.h === "" ? null : Number(a.h) } : a.op === "del" ? { photo: "", phs: "none" } : {}) });
+  R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true, me: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
   R.myshared = { list: [{ a: "sales@example.com", name: "Отдел продаж" }] };
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });

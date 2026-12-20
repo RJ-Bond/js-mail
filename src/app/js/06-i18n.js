@@ -111,6 +111,23 @@ const EN = {
   ", бесплатно.": ", free.", "→ «Продолжить» — серверы найдутся сами.": "→ “Continue” — servers are found automatically.", "Яндекс": "Yandex", "Ноутбук": "Laptop",
   "Москва": "Moscow", "Калининград": "Kaliningrad", "Самара": "Samara", "Екатеринбург": "Yekaterinburg", "Омск": "Omsk", "Новосибирск": "Novosibirsk", "Красноярск": "Krasnoyarsk", "Иркутск": "Irkutsk",
   "Якутск": "Yakutsk", "Владивосток": "Vladivostok", "Магадан": "Magadan", "Камчатка": "Kamchatka",
+  // Профиль: шапка, группы, фото, место, оформление
+  "Личное": "Personal", "Связь": "Contact", "Почта и уведомления": "Mail & notifications", "Ящик": "Mailbox", "Вид": "Look", "Фото": "Photo", "День рождения": "Birthday", "Добавить": "Add",
+  "своё фото": "own photo", "из MAX": "from MAX", "инициалы": "initials", "Фото профиля": "Profile photo", "Выбрать фото": "Choose a photo", "Другое фото": "Another photo", "Убрать фото": "Remove photo",
+  "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
+  "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
+  "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
+  "писем за месяц": "emails this month", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us",
+  "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
+  "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
+  "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
+  "Бот поздравит вас в этот день. Дату видите вы и администратор; год можно не указывать.": "The bot will congratulate you on the day. You and the administrator see the date; the year is optional.",
+  "Видите вы и администратор. В день рождения бот пришлёт поздравление. Год можно не указывать.": "You and the administrator see it. The bot will send greetings on your birthday. The year is optional.",
+  "Выберите день и месяц": "Choose a day and month", "Выйти из почты на этом устройстве": "Sign out on this device", "Скрыть": "Hide", "Скрыть на месяц": "Hide for a month",
+  "Изменить день рождения": "Change birthday", "Изменить часовой пояс": "Change time zone", "Указать запасной адрес": "Set a recovery email", "Фото профиля ": "Profile photo",
+  "· так видят ваши письма": "· as your emails show it", "· бот поздравит": "· the bot will congratulate you", "· нужен, если забудете пароль": "· needed if you forget your password", "· сейчас как у сервера": "· now same as the server",
+  "Анна Петрова": "Anna Peters", "Встреча в четверг": "Meeting on Thursday", "Привет! Давай перенесём на 15:00, если удобно.": "Hi! Let's move it to 3 pm if that works.",
+  "Бухгалтерия": "Accounting", "Счёт за декабрь": "December invoice", "Документы во вложении, проверьте, пожалуйста.": "Documents attached, please take a look.",
   "Удалить ящик навсегда?": "Delete the mailbox forever?", "Чтобы подтвердить, впишите": "To confirm, type", "Письма удалятся.": "Emails will be deleted.",
 };
 const ENW = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"], ENWE = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -138,6 +155,9 @@ const ENR = [
   [/^(?:(.+) · )?(\d+) пис(ьмо|ьма|ем) · последнее (.+?)( · заблокирован)?$/, (m, a, n, x, t, b) => (a ? a + " · " : "") + n + (n === "1" ? " email" : " emails") + " · last " + enTr(t) + (b ? " · blocked" : "")],
   [/^имя@(.+)$/, "name@$1"], [/^От: (\S+) · подпись (.+) ·$/, "From: $1 · signature $2 ·"],
   [/^внутренний адрес (.+)$/, (m, x) => "internal address " + enTr(x)],
+  [/^Заполните профиль — (\d+) из (\d+)$/, "Complete your profile — $1 of $2"], [/^Заполнено (\d+)%$/, "$1% complete"], [/^(\d+) (день|дня|дней) с нами$/, (m, n) => n + (n === "1" ? " day" : " days") + " with us"],
+  [/^Есть что проверить: (\d+) · исправить можно прямо здесь$/, "To check: $1 · you can fix it right here"], [/^(\d+) пап(ка|ки|ок)$/, (m, n) => n + (n === "1" ? " folder" : " folders")],
+  [/^из (.+) · свободно (.+)$/, (m, a, b) => "of " + enTr(a) + " · " + enTr(b) + " free"], [/^Цвет: (.+)$/, (m, x) => "Color: " + enTr(x)],
   [/^Откройте приложение-аутентификатор \(.+\) и введите 6 цифр для (.+)\.$/, "Open your authenticator app and enter the 6 digits for $1."],
   [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d+\.\d+) в (\d+:\d+)$/, (m, w, d, t) => ({ "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" }[w]) + ", " + d + " at " + t],
@@ -179,5 +199,10 @@ if (LANG === "en") {
   if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
 }
 function setLang(v) { sset(LS, LANGK, v); location.reload(); }
-const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + t + "</button>").join("") + "</div>";
+// Флажки — картинкой: на Windows эмодзи флагов показываются буквами
+const FLAG = {
+  ru: '<svg class="flg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><rect y="6.67" width="30" height="6.67" fill="#1c57a7"/><rect y="13.33" width="30" height="6.67" fill="#d52b1e"/></svg>',
+  en: '<svg class="flg" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>',
+};
+const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit lgseg" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + FLAG[k] + t + "</button>").join("") + "</div>";
 const langBind = (M) => M.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));

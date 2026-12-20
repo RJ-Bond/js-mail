@@ -90,7 +90,7 @@ async function vReg() {
 const regAbout = () => '<details class="rgab"><summary>' + ic("gift") + 'О себе — необязательно</summary><div class="muted">Дата рождения — бот поздравит вас в этот день. Видите вы и администратор.</div>' +
   '<div class="lbl">Дата рождения</div>' + bdayIn("rgb", "") + '<div class="lbl">Пол</div>' + sexSeg("", "rgs") + "</details>";
 const regAboutBind = (M) => segPick(M, "#rgs", "data-sx");
-const regAboutVal = (M) => { const b = M.querySelector("#rgb"); return b ? { bday: b.value, sex: segVal(M, "#rgs", "sx") } : {}; };
+const regAboutVal = (M) => { const b = M.querySelector("#rgb"); return b ? { bday: bdayVal(M, "rgb"), sex: segVal(M, "#rgs", "sx") } : {}; };
 // Ящик создан: праздник, пароль один раз, дальше — настройка
 function regDone(res, nc) {
   const M = $("#main");
@@ -167,7 +167,7 @@ function setTabs(tabs) {
   nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(ME.host || "") + "</span></div></div>" +
     '<div class="sbl">' + (adm ? "Сервер" : "Моя почта") + "</div>" +
     '<i class="tabind"></i>' + tabs.map((t) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + '</svg></b><span class="tn">' + VIEWS[t][1] + '</span><em class="tc" hidden></em></button>').join("") +
-    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "") + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
+    '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "", PREVIEW ? null : ME.prof && ME.prof.avc) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div></div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
   nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t === "mail") return mailsPage(); if (t !== TAB || document.querySelector(".page")) go(t); }));
   $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };

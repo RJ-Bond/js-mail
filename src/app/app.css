@@ -1743,3 +1743,136 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .sgb{display:flex;gap:8px;flex-wrap:wrap}
 label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .osu{margin-top:6px}.osp summary{cursor:pointer;font-size:12.5px;margin-top:4px}
+
+/* ---------- Профиль: шапка, заполненность, группы, две колонки */
+.pfh::before{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M0 40 C100 10 200 60 300 35 S500 10 600 30 V70 H0Z' fill='rgba(255,255,255,.12)'/%3E%3Cpath d='M0 55 C120 30 240 70 360 48 S520 35 600 50 V70 H0Z' fill='rgba(255,255,255,.10)'/%3E%3C/svg%3E") bottom/100% 100% no-repeat}
+.pfh button.pfav{position:relative;width:84px;height:84px;padding:8px;border-radius:50%;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:pointer;flex:none}
+.pfh .pfav .av{width:68px;height:68px;border-radius:50%;font-size:24px;box-shadow:0 8px 20px -10px rgba(0,0,0,.45)}
+.pfrg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pfrg circle{fill:none;stroke:rgba(255,255,255,.22);stroke-width:4.5}
+.pfrg circle.on{stroke:#fff;stroke-linecap:round;transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
+.pfcam{position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:var(--acc);box-shadow:0 4px 12px -4px rgba(0,0,0,.4);transition:transform .2s}
+.pfcam .ico{width:14px;height:14px;margin:0}
+.pfh .pfav:hover .pfcam{transform:scale(1.12)}
+.pfp button{cursor:pointer;transition:background .2s,transform .15s}
+.pfp button:hover{background:rgba(255,255,255,.3)}
+.pfp button:active{transform:scale(.96)}
+.pfp button.no{animation:pfpl 2.4s ease-in-out infinite}
+@keyframes pfpl{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.55)}60%{box-shadow:0 0 0 8px rgba(251,191,36,0)}}
+.pfk{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.pfk>div{padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);min-width:0}
+.pfk b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfk span{display:block;font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfsk{min-height:150px}
+/* Мини-шапка при прокрутке */
+.pfmini{position:sticky;top:8px;height:0;z-index:30}
+.pfmb{display:flex;align-items:center;gap:10px;max-width:420px;margin:0 auto;padding:6px 14px 6px 6px;border-radius:99px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 10px 26px -12px var(--glow);cursor:pointer;opacity:0;transform:translateY(-14px) scale(.96);pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.pfmini.on .pfmb{opacity:1;transform:none;pointer-events:auto}
+.pfmb .av{width:30px;height:30px;font-size:12px;border-radius:50%;margin:0}
+.pfmb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfmb span{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Заполнить профиль */
+.pfban{transition:opacity .25s,transform .25s}
+.pfban.gone{opacity:0;transform:translateY(-8px)}
+.pbh{display:flex;align-items:center;gap:12px}
+.pbh .t{flex:1;min-width:0}
+.pbh b{font-size:15px}
+.pbar{height:7px;border-radius:99px;background:var(--line);margin-top:7px;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ec4899,var(--acc));animation:barin 1s cubic-bezier(.2,.8,.2,1)}
+.pbx{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border:0;flex:none}
+.pbx .ico{margin:0}
+.pbc{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pbc button{padding:7px 12px;font-size:13px;border-radius:99px}
+.pbc button.on{background:var(--acc);color:#fff}
+.pbc button .ico{width:14px;height:14px}
+.pbf{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);animation:fin .25s}
+/* Пол — одной полосой */
+.seg.sgm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:3px;border-radius:14px;background:var(--bg);border:1px solid var(--line);overflow:visible}
+.seg.sgm button{border:0;border-radius:11px;background:none;box-shadow:none;padding:8px 6px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.sgm button.on{background:var(--card);color:var(--ink);border:0;box-shadow:0 1px 3px rgba(15,23,42,.12),0 4px 10px -6px rgba(15,23,42,.2)}
+:root[data-theme=dark] .seg.sgm button.on{background:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg.sgm button.on{background:var(--acc);color:#fff}}
+/* Дата рождения: день · месяц · год */
+.bdp{display:grid;grid-template-columns:minmax(94px,.9fr) minmax(0,1.3fr) minmax(90px,1fr);gap:8px;margin-bottom:4px}
+.bdp select{width:100%;min-width:0;padding:10px 8px;text-overflow:ellipsis;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14.5px}
+/* Строки профиля */
+.pfadd{display:inline-flex;align-items:center;gap:3px;padding:1px 9px 1px 6px;border-radius:99px;background:var(--tint);color:var(--acc);font-weight:600;font-size:12px}
+.pfadd .ico{width:12px;height:12px;margin:0}
+.pfgl{display:flex;align-items:center;gap:7px;margin:18px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.pfgl .ico{width:14px;height:14px;margin:0}
+.pfcol>.pfgl:first-child{margin-top:4px}
+/* Уровень защиты */
+.sprog .spn.lv-ok,.spbar.lv-ok i{background:linear-gradient(135deg,#22c55e,#10b981)}
+.sprog .spn.lv-mid,.spbar.lv-mid i{background:linear-gradient(135deg,#f59e0b,#eab308)}
+.sprog .spn.lv-low,.spbar.lv-low i{background:linear-gradient(135deg,#ef4444,#f97316)}
+.sprog .spn[class*=lv-]{flex-direction:column;align-items:center;justify-content:center;padding:0;gap:1px}
+.sprog .spn[class*=lv-] .ico{width:22px;height:22px;margin:0}
+.sprog .spn[class*=lv-] span{font-size:11px;opacity:.95}
+.splv{font-size:11.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.sprog .sph b{font-size:18px}
+/* Входы на сайт: «это вы» */
+.wsr .tic{position:relative}
+.wsd{position:absolute;right:-2px;bottom:-2px;width:10px;height:10px;border-radius:50%;background:#10b981;border:2px solid var(--card);animation:pulse 2s infinite}
+.wsr.me .a{font-weight:700}
+/* Место: кольцо */
+.pfsp{display:flex;align-items:center;gap:18px}
+.dntb{background:none;border:0;box-shadow:none;padding:0;width:118px;height:118px;flex:none;cursor:pointer;border-radius:50%}
+.dnt{width:100%;height:100%;display:block}
+.dnt circle{fill:none;stroke-width:11;transition:stroke-dasharray .8s}
+.dnt circle.bg{stroke:var(--line)}
+.dnt .d1{font-size:15px;font-weight:800;fill:var(--ink)}
+.dnt .d2{font-size:8.5px;fill:var(--mute)}
+.pfspt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pfspt b{font-size:20px}
+.pfspt button{align-self:flex-start;margin-top:6px;padding:7px 12px;font-size:13px}
+#pfspd .spb{margin-top:14px}
+/* Оформление: предпросмотр, иконки темы, цвет, флажки */
+.lkpv{pointer-events:none;border:1px solid var(--line);border-radius:16px;padding:6px 12px 2px;margin:0 0 14px;background:var(--bg)}
+.lkpv .lkh{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13px;padding:4px 0 2px}
+.lkpv .lkh span{display:inline-flex;align-items:center;gap:6px}
+.lkpv .lkh .ico{width:14px;height:14px;margin:0}
+.lkpv .lkb{padding:5px 11px;border-radius:99px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));font-size:12px}
+.lkpv .ml{animation:none}
+.lkpv .ml:last-child{border-bottom:0}
+.thseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.thseg button .ico{width:15px;height:15px;margin:0}
+@media (max-width:420px){.thseg button span{display:none}.thseg button.on span{display:inline}}
+.accs button{display:inline-flex;align-items:center;justify-content:center;color:#fff;transition:transform .15s}
+.accs button:hover{transform:scale(1.08)}
+.accs button .ico{width:18px;height:18px;margin:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.acn{color:var(--ink);text-transform:none}
+.lgseg button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.flg{width:20px;height:14px;border-radius:3px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+/* Фото профиля */
+.avpv{display:flex;justify-content:center;margin:6px 0 14px}
+.avpv .av{width:96px;height:96px;font-size:34px;border-radius:50%}
+.avop{justify-content:center}
+.avhs{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}
+.avhs button{width:34px;height:34px;padding:0;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line);display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.avhs button.on{box-shadow:0 0 0 2px var(--ink)}
+.avhs button .ico{width:16px;height:16px;margin:0}
+/* «Выйти» — внизу и тихо */
+.pfout{display:flex;justify-content:center;margin:18px 0 6px}
+.pfout button{background:none;box-shadow:none;border:1px solid var(--line);color:var(--mute);font-weight:500}
+.pfout button:hover{color:var(--bad);border-color:var(--bad)}
+/* Карточки появляются по очереди */
+#main[data-v=prof]>.card,#main[data-v=prof] .pfcol>*{animation:fin .4s both}
+#main[data-v=prof] .pfcol>:nth-child(2){animation-delay:.04s}
+#main[data-v=prof] .pfcol>:nth-child(3){animation-delay:.08s}
+#main[data-v=prof] .pfcol>:nth-child(4){animation-delay:.12s}
+#main[data-v=prof] .pfcol>:nth-child(5){animation-delay:.16s}
+#main[data-v=prof] .pfcol>:nth-child(n+6){animation-delay:.2s}
+@media (prefers-reduced-motion:reduce){#main[data-v=prof] .pfcol>*,.pfp button.no{animation:none}}
+/* На компьютере — две колонки */
+@media (min-width:1100px){
+  #main[data-v=prof]{max-width:1280px}
+  .pfgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  .pfk{max-width:560px}
+}
+/* «Обновлено в …» — мелкой строкой внизу */
+.upd{max-width:none;margin:10px auto 4px;padding:6px;justify-content:center;gap:8px;background:none;border:0;border-radius:0;font-size:11.5px}
+.upd .ui{width:auto;height:auto;background:none;border-radius:0}
+.upd .ui .ico{width:13px;height:13px}
+.upd>div{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;justify-content:center}
+.upd b{display:inline;color:var(--mute);font-size:11.5px;font-weight:600}
+.upd span{display:inline}

@@ -1,7 +1,7 @@
 # ---- Профиль пользователя: дата рождения, пол, часовой пояс, запасной адрес, фото из MAX ----
 # Одна строка на ящик (ключ — адрес): так профиль есть и у тех, кто входит на сайт без MAX.
-PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url)  фото(файл)  поздравлен(год)  спрошено  создан
-PROF_COLS=11
+PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url|upload|none)  фото(файл)  поздравлен(год)  спрошено  создан  цвет(0-359)
+PROF_COLS=12
 AV_DIR="$BASE_DIR/hook/app/av"        # фото профиля: страница показывает картинки только со своего адреса
 REC_DIR="$BASE_DIR/recovery"     # коды подтверждения запасного адреса и сброса пароля
 
@@ -37,7 +37,8 @@ tz_valid() { # ПОЯС → он же, если такой есть в сист�
   [[ "${1:-}" =~ ^(UTC|[A-Z][A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$ && -f "/usr/share/zoneinfo/$1" ]] && printf '%s' "$1"
 }
 prof_tz() { tz_valid "$(prof_f "$1" 4)"; }
-bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет
+bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет; --ММ-ДД — без года
+  if [[ "${1:-}" =~ ^--([0-9]{2}-[0-9]{2})$ ]]; then [[ "$(date -d "2000-${BASH_REMATCH[1]}" +%m-%d 2>/dev/null)" == "${BASH_REMATCH[1]}" ]]; return; fi
   [[ "${1:-}" =~ ^([0-9]{4})-[0-9]{2}-[0-9]{2}$ ]] || return 1
   [[ "$(date -d "$1" +%F 2>/dev/null)" == "$1" ]] || return 1
   local y; y=$(date +%Y)
@@ -47,13 +48,14 @@ bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет
 prof_dn() { st_cli get account "$(mb_resolve "$1")" --json 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
 
 prof_json() { # АДРЕС [ИМЯ]
-  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pf="" ask="" cr="" since="" ph=""
+  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" since="" ph=""
   l=$(prof_line "$a") || l="$a"
-  IFS=$'\x1f' read -r _ bd sx tz rc ro _ pf _ ask cr < <(tr '\t' '\037' <<<"$l"; echo) || true
+  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc < <(tr '\t' '\037' <<<"$l"; echo) || true
   since=$(mu_line_addr "$a" 2>/dev/null | cut -f6); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
   [[ -n "$pf" && -s "$AV_DIR/$pf" ]] && ph="av/$pf"
-  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" \
-    '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn}'
+  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" \
+    '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn,
+      phs: (if $ph == "" then (if $pu == "none" then "none" else "" end) elif $pu == "upload" then "own" else "max" end), avc: ($avc | tonumber? // null)}'
 }
 
 # Фото профиля MAX: сервер скачивает его к себе (только с адресов MAX)
@@ -63,6 +65,8 @@ prof_photo() { # АДРЕС URL
   exec {lk}>>"$BASE_DIR/av-dl.lock" 2>/dev/null || return 0
   flock -n "$lk" || return 0
   [[ "$u" =~ ^https://([a-z0-9.-]+)/ ]] || return 0
+  # Своё фото с устройства или «без фото» — фото из MAX его не заменяет
+  case "$(prof_f "$a" 7)" in upload|none) return 0 ;; esac
   case "${BASH_REMATCH[1]}" in oneme.ru|*.oneme.ru|max.ru|*.max.ru|*.okcdn.ru|*.mycdn.me) ;; *) return 0 ;; esac
   old=$(prof_f "$a" 8)
   [[ "$(prof_f "$a" 7)" == "$u" && -n "$old" && -s "$AV_DIR/$old" ]] && return 0
@@ -179,7 +183,7 @@ web_forgot() { # ДЕЙСТВИЕ IP ARGS
 
 # Действия профиля в мини-приложении
 web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
-  local act="$1" box="$2" uid="$3" nm="$4" args="$5" v w c out
+  local act="$1" box="$2" uid="$3" nm="$4" args="$5" v w c out t ext old
   case "$act" in
     myprof)
       jq -cn --argjson p "$(prof_json "$box" "$(prof_dn "$box")")" '{prof: $p}' ;;
@@ -211,6 +215,36 @@ web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
         awk -F'\t' -v OFS='\t' -v a="${box,,}" -v n="$(clean_name "$v")" '$3 == a { $4 = n } { print }' "$MU_FILE" >"$MU_FILE.tmp" && mv "$MU_FILE.tmp" "$MU_FILE"; chmod 600 "$MU_FILE"
       fi
       jq -cn --arg n "$v" '{ok: true, name: $n}' ;;
+    myphoto)
+      case "$(jq -r '.op // ""' <<<"$args")" in
+        set)
+          # Фото с устройства: страница сама уменьшает его до 256×256
+          t=$(mktemp)
+          jq -r '.img // "" | sub("^data:image/[a-z]+;base64,"; "")' <<<"$args" | base64 -d >"$t" 2>/dev/null || true
+          v=$(stat -c %s "$t" 2>/dev/null || echo 0)
+          (( v > 200 && v <= 150000 )) || { rm -f "$t"; werr "Картинка слишком большая или повреждена — выберите другую"; return; }
+          case "$(head -c 4 "$t" | od -An -tx1 | tr -d ' \n')" in
+            ffd8ff*) ext=jpg ;; 89504e47) ext=png ;; 52494646) ext=webp ;; *) rm -f "$t"; werr "Подойдёт JPEG, PNG или WebP"; return ;;
+          esac
+          mkdir -p "$AV_DIR"; w="$(openssl rand -hex 16).$ext"
+          mv -f "$t" "$AV_DIR/$w"; chmod 644 "$AV_DIR/$w"
+          old=$(prof_f "$box" 8); [[ -z "$old" ]] || rm -f "$AV_DIR/$old"
+          prof_set "$box" 7 upload 8 "$w" ;;
+        del)
+          # Без фото — инициалы; фото из MAX больше не подставляется само
+          old=$(prof_f "$box" 8); [[ -z "$old" ]] || rm -f "$AV_DIR/$old"
+          prof_set "$box" 7 none 8 "" ;;
+        max)
+          # Снова брать фото из MAX: подставится при следующем открытии мини-приложения
+          old=$(prof_f "$box" 8); [[ -z "$old" ]] || rm -f "$AV_DIR/$old"
+          prof_set "$box" 7 "" 8 "" ;;
+        color)
+          v=$(jq -r '.h // "" | tostring' <<<"$args")
+          [[ -z "$v" ]] || { [[ "$v" =~ ^[0-9]{1,3}$ ]] && (( v < 360 )); } || { werr "Неизвестный цвет"; return; }
+          prof_set "$box" 12 "$v" ;;
+        *) werr "Неизвестное действие"; return ;;
+      esac
+      jq -cn --argjson p "$(prof_json "$box")" '{ok: true, prof: $p}' ;;
     myrec)
       case "$(jq -r '.op // ""' <<<"$args")" in
         set)
@@ -264,7 +298,7 @@ bday_tick() {
   [[ -s "$PROF_FILE" ]] || return 0
   local a bd sx tz gy y md today hr l chat nm t adm="" week="" now d0 dd i
   while IFS=$'\x1f' read -r a bd sx tz _ _ _ _ gy _; do
-    [[ "$bd" =~ ^([0-9]{4})-([0-9]{2}-[0-9]{2})$ ]] || continue
+    [[ "$bd" =~ ^([0-9]{4}|-)-([0-9]{2}-[0-9]{2})$ ]] || continue
     md="${BASH_REMATCH[2]}"
     read -r y today hr < <(tz_date "$(tz_valid "$tz")" '+%Y %m-%d %H')
     [[ "$md" == 02-29 ]] && ! date -d "$y-02-29" >/dev/null 2>&1 && md=02-28
@@ -295,9 +329,10 @@ bday_tick() {
     while IFS=$'\t' read -r a bd; do
       [[ "${bd:5}" == "$d0" ]] || continue
       nm=$(mu_line_addr "$a" 2>/dev/null | cut -f4 | sed 's/^-$//')
-      t="👤 $(h "${nm:-$a}") · $(h "$(nolink "$a")") · исполняется $(( $(date -d "@$(( now + i * 86400 ))" +%Y) - 10#${bd:0:4} ))"
+      t="👤 $(h "${nm:-$a}") · $(h "$(nolink "$a")")"
+      [[ "${bd:0:2}" == -- ]] || t+=" · исполняется $(( $(date -d "@$(( now + i * 86400 ))" +%Y) - 10#${bd:0:4} ))"
       if (( i == 0 )); then adm+="$t"$'\n'; else week+="$dd — $t"$'\n'; fi
-    done < <(awk -F'\t' '$2 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/ { print $1 "\t" $2 }' "$PROF_FILE")
+    done < <(awk -F'\t' '$2 ~ /^([0-9]{4}|-)-[0-9]{2}-[0-9]{2}$/ { print $1 "\t" $2 }' "$PROF_FILE")
   done
   [[ -n "$adm$week" ]] || return 0
   local -a L=()

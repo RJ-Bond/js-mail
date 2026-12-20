@@ -121,8 +121,10 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
         *) werr "Неизвестное действие" ;;
       esac ;;
     mywebsess)
-      jq -cn --argjson l "$(web_sess_list "$box")" --argjson a "$(box_is_admin "$box" && echo true || echo false)" --argjson t "$ADM_WEB_TTL" \
-        '{list: $l, admin: $a, ttl: (if $a then $t else 2592000 end)}' ;;
+      # «Это вы»: самый свежий действующий вход с адреса, откуда пришёл запрос
+      jq -cn --argjson l "$(web_sess_list "$box")" --argjson a "$(box_is_admin "$box" && echo true || echo false)" --argjson t "$ADM_WEB_TTL" --arg rip "${WEB_RIP:-}" \
+        '{list: ([$l | to_entries[] | .value + {me: ($rip != "" and .value.live and .value.ip == $rip
+            and ([$l[:.key][] | select(.live and .ip == $rip)] | length) == 0)}]), admin: $a, ttl: (if $a then $t else 2592000 end)}' ;;
     mywebout)
       # Все входы на сайте паролем — недействительны; этому браузеру hook.js выдаст новый вход (поле wl)
       web_epoch_set "$box"
