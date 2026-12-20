@@ -23,9 +23,26 @@ mail_to_inbox() {
 
 # quota_notify_owner АДРЕС ID ЗАНЯТО КВОТА ПРОЦЕНТ — письмо владельцу при 90% и 98%
 # (по одному разу; после очистки ниже 85% счётчик сбрасывается)
+# Сколько дней до заполнения по росту с начала месяца (пусто — не растёт или мало данных). АДРЕС ЗАНЯТО ВСЕГО
+quota_days_left() {
+  local f u0 d; f="$STATS_DIR/boxes-$(date +%Y-%m)"
+  [[ -r "$f" ]] || return 0
+  u0=$(awk -F'\t' -v a="$1" '$1 == a { print $2 }' "$f"); [[ "$u0" =~ ^[0-9]+$ ]] || return 0
+  d=$(( 10#$(date +%d) - 1 )); (( d >= 5 && $2 > u0 )) || return 0
+  echo $(( ($3 - $2) * d / ($2 - u0) ))
+}
+# Предупреждение в MAX владельцу ящика (если ящик привязан к MAX). АДРЕС ТЕКСТ
+quota_max_owner() {
+  local chat
+  max_configured 2>/dev/null || return 1
+  chat=$(mu_line_addr "$1" 2>/dev/null | cut -f2); [[ "$chat" =~ ^-?[0-9]+$ ]] || return 1
+  max_send_to "$chat" "$2" "$(kb "$(kb_row "📮 Мой ящик|u/home")" 2>/dev/null)" >/dev/null 2>&1
+}
 quota_notify_owner() {
-  local a="$1" id="$2" u="$3" t="$4" p="$5" lv=0 was=0 text
-  if (( p >= 98 )); then lv=98; elif (( p >= QUOTA_WARN_PCT )); then lv=$QUOTA_WARN_PCT; fi
+  local a="$1" id="$2" u="$3" t="$4" p="$5" lv=0 was=0 text dl
+  # 80% или «закончится за две недели» — заранее, в MAX; 90% и 98% — ещё и письмом
+  dl=$(quota_days_left "$a" "$u" "$t")
+  if (( p >= 98 )); then lv=98; elif (( p >= QUOTA_WARN_PCT )); then lv=$QUOTA_WARN_PCT; elif (( p >= 80 )) || { [[ -n "$dl" ]] && (( dl <= 14 && p >= 50 )); }; then lv=80; fi
   if [[ -r "$QUOTA_STATE" ]]; then was=$(awk -v a="$a" '$1 == a { print $2 }' "$QUOTA_STATE"); fi
   was="${was:-0}"
   if (( lv == 0 )); then
@@ -35,6 +52,15 @@ quota_notify_owner() {
     return 0
   fi
   (( lv > was )) || return 0
+  local soon=""
+  [[ -n "$dl" ]] && (( dl <= 30 )) && soon=" — при таком росте место закончится примерно через $dl $(plural "$dl" день дня дней)"
+  quota_max_owner "$a" "⚠️ <b>Ящик $a заполнен на $p%</b>
+Занято $(human_bytes "$u") из $(human_bytes "$t")$soon.
+Когда места не останется, новые письма перестанут приходить. Удалите ненужные письма, очистите «Корзину» и «Спам» — или попросите больше места в мини-приложении." || true
+  if (( lv < QUOTA_WARN_PCT )); then
+    { [[ -r "$QUOTA_STATE" ]] && awk -v a="$a" '$1 != a' "$QUOTA_STATE"; printf '%s %s\n' "$a" "$lv"; } >"$QUOTA_STATE.tmp"
+    mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"; return 0
+  fi
   text="Здравствуйте!
 
 Ваш почтовый ящик $a заполнен на $p%: занято $(human_bytes "$u") из $(human_bytes "$t").

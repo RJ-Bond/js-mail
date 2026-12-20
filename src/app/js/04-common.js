@@ -1,0 +1,110 @@
+// ---------- Общие элементы
+const SK = {
+  card: (n) => '<div class="card"><div class="sk" style="width:35%"></div>' + '<div class="sk"></div>'.repeat(n || 2) + "</div>",
+  tiles: () => '<div class="tiles">' + '<div class="card"><div class="sk" style="width:60%"></div><div class="sk" style="height:24px;width:45%"></div><div class="sk"></div></div>'.repeat(4) + "</div>",
+  list: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="av sk" style="margin:0"></span><div class="t"><div class="sk" style="width:70%"></div><div class="sk" style="width:40%"></div></div></div>'.repeat(n || 5) + "</div>",
+  hero: () => '<div class="hero"><div class="sk" style="width:120px;height:120px;border-radius:50%;margin:0 auto;opacity:.4"></div></div>',
+  mrows: (n) => '<div class="sk" style="width:32%;height:14px;margin-top:2px"></div>' + '<div class="ml" style="animation:none"><span class="avw"><span class="av sk" style="margin:0;border-radius:50%"></span></span><div class="t"><div class="sk" style="width:50%;margin-top:4px"></div><div class="sk" style="width:85%"></div></div></div>'.repeat(n || 6),
+  chips: (n) => '<span class="sk" style="display:inline-block;width:110px;height:36px;border-radius:99px;margin:0"></span>'.repeat(n || 4),
+  mcard: () => '<div class="mcard"><div class="mci"><div class="mcf"><div class="mctop"><span class="sk" style="width:90px;opacity:.35;margin:0"></span></div><div class="mcrow"><div class="sk" style="width:104px;height:104px;border-radius:50%;opacity:.3;margin:0;flex:none"></div><div style="flex:1"><div class="sk" style="width:75%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div></div></div><div></div></div></div></div>',
+  agrid: () => '<div class="agrid card3">' + '<button disabled style="opacity:1"><b><span class="sk" style="display:block;width:24px;height:24px;margin:0"></span></b><span class="sk" style="display:block;width:60%;margin:8px auto 0"></span></button>'.repeat(6) + "</div>",
+  rows: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="tic sk" style="margin:0"></span><div class="t"><div class="sk" style="width:40%"></div><div class="sk" style="width:65%"></div></div></div>'.repeat(n || 4) + "</div>",
+  steps: () => '<div class="card">' + '<div class="step"><span class="sk" style="width:28px;height:28px;border-radius:50%;margin:0;flex:none"></span><div class="sc" style="flex:1"><div class="sk" style="width:45%"></div><div class="sk" style="width:80%"></div></div></div>'.repeat(3) + "</div>",
+};
+const SKEL = {
+  dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
+  events: () => SK.list(7), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
+  my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + '<div class="ract">' + '<button disabled style="opacity:1"><b class="sk" style="margin:0 auto"></b><span class="sk" style="width:60%;height:10px;margin:8px auto 0;display:block"></span></button>'.repeat(4) + "</div>" + SK.rows(4),
+  setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),
+  prof: () => SK.card(1) + SK.rows(5) + SK.card(4),
+};
+// Цветной кружок с инициалами
+function avatar(name, addr, ph) {
+  if (ph && /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(ph)) return '<span class="av avp"><img src="' + ph + '" alt="" loading="lazy"></span>';
+  const src = (name || addr || "?").trim();
+  const w = src.includes("@") ? src.split("@")[0].split(/[._-]+/) : src.split(/\s+/);
+  const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
+  let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return '<span class="av" style="background:hsl(' + h + ',55%,52%)">' + e(ini) + "</span>";
+}
+// Кольцо заполнения: доля 0..1, подписи в центре
+function ring(frac, t1, t2, col) {
+  const c = 2 * Math.PI * 15, f = Math.max(0.02, Math.min(1, frac || 0));
+  return '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.4"/>' +
+    '<circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="' + (col || "#fff") + '" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 ' + c.toFixed(1) + '" data-da="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
+    '<text x="18" y="18" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fff">' + e(t1) + "</text>" +
+    '<text x="18" y="23.5" text-anchor="middle" font-size="3.4" fill="#fff" opacity=".85">' + e(t2) + "</text></svg>";
+}
+// Цвет нагрузки: зелёный — норма, жёлтый — много, красный — на пределе
+const cpuCol = (p) => (p >= 90 ? "var(--bad)" : p >= 70 ? "var(--warn)" : "var(--ok)");
+// График процессора и памяти за сутки (точка раз в 10 минут): заливка, оси, подсказка под пальцем или мышью
+function sysChart(hs) {
+  const W = 320, H = 100, t0 = hs[0][0], t1 = hs[hs.length - 1][0] || t0 + 1;
+  const X = (i) => (((hs[i][0] - t0) / Math.max(1, t1 - t0)) * W).toFixed(1), Y = (v) => (H - 2 - (Math.min(100, v) / 100) * (H - 6)).toFixed(1);
+  const pts = (k) => hs.map((x, i) => X(i) + "," + Y(x[k])).join(" ");
+  const area = (k, g) => '<polygon fill="url(#' + g + ')" points="0,' + H + " " + pts(k) + " " + W + "," + H + '"/>';
+  const line = (k, c) => '<polyline fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="' + pts(k) + '"/>';
+  const hh = (t) => hhmm(new Date(t * 1000));
+  const gr = (id, c) => '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".32"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient>';
+  return '<div class="sysw"><div class="sysy"><span>100%</span><span>50%</span><span>0</span></div><div class="sysp" data-h="' + e(JSON.stringify(hs.map((x) => [x[0], Math.round(x[1]), Math.round(x[2])]))) + '">' +
+    '<svg class="sysch" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs>' + gr("sgc", "#6366f1") + gr("sgm", "#a855f7") + "</defs>" +
+    [0, 50, 100].map((p) => '<line x1="0" x2="' + W + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="var(--line)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>').join("") +
+    area(2, "sgm") + area(1, "sgc") + line(2, "var(--acc2)") + line(1, "var(--acc)") + "</svg>" +
+    '<i class="syx"></i><i class="syd c"></i><i class="syd m"></i><div class="syt"></div></div></div>' +
+    '<div class="sysl"><span><i style="background:var(--acc)"></i>процессор</span><span><i style="background:var(--acc2)"></i>память</span><span class="muted">' + hh(t0) + " → " + hh(t1) + "</span></div>";
+}
+function bindSys(root) {
+  const p = root.querySelector(".sysp"); if (!p) return;
+  const hs = JSON.parse(p.dataset.h), t0 = hs[0][0], t1 = hs[hs.length - 1][0] || t0 + 1;
+  const x = p.querySelector(".syx"), dc = p.querySelector(".syd.c"), dm = p.querySelector(".syd.m"), t = p.querySelector(".syt");
+  const yp = (v) => ((98 - (Math.min(100, v) / 100) * 94) / 100) * 100;
+  const mv = (ev) => {
+    const r = p.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), tt = t0 + f * (t1 - t0);
+    let i = 0; for (let k = 1; k < hs.length; k++) if (Math.abs(hs[k][0] - tt) < Math.abs(hs[i][0] - tt)) i = k;
+    const xp = ((hs[i][0] - t0) / Math.max(1, t1 - t0)) * 100;
+    x.style.left = dc.style.left = dm.style.left = xp + "%"; dc.style.top = yp(hs[i][1]) + "%"; dm.style.top = yp(hs[i][2]) + "%";
+    t.innerHTML = "<b>" + hhmm(new Date(hs[i][0] * 1000)) + '</b><span><i style="background:var(--acc)"></i>' + hs[i][1] + '%</span><span><i style="background:var(--acc2)"></i>' + hs[i][2] + "%</span>";
+    t.style.left = Math.max(14, Math.min(86, xp)) + "%";
+    p.classList.add("on");
+  };
+  p.onpointermove = p.onpointerdown = mv;
+  p.onpointerleave = () => p.classList.remove("on");
+}
+// Полукольцо-индикатор: доля, подпись, мелкая строка
+function gauge(pc, l, sub, c) {
+  const r = 26, C = 2 * Math.PI * r, A = C * 0.75, v = (A * Math.max(0, Math.min(100, pc))) / 100;
+  return '<div class="gau" style="--c:' + c + '"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + A.toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(135 32 32)"/>' +
+    '<circle class="rg" cx="32" cy="32" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + v.toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(135 32 32)"/></svg>' +
+    "<b>" + Math.round(pc) + "<small>%</small></b><span>" + l + "</span><em>" + sub + "</em></div>";
+}
+// Кольца плавно наполняются после показа
+function ringGo(root) {
+  const rs = (root || document).querySelectorAll(".rg[data-da]");
+  requestAnimationFrame(() => requestAnimationFrame(() => rs.forEach((r) => { r.setAttribute("stroke-dasharray", r.dataset.da); r.removeAttribute("data-da"); })));
+}
+// Линия тренда для плитки; rel — от наименьшего до наибольшего (видно даже малый рост)
+// lab — подписи точек: на компьютере при наведении видно значение за день
+function spark(vals, color, rel, lab, unit) {
+  if (!vals || vals.length < 2) return "";
+  const mn = rel ? Math.min(...vals) : 0, mx = Math.max(mn + 1, ...vals), W0 = 100, H = 26;
+  const pts = vals.map((v, i) => ((i / (vals.length - 1)) * W0).toFixed(1) + "," + (H - 2 - ((v - mn) / (mx - mn)) * (H - 6)).toFixed(1)).join(" ");
+  const area = '<polygon fill="' + color + '" opacity=".1" points="0,' + H + " " + pts + " " + W0 + "," + H + '"/>';
+  const sv = lab ? '<div class="spk" data-sv="' + vals.join(",") + '" data-sl="' + e(lab.join("|")) + '" data-su="' + e(unit || "") + '" data-mn="' + mn + '" data-mx="' + mx + '" style="--c:' + color + '">' : "";
+  return sv + '<svg viewBox="0 0 ' + W0 + " " + H + '" preserveAspectRatio="none">' + area + '<polyline fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>' + (lab ? '<i class="spd"></i><span class="spt"></span></div>' : "");
+}
+// Подсказка над линией тренда: ближайшая точка под мышью
+function bindSpark(root) {
+  root.querySelectorAll(".spk").forEach((k) => {
+    const v = k.dataset.sv.split(",").map(Number), l = k.dataset.sl.split("|"), u = k.dataset.su, d = k.querySelector(".spd"), t = k.querySelector(".spt");
+    const mn = Number(k.dataset.mn), mx = Number(k.dataset.mx);
+    k.onmousemove = (ev) => {
+      const r = k.getBoundingClientRect(), i = Math.max(0, Math.min(v.length - 1, Math.round(((ev.clientX - r.left) / r.width) * (v.length - 1))));
+      const x = (i / (v.length - 1)) * 100, y = ((24 - ((v[i] - mn) / (mx - mn)) * 20) / 26) * 100;
+      d.style.left = t.style.left = x + "%"; d.style.top = y + "%";
+      t.textContent = (l[i] ? l[i] + ": " : "") + v[i] + u;
+      k.classList.add("on");
+    };
+    k.onmouseleave = () => k.classList.remove("on");
+  });
+}
+const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");

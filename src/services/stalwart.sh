@@ -270,8 +270,9 @@ st_sync_domains() {
   while IFS=$'\t' read -r id name; do
     [[ -n "$name" ]] && ! is_mail_domain "$name" || continue
     if [[ "$old_doms" == *" $name "* ]]; then
-      # Сразу после перезапуска Stalwart удаление иногда не проходит — пробуем ещё
-      for _ in 1 2 3 4 5 6 7 8 9 10; do
+      # Сразу после перезапуска Stalwart удаление иногда не проходит, а переезд администратора
+      # Stalwart учитывает не сразу («Object is linked») — пробуем до полутора минут
+      for _ in $(seq 1 30); do
         rc=0; st_delete_domain "$id" || rc=$?
         [[ $rc -eq 1 ]] || break
         sleep 3

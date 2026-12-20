@@ -1,0 +1,102 @@
+// ---------- Меню и переходы между вкладками, обновление данных
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
+function posInd(quiet) {
+  const nav = $("#tabs"), b = nav.querySelector("button.on"), i = nav.querySelector(".tabind");
+  if (!b || !i) return;
+  if (quiet) i.style.transition = "none";
+  i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
+  if (quiet) { void i.offsetWidth; i.style.transition = ""; }
+}
+window.addEventListener("resize", () => { posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
+// Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
+function markTab(t, quiet) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  posInd(quiet);
+}
+async function go(t) {
+  const order = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.t);
+  const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
+  const first = !TAB;
+  TAB = t;
+  // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
+  const n = go.n = (go.n || 0) + 1;
+  document.body.classList.remove("tdn");
+  while (BACK.length) BACK[BACK.length - 1]();
+  syncBack();
+  markTab(t, first);
+  $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
+  const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
+  clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
+  mn.innerHTML = (SKEL[t] || SKEL.setup)();
+  window.scrollTo(0, 0);
+  try {
+    await VIEWS[t][2]();
+    if (go.n !== n) { if (go.ok === go.n) go(TAB); return; }
+    go.ok = n;
+    if (TAB === t) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "sr", "sl"), 900); }
+    if (TAB === t && t !== "setup" && "ontouchstart" in window && !wide()) $("#main").insertAdjacentHTML("beforeend", '<div class="upd"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b><span>" + (("ontouchstart" in window) ? "Потяните экран вниз или нажмите здесь" : "Нажмите, чтобы обновить") + "</span></div></div>");
+  } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
+}
+async function start() {
+  if (W && W.ready) try { const r = W.ready(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* вне MAX */ }
+  // Жест «вниз» — обновить панель, а не свернуть её
+  try { if (W && W.disableVerticalSwipes) { const r = W.disableVerticalSwipes(); if (r && r.catch) r.catch(() => {}); } } catch (x) { /* старый MAX или обычный браузер */ }
+  const prefsP = loadPrefs();
+  // MAX может передать данные входа не сразу после загрузки
+  // В обычном браузере MAX ничего не пришлёт — форма входа сразу; ждём только в MAX (фрейм, мост
+  // приложения или параметры WebApp в адресе)
+  let inMaxHost = false;
+  try { inMaxHost = window.self !== window.top || !!window.WebViewHandler || /WebApp/i.test(location.hash + sget(SS, "WebAppPlatform")); } catch (x) { inMaxHost = true; }
+  for (let i = 0; inMaxHost && W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
+  if (!SID && !TOKEN && !INMAX()) { unsplash(); await prefsP; return vLogin(); }
+  const slow = setTimeout(() => { unsplash(); $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
+  // Что нужно первому экрану — одним запросом; с прошлого раза — показываем сразу, свежее следом
+  const bc = BC.get(), bme = bc && bc.d[preKey("me")];
+  const bl = (t) => (t === "dash" ? [["me"], ["dash"]] : t && t !== "my" ? [["me"]] : [["me"], ["my"], ["my_more"], ["myfolders"]]);
+  if (bme && !START) {
+    clearTimeout(slow); unsplash();
+    ME = bme;
+    const list = bl(bc.tab), fr = preMulti(list, true);
+    Object.keys(bc.d).forEach((k) => { if (!k.startsWith("me ")) PRE.set(k, { t: Date.now() + 15000, p: Promise.resolve(bc.d[k]), old: 1 }); });
+    await boot(prefsP);
+    return revalidate(list, fr, bc);
+  }
+  try { ME = await preMulti(bl(bc && bc.tab))[0].catch(() => call("me")); PRE.delete(preKey("me")); }
+  catch (x) {
+    if (x.message === "auth" && !INMAX()) { unsplash(); return vLogin(); }
+    $("#sub").textContent = "";
+    $("#main").innerHTML = x.message === "auth" ? errBox(W && !W.initData ? "MAX не передал данные входа. Обновите приложение MAX или откройте панель кнопкой «📊 Панель» в боте." : "Откройте панель из бота в MAX: кнопка «📊 Панель».", true) : errBox(x.message);
+    $("#rt").onclick = () => location.reload();
+    return;
+  } finally { clearTimeout(slow); unsplash(); }
+  await boot(prefsP);
+}
+// Свежие данные после показа сохранённых: тихо перерисовать экран, если человек ещё ничего не открыл
+async function revalidate(list, fr, bc) {
+  const n0 = go.n, rs = await Promise.allSettled(fr);
+  if (rs[0].status !== "fulfilled") {
+    try { ME = await call("me"); } catch (x) { if (x.message === "auth") { BC.clear(); location.reload(); } return; }
+  } else ME = rs[0].value;
+  if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
+  const old = bc.d[preKey("me")] || {};
+  if (ME.role !== old.role || ME.box !== old.box || ME.web !== old.web) { location.reload(); return; }
+  $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
+  setBadge(ME.requests || 0); setUnread(ME.unread || 0); hdrX();
+  const same = list.every((x, i) => i === 0 || (rs[i].status === "fulfilled" && JSON.stringify(rs[i].value) === JSON.stringify(bc.d[preKey(x[0], x[1])])));
+  if (same || go.n !== n0 || document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+  list.forEach((x, i) => { if (i && rs[i].status === "fulfilled") PRE.set(preKey(x[0], x[1]), { t: Date.now() + 15000, p: Promise.resolve(rs[i].value) }); });
+  const y = window.scrollY;
+  await go(TAB);
+  window.scrollTo(0, y);
+}
+// Письма «Входящих» заранее, пока человек смотрит «Мой ящик»: список откроется сразу
+function preMails(f) {
+  if (PREVIEW || !ME || !ME.box || !f || !f.folders) return;
+  const ib = (f.folders.find((x) => x.role === "inbox") || {}).id, a = { pos: 0, box: ib };
+  if (!ib || preHas(preKey("mymails", a))) return;
+  setTimeout(() => {
+    if (preHas(preKey("mymails", a)) || document.hidden) return;
+    prePut("myfolders", null, Promise.resolve(f), 60000);
+    prePut("mymails", a, call0("mymails", a).then((r) => { BC.put("mymails", a, r); return r; }), 60000);
+  }, 1200);
+}

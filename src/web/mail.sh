@@ -5,21 +5,34 @@ qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1
 web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам]
   local id inb r
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
-  if [[ -n "${3:-}" ]]; then
+  local flt
+  if [[ "${3:-}" == "@flagged" ]]; then
+    inb=""
+  elif [[ -n "${3:-}" ]]; then
     [[ "$3" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такой папки"; return; }
     inb="$3"
   else
     inb=$(jm_role_box "$id" inbox 2>/dev/null) || inb=""
     [[ -n "$inb" ]] || { werr "Нет папки «Входящие»"; return; }
   fi
-  r=$(jm "$(jq -cn --arg i "$id" --arg b "$inb" --argjson p "${2:-0}" --arg q "${4:-}" '[
-      ["Email/query", {accountId: $i, filter: ({inMailbox: $b} + (if $q != "" then {text: $q} else {} end)), sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
-      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment"]}, "1"]]')" 2>/dev/null) \
+  # «Отмеченные» — из всех папок, кроме корзины и спама
+  if [[ -z "$inb" ]]; then
+    flt=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null \
+      | jq -c '{hasKeyword: "$flagged", inMailboxOtherThan: [.methodResponses[0][1].list[]? | select(.role == "trash" or .role == "junk") | .id]}') \
+      || { werr "Почтовый сервер не ответил"; return; }
+  else
+    flt=$(jq -cn --arg b "$inb" '{inMailbox: $b}')
+  fi
+  r=$(jm "$(jq -cn --arg i "$id" --argjson f "$flt" --argjson p "${2:-0}" --arg q "${4:-}" '[
+      ["Email/query", {accountId: $i, filter: ($f + (if $q != "" then {text: $q} else {} end)), sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId"]}, "1"],
+      ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
   jq -c --arg dre "$DSN_SUBJ_RE" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
-    {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
+    ([.methodResponses[2][1].list[]? | {key: .id, value: (.emailIds | length)}] | from_entries) as $tn
+    | {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),
     list: ([.methodResponses[1][1].list[]? | {id: .id, from: (.from | nm), to: (.to | nm), fe: ((.from // [])[0].email // "" | ascii_downcase), te: ((.to // [])[0].email // "" | ascii_downcase), more: (((.to // []) | length) > 1),
-      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), prev: ((.preview // "") | .[0:140]),
+      subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false), fl: ((.keywords // {})["$flagged"] // false), tn: ($tn[.threadId // ""] // 1), prev: ((.preview // "") | .[0:140]),
       att: (.hasAttachment // false),
       dsn: ((((.from // [])[0].email // "") | test("^mailer-daemon@"; "i")) or ((.subject // "") | test($dre; "i")))}] | sort_by(.ts) | reverse)}' <<<"$r"
 }
@@ -30,7 +43,7 @@ web_mail() {
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
   r=$(jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e],
-      properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds"],
+      properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds", "threadId", "header:List-Unsubscribe:asURLs"],
       fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 400000}, "0"],
       ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
@@ -44,6 +57,18 @@ web_mail() {
   fi
   if jq -e '((.keywords // {})["$seen"] // false) | not' >/dev/null <<<"$m"; then
     jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/set", {accountId: $i, update: {($e): {"keywords/$seen": true}}}, "0"]]')" >/dev/null 2>&1 || true
+  fi
+  # Другие письма этой переписки (кроме корзины и спама) — последние 20
+  local thr='[]' tr
+  if jq -e '(.threadId // "") != ""' >/dev/null <<<"$m"; then
+    tr=$(jm "$(jq -cn --arg i "$id" --arg t "$(jq -r .threadId <<<"$m")" '[["Thread/get", {accountId: $i, ids: [$t]}, "0"],
+        ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Thread/get", path: "/list/*/emailIds"}, properties: ["from", "subject", "receivedAt", "keywords", "preview", "mailboxIds"]}, "1"]]')" 2>/dev/null) || tr=""
+    local skip
+    skip=$(jq -c '[.methodResponses[1][1].list[]? | select(.role == "trash" or .role == "junk") | .id]' <<<"$r" 2>/dev/null) || skip='[]'
+    [[ -z "$tr" ]] || thr=$(jq -c --arg e "$2" --argjson skip "${skip:-[]}" '
+      [.methodResponses[1][1].list[]? | select(.id != $e) | select([(.mailboxIds // {}) | keys[] | IN($skip[])] | any | not)
+         | {id: .id, from: (((.from // [])[0]) // {} | if (.name // "") != "" then .name else (.email // "") end), ts: (.receivedAt // ""),
+            seen: ((.keywords // {})["$seen"] // false), prev: ((.preview // "") | .[0:120])}] | sort_by(.ts) | .[-20:]' <<<"$tr" 2>/dev/null) || thr='[]'
   fi
   # Картинки внутри письма (src="cid:…": логотипы, подписи) — временными ссылками на 15 минут
   local cids='{}' cl c b t sz tf u tot=0
@@ -60,7 +85,7 @@ web_mail() {
       rm -f "$tf"
     done <<<"$cl"
   fi
-  jq -c --arg role "$role" --argjson dsn "$dsn" --argjson cids "$cids" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
+  jq -c --arg role "$role" --argjson dsn "$dsn" --argjson cids "$cids" --argjson thr "${thr:-[]}" 'def who: [(. // [])[] | if (.name // "") != "" then .name + " <" + (.email // "") + ">" else (.email // "") end] | join(", ");
     . as $m | ($m.bodyValues // {}) as $bv
     | ([$m.textBody[]? | select(.type == "text/plain") | $bv[.partId].value // ""] | join("\n")) as $t
     | ([$m.htmlBody[]? | select(.type == "text/html") | $bv[.partId].value // ""] | join("\n")) as $h
@@ -70,7 +95,10 @@ web_mail() {
        att: [$m.attachments[]? | select(.type != "message/delivery-status") | {name: (.name // (if .type == "message/rfc822" then "исходное письмо" else "без имени" end)), size: (.size // 0), type: (.type // "")}],
        fe: (($m.from // [])[0].email // ""), rt: ([($m.replyTo // [])[] | .email] | join(", ")),
        toe: [($m.to // [])[] | .email], cce: [($m.cc // [])[] | .email],
-       role: $role, dsn: $dsn, cids: $cids}' <<<"$m"
+       role: $role, dsn: $dsn, cids: $cids, thr: $thr, fl: (($m.keywords // {})["$flagged"] // false),
+       # Отписка от рассылки: ссылка https (лучше) или адрес mailto: из заголовка List-Unsubscribe
+       unsub: ([($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^https://"; "i"))][0]
+               // [($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^mailto:"; "i"))][0] // "")}' <<<"$m"
 }
 
 # Папки с числом писем; сколько весят корзина и спам. АДРЕС
@@ -95,3 +123,57 @@ web_folders() {
      trash: sz("t"), junk: sz("j")}'
 }
 
+
+# Правила для входящих: «если отправитель/тема содержит … — в папку / прочитанным / важным / в корзину».
+# Это правила Stalwart (x:MailRule) с именем «js-mail: правило …», пересылка — отдельным правилом.
+RULE_PFX="js-mail: правило"
+web_rules() { # АДРЕС → {rules:[{id,kind,v,act,to}]}
+  local id r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -c --arg p "$RULE_PFX" '{rules: [.methodResponses[0][1].list[]? | select((.name // "") | startswith($p))
+    | (.conditions.matchAll // {} | to_entries | .[0].value // {}) as $c
+    | (.actions // {}) as $a
+    | {id: .id, kind: (if $c["@type"] == "Subject" then "subj" else "from" end), v: (($c.values // {}) | keys | .[0] // ""),
+       act: (if ($a.moveTo // {}) | length > 0 then "move" elif (($a.addKeywords // {})["$seen"] // false) then "read"
+             elif (($a.addKeywords // {})["$flagged"] // false) then "flag" else "other" end),
+       to: (($a.moveTo // {}) | keys | .[0] // "")}]}' <<<"$r"
+}
+web_rule() { # АДРЕС ARGS{op:add|del, kind, v, act, to, id}
+  local id op kind v act to r n cond actions fid rid
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  op=$(jq -r '.op // ""' <<<"$2")
+  if [[ "$op" == del ]]; then
+    rid=$(jq -r '.id // ""' <<<"$2"); [[ "$rid" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого правила"; return; }
+    # Удаляем только свои правила, не пересылку и не правила из других программ
+    r=$(web_rules "$1"); jq -e --arg r "$rid" '[.rules[]?.id] | index($r) != null' >/dev/null <<<"$r" || { werr "Нет такого правила"; return; }
+    jm "$(jq -cn --arg i "$id" --arg r "$rid" '[["x:MailRule/set", {accountId: $i, destroy: [$r]}, "0"]]')" >/dev/null 2>&1 || { werr "Не получилось удалить"; return; }
+    jq -cn '{ok: true, message: "Правило удалено"}'; return
+  fi
+  [[ "$op" == add ]] || { werr "Неизвестное действие"; return; }
+  kind=$(jq -r '.kind // ""' <<<"$2"); act=$(jq -r '.act // ""' <<<"$2"); to=$(jq -r '.to // ""' <<<"$2")
+  v=$(jq -r '.v // "" | gsub("[[:cntrl:]]"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[0:120]' <<<"$2")
+  [[ "$kind" =~ ^(from|subj)$ && "$act" =~ ^(move|read|flag|trash)$ ]] || { werr "Неизвестное правило"; return; }
+  [[ -n "${v// /}" ]] || { werr "Укажите, что искать"; return; }
+  [[ "$kind" == subj ]] || v="${v,,}"
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"], ["x:MailRule/get", {accountId: $i}, "1"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  n=$(jq --arg p "$RULE_PFX" '[.methodResponses[1][1].list[]? | select((.name // "") | startswith($p))] | length' <<<"$r")
+  (( n < 30 )) || { werr "Правил уже 30 — удалите лишние"; return; }
+  case "$act" in
+    move) fid=$(jq -r --arg t "$to" '[.methodResponses[0][1].list[]? | select(.id == $t) | .id][0] // empty' <<<"$r")
+          [[ -n "$fid" ]] || { werr "Выберите папку"; return; }
+          actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, stopProcessing: true}') ;;
+    trash) fid=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // empty' <<<"$r")
+           [[ -n "$fid" ]] || { werr "Нет папки «Корзина»"; return; }
+           actions=$(jq -cn --arg f "$fid" '{moveTo: {($f): true}, stopProcessing: true}') ;;
+    read) actions='{"addKeywords":{"$seen":true}}' ;;
+    flag) actions='{"addKeywords":{"$flagged":true}}' ;;
+  esac
+  cond=$(jq -cn --arg t "$([[ $kind == subj ]] && echo Subject || echo From)" --arg v "$v" '{matchAll: {"0": {"@type": $t, operator: "contains", values: {($v): true}}}}')
+  r=$(jm "$(jq -cn --arg i "$id" --arg nm "$RULE_PFX $kind $act" --argjson c "$cond" --argjson a "$actions" \
+      '[["x:MailRule/set", {accountId: $i, create: {r: {name: $nm, position: 10, conditions: $c, actions: $a}}}, "0"]]')" 2>&1) \
+    || { werr "Stalwart не сохранил правило: $(sed 's/^JMAP: //' <<<"$r" | head -c 200)"; return; }
+  jq -e '.methodResponses[0][1].created.r.id' >/dev/null 2>&1 <<<"$r" || { werr "Stalwart не сохранил правило"; return; }
+  jq -cn '{ok: true, message: "Правило добавлено — сработает для новых писем"}'
+}

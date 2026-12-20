@@ -136,6 +136,12 @@ web_events() {
     IFS=$'\t' read -r _ d n _ <"${f%.done}.info" 2>/dev/null || continue
     ev_add "$ts" "📦" "Письма скопированы: $b" "$d → $n$( (( a == 0 )) || echo " · ошибок: $e")" "" "$( (( a == 0 )) && echo ok || echo bad)"
   done
+  # Действия администратора из панели
+  if [[ -r "$ADM_LOG" ]]; then
+    while IFS=$'\t' read -r ts a b c; do
+      [[ "$ts" =~ ^[0-9]+$ ]] && ev_add "$ts" "🧑‍💼" "$a: $(adm_log_text "$b")" "$c" "" adm
+    done < <(tail -n 40 "$ADM_LOG")
+  fi
   # Перезагрузка
   ts=$(( now - $(cut -d. -f1 /proc/uptime) ))
   ev_add "$ts" "🔄" "Сервер запущен" "после перезагрузки" "" info

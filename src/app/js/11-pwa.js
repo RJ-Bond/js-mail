@@ -1,0 +1,279 @@
+// ---------- Приложение на телефоне и компьютере (PWA) и уведомления в браузере — только вне MAX
+let PWA = null;
+const PWA_ON = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (x) { return false; } };
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => null));
+  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) b.hidden = false; });
+}
+function pwaHtml() {
+  if (INMAX() || PREVIEW) return "";
+  const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : "Кнопка ниже или меню браузера → «Установить приложение».";
+  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt=""></span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
+    (PWA_ON() ? "" : '<div class="btns" id="pwai"' + (PWA ? "" : " hidden") + '><button id="pwab">' + ic("down") + "Установить приложение</button></div>") + "</div>";
+}
+function pwaBind() {
+  const b = $("#pwab"); if (!b) return;
+  b.onclick = async () => { if (!PWA) return toast("Установите через меню браузера", true); PWA.prompt(); const r = await PWA.userChoice.catch(() => null); if (r && r.outcome === "accepted") toast("Почта установлена"); PWA = null; $("#pwai").hidden = true; };
+}
+// Новые письма — уведомлением браузера, пока сайт открыт (в том числе свёрнутым)
+const BN = { on: () => !INMAX() && "Notification" in window && Notification.permission === "granted" && sget(LS, "jsm_bn") === "1", last: -1 };
+async function bnSet(on) {
+  if (!on) { sset(LS, "jsm_bn", ""); return true; }
+  if (!("Notification" in window)) { toast("Этот браузер не умеет уведомления", true); return false; }
+  const p = await Notification.requestPermission().catch(() => "denied");
+  if (p !== "granted") { toast("Браузер не разрешил уведомления — разрешите их в настройках сайта", true); return false; }
+  sset(LS, "jsm_bn", "1"); BN.last = UNREAD; return true;
+}
+setInterval(async () => {
+  if (!BN.on() || !ME || !ME.box || PREVIEW) return;
+  let r; try { r = await call0("me"); } catch (x) { return; }
+  const n = r.unread || 0;
+  if (BN.last >= 0 && n > BN.last) {
+    let t = "Новых писем: " + (n - BN.last), b = "";
+    try { const f = (await call0("myfolders")).folders.find((x) => x.role === "inbox"); const l = (await call0("mymails", { pos: 0, box: f.id })).list.filter((x) => !x.seen); if (l[0]) { t = l[0].from || t; b = l[0].subj || ""; } } catch (x) { /* без подробностей */ }
+    try { const reg = await navigator.serviceWorker.getRegistration(); const o = { body: b, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "jsm-new" }; if (reg) reg.showNotification(t, o); else new Notification(t, o); } catch (x) { /* не показали */ }
+  }
+  BN.last = n; if (n !== UNREAD) setUnread(n);
+}, 60000);
+// Длинный список в карточке: первые n строк и кнопка «Ещё N»
+function moreRows(card, n) {
+  if (!card) return;
+  const rows = [...card.querySelectorAll(":scope > .li")];
+  if (rows.length <= n + 1) return;
+  rows.slice(n).forEach((r) => (r.hidden = true));
+  const b = document.createElement("button");
+  b.className = "sec morer"; b.innerHTML = ic("down") + "Ещё " + (rows.length - n);
+  b.onclick = () => { rows.forEach((r) => (r.hidden = false)); b.remove(); };
+  card.appendChild(b);
+}
+// Ленты кнопок, которые не влезают по ширине: край тает, пока есть что прокрутить
+function segFade(el) { el.classList.toggle("ovf", el.scrollWidth > el.clientWidth + 4); el.classList.toggle("end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }
+let segRaf = 0;
+const segAll = () => { segRaf = 0; document.querySelectorAll(".seg:not(.fit), .tabsx").forEach(segFade); };
+new MutationObserver(() => { if (!segRaf) segRaf = requestAnimationFrame(segAll); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.classList && (t.classList.contains("seg") || t.classList.contains("tabsx"))) segFade(t); }, true);
+window.addEventListener("resize", () => { if (!segRaf) segRaf = requestAnimationFrame(segAll); });
+// Тихое обновление «Обзора» и «Событий» на компьютере раз в минуту, если ничего не открыто
+setInterval(async () => {
+  if (!wide() || !ME || document.hidden || !["dash", "events"].includes(TAB)) return;
+  if (document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+  const t = TAB, y = window.scrollY, n = go.n;
+  try { await VIEWS[t][2](); if (go.n !== n) { if (go.ok === go.n) go(TAB); } else window.scrollTo(0, y); } catch (x) { /* в следующий раз */ }
+}, 60000);
+function fab(on) {
+  let b = $("#fab");
+  if (!b) { b = document.createElement("button"); b.id = "fab"; b.className = "fab"; b.setAttribute("aria-label", "Быстрые действия"); b.title = "Новый ящик, приглашение, проверка, тест доставки, бэкап"; b.innerHTML = ic("plus") + "<span>Создать</span>"; b.onclick = quick; document.body.appendChild(b); }
+  b.hidden = !on;
+}
+// Текст бота (HTML MAX) → безопасный HTML: только b, i, u, s, code, pre и ссылки https
+function botHtml(t) {
+  const d = new DOMParser().parseFromString("<div>" + String(t || "") + "</div>", "text/html").body.firstChild, out = document.createElement("div");
+  const walk = (src, dst) => src.childNodes.forEach((n) => {
+    if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.textContent)); return; }
+    if (n.nodeType !== 1) return;
+    const tg = n.tagName.toLowerCase();
+    let x = null;
+    if (["b", "strong", "i", "em", "u", "s", "code", "pre"].includes(tg)) x = document.createElement(tg);
+    else if (tg === "a" && /^https:\/\//.test(n.getAttribute("href") || "")) { x = document.createElement("a"); x.href = n.getAttribute("href"); }
+    if (x) { walk(n, x); dst.appendChild(x); } else walk(n, dst);
+  });
+  if (d) walk(d, out);
+  return out.innerHTML;
+}
+// Экран бота в мини-приложении: текст и кнопки как в MAX
+function botPage(p, title) {
+  const m = page('<div id="bpg">' + SK.card(4) + "</div>", title || "Управление");
+  const box = m.querySelector("#bpg");
+  let cur = p;
+  const render = (r) => {
+    const sc = r.scr;
+    if (!sc) { box.innerHTML = '<div class="card">' + empty("check", r.note || "Готово", "Итог операции придёт в бот MAX.") + "</div>"; return; }
+    const lines = String(sc.text || "").split("\n").filter((l) => !/━━━/.test(l));
+    const crumb = /^<i>.*›<\/i>$/.test(lines[0] || "") ? lines.shift() : "";
+    const head = lines.shift() || "";
+    const rows = ((sc.attachments || [])[0] || { payload: { buttons: [] } }).payload.buttons || [];
+    box.innerHTML = '<div class="card bscr">' + (crumb ? '<div class="muted" style="font-size:12px;margin-bottom:2px">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + botHtml(head) + '</div><div class="bst">' + botHtml(lines.join("\n").replace(/^\n+/, "")) + "</div></div>" +
+      (rows.length ? '<div class="bkb">' + rows.map((row) => '<div class="bkr">' + row.filter((b) => b.type !== "open_app").map((b) =>
+        '<button class="' + (/^(⬅️|↩️|🏠|✖|🔄)/.test(b.text) ? "sec" : "") + '" data-bt="' + e(b.type) + '" data-bp="' + e(b.payload || b.url || "") + '">' + e(b.text) + "</button>").join("") + "</div>").join("") + "</div>" : "");
+    box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp)));
+  };
+  const ask = (w) => {
+    box.innerHTML = '<div class="card bscr"><div class="bsh">' + ic("pen") + ' <b>Жду ответ</b></div><div class="bst">' + e(w.prompt) + '</div><textarea id="bwt" rows="3" placeholder="Ваш ответ"></textarea><div class="btns"><button id="bws">' + ic("send") + 'Отправить</button><button class="sec" id="bwc">Отмена</button></div></div>';
+    const tx = box.querySelector("#bwt"); setTimeout(() => tx.focus(), 200);
+    box.querySelector("#bwc").onclick = () => run(cur);
+    box.querySelector("#bws").onclick = async () => {
+      const b = box.querySelector("#bws"); b.disabled = true;
+      try { const r = await call("adm_botwait", { kind: w.kind, arg: w.arg, text: tx.value }); if (r.note) toast(r.note); render(r); } catch (x) { fail(x); b.disabled = false; }
+    };
+  };
+  const press = (t, v) => {
+    hap("s");
+    if (t === "link") return openLink(v);
+    if (/^u\//.test(v)) { m.close(); return go(ME.box ? "my" : "setup"); }
+    run(v);
+  };
+  const run = async (v) => {
+    try {
+      const r = await call("adm_bot", { p: v });
+      if (r.wait) return ask(r.wait);
+      if (r.note) toast(r.note);
+      if (r.scr) cur = v;
+      if (r.scr || !box.querySelector(".bscr")) render(r);
+      m.querySelector(".pgc").scrollTop = 0;
+    } catch (x) { fail(x); }
+  };
+  m.refresh = () => run(cur);
+  run(p);
+  return m;
+}
+// Добавить почтовый домен
+function domainAdd() {
+  const m = sheet("<h3>" + ic("globe") + ' Новый почтовый домен</h3><p class="muted">Например, example.org. Сервер подключит домен к почте и пришлёт в бот MAX DNS-записи, которые нужно добавить у регистратора домена.</p><input id="dna" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.org"><div class="btns"><button class="big" id="dns">' + ic("plus") + "Добавить домен</button></div>");
+  const i = m.querySelector("#dna"); setTimeout(() => i.focus(), 250);
+  m.querySelector("#dns").onclick = async () => {
+    const v = i.value.trim().toLowerCase().replace(/^@/, "");
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) return toast("Это не похоже на домен", true);
+    const b = m.querySelector("#dns"); b.disabled = true;
+    try { await call("adm_botwait", { kind: "domadd", arg: "", text: v }); m.close(); hap("n", "success"); toast("Добавляю " + v + " — DNS-записи придут в бот"); } catch (x) { fail(x); b.disabled = false; }
+  };
+}
+// Выпадающие списки — в стиле приложения: кнопка и шторка с вариантами вместо системного окна.
+// Один вариант — просто текст. Значение остаётся в скрытом <select>, код работает с ним как раньше.
+function upSel(sel) {
+  if (sel.dataset.up) return;
+  sel.dataset.up = "1";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "fsel";
+  const one = () => sel.options.length < 2;
+  const lab = () => { const o = sel.options[sel.selectedIndex]; b.disabled = one(); b.classList.toggle("one", one()); b.innerHTML = "<span>" + e(o ? o.text : "—") + "</span>" + (one() ? "" : ic("chev", "dn")); };
+  sel.hidden = true; sel.after(b); lab();
+  sel.addEventListener("change", lab);
+  b.onclick = () => {
+    const m = sheet("<h3>" + e(sel.dataset.t || "Выберите") + '</h3><div class="fopts">' + [...sel.options].map((o, i) =>
+      '<button type="button" class="' + (i === sel.selectedIndex ? "on" : "") + '" data-i="' + i + '"><span>' + e(o.text) + "</span>" + (i === sel.selectedIndex ? ic("check") : "") + "</button>").join("") + "</div>");
+    m.querySelectorAll("[data-i]").forEach((x) => (x.onclick = () => { sel.selectedIndex = Number(x.dataset.i); sel.dispatchEvent(new Event("change", { bubbles: true })); hap("s"); m.close(); }));
+  };
+}
+new MutationObserver(() => document.querySelectorAll("select:not([data-up])").forEach(upSel)).observe(document.documentElement, { childList: true, subtree: true });
+// Выбор размера ящика: кнопки 1…100 ГБ, «без ограничения», «другое»; up — только больше этого
+const QSTEPS = [1, 2, 5, 10, 20, 50, 100];
+function qPicker(el, cur, used, up) {
+  let v = cur;
+  const steps = QSTEPS.filter((g) => !up || g > up).concat([0]), custom = !steps.includes(cur) && cur != null && !up;
+  el.innerHTML = '<div class="chips qchips">' + steps.map((g) => '<button type="button" class="chip' + (!custom && g === cur ? " on" : "") + '" data-g="' + g + '">' + (g ? g + " ГБ" : "∞ Без ограничения") + "</button>").join("") +
+    (up ? "" : '<button type="button" class="chip' + (custom ? " on" : "") + '" data-g="x">' + ic("pen") + "Другое</button>") + "</div>" +
+    '<input type="number" class="qx" min="1" max="10000" inputmode="numeric" placeholder="Сколько ГБ"' + (custom ? ' value="' + cur + '"' : " hidden") + '><div class="qpv"></div>';
+  const x = el.querySelector(".qx"), pv = el.querySelector(".qpv");
+  const show = () => {
+    if (used == null || !(v >= 0)) { pv.innerHTML = ""; return; }
+    if (v === 0) { pv.innerHTML = '<div class="muted" style="margin-top:8px">Без ограничения — ящик может занять всё свободное место на сервере.</div>'; return; }
+    const qb = v * 1073741824;
+    pv.innerHTML = usage(used, qb) + (used > qb ? '<div class="qwarn">' + ic("x") + "Меньше, чем уже занято (" + fmtB(used) + "), — новые письма перестанут приходить, пока не освободится место.</div>" : "");
+  };
+  el.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
+    el.querySelectorAll("[data-g]").forEach((c) => c.classList.toggle("on", c === b)); hap("s");
+    if (b.dataset.g === "x") { x.hidden = false; x.focus(); x.oninput(); } else { x.hidden = true; v = Number(b.dataset.g); }
+    show();
+  }));
+  x.oninput = () => { v = Math.floor(Number(x.value)); if (!(v >= 1 && v <= 10000)) v = NaN; show(); };
+  if (up && !steps.includes(v)) v = NaN;
+  show();
+  return { val: () => v };
+}
+const qLabel = (g) => (g > 0 ? g + " ГБ" : "без ограничения");
+// Одобрить заявку: новый ящик — с выбором размера
+async function regApprove(b, after) {
+  const id = b.dataset.ok;
+  if (b.dataset.k !== "new") { b.disabled = true; try { const r = await call("adm_regok", { id: id }); toast(r.message || "Готово"); after(); } catch (x) { fail(x); b.disabled = false; } return; }
+  let dq = 0;
+  try { dq = (await call("adm_users")).reg.quota || 0; } catch (x) { /* размер по умолчанию — без ограничения */ }
+  const m = sheet("<h3>" + ic("userp") + ' Создать ящик</h3><p class="muted">' + e(b.dataset.n || "") + " · <b>" + e(b.dataset.a || "") + '</b><br>Пароль бот пришлёт человеку сам.</p><div class="lbl">Размер ящика</div><div id="aqp"></div><div class="btns"><button class="big" id="aqs">' + ic("ok") + "Создать ящик</button></div>");
+  const qp = qPicker(m.querySelector("#aqp"), dq, null);
+  m.querySelector("#aqs").onclick = async () => {
+    const q = qp.val(); if (!Number.isInteger(q)) return toast("Укажите размер в ГБ", true);
+    const s2 = m.querySelector("#aqs"); s2.disabled = true;
+    try { const r = await call("adm_regok", { id: id, q: q }); m.close(); hap("n", "success"); toast(r.message || "Готово"); after(); } catch (x) { fail(x); s2.disabled = false; }
+  };
+}
+// Пользователь: попросить больше места
+function quotaReq(d) {
+  const cur = Math.round(d.q / 1073741824);
+  const m = sheet("<h3>" + ic("disk") + ' Больше места</h3><p class="muted">Сейчас: ' + qLabel(cur) + ", занято " + fmtB(d.used) + '. Сколько нужно? Администратор получит запрос, а ответ придёт в бот.</p><div id="rqp"></div><div class="btns"><button class="big" id="rqs">' + ic("send") + "Отправить запрос</button></div>");
+  const qp = qPicker(m.querySelector("#rqp"), null, d.used, cur || 0);
+  m.querySelector("#rqs").onclick = async () => {
+    const q = qp.val(); if (!Number.isInteger(q)) return toast("Выберите размер", true);
+    const b = m.querySelector("#rqs"); b.disabled = true;
+    try { await call("myquotareq", { gb: q }); m.close(); hap("n", "success"); toast("Запрос отправлен — ответ придёт в бот"); } catch (x) { fail(x); b.disabled = false; }
+  };
+}
+// Новый ящик прямо из панели
+async function newBox() {
+  const d = await call("boxes");
+  if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
+  const m = sheet("<h3>" + ic("userp") + " Новый ящик</h3>" +
+    '<div class="lbl">Адрес</div><div class="addr"><input id="nl" placeholder="ivan" autocapitalize="off" autocomplete="off" spellcheck="false"><span>@</span><select id="nd" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div class="lbl">Имя владельца</div><input id="nn" placeholder="Иван Петров" autocomplete="off">' +
+    '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
+    '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
+    '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
+  const nl = m.querySelector("#nl"), nqp = qPicker(m.querySelector("#nqp"), d.quota || 0, null);
+  nl.addEventListener("input", () => {
+    const v = nl.value; if (!v.includes("@")) return;
+    const k = v.indexOf("@"), dd = v.slice(k + 1).toLowerCase(); nl.value = v.slice(0, k);
+    const o = [...m.querySelectorAll("#nd option")].find((x) => x.value === dd); if (o) { m.querySelector("#nd").value = o.value; m.querySelector("#nd").dispatchEvent(new Event("change")); }
+  });
+  m.querySelector("#nc").onclick = async () => {
+    const l = nl.value.trim().toLowerCase(), q = nqp.val();
+    if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(l)) return toast("Имя ящика: латиница, цифры, точка, дефис", true);
+    if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
+    const b = m.querySelector("#nc"); b.disabled = true;
+    try { const r = await call("adm_boxadd", { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q }); m.close(); boxCreated(r); }
+    catch (x) { fail(x); b.disabled = false; }
+  };
+}
+function boxCreated(r) {
+  const txt = "Ваша почта на " + ME.host + "\nЛогин: " + r.addr + "\nПароль: " + r.password + "\nСервер: " + ME.host + " (IMAP 993 и SMTP 465, SSL)";
+  const m = sheet("<h3>" + ic("ok") + " Ящик создан</h3>" + '<div class="muted">Логин</div><div class="secret">' + e(r.addr) + '</div><div class="muted">Пароль — показывается один раз</div><div class="secret">' + e(r.password) + "</div>" +
+    '<div class="btns"><button id="c1">' + ic("copy") + 'Пароль</button><button class="sec" id="c2">' + ic("copy") + 'Всё вместе</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="o1">' + ic("in") + "Открыть ящик</button></div>" +
+    '<p class="muted">Передайте данные владельцу лично. Пароль потом можно сменить на странице ящика.</p>');
+  m.querySelector("#c1").onclick = () => copyText(r.password, "Пароль скопирован");
+  m.querySelector("#c2").onclick = () => copyText(txt);
+  m.querySelector("#s1").onclick = () => share(txt);
+  m.querySelector("#o1").onclick = () => { m.close(); boxSheet(r.addr); };
+  if (TAB === "boxes") vBoxes();
+}
+// Приглашение: из «+» и из вкладки «Пользователи»
+async function newInvite() {
+  const d = await call("boxes");
+  if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
+  const m = sheet("<h3>" + ic("ticket") + ' Приглашение</h3><p class="muted">По ссылке пользователь откроет бота в MAX, и ящик создастся сразу, без вашего подтверждения.</p>' +
+    '<div class="form"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
+    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+    '<div class="btns"><button id="ia">' + ic("ticket") + "Создать</button></div>");
+  m.querySelector("#ia").onclick = async () => {
+    const b = m.querySelector("#ia"); b.disabled = true;
+    try { const r = await call("adm_invadd", { domain: m.querySelector("#idom").value, n: Number(m.querySelector("#in").value), days: Number(m.querySelector("#idy").value) }); m.close(); invCreated(r); if (TAB === "people") vPeople(); }
+    catch (x) { fail(x); b.disabled = false; }
+  };
+}
+function invCreated(r) {
+  const m = sheet("<h3>" + ic("ticket") + " Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку пользователям: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="q1">' + ic("qr") + "QR-код</button></div>" : "<p>Код приглашения: <code>" + e(r.code) + "</code> — его можно прислать боту сообщением.</p>") +
+    (r.web ? '<div class="lbl">Ссылка для сайта — без MAX</div><div class="secret">' + e(r.web) + '</div><div class="btns"><button class="sec" id="c2">' + ic("copy") + 'Копировать</button><button class="sec" id="q2">' + ic("qr") + "QR-код</button></div>" : ""));
+  if (r.web) { m.querySelector("#c2").onclick = () => copyText(r.web, "Ссылка скопирована"); m.querySelector("#q2").onclick = () => { m.close(); qrSheet(r.web); }; }
+  if (r.link) { m.querySelector("#q1").onclick = () => { m.close(); qrSheet(r.link); }; m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", r.link); }
+}
+// Подпись к письмам
+const sigRow = (sig) => '<div class="tg lnk" data-sig><span class="tl"><span class="tic">' + ic("pen") + '</span><span class="tt">Подпись<small>' + (sig ? "«" + e(sig.split("\n").filter(Boolean).slice(0, 2).join(" · ").slice(0, 48)) + "»" : "не задана") + "</small></span></span>" + ic("chev", "chev") + "</div>";
+function sigSheet(cur, name, addr, save) {
+  const tpl = "С уважением,\n" + (name || "Имя Фамилия") + "\n" + addr;
+  const m = sheet("<h3>" + ic("pen") + " Подпись</h3>" + '<textarea id="sg" rows="5" placeholder="' + e(tpl) + '">' + e(cur || "") + "</textarea>" +
+    '<div class="btns"><button id="sv">Сохранить</button>' + (cur ? "" : '<button class="sec" id="st">Шаблон</button>') + '<button class="sec" id="sc">' + ic("copy") + "Скопировать</button>" + (cur ? '<button class="sec" id="sd">' + ic("trash") + "Убрать</button>" : "") + "</div>" +
+    '<p class="muted">Подпись хранится на почтовом сервере. В Thunderbird, Outlook и почте на телефоне подпись задаётся в самой программе — скопируйте её туда: Thunderbird — «Параметры учётной записи» → «Текст подписи»; iPhone — «Настройки» → «Почта» → «Подпись»; Android — настройки учётной записи → «Подпись».</p>');
+  const ta = m.querySelector("#sg");
+  const save2 = async (t) => { try { await save(t); toast(t ? "Подпись сохранена" : "Подпись убрана"); m.close(); } catch (x) { fail(x); } };
+  m.querySelector("#sv").onclick = () => save2(ta.value.replace(/\s+$/, ""));
+  m.querySelector("#sc").onclick = () => { const t = ta.value.trim(); if (!t) return toast("Подпись пустая", true); copyText(t, "Подпись скопирована"); };
+  if (m.querySelector("#st")) m.querySelector("#st").onclick = () => { ta.value = tpl; ta.focus(); };
+  if (m.querySelector("#sd")) m.querySelector("#sd").onclick = () => save2("");
+}

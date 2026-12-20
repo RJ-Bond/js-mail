@@ -1431,7 +1431,7 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 #pfbot a{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 /* Ящик без ограничения размера: та же полоса, пунктиром */
 .bar.inf{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
-/* «Люди»: переключатель в строке, кнопки приглашения в одну строку */
+/* «Пользователи»: переключатель в строке, кнопки приглашения в одну строку */
 .nw{white-space:nowrap}
 .swv{display:inline-block;position:relative;width:44px;height:26px;border-radius:99px;background:var(--line);transition:background .2s;vertical-align:middle}
 .swv i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
@@ -1454,3 +1454,28 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
   #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk{margin-top:0!important}
   #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk svg{margin-top:0!important}
 }
+/* Важное, переписка, отписка */
+.msh{display:flex;align-items:flex-start;gap:8px}
+.msh .msubj{flex:1;min-width:0}
+.mstar{background:none;box-shadow:none;color:var(--mute);padding:6px;border-radius:10px;flex:none}
+.mstar .ico{width:22px;height:22px}
+.mstar.on{color:#f59e0b}.mstar.on .ico{fill:#f59e0b}
+.mfl{color:#f59e0b;display:inline-flex;margin-right:4px}.mfl .ico{width:14px;height:14px;fill:#f59e0b;vertical-align:-2px}
+.tnb{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--mute);text-align:center;line-height:16px;vertical-align:1px}
+.unsub{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 10px;border-radius:12px;background:var(--bg);font-size:13px;color:var(--mute)}
+.unsub .ico{width:16px;height:16px}
+.unsub span{flex:1}
+.unsub button{padding:6px 12px;font-size:13px}
+.li.thr.new .a{font-weight:700}
+/* Правила для входящих */
+.rform{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.rform input,.rform select{margin:0;width:100%}
+#rlist .ib{padding:8px 10px;flex:none}
+/* Почта как приложение */
+.pwa .status .ic{background:none;padding:0;overflow:hidden}
+.pwa .status .ic img{width:100%;height:100%;border-radius:12px;display:block}
+/* Отчёт за месяц */
+.rph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.rph b{font-size:17px}
+.rph .ib{padding:8px 10px}
+.rpt{white-space:pre-wrap;line-height:1.55;font-size:14.5px}

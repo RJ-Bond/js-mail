@@ -231,6 +231,8 @@ mb_mail_act() {
   case "$3" in
     unread) kw=$(jq -c 'del(."$seen")' <<<"$kw"); msg="Отмечено непрочитанным" ;;
     read) kw=$(jq -c '. + {"$seen": true}' <<<"$kw"); msg="Отмечено прочитанным" ;;
+    flag) kw=$(jq -c '. + {"$flagged": true}' <<<"$kw"); msg="Отмечено как важное" ;;
+    unflag) kw=$(jq -c 'del(."$flagged")' <<<"$kw"); msg="Отметка снята" ;;
     spam) to=junk; kw=$(jq -c '. + {"$junk": true}' <<<"$kw"); msg="Перенесено в «Спам»" ;;
     notspam) to=inbox; kw=$(jq -c '. + {"$notjunk": true}' <<<"$kw"); msg="Перенесено во «Входящие»" ;;
     restore) to=inbox; msg="Возвращено во «Входящие»" ;;
@@ -333,7 +335,7 @@ web_boxes() {
       send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
 }
 
-# Вкладка «Люди»: настройки регистрации, заявки, пользователи MAX, приглашения
+# Вкладка «Пользователи»: настройки регистрации, заявки, пользователи MAX, приглашения
 web_users() {
   local doms invs reqs users bu
   reg_load; req_prune; inv_prune 2>/dev/null || true

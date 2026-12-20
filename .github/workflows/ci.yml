@@ -112,6 +112,7 @@ jobs:
           grep -q 'пересылка/автоответ' /tmp/maillog.txt
           docker exec vps js-mail mailbox forward ci off
           docker exec vps js-mail mailbox vacation ci off
+          docker exec vps bash /src/tests/web-api.sh ci@example.net
           docker exec vps js-mail spam allow ci @example.org
           docker exec vps js-mail spam allowed | grep -q '@example.org'
           docker exec vps js-mail spam disallow ci @example.org

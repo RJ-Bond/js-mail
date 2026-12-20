@@ -90,6 +90,23 @@ report_month() (
   f2b=$( { cat /var/log/fail2ban.log /var/log/fail2ban.log.1 2>/dev/null; zcat /var/log/fail2ban.log.*.gz 2>/dev/null; } | grep -c "^$m.* Ban ")
   bans=$(stats_sum "$m" ban)
   L+=("" "🛡️ Заблокировано атак: <b>$(( f2b + bans ))</b> (Fail2ban: $f2b, Stalwart: $bans)")
+  # Люди, бэкапы, проверка, действия администратора
+  local t0 t1 nu na lb hn
+  t0=$(date -d "$m-01" +%s); t1=$(date -d "$nxt-01" +%s)
+  nu=$(awk -F'\t' -v a="$t0" -v b="$t1" '$6 >= a && $6 < b' "$MU_FILE" 2>/dev/null | wc -l)
+  (( nu == 0 )) || L+=("👤 Новых пользователей в MAX: <b>$nu</b>")
+  na=$(awk -F'\t' -v a="$t0" -v b="$t1" '$1 >= a && $1 < b' "$BASE_DIR/admin-actions.log" 2>/dev/null | wc -l)
+  (( na == 0 )) || L+=("🧑‍💼 Действий администратора в панели: $na")
+  if [[ -r "$BASE_DIR/last-backup" ]]; then
+    lb=$(<"$BASE_DIR/last-backup")
+    L+=("💾 Последний бэкап: $(date -d "@$lb" +%d.%m.%Y 2>/dev/null)$( (( $(date +%s) - lb > 3 * 86400 )) && echo " — <b>давно, проверьте бэкапы</b>")")
+  else
+    L+=("💾 <b>Бэкапы не настроены</b> — если с сервером что-то случится, почту не вернуть (sudo js-mail → «Бэкапы»)")
+  fi
+  if [[ -r "$HEALTH_LAST" ]]; then
+    read -r _ hn _ <"$HEALTH_LAST" || hn=""
+    if [[ "$hn" == "0" ]]; then L+=("🩺 Проверка сейчас: всё в порядке"); elif [[ -n "$hn" ]]; then L+=("🩺 Проверка сейчас: <b>$hn $(plural "$hn" проблема проблемы проблем)</b> — откройте «Проверку»"); fi
+  fi
   # Nextcloud
   if nc_ready 2>/dev/null; then
     n=$(nc_occ user:list --output=json 2>/dev/null | jq 'length' 2>/dev/null)
@@ -97,6 +114,8 @@ report_month() (
   fi
   local text
   text=$(mx_msg "📅" "Отчёт за $mname" "${L[@]}")
+  # Для мини-приложения: только текст, без отправки в MAX
+  if [[ "${REPORT_TEXT:-0}" == "1" ]]; then printf '%s' "$text"; return 0; fi
   if [[ "${REPORT_QUIET:-0}" != "1" ]]; then
     hdr "📅 ОТЧЁТ ЗА $mname"
     sed -e '1,2d' -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' -e 's/^/   /' <<<"$text"

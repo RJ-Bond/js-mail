@@ -1,0 +1,86 @@
+// Свой код — в своей области: скрипт MAX объявляет глобальные e, d, f
+(() => {
+"use strict";
+const W = window.WebApp || null;
+const $ = (s) => document.querySelector(s);
+const e = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Ошибка скрипта — на экран, а не вечная «Загрузка…»
+window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>'; });
+function unsplash() { const s = $("#splash"); if (!s) return; s.classList.add("out"); setTimeout(() => s.remove(), 400); }
+const wide = () => !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
+// Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
+const store = (kind) => { try { const s = window[kind]; s.getItem("x"); return s; } catch (x) { return null; } };
+const SS = store("sessionStorage"), LS = store("localStorage");
+const sget = (st, k) => { try { return (st && st.getItem(k)) || ""; } catch (x) { return ""; } };
+const sset = (st, k, v) => { try { if (st) { if (v) st.setItem(k, v); else st.removeItem(k); } } catch (x) { /* запрещено */ } };
+const API = "/js-mail-app/api";
+let SID = sget(SS, "jsm_sid"), ME = null, TAB = "", PLAT = "";
+const hp = new URLSearchParams(location.hash.slice(1));
+let TOKEN = hp.get("t") || "";
+// В обычном браузере — сохранённый вход с сайта (30 дней)
+const INMAX = () => !!(W && W.initData);
+if (!SID && !TOKEN && !INMAX()) SID = sget(LS, "jsm_wsid");
+if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
+
+// Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
+let PREVIEW = null;
+const PV_RO = ["myquotareq", "mypass", "myapp", "myfwd", "myvac", "mywatch", "mysig", "profile", "mymail", "mymails", "mymailact", "myclean", "myappdel", "mynotme", "myask", "mychat", "myonb", "mywprefs", "myqr", "regdo", "reglink", "reglinkchk", "mysend", "myatt", "myfolder", "mylogoutall", "mywelcome", "mycontacts", "mysched", "myschedx", "myimport", "myprofset", "myname", "myrec", "mydraft", "myrules", "myrule"];
+const myBox = () => (PREVIEW ? PREVIEW.a : ME.box);
+// Готовые ответы: общий стартовый запрос, предзагрузка, последние данные с прошлого раза
+const PRE = new Map();
+const preKey = (a, x) => a + " " + JSON.stringify(x || {});
+const preHas = (k) => !!(PRE.get(k) && !PRE.get(k).old && Date.now() < PRE.get(k).t);
+function prePut(a, x, p, ttl) { const k = preKey(a, x); PRE.set(k, { t: Date.now() + (ttl || 30000), p }); p.catch(() => { if (PRE.get(k) && PRE.get(k).p === p) PRE.delete(k); }); }
+// Несколько читающих запросов одним; старый сервер без «multi» — каждый отдельно, как обычно
+function preMulti(list, quiet) {
+  const ds = list.map((x) => { let ok, no; const p = new Promise((a, b) => { ok = a; no = b; }); if (!quiet) prePut(x[0], x[1], p); else p.catch(() => {}); return { ok, no, p }; });
+  call0("multi", { list: list.map((x) => ({ action: x[0], args: x[1] || {} })) }).then((r) => {
+    ds.forEach((d, i) => { const o = (r.res || [])[i]; if (o && !o.error) d.ok(o); else d.no(new Error((o && o.error) || "нет ответа")); });
+  }).catch((x) => ds.forEach((d) => d.no(x)));
+  return ds.map((d) => d.p.then((o) => { BC.put(list[ds.indexOf(d)][0], list[ds.indexOf(d)][1], o); return o; }));
+}
+// Последние «Мой ящик», папки и первая страница писем: показываем сразу, свежие — следом.
+// Запомненный вход и MAX — до 2 суток на устройстве, иначе только до закрытия вкладки
+const BC = {
+  st: () => (INMAX() || sget(LS, "jsm_wsid") ? LS : SS),
+  who: () => { try { return SID.startsWith("w.") ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
+  keep: ["me", "my", "my_more", "myfolders", "mymails", "dash"],
+  get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
+  put(a, x, r) {
+    if (PREVIEW || !BC.keep.includes(a) || (x && x.pos) || (a === "mymails" && x && x.q)) return;
+    const w = BC.who(); if (!w) return;
+    let o = BC.get() || { w, d: {} };
+    o.w = w; o.at = Date.now(); o.d[preKey(a, x)] = r;
+    if (a === "mymails") Object.keys(o.d).filter((k) => k.startsWith("mymails ") && k !== preKey(a, x)).forEach((k) => delete o.d[k]);
+    try { const t = JSON.stringify(o); if (t.length < 400000) sset(BC.st(), "jsm_boot", t); } catch (y) { /* место кончилось */ }
+  },
+  clear() { sset(LS, "jsm_boot", ""); sset(SS, "jsm_boot", ""); },
+};
+async function call(action, args) {
+  if (!PREVIEW) {
+    const k = preKey(action, args), h = PRE.get(k);
+    if (h) { PRE.delete(k); if (Date.now() < h.t) return h.p.catch(() => call(action, args)); }
+  }
+  if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
+  const bs = busyOn(action, args || {});
+  try { const r = await call0(action, args); BC.put(action, args, r); return r; } finally { busyOff(bs); }
+}
+async function call0(action, args) {
+  const q = { action, args: args || {} };
+  if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData; else if (TOKEN) { q.token = TOKEN; TOKEN = ""; }
+  let r, o;
+  const ac = typeof AbortController === "function" ? new AbortController() : null;
+  const tm = setTimeout(() => { if (ac) ac.abort(); }, 70000);
+  try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q), signal: ac ? ac.signal : undefined }); o = await r.json(); }
+  catch (x) { throw new Error(x && x.name === "AbortError" ? "Сервер не ответил за минуту. На сервере: sudo js-mail web status" : "Нет связи с сервером"); }
+  finally { clearTimeout(tm); }
+  if (r.status === 401) {
+    BC.clear();
+    if (SID && SID.startsWith("w.")) sset(LS, "jsm_wsid", "");
+    if (SID) { SID = ""; sset(SS, "jsm_sid", ""); if (W && W.initData) return call(action, args); }
+    throw new Error("auth");
+  }
+  if (o.sid) { SID = o.sid; sset(SS, "jsm_sid", SID); if (SID.startsWith("w.")) sset(LS, "jsm_wsid", SID); }
+  if (o.error) throw new Error(o.error);
+  return o;
+}

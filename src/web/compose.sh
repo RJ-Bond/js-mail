@@ -96,3 +96,38 @@ mb_mail_send() {
   return 0
 }
 
+
+# Черновик в папке «Черновики» (виден во всех программах). АДРЕС ARGS{to,cc,subj,text,did} → id
+# did — прежний черновик этого письма: он заменяется новым. Отложенные письма не трогаем.
+draft_drop() { # ID_ЯЩИКА ID_ПИСЬМА — удалить свой черновик (только с меткой $draft, не отложенный)
+  [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
+  awk -F'\t' -v e="$2" '$4 == e { f = 1 } END { exit !f }' "$SCHED_FILE" 2>/dev/null && return 0
+  local r
+  r=$(jm "$(jq -cn --arg i "$1" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e], properties: ["keywords"]}, "0"]]')" 2>/dev/null) || return 0
+  jq -e '.methodResponses[0][1].list[0].keywords["$draft"] == true' >/dev/null 2>&1 <<<"$r" || return 0
+  jm "$(jq -cn --arg i "$1" --arg e "$2" '[["Email/set", {accountId: $i, destroy: [$e]}, "0"]]')" >/dev/null 2>&1 || true
+}
+web_draft() {
+  local a="$1" args="$2" id r drafts to cc subj text did fname eid
+  id=$(mb_resolve "$a"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  # Адреса в черновике могут быть недописаны — берём то, что разбирается
+  to=$(mail_addrs "$(jq -r '.to // ""' <<<"$args")" 2>/dev/null) || to='[]'
+  cc=$(mail_addrs "$(jq -r '.cc // ""' <<<"$args")" 2>/dev/null) || cc='[]'
+  subj=$(jq -r '.subj // "" | gsub("[\\r\\n\\t]+"; " ") | .[0:250]' <<<"$args")
+  text=$(jq -r '.text // "" | .[0:100000]' <<<"$args")
+  did=$(jq -r '.did // ""' <<<"$args")
+  [[ -n "${subj//[[:space:]]/}${text//[[:space:]]/}" || "$to" != "[]" ]] || { werr "Черновик пустой"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  drafts=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "drafts")][0].id // empty' <<<"$r")
+  [[ -n "$drafts" ]] || { werr "В ящике нет папки «Черновики»"; return; }
+  fname=$(prof_dn "$a" 2>/dev/null || true)
+  r=$(jm "$(jq -cn --arg i "$id" --arg a "$a" --arg fn "$fname" --argjson t "$to" --argjson c "$cc" --arg sj "$subj" --arg tx "$text" --arg b "$drafts" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$draft": true, "$seen": true},
+        from: [{email: $a} + (if $fn != "" then {name: $fn} else {} end)], to: $t, subject: $sj,
+        bodyValues: {t: {value: $tx}}, textBody: [{partId: "t", type: "text/plain"}]} + (if ($c | length) > 0 then {cc: $c} else {} end))}}, "0"]]')" 2>&1) \
+    || { werr "Черновик не сохранился"; return; }
+  eid=$(jq -r '.methodResponses[0][1].created.e.id // empty' <<<"$r")
+  [[ -n "$eid" ]] || { werr "Черновик не сохранился"; return; }
+  [[ -z "$did" || "$did" == "$eid" ]] || draft_drop "$id" "$did"
+  jq -cn --arg i "$eid" '{ok: true, id: $i}'
+}
