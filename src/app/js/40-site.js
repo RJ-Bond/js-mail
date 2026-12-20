@@ -53,3 +53,54 @@ function passSheet(a, mine, after) {
   P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); if (P.value && !P2.value) P2.focus(); else go(); } });
   P2.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
 }
+// ---------- «Это вы?» после входа с нового места: карточка на «Мой ящик» и страница по ссылке из письма
+const lcRows = (x) => '<div class="lcr">' + ic("globe") + "<span>IP <b>" + e(x.ip) + "</b>" + (x.org ? " · " + e(x.org) : "") + "</span></div>" +
+  '<div class="lcr">' + ic("phone") + "<span>" + e(x.ln || "") + '</span></div><div class="lcr">' + ic("clock") + "<span>" + e(fmtDT(new Date(x.ts * 1000).toISOString())) + " · " + ago(x.ts) + "</span></div>";
+const lcDone = (r) => '<div class="lcd ' + (r.st === "no" ? "bad" : "ok") + '">' + ic(r.st === "no" ? "shield" : "check") + "<span>" + e(r.message || (r.st === "no" ? "Отмечено: вход не ваш" : "Отмечено: это вы")) + "</span></div>";
+function lcCards(host) {
+  if (!host) return;
+  call0("mylc").then((r) => {
+    const L = (r.list || []).slice(0, 2).filter((x) => !host.querySelector('.lcc[data-lc="' + x.c + '"]'));
+    if (!L.length || !host.isConnected) return;
+    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + " Вход с нового места — это вы?</h2>" + lcRows(x) +
+      '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + "Это не я</button></div></div>").join(""));
+    host.querySelectorAll(".lcc[data-lc]").forEach((c) => c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
+      const v = b.dataset.lv;
+      if (v === "no" && !(await ask("Отметить вход как чужой? Адрес заблокируем на 30 дней, входы на сайте завершатся — затем смените пароль."))) return;
+      b.disabled = true;
+      try {
+        const z = await call("mylc", { op: v, c: c.dataset.lc });
+        hap("n", v === "no" ? "warning" : "success");
+        c.querySelector(".btns").outerHTML = lcDone(z);
+        if (v === "ok") setTimeout(() => { c.classList.add("lcgo"); setTimeout(() => c.remove(), 400); }, 1800);
+        else { c.insertAdjacentHTML("beforeend", '<div class="btns"><button id="lcpw">' + ic("key") + "Сменить пароль</button></div>"); c.querySelector("#lcpw").onclick = () => passSheet(ME.box, true); }
+      } catch (x) { fail(x); b.disabled = false; }
+    })));
+  }).catch(() => null);
+}
+// Страница по ссылке из письма: ?lc=КОД&v=ok|no — без входа, решение только по нажатию (сканеры писем ссылку открывают сами)
+const LC = (() => { try { const q = new URLSearchParams(location.search), c = q.get("lc") || ""; return /^[0-9a-f]{24}$/.test(c) ? { c: c, v: q.get("v") === "no" ? "no" : q.get("v") === "ok" ? "ok" : "" } : null; } catch (x) { return null; } })();
+async function vLc() {
+  $("#tabs").hidden = true; fab(false);
+  try { history.replaceState(null, "", location.pathname); } catch (x) { /* не важно */ }
+  const M = $("#main");
+  M.innerHTML = '<div class="card">' + SK.rows(3) + "</div>";
+  let d;
+  try { d = await pre("wlc", { c: LC.c }); } catch (x) { M.innerHTML = '<div class="lcw">' + errBox(x.message) + '<div class="btns"><a class="btn sec" href="' + location.pathname + '">Войти в почту</a></div></div>'; return; }
+  const draw = (r) => {
+    const open = r.st === "new";
+    M.innerHTML = '<div class="lcw"><div class="card lcc lcp"><span class="lci">' + ic("lock") + "</span><h2>Вход в ящик с нового места</h2>" +
+      '<div class="muted" style="margin:-2px 0 10px">' + e(r.a) + "</div>" + lcRows(r) +
+      (open ? (LC.v ? '<div class="muted lch">' + (LC.v === "no" ? "Вы нажали «Это не я» в письме — подтвердите здесь." : "Вы нажали «Это я» в письме — подтвердите здесь.") + "</div>" : "") +
+        '<div class="btns"><button data-lv="ok"' + (LC.v === "no" ? ' class="sec"' : "") + ">" + ic("check") + 'Это я</button><button class="' + (LC.v === "no" ? "dngf" : "sec dng") + '" data-lv="no">' + ic("ban") + "Это не я</button></div>"
+        : lcDone(r) + (r.st === "no" ? '<p class="muted">Смените пароль: войдите в почту → «Профиль» → «Новый пароль». Не помните пароль — на странице входа «Забыли пароль?».</p>' : "")) +
+      '<div class="btns"><a class="btn sec" href="' + location.pathname + '">' + ic("mail") + "Войти в почту</a></div></div></div>";
+    M.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
+      const v = b.dataset.lv;
+      if (v === "no" && !(await ask("Отметить вход как чужой? Адрес заблокируем на 30 дней, входы на сайте завершатся — затем смените пароль."))) return;
+      b.disabled = true;
+      try { const z = await pre("wlc", { c: LC.c, v: v }); hap("n", v === "no" ? "warning" : "success"); draw(z); } catch (x) { fail(x); b.disabled = false; }
+    }));
+  };
+  draw(d);
+}

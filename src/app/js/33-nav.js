@@ -57,6 +57,7 @@ async function start() {
   let inMaxHost = false;
   try { inMaxHost = window.self !== window.top || !!window.WebViewHandler || /WebApp/i.test(location.hash + sget(SS, "WebAppPlatform")); } catch (x) { inMaxHost = true; }
   for (let i = 0; inMaxHost && W && !W.initData && !SID && !TOKEN && i < 20; i++) await new Promise((ok) => setTimeout(ok, 100));
+  if (LC && !INMAX()) { unsplash(); await prefsP; return vLc(); }
   if (!SID && !TOKEN && !INMAX()) { unsplash(); await prefsP; return vLogin(); }
   const slow = setTimeout(() => { unsplash(); $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   // Что нужно первому экрану — одним запросом; с прошлого раза — показываем сразу, свежее следом

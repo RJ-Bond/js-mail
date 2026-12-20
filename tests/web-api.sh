@@ -118,5 +118,23 @@ r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: $
 MB_RES_CACHE=0; [[ -z "$(mb_resolve "$B2")" ]] && echo "  ✔ ящика больше нет" || { echo "  ✖ ящик остался"; FAILS=$(( FAILS + 1 )); }; N=$(( N + 1 ))
 export MB_RES_CACHE=1
 
+# «Это вы?» после входа с нового места: страница по ссылке и карточка в «Мой ящик»
+c=$(lc_new "$A" 203.0.113.77 "CI Net" imap)
+r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c}')"); check "ссылка из письма: данные входа" '.ip == "203.0.113.77" and .st == "new" and (.ln | test("IMAP"))' "$r"
+r=$(api mylc); check "карточка «это вы?» в ящике" "[.list[] | select(.c == \"$c\")] | length == 1" "$r"
+r=$(web_pre wlc 203.0.113.77 "$(jq -cn --arg c "$c" '{c: $c, v: "no"}')"); check "«Это не я» со своего же адреса — отказ" '.error | test("текущий адрес")' "$r"
+r=$(api mylc "$(jq -cn --arg c "$c" '{op: "ok", c: $c}')"); check "«Это я» из карточки" '.ok == true and .st == "ok"' "$r"
+r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c, v: "no"}')"); check "повторное решение не меняет ответ" '.done == true and .st == "ok"' "$r"
+r=$(web_pre wlc 198.51.100.9 '{"c":"0123456789abcdef01234567"}'); check "чужой код — устарел" '.error | test("устарела")' "$r"
+awk -F'\t' -v c="$c" '$1 != c' "$LC_FILE" >"$LC_FILE.t" && mv -f "$LC_FILE.t" "$LC_FILE"
+r=$(api mylinks); check "привязка: список и подсказки" '(.list | type == "array") and (.sug | type == "array")' "$r"
+
+# Новый ящик на адресе, который занят псевдонимом другого ящика
+AL3="jsmt-ci3@$D2"
+( ASSUME_YES=1 mb_alias "$A" add "$AL3" </dev/null ) >/dev/null 2>&1
+r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci3", domain: $d, q: 1}')")" 2>/dev/null); check "ящик на адресе-псевдониме — понятная ошибка" '.error | test("псевдоним ящика")' "$r"
+r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci3", domain: $d, q: 1, unalias: true}')")" 2>/dev/null); check "псевдоним снят, ящик создан" '.ok == true' "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "del", addr: $a, typed: $a}')")" 2>/dev/null); check "тестовый ящик удалён" '.ok == true' "$r"
+
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

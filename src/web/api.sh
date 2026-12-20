@@ -182,7 +182,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns)
       [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -262,6 +262,9 @@ web_api() {
     mysubs) web_subs "$box" ;;
     myspace) web_myspace "$box" ;;
     my2fa|mywebsess|mywebout) web_secure "$act" "$box" "$args" ;;
+    mylc)
+      if [[ "$(jq -r '.op // "list"' <<<"$args")" == list ]]; then jq -cn --argjson l "$(lc_pending "$box")" '{list: $l}'
+      else lc_answer "$(jq -r '.c // "" | tostring' <<<"$args")" "$(jq -r '.op | tostring' <<<"$args")" "$box" "$(jq -r '.ip // ""' <<<"$q")"; fi ;;
     mylinks) web_links "$box" "$args" "$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" ;;
     myshared) jq -cn --argjson l "$(jq -cn --argjson s "$(sh_member_of "$box")" --argjson o "$(bl_json "$box")" '$o + $s')" --argjson al "$(mb_alias_addrs "$(mb_resolve "$box")" | jq -R . | jq -sc .)" '{list: $l, al: $al}' ;;
     myrule) web_rule "$box" "$args" ;;
@@ -454,7 +457,7 @@ web_api() {
       is_mail_domain "$bd" || { werr "Нет такого домена"; return; }
       [[ "$bq" =~ ^[0-9]+$ ]] && (( bq <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
       np=$(gen_password)
-      out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
+      out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" MB_UNALIAS="$(jq -r 'if .unalias then 1 else 0 end' <<<"$args")" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
       jq -cn --arg a "$bl@$bd" --arg p "$np" '{ok: true, addr: $a, password: $p}' ;;
     adm_job)
       a=$(jq -r '.job // ""' <<<"$args")

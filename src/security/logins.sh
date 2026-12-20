@@ -110,7 +110,82 @@ login_scan() {
       "🌍 IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
       "Если это не вы или ваши программы — заблокируйте IP и смените пароль ящика.")" \
       "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip")")" >/dev/null || true
+    # Владельцу — письмом во «Входящие» и копией на подтверждённый запасной адрес: работает и без MAX
+    [[ -n "$email" ]] && ( lc_notify "$email" "$ip" "$org" "$lst" ) >/dev/null 2>&1
   done
+  return 0
+}
+
+# ---------- «Это вы?» после входа с нового места — для владельца ящика, без MAX
+# Файл: КОД<TAB>КОГДА<TAB>ЯЩИК<TAB>IP<TAB>ОРГАНИЗАЦИЯ<TAB>ПРОГРАММА<TAB>new|ok|no; код живёт 14 дней
+LC_FILE="$BASE_DIR/login-confirm"
+lc_new() { # ЯЩИК IP ОРГ ПРОГРАММА → код
+  local c t; t=$(date +%s)
+  c=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  touch "$LC_FILE"; chmod 600 "$LC_FILE"
+  { awk -F'\t' -v t=$(( t - 14 * 86400 )) '$2 >= t' "$LC_FILE"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\tnew\n' "$c" "$t" "${1,,}" "$2" "${3//$'\t'/ }" "${4//$'\t'/ }"; } >"$LC_FILE.tmp" && mv -f "$LC_FILE.tmp" "$LC_FILE"
+  chmod 600 "$LC_FILE"
+  echo "$c"
+}
+lc_line() { [[ "$1" =~ ^[0-9a-f]{24}$ && -r "$LC_FILE" ]] && awk -F'\t' -v c="$1" -v t=$(( $(date +%s) - 14 * 86400 )) '$1 == c && $2 >= t' "$LC_FILE" | head -n 1 | grep .; }
+lc_set() { # КОД СОСТОЯНИЕ
+  awk -F'\t' -v OFS='\t' -v c="$1" -v s="$2" '$1 == c { $7 = s } { print }' "$LC_FILE" >"$LC_FILE.tmp" && mv -f "$LC_FILE.tmp" "$LC_FILE"; chmod 600 "$LC_FILE"
+}
+lc_json() { # СТРОКА → {c, ts, a, ip, org, ln — откуда вошли, st}
+  jq -cn --arg l "$1" --arg ln "$(listener_name "$(cut -f6 <<<"$1")")" '$l | split("\t") | {c: .[0], ts: (.[1] | tonumber? // 0), a: .[2], ip: .[3], org: .[4], ln: $ln, st: .[6]}'
+}
+lc_pending() { # ЯЩИК → [неподтверждённые входы за 14 дней]
+  [[ -r "$LC_FILE" ]] || { echo '[]'; return; }
+  awk -F'\t' -v a="${1,,}" -v t=$(( $(date +%s) - 14 * 86400 )) '$3 == a && $2 >= t && $7 == "new"' "$LC_FILE" | tail -n 5 \
+    | while IFS= read -r l; do lc_json "$l"; done | jq -sc 'reverse'
+}
+lc_notify() { # ЯЩИК IP ОРГ ПРОГРАММА
+  local a="${1,,}" ip="$2" org="$3" lst="$4" id c ok="" no="" text subj ad
+  id=$(mb_resolve "$a"); [[ -n "$id" ]] || return 0
+  c=$(lc_new "$a" "$ip" "$org" "$lst")
+  if web_on 2>/dev/null; then ok="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=ok"; no="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=no"; fi
+  subj="🔐 Вход в ящик с нового места"
+  text="Здравствуйте!
+
+В ящик $a вошли с нового места:
+- IP $ip${org:+ · $org}
+- $(listener_name "$lst")
+- $(date '+%d.%m.%Y %H:%M')
+
+Если это вы или ваши программы на телефоне и компьютере — всё в порядке${ok:+, нажмите «Это я»}.
+
+Если это не вы — ${no:+нажмите «Это не я»: адрес будет заблокирован, входы на сайте завершатся. Затем }сразу смените пароль ящика${no:-: напишите администратору почты}."
+  mail_to_inbox "$id" "$a" "$subj" "$text" login "${ok:+✅ Это я}" "$ok" "${no:+🚫 Это не я}" "$no" || true
+  # Копия на запасной адрес: если ящик уже в чужих руках, письмо во «Входящих» могут удалить
+  if [[ "$(prof_f "$a" 6)" == "1" ]]; then
+    ad=$(prof_f "$a" 5)
+    [[ -n "$ad" && "${ad,,}" != "$a" ]] && rec_mail "$a" "$ad" "$subj" "$text" login "${ok:+✅ Это я}" "$ok" "${no:+🚫 Это не я}" "$no" || true
+  fi
+}
+# «Это я» / «Это не я». КОД ok|no ЯЩИК(пусто — по ссылке без входа) IP_НАЖАВШЕГО → JSON
+lc_answer() {
+  local c="$1" v="$2" own="${3,,}" rip="${4:-}" l a ip st out rc=0
+  l=$(lc_line "$c") || { werr "Ссылка устарела — она действует 14 дней"; return; }
+  IFS=$'\t' read -r _ _ a ip _ _ st <<<"$l"
+  [[ -z "$own" || "$own" == "$a" ]] || { werr "Это не ваш вход"; return; }
+  if [[ "$v" == get ]]; then lc_json "$l"; return; fi
+  [[ "$st" == new ]] || { jq -cn --argjson x "$(lc_json "$l")" '$x + {ok: true, done: true}'; return; }
+  if [[ "$v" == ok ]]; then
+    lc_set "$c" ok
+    jq -cn --argjson x "$(lc_json "$l")" '$x + {ok: true, st: "ok", message: "Спасибо! Отмечено, что это вы"}'; return
+  fi
+  [[ "$v" == no ]] || { werr "Неизвестное действие"; return; }
+  [[ "$ip" != "$rip" ]] || { werr "Это ваш текущий адрес — блокировать его нельзя. Если вход всё же не ваш, смените пароль"; return; }
+  [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || { werr "Неверный адрес"; return; }
+  out=$(st_cli create blockedip --field address="$ip" --field expiresAt="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)" 2>&1) || rc=$?
+  web_epoch_set "$a"
+  lc_set "$c" no
+  max_send "$(mx_msg "🚨" "Вход не свой" "📮 <b>$(h "$a")</b>" "🌍 IP <code>$(h "$ip")</code> $( (( rc == 0 )) && echo "заблокирован на 30 дней" || echo "не заблокирован: $(h "$(head -c 120 <<<"$out")")")" \
+    "Владелец ящика отметил вход как чужой. Входы на сайте завершены — проследите, чтобы пароль сменили.")" \
+    "$(kb "$(kb_row "🔐 Новый пароль|ask:mbpass:$a")")" >/dev/null 2>&1 || true
+  jq -cn --argjson x "$(lc_json "$l")" --argjson b "$( (( rc == 0 )) && echo true || echo false)" \
+    '$x + {ok: true, st: "no", blocked: $b, message: (if $b then "Адрес заблокирован, входы на сайте завершены. Теперь смените пароль" else "Входы на сайте завершены. Смените пароль — адрес заблокировать не удалось" end)}'
 }
 
 # Последние входы (для бота): «время ящик IP протокол» за сутки

@@ -492,14 +492,14 @@ async function mailsPage(fid, acc) {
   // Телефон: папки шторкой (и общие ящики сверху)
   const fsheet = () => {
     const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
-    const s = sheet((SHL.length ? '<div class="lbl">Ящики</div><div class="mmenu accl">' + SHL.map((x) => '<button data-sa="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) + '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + "</small></span>" + (SHC[x.a] ? '<span class="cnt">' + SHC[x.a] + "</span>" : "") + "</button>").join("") + "</div>" : "") +
+    const s = sheet((SHL.length ? '<div class="lbl">Ящики</div><div class="mmenu accl">' + SHL.map((x) => '<button data-sa="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) + '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + "</small></span>" + (SHC[x.a] ? '<span class="cnt">' + SHC[x.a] + "</span>" : "") + "</button>").join("") + (PREVIEW ? "" : '<button data-sa="@add" class="mut">' + ic("plus") + "Добавить ящик</button>") + "</div>" : "") +
       '<div class="lbl">Папки</div><div class="mmenu fsh">' + FL.map((x) => {
         const c = fColor(x, FP);
         return '<button data-sf="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" + ic(fIcon(x, FP), c ? "fcol" : "") + "<span>" + e(fnm(x)) + "</span>" +
           (x.unread && x.role !== "trash" ? '<span class="cnt">' + x.unread + "</span>" : "") + "</button>";
       }).join("") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
       '<div class="muted fshh">Долгое нажатие на папку — переименовать, цвет, порядок</div>');
-    s.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.sa === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.sa); }));
+    s.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.sa === "@add") return linkSheet(() => { m.close(true); mailsPage("", acc0); }); if (b.dataset.sa === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.sa); }));
     s.querySelectorAll("[data-sf]").forEach((b) => {
       const id = b.dataset.sf, f = ALL.find((x) => x.id === id);
       let tm = 0, lp = false;
@@ -592,7 +592,7 @@ async function mailsPage(fid, acc) {
 }
 // Переключатель ящиков (мой и общие: info@, sales@) — с непрочитанными во «Входящих» каждого.
 // Свои ящики под одним входом: привязка паролем второго ящика, переключение — в «Почте»
-async function linkSheet(after) {
+async function linkSheet(after, pre0) {
   let L = [];
   try { L = (await call("mylinks", { op: "list" })).list || []; } catch (x) { return fail(x); }
   const m = sheet("<h3>" + ic("userp") + ' Мои другие ящики</h3><p class="muted">Например, рабочий и личный адрес на разных доменах. Привяжите второй ящик — и переключайтесь между ними в «Почте» без выхода: письма, ответы и «От кого» — из выбранного ящика.</p>' +
@@ -622,13 +622,47 @@ async function linkSheet(after) {
   B.onclick = go1;
   A.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); P.focus(); } });
   P.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go1(); } });
-  setTimeout(() => A.focus(), 250);
+  if (pre0) { A.value = pre0; setTimeout(() => P.focus(), 250); } else setTimeout(() => A.focus(), 250);
+}
+// Меню «кто я»: по нажатию на своё имя внизу меню (компьютер) или на аватар в шапке (телефон)
+function acctMenu() {
+  if (PREVIEW || !ME) return;
+  const nm = ME.name || ME.box || "Администратор", ph = (ME.prof && ME.prof.photo) || ME.mph || "";
+  const s = sheet('<div class="acmh">' + avatar(nm, ME.box || "", ph, ME.prof && ME.prof.avc) + '<div class="t"><b>' + e(nm) + "</b><small>" + e(ME.box || (ME.role === "admin" ? "администратор" : "")) + "</small></div></div>" +
+    (ME.box ? '<div class="lbl">Мои ящики</div><div class="mmenu accl" id="acml"><button disabled>' + ic("refresh", "spin") + "<span>Загружаю…</span></button></div>" : "") +
+    '<div class="mmenu">' + (ME.box ? '<button data-am="prof">' + ic("user") + "Профиль</button>" : "") +
+    (ME.role === "admin" && ME.box ? '<button data-am="mode">' + ic(admMode() ? "mail" : "shield") + (admMode() ? "Моя почта" : "Админка") + "</button>" : "") +
+    (ME.web ? '<button data-am="out" class="dng">' + ic("logout") + "Выйти</button>" : "") + "</div>");
+  s.querySelectorAll("[data-am]").forEach((b) => (b.onclick = () => { s.close(); const k = b.dataset.am; if (k === "prof") { if (admMode()) setMode(""); go("prof"); } else if (k === "mode") setMode(admMode() ? "" : "adm"); else webLogout(); }));
+  if (!ME.box) return;
+  call0("mylinks").then(async (r) => {
+    const L = [{ a: "", name: "" }].concat(r.list || []), cnt = {};
+    await Promise.all(L.map((x) => call0("myfolders", { acc: x.a || myBox() }).then((f) => { const ib = (f.folders || []).find((y) => y.role === "inbox"); cnt[x.a] = ib ? ib.unread || 0 : 0; }).catch(() => null)));
+    const el = s.querySelector("#acml"); if (!el) return;
+    el.innerHTML = L.map((x) => '<button data-aa="' + e(x.a) + '">' + avatar(x.a ? x.name || x.a : nm, x.a || myBox(), x.a ? "" : ph) + '<span class="t"><b>' + e(x.a || myBox()) + "</b><small>" + (x.a ? "привязан" : "основной") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + "</button>").join("") +
+      '<button data-aa="@add" class="mut">' + ic("plus") + '<span class="t"><b>Добавить ящик</b><small>свой адрес на другом домене</small></span></button>';
+    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(); if (admMode()) setMode(""); mailsPage("", a); }));
+  }).catch(() => { const el = s.querySelector("#acml"); if (el) el.innerHTML = '<button data-aa="@add">' + ic("plus") + "Добавить ящик</button>"; const b = s.querySelector("[data-aa]"); if (b) b.onclick = () => { s.close(); linkSheet(); }; });
+}
+// Подсказка на «Мой ящик»: у этого человека есть ещё ящик (то же имя) — привязать в одно нажатие
+function linkSug(host) {
+  if (!host || PREVIEW) return;
+  call0("mylinks").then((r) => {
+    const no = (PREF.lnx || []), a = (r.sug || []).find((x) => !no.includes(x));
+    if (!a || !host.isConnected || host.querySelector(".lsg")) return;
+    host.insertAdjacentHTML("afterbegin", '<div class="card lsg"><span class="tic">' + ic("userp") + '</span><div class="t"><b>У вас есть ещё ящик ' + e(a) + '</b><span class="muted">Привяжите — и переключайтесь между ящиками в «Почте» без выхода</span></div>' +
+      '<div class="btns"><button id="lsgy">' + ic("plus") + 'Привязать</button><button class="sec" id="lsgn">Не надо</button></div></div>');
+    const c = host.querySelector(".lsg");
+    c.querySelector("#lsgy").onclick = () => linkSheet(() => c.remove(), a);
+    c.querySelector("#lsgn").onclick = () => { PREF.lnx = no.concat(a).slice(-20); savePrefs(); c.remove(); hap("s"); };
+  }).catch(() => null);
 }
 // Компьютер: кнопка над «Написать»; телефон: список ящиков в шторке папок (cb отдаёт его странице)
 function accBar(m, acc0, cb) {
   call("myshared").then(async (r) => {
+    // Кнопка ящика видна всегда: в её меню — «Привязать ещё ящик», даже если ящик пока один
     const L = r.list || [];
-    if (!L.length || !m.isConnected) return;
+    if (!m.isConnected || PREVIEW) return;
     const all = [{ a: "", name: "" }].concat(L), cnt = {};
     await Promise.all(all.slice(0, 8).map((x) => call0("myfolders", { acc: x.a || myBox() }).then((f) => { const ib = (f.folders || []).find((y) => y.role === "inbox"); cnt[x.a] = ib ? ib.unread || 0 : 0; }).catch(() => null)));
     if (!m.isConnected) return;

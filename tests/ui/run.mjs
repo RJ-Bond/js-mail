@@ -62,6 +62,12 @@ const SC = [
   ["my-setup", "", D, U("setup")], ["my-setup-m", "", W, U("setup")],
   ["my-compose", "", D, '__mode(""); __c({})'], ["typed", "", W, '__f.askTyped("Удалить ящик навсегда?", "Письма удалятся.", "ivan@example.com", "Удалить")'],
   ["en-home", "lang=en", D, U("my")], ["en-mail", "lang=en", W, '__mode(""); __mp()'], ["en-prof", "lang=en", W, U("prof")], ["en-setup", "lang=en", D, U("setup")], ["en-login", "s=login&lang=en", D, ""],
+  ["lc-page", "s=login&lc=0123456789abcdef01234567&v=no", W, ""], ["lc-page-d", "s=login&lc=0123456789abcdef01234567", D, ""],
+  ["lc-page-done", "s=login&lc=0123456789abcdef01234567&v=no", W, 'await new Promise((r) => setTimeout(r, 900)); window.confirm = () => true; document.querySelector("[data-lv=no]").click(); await new Promise((r) => setTimeout(r, 400)); const y = [...document.querySelectorAll(".askm button")].pop(); if (y) y.click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["my-acct", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector(".sbu").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["my-acct-m", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hav").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["my-setup-lnk", "", W, U("setup") + '; await new Promise((r) => setTimeout(r, 900)); const c = document.querySelector("#stlnk"); if (c) c.scrollIntoView()'],
+  ["my-lc", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1800)); const c = document.querySelector(".lcc"); if (c) c.scrollIntoView()'],
   ["login", "s=login", W, ""], ["login-d", "s=login", D, ""], ["login-2fa", "s=login", W, '__f.tfaStep({ addr: "ivan@example.com", pass: "x" }, () => {})'],
 ];
 const want = process.argv[2] || "";

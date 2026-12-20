@@ -87,18 +87,29 @@ bl_json() { # ВЛАДЕЛЕЦ → [{a, name, own: true}]
   local x
   while read -r x; do [[ -n "$x" ]] && jq -cn --arg a "$x" --arg n "$(prof_dn "$x" 2>/dev/null || true)" '{a: $a, name: $n, own: true}'; done < <(bl_list "$1") | jq -sc '.'
 }
+bl_suggest() { # ВЛАДЕЛЕЦ → [до 3 адресов]: ящики с тем же именем владельца, ещё не привязанные
+  local o="${1,,}" dn
+  dn=$(prof_dn "$o" 2>/dev/null); dn="${dn,,}"; dn="${dn#"${dn%%[![:space:]]*}"}"; dn="${dn%"${dn##*[![:space:]]}"}"
+  (( ${#dn} >= 3 )) || { echo '[]'; return; }
+  st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+    | jq -sc --arg o "$o" --arg n "$dn" --arg sa "${STALWART_ADMIN_USER,,}" --argjson have "$(bl_list "$o" | jq -R . | jq -sc .)" '
+      [.[] | select(."@type" == "User") | select((.description // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == $n) | (.emailAddress // "" | ascii_downcase)
+       | select(. != $o and . != "" and . != $sa and (. as $x | $have | index($x) | not))] | .[0:3]' 2>/dev/null || echo '[]'
+}
 # Панель: {op: list|add|del, addr, pass}; КТО — uid или b:ящик (для счёта неверных паролей)
 web_links() { # ВЛАДЕЛЕЦ ARGS КТО
   local o="${1,,}" op a p n
   op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
   case "$op" in
-    list) jq -cn --argjson l "$(bl_json "$o")" '{list: $l}' ;;
+    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o")" '{list: $l, sug: $s}' ;;
     add)
       valid_email "$a" || { werr "Это не похоже на адрес ящика"; return; }
       [[ "$a" != "$o" ]] || { werr "Это ваш основной ящик"; return; }
       ! bl_is "$o" "$a" || { werr "Ящик $a уже привязан"; return; }
       n=$(bl_list "$o" | wc -l); (( n < 5 )) || { werr "Привязать можно не больше 5 ящиков"; return; }
       (( $(link_fails "$3") < 5 && $(link_fails) < 30 )) || { werr "Слишком много неверных паролей — попробуйте через час"; return; }
+      ! grep -qxF -- "$a" < <(mb_alias_addrs "$(mb_resolve "$o")") \
+        || { werr "$a — второй адрес (псевдоним) вашего же ящика: письма на него уже приходят сюда, а ответить с него можно, выбрав его в «От кого»"; return; }
       [[ -n "$(mb_resolve "$a")" && -z "$(sh_gid "$a")" ]] || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }
       p=$(jq -r '.pass // "" | tostring' <<<"$2")
       mb_pass_ok "$a" "$p" || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }

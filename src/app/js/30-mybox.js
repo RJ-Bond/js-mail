@@ -1175,6 +1175,7 @@ async function vMy() {
   $("#mycheck").innerHTML = myCheck(d, x, f, PREVIEW ? null : ME.prof);
   const ckc = $("#mycheck .mck");
   if (ckc) ckc.querySelector(".mckh").onclick = () => { ckc.classList.toggle("open"); hap("s"); };
+  if (!PREVIEW) { lcCards($("#mycheck")); linkSug($("#mycheck")); }
   // Свежие письма сразу под карточкой; «Ждут ответа» — под ними. Обновляются сами раз в 30 секунд
   const feed = (xx, old) => {
     const fd = $("#myfeed"); if (!fd) return;

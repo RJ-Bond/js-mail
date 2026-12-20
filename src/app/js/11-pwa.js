@@ -251,8 +251,16 @@ async function newBox() {
     if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(l)) return toast("Имя ящика: латиница, цифры, точка, дефис", true);
     if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
     const b = m.querySelector("#nc"); b.disabled = true;
-    try { const r = await call("adm_boxadd", { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q }); m.close(); boxCreated(r); }
-    catch (x) { fail(x); b.disabled = false; }
+    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q };
+    try { const r = await call("adm_boxadd", args); m.close(); boxCreated(r); }
+    catch (x) {
+      // Адрес занят псевдонимом другого ящика — предложить снять его и завести отдельный ящик
+      const am = /псевдоним ящика (\S+?):/.exec(x.message || "");
+      if (am && (await ask(l + "@" + args.domain + " сейчас — второй адрес ящика " + am[1] + ": письма на него приходят туда. Снять псевдоним и создать отдельный ящик? Новые письма пойдут в новый ящик, старые останутся в " + am[1] + "."))) {
+        try { const r = await call("adm_boxadd", Object.assign({ unalias: true }, args)); m.close(); boxCreated(r); return; } catch (y) { fail(y); }
+      } else if (!am) fail(x);
+      b.disabled = false;
+    }
   };
 }
 function boxCreated(r) {

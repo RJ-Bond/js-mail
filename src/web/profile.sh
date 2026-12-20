@@ -92,7 +92,7 @@ prof_photos() {
 rec_key() { printf '%s' "${1,,}" | sha256sum | cut -c1-24; }
 rec_mask() { local u="${1%@*}"; printf '%s***@%s' "${u:0:2}" "${1#*@}"; }
 # Письмо с самого ящика (подписано его доменом); копия в «Отправленных» не остаётся
-rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ
+rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ [ВИД [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]]]
   local id b r ii
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || return 1
   r=$(jm "$(jq -cn --arg i "$id" '[["Identity/get", {accountId: $i}, "0"], ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) || return 1
@@ -104,7 +104,7 @@ rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ
       | jq -r '.methodResponses[0][1].created.n.id // empty') || true
     [[ -n "$ii" ]] || return 1
   fi
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body code "$3" "$4")" --arg ii "$ii" '
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body "${5:-code}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" --arg ii "$ii" '
     [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
        to: [{email: $to}], subject: $sj} + $lb)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: {emailId: "#e", identityId: $ii}}, onSuccessDestroyEmail: ["#s"]}, "1"]]')" >/dev/null 2>&1

@@ -101,7 +101,10 @@
   R.myphoto = (a) => ({ ok: true, prof: Object.assign({}, R.myprof.prof, a.op === "color" ? { avc: a.h === "" ? null : Number(a.h) } : a.op === "del" ? { photo: "", phs: "none" } : {}) });
   R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true, me: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
   R.myshared = { list: [{ a: "anna@example.org", name: "", own: true }, { a: "sales@example.com", name: "Отдел продаж" }], al: ["info@example.com"] };
-  R.mylinks = (a) => ({ ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }] });
+  const LCX = { c: "0123456789abcdef01234567", ts: now - 1800, a: "ivan@example.com", ip: "198.51.100.23", org: "Example Telecom", ln: "почтовая программа (IMAP)", st: "new" };
+  R.wlc = (a) => (a.v ? Object.assign({}, LCX, { ok: true, st: a.v, message: a.v === "no" ? "Адрес заблокирован, входы на сайте завершены. Теперь смените пароль" : "Спасибо! Отмечено, что это вы" }) : LCX);
+  R.mylc = (a) => (a.op && a.op !== "list" ? R.wlc({ v: a.op }) : { list: [LCX] });
+  R.mylinks = (a) => ({ ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"] });
   R.adm_bot = (a) => ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } });
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });

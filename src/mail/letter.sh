@@ -11,17 +11,17 @@ letter_img() { # ВИД → адрес картинки-шапки или пус
     [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
   done
 }
-# letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА] → JSON для Email/set: {bodyValues, textBody, htmlBody}
+# letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]] → JSON для Email/set: {bodyValues, textBody, htmlBody}
 # Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
 letter_body() {
-  local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" dom
+  local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" btn2="${6:-}" url2="${7:-}" dom
   dom="${MAIL_DOMAIN:-${MAIL_HOSTNAME#mail.}}"
   jq -cn --arg k "$kind" --arg s "$subj" --arg t "$text" --arg img "$(letter_img "$kind")" --arg dom "$dom" --arg host "${MAIL_HOSTNAME:-}" \
-    --arg btn "$btn" --arg url "$url" '
+    --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" '
     def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
     def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
-    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮"}[.] // "✉️";
-    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5"}[.] // "#7c3aed";
+    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐"}[.] // "✉️";
+    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c"}[.] // "#7c3aed";
     def para:
       if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
         capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
@@ -41,7 +41,8 @@ letter_body() {
       "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
       "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
       ($rest | map(para) | join("")) +
-      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a></p>" else "" end) +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
+        (if $btn2 != "" and ($url2 | startswith("https://")) then "<a href=\"\($url2 | esc)\" style=\"display:inline-block;margin-left:10px;background:#ffffff;color:#be123c;border:1px solid #fecdd3;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:12px\">\($btn2 | esc)</a>" else "" end) + "</p>" else "" end) +
       "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">Почта \($dom | esc)" +
       (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
       (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"

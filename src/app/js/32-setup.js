@@ -98,7 +98,10 @@ function vSetup() {
     h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.box || ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
   if (ME.role === "admin" && !PREVIEW)
     h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Настройка». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>";
+  // Несколько своих адресов — привязать второй ящик и переключаться без выхода
+  if (ME.box && !PREVIEW) h += '<div class="card cfgl" id="stlnk"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Несколько ящиков</b><span class="muted">Рабочий и личный адрес на разных доменах — под одним входом, переключение в «Почте»</span></div><button class="sec" id="stlnb">' + ic("plus") + "Добавить ящик</button></div>";
   $("#main").innerHTML = h;
+  if ($("#stlnb")) $("#stlnb").onclick = () => linkSheet();
   const M = $("#main");
   M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
   pwaBind();

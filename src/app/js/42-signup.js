@@ -175,7 +175,8 @@ function setTabs(tabs) {
     '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "", PREVIEW ? null : ME.prof && ME.prof.avc) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div>' + (ME.web && !PREVIEW ? '<button class="sbo" id="sbo" title="Выйти" aria-label="Выйти">' + ic("logout") + "</button>" : "") + '</div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
   nav.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = () => { const t = b.dataset.t; if (t === "adm") return setMode("adm"); if (t === "mine") return setMode(""); if (t === "mail") return mailsPage(); if (t !== TAB || document.querySelector(".page")) go(t); }));
-  if ($("#sbo")) $("#sbo").onclick = () => webLogout();
+  if ($("#sbo")) $("#sbo").onclick = (ev) => { ev.stopPropagation(); webLogout(); };
+  const su = nav.querySelector(".sbu"); if (su && !PREVIEW) { su.classList.add("sbuc"); su.title = "Мои ящики, профиль, выход"; su.onclick = () => { hap("s"); acctMenu(); }; }
   nav.querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => {
     const g = b.dataset.sg, box = b.parentNode; SBG[g] = !SBG[g]; sset(LS, "jsm_sbg", JSON.stringify(SBG));
     box.classList.toggle("cl", !!SBG[g]); b.setAttribute("aria-expanded", SBG[g] ? "false" : "true"); hap("s"); setTimeout(() => posInd(true), 30);

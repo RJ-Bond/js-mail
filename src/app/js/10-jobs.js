@@ -143,6 +143,13 @@ function hdrX() {
     (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
       : ME && ME.box && !PREVIEW ? '<button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
   $("#hrf").onclick = () => { if (TAB) go(TAB); };
+  // Телефон: аватар в шапке — меню «Мои ящики, профиль, выход»
+  let hav = $("#hav");
+  if (ME && !PREVIEW && (ME.box || ME.web)) {
+    if (!hav) { hav = document.createElement("button"); hav.id = "hav"; hav.className = "hav"; hav.setAttribute("aria-label", "Мои ящики и профиль"); $("#hd").appendChild(hav); }
+    hav.innerHTML = avatar(ME.name || ME.box || "", ME.box || "", (ME.prof && ME.prof.photo) || ME.mph || "", ME.prof && ME.prof.avc);
+    hav.onclick = () => { hap("s"); acctMenu(); };
+  } else if (hav) hav.remove();
   if (!adm) {
     if ($("#hml")) $("#hml").onclick = () => mailsPage();
     if ($("#hcw")) $("#hcw").onclick = () => compose();

@@ -37,6 +37,13 @@ mb_resolve() {
   fi
   [[ -z "$id" ]] || printf '%s\n' "$id"
 }
+# mb_alias_owner АДРЕС → ящик, у которого этот адрес — псевдоним (пусто — ни у кого)
+mb_alias_owner() {
+  local an="${1%@*}" did
+  did=$(st_domain_id "${1#*@}"); [[ -n "$did" ]] || return 0
+  st_cli query account --where text="$an" --fields emailAddress,aliases --json 2>/dev/null \
+    | jq -r --arg n "${an,,}" --arg d "$did" 'select(any(.aliases // {} | .[]; (.name | ascii_downcase) == $n and .domainId == $d)) | .emailAddress' 2>/dev/null | head -n 1 || true
+}
 mb_resolve_forget() { rm -f "$MB_RES_FILE"; MB_RES_MEMO=(); }
 
 mb_find() {
@@ -152,6 +159,13 @@ mb_add() {
   is_mail_domain "$d" || die "Домен $d не подключён (js-mail domain add $d)."
   mb_need_stalwart
   [[ -z "$(mb_resolve "$addr")" ]] || die "Ящик $addr уже есть."
+  # Адрес занят псевдонимом другого ящика: MB_UNALIAS=1 — снять псевдоним и завести отдельный ящик
+  local aown; aown=$(mb_alias_owner "$addr")
+  if [[ -n "$aown" ]]; then
+    [[ "${MB_UNALIAS:-0}" == "1" ]] || die "$addr — псевдоним ящика $aown: письма на этот адрес приходят туда. Чтобы завести отдельный ящик, сначала снимите псевдоним в карточке ящика $aown → «Псевдонимы»"
+    ( ASSUME_YES=1 mb_alias "$aown" del "$addr" </dev/null ) >/dev/null 2>&1 || die "Не удалось снять псевдоним $addr с ящика $aown."
+    log "Псевдоним $addr снят с ящика $aown."
+  fi
   did=$(st_domain_id "$d")
   [[ -n "$did" ]] || die "Домена $d нет в Stalwart."
   if [[ -z "$name" ]] && has_tty; then ask name "Имя владельца (например, Иван Петров; можно пусто)" ""; fi
@@ -248,8 +262,7 @@ mb_alias() {
     fi
     [[ -z "$(mb_resolve "$al")" ]] || die "$al — это отдельный ящик, псевдонимом он быть не может."
     local owner
-    owner=$(st_cli query account --where text="$an" --fields emailAddress,aliases --json 2>/dev/null \
-      | jq -r --arg n "$an" --arg d "$did" 'select(any(.aliases // {} | .[]; .name == $n and .domainId == $d)) | .emailAddress' 2>/dev/null | head -n 1 || true)
+    owner=$(mb_alias_owner "$al")
     [[ -z "$owner" ]] || die "$al уже псевдоним ящика $owner (снять: js-mail mailbox alias $owner del $al)."
     new=$(jq -c --arg n "$an" --arg d "$did" '. + [{name: $n, domainId: $d, enable: true, description: null}]' <<<"$cur")
   else

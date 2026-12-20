@@ -71,7 +71,7 @@ function wUser(sid) {
   if (o.b) return { id: '', name: o.n || '', box: String(o.b), iat: o.iat || 0 };
   return /^[0-9]+$/.test(String(o.u || '')) ? { id: String(o.u), name: o.n || '', iat: o.iat || 0 } : null;
 }
-const PRE = /^w(info|login|reg|regcheck|lstart|lpoll|forgot|reset)$/, pres = new Map();
+const PRE = /^w(info|login|reg|regcheck|lstart|lpoll|forgot|reset|lc)$/, pres = new Map();
 const sessions = new Map();
 const newSession = (u) => { const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, { u, exp: Date.now() + 12 * 3600e3 }); return sid; };
 const sessUser = (sid) => {

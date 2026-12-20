@@ -96,6 +96,12 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
         *)  jq -cn '{wait: true}' ;;
       esac ;;
     wforgot|wreset) web_forgot "$act" "$ip" "$args" ;;
+    # «Это я / Это не я» из письма о входе с нового места — по одноразовой ссылке, без входа
+    wlc)
+      (( $(link_fails "ip:$ip") < 10 )) || { werr "Слишком много попыток — подождите час"; return; }
+      c=$(jq -r '.c // "" | tostring' <<<"$args")
+      if ! lc_line "$c" >/dev/null; then link_fail_add "ip:$ip" "lc"; werr "Ссылка устарела — она действует 14 дней"; return; fi
+      lc_answer "$c" "$(jq -r '.v // "get" | tostring' <<<"$args")" "" "$ip" ;;
     *) werr "Неизвестное действие" ;;
   esac
 }

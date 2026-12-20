@@ -9,13 +9,13 @@ mb_quota_usage() {
         | [(.emailAddress // ""), .id, (.usedDiskQuota // 0), .quotas.maxDiskQuota] | map(tostring) | join("\t")' 2>/dev/null
 }
 
-# mail_to_inbox ID_ЯЩИКА АДРЕС ТЕМА ТЕКСТ [ВИД] — служебное письмо прямо во «Входящие» (оформление — mail/letter.sh)
+# mail_to_inbox ID_ЯЩИКА АДРЕС ТЕМА ТЕКСТ [ВИД [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]]] — служебное письмо прямо во «Входящие» (оформление — mail/letter.sh)
 # (без SMTP: доходит, даже если исходящая почта не работает)
 mail_to_inbox() {
   local box
   box=$(jm_role_box "$1" inbox 2>/dev/null) || return 1
   [[ -n "$box" ]] || return 1
-  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4")" '
+  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" '
     [["Email/set", {accountId: $a, create: {m: ({mailboxIds: {($b): true}, keywords: {},
        from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }

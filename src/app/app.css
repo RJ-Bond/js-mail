@@ -2235,3 +2235,32 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
 .bkr:empty{display:none}
 #cfgb .bscr{margin-top:0}
+/* «Это вы?» — вход с нового места */
+.lcc h2{display:flex;align-items:center;gap:8px}
+.lcr{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px;color:var(--ink)}
+.lcr .ico{width:16px;height:16px;color:var(--mute);margin:0;flex:none}
+.lcd{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;font-weight:600;font-size:14px}
+.lcd .ico{width:18px;height:18px;margin:0;flex:none}
+.lcd.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.lcd.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+.lcc .dng{color:var(--bad)}
+.lcc button.dngf{background:var(--bad);color:#fff;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)}
+.lcc.lcgo{opacity:0;transform:scale(.98);transition:opacity .35s,transform .35s}
+.lcw{max-width:520px;margin:24px auto}
+.lcp{text-align:left}
+.lcp .lci{display:inline-flex;width:48px;height:48px;border-radius:14px;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad);margin-bottom:6px}
+.lcp .lci .ico{width:24px;height:24px;margin:0}
+.lch{margin-top:10px;font-size:13px}
+/* Меню «кто я» и аватар в шапке на телефоне */
+.hav{display:none}
+@media (max-width:899px){.hav{display:inline-flex;margin-left:auto;flex:none;padding:0;background:none;box-shadow:none;border-radius:50%}.hav .av{width:36px;height:36px;font-size:13px}#hd .ht{margin-left:0}}
+.sbuc{cursor:pointer;border-radius:12px;margin:0 -4px;padding:6px 4px 8px!important;transition:background .15s}
+.sbuc:hover{background:rgba(127,127,127,.08)}
+.acmh{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.acmh .av{width:48px;height:48px;font-size:16px}
+.acmh .t{display:flex;flex-direction:column;min-width:0}
+.acmh b{font-size:17px}
+.acmh small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.lsg{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.lsg .t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.lsg .btns{margin:0}
