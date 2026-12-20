@@ -4,7 +4,7 @@ const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"]
 const CLI = {
   android: [["tb", "Thunderbird", "бесплатно, без рекламы"], ["gmail", "Gmail", "уже есть на телефоне"], ["fair", "FairEmail", "простая и приватная"]],
   iphone: [["mail", "Почта", "встроенная"], ["gmail", "Gmail", "из App Store"], ["outlook", "Outlook", "из App Store"]],
-  windows: [["tb", "Thunderbird", "бесплатно"], ["outlook", "Outlook", "из Microsoft 365"], ["em", "eM Client", "есть бесплатный"]],
+  windows: [["tb", "Thunderbird", "бесплатно"], ["outlook", "Outlook", "Microsoft 365"], ["em", "eM Client", "бесплатно"]],
   mac: [["mail", "Почта", "встроенная"], ["tb", "Thunderbird", "бесплатно"], ["outlook", "Outlook", "из App Store"]],
   web: [["app", "Здесь", "в этом приложении"], ["nc", "Облако", "веб-почта Nextcloud"]],
 };

@@ -13,7 +13,7 @@ main{padding:14px;max-width:720px;margin:0 auto}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row .k{color:var(--mute)}
-.row .v{text-align:right;font-weight:500;word-break:break-all}
+.row .v{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--bg);font-size:13px;font-weight:500}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
@@ -35,7 +35,7 @@ button:disabled{opacity:.5}
 .item .s{color:var(--mute);font-size:13px}
 .prob{color:var(--bad);font-size:14px;padding:3px 0}
 .muted{color:var(--mute);font-size:13px}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;z-index:8;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .tabs button{flex:1;background:none;color:var(--mute);padding:6px 2px;font-size:11px;font-weight:600;border-radius:10px}
 .tabs button b{display:block;font-size:20px;line-height:1.2}
 .tabs button.on{color:var(--acc);background:var(--bg)}
@@ -75,7 +75,7 @@ textarea{min-height:80px;resize:vertical}
 .form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
 .form label{font-size:12px;color:var(--mute)}
 select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.big{font-size:18px;font-weight:700;word-break:break-all}
+.big{font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .sk{background:linear-gradient(90deg,var(--line) 25%,var(--bg) 50%,var(--line) 75%);background-size:300% 100%;animation:sk 1.3s ease-in-out infinite;border-radius:8px;height:12px;margin:8px 0}
 @keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
 #ptr{position:fixed;left:50%;top:8px;transform:translate(-50%,-64px);display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border-radius:99px;padding:6px 14px 6px 6px;font-size:13px;font-weight:600;box-shadow:0 6px 20px -6px rgba(0,0,0,.3);z-index:30;opacity:0;transition:opacity .15s;pointer-events:none}
@@ -121,7 +121,7 @@ select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px s
 .li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .li:first-child{border-top:0}
 .li .t{flex:1;min-width:0}
-.li .t .a{font-weight:600;word-break:break-all}
+.li .t .a{font-weight:600;overflow-wrap:anywhere}
 .agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .agrid button{background:var(--bg);color:var(--ink);padding:12px 4px;font-size:12px;border-radius:14px;line-height:1.25}
 .agrid button b{display:block;font-size:22px;margin-bottom:3px}
@@ -164,7 +164,7 @@ select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px s
 .onc .act2{display:block;width:100%;margin-top:10px;padding:12px;font-size:15px;background:var(--tint);color:var(--acc);box-shadow:none}
 .hero{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-radius:var(--r);padding:18px;text-align:center;margin-bottom:12px}
 .hero svg{width:120px;height:120px;margin:0 auto}
-.hero .a{font-weight:700;font-size:16px;word-break:break-all;margin-top:6px}
+.hero .a{font-weight:700;font-size:16px;overflow-wrap:anywhere;margin-top:6px}
 .hero .h{opacity:.85;font-size:13px}
 .ev{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .ev:first-child{border-top:0}
@@ -376,7 +376,7 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 .cp[data-c]{cursor:pointer}
 .cp[data-c]:active{transform:scale(.985)}
 .cp .k{color:var(--mute);font-size:12px}
-.cp .v{font-size:16px;font-weight:700;word-break:break-all;background:none;padding:0}
+.cp .v{font-size:16px;font-weight:700;overflow-wrap:anywhere;background:none;padding:0}
 .cp .ico{color:var(--acc);width:20px;height:20px}
 .ports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
 .ports div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
@@ -1708,12 +1708,12 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .spb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 10px;gap:2px;background:var(--bg)}
 .spb i{display:block;height:100%;min-width:3px}
 .spl{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
-.spi{display:flex;align-items:center;gap:7px;font-size:13px;padding:5px 6px;border-radius:10px;min-width:0}
-.spi[data-fid]{cursor:pointer}.spi[data-fid]:hover{background:var(--tint)}
-.spi i{width:9px;height:9px;border-radius:3px;flex:none}
-.spi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spi b{font-weight:650;white-space:nowrap}
-.spi em{font-style:normal;color:var(--mute);font-size:12px;width:34px;text-align:right}
+.spl .spi{display:flex;align-items:center;gap:7px;font-size:13px;padding:5px 6px;border-radius:10px;min-width:0}
+.spl .spi[data-fid]{cursor:pointer}.spl .spi[data-fid]:hover{background:var(--tint)}
+.spl .spi i{width:9px;height:9px;border-radius:3px;flex:none}
+.spl .spi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spl .spi b{font-weight:650;white-space:nowrap}
+.spl .spi em{font-style:normal;color:var(--mute);font-size:12px;width:34px;text-align:right}
 @media (max-width:520px){.spl{grid-template-columns:1fr}}
 .mckh{cursor:pointer;display:flex;align-items:center;gap:6px}
 .mckh .mckn{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--warn);background:rgba(245,158,11,.14);padding:2px 9px;border-radius:99px}
@@ -1762,7 +1762,7 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .pfk{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .pfk>div{padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);min-width:0}
 .pfk b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pfk span{display:block;font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfk span{display:block;font-size:11.5px;line-height:1.25;opacity:.85;overflow-wrap:anywhere}
 .pfsk{min-height:150px}
 /* Мини-шапка при прокрутке */
 .pfmini{position:sticky;top:8px;height:0;z-index:30}
@@ -1876,3 +1876,83 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .upd>div{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;justify-content:center}
 .upd b{display:inline;color:var(--mute);font-size:11.5px;font-weight:600}
 .upd span{display:inline}
+/* Письмо открыто панелью справа: на средних экранах «Мой ящик» и «Профиль» — в одну колонку */
+@media (min-width:900px) and (max-width:1799px){
+  body.split #main[data-v=my]{display:block}
+  body.split #main[data-v=my]>.myl{margin-bottom:12px}
+  body.split .pfgrid{display:block}
+}
+
+/* ---------- Визуальный аудит: правки по всем экранам */
+/* 1. Режим администратора на телефоне: тёплая шапка и обводка вкладок */
+@media (max-width:899px){
+  body.admm header{background:linear-gradient(180deg,rgba(245,158,11,.16),rgba(245,158,11,0))}
+  body.admm .tabs{border-color:rgba(245,158,11,.5);box-shadow:0 14px 34px -14px rgba(217,119,6,.45),inset 0 0 0 1px rgba(245,158,11,.18)}
+  body.admm .tabs button.on{color:var(--warn)}
+}
+/* 2. Паспорт сервера на телефоне: край тает, пока есть что прокрутить */
+@media (max-width:899px){
+  .pport.ovf:not(.end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+}
+/* 3. «Что не так?»: имя контейнера целиком, кнопка на телефоне — под текстом */
+.why code{white-space:normal;overflow-wrap:anywhere;max-width:none}
+@media (max-width:640px){.why .t{flex:1 1 220px}.why button{margin-left:42px}}
+/* 4. Заявки на компьютере — карточками */
+@media (min-width:900px){
+  .rqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .rqs .rq{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--bg)}
+  .rqs .rq .act{margin-top:10px}
+}
+.rqh{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:12.5px}
+.rqh .ico{width:15px;height:15px;flex:none;margin-top:1px}
+/* 5. Плитки «Очередь» и «SSL»: метка состояния */
+.dlt.w{color:var(--warn)}
+.dlt .ico{width:12px;height:12px;margin:0 3px -2px 0;stroke-width:3}
+/* 6. Вход с нового места в ленте: оранжевый значок и метка в подстроке */
+.evl.nwp .tic::after{content:"";position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid var(--card)}
+.nwm{color:var(--warn);font-weight:700}
+/* 8. Папки на телефоне: стрелка «ещё» */
+.segw{position:relative}
+.segw .segm{display:none;position:absolute;right:0;top:0;bottom:12px;width:36px;padding:0;align-items:center;justify-content:center;border-radius:99px;background:var(--card);color:var(--acc);border:1px solid var(--line);box-shadow:-10px 0 14px -4px var(--bg);z-index:2}
+.segw .segm .ico{margin:0;width:16px;height:16px}
+.segw:has(#fseg.ovf:not(.end)) .segm{display:flex}
+/* 9. «Запланированные» на телефоне — компактной пилюлей */
+@media (max-width:899px){
+  .schb{width:auto;display:inline-flex;padding:7px 12px;font-size:13px;border-radius:99px;margin:-2px 0 12px}
+  .schb .pill{margin-left:6px}
+  .schb .ico{width:15px;height:15px}
+}
+/* 10. Новое письмо панелью справа: поле текста на всю высоту */
+@media (min-width:900px){.page .cmp .ced{min-height:max(220px,calc(100vh - 420px))}}
+/* 11. Вход: подсказка к MAX и строка внизу */
+.lgmh{text-align:center;font-size:12.5px;color:var(--mute);margin:8px 0 6px}
+.lgft{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;margin:18px 0 6px;font-size:12px;color:var(--mute)}
+.lgft span{display:inline-flex;align-items:center;gap:5px}
+.lgft .ico{width:14px;height:14px;margin:0;color:var(--acc)}
+/* 12. Тёмная тема: предупреждения приглушённее */
+:root[data-theme=dark] .stp.st-warn{background:rgba(245,158,11,.08);color:#e9b45a;border-color:rgba(245,158,11,.2)}
+:root[data-theme=dark] .todo{background:linear-gradient(180deg,rgba(245,158,11,.05),rgba(245,158,11,0) 70%),var(--card);border-color:rgba(245,158,11,.2)}
+:root[data-theme=dark] .pill.warn{color:#e9b45a}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) .stp.st-warn{background:rgba(245,158,11,.08);color:#e9b45a;border-color:rgba(245,158,11,.2)}
+  :root:not([data-theme=light]) .todo{background:linear-gradient(180deg,rgba(245,158,11,.05),rgba(245,158,11,0) 70%),var(--card);border-color:rgba(245,158,11,.2)}
+  :root:not([data-theme=light]) .pill.warn{color:#e9b45a}
+}
+/* 13. Пустые состояния внутри карточек и окон — компактнее */
+.esm .empty{padding:10px 8px 8px}
+.esm .empty .eic{width:44px;height:44px;border-radius:14px;margin:12px auto 18px}
+.esm .empty .eic::after{display:none}
+.esm .empty .eic::before{inset:-8px;border-radius:20px}
+.esm .empty b{font-size:15px}
+.esm .empty .pic,.esm .empty svg.ill{max-width:110px;margin:0 auto 6px}
+/* 15. Нижние вкладки: подписи у всех, у активной — ярче */
+@media (max-width:899px){
+  .tabs button[data-t] b{transform:none}
+  .tabs .tn{opacity:.7;transform:none;font-size:9.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .tabs button.on .tn{opacity:1;font-weight:700}
+}
+/* 16. Смена вкладки на компьютере — короткое затухание */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+/* 17. Фокус с клавиатуры: строки и плитки */
+.li:focus-visible,.ml:focus-visible,.tg:focus-visible,.ev:focus-visible,.tile:focus-visible,.card:focus-visible,.spi:focus-visible,.pfmb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

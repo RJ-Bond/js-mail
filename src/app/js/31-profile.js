@@ -166,7 +166,7 @@ function pfMini(M) {
   if (pfMini.o) pfMini.o.disconnect();
   pfMini.o = new IntersectionObserver((en) => en.forEach((x) => B.classList.toggle("on", !x.isIntersecting && x.boundingClientRect.top < 0)), { threshold: 0 });
   pfMini.o.observe(H);
-  B.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  B.onclick = () => window.scrollTo({ top: 0, behavior: window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 async function vProf() {
@@ -279,7 +279,7 @@ async function vProf() {
     D.dataset.on = "1"; D.innerHTML = '<div class="sk" style="height:12px;border-radius:6px;margin:10px 0"></div>';
     call("myspace").then((sp) => {
       const Ls = (sp && sp.list) || [], tot = Ls.reduce((a, y) => a + y.size, 0);
-      if (!tot) { D.innerHTML = '<div class="muted">Папки пока пустые.</div>'; return; }
+      if (!tot) { D.innerHTML = '<div class="esm">' + empty("folder", "Папки пока пустые", "Место появится, когда придут письма.") + "</div>"; return; }
       const col = (y, i) => (frole(y) === "trash" ? "var(--mute)" : frole(y) === "junk" ? "var(--bad)" : SPC[i % SPC.length]);
       const segs = Ls.slice(0, 5).map((y, i) => ({ s: y.size, c: col(y, i) })), rest = Ls.slice(5).reduce((a, y) => a + y.size, 0);
       if (rest) segs.push({ s: rest, c: "var(--line)" });
@@ -441,7 +441,7 @@ async function webSec(C) {
     '<div class="lbl">Входы паролем на сайт</div>' +
     // Текущий вход — зелёная точка и «это вы»
     (ss.list.length ? ss.list.map((l) => '<div class="li wsr' + (l.me ? " me" : "") + '" style="cursor:default"><span class="tic" style="--c:' + (l.me ? "#10b981" : l.live ? "var(--acc)" : "var(--mute)") + '">' + ic(l.me ? "laptop" : "globe") + (l.me ? '<i class="wsd"></i>' : "") + '</span><div class="t"><div class="a">' + e(l.org || (innerIp(l.ip) ? "внутренняя сеть" : "IP " + l.ip)) + (l.me ? ' <span class="pill ok">это вы</span>' : l.live ? ' <span class="pill">действует</span>' : "") + '</div><div class="muted">' + e(l.ip) + " · " + ago(isoTs(l.ts)) + "</div></div></div>").join("")
-      : '<div class="muted">На сайт паролем этого ящика ещё не входили.</div>') +
+      : '<div class="esm">' + empty("globe", "Входов на сайт не было", "На сайт паролем этого ящика ещё не входили.") + "</div>") +
     '<div class="muted" style="margin-top:8px">' + ttl + "</div>" +
     '<div class="btns"><button class="sec dng" id="wsout">' + ic("logout") + "Выйти на сайте везде</button></div>";
   moreRows(C, 3);

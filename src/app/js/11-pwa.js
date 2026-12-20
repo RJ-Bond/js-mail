@@ -50,9 +50,18 @@ function moreRows(card, n) {
 // Ленты кнопок, которые не влезают по ширине: край тает, пока есть что прокрутить
 function segFade(el) { el.classList.toggle("ovf", el.scrollWidth > el.clientWidth + 4); el.classList.toggle("end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }
 let segRaf = 0;
-const segAll = () => { segRaf = 0; document.querySelectorAll(".seg:not(.fit), .tabsx").forEach(segFade); };
+const segAll = () => { segRaf = 0; document.querySelectorAll(".seg:not(.fit), .tabsx, .pport").forEach(segFade); };
 new MutationObserver(() => { if (!segRaf) segRaf = requestAnimationFrame(segAll); }).observe(document.body, { childList: true, subtree: true });
-document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.classList && (t.classList.contains("seg") || t.classList.contains("tabsx"))) segFade(t); }, true);
+document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.classList && (t.classList.contains("seg") || t.classList.contains("tabsx") || t.classList.contains("pport"))) segFade(t); }, true);
+// Клавиатура: строки-кнопки получают фокус, Enter и пробел — как нажатие
+const KBSEL = ".li[data-pe], .ml[data-mid], .tg.lnk, .ev[data-ei], .tile[data-to], .spl .spi[data-fid], .li.swc, #stcard, .pfmb";
+let kbRaf = 0;
+const kbAll = () => { kbRaf = 0; document.querySelectorAll(KBSEL).forEach((el) => { if (!el.hasAttribute("tabindex")) { el.tabIndex = 0; if (!el.getAttribute("role")) el.setAttribute("role", "button"); } }); };
+new MutationObserver(() => { if (!kbRaf) kbRaf = requestAnimationFrame(kbAll); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("keydown", (ev) => {
+  const t = ev.target;
+  if ((ev.key === "Enter" || ev.key === " ") && t && t.matches && t.matches(KBSEL) && t.getAttribute("role") === "button") { ev.preventDefault(); t.click(); }
+});
 window.addEventListener("resize", () => { if (!segRaf) segRaf = requestAnimationFrame(segAll); });
 // Тихое обновление «Обзора» и «Событий» на компьютере раз в минуту, если ничего не открыто
 setInterval(async () => {

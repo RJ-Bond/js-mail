@@ -27,7 +27,11 @@ async function go(t) {
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
   const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
-  mn.innerHTML = (SKEL[t] || SKEL.setup)();
+  const swap = () => { mn.innerHTML = (SKEL[t] || SKEL.setup)(); };
+  let vt = null;
+  if (!first && wide() && document.startViewTransition && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { try { vt = document.startViewTransition(swap); } catch (x) { swap(); } } else swap();
+  // Данные рисуются после смены: иначе запоздавший скелет затёр бы готовую вкладку
+  if (vt) { await vt.updateCallbackDone.catch(() => swap()); if (go.n !== n) return; }
   window.scrollTo(0, 0);
   try {
     await VIEWS[t][2]();

@@ -40,7 +40,7 @@ function dashSplit(M) {
 // Лента событий для «Обзора»: последние N, новые подсвечиваются
 const EVK = (x) => (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "acc");
 function evLine(x, fresh) {
-  return '<div class="li evl' + (fresh ? " fresh" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:var(--' + EVK(x) + ')">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="a">' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) + " · " : "") + ago(x.ts) + "</div></div></div>";
+  return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:var(--' + (x.nw ? "warn" : EVK(x)) + ')"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="a">' + e(x.title) + '</div><div class="muted">' + (x.nw ? '<span class="nwm">новое место</span> · ' : "") + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) + " · " : "") + ago(x.ts) + "</div></div></div>";
 }
 function evFeed(list, n, old) {
   const ev = (list || []).slice(0, n), seen = old ? new Set(old) : null;

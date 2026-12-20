@@ -72,7 +72,7 @@ async function bookSheet(pre) {
   try { L = (await call("mybook", { op: "list" })).list || []; } catch (x) { return fail(x); }
   const row = (c) => '<div class="li" style="cursor:default">' + avatar(c.n || c.e, c.e) + '<div class="t"><div class="a">' + e(c.n || c.e) + "</div>" + (c.n ? '<div class="muted">' + e(c.e) + "</div>" : "") +
     '</div><button class="sec ib" data-bw="' + e(c.e) + '" data-bn="' + e(c.n || "") + '" title="Написать" aria-label="Написать">' + ic("pen") + '</button><button class="sec ib dz" data-bd="' + e(c.e) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div>";
-  const list = () => (L.length ? L.map(row).join("") : '<div class="muted" style="margin:4px 0 8px">Пока пусто. Адреса из книги первыми подсказываются, когда вы пишете письмо.</div>');
+  const list = () => (L.length ? L.map(row).join("") : '<div class="esm">' + empty("user", "Адресная книга пуста", "Адреса из книги первыми подсказываются, когда вы пишете письмо.") + "</div>");
   const m = sheet("<h3>" + ic("user") + ' Адресная книга</h3><div class="list" id="bkl">' + list() + '</div><div class="rform"><div class="lbl">Новый контакт</div>' +
     '<input id="bkn" maxlength="80" placeholder="Имя"><input id="bke" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="адрес@почта.ру">' +
     '<div class="btns"><button id="bka">' + ic("plus") + "Сохранить</button></div></div>" +
@@ -225,6 +225,14 @@ async function mailsPage(fid, acc) {
   }).catch(() => null);
   schedBtn();
   const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread");
+  // Телефон: папки не влезают — стрелка «ещё» прокручивает ленту
+  if (!W3) {
+    const w = document.createElement("div"), nb = document.createElement("button");
+    w.className = "segw"; seg.before(w); w.appendChild(seg);
+    nb.className = "segm"; nb.type = "button"; nb.setAttribute("aria-label", "Ещё папки"); nb.innerHTML = ic("chev");
+    nb.onclick = () => { hap("s"); seg.scrollBy({ left: seg.clientWidth * 0.7, behavior: "smooth" }); };
+    w.appendChild(nb);
+  }
   let ALL = [], FL = [], FP = {}, showHid = false, cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0, busy = false, IO = null;
   const SEL = new Set();
   let lastPick = null;
