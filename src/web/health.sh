@@ -141,6 +141,15 @@ web_events() {
     ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
   done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
     | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
+  # Баны за «сканирование» у почтовых программ: снятые сами и те, где решает администратор
+  if [[ -r "$SCAN_BANS" ]]; then
+    while IFS=$'\t' read -r ts b a c d; do
+      case "$a" in
+        auto)  ev_add "$ts" "🛡" "Снята блокировка своего IP $b" "почтовая программа подбирала настройки · вход в ${c:-ящик}" "" ok "$(jq -cn --arg ip "$b" '{ip: $ip}')" ;;
+        probe) ev_add "$ts" "🛡" "Заблокирован IP $b" "возможно, почтовая программа подбирала настройки · порт ${d:-?}" "c_guard" warn "$(jq -cn --arg ip "$b" '{ip: $ip}')" ;;
+      esac
+    done < <(tail -n 20 "$SCAN_BANS")
+  fi
   # Входы в ящики за сутки (последний вход с каждого адреса): провайдер по обратной записи IP
   # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
   local rl nlip o

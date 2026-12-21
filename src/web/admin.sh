@@ -82,6 +82,10 @@ web_ips() {
       done
       f2b=$(printf '%s' "$f2b" | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {ip: .[0], why: ("f2b:" + .[1]), src: "f2b", ts: 0, till: 0}]')
       bl=$(jq -cn --argjson a "$bl" --argjson b "$f2b" '$a + $b')
+      # Бан на портах почтовых программ без входов с этого IP — «почтовая программа подбирала настройки»
+      rs=$( [[ -r "$SCAN_BANS" ]] && awk -F'\t' '$3 == "probe" { print $2 }' "$SCAN_BANS" | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))') || rs='[]'
+      bl=$(jq -c --argjson p "${rs:-[]}" 'map(if .why == "portScanning" and (.ip as $i | $p | index($i)) then .why = "clientProbe" else . end)' <<<"$bl")
+      rs=""
       # shellcheck disable=SC2046
       ip_org_fill $(jq -r '.[0:40][] | .ip | sub("/.*"; "")' <<<"$bl") >/dev/null 2>&1 || true
       while IFS= read -r id; do

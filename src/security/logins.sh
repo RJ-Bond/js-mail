@@ -61,6 +61,82 @@ JQ_SEEN='def seen($s; $a): ($a | ascii_downcase) as $x | ($x | split("@")[0]) as
   | {mail: ([$s[] | select(.k == $x or .k == $n)] | max_by(.ts)), app: ([$s[] | select(.k == ($x + "#app"))][0].ts // 0),
      web: ([$s[] | select(.k == ($x + "#web"))][0].ts // 0)};'
 
+# ---- Почтовая программа подбирала настройки -----------------------------------
+# Thunderbird и другие программы при автоподборе стучатся на 587/465 «не тем» способом (TLS вместо
+# STARTTLS и наоборот). Stalwart видит неверную команду и банит IP как сканер портов — после этого
+# программа не может ни отправить, ни получить почту. Если с этого IP недавно (30 дней) был успешный
+# вход в ящик — бан снимается сам; если входов не было, но бан — на портах почтовых программ,
+# в «Защите» он подписан понятно, а в MAX приходит кнопка «Разблокировать».
+AUTH_IPS="$BASE_DIR/auth-ips"   # IP \t время входа (ISO, UTC) \t ящик — последний вход с каждого IP
+SCAN_BANS="$BASE_DIR/scan-bans" # время (epoch) \t IP \t auto|probe|scan \t ящик \t порт — разобранные баны
+auth_ips_merge() { # stdin: строки журнала Stalwart
+  local cut
+  cut=$(date -u -d '-30 days' +%FT%TZ)
+  {
+    flock -w 5 8 || return 0
+    { [[ -r "$AUTH_IPS" ]] && cat "$AUTH_IPS"
+      awk '/\(auth\.success\)/ {
+          if (index($0, "API key")) next
+          an = ""; ip = ""
+          if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+          if (an == "" || an == "admin") next
+          if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+          if (ip != "") print ip "\t" substr($1, 1, 19) "Z\t" an
+        }'
+    } | awk -F'\t' -v c="$cut" 'NF >= 2 && $2 >= c && $2 > T[$1] { T[$1] = $2; R[$1] = $0 } END { for (k in R) print R[k] }' >"$AUTH_IPS.tmp" \
+      && chmod 600 "$AUTH_IPS.tmp" && mv -f "$AUTH_IPS.tmp" "$AUTH_IPS"
+  } 8>"$AUTH_IPS.lock"
+}
+# Порт почтовой программы: отправка (587/465) и получение (993/995/143/110), но не 25 — туда ходят серверы
+scan_port_client() { case "$1" in submission|submissions|imap|imaps|pop3|pop3s) return 0 ;; *) return 1 ;; esac; }
+scan_unban() { # $1 — свежие строки security.scan-ban из журнала (пусто — проверить только при первом запуске)
+  local new="$1" bans id ip cut acct lst port k cls nprobe=0 today
+  if ! st_has_auth; then return 0; fi
+  # Первый запуск: разобрать баны за неделю, чтобы снять и те, что случились до обновления
+  [[ -f "$SCAN_BANS" ]] || { new=$(docker logs --since 168h stalwart-mail 2>&1 | grep -F '(security.scan-ban)' || true); : >"$SCAN_BANS"; chmod 600 "$SCAN_BANS"; }
+  [[ -n "$new" ]] || return 0
+  bans=$(st_cli query blockedip --fields id,address,reason --json 2>/dev/null \
+    | jq -r 'select(.reason == "portScanning" and (.address // "" | contains("/") | not)) | "\(.id)\t\(.address)"' 2>/dev/null) || return 0
+  [[ -n "$bans" ]] || return 0
+  cut=$(date -u -d '-30 days' +%FT%TZ); today=$(date +%s)
+  nprobe=$(awk -F'\t' -v t="$(( today - 86400 ))" '$1 >= t && $3 == "probe"' "$SCAN_BANS" | wc -l)
+  while IFS=$'\t' read -r id ip; do
+    [[ -n "$ip" ]] || continue
+    # Строка бана этого IP: на каком порту и за что
+    k=$(grep -E "remoteIp = ${ip//./\\.}([, ]|\$)" <<<"$new" | tail -n 1)
+    [[ -n "$k" ]] || continue
+    lst=$(log_field listenerId "$k"); port=$(sed -n 's/.*localPort = \([0-9]*\).*/\1/p' <<<"$k" | head -n 1)
+    # Уже разбирали этот бан — не повторять
+    awk -F'\t' -v i="$ip" -v t="$(( today - 7 * 86400 ))" '$2 == i && $1 >= t { f = 1 } END { exit !f }' "$SCAN_BANS" && continue
+    acct=$(awk -F'\t' -v i="$ip" -v c="$cut" '$1 == i && $2 >= c { print $3; exit }' "$AUTH_IPS" 2>/dev/null)
+    if [[ -n "$acct" ]]; then
+      st_cli delete blockedip --ids "$id" >/dev/null 2>&1 || continue
+      cls=auto
+      max_send "$(mx_msg "🛡" "Снята блокировка своего IP" "🌍 IP <code>$ip</code> · порт ${port:-?}" \
+        "Почтовая программа подбирала настройки, и Stalwart принял её за сканер портов." \
+        "С этого IP недавно входили в ящик <b>$(h "$acct")</b> — значит, это свои. Почта с него снова работает.")" \
+        "$(kb "$(kb_row "🚫 Заблокировать снова|ask:block:$ip")")" >/dev/null 2>&1 || true
+    elif scan_port_client "$lst"; then
+      cls=probe
+      # Входов не было: решает администратор. Не больше трёх сообщений в сутки — сканеров много
+      if (( nprobe < 3 )); then
+        nprobe=$(( nprobe + 1 ))
+        max_send "$(mx_msg "🛡" "Заблокирован IP — возможно, почтовая программа" "🌍 IP <code>$ip</code> · порт ${port:-?} ($(listener_name "$lst"))" \
+          "Так бывает, когда Thunderbird или другая программа подбирает настройки: Stalwart принимает это за сканирование портов." \
+          "Если это вы или ваш пользователь — разблокируйте. Иначе ничего делать не нужно: блокировка снимется сама через неделю.")" \
+          "$(kb "$(kb_row "🔓 Разблокировать|e/unban:$ip")")" >/dev/null 2>&1 || true
+      fi
+    else cls=scan
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$today" "$ip" "$cls" "${acct:-}" "${port:-}" >>"$SCAN_BANS"
+  done <<<"$bans"
+  # Храним месяц
+  if (( $(wc -l <"$SCAN_BANS") > 300 )); then
+    awk -F'\t' -v t="$(( today - 30 * 86400 ))" '$1 >= t' "$SCAN_BANS" >"$SCAN_BANS.tmp" && mv -f "$SCAN_BANS.tmp" "$SCAN_BANS"
+  fi
+  return 0
+}
+
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email
   local -a alerts=()
@@ -73,7 +149,12 @@ login_scan() {
   [[ -f "$KNOWN_LOGINS" ]] || { first=1; touch "$KNOWN_LOGINS"; chmod 600 "$KNOWN_LOGINS"; }
   [[ -n "$since" ]] || since=$(date -u -d '-7 days' +%Y-%m-%dT%H:%M:%SZ)
   [[ -s "$SEEN_FILE" ]] || docker logs --since 720h stalwart-mail 2>&1 | grep -F '(auth.success)' | seen_merge || true
-  lines=$(docker logs --since "$since" stalwart-mail 2>&1 | grep -F '(auth.success)' || true)
+  lines=$(docker logs --since "$since" stalwart-mail 2>&1 | grep -F -e '(auth.success)' -e '(security.scan-ban)' || true)
+  # Бан за «сканирование» у своей почтовой программы — снять (входы учитываются раньше бана)
+  [[ -s "$AUTH_IPS" ]] || docker logs --since 720h stalwart-mail 2>&1 | grep -F '(auth.success)' | auth_ips_merge || true
+  auth_ips_merge <<<"$lines" || true
+  ( scan_unban "$(grep -F '(security.scan-ban)' <<<"$lines")" ) || true
+  lines=$(grep -F '(auth.success)' <<<"$lines" || true)
   [[ -n "$lines" ]] || return 0
   seen_merge <<<"$lines" || true
   while IFS= read -r l; do

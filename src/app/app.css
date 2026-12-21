@@ -2666,4 +2666,5 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
   #main{transition:transform .32s cubic-bezier(.2,.8,.2,1),filter .32s}
   body.noscroll:not(.split) #main{transform:translateX(-14%);filter:brightness(.92)}
 }
-
+/* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
+.ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}

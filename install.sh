@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.29"
+JS_VERSION="1.36.30"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7497,7 +7497,8 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
   #main{transition:transform .32s cubic-bezier(.2,.8,.2,1),filter .32s}
   body.noscroll:not(.split) #main{transform:translateX(-14%);filter:brightness(.92)}
 }
-
+/* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
+.ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}
 </style>
 </head>
 <body>
@@ -11045,11 +11046,14 @@ async function vTrace() {
 async function ipsCard(el) {
   el.innerHTML = SK.card(2);
   let r; try { r = await call("adm_ips", {}); } catch (x) { el.innerHTML = ""; return; }
-  const WHY = { authFailure: "подбор паролей", rcptToFailure: "перебор адресов", loitering: "висел на соединении", portScanning: "сканировал порты", manual: "вручную", other: "другое" };
+  const WHY = { authFailure: "подбор паролей", rcptToFailure: "перебор адресов", loitering: "висел на соединении", portScanning: "сканировал порты", clientProbe: "почтовая программа подбирала настройки?", manual: "вручную", other: "другое" };
   const why = (x) => (x.why.startsWith("f2b:") ? "Fail2ban · " + x.why.slice(4) : WHY[x.why] || x.why);
   const own = r.allowed.filter((x) => !x.sys);
   el.innerHTML = '<div class="card" id="ipcard"><div class="chead"><h2>' + ic("ban") + " Заблокированные IP: " + r.blocked.length + '</h2><button class="sec" id="ipb">' + ic("plus") + "Заблокировать</button></div>" +
-    (r.blocked.length ? '<div class="list">' + r.blocked.slice(0, 100).map((x) => '<div class="li" style="cursor:default"><span class="tic" style="--c:var(--bad)">' + ic("ban") + '</span><div class="t"><div class="a">' + e(x.ip) + (x.org ? ' <span class="muted">· ' + e(x.org) + "</span>" : "") + '</div><div class="muted">' + e(why(x)) + (x.ts ? " · с " + fmtTs(x.ts) : "") + (x.till ? " · до " + fmtTs(x.till) : x.src === "st" ? " · бессрочно" : "") + '</div></div><button class="sec" data-ub="' + e(x.ip) + '">Разблокировать</button></div>').join("") + "</div>" : '<div class="muted">Сейчас никто не заблокирован.</div>') +
+    (r.blocked.length ? '<div class="list">' + r.blocked.slice(0, 100).map((x) => '<div class="li' + (x.why === "clientProbe" ? " ipcp" : "") + '" style="cursor:default"><span class="tic" style="--c:var(--' + (x.why === "clientProbe" ? "warn" : "bad") + ')">' + ic(x.why === "clientProbe" ? "mail" : "ban") + '</span><div class="t"><div class="a">' + e(x.ip) + (x.org ? ' <span class="muted">· ' + e(x.org) + "</span>" : "") + '</div><div class="muted">' + e(why(x)) + (x.ts ? " · с " + fmtTs(x.ts) : "") + (x.till ? " · до " + fmtTs(x.till) : x.src === "st" ? " · бессрочно" : "") + "</div>" +
+      // Бан на порту почтовой программы без входов с этого IP: подсказать, что это может быть свой
+      (x.why === "clientProbe" ? '<div class="muted ipcph">Так бывает, когда Thunderbird подбирает настройки. Если это вы или ваш пользователь — разблокируйте и задайте настройки вручную.</div>' : "") +
+      '</div><button class="sec" data-ub="' + e(x.ip) + '">Разблокировать</button></div>').join("") + "</div>" : '<div class="muted">Сейчас никто не заблокирован.</div>') +
     '</div><div class="card"><div class="chead"><h2>' + ic("shield") + ' Свои IP — никогда не блокируются</h2><button class="sec" id="ipa">' + ic("plus") + "Добавить</button></div>" +
     '<div class="muted" style="margin-bottom:6px">Офис, дом, VPN: если кто-то ошибётся с паролем, адрес не попадёт в блок. Локальная сеть уже в списке.</div>' +
     (own.length ? '<div class="list">' + own.map((x) => '<div class="li" style="cursor:default"><span class="tic" style="--c:var(--ok)">' + ic("shield") + '</span><div class="t"><div class="a">' + e(x.ip) + '</div><div class="muted">' + e(x.note || "без описания") + (x.ts ? " · добавлен " + fmtTs(x.ts) : "") + '</div></div><button class="sec ib rdz" data-ua="' + e(x.id) + '" title="Убрать" aria-label="Убрать">' + ic("x") + "</button></div>").join("") + "</div>" : "") + "</div>";
@@ -19563,6 +19567,15 @@ web_events() {
     ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
   done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
     | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
+  # Баны за «сканирование» у почтовых программ: снятые сами и те, где решает администратор
+  if [[ -r "$SCAN_BANS" ]]; then
+    while IFS=$'\t' read -r ts b a c d; do
+      case "$a" in
+        auto)  ev_add "$ts" "🛡" "Снята блокировка своего IP $b" "почтовая программа подбирала настройки · вход в ${c:-ящик}" "" ok "$(jq -cn --arg ip "$b" '{ip: $ip}')" ;;
+        probe) ev_add "$ts" "🛡" "Заблокирован IP $b" "возможно, почтовая программа подбирала настройки · порт ${d:-?}" "c_guard" warn "$(jq -cn --arg ip "$b" '{ip: $ip}')" ;;
+      esac
+    done < <(tail -n 20 "$SCAN_BANS")
+  fi
   # Входы в ящики за сутки (последний вход с каждого адреса): провайдер по обратной записи IP
   # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
   local rl nlip o
@@ -19772,6 +19785,10 @@ web_ips() {
       done
       f2b=$(printf '%s' "$f2b" | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {ip: .[0], why: ("f2b:" + .[1]), src: "f2b", ts: 0, till: 0}]')
       bl=$(jq -cn --argjson a "$bl" --argjson b "$f2b" '$a + $b')
+      # Бан на портах почтовых программ без входов с этого IP — «почтовая программа подбирала настройки»
+      rs=$( [[ -r "$SCAN_BANS" ]] && awk -F'\t' '$3 == "probe" { print $2 }' "$SCAN_BANS" | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))') || rs='[]'
+      bl=$(jq -c --argjson p "${rs:-[]}" 'map(if .why == "portScanning" and (.ip as $i | $p | index($i)) then .why = "clientProbe" else . end)' <<<"$bl")
+      rs=""
       # shellcheck disable=SC2046
       ip_org_fill $(jq -r '.[0:40][] | .ip | sub("/.*"; "")' <<<"$bl") >/dev/null 2>&1 || true
       while IFS= read -r id; do
@@ -20268,6 +20285,82 @@ JQ_SEEN='def seen($s; $a): ($a | ascii_downcase) as $x | ($x | split("@")[0]) as
   | {mail: ([$s[] | select(.k == $x or .k == $n)] | max_by(.ts)), app: ([$s[] | select(.k == ($x + "#app"))][0].ts // 0),
      web: ([$s[] | select(.k == ($x + "#web"))][0].ts // 0)};'
 
+# ---- Почтовая программа подбирала настройки -----------------------------------
+# Thunderbird и другие программы при автоподборе стучатся на 587/465 «не тем» способом (TLS вместо
+# STARTTLS и наоборот). Stalwart видит неверную команду и банит IP как сканер портов — после этого
+# программа не может ни отправить, ни получить почту. Если с этого IP недавно (30 дней) был успешный
+# вход в ящик — бан снимается сам; если входов не было, но бан — на портах почтовых программ,
+# в «Защите» он подписан понятно, а в MAX приходит кнопка «Разблокировать».
+AUTH_IPS="$BASE_DIR/auth-ips"   # IP \t время входа (ISO, UTC) \t ящик — последний вход с каждого IP
+SCAN_BANS="$BASE_DIR/scan-bans" # время (epoch) \t IP \t auto|probe|scan \t ящик \t порт — разобранные баны
+auth_ips_merge() { # stdin: строки журнала Stalwart
+  local cut
+  cut=$(date -u -d '-30 days' +%FT%TZ)
+  {
+    flock -w 5 8 || return 0
+    { [[ -r "$AUTH_IPS" ]] && cat "$AUTH_IPS"
+      awk '/\(auth\.success\)/ {
+          if (index($0, "API key")) next
+          an = ""; ip = ""
+          if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+          if (an == "" || an == "admin") next
+          if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+          if (ip != "") print ip "\t" substr($1, 1, 19) "Z\t" an
+        }'
+    } | awk -F'\t' -v c="$cut" 'NF >= 2 && $2 >= c && $2 > T[$1] { T[$1] = $2; R[$1] = $0 } END { for (k in R) print R[k] }' >"$AUTH_IPS.tmp" \
+      && chmod 600 "$AUTH_IPS.tmp" && mv -f "$AUTH_IPS.tmp" "$AUTH_IPS"
+  } 8>"$AUTH_IPS.lock"
+}
+# Порт почтовой программы: отправка (587/465) и получение (993/995/143/110), но не 25 — туда ходят серверы
+scan_port_client() { case "$1" in submission|submissions|imap|imaps|pop3|pop3s) return 0 ;; *) return 1 ;; esac; }
+scan_unban() { # $1 — свежие строки security.scan-ban из журнала (пусто — проверить только при первом запуске)
+  local new="$1" bans id ip cut acct lst port k cls nprobe=0 today
+  if ! st_has_auth; then return 0; fi
+  # Первый запуск: разобрать баны за неделю, чтобы снять и те, что случились до обновления
+  [[ -f "$SCAN_BANS" ]] || { new=$(docker logs --since 168h stalwart-mail 2>&1 | grep -F '(security.scan-ban)' || true); : >"$SCAN_BANS"; chmod 600 "$SCAN_BANS"; }
+  [[ -n "$new" ]] || return 0
+  bans=$(st_cli query blockedip --fields id,address,reason --json 2>/dev/null \
+    | jq -r 'select(.reason == "portScanning" and (.address // "" | contains("/") | not)) | "\(.id)\t\(.address)"' 2>/dev/null) || return 0
+  [[ -n "$bans" ]] || return 0
+  cut=$(date -u -d '-30 days' +%FT%TZ); today=$(date +%s)
+  nprobe=$(awk -F'\t' -v t="$(( today - 86400 ))" '$1 >= t && $3 == "probe"' "$SCAN_BANS" | wc -l)
+  while IFS=$'\t' read -r id ip; do
+    [[ -n "$ip" ]] || continue
+    # Строка бана этого IP: на каком порту и за что
+    k=$(grep -E "remoteIp = ${ip//./\\.}([, ]|\$)" <<<"$new" | tail -n 1)
+    [[ -n "$k" ]] || continue
+    lst=$(log_field listenerId "$k"); port=$(sed -n 's/.*localPort = \([0-9]*\).*/\1/p' <<<"$k" | head -n 1)
+    # Уже разбирали этот бан — не повторять
+    awk -F'\t' -v i="$ip" -v t="$(( today - 7 * 86400 ))" '$2 == i && $1 >= t { f = 1 } END { exit !f }' "$SCAN_BANS" && continue
+    acct=$(awk -F'\t' -v i="$ip" -v c="$cut" '$1 == i && $2 >= c { print $3; exit }' "$AUTH_IPS" 2>/dev/null)
+    if [[ -n "$acct" ]]; then
+      st_cli delete blockedip --ids "$id" >/dev/null 2>&1 || continue
+      cls=auto
+      max_send "$(mx_msg "🛡" "Снята блокировка своего IP" "🌍 IP <code>$ip</code> · порт ${port:-?}" \
+        "Почтовая программа подбирала настройки, и Stalwart принял её за сканер портов." \
+        "С этого IP недавно входили в ящик <b>$(h "$acct")</b> — значит, это свои. Почта с него снова работает.")" \
+        "$(kb "$(kb_row "🚫 Заблокировать снова|ask:block:$ip")")" >/dev/null 2>&1 || true
+    elif scan_port_client "$lst"; then
+      cls=probe
+      # Входов не было: решает администратор. Не больше трёх сообщений в сутки — сканеров много
+      if (( nprobe < 3 )); then
+        nprobe=$(( nprobe + 1 ))
+        max_send "$(mx_msg "🛡" "Заблокирован IP — возможно, почтовая программа" "🌍 IP <code>$ip</code> · порт ${port:-?} ($(listener_name "$lst"))" \
+          "Так бывает, когда Thunderbird или другая программа подбирает настройки: Stalwart принимает это за сканирование портов." \
+          "Если это вы или ваш пользователь — разблокируйте. Иначе ничего делать не нужно: блокировка снимется сама через неделю.")" \
+          "$(kb "$(kb_row "🔓 Разблокировать|e/unban:$ip")")" >/dev/null 2>&1 || true
+      fi
+    else cls=scan
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$today" "$ip" "$cls" "${acct:-}" "${port:-}" >>"$SCAN_BANS"
+  done <<<"$bans"
+  # Храним месяц
+  if (( $(wc -l <"$SCAN_BANS") > 300 )); then
+    awk -F'\t' -v t="$(( today - 30 * 86400 ))" '$1 >= t' "$SCAN_BANS" >"$SCAN_BANS.tmp" && mv -f "$SCAN_BANS.tmp" "$SCAN_BANS"
+  fi
+  return 0
+}
+
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email
   local -a alerts=()
@@ -20280,7 +20373,12 @@ login_scan() {
   [[ -f "$KNOWN_LOGINS" ]] || { first=1; touch "$KNOWN_LOGINS"; chmod 600 "$KNOWN_LOGINS"; }
   [[ -n "$since" ]] || since=$(date -u -d '-7 days' +%Y-%m-%dT%H:%M:%SZ)
   [[ -s "$SEEN_FILE" ]] || docker logs --since 720h stalwart-mail 2>&1 | grep -F '(auth.success)' | seen_merge || true
-  lines=$(docker logs --since "$since" stalwart-mail 2>&1 | grep -F '(auth.success)' || true)
+  lines=$(docker logs --since "$since" stalwart-mail 2>&1 | grep -F -e '(auth.success)' -e '(security.scan-ban)' || true)
+  # Бан за «сканирование» у своей почтовой программы — снять (входы учитываются раньше бана)
+  [[ -s "$AUTH_IPS" ]] || docker logs --since 720h stalwart-mail 2>&1 | grep -F '(auth.success)' | auth_ips_merge || true
+  auth_ips_merge <<<"$lines" || true
+  ( scan_unban "$(grep -F '(security.scan-ban)' <<<"$lines")" ) || true
+  lines=$(grep -F '(auth.success)' <<<"$lines" || true)
   [[ -n "$lines" ]] || return 0
   seen_merge <<<"$lines" || true
   while IFS= read -r l; do

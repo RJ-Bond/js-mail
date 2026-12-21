@@ -123,6 +123,7 @@
     { t: now - 9000, ic: "✅", tx: "во «Входящие»: " + a.q + " → ivan@example.com" },
     { t: now - 9010, ic: "📥", tx: "принято: " + a.q + " → ivan@example.com [198.51.100.20]" }] });
   R.adm_ips = (a) => (a.op ? { ok: true, message: "Готово" } : { blocked: [
+    { id: "b0", ip: "198.51.100.31", why: "clientProbe", ts: now - 1200, till: now + 600000, src: "st", org: "example-isp.net" },
     { id: "b1", ip: "203.0.113.45", why: "authFailure", ts: now - 5400, till: now + 80000, src: "st", org: "example-hosting.net" },
     { ip: "198.51.100.77", why: "f2b:sshd", ts: 0, till: 0, src: "f2b", org: "" }],
     allowed: [{ id: "a1", ip: "192.168.0.0/16", note: "", sys: true, ts: now - 864000 }, { id: "a2", ip: "203.0.113.10", note: "Офис", sys: false, ts: now - 86400 }] });
