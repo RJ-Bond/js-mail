@@ -134,6 +134,16 @@ r=$(api mylc "$(jq -cn --arg c "$c" '{op: "ok", c: $c}')"); check "«Это я»
 r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c, v: "no"}')"); check "повторное решение не меняет ответ" '.done == true and .st == "ok"' "$r"
 r=$(web_pre wlc 198.51.100.9 '{"c":"0123456789abcdef01234567"}'); check "чужой код — устарел" '.error | test("устарела")' "$r"
 awk -F'\t' -v c="$c" '$1 != c' "$LC_FILE" >"$LC_FILE.t" && mv -f "$LC_FILE.t" "$LC_FILE"
+# Папка перед очисткой: сведения, автоочистка «Корзины» и «Спама», «Вернуть»
+r=$(api myfolders); FI=$(jq -r '[.folders[] | select(.role == "inbox")][0].id // ""' <<<"$r"); FT=$(jq -r '[.folders[] | select(.role == "trash")][0].id // ""' <<<"$r")
+r=$(api myfolder "$(jq -cn --arg i "$FI" '{op: "info", id: $i}')"); check "папка: сведения перед очисткой" '(.n | type == "number") and (.size | type == "number") and (.list | type == "array") and (.kids | type == "number")' "$r"
+r=$(api myfolder '{"op":"info","id":"no-such-folder"}'); check "папка: чужая — отказ" '.error | test("не найдена")' "$r"
+r=$(api myfolder '{"op":"auto","days":30}'); check "автоочистка включена" '.ok == true and .auto == 30' "$r"
+r=$(api myfolder "$(jq -cn --arg i "$FT" '{op: "info", id: $i}')"); check "автоочистка видна у «Корзины»" '.auto == 30' "$r"
+x=$(do_mail_autoclean 2>&1 | tail -n 1); check "ночная автоочистка отработала" 'test("автоочистка: ящиков [1-9]")' "$(jq -cn --arg o "$x" '$o')"
+r=$(api myfolder '{"op":"auto","days":5}'); check "автоочистка: странный срок — отказ" '.error | test("Выберите")' "$r"
+r=$(api myfolder '{"op":"auto","days":0}'); check "автоочистка выключена" '.ok == true and .auto == 0' "$r"
+r=$(api myfolder "$(jq -cn --arg i "$FI" '{op: "back", id: $i, ids: []}')"); check "«Вернуть» без писем — отказ" '.error | test("Нечего")' "$r"
 r=$(api mylinks); check "привязка: список и подсказки" '(.list | type == "array") and (.sug | type == "array") and (.adm | type == "boolean")' "$r"
 
 # Новый ящик на адресе, который занят псевдонимом другого ящика

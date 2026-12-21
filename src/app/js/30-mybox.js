@@ -292,7 +292,7 @@ async function mailPage(id, hk) {
     if (op === "move") return moveSheet(id, () => { if (hk.gone) hk.gone(); pg.close(); });
     if (op === "snooze") return snoozeAsk([id], () => { if (hk.gone) hk.gone(); pg.close(); });
     if (op === "edit") { if (!into) pg.close(); return compose({ to: (m.toe || []).join(", "), cc: (m.cce || []).join(", "), subj: m.subj || "", text: body0, html: m.html || "", did: id, fwd: A.length ? id : "", natt: A.length, acc: acc }); }
-    if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
+    if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await dangerAsk({ title: "Удалить письмо навсегда?", text: "Вернуть его не получится.", list: [{ from: m.from || m.fe, subj: m.subj, ts: m.ts }], info: m.size ? "Освободится " + fmtB(m.size) : "" }))) return;
     if (b) b.disabled = true;
     try {
       const r = await call("mymailact", { id: id, op: op });
@@ -462,9 +462,14 @@ function mailUndo(id, op, role, hk) {
     if (hk && hk.reload) hk.reload();
   };
 }
+// Строка письма → {from, subj, ts} для окна удаления
+function rowInfo(r) {
+  const fr = r.querySelector(".mf>span:first-child"), sj = r.querySelector(".ms");
+  return { from: fr ? fr.textContent.trim() : "", subj: sj ? sj.textContent.trim() : "", ts: "" };
+}
 // Действие над строкой письма (меню, свайп): строка уходит сразу, при ошибке список перечитывается
 async function mailAct(r, op, role, hk) {
-  if (op === "del" && (role === "trash" || role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
+  if (op === "del" && (role === "trash" || role === "junk") && !(await dangerAsk({ title: "Удалить письмо навсегда?", text: "Вернуть его не получится.", list: [rowInfo(r)] }))) return;
   const id = r.dataset.mid, gone = op === "del" || op === "spam";
   if (gone) hk.gone();
   try {
@@ -1222,9 +1227,9 @@ async function vMy() {
     const cl = el.querySelector("#spcl");
     if (cl) cl.onclick = async () => {
       const n = ((f.trash && f.trash.n) || 0) + ((f.junk && f.junk.n) || 0);
-      if (!(await ask("Очистить «Корзину» и «Спам»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем."))) return;
+      if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " навсегда. Вернуть их не получится.", hold: n > 50 }))) return;
       cl.disabled = true;
-      try { let k = 0; for (const r of ["trash", "junk"]) if (f[r] && f[r].n) k += (await call("myclean", Object.assign({ role: r }, ax))).n || 0; toast("Удалено: " + k); vMy(); } catch (y) { fail(y); cl.disabled = false; }
+      try { let k = 0; for (const r of ["trash", "junk"]) if (f[r] && f[r].n) k += (await call("myclean", Object.assign({ role: r }, ax))).n || 0; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); vMy(); } catch (y) { fail(y); cl.disabled = false; }
     };
   }).catch(() => { const el = $("#spbar"); if (el) el.innerHTML = ""; });
   // Кнопки
@@ -1237,9 +1242,9 @@ async function vMy() {
   M.querySelectorAll("[data-clean]").forEach((b) => (b.onclick = async (ev) => {
     ev.stopPropagation();
     const nm = FNAME[b.dataset.clean], n = Number(b.dataset.n);
-    if (!(await ask("Очистить «" + nm + "»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем."))) return;
+    if (!(await dangerAsk({ title: "Очистить «" + nm + "»?", text: n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " навсегда. Вернуть их не получится.", hold: n > 50 }))) return;
     b.disabled = true;
-    try { const r = await call("myclean", Object.assign({ role: b.dataset.clean }, ax)); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
+    try { const r = await call("myclean", Object.assign({ role: b.dataset.clean }, ax)); doneFx("«" + nm + "» — пусто", "Удалено писем: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
   }));
   for (const id of ["#ml", "#tun"]) if ($(id)) $(id).onclick = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); mailsPage(); };
   if ($("#mw")) $("#mw").onclick = () => compose();

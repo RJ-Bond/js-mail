@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.24"
+JS_VERSION="1.36.25"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -748,6 +748,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */5 * * * * root /usr/local/bin/js-mail status-page --cron >/dev/null 2>&1
 @reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
+40 3 * * * root /usr/local/bin/js-mail mail-autoclean >> /var/log/js-mail-report.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
 5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1
@@ -6979,6 +6980,72 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 #main[data-v=my]>#myaccs:empty{display:none}
 .hacc .ico.dn,.myac .ico.dn{transform:rotate(90deg)}
 .mcard.lnk{cursor:default}
+/* Меню папки: карточка папки, пункты с подписями, удаление — отдельным блоком */
+.fmh{display:flex;align-items:center;gap:12px;padding:0 4px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.fmi{width:46px;height:46px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,var(--fc),color-mix(in srgb,var(--fc) 65%,#000));box-shadow:0 10px 22px -12px var(--fc)}
+.fmi .ico{width:22px;height:22px}
+.fmh .t{min-width:0;display:flex;flex-direction:column;gap:1px}
+.fmh b{font-size:16.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmh small{color:var(--mute);font-size:12.5px}
+.fmh small.fmx{font-size:12px;min-height:14px}
+.sheet .fmn button{display:flex;align-items:center;gap:12px;padding:9px 8px}
+.fmn button>.ico{flex:none;width:34px;height:34px;padding:8px;border-radius:11px;background:var(--tint);margin:0!important}
+.fmn .t{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.fmn .t b{font-size:14.5px;font-weight:600}
+.fmn .t small{color:var(--mute);font-size:12.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmn button.on{background:var(--tint)}
+.fmn button.on .t b{color:var(--acc)}
+.fmn button>.ico:last-child:not(:first-child){background:none;color:var(--acc)}
+.fmd{margin-top:10px;padding:6px;border-radius:18px;background:color-mix(in srgb,var(--bad) 6%,transparent);border:1px solid color-mix(in srgb,var(--bad) 18%,transparent)}
+.fmdh{display:flex;align-items:center;gap:6px;padding:6px 8px 2px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--bad)}
+.fmdh .ico{width:13px;height:13px}
+.fmd .fmn button>.ico{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.fmd .fmn button .t b{color:var(--bad)}
+.fmd .fmn button:active{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+/* Окно удаления: значок с волнами, что удалится, сколько места, кнопка с удержанием */
+.dk .dki{position:relative;width:64px;height:64px;margin:4px auto 14px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;box-shadow:0 14px 30px -12px rgba(225,29,72,.65)}
+.dk.soft .dki{background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 14px 30px -12px var(--glow)}
+.dk .dki .ico{width:28px;height:28px;position:relative;z-index:1}
+.dk .dki i{position:absolute;inset:0;border-radius:22px;border:2px solid #e11d48;opacity:0;animation:dkw 2.4s ease-out infinite}
+.dk.soft .dki i{border-color:var(--acc)}
+.dk .dki i+i{animation-delay:1.2s}
+@keyframes dkw{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.55);opacity:0}}
+.dkinfo:empty{display:none}
+.dkinfo{display:inline-block;margin:8px auto 0;padding:5px 12px;border-radius:99px;background:var(--bg);font-size:12.5px;font-weight:600;color:var(--ink)}
+.dk.dng .dkinfo{background:color-mix(in srgb,var(--bad) 9%,transparent);color:var(--bad)}
+.dkb:empty{display:none}
+.dkl{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:4px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.dkr{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:12px}
+.dkr:nth-child(odd){background:var(--bg)}
+.dkr .av{width:30px;height:30px;border-radius:10px;font-size:12px}
+.dkr .t{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.25}
+.dkr .t b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkr .t small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkr>.muted{font-size:11.5px;flex:none}
+.dkm{padding:6px 8px 4px;font-size:12.5px;color:var(--mute)}
+.dk .btns button{position:relative;overflow:hidden}
+.dk .btns button .hf{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.32);pointer-events:none}
+.dk .btns button span{position:relative}
+.dk .btns button.hold{touch-action:none;user-select:none;-webkit-user-select:none}
+.dk .btns button.hing .hf{width:100%;transition:width 1.5s linear}
+.dk .btns button.hing{transform:scale(.97)}
+.dkh{margin-top:10px;font-size:12px}
+.dkh.shk{animation:dks .4s}
+@keyframes dks{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+/* Итог удаления: галочка рисуется */
+.dfx{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:12px;padding:12px 20px 12px 14px;border-radius:20px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 20px 44px -16px rgba(0,0,0,.35);animation:dfin .35s cubic-bezier(.2,.9,.3,1.2);max-width:92%}
+.dfx.out{opacity:0;transform:translate(-50%,10px);transition:opacity .3s,transform .3s}
+.dfx svg{width:38px;height:38px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dfx circle{stroke:var(--ok,#10b981);stroke-width:3;stroke-dasharray:145;stroke-dashoffset:145;animation:dfd .5s ease-out forwards;fill:color-mix(in srgb,var(--ok,#10b981) 12%,transparent)}
+.dfx path{stroke:var(--ok,#10b981);stroke-width:4;stroke-dasharray:40;stroke-dashoffset:40;animation:dfd .35s .4s ease-out forwards}
+.dfx b{display:block;font-size:14.5px}
+.dfx small{display:block;color:var(--mute);font-size:12.5px}
+@keyframes dfd{to{stroke-dashoffset:0}}
+@keyframes dfin{from{opacity:0;transform:translate(-50%,16px) scale(.96)}to{opacity:1;transform:translateX(-50%)}}
+/* Строки уходят по очереди при очистке */
+.ml.fly{opacity:0;transform:translateX(48px) scale(.97);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
+.fempty .empty .btns{justify-content:center}
+.fempty.clean .empty b{color:var(--ok,#10b981)}
 </style>
 </head>
 <body>
@@ -7114,18 +7181,19 @@ document.addEventListener("click", (ev) => {
   const a = ev.target.closest('a[target="_blank"]');
   if (a && W && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
 }, true);
-function toast(t, bad, undo) {
+function toast(t, bad, undo, uo) {
+  uo = uo || {};
   hap("n", bad ? "error" : "success");
   document.querySelectorAll(".toast").forEach((x) => x.remove());
   const d = document.createElement("div"); d.className = "toast" + (bad ? " bad" : "") + (undo ? " hasu" : "");
-  d.innerHTML = '<span class="tic2">' + ic(bad ? "x" : "check") + "</span><span></span>" + (undo ? '<button class="tu">Отменить</button>' : "");
+  d.innerHTML = '<span class="tic2">' + ic(bad ? "x" : "check") + "</span><span></span>" + (undo ? '<button class="tu">' + e(uo.t || "Отменить") + "</button>" : "");
   d.children[1].textContent = t;
   document.body.appendChild(d);
   const out = () => { d.classList.add("out"); setTimeout(() => d.remove(), 250); };
-  const tm = setTimeout(out, undo ? 5000 : 2600);
+  const tm = setTimeout(out, undo ? uo.ms || 5000 : 2600);
   if (undo) d.querySelector(".tu").onclick = async () => {
     clearTimeout(tm); out();
-    try { await undo(); hap("s"); toast("Отменено"); } catch (x) { fail(x); }
+    try { const r = await undo(); hap("s"); toast(typeof r === "string" ? r : "Отменено"); } catch (x) { fail(x); }
   };
 }
 const fail = (x) => toast(x && x.message ? x.message : String(x), true);
@@ -7167,6 +7235,58 @@ function ask(msg, o) {
     document.body.appendChild(m); BACK.push(cl); syncBack();
     setTimeout(() => { const b = m.querySelector('[data-a="1"]'); if (b) b.focus(); }, 30);
   });
+}
+// Удаление красиво и понятно: значок, что именно удалится (несколько писем), сколько места освободится.
+// o: {title, text, info, list: [{from, subj, ts}], more, ok, hold, soft, load: Promise<{list, more, info, hold}>} → Promise<boolean>.
+// hold — много писем: кнопку надо подержать 1,5 секунды (заполняется цветом), чтобы не удалить случайно
+function dangerAsk(o) {
+  const rows = (l, more) => (l && l.length ? '<div class="dkl">' + l.map((x) => '<div class="dkr">' + avatar(x.from || "?", "") + '<div class="t"><b>' + e(x.from || "без отправителя") + "</b><small>" + e(x.subj || "(без темы)") + "</small></div>" + (x.ts ? '<span class="muted">' + ago(typeof x.ts === "number" ? x.ts : isoTs(x.ts)) + "</span>" : "") + "</div>").join("") +
+    (more > 0 ? '<div class="dkm">…и ещё ' + more + " " + plural(more, "письмо", "письма", "писем") + "</div>" : "") + "</div>" : "");
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal askm";
+    m.innerHTML = '<div class="sheet ask dk' + (o.soft ? " soft" : " dng") + '" role="alertdialog" aria-modal="true"><span class="dki">' + ic(o.ico || "trash") + "<i></i><i></i></span><h3>" + e(o.title) + "</h3>" +
+      (o.text ? '<p class="muted">' + e(o.text) + "</p>" : "") + '<div class="dkinfo">' + (o.info ? e(o.info) : "") + "</div>" +
+      '<div class="dkb">' + (o.load ? '<div class="dkl"><div class="sk" style="height:38px"></div><div class="sk" style="height:38px"></div></div>' : rows(o.list, o.more)) + "</div>" +
+      '<div class="btns"><button class="sec" data-a="0">Отмена</button><button data-a="1" class="' + (o.soft ? "" : "dng") + '"><i class="hf"></i><span>' + e(o.ok || "Удалить навсегда") + "</span></button></div>" +
+      '<div class="dkh muted" hidden>Писем много — нажмите и удерживайте кнопку, пока она не заполнится</div></div>';
+    const B = m.querySelector('[data-a="1"]'), H = m.querySelector(".dkh");
+    let done = false, hold = !!o.hold, ht = null;
+    const fin = (v) => { if (done) return; done = true; clearTimeout(ht); document.removeEventListener("keydown", kd, true); document.removeEventListener("keyup", ku, true); m.classList.add("out"); setTimeout(() => m.remove(), 160);
+      const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); if (v) hap("n", "warning"); res(v); };
+    const cl = () => fin(false);
+    const setHold = (h) => { hold = h; B.classList.toggle("hold", h); H.hidden = !h; B.title = h ? "Нажмите и удерживайте" : ""; };
+    const hStart = () => { if (!hold || ht || done) return; B.classList.add("hing"); hap("i", "medium"); ht = setTimeout(() => fin(true), 1500); };
+    const hStop = () => { if (!ht) return; clearTimeout(ht); ht = null; B.classList.remove("hing"); };
+    const kd = (ev) => {
+      if (ev.key === "Escape") { ev.preventDefault(); fin(false); }
+      else if (ev.key === "Enter" && document.activeElement === B) { ev.preventDefault(); if (hold) { if (!ev.repeat) hStart(); } else fin(true); }
+    };
+    const ku = (ev) => { if (ev.key === "Enter") hStop(); };
+    B.addEventListener("pointerdown", (ev) => { if (hold) { ev.preventDefault(); hStart(); } });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => B.addEventListener(t, hStop));
+    B.addEventListener("contextmenu", (ev) => { if (hold) ev.preventDefault(); });
+    m.addEventListener("click", (ev) => { if (ev.target === m) return fin(false); const b = ev.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "0") fin(false); else if (!hold) fin(true); else if (!ht) { H.classList.remove("shk"); void H.offsetWidth; H.classList.add("shk"); } });
+    document.addEventListener("keydown", kd, true); document.addEventListener("keyup", ku, true);
+    document.body.appendChild(m); BACK.push(cl); syncBack();
+    setHold(hold);
+    setTimeout(() => B.focus(), 30);
+    if (o.load) o.load.then((x) => {
+      if (done || !x) return;
+      m.querySelector(".dkb").innerHTML = rows(x.list, x.more);
+      if (x.info) m.querySelector(".dkinfo").textContent = x.info;
+      if (x.hold !== undefined) setHold(!!x.hold);
+    }).catch(() => { const b = m.querySelector(".dkb"); if (b) b.innerHTML = ""; });
+  });
+}
+// Итог удаления: галочка рисуется, заголовок и сколько освобождено
+function doneFx(t, sub) {
+  hap("n", "success");
+  document.querySelectorAll(".dfx").forEach((x) => x.remove());
+  const d = document.createElement("div"); d.className = "dfx"; d.setAttribute("role", "status");
+  d.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7 7 15-16"/></svg><div><b></b><small></small></div>';
+  d.querySelector("b").textContent = t; d.querySelector("small").textContent = sub || "";
+  document.body.appendChild(d);
+  setTimeout(() => { d.classList.add("out"); setTimeout(() => d.remove(), 300); }, 2600);
 }
 // Необратимое действие: кнопка включается, только когда вписан адрес или слово. Promise<string|null>
 const TYPEW = { rollback: "ОТКАТ", reboot: "ПЕРЕЗАГРУЗКА", wmrc: "ROUNDCUBE", wmnc: "NEXTCLOUD" };
@@ -10778,7 +10898,7 @@ async function mailPage(id, hk) {
     if (op === "move") return moveSheet(id, () => { if (hk.gone) hk.gone(); pg.close(); });
     if (op === "snooze") return snoozeAsk([id], () => { if (hk.gone) hk.gone(); pg.close(); });
     if (op === "edit") { if (!into) pg.close(); return compose({ to: (m.toe || []).join(", "), cc: (m.cce || []).join(", "), subj: m.subj || "", text: body0, html: m.html || "", did: id, fwd: A.length ? id : "", natt: A.length, acc: acc }); }
-    if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
+    if (op === "del" && (m.role === "trash" || m.role === "junk") && !(await dangerAsk({ title: "Удалить письмо навсегда?", text: "Вернуть его не получится.", list: [{ from: m.from || m.fe, subj: m.subj, ts: m.ts }], info: m.size ? "Освободится " + fmtB(m.size) : "" }))) return;
     if (b) b.disabled = true;
     try {
       const r = await call("mymailact", { id: id, op: op });
@@ -10948,9 +11068,14 @@ function mailUndo(id, op, role, hk) {
     if (hk && hk.reload) hk.reload();
   };
 }
+// Строка письма → {from, subj, ts} для окна удаления
+function rowInfo(r) {
+  const fr = r.querySelector(".mf>span:first-child"), sj = r.querySelector(".ms");
+  return { from: fr ? fr.textContent.trim() : "", subj: sj ? sj.textContent.trim() : "", ts: "" };
+}
 // Действие над строкой письма (меню, свайп): строка уходит сразу, при ошибке список перечитывается
 async function mailAct(r, op, role, hk) {
-  if (op === "del" && (role === "trash" || role === "junk") && !(await ask("Удалить письмо насовсем? Вернуть его не получится."))) return;
+  if (op === "del" && (role === "trash" || role === "junk") && !(await dangerAsk({ title: "Удалить письмо навсегда?", text: "Вернуть его не получится.", list: [rowInfo(r)] }))) return;
   const id = r.dataset.mid, gone = op === "del" || op === "spam";
   if (gone) hk.gone();
   try {
@@ -11708,9 +11833,9 @@ async function vMy() {
     const cl = el.querySelector("#spcl");
     if (cl) cl.onclick = async () => {
       const n = ((f.trash && f.trash.n) || 0) + ((f.junk && f.junk.n) || 0);
-      if (!(await ask("Очистить «Корзину» и «Спам»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем."))) return;
+      if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " навсегда. Вернуть их не получится.", hold: n > 50 }))) return;
       cl.disabled = true;
-      try { let k = 0; for (const r of ["trash", "junk"]) if (f[r] && f[r].n) k += (await call("myclean", Object.assign({ role: r }, ax))).n || 0; toast("Удалено: " + k); vMy(); } catch (y) { fail(y); cl.disabled = false; }
+      try { let k = 0; for (const r of ["trash", "junk"]) if (f[r] && f[r].n) k += (await call("myclean", Object.assign({ role: r }, ax))).n || 0; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); vMy(); } catch (y) { fail(y); cl.disabled = false; }
     };
   }).catch(() => { const el = $("#spbar"); if (el) el.innerHTML = ""; });
   // Кнопки
@@ -11723,9 +11848,9 @@ async function vMy() {
   M.querySelectorAll("[data-clean]").forEach((b) => (b.onclick = async (ev) => {
     ev.stopPropagation();
     const nm = FNAME[b.dataset.clean], n = Number(b.dataset.n);
-    if (!(await ask("Очистить «" + nm + "»? " + n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " насовсем."))) return;
+    if (!(await dangerAsk({ title: "Очистить «" + nm + "»?", text: n + " " + plural(n, "письмо удалится", "письма удалятся", "писем удалятся") + " навсегда. Вернуть их не получится.", hold: n > 50 }))) return;
     b.disabled = true;
-    try { const r = await call("myclean", Object.assign({ role: b.dataset.clean }, ax)); toast("Удалено: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
+    try { const r = await call("myclean", Object.assign({ role: b.dataset.clean }, ax)); doneFx("«" + nm + "» — пусто", "Удалено писем: " + r.n); vMy(); } catch (y) { fail(y); b.disabled = false; }
   }));
   for (const id of ["#ml", "#tun"]) if ($(id)) $(id).onclick = (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); mailsPage(); };
   if ($("#mw")) $("#mw").onclick = () => compose();
@@ -12037,9 +12162,9 @@ async function vProf() {
       D.querySelectorAll("[data-fid]").forEach((r) => (r.onclick = () => mailsPage(r.dataset.fid)));
       const cl = D.querySelector("#spcl");
       if (cl) cl.onclick = async () => {
-        if (!(await ask("Очистить «Корзину» и «Спам»? Письма оттуда удалятся насовсем."))) return;
+        if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: "Письма оттуда удалятся навсегда. Вернуть их не получится." }))) return;
         cl.disabled = true;
-        try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; toast("Удалено: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
+        try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
       };
     }).catch((y) => { D.innerHTML = ""; delete D.dataset.on; fail(y); });
   };
@@ -12790,7 +12915,10 @@ async function mailsPage(fid, acc) {
     ids = ids || [...SEL];
     if (!ids.length) return;
     const role = frole(fo()), bin = role === "trash" || role === "junk", n = ids.length;
-    if (op === "del" && bin && !(await ask("Удалить насовсем " + n + " " + plural(n, "письмо", "письма", "писем") + "? Вернуть их не получится."))) return;
+    if (op === "del" && bin) {
+      const l = ids.slice(0, 4).map(rowOf).filter(Boolean).map(rowInfo);
+      if (!(await dangerAsk({ title: "Удалить навсегда " + n + " " + plural(n, "письмо", "письма", "писем") + "?", text: "Вернуть их не получится.", list: l, more: n - l.length, hold: n > 50 }))) return;
+    }
     try {
       const r = await call("mybulk", { ids: ids, op: op, to: to || "" });
       hap("s");
@@ -12816,35 +12944,114 @@ async function mailsPage(fid, acc) {
     bulk(op, "", ids);
   };
   m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  // Строки уходят по очереди — перед очисткой открытой папки
+  const rowsOut = () => new Promise((ok) => {
+    const rs = [...box.querySelectorAll(".ml[data-mid]")].slice(0, 24);
+    if (!rs.length) return ok();
+    rs.forEach((r, i) => { r.style.transitionDelay = i * 35 + "ms"; r.classList.add("fly"); });
+    setTimeout(ok, rs.length * 35 + 380);
+  });
+  const MONG = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  const dLong = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.getDate() + " " + MONG[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+  const szT = (x) => (x.est ? "≈ " : "") + fmtB(x.size);
+  const fInfo = (f) => (f.id === "@flagged" ? Promise.resolve(null) : call("myfolder", { op: "info", id: f.id }).catch(() => null));
+  const binOf = (r) => r === "trash" || r === "junk";
+  const npl = (n) => n + " " + plural(n, "письмо", "письма", "писем");
+  // Очистить папку: «Корзина» и «Спам» — насовсем; остальные — в «Корзину» с «Вернуть»
+  const clearGo = async (f, pI) => {
+    const role = frole(f), bin = binOf(role), n = f.id === cur ? total : f.total || 0;
+    pI = pI || fInfo(f);
+    const ok = await dangerAsk({
+      title: bin ? "Удалить навсегда " + npl(n) + "?" : "Переложить " + npl(n) + " в «Корзину»?",
+      text: bin ? "Папка «" + fnm(f) + "». Вернуть их не получится." : "Папка «" + fnm(f) + "». Сразу после — кнопка «Вернуть», потом — из «Корзины».",
+      soft: !bin, ico: bin ? "trash" : "pkg", ok: bin ? "Удалить навсегда" : "В «Корзину»", hold: bin && n > 50,
+      load: pI.then((x) => x && { list: x.list, more: x.n - x.list.length, info: (bin ? "Освободится " : "Это ") + szT(x) + (x.old ? " · самое старое — " + dLong(x.old) : ""), hold: bin && x.n > 50 }),
+    });
+    if (!ok) return;
+    if (f.id === cur) await rowsOut();
+    try {
+      const r = await call("myfolder", { op: "clear", id: f.id }), x = await pI;
+      if (bin) doneFx(fnm(f) + " — пусто", x && x.size ? "Освобождено " + szT(x) : r.message);
+      else toast(r.message, false, r.back ? async () => { const z = await call("myfolder", { op: "back", id: f.id, ids: r.back }); if (f.id === cur) open(cur); counts(); return z.message; } : null, { t: "Вернуть", ms: 10000 });
+    } catch (x) { fail(x); }
+    if (f.id === cur) open(cur); counts();
+  };
+  // «Корзина» и «Спам» разом
+  const clearBoth = async (fs) => {
+    const ps = fs.map(fInfo), n = fs.reduce((s, x) => s + (x.id === cur ? total : x.total || 0), 0);
+    const ok = await dangerAsk({
+      title: "Очистить «Корзину» и «Спам»?", text: npl(n) + " удалятся навсегда. Вернуть их не получится.", hold: n > 50,
+      load: Promise.all(ps).then((xs) => { xs = xs.filter(Boolean); const l = [].concat(...xs.map((x) => x.list)).sort((a2, b2) => (a2.ts < b2.ts ? 1 : -1)).slice(0, 4), sz = xs.reduce((s, x) => s + x.size, 0);
+        return { list: l, more: n - l.length, info: "Освободится " + (xs.some((x) => x.est) ? "≈ " : "") + fmtB(sz) }; }),
+    });
+    if (!ok) return;
+    if (fs.some((x) => x.id === cur)) await rowsOut();
+    try {
+      for (const x of fs) await call("myfolder", { op: "clear", id: x.id });
+      const xs = (await Promise.all(ps)).filter(Boolean), sz = xs.reduce((s, x) => s + x.size, 0);
+      doneFx("«Корзина» и «Спам» пусты", sz ? "Освобождено " + (xs.some((x) => x.est) ? "≈ " : "") + fmtB(sz) : "");
+    } catch (x) { fail(x); }
+    open(cur); counts();
+  };
+  // Автоочистка «Корзины» и «Спама»
+  const autoSheet = (days, after) => {
+    const V = [[0, "Выключено", "письма лежат, пока вы их не удалите"], [7, "Старше 7 дней", ""], [14, "Старше 14 дней", ""], [30, "Старше 30 дней", "обычно этого хватает, чтобы передумать"], [60, "Старше 60 дней", ""], [90, "Старше 90 дней", ""]];
+    const s = sheet("<h3>" + ic("clock") + ' Очищать автоматически</h3><p class="muted">Каждую ночь из «Корзины» и «Спама» удаляются письма старше выбранного срока. Остальные папки не трогаются.</p><div class="mmenu fmn">' +
+      V.map((v) => '<button data-ad="' + v[0] + '" class="' + (v[0] === days ? "on" : "") + '"><span class="t"><b>' + v[1] + "</b>" + (v[2] ? "<small>" + v[2] + "</small>" : "") + "</span>" + (v[0] === days ? ic("check") : "") + "</button>").join("") + "</div>");
+    s.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = async () => {
+      s.close();
+      try { const r = await call("myfolder", { op: "auto", days: Number(b.dataset.ad) }); hap("s"); toast(r.message); if (after) after(r.auto); } catch (x) { fail(x); }
+    }));
+  };
   // ---- Папки: меню (правая кнопка, долгое нажатие, «⋯» в заголовке)
   const kidsOf = (id) => ALL.filter((x) => x.parent === id);
   const fmenu = (f) => {
-    const role = frole(f), own = ownFolder(f), n = f.id === cur ? total : f.total || 0;
-    const it = [];
-    if (f.unread || f.id === "@flagged") it.push(["read", "check", "Прочитать все"]);
-    if (f.id !== "@flagged" && role !== "drafts" && n) it.push(["clear", "trash", role === "trash" || role === "junk" ? "Очистить насовсем" : "Очистить — всё в «Корзину»"]);
-    if (own) it.push(["ren", "pen", "Переименовать"], ["sub", "plus", "Подпапка"]);
-    if (f.id !== "@flagged") it.push(["sty", "sliders", "Цвет и значок"]);
+    const role = frole(f), own = ownFolder(f), n = f.id === cur ? total : f.total || 0, bin = binOf(role);
+    const other = bin ? ALL.find((x) => frole(x) === (role === "trash" ? "junk" : "trash")) : null, on = other ? (other.id === cur ? total : other.total || 0) : 0;
+    // Обычные действия — с подписью, что будет; удаление — отдельным красным блоком внизу
+    const it = [], dz = [];
+    if (f.unread || f.id === "@flagged") it.push(["read", "check", "Прочитать все", f.unread ? "снять «новое» у " + npl(f.unread) : "снять «новое» у важных"]);
+    if (own) it.push(["ren", "pen", "Переименовать", "письма останутся на месте"], ["sub", "plus", "Подпапка", "новая папка внутри «" + fnm(f) + "»"]);
+    if (f.id !== "@flagged") it.push(["sty", "sliders", "Цвет и значок", "как папка выглядит в списке"]);
+    if (bin) it.push(["auto", "clock", "Очищать автоматически", "<span id=\"fmau\">…</span>"]);
     if (own) {
       const sib = FL.filter((x) => ownFolder(x) && (x.parent || "") === (f.parent || "") && !x.hid);
       const i = sib.findIndex((x) => x.id === f.id);
-      if (i > 0) it.push(["up", "up", "Выше"]);
-      if (i >= 0 && i < sib.length - 1) it.push(["down", "down", "Ниже"]);
-      it.push(["rule", "sliders", "Правило: письма сюда"], [f.hid ? "show" : "hide", "eye", f.hid ? "Показывать в списке" : "Скрыть из списка"], ["del", "trash", "Удалить папку"]);
+      if (i > 0) it.push(["up", "up", "Выше", "порядок в списке папок"]);
+      if (i >= 0 && i < sib.length - 1) it.push(["down", "down", "Ниже", "порядок в списке папок"]);
+      it.push(["rule", "sliders", "Правило: письма сюда", "складывать сюда письма от нужных отправителей"], [f.hid ? "show" : "hide", "eye", f.hid ? "Показывать в списке" : "Скрыть из списка", f.hid ? "вернуть папку в список" : "папка останется, вернуть можно внизу списка"]);
     }
-    if (!it.length) return;
-    const s = sheet('<div class="mmh"><b>' + ic(fIcon(f, FP)) + " " + e(fnm(f)) + '</b><div class="muted">' + n + " " + plural(n, "письмо", "письма", "писем") + (f.unread ? " · непрочитанных " + f.unread : "") + '</div></div><div class="mmenu">' +
-      it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
+    if (f.id !== "@flagged" && role !== "drafts" && n) dz.push(["clear", "trash", bin ? "Очистить насовсем" : "Очистить — всё в «Корзину»", npl(n) + '<span class="fmsz"></span>' + (bin ? " — восстановить нельзя" : " — вернуть можно из «Корзины»")]);
+    if (bin && n && on) dz.push(["both", "trash", "Очистить «Корзину» и «Спам»", npl(n + on) + " всего — восстановить нельзя"]);
+    if (own) dz.push(["del", "trash", "Удалить папку", n ? npl(n) + " перейдут в «Корзину»" : "папка пустая"]);
+    if (!it.length && !dz.length) return;
+    const col = fColor(f, FP) || { inbox: "#3b82f6", sent: "#10b981", drafts: "#94a3b8", trash: "#ef4444", junk: "#f59e0b", archive: "#8b5cf6" }[role] || "var(--acc)";
+    const btn = (x, dng) => '<button class="' + (dng ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + '<span class="t"><b>' + x[2] + "</b><small>" + x[3] + "</small></span></button>";
+    const s = sheet('<div class="fmh" style="--fc:' + col + '"><span class="fmi">' + ic(fIcon(f, FP)) + '</span><div class="t"><b>' + e(fnm(f)) + "</b><small>" + npl(n) + (f.unread ? " · непрочитанных " + f.unread : "") + '</small><small class="fmx"><span class="sk" style="display:inline-block;width:140px;height:11px"></span></small></div></div>' +
+      (it.length ? '<div class="mmenu fmn">' + it.map((x) => btn(x)).join("") + "</div>" : "") +
+      (dz.length ? '<div class="fmd"><div class="fmdh">' + ic("trash") + " Удаление</div>" + '<div class="mmenu fmn">' + dz.map((x) => btn(x, 1)).join("") + "</div></div>" : ""));
+    const pI = fInfo(f);
+    let AUTO = 0;
+    const auT = (d) => (d ? "письма старше " + d + " дн. удаляются ночью" : "выключено");
+    pI.then((x) => {
+      const el = s.querySelector(".fmx"); if (!el) return;
+      if (!x) { el.textContent = ""; return; }
+      el.textContent = [x.n ? szT(x) : "", x.old ? "самое старое — " + dLong(x.old) : "", x.kids ? "подпапок " + x.kids : ""].filter(Boolean).join(" · ");
+      const z = s.querySelector(".fmsz"); if (z && x.size) z.textContent = ", " + szT(x);
+      AUTO = x.auto || 0; const au = s.querySelector("#fmau"); if (au) au.textContent = auT(AUTO);
+    });
     s.querySelectorAll("[data-fo]").forEach((b) => (b.onclick = async () => {
       const op = b.dataset.fo;
       if (op === "ren") { s.close(); return folderName("Переименовать папку", f.name, async (v) => { const r = await call("myfolder", { op: "ren", id: f.id, name: v }); toast(r.message); m.refresh(); }); }
       if (op === "sub") { s.close(); return folderName("Подпапка в «" + fnm(f) + "»", "", async (v) => { const r = await call("myfolder", { op: "add", name: v, parent: f.id }); toast(r.message); m.refresh(); }); }
       if (op === "sty") { s.close(); return fstyleSheet(f, FP, (fp) => { FP = fp; FL = folderTree(ALL, FP, showHid); chips(); head(); }); }
       if (op === "rule") { s.close(); return rulesSheet(null, { act: "move", to: f.id }); }
+      if (op === "auto") { s.close(); return autoSheet(AUTO); }
+      if (op === "clear") { s.close(); return clearGo(f, pI); }
+      if (op === "both") { s.close(); return clearBoth([f, other]); }
       s.close();
       try {
-        if (op === "read" || op === "clear") {
-          if (op === "clear" && !(await ask((role === "trash" || role === "junk" ? "Удалить насовсем все письма в «" : "Переложить в «Корзину» все письма из «") + fnm(f) + "»? Писем: " + n + "."))) return;
+        if (op === "read") {
           const r = await call("myfolder", { op: op, id: f.id }); hap("s"); toast(r.message);
           if (f.id === cur) open(cur); counts(); return;
         }
@@ -12861,8 +13068,11 @@ async function mailsPage(fid, acc) {
         }
         if (op === "del") {
           if (kidsOf(f.id).length) return toast("Сначала удалите подпапки «" + fnm(f) + "»", true);
-          if (!(await ask("Удалить папку «" + fnm(f) + "»?" + (n ? " " + n + " " + plural(n, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : "")))) return;
-          const r = await call("myfolder", { op: "del", id: f.id }); toast(r.message);
+          if (!(await dangerAsk({ title: "Удалить папку «" + fnm(f) + "»?", ico: "folder", ok: "Удалить папку",
+            text: n ? npl(n) + " перейдут в «Корзину» — оттуда их можно вернуть." : "Папка пустая — письма не затронуты.",
+            load: n ? pI.then((x) => x && { list: x.list, more: x.n - x.list.length, info: szT(x) + (x.old ? " · самое старое — " + dLong(x.old) : "") }) : null }))) return;
+          if (f.id === cur) await rowsOut();
+          const r = await call("myfolder", { op: "del", id: f.id }); doneFx("Папка удалена", n ? npl(n) + " — в «Корзине»" : r.message);
           if (cur === f.id) cur = (ALL.find((x) => x.role === "inbox") || {}).id || "";
           m.refresh();
         }
@@ -12889,7 +13099,14 @@ async function mailsPage(fid, acc) {
       if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); }
       const old = box.querySelector("#mm"); if (old) old.remove();
       if (!r.list.length && !pos && (Q || fAct())) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
-      else if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
+      else if (!r.list.length && !pos) {
+        const rl = frole(f), bn = binOf(rl);
+        box.insertAdjacentHTML("beforeend", '<div class="fempty' + (bn ? " clean" : "") + '">' + empty(FICON[rl] || "in", rl === "trash" ? "Корзина пуста" : rl === "junk" ? "Спама нет" : "Здесь пусто",
+          rl === "trash" ? "Удалённые письма будут лежать здесь, пока вы их не очистите." : rl === "junk" ? "Подозрительные письма будут попадать сюда, а не во «Входящие»." : "В папке «" + fnm(f) + "» пока нет писем.",
+          bn ? '<button class="sec" id="eauto">' + ic("clock") + "Очищать автоматически</button>" : "", bn ? "empty-trash" : "empty-inbox") + "</div>");
+        const ea = box.querySelector("#eauto");
+        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0)).catch(fail);
+      }
       if (!pos) st = { g: "" };
       box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName }));
       if (Q) hlRows(box, Q);
@@ -14573,7 +14790,16 @@ web_api() {
       jq -cn --arg u "$x" '{url: $u}' ;;
     myfolder)
       a=$(jq -r '.op // ""' <<<"$args")
-      [[ "$a" =~ ^(add|ren|del|read|clear)$ ]] || { werr "Неизвестное действие"; return; }
+      [[ "$a" =~ ^(add|ren|del|read|clear|info|back|auto)$ ]] || { werr "Неизвестное действие"; return; }
+      if [[ "$a" == info ]]; then web_folder_info "$box" "$(jq -r '.id // ""' <<<"$args")"; return; fi
+      if [[ "$a" == back ]]; then web_folder_back "$box" "$args"; return; fi
+      if [[ "$a" == auto ]]; then
+        x=$(jq -r '.days // 0 | tonumber? // 0 | floor' <<<"$args")
+        [[ "$x" =~ ^(0|7|14|30|60|90)$ ]] || { werr "Выберите 7, 14, 30, 60 или 90 дней"; return; }
+        ac_set "$box" "$x"
+        jq -cn --argjson d "$x" '{ok: true, auto: $d, message: (if $d > 0 then "Письма старше \($d) дн. в «Корзине» и «Спаме» будут удаляться сами" else "Автоочистка выключена" end)}'
+        return
+      fi
       if [[ "$a" == read || "$a" == clear ]]; then web_folder_bulk "$box" "$a" "$(jq -r '.id // ""' <<<"$args")"; return; fi
       if [[ "$a" == add && -n "$(jq -r '.parent // ""' <<<"$args")" ]]; then web_subfolder "$box" "$(jq -r '.parent' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")"; return; fi
       mb_folder "$box" "$a" "$(jq -r '.id // ""' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")" || { werr "$MS_ERR"; return; }
@@ -15481,8 +15707,87 @@ web_folder_bulk() {
     *) werr "Неизвестное действие"; return ;;
   esac
   jm_set_chunks "$id" "$upd" || { werr "Получилось не до конца — попробуйте ещё раз"; return; }
-  jq -cn --arg op "$2" --argjson n "$n" --arg r "${role:-}" '{ok: true, n: $n, message: (if $op == "read" then "Прочитано: \($n)"
-    elif $r == "trash" or $r == "junk" then "Удалено насовсем: \($n)" else "В «Корзину»: \($n)" end)}'
+  # Перенесённые в «Корзину» — их номера, чтобы «Вернуть» положило письма обратно
+  jq -cn --arg op "$2" --argjson n "$n" --arg r "${role:-}" --argjson ids "$ids" '{ok: true, n: $n, message: (if $op == "read" then "Прочитано: \($n)"
+    elif $r == "trash" or $r == "junk" then "Удалено насовсем: \($n)" else "В «Корзину»: \($n)" end)}
+    + (if $op == "clear" and $r != "trash" and $r != "junk" and $n <= 2000 then {back: $ids} else {} end)'
+}
+
+# Папка перед удалением или очисткой: сколько писем и места, самое старое, последние письма, подпапки,
+# у «Корзины» и «Спама» — автоочистка. АДРЕС ID_ПАПКИ
+web_folder_info() {
+  local id r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Папка не найдена"; return; }
+  # Сначала — есть ли такая папка: с чужой папкой в фильтре сервер отклоняет весь запрос
+  r=$(jm "$(jq -cn --arg i "$id" --arg f "$2" '[["Mailbox/get", {accountId: $i, ids: [$f], properties: ["id"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -e '(.methodResponses[0][1].list // []) | length == 1' >/dev/null <<<"$r" || { werr "Папка не найдена"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --arg f "$2" '[
+      ["Mailbox/get", {accountId: $i, properties: ["totalEmails", "parentId", "role"]}, "b"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, limit: 2000}, "q"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "s"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, sort: [{property: "receivedAt", isAscending: false}], limit: 4}, "l"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "l", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt"]}, "lg"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, sort: [{property: "receivedAt", isAscending: true}], limit: 1}, "o"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "o", name: "Email/query", path: "/ids"}, properties: ["receivedAt"]}, "og"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  r=$(jq -c --arg f "$2" --arg ac "$(ac_get "$1")" '.methodResponses as $m | def R($t): ([$m[] | select(.[2] == $t)][0][1] // {});
+    ([R("b").list[]? | select(.id == $f)][0]) as $b
+    | if $b == null then {error: "Папка не найдена"} else
+      (R("s").list // []) as $s | ($b.totalEmails // 0) as $n | ($s | map(.size // 0) | add // 0) as $z
+      | {n: $n, size: (if ($s | length) > 0 and $n > ($s | length) then ($z / ($s | length) * $n | floor) else $z end), est: ($n > ($s | length)),
+         old: (R("og").list[0].receivedAt // ""), kids: ([R("b").list[]? | select(.parentId == $f)] | length),
+         list: ([R("lg").list[]? | {from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""), ts: (.receivedAt // "")}] | sort_by(.ts) | reverse)}
+        + (if ($b.role // "") == "trash" or ($b.role // "") == "junk" then {auto: ($ac | tonumber? // 0)} else {} end) end' <<<"$r")
+  if jq -e '.error' >/dev/null <<<"$r"; then werr "$(jq -r '.error' <<<"$r")"; return; fi
+  printf '%s\n' "$r"
+}
+
+# «Вернуть» после «Очистить — всё в «Корзину»»: письма из «Корзины» — обратно в папку. АДРЕС ARGS{id, ids}
+web_folder_back() {
+  local id f ids r upd n
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  f=$(jq -r '.id // ""' <<<"$2"); [[ "$f" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Папка не найдена"; return; }
+  ids=$(jq -c '[.ids // [] | .[]? | strings | select(test("^[A-Za-z0-9_-]{1,64}$"))] | unique | .[0:2000]' <<<"$2")
+  [[ "$(jq 'length' <<<"$ids")" -gt 0 ]] || { werr "Нечего возвращать"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --argjson l "$ids" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
+      ["Email/get", {accountId: $i, ids: $l, properties: ["mailboxIds"]}, "1"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -e --arg f "$f" '[.methodResponses[0][1].list[]? | select(.id == $f)] | length == 1' >/dev/null <<<"$r" || { werr "Папки больше нет"; return; }
+  upd=$(jq -c --arg f "$f" '([.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // "") as $t
+    | {update: ([.methodResponses[1][1].list[]? | select(.mailboxIds[$t]) | {key: .id, value: {mailboxIds: {($f): true}}}] | from_entries)}' <<<"$r")
+  n=$(jq '.update | length' <<<"$upd")
+  (( n > 0 )) || { werr "Письма уже не в «Корзине»"; return; }
+  jm_set_chunks "$id" "$upd" || { werr "Получилось не до конца — попробуйте ещё раз"; return; }
+  jq -cn --argjson n "$n" '{ok: true, n: $n, message: "Вернулось писем: \($n)"}'
+}
+
+# Автоочистка «Корзины» и «Спама»: письма старше N дней удаляются ночью. Файл: адрес<TAB>дней
+ac_get() { awk -F'\t' -v a="${1,,}" '$1 == a {print $2; exit}' "$BASE_DIR/autoclean" 2>/dev/null || true; }
+ac_set() { # АДРЕС ДНЕЙ (0 — выключить)
+  local f="$BASE_DIR/autoclean"
+  touch "$f"; chmod 600 "$f"
+  awk -F'\t' -v a="${1,,}" '$1 != a' "$f" >"$f.t"
+  (( $2 > 0 )) && printf '%s\t%s\n' "${1,,}" "$2" >>"$f.t"
+  mv -f "$f.t" "$f"; chmod 600 "$f"
+}
+do_mail_autoclean() {
+  local f="$BASE_DIR/autoclean" a d id r bx ids n tot=0 boxes=0 before
+  [[ -s "$f" ]] || { echo "Автоочистка не включена ни в одном ящике"; return 0; }
+  while IFS=$'\t' read -r a d <&3; do
+    [[ -n "$a" && "$d" =~ ^[0-9]+$ ]] && (( d > 0 )) || continue
+    id=$(mb_resolve "$a"); [[ -n "$id" ]] || continue
+    before=$(date -u -d "-$d days" +%Y-%m-%dT%H:%M:%SZ)
+    r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || continue
+    boxes=$(( boxes + 1 ))
+    while read -r bx; do
+      [[ -n "$bx" ]] || continue
+      ids=$(jm "$(jq -cn --arg i "$id" --arg b "$bx" --arg t "$before" '[["Email/query", {accountId: $i, filter: {inMailbox: $b, before: $t}, limit: 5000}, "0"]]')" 2>/dev/null \
+        | jq -c '.methodResponses[0][1].ids // []') || continue
+      n=$(jq 'length' <<<"$ids"); (( n > 0 )) || continue
+      jm_set_chunks "$id" "$(jq -c '{destroy: .}' <<<"$ids")" </dev/null && tot=$(( tot + n ))
+    done < <(jq -r '.methodResponses[0][1].list[]? | select(.role == "trash" or .role == "junk") | .id' <<<"$r")
+  done 3<"$f"
+  echo "$(date -Is) автоочистка: ящиков $boxes, удалено писем $tot"
 }
 
 # Вид папок (цвет, значок, порядок, скрытые) — на сервере, одинаковый на всех устройствах
@@ -27201,6 +27506,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   status-page [maint ТЕКСТ|done|off|on]  публичная страница состояния: «идут работы», скрыть, показать
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
+  mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
   npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
@@ -27276,6 +27582,7 @@ main() {
                   jq -r '.msg // empty' "$BOX_RESTORE_STATE" ;;
     post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
+    mail-autoclean) require_root; do_mail_autoclean ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;

@@ -289,7 +289,10 @@ async function mailsPage(fid, acc) {
     ids = ids || [...SEL];
     if (!ids.length) return;
     const role = frole(fo()), bin = role === "trash" || role === "junk", n = ids.length;
-    if (op === "del" && bin && !(await ask("Удалить насовсем " + n + " " + plural(n, "письмо", "письма", "писем") + "? Вернуть их не получится."))) return;
+    if (op === "del" && bin) {
+      const l = ids.slice(0, 4).map(rowOf).filter(Boolean).map(rowInfo);
+      if (!(await dangerAsk({ title: "Удалить навсегда " + n + " " + plural(n, "письмо", "письма", "писем") + "?", text: "Вернуть их не получится.", list: l, more: n - l.length, hold: n > 50 }))) return;
+    }
     try {
       const r = await call("mybulk", { ids: ids, op: op, to: to || "" });
       hap("s");
@@ -315,35 +318,114 @@ async function mailsPage(fid, acc) {
     bulk(op, "", ids);
   };
   m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  // Строки уходят по очереди — перед очисткой открытой папки
+  const rowsOut = () => new Promise((ok) => {
+    const rs = [...box.querySelectorAll(".ml[data-mid]")].slice(0, 24);
+    if (!rs.length) return ok();
+    rs.forEach((r, i) => { r.style.transitionDelay = i * 35 + "ms"; r.classList.add("fly"); });
+    setTimeout(ok, rs.length * 35 + 380);
+  });
+  const MONG = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  const dLong = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.getDate() + " " + MONG[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+  const szT = (x) => (x.est ? "≈ " : "") + fmtB(x.size);
+  const fInfo = (f) => (f.id === "@flagged" ? Promise.resolve(null) : call("myfolder", { op: "info", id: f.id }).catch(() => null));
+  const binOf = (r) => r === "trash" || r === "junk";
+  const npl = (n) => n + " " + plural(n, "письмо", "письма", "писем");
+  // Очистить папку: «Корзина» и «Спам» — насовсем; остальные — в «Корзину» с «Вернуть»
+  const clearGo = async (f, pI) => {
+    const role = frole(f), bin = binOf(role), n = f.id === cur ? total : f.total || 0;
+    pI = pI || fInfo(f);
+    const ok = await dangerAsk({
+      title: bin ? "Удалить навсегда " + npl(n) + "?" : "Переложить " + npl(n) + " в «Корзину»?",
+      text: bin ? "Папка «" + fnm(f) + "». Вернуть их не получится." : "Папка «" + fnm(f) + "». Сразу после — кнопка «Вернуть», потом — из «Корзины».",
+      soft: !bin, ico: bin ? "trash" : "pkg", ok: bin ? "Удалить навсегда" : "В «Корзину»", hold: bin && n > 50,
+      load: pI.then((x) => x && { list: x.list, more: x.n - x.list.length, info: (bin ? "Освободится " : "Это ") + szT(x) + (x.old ? " · самое старое — " + dLong(x.old) : ""), hold: bin && x.n > 50 }),
+    });
+    if (!ok) return;
+    if (f.id === cur) await rowsOut();
+    try {
+      const r = await call("myfolder", { op: "clear", id: f.id }), x = await pI;
+      if (bin) doneFx(fnm(f) + " — пусто", x && x.size ? "Освобождено " + szT(x) : r.message);
+      else toast(r.message, false, r.back ? async () => { const z = await call("myfolder", { op: "back", id: f.id, ids: r.back }); if (f.id === cur) open(cur); counts(); return z.message; } : null, { t: "Вернуть", ms: 10000 });
+    } catch (x) { fail(x); }
+    if (f.id === cur) open(cur); counts();
+  };
+  // «Корзина» и «Спам» разом
+  const clearBoth = async (fs) => {
+    const ps = fs.map(fInfo), n = fs.reduce((s, x) => s + (x.id === cur ? total : x.total || 0), 0);
+    const ok = await dangerAsk({
+      title: "Очистить «Корзину» и «Спам»?", text: npl(n) + " удалятся навсегда. Вернуть их не получится.", hold: n > 50,
+      load: Promise.all(ps).then((xs) => { xs = xs.filter(Boolean); const l = [].concat(...xs.map((x) => x.list)).sort((a2, b2) => (a2.ts < b2.ts ? 1 : -1)).slice(0, 4), sz = xs.reduce((s, x) => s + x.size, 0);
+        return { list: l, more: n - l.length, info: "Освободится " + (xs.some((x) => x.est) ? "≈ " : "") + fmtB(sz) }; }),
+    });
+    if (!ok) return;
+    if (fs.some((x) => x.id === cur)) await rowsOut();
+    try {
+      for (const x of fs) await call("myfolder", { op: "clear", id: x.id });
+      const xs = (await Promise.all(ps)).filter(Boolean), sz = xs.reduce((s, x) => s + x.size, 0);
+      doneFx("«Корзина» и «Спам» пусты", sz ? "Освобождено " + (xs.some((x) => x.est) ? "≈ " : "") + fmtB(sz) : "");
+    } catch (x) { fail(x); }
+    open(cur); counts();
+  };
+  // Автоочистка «Корзины» и «Спама»
+  const autoSheet = (days, after) => {
+    const V = [[0, "Выключено", "письма лежат, пока вы их не удалите"], [7, "Старше 7 дней", ""], [14, "Старше 14 дней", ""], [30, "Старше 30 дней", "обычно этого хватает, чтобы передумать"], [60, "Старше 60 дней", ""], [90, "Старше 90 дней", ""]];
+    const s = sheet("<h3>" + ic("clock") + ' Очищать автоматически</h3><p class="muted">Каждую ночь из «Корзины» и «Спама» удаляются письма старше выбранного срока. Остальные папки не трогаются.</p><div class="mmenu fmn">' +
+      V.map((v) => '<button data-ad="' + v[0] + '" class="' + (v[0] === days ? "on" : "") + '"><span class="t"><b>' + v[1] + "</b>" + (v[2] ? "<small>" + v[2] + "</small>" : "") + "</span>" + (v[0] === days ? ic("check") : "") + "</button>").join("") + "</div>");
+    s.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = async () => {
+      s.close();
+      try { const r = await call("myfolder", { op: "auto", days: Number(b.dataset.ad) }); hap("s"); toast(r.message); if (after) after(r.auto); } catch (x) { fail(x); }
+    }));
+  };
   // ---- Папки: меню (правая кнопка, долгое нажатие, «⋯» в заголовке)
   const kidsOf = (id) => ALL.filter((x) => x.parent === id);
   const fmenu = (f) => {
-    const role = frole(f), own = ownFolder(f), n = f.id === cur ? total : f.total || 0;
-    const it = [];
-    if (f.unread || f.id === "@flagged") it.push(["read", "check", "Прочитать все"]);
-    if (f.id !== "@flagged" && role !== "drafts" && n) it.push(["clear", "trash", role === "trash" || role === "junk" ? "Очистить насовсем" : "Очистить — всё в «Корзину»"]);
-    if (own) it.push(["ren", "pen", "Переименовать"], ["sub", "plus", "Подпапка"]);
-    if (f.id !== "@flagged") it.push(["sty", "sliders", "Цвет и значок"]);
+    const role = frole(f), own = ownFolder(f), n = f.id === cur ? total : f.total || 0, bin = binOf(role);
+    const other = bin ? ALL.find((x) => frole(x) === (role === "trash" ? "junk" : "trash")) : null, on = other ? (other.id === cur ? total : other.total || 0) : 0;
+    // Обычные действия — с подписью, что будет; удаление — отдельным красным блоком внизу
+    const it = [], dz = [];
+    if (f.unread || f.id === "@flagged") it.push(["read", "check", "Прочитать все", f.unread ? "снять «новое» у " + npl(f.unread) : "снять «новое» у важных"]);
+    if (own) it.push(["ren", "pen", "Переименовать", "письма останутся на месте"], ["sub", "plus", "Подпапка", "новая папка внутри «" + fnm(f) + "»"]);
+    if (f.id !== "@flagged") it.push(["sty", "sliders", "Цвет и значок", "как папка выглядит в списке"]);
+    if (bin) it.push(["auto", "clock", "Очищать автоматически", "<span id=\"fmau\">…</span>"]);
     if (own) {
       const sib = FL.filter((x) => ownFolder(x) && (x.parent || "") === (f.parent || "") && !x.hid);
       const i = sib.findIndex((x) => x.id === f.id);
-      if (i > 0) it.push(["up", "up", "Выше"]);
-      if (i >= 0 && i < sib.length - 1) it.push(["down", "down", "Ниже"]);
-      it.push(["rule", "sliders", "Правило: письма сюда"], [f.hid ? "show" : "hide", "eye", f.hid ? "Показывать в списке" : "Скрыть из списка"], ["del", "trash", "Удалить папку"]);
+      if (i > 0) it.push(["up", "up", "Выше", "порядок в списке папок"]);
+      if (i >= 0 && i < sib.length - 1) it.push(["down", "down", "Ниже", "порядок в списке папок"]);
+      it.push(["rule", "sliders", "Правило: письма сюда", "складывать сюда письма от нужных отправителей"], [f.hid ? "show" : "hide", "eye", f.hid ? "Показывать в списке" : "Скрыть из списка", f.hid ? "вернуть папку в список" : "папка останется, вернуть можно внизу списка"]);
     }
-    if (!it.length) return;
-    const s = sheet('<div class="mmh"><b>' + ic(fIcon(f, FP)) + " " + e(fnm(f)) + '</b><div class="muted">' + n + " " + plural(n, "письмо", "письма", "писем") + (f.unread ? " · непрочитанных " + f.unread : "") + '</div></div><div class="mmenu">' +
-      it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + "</div>");
+    if (f.id !== "@flagged" && role !== "drafts" && n) dz.push(["clear", "trash", bin ? "Очистить насовсем" : "Очистить — всё в «Корзину»", npl(n) + '<span class="fmsz"></span>' + (bin ? " — восстановить нельзя" : " — вернуть можно из «Корзины»")]);
+    if (bin && n && on) dz.push(["both", "trash", "Очистить «Корзину» и «Спам»", npl(n + on) + " всего — восстановить нельзя"]);
+    if (own) dz.push(["del", "trash", "Удалить папку", n ? npl(n) + " перейдут в «Корзину»" : "папка пустая"]);
+    if (!it.length && !dz.length) return;
+    const col = fColor(f, FP) || { inbox: "#3b82f6", sent: "#10b981", drafts: "#94a3b8", trash: "#ef4444", junk: "#f59e0b", archive: "#8b5cf6" }[role] || "var(--acc)";
+    const btn = (x, dng) => '<button class="' + (dng ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + '<span class="t"><b>' + x[2] + "</b><small>" + x[3] + "</small></span></button>";
+    const s = sheet('<div class="fmh" style="--fc:' + col + '"><span class="fmi">' + ic(fIcon(f, FP)) + '</span><div class="t"><b>' + e(fnm(f)) + "</b><small>" + npl(n) + (f.unread ? " · непрочитанных " + f.unread : "") + '</small><small class="fmx"><span class="sk" style="display:inline-block;width:140px;height:11px"></span></small></div></div>' +
+      (it.length ? '<div class="mmenu fmn">' + it.map((x) => btn(x)).join("") + "</div>" : "") +
+      (dz.length ? '<div class="fmd"><div class="fmdh">' + ic("trash") + " Удаление</div>" + '<div class="mmenu fmn">' + dz.map((x) => btn(x, 1)).join("") + "</div></div>" : ""));
+    const pI = fInfo(f);
+    let AUTO = 0;
+    const auT = (d) => (d ? "письма старше " + d + " дн. удаляются ночью" : "выключено");
+    pI.then((x) => {
+      const el = s.querySelector(".fmx"); if (!el) return;
+      if (!x) { el.textContent = ""; return; }
+      el.textContent = [x.n ? szT(x) : "", x.old ? "самое старое — " + dLong(x.old) : "", x.kids ? "подпапок " + x.kids : ""].filter(Boolean).join(" · ");
+      const z = s.querySelector(".fmsz"); if (z && x.size) z.textContent = ", " + szT(x);
+      AUTO = x.auto || 0; const au = s.querySelector("#fmau"); if (au) au.textContent = auT(AUTO);
+    });
     s.querySelectorAll("[data-fo]").forEach((b) => (b.onclick = async () => {
       const op = b.dataset.fo;
       if (op === "ren") { s.close(); return folderName("Переименовать папку", f.name, async (v) => { const r = await call("myfolder", { op: "ren", id: f.id, name: v }); toast(r.message); m.refresh(); }); }
       if (op === "sub") { s.close(); return folderName("Подпапка в «" + fnm(f) + "»", "", async (v) => { const r = await call("myfolder", { op: "add", name: v, parent: f.id }); toast(r.message); m.refresh(); }); }
       if (op === "sty") { s.close(); return fstyleSheet(f, FP, (fp) => { FP = fp; FL = folderTree(ALL, FP, showHid); chips(); head(); }); }
       if (op === "rule") { s.close(); return rulesSheet(null, { act: "move", to: f.id }); }
+      if (op === "auto") { s.close(); return autoSheet(AUTO); }
+      if (op === "clear") { s.close(); return clearGo(f, pI); }
+      if (op === "both") { s.close(); return clearBoth([f, other]); }
       s.close();
       try {
-        if (op === "read" || op === "clear") {
-          if (op === "clear" && !(await ask((role === "trash" || role === "junk" ? "Удалить насовсем все письма в «" : "Переложить в «Корзину» все письма из «") + fnm(f) + "»? Писем: " + n + "."))) return;
+        if (op === "read") {
           const r = await call("myfolder", { op: op, id: f.id }); hap("s"); toast(r.message);
           if (f.id === cur) open(cur); counts(); return;
         }
@@ -360,8 +442,11 @@ async function mailsPage(fid, acc) {
         }
         if (op === "del") {
           if (kidsOf(f.id).length) return toast("Сначала удалите подпапки «" + fnm(f) + "»", true);
-          if (!(await ask("Удалить папку «" + fnm(f) + "»?" + (n ? " " + n + " " + plural(n, "письмо перейдёт", "письма перейдут", "писем перейдут") + " в «Корзину»." : "")))) return;
-          const r = await call("myfolder", { op: "del", id: f.id }); toast(r.message);
+          if (!(await dangerAsk({ title: "Удалить папку «" + fnm(f) + "»?", ico: "folder", ok: "Удалить папку",
+            text: n ? npl(n) + " перейдут в «Корзину» — оттуда их можно вернуть." : "Папка пустая — письма не затронуты.",
+            load: n ? pI.then((x) => x && { list: x.list, more: x.n - x.list.length, info: szT(x) + (x.old ? " · самое старое — " + dLong(x.old) : "") }) : null }))) return;
+          if (f.id === cur) await rowsOut();
+          const r = await call("myfolder", { op: "del", id: f.id }); doneFx("Папка удалена", n ? npl(n) + " — в «Корзине»" : r.message);
           if (cur === f.id) cur = (ALL.find((x) => x.role === "inbox") || {}).id || "";
           m.refresh();
         }
@@ -388,7 +473,14 @@ async function mailsPage(fid, acc) {
       if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); }
       const old = box.querySelector("#mm"); if (old) old.remove();
       if (!r.list.length && !pos && (Q || fAct())) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
-      else if (!r.list.length && !pos) box.insertAdjacentHTML("beforeend", empty(FICON[frole(f)] || "in", frole(f) === "trash" ? "Корзина пуста" : "Писем нет", "В папке «" + (fnm(f)) + "» пусто.", "", ["trash", "junk"].includes(frole(f)) ? "empty-trash" : "empty-inbox"));
+      else if (!r.list.length && !pos) {
+        const rl = frole(f), bn = binOf(rl);
+        box.insertAdjacentHTML("beforeend", '<div class="fempty' + (bn ? " clean" : "") + '">' + empty(FICON[rl] || "in", rl === "trash" ? "Корзина пуста" : rl === "junk" ? "Спама нет" : "Здесь пусто",
+          rl === "trash" ? "Удалённые письма будут лежать здесь, пока вы их не очистите." : rl === "junk" ? "Подозрительные письма будут попадать сюда, а не во «Входящие»." : "В папке «" + fnm(f) + "» пока нет писем.",
+          bn ? '<button class="sec" id="eauto">' + ic("clock") + "Очищать автоматически</button>" : "", bn ? "empty-trash" : "empty-inbox") + "</div>");
+        const ea = box.querySelector("#eauto");
+        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0)).catch(fail);
+      }
       if (!pos) st = { g: "" };
       box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName }));
       if (Q) hlRows(box, Q);

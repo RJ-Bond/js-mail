@@ -245,6 +245,7 @@ sudo js-mail nextcloud apps update        # обновить приложени�
 | `sudo js-mail test-send [адрес [домен\|all]]` | тестовое письмо с каждого домена (или с выбранного) и итог по каждому |
 | `sudo js-mail box-restore <адрес> <снимок>` | вернуть письма одного ящика из бэкапа в папку «Восстановлено ДД.ММ.ГГГГ» |
 | `sudo js-mail self-rollback` | вернуть предыдущую версию JS Mail (почта и настройки не меняются) |
+| `sudo js-mail mail-autoclean` | удалить старые письма из «Корзины» и «Спама» там, где пользователь включил автоочистку (cron — каждую ночь в 3:40) |
 | `sudo js-mail ports [mikrotik]` | какие порты TCP/UDP открыть или пробросить на роутере (и на какой внутренний IP); `mikrotik` — готовые команды RouterOS с hairpin NAT |
 | `sudo js-mail mailbox list\|add\|passwd\|alias\|quota\|forward\|vacation\|apppass\|send\|copy\|rename\|del` | почтовые ящики, пересылка, автоответ, пароли приложений, запрет отправки, копирование писем, смена адреса |
 | `sudo js-mail clients [certs\|mta-sts enforce\|testing]` | автонастройка почтовых программ и MTA-STS |

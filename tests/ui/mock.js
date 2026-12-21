@@ -152,6 +152,16 @@
     { req: false, zone: a.dom, n: "autoconfig", full: "autoconfig." + a.dom, t: "CNAME", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "" }] });
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
+  // Папка: сведения перед удалением, очистка с «Вернуть», автоочистка; bigbin — в «Корзине» много писем (кнопка с удержанием)
+  if (P.get("bigbin")) R.myfolders.folders.find((x) => x.id === "f5").total = 120;
+  R.myfolder = (a) => {
+    const f = R.myfolders.folders.find((x) => x.id === a.id) || {}, bin = f.role === "trash" || f.role === "junk";
+    if (a.op === "info") return { n: f.total || 0, size: 12.4e6, est: false, old: iso(86400 * 40), kids: a.id === "f6" ? 1 : 0, list: [{ from: "Книжный клуб", subj: "Подборка книг на зимние каникулы", ts: iso(86400 * 2) }, { from: "Сервис доставки", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 5) }].slice(0, f.total || 0), auto: bin ? 30 : undefined };
+    if (a.op === "clear") return { ok: true, n: f.total || 0, message: bin ? "Удалено насовсем: " + f.total : "В «Корзину»: " + f.total, back: bin ? undefined : ["m1", "m2"] };
+    if (a.op === "back") return { ok: true, n: 2, message: "Вернулось писем: 2" };
+    if (a.op === "auto") return { ok: true, auto: a.days, message: a.days ? "Письма старше " + a.days + " дн. будут удаляться сами" : "Автоочистка выключена" };
+    return { ok: true, message: "Готово" };
+  };
   // Привязанный ящик: «Мой ящик» с acc — его сводка; lnadm — администратору предложен ящик на другом домене
   const MY0 = R.my; R.my = (x) => (x && x.acc ? { box: Object.assign({}, MY0.box, { a: x.acc, q: 0, used: 2.1e8, unread: 2, lfrom: "Книжный клуб", ask: null }) } : MY0);
   if (P.get("lnadm")) R.mylinks = () => ({ list: [], sug: ["admin@example.org"], adm: true });

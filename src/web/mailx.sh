@@ -77,8 +77,87 @@ web_folder_bulk() {
     *) werr "Неизвестное действие"; return ;;
   esac
   jm_set_chunks "$id" "$upd" || { werr "Получилось не до конца — попробуйте ещё раз"; return; }
-  jq -cn --arg op "$2" --argjson n "$n" --arg r "${role:-}" '{ok: true, n: $n, message: (if $op == "read" then "Прочитано: \($n)"
-    elif $r == "trash" or $r == "junk" then "Удалено насовсем: \($n)" else "В «Корзину»: \($n)" end)}'
+  # Перенесённые в «Корзину» — их номера, чтобы «Вернуть» положило письма обратно
+  jq -cn --arg op "$2" --argjson n "$n" --arg r "${role:-}" --argjson ids "$ids" '{ok: true, n: $n, message: (if $op == "read" then "Прочитано: \($n)"
+    elif $r == "trash" or $r == "junk" then "Удалено насовсем: \($n)" else "В «Корзину»: \($n)" end)}
+    + (if $op == "clear" and $r != "trash" and $r != "junk" and $n <= 2000 then {back: $ids} else {} end)'
+}
+
+# Папка перед удалением или очисткой: сколько писем и места, самое старое, последние письма, подпапки,
+# у «Корзины» и «Спама» — автоочистка. АДРЕС ID_ПАПКИ
+web_folder_info() {
+  local id r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Папка не найдена"; return; }
+  # Сначала — есть ли такая папка: с чужой папкой в фильтре сервер отклоняет весь запрос
+  r=$(jm "$(jq -cn --arg i "$id" --arg f "$2" '[["Mailbox/get", {accountId: $i, ids: [$f], properties: ["id"]}, "0"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -e '(.methodResponses[0][1].list // []) | length == 1' >/dev/null <<<"$r" || { werr "Папка не найдена"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --arg f "$2" '[
+      ["Mailbox/get", {accountId: $i, properties: ["totalEmails", "parentId", "role"]}, "b"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, limit: 2000}, "q"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["size"]}, "s"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, sort: [{property: "receivedAt", isAscending: false}], limit: 4}, "l"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "l", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt"]}, "lg"],
+      ["Email/query", {accountId: $i, filter: {inMailbox: $f}, sort: [{property: "receivedAt", isAscending: true}], limit: 1}, "o"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "o", name: "Email/query", path: "/ids"}, properties: ["receivedAt"]}, "og"]]')" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  r=$(jq -c --arg f "$2" --arg ac "$(ac_get "$1")" '.methodResponses as $m | def R($t): ([$m[] | select(.[2] == $t)][0][1] // {});
+    ([R("b").list[]? | select(.id == $f)][0]) as $b
+    | if $b == null then {error: "Папка не найдена"} else
+      (R("s").list // []) as $s | ($b.totalEmails // 0) as $n | ($s | map(.size // 0) | add // 0) as $z
+      | {n: $n, size: (if ($s | length) > 0 and $n > ($s | length) then ($z / ($s | length) * $n | floor) else $z end), est: ($n > ($s | length)),
+         old: (R("og").list[0].receivedAt // ""), kids: ([R("b").list[]? | select(.parentId == $f)] | length),
+         list: ([R("lg").list[]? | {from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), subj: (.subject // ""), ts: (.receivedAt // "")}] | sort_by(.ts) | reverse)}
+        + (if ($b.role // "") == "trash" or ($b.role // "") == "junk" then {auto: ($ac | tonumber? // 0)} else {} end) end' <<<"$r")
+  if jq -e '.error' >/dev/null <<<"$r"; then werr "$(jq -r '.error' <<<"$r")"; return; fi
+  printf '%s\n' "$r"
+}
+
+# «Вернуть» после «Очистить — всё в «Корзину»»: письма из «Корзины» — обратно в папку. АДРЕС ARGS{id, ids}
+web_folder_back() {
+  local id f ids r upd n
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  f=$(jq -r '.id // ""' <<<"$2"); [[ "$f" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Папка не найдена"; return; }
+  ids=$(jq -c '[.ids // [] | .[]? | strings | select(test("^[A-Za-z0-9_-]{1,64}$"))] | unique | .[0:2000]' <<<"$2")
+  [[ "$(jq 'length' <<<"$ids")" -gt 0 ]] || { werr "Нечего возвращать"; return; }
+  r=$(jm "$(jq -cn --arg i "$id" --argjson l "$ids" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
+      ["Email/get", {accountId: $i, ids: $l, properties: ["mailboxIds"]}, "1"]]')" 2>/dev/null) || { werr "Почтовый сервер не ответил"; return; }
+  jq -e --arg f "$f" '[.methodResponses[0][1].list[]? | select(.id == $f)] | length == 1' >/dev/null <<<"$r" || { werr "Папки больше нет"; return; }
+  upd=$(jq -c --arg f "$f" '([.methodResponses[0][1].list[]? | select(.role == "trash") | .id][0] // "") as $t
+    | {update: ([.methodResponses[1][1].list[]? | select(.mailboxIds[$t]) | {key: .id, value: {mailboxIds: {($f): true}}}] | from_entries)}' <<<"$r")
+  n=$(jq '.update | length' <<<"$upd")
+  (( n > 0 )) || { werr "Письма уже не в «Корзине»"; return; }
+  jm_set_chunks "$id" "$upd" || { werr "Получилось не до конца — попробуйте ещё раз"; return; }
+  jq -cn --argjson n "$n" '{ok: true, n: $n, message: "Вернулось писем: \($n)"}'
+}
+
+# Автоочистка «Корзины» и «Спама»: письма старше N дней удаляются ночью. Файл: адрес<TAB>дней
+ac_get() { awk -F'\t' -v a="${1,,}" '$1 == a {print $2; exit}' "$BASE_DIR/autoclean" 2>/dev/null || true; }
+ac_set() { # АДРЕС ДНЕЙ (0 — выключить)
+  local f="$BASE_DIR/autoclean"
+  touch "$f"; chmod 600 "$f"
+  awk -F'\t' -v a="${1,,}" '$1 != a' "$f" >"$f.t"
+  (( $2 > 0 )) && printf '%s\t%s\n' "${1,,}" "$2" >>"$f.t"
+  mv -f "$f.t" "$f"; chmod 600 "$f"
+}
+do_mail_autoclean() {
+  local f="$BASE_DIR/autoclean" a d id r bx ids n tot=0 boxes=0 before
+  [[ -s "$f" ]] || { echo "Автоочистка не включена ни в одном ящике"; return 0; }
+  while IFS=$'\t' read -r a d <&3; do
+    [[ -n "$a" && "$d" =~ ^[0-9]+$ ]] && (( d > 0 )) || continue
+    id=$(mb_resolve "$a"); [[ -n "$id" ]] || continue
+    before=$(date -u -d "-$d days" +%Y-%m-%dT%H:%M:%SZ)
+    r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null) || continue
+    boxes=$(( boxes + 1 ))
+    while read -r bx; do
+      [[ -n "$bx" ]] || continue
+      ids=$(jm "$(jq -cn --arg i "$id" --arg b "$bx" --arg t "$before" '[["Email/query", {accountId: $i, filter: {inMailbox: $b, before: $t}, limit: 5000}, "0"]]')" 2>/dev/null \
+        | jq -c '.methodResponses[0][1].ids // []') || continue
+      n=$(jq 'length' <<<"$ids"); (( n > 0 )) || continue
+      jm_set_chunks "$id" "$(jq -c '{destroy: .}' <<<"$ids")" </dev/null && tot=$(( tot + n ))
+    done < <(jq -r '.methodResponses[0][1].list[]? | select(.role == "trash" or .role == "junk") | .id' <<<"$r")
+  done 3<"$f"
+  echo "$(date -Is) автоочистка: ящиков $boxes, удалено писем $tot"
 }
 
 # Вид папок (цвет, значок, порядок, скрытые) — на сервере, одинаковый на всех устройствах

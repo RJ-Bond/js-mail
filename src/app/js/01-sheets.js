@@ -23,18 +23,19 @@ document.addEventListener("click", (ev) => {
   const a = ev.target.closest('a[target="_blank"]');
   if (a && W && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
 }, true);
-function toast(t, bad, undo) {
+function toast(t, bad, undo, uo) {
+  uo = uo || {};
   hap("n", bad ? "error" : "success");
   document.querySelectorAll(".toast").forEach((x) => x.remove());
   const d = document.createElement("div"); d.className = "toast" + (bad ? " bad" : "") + (undo ? " hasu" : "");
-  d.innerHTML = '<span class="tic2">' + ic(bad ? "x" : "check") + "</span><span></span>" + (undo ? '<button class="tu">Отменить</button>' : "");
+  d.innerHTML = '<span class="tic2">' + ic(bad ? "x" : "check") + "</span><span></span>" + (undo ? '<button class="tu">' + e(uo.t || "Отменить") + "</button>" : "");
   d.children[1].textContent = t;
   document.body.appendChild(d);
   const out = () => { d.classList.add("out"); setTimeout(() => d.remove(), 250); };
-  const tm = setTimeout(out, undo ? 5000 : 2600);
+  const tm = setTimeout(out, undo ? uo.ms || 5000 : 2600);
   if (undo) d.querySelector(".tu").onclick = async () => {
     clearTimeout(tm); out();
-    try { await undo(); hap("s"); toast("Отменено"); } catch (x) { fail(x); }
+    try { const r = await undo(); hap("s"); toast(typeof r === "string" ? r : "Отменено"); } catch (x) { fail(x); }
   };
 }
 const fail = (x) => toast(x && x.message ? x.message : String(x), true);
@@ -76,6 +77,58 @@ function ask(msg, o) {
     document.body.appendChild(m); BACK.push(cl); syncBack();
     setTimeout(() => { const b = m.querySelector('[data-a="1"]'); if (b) b.focus(); }, 30);
   });
+}
+// Удаление красиво и понятно: значок, что именно удалится (несколько писем), сколько места освободится.
+// o: {title, text, info, list: [{from, subj, ts}], more, ok, hold, soft, load: Promise<{list, more, info, hold}>} → Promise<boolean>.
+// hold — много писем: кнопку надо подержать 1,5 секунды (заполняется цветом), чтобы не удалить случайно
+function dangerAsk(o) {
+  const rows = (l, more) => (l && l.length ? '<div class="dkl">' + l.map((x) => '<div class="dkr">' + avatar(x.from || "?", "") + '<div class="t"><b>' + e(x.from || "без отправителя") + "</b><small>" + e(x.subj || "(без темы)") + "</small></div>" + (x.ts ? '<span class="muted">' + ago(typeof x.ts === "number" ? x.ts : isoTs(x.ts)) + "</span>" : "") + "</div>").join("") +
+    (more > 0 ? '<div class="dkm">…и ещё ' + more + " " + plural(more, "письмо", "письма", "писем") + "</div>" : "") + "</div>" : "");
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal askm";
+    m.innerHTML = '<div class="sheet ask dk' + (o.soft ? " soft" : " dng") + '" role="alertdialog" aria-modal="true"><span class="dki">' + ic(o.ico || "trash") + "<i></i><i></i></span><h3>" + e(o.title) + "</h3>" +
+      (o.text ? '<p class="muted">' + e(o.text) + "</p>" : "") + '<div class="dkinfo">' + (o.info ? e(o.info) : "") + "</div>" +
+      '<div class="dkb">' + (o.load ? '<div class="dkl"><div class="sk" style="height:38px"></div><div class="sk" style="height:38px"></div></div>' : rows(o.list, o.more)) + "</div>" +
+      '<div class="btns"><button class="sec" data-a="0">Отмена</button><button data-a="1" class="' + (o.soft ? "" : "dng") + '"><i class="hf"></i><span>' + e(o.ok || "Удалить навсегда") + "</span></button></div>" +
+      '<div class="dkh muted" hidden>Писем много — нажмите и удерживайте кнопку, пока она не заполнится</div></div>';
+    const B = m.querySelector('[data-a="1"]'), H = m.querySelector(".dkh");
+    let done = false, hold = !!o.hold, ht = null;
+    const fin = (v) => { if (done) return; done = true; clearTimeout(ht); document.removeEventListener("keydown", kd, true); document.removeEventListener("keyup", ku, true); m.classList.add("out"); setTimeout(() => m.remove(), 160);
+      const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); if (v) hap("n", "warning"); res(v); };
+    const cl = () => fin(false);
+    const setHold = (h) => { hold = h; B.classList.toggle("hold", h); H.hidden = !h; B.title = h ? "Нажмите и удерживайте" : ""; };
+    const hStart = () => { if (!hold || ht || done) return; B.classList.add("hing"); hap("i", "medium"); ht = setTimeout(() => fin(true), 1500); };
+    const hStop = () => { if (!ht) return; clearTimeout(ht); ht = null; B.classList.remove("hing"); };
+    const kd = (ev) => {
+      if (ev.key === "Escape") { ev.preventDefault(); fin(false); }
+      else if (ev.key === "Enter" && document.activeElement === B) { ev.preventDefault(); if (hold) { if (!ev.repeat) hStart(); } else fin(true); }
+    };
+    const ku = (ev) => { if (ev.key === "Enter") hStop(); };
+    B.addEventListener("pointerdown", (ev) => { if (hold) { ev.preventDefault(); hStart(); } });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => B.addEventListener(t, hStop));
+    B.addEventListener("contextmenu", (ev) => { if (hold) ev.preventDefault(); });
+    m.addEventListener("click", (ev) => { if (ev.target === m) return fin(false); const b = ev.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "0") fin(false); else if (!hold) fin(true); else if (!ht) { H.classList.remove("shk"); void H.offsetWidth; H.classList.add("shk"); } });
+    document.addEventListener("keydown", kd, true); document.addEventListener("keyup", ku, true);
+    document.body.appendChild(m); BACK.push(cl); syncBack();
+    setHold(hold);
+    setTimeout(() => B.focus(), 30);
+    if (o.load) o.load.then((x) => {
+      if (done || !x) return;
+      m.querySelector(".dkb").innerHTML = rows(x.list, x.more);
+      if (x.info) m.querySelector(".dkinfo").textContent = x.info;
+      if (x.hold !== undefined) setHold(!!x.hold);
+    }).catch(() => { const b = m.querySelector(".dkb"); if (b) b.innerHTML = ""; });
+  });
+}
+// Итог удаления: галочка рисуется, заголовок и сколько освобождено
+function doneFx(t, sub) {
+  hap("n", "success");
+  document.querySelectorAll(".dfx").forEach((x) => x.remove());
+  const d = document.createElement("div"); d.className = "dfx"; d.setAttribute("role", "status");
+  d.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7 7 15-16"/></svg><div><b></b><small></small></div>';
+  d.querySelector("b").textContent = t; d.querySelector("small").textContent = sub || "";
+  document.body.appendChild(d);
+  setTimeout(() => { d.classList.add("out"); setTimeout(() => d.remove(), 300); }, 2600);
 }
 // Необратимое действие: кнопка включается, только когда вписан адрес или слово. Promise<string|null>
 const TYPEW = { rollback: "ОТКАТ", reboot: "ПЕРЕЗАГРУЗКА", wmrc: "ROUNDCUBE", wmnc: "NEXTCLOUD" };

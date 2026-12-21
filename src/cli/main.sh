@@ -142,6 +142,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   status-page [maint ТЕКСТ|done|off|on]  публичная страница состояния: «идут работы», скрыть, показать
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
+  mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
   npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
@@ -217,6 +218,7 @@ main() {
                   jq -r '.msg // empty' "$BOX_RESTORE_STATE" ;;
     post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
+    mail-autoclean) require_root; do_mail_autoclean ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;

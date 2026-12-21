@@ -331,7 +331,16 @@ web_api() {
       jq -cn --arg u "$x" '{url: $u}' ;;
     myfolder)
       a=$(jq -r '.op // ""' <<<"$args")
-      [[ "$a" =~ ^(add|ren|del|read|clear)$ ]] || { werr "Неизвестное действие"; return; }
+      [[ "$a" =~ ^(add|ren|del|read|clear|info|back|auto)$ ]] || { werr "Неизвестное действие"; return; }
+      if [[ "$a" == info ]]; then web_folder_info "$box" "$(jq -r '.id // ""' <<<"$args")"; return; fi
+      if [[ "$a" == back ]]; then web_folder_back "$box" "$args"; return; fi
+      if [[ "$a" == auto ]]; then
+        x=$(jq -r '.days // 0 | tonumber? // 0 | floor' <<<"$args")
+        [[ "$x" =~ ^(0|7|14|30|60|90)$ ]] || { werr "Выберите 7, 14, 30, 60 или 90 дней"; return; }
+        ac_set "$box" "$x"
+        jq -cn --argjson d "$x" '{ok: true, auto: $d, message: (if $d > 0 then "Письма старше \($d) дн. в «Корзине» и «Спаме» будут удаляться сами" else "Автоочистка выключена" end)}'
+        return
+      fi
       if [[ "$a" == read || "$a" == clear ]]; then web_folder_bulk "$box" "$a" "$(jq -r '.id // ""' <<<"$args")"; return; fi
       if [[ "$a" == add && -n "$(jq -r '.parent // ""' <<<"$args")" ]]; then web_subfolder "$box" "$(jq -r '.parent' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")"; return; fi
       mb_folder "$box" "$a" "$(jq -r '.id // ""' <<<"$args")" "$(jq -r '.name // ""' <<<"$args")" || { werr "$MS_ERR"; return; }

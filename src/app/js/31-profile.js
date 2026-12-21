@@ -289,9 +289,9 @@ async function vProf() {
       D.querySelectorAll("[data-fid]").forEach((r) => (r.onclick = () => mailsPage(r.dataset.fid)));
       const cl = D.querySelector("#spcl");
       if (cl) cl.onclick = async () => {
-        if (!(await ask("Очистить «Корзину» и «Спам»? Письма оттуда удалятся насовсем."))) return;
+        if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: "Письма оттуда удалятся навсегда. Вернуть их не получится." }))) return;
         cl.disabled = true;
-        try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; toast("Удалено: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
+        try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
       };
     }).catch((y) => { D.innerHTML = ""; delete D.dataset.on; fail(y); });
   };
