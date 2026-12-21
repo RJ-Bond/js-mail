@@ -111,6 +111,7 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
     acct=$(awk -F'\t' -v i="$ip" -v c="$cut" '$1 == i && $2 >= c { print $3; exit }' "$AUTH_IPS" 2>/dev/null)
     if [[ -n "$acct" ]]; then
       st_cli delete blockedip --ids "$id" >/dev/null 2>&1 || continue
+      st_bl_reload
       cls=auto
       max_send "$(mx_msg "🛡" "Снята блокировка своего IP" "🌍 IP <code>$ip</code> · порт ${port:-?}" \
         "Почтовая программа подбирала настройки, и Stalwart принял её за сканер портов." \
@@ -260,6 +261,7 @@ lc_answer() {
   [[ "$ip" != "$rip" ]] || { werr "Это ваш текущий адрес — блокировать его нельзя. Если вход всё же не ваш, смените пароль"; return; }
   [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || { werr "Неверный адрес"; return; }
   out=$(st_cli create blockedip --field address="$ip" --field expiresAt="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)" 2>&1) || rc=$?
+  (( rc )) || st_bl_reload
   web_epoch_set "$a"
   lc_set "$c" no
   max_send "$(mx_msg "🚨" "Вход не свой" "📮 <b>$(h "$a")</b>" "🌍 IP <code>$(h "$ip")</code> $( (( rc == 0 )) && echo "заблокирован на 30 дней" || echo "не заблокирован: $(h "$(head -c 120 <<<"$out")")")" \

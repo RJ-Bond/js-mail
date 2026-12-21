@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.30"
+JS_VERSION="1.36.31"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1545,8 +1545,8 @@ st_configure() {
   if [[ -n "$proxy_subnet" ]]; then
     ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
     if ! grep -qF "$proxy_subnet" <<<"$ips"; then
-      st_cli create allowedip --field address="$proxy_subnet" >/dev/null \
-        || warn "Stalwart: не удалось добавить $proxy_subnet в разрешённые адреса."
+      if st_cli create allowedip --field address="$proxy_subnet" >/dev/null; then st_bl_reload
+      else warn "Stalwart: не удалось добавить $proxy_subnet в разрешённые адреса."; fi
     fi
   fi
 }
@@ -5183,8 +5183,8 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 .swa .sa1{background:var(--acc)}.swa .sa2{background:var(--bad)}.swa .sa3{background:var(--ok)}
 .swc{position:relative;z-index:1;background:var(--card);transition:transform .25s cubic-bezier(.2,.8,.2,1);touch-action:pan-y}
 .steps{margin:-4px 0}
-.clis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:2px 0 12px}
-.clis button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);text-align:left;box-shadow:none}
+.clis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 12px}
+.clis button{display:flex;flex-direction:row;align-items:center;gap:9px;padding:10px 12px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);text-align:left;box-shadow:none}
 .clis button b{font-size:14px}
 .clis button span{font-size:11.5px;color:var(--mute);font-weight:500;line-height:1.25}
 .clis button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
@@ -5194,14 +5194,14 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 .shot .ph .ico{width:44px;height:44px;margin-bottom:4px}
 .shot .ph b{font-size:18px}
 .shot .ph span{font-size:12.5px;opacity:.85}
-.shot.none{aspect-ratio:16/7}
+.shot.none{display:none}
 .shot.none img{display:none}
 .shot.none .ph{display:flex}
 .step{display:flex;gap:14px;padding:12px 0}
 .step+.step{border-top:1px solid var(--line)}
 .sn{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 14px -6px var(--glow)}
 .step .sc{min-width:0;flex:1}
-.step b{display:block;font-size:15.5px;margin:5px 0 2px}
+.step .sc>b{display:block;font-size:15.5px;margin:5px 0 2px}
 .step a{color:var(--acc);font-weight:600}
 .step .wide{display:flex;align-items:center;justify-content:center;width:100%;margin-top:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--glow);color:#fff}
 .cp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;background:var(--bg);transition:transform .12s}
@@ -7499,6 +7499,62 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 }
 /* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
 .ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}
+/* «Настройка»: значок «Почты как приложения» — если картинки нет, вместо битой иконки значок */
+.pwa .status .ic .ico{display:none;width:24px;height:24px}
+.pwa .status .ic.none{background:var(--tint);color:var(--acc)}.pwa .status .ic.none img{display:none}.pwa .status .ic.none .ico{display:block}
+/* Платформы: на телефоне — пять колонок, значок над подписью; точка — «это устройство» */
+.pls button{position:relative}
+.pls .pme{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--card)}
+@media (max-width:640px){
+  .seg.pls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
+  .seg.pls button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:14px;font-size:11.5px;white-space:normal;min-width:0}
+  .seg.pls button .ico{margin:0;width:18px;height:18px}
+  .seg.pls button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+/* Выбор программы: значок-буква на цвете программы */
+.clic{width:30px;height:30px;flex:none;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font-style:normal;font-weight:800;font-size:14px;letter-spacing:-.02em}
+.clic .ico{width:17px;height:17px;margin:0}
+.clis button .t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.clis button .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Шапка выбранной программы: значок, название, «рекомендуем», «Скачать» и QR */
+.clhd{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--bg);margin:0 0 12px;flex-wrap:wrap}
+.clhd>.clic{width:44px;height:44px;border-radius:13px;font-size:19px}.clhd>.clic .ico{width:22px;height:22px}
+.clhd .t{flex:1;min-width:140px;display:flex;flex-direction:column;gap:2px}
+.clhd .t b{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.clhd .clhb{display:flex;gap:8px;flex-wrap:wrap}
+.clhd .clhb .btn,.clhd .clhb button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px;min-height:var(--bh-m,40px)}
+.clhd .clhb .ico{width:16px;height:16px;margin:0}
+/* «Ждём подключения программы» → «Программа подключилась» */
+.conn{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--tint)}
+.conn b{display:block;font-size:14.5px}.conn .muted{font-size:12.5px}
+.conn .cnd{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px;background:var(--acc);animation:cnp 1.6s ease-in-out infinite}
+.conn.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.conn.ok .cnd{background:var(--ok);animation:none}
+@keyframes cnp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 50%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion:reduce){.conn .cnd{animation:none}}
+/* Данные для подключения: входящая и исходящая рядом */
+.cdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
+.cdb{border:1px solid var(--line);border-radius:16px;padding:10px}
+.cdb .cp{margin-bottom:8px;background:var(--card)}
+.cdh{display:flex;align-items:center;gap:7px;margin:0 2px 8px;font-size:14px}.cdh .ico{width:16px;height:16px;color:var(--acc)}
+.cdp{display:flex;gap:6px}.cdp span{flex:1;background:var(--bg);border-radius:10px;padding:7px 9px;font-size:12px;color:var(--mute)}.cdp b{display:block;font-size:14px;color:var(--ink)}
+.cdalt{font-size:12px;margin:7px 2px 0}
+.cdpw{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;margin-top:2px}.cdpw .ico{width:15px;height:15px;flex:none;margin-top:1px}
+/* «Не подключается?» */
+.trb details{border-top:1px solid var(--line);padding:10px 0}.trb details:first-of-type{border-top:0}
+.trb summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.trb summary::-webkit-details-marker{display:none}
+.trb summary::after{content:"+";color:var(--mute);font-weight:400;font-size:18px;line-height:1}.trb details[open] summary::after{content:"−"}
+.trb details>.muted{font-size:13px;margin-top:6px}
+.ipst{display:none}.ipst.on{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;color:var(--ink);font-size:13px}
+.ipst.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.ipst.bad{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.ipst .ico{width:16px;height:16px;flex:none}.ipst span{flex:1;min-width:160px}
+.ipst button{padding:7px 12px;font-size:13px}
+/* Компьютер: инструкция слева, данные и помощь справа */
+@media (min-width:1100px){.sgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}.sgrid .card{margin-top:0}.sgrid>div>.card+.card{margin-top:16px}}
+/* «Несколько ящиков»: значок не съезжает, на телефоне кнопка под текстом */
+#stlnk .tic{flex:none;align-self:flex-start}
+@media (max-width:640px){#stlnk{flex-wrap:wrap}#stlnk .t{flex:1 1 calc(100% - 60px)}#stlnk>button{width:100%;justify-content:center}}
+
 </style>
 </head>
 <body>
@@ -8617,7 +8673,7 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["adm_users", "myqr", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const QUIET = ["adm_users", "myqr", "myconn", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
 const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Проверяю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…", myschedx: "Секунду…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Проверяю Яндекс и Mail.ru…", testru: "Проверяю Яндекс и Mail.ru…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", sslrenew: "Продлеваю сертификат…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
@@ -9137,7 +9193,7 @@ if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") 
 function pwaHtml() {
   if (INMAX() || PREVIEW) return "";
   const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : "Кнопка ниже или меню браузера → «Установить приложение».";
-  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt=""></span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
+  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
     (PWA_ON() ? "" : '<div class="btns" id="pwai"' + (PWA ? "" : " hidden") + '><button id="pwab">' + ic("down") + "Установить приложение</button></div>") + "</div>";
 }
 function pwaBind() {
@@ -13176,16 +13232,31 @@ const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"]
 // Почтовые программы для каждой платформы: [ключ, название, пояснение]
 const CLI = {
   android: [["tb", "Thunderbird", "бесплатно, без рекламы"], ["gmail", "Gmail", "уже есть на телефоне"], ["fair", "FairEmail", "простая и приватная"]],
-  iphone: [["mail", "Почта", "встроенная"], ["gmail", "Gmail", "из App Store"], ["outlook", "Outlook", "из App Store"]],
+  iphone: [["mail", "Почта", "встроенная · настроится сама"], ["canary", "Canary Mail", "из App Store"], ["spark", "Spark", "из App Store"], ["gmail", "Gmail", "из App Store"], ["outlook", "Outlook", "из App Store"]],
   windows: [["tb", "Thunderbird", "бесплатно"], ["outlook", "Outlook", "Microsoft 365"], ["em", "eM Client", "бесплатно"]],
   mac: [["mail", "Почта", "встроенная"], ["tb", "Thunderbird", "бесплатно"], ["outlook", "Outlook", "из App Store"]],
   web: [["app", "Здесь", "в этом приложении"], ["nc", "Облако", "веб-почта Nextcloud"]],
 };
+// Значок программы: буква на её цвете (белый текст читается) или значок; рекомендуемая для платформы
+const CLC = { tb: ["T", "#1a5fb4"], gmail: ["G", "#c5221f"], fair: ["F", "#2f5f9e"], mail: ["", "#1468d8", "mail"], canary: ["C", "#a35400"], spark: ["S", "#1d4ed8"],
+  outlook: ["O", "#0f6cbd"], em: ["eM", "#5b3fb8"], app: ["", "#4f46e5", "phone"], nc: ["", "#006aa3", "globe"] };
+const CLREC = { android: "tb", iphone: "mail", windows: "tb", mac: "mail" };
+// Где скачать: магазин или сайт программы (встроенным программам ссылка не нужна)
+const CLDL = { "android-tb": "https://play.google.com/store/apps/details?id=net.thunderbird.android", "android-fair": "https://play.google.com/store/apps/details?id=eu.faircode.email",
+  "android-gmail": "https://play.google.com/store/apps/details?id=com.google.android.gm", "iphone-canary": "https://apps.apple.com/app/id1155470386", "iphone-spark": "https://apps.apple.com/app/id997102246",
+  "iphone-gmail": "https://apps.apple.com/app/id422689480", "iphone-outlook": "https://apps.apple.com/app/id951937596", "windows-tb": "https://www.thunderbird.net/ru/",
+  "windows-em": "https://www.emclient.com/", "mac-tb": "https://www.thunderbird.net/ru/" };
+const clIcon = (k) => { const x = CLC[k] || ["?", "var(--mute)"]; return '<i class="clic" style="--c:' + x[1] + '">' + (x[2] ? ic(x[2]) : e(x[0])) + "</i>"; };
+// Платформа этого устройства — по браузеру
+const devPlat = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
+const isPhone = () => /iPhone|iPad|Android/.test(navigator.userAgent);
 function howto(p) {
   const host = e(ME.host), login = e(myBox() || "ваш полный адрес"), tb = "https://www.thunderbird.net/ru/";
   const A = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + "</a>";
   const prof = myBox() ? '<button id="pf" class="wide">' + ic("phone") + "Установить профиль</button>" : "";
-  const man = "Если попросит серверы: входящий (IMAP) — <code>" + host + "</code>, порт 993, SSL; исходящий (SMTP) — <code>" + host + "</code>, порт 465, SSL. Логин — <code>" + login + "</code>.";
+  const passHint = "отдельный «Свой пароль для телефона» (так основной пароль не хранится в чужой программе)";
+  // Серверы, порты и логин — в карточке «Данные для подключения» (рядом на компьютере, ниже на телефоне)
+  const man = "Серверы, порты и логин — в карточке «Данные для подключения»" + (wide() ? " справа" : " ниже") + ": всё копируется одним нажатием.";
   const rc = ME.wm === "rc", list = (CLI[p] || []).filter((x) => x[0] !== "nc" || ME.nc).map((x) => (x[0] === "nc" && rc ? ["nc", "Веб-почта", "Roundcube в браузере"] : x));
   let c = (PREF.cl && PREF.cl[p]) || "";
   if (!list.some((x) => x[0] === c)) c = (list[0] || [""])[0];
@@ -13200,6 +13271,13 @@ function howto(p) {
         ["Подтвердите в «Настройках»", "«Профиль загружен» → «Установить». Отдельный пароль приложения уже внутри."],
         ["Или вручную", "«Настройки» → «Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое». Сервер — <code>" + host + "</code>, логин — <code>" + login + "</code>."]]
       : [["Откройте «Настройки»", "«Приложения» → «Почта» → «Учётные записи» → «Новая учётная запись» → «Другое»."], ["Укажите сервер", "Входящей и исходящей почты — <code>" + host + "</code>, логин — <code>" + login + "</code>."]],
+    // Сторонние программы на iPhone не умеют загружать профиль — только «Почта» настраивается одним нажатием
+    "iphone-canary": [["Установите Canary Mail", A("https://apps.apple.com/app/id1155470386", "Из App Store") + ", бесплатно. Самая простая настройка — у встроенной «Почты»: она загружает профиль из этого приложения одним нажатием."],
+      ["Добавьте ящик", "При первом запуске (или «Настройки» → «Аккаунты» → «+») выберите <b>IMAP</b> — не Gmail и не iCloud. Введите имя, <code>" + login + "</code> и пароль."],
+      ["Если серверы не нашлись", "Включите ручную настройку. " + man + " Пароль — от ящика или " + passHint + "."]],
+    "iphone-spark": [["Установите Spark", A("https://apps.apple.com/app/id997102246", "Из App Store") + ", бесплатно."],
+      ["Добавьте ящик", "Введите <code>" + login + "</code> на первом экране (или «Настройки» → «Почтовые аккаунты» → «Добавить аккаунт» → «Другой»), затем пароль."],
+      ["Если серверы не нашлись", "Нажмите «Дополнительные настройки» / «Настроить вручную». " + man + " Пароль — от ящика или " + passHint + "."]],
     "iphone-gmail": [["Установите Gmail", A("https://apps.apple.com/app/id422689480", "Из App Store") + "."], ["Добавьте аккаунт", "Фото профиля → «Добавить аккаунт» → «Другой (IMAP)» → адрес и пароль."], ["Серверы", man]],
     "iphone-outlook": [["Установите Outlook", A("https://apps.apple.com/app/id951937596", "Из App Store") + "."], ["Добавьте аккаунт", "«Добавить аккаунт» → адрес → «Настроить вручную» → «IMAP»."], ["Серверы", man]],
     "windows-tb": [["Скачайте Thunderbird", A(tb, "С сайта Mozilla") + ", бесплатно."], ["Имя, адрес и пароль", "→ «Продолжить» — серверы найдутся сами."], ["Готово", man]],
@@ -13215,11 +13293,17 @@ function howto(p) {
     "web-nc": ME.nc && rc ? [["Откройте веб-почту", A(e(ME.nc), e(ME.nc.replace("https://", ""))) + "."], ["Войдите", "Логин — <code>" + login + "</code>, пароль — пароль ящика."], ["Фильтры и автоответ", "«Настройки» → «Фильтры» и «Автоответ»."]] : ME.nc ? [["Откройте облако", A(e(ME.nc), e(ME.nc.replace("https://", ""))) + "."], ["Войдите", "Логин — <code>" + login + "</code>, пароль — пароль ящика."], ["Почта", "Приложение «Почта» в верхнем меню."]] : null,
   }[p + "-" + c];
   if (!S) return '<div class="card">' + empty("globe", "Нет инструкции", "Выберите другую платформу.") + "</div>";
-  const cur = list.find((x) => x[0] === c) || ["", ""];
-  return '<div class="card"><h2>Почтовая программа</h2>' +
-    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '"><b>' + x[1] + "</b><span>" + x[2] + "</span></button>").join("") + "</div>" : "") +
-    '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" data-hide><div class="ph">' + ic(p === "android" || p === "iphone" ? "phone" : p === "web" ? "globe" : "laptop") + "<b>" + e(cur[1]) + "</b><span>" + e(cur[2]) + "</span></div></figure>" +
-    '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div></div>";
+  const cur = list.find((x) => x[0] === c) || ["", ""], rec = CLREC[p], dl = CLDL[p + "-" + c];
+  // QR для телефона — когда страницу открыли на компьютере, а настраивают телефон
+  const qr = myBox() && !isPhone() && (p === "iphone" || p === "android") ? '<button class="sec" id="hqr" title="Открыть на телефоне">' + ic("qr") + "QR для телефона</button>" : "";
+  return '<div class="card" id="howc"><h2>' + ic("mail") + " Почтовая программа</h2>" +
+    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '">' + clIcon(x[0]) + "<span class=\"t\"><b>" + x[1] + "</b><span>" + (x[0] === rec ? "★ рекомендуем" : x[2]) + "</span></span></button>").join("") + "</div>" : "") +
+    '<div class="clhd">' + clIcon(c) + '<div class="t"><b>' + e(cur[1]) + (c === rec ? ' <span class="pill ok">рекомендуем</span>' : "") + '</b><span class="muted">' + e(cur[2]) + "</span></div>" +
+    '<div class="clhb">' + (dl ? '<a class="btn sec" href="' + dl + '" target="_blank" rel="noopener">' + ic("down") + "Скачать</a>" : "") + qr + "</div></div>" +
+    // Скриншот программы — только если картинка есть (иначе блок скрывается, без пустой плашки)
+    '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" data-hide></figure>' +
+    '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
+    (myBox() && !PREVIEW && p !== "web" ? '<div id="conn" class="conn"></div>' : "") + "</div>";
 }
 // Насколько почта настроена: по входам с устройств и настройкам ящика
 async function setupProg() {
@@ -13251,19 +13335,21 @@ async function setupProg() {
   el.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => act[b.dataset.sp]()));
 }
 function vSetup() {
-  PLAT = PLAT || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
+  PLAT = PLAT || devPlat();
   const PLI = { android: "phone", iphone: "phone", windows: "laptop", mac: "laptop", web: "globe" };
-  let h = (myBox() ? '<div id="sprog"></div>' : PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") + '<div class="seg">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '">' + ic(PLI[k]) + t + "</button>").join("") + "</div>";
-  h += howto(PLAT);
+  let h = (myBox() ? '<div id="sprog"></div>' : PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") + '<div class="seg pls">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '"' + (k === devPlat() ? ' title="Это устройство"' : "") + ">" + ic(PLI[k]) + "<span>" + t + "</span>" + (k === devPlat() ? '<i class="pme" aria-label="это устройство"></i>' : "") + "</button>").join("") + "</div>";
+  // Компьютер: инструкция слева, данные для подключения и «Не подключается?» справа
+  h += '<div class="sgrid"><div>' + howto(PLAT) + "</div><div>";
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
-  if (myBox()) {
-    const phone = /iPhone|iPad|Android/.test(navigator.userAgent);
-    h += '<div class="card"><h2>' + ic("qr") + " Телефон по QR-коду</h2>" +
-      '<div class="muted">' + (phone ? "Откройте эту вкладку на компьютере и наведите камеру телефона на QR-код — не придётся ничего вводить." : "Наведите камеру телефона на QR-код — не придётся ничего вводить.") + "</div>" +
-      '<div class="btns"><button id="qi">' + ic("phone") + 'Для iPhone</button><button class="sec" id="qa">' + ic("phone") + "Для Android</button></div></div>";
-  }
-  h += '<div class="card"><h2>Данные для программы</h2>' + cp("Сервер — входящая и исходящая почта", ME.host, true) + cp("Логин", myBox() || "ваш полный адрес", !!myBox()) +
-    '<div class="ports"><div><b>IMAP</b><span>993 · SSL/TLS</span></div><div><b>SMTP</b><span>465 · SSL/TLS</span></div><div><b>или SMTP</b><span>587 · STARTTLS</span></div></div></div>';
+  const login = myBox() || "ваш полный адрес";
+  // Данные для подключения: входящая и исходящая почта отдельно, всё копируется
+  const blk = (icn, t, port, sec, alt) => '<div class="cdb"><div class="cdh">' + ic(icn) + "<b>" + t + "</b></div>" + cp("Сервер", ME.host, true) +
+    '<div class="cdp"><span>Порт <b>' + port + "</b></span><span>Защита <b>" + sec + "</b></span></div>" + (alt ? '<div class="muted cdalt">' + alt + "</div>" : "") + "</div>";
+  h += '<div class="card" id="cdata"><h2>' + ic("server") + " Данные для подключения</h2>" +
+    '<div class="cdg">' + blk("down", "Входящая · IMAP", 993, "SSL/TLS") + blk("send", "Исходящая · SMTP", 465, "SSL/TLS", "Не отправляет? Порт 587 и STARTTLS") + "</div>" +
+    cp("Логин — и для входящей, и для исходящей", login, !!myBox()) +
+    '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
+  h += troubleHtml() + "</div></div>";
   if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
   if (!ME.box && !PREVIEW) h += looksHtml();
   h += pwaHtml();
@@ -13285,10 +13371,14 @@ function vSetup() {
   if ($("#pvs")) $("#pvs").onclick = pickPreview;
   if ($("#pvr")) $("#pvr").onclick = previewReg;
   if ($("#wout")) $("#wout").onclick = webLogout;
-  if ($("#qi")) $("#qi").onclick = () => qrShow("profile", "iPhone: профиль почты", "Наведите камеру iPhone → откроется Safari → «Разрешить» → в «Настройках» «Профиль загружен» → «Установить». Внутри — отдельный пароль приложения. Код одноразовый, действует 15 минут.");
+  // QR для телефона: «Почта» на iPhone — профилем, остальные — сервер и логин текстом
+  if ($("#hqr")) $("#hqr").onclick = () => (PLAT === "iphone" && (((PREF.cl || {}).iphone || "mail") === "mail")
+    ? qrShow("profile", "iPhone: профиль почты", "Наведите камеру iPhone → откроется Safari → «Разрешить» → в «Настройках» «Профиль загружен» → «Установить». Внутри — отдельный пароль приложения. Код одноразовый, действует 15 минут.")
+    : qrShow("android", "Телефон: данные для входа", "Наведите камеру — появятся сервер и логин. В программе: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит."));
+  troubleBind(M);
+  connWatch();
   setupProg();
   if ($("#slink")) $("#slink").onclick = () => regLink();
-  if ($("#qa")) $("#qa").onclick = () => qrShow("android", "Android: данные для входа", "Наведите камеру — появятся сервер и логин. В Thunderbird или «Почте»: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит.");
 }
 
 const ICO = {
@@ -13303,6 +13393,54 @@ const ICO = {
   mine: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
   mail: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
 };
+// «Не подключается?»: частые причины по шагам; свой IP можно проверить и разблокировать отсюда
+function troubleHtml() {
+  const it = [
+    ["«connection closed», «не удаётся связаться с сервером»", "Чаще всего адрес заблокирован: после нескольких неверных паролей или когда программа сама подбирала настройки. Если с этого адреса уже входили в ящик, блокировка снимается сама за минуту." +
+      (myBox() && !PREVIEW ? '<div class="ipst" id="ipst"></div><div class="btns"><button class="sec" id="ipck">' + ic("shield") + "Проверить мой IP</button></div>" : " Если нет — попросите администратора снять её в «Защите».")],
+    ["Неверный пароль", "Проверьте раскладку и Caps Lock. Если программа не принимает пароль ящика — создайте отдельный «Свой пароль для телефона» и введите его."],
+    ["Программа не нашла серверы сама", "Выберите ручную настройку, тип — <b>IMAP</b> (не POP и не Exchange), и введите данные из карточки «Данные для подключения»."],
+    ["Получает, но не отправляет", "Исходящий сервер: порт 465 и SSL/TLS, логин — тот же полный адрес, «Обычный пароль». Если сеть не пропускает 465 (бывает у мобильных операторов и в офисах) — порт 587 и STARTTLS."],
+    ["Не работает только дома или в офисе", "Если почтовый сервер стоит в той же сети, что и телефон, роутер может не пропускать соединение на внешний адрес. Выключите Wi-Fi и попробуйте через мобильный интернет. Администратору — добавить в роутере DNS-запись имени сервера на его локальный адрес."],
+  ];
+  return '<div class="card trb" id="trb"><h2>' + ic("help") + " Не подключается?</h2>" + it.map((x) => "<details><summary>" + x[0] + '</summary><div class="muted">' + x[1] + "</div></details>").join("") + "</div>";
+}
+function troubleBind(M) {
+  const b = M.querySelector("#ipck"); if (!b) return;
+  const show = (r) => {
+    const el = M.querySelector("#ipst"); if (!el) return;
+    el.innerHTML = r.local ? ic("check") + "<span>Вы в локальной сети сервера (" + e(r.ip) + ") — такие адреса не блокируются.</span>"
+      : r.blocked ? ic("ban") + "<span>Адрес <b>" + e(r.ip) + '</b> заблокирован.</span><button id="ipub">' + ic("refresh") + "Снять блокировку</button>"
+      : r.ip ? ic("check") + "<span>Адрес <b>" + e(r.ip) + "</b> не заблокирован. Если программа на другом устройстве или в другой сети — проверьте с него.</span>" : "<span>Не удалось определить адрес.</span>";
+    el.className = "ipst on " + (r.blocked ? "bad" : "ok");
+    const u = el.querySelector("#ipub");
+    if (u) u.onclick = async () => { u.disabled = true; try { const x = await call("myconn", { op: "unblock" }); toast(x.message || "Готово"); show(x); } catch (y) { u.disabled = false; fail(y); } };
+  };
+  b.onclick = async () => { b.disabled = true; try { show(await call("myconn", { op: "ip" })); } catch (y) { fail(y); } b.disabled = false; };
+}
+// «Ждём подключения»: раз в 8 секунд смотрим входы ящика за 20 минут — как только программа вошла, зелёная отметка
+function connWatch() {
+  const el = $("#conn"); if (!el) return;
+  const t0 = Date.now(), via = (v) => (/imap|pop/.test(v) ? "in" : /sub|smtp/.test(v) ? "out" : "");
+  const priv = (ip) => /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|f[cd])/i.test(ip || "");
+  const draw = (L) => {
+    const got = L.filter((l) => via(l.via) && !priv(l.ip)), inn = got.find((l) => via(l.via) === "in"), out = got.find((l) => via(l.via) === "out");
+    const tm = (l) => new Date(l.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    el.className = "conn" + (inn || out ? " ok" : "");
+    el.innerHTML = inn || out
+      ? '<span class="cnd"></span><div><b>Программа подключилась</b><div class="muted">' + [inn ? "входящая почта — " + tm(inn) : "", out ? "отправка — " + tm(out) : "отправка отметится при первом отправленном письме"].filter(Boolean).join(" · ") + "</div></div>"
+      : '<span class="cnd"></span><div><b>Ждём подключения программы…</b><div class="muted">Как только она войдёт в ящик, здесь появится зелёная отметка.</div></div>';
+    return !!(inn && out);
+  };
+  draw([]);
+  const tick = async () => {
+    if (!el.isConnected || Date.now() - t0 > 15 * 60e3) return;
+    let r = null; try { r = await call("myconn", { op: "poll" }); } catch (y) { /* сеть: попробуем позже */ }
+    if (r && draw(r.logins || [])) return;
+    setTimeout(tick, 8000);
+  };
+  tick();
+}
 // Календарь и контакты почтового сервера (CalDAV/CardDAV): адреса и как подключить
 function davHtml(cp) {
   const b = myBox(), base = "https://" + ME.host;
@@ -15199,7 +15337,7 @@ APPEOF
 # Картинки почтовых программ для «Настройки»: assets/clients/*.webp из репозитория, обновляются раз в неделю.
 # Нет картинки — в приложении вместо неё заглушка.
 # Картинки самого приложения (assets/app): пустые экраны, «всё в порядке», шапка профиля, превью ссылки.
-WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
+WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-canary iphone-spark iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
 WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp empty-rules.webp empty-news.webp empty-boxes.webp empty-backup.webp empty-notif.webp empty-stats.webp offline.webp all-ok.webp prof.webp og.jpg icon-192.png icon-512.png icon-mask.png icon-apple.png mail-hero.jpg mail-code.jpg mail-welcome.jpg mail-bday.jpg"
 web_client_imgs() {
   local base="${GITHUB_REPO_URL%/*}/assets" n f ok
@@ -15689,7 +15827,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -15936,6 +16074,7 @@ web_api() {
       esac
       jq -cn --arg s "$(qr_svg "$t")" --arg u "$u" '{svg: $s, url: $u}' ;;
     my_more) web_box_more "$box" ;;
+    myconn) web_myconn "$box" "$args" ;;
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
@@ -16198,6 +16337,53 @@ web_box() {
 }
 
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
+# Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
+box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
+  local a="$1" lg src
+  local lf="$BASE_DIR/auth72.cache"
+  if [[ -n "${2:-}" ]]; then
+    src=$(docker logs --since "$2" stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' || true)
+  else
+    if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
+      ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+    fi
+    src=$(cat "$lf" 2>/dev/null || true)
+  fi
+  lg=$(printf '%s\n' "$src" \
+    | awk -v a="$a" -v n="${a%@*}" '{
+        an = ""; ip = ""; l = ""
+        if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+        if (an != a && an != n) next
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
+      } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
+  printf '%s\n' "${lg:-[]}"
+}
+# «Настройка»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
+# с которого пользователь открыл панель (обычно тот же, что у его программы). Снять блокировку
+# своего IP может сам владелец ящика: он уже вошёл, значит пароль знает
+web_myconn() { # АДРЕС ARGS
+  local a="$1" ip="$WEB_RIP" op bl=false jail
+  op=$(jq -r '.op // "poll"' <<<"$2")
+  case "$op" in
+    poll) jq -cn --argjson l "$(box_logins "$a" 20m)" '{logins: $l}' ;;
+    ip|unblock)
+      [[ -n "$ip" ]] || { jq -cn '{ip: "", blocked: false}'; return; }
+      if ip_private "$ip"; then jq -cn --arg i "$ip" '{ip: $i, blocked: false, local: true}'; return; fi
+      st_cli query blockedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
+      for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+        grep -qwF -- "$ip" < <(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p') && bl=true
+      done
+      if [[ "$op" == unblock && "$bl" == true ]]; then
+        do_unban "$ip" >/dev/null 2>&1 || true
+        printf '%s\t%s\t%s\n' "$(date +%s)" "$ip" "$a" >>"$BASE_DIR/self-unban.log"
+        jq -cn --arg i "$ip" '{ip: $i, blocked: false, ok: true, message: "Блокировка снята — попробуйте подключиться ещё раз"}'
+      else jq -cn --arg i "$ip" --argjson b "$bl" '{ip: $i, blocked: $b}'; fi ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
 web_box_more() { # АДРЕС
   local a="$1" id r inb snt days="" i t0 lg apps
   id=$(mb_resolve "$a")
@@ -16232,20 +16418,7 @@ web_box_more() { # АДРЕС
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
-  local lf="$BASE_DIR/auth72.cache"
-  if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
-    ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
-  fi
-  lg=$(cat "$lf" 2>/dev/null \
-    | awk -v a="$a" -v n="${a%@*}" '{
-        an = ""; ip = ""; l = ""
-        if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
-        if (an != a && an != n) next
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
-        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
-        k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
-      } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
-    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
+  lg=$(box_logins "$a")
   jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" '
     ($r.methodResponses // []) as $m
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
@@ -19809,6 +19982,7 @@ web_ips() {
       days=$(jq -r '.days // 30 | tonumber? // 30 | floor' <<<"$1"); (( days >= 1 && days <= 3650 )) || days=30
       out=$(st_cli create blockedip --field address="$ip" --field reason=manual --field expiresAt="$(date -u -d "+$days days" +%Y-%m-%dT%H:%M:%SZ)" 2>&1) \
         || { werr "Stalwart не заблокировал адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
+      st_bl_reload
       web_epoch_set >/dev/null 2>&1 || true
       jq -cn --arg i "$ip" --argjson d "$days" '{ok: true, message: "\($i) заблокирован на \($d) дн."}' ;;
     allow)
@@ -19817,6 +19991,7 @@ web_ips() {
       st_cli query allowedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
         && { werr "$ip уже в списке своих"; return; }
       out=$(st_cli create allowedip --field address="$ip" --field "reason=js-mail: свой${id:+ — $id}" 2>&1) || { werr "Stalwart не добавил адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
+      st_bl_reload
       do_unban "$ip" >/dev/null 2>&1 || true
       f2b_allow_write
       jq -cn --arg i "$ip" '{ok: true, message: "\($i) больше не блокируется"}' ;;
@@ -19826,6 +20001,7 @@ web_ips() {
       st_cli get allowedip "$id" --json 2>/dev/null | jq -e '(.reason // "") == "js-mail: local network"' >/dev/null 2>&1 \
         && { werr "Локальная сеть остаётся в списке всегда"; return; }
       st_cli delete allowedip --ids "$id" >/dev/null 2>&1 || { werr "Запись уже удалена"; return; }
+      st_bl_reload
       f2b_allow_write
       jq -cn '{ok: true, message: "Убрано из своих"}' ;;
     *) werr "Неизвестное действие" ;;
@@ -20335,6 +20511,7 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
     acct=$(awk -F'\t' -v i="$ip" -v c="$cut" '$1 == i && $2 >= c { print $3; exit }' "$AUTH_IPS" 2>/dev/null)
     if [[ -n "$acct" ]]; then
       st_cli delete blockedip --ids "$id" >/dev/null 2>&1 || continue
+      st_bl_reload
       cls=auto
       max_send "$(mx_msg "🛡" "Снята блокировка своего IP" "🌍 IP <code>$ip</code> · порт ${port:-?}" \
         "Почтовая программа подбирала настройки, и Stalwart принял её за сканер портов." \
@@ -20484,6 +20661,7 @@ lc_answer() {
   [[ "$ip" != "$rip" ]] || { werr "Это ваш текущий адрес — блокировать его нельзя. Если вход всё же не ваш, смените пароль"; return; }
   [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || { werr "Неверный адрес"; return; }
   out=$(st_cli create blockedip --field address="$ip" --field expiresAt="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)" 2>&1) || rc=$?
+  (( rc )) || st_bl_reload
   web_epoch_set "$a"
   lc_set "$c" no
   max_send "$(mx_msg "🚨" "Вход не свой" "📮 <b>$(h "$a")</b>" "🌍 IP <code>$(h "$ip")</code> $( (( rc == 0 )) && echo "заблокирован на 30 дней" || echo "не заблокирован: $(h "$(head -c 120 <<<"$out")")")" \
@@ -22174,6 +22352,7 @@ bot_action() {
         block)
           [[ "$warg" =~ ^[0-9A-Fa-f:.]+$ ]] || return 0
           out=$(st_cli create blockedip --field address="$warg" --field expiresAt="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)" 2>&1) || rc=$?
+          (( rc )) || st_bl_reload
           bot_answer "$cb" "$(scr "$(mx_msg "$( (( rc == 0 )) && echo "🚫" || echo "❌")" "IP $warg $( (( rc == 0 )) && echo "заблокирован на 30 дней" || echo "не заблокирован")" \
             "$( (( rc == 0 )) && echo "Снять блокировку: кнопка «Блокировки IP» или js-mail unban $warg" || pre "$(bot_out 5 <<<"$out")")")")" "" ;;
         *) return 0 ;;
@@ -25102,7 +25281,7 @@ st_security() {
   ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
     if ! grep -qF "\"$net\"" <<<"$ips"; then
-      st_cli create allowedip --field address="$net" --field 'reason=js-mail: local network' >/dev/null 2>&1 || true
+      st_cli create allowedip --field address="$net" --field 'reason=js-mail: local network' >/dev/null 2>&1 && st_bl_reload
     fi
   done
 }
@@ -25127,6 +25306,7 @@ do_unban() (
     ids=$(st_cli query blockedip --fields id,address --json 2>/dev/null \
       | jq -r --arg ip "$ip" 'select(.address == $ip or (.address | startswith($ip + "/"))) | .id' | paste -sd, - || true)
     if [[ -n "$ids" ]] && st_cli delete blockedip --ids "$ids" >/dev/null 2>&1; then
+      st_bl_reload
       ok "Stalwart: $ip разблокирован."; found=1
     fi
   fi
@@ -25846,6 +26026,11 @@ st_set_outbound_route() {
 # Применить изменённые настройки без перезапуска (маршруты очереди иначе не перечитываются)
 st_reload() {
   st_cli create action --field '@type=ReloadSettings' >/dev/null 2>&1
+}
+# Списки заблокированных и своих IP Stalwart держит в памяти: без перечитывания удалённый бан
+# продолжает действовать (соединения отклоняются), а новый — не сразу
+st_bl_reload() {
+  st_cli create action --field '@type=ReloadBlockedIps' >/dev/null 2>&1 || true
 }
 
 # Приводит маршрут релея в Stalwart в соответствие с relay.env

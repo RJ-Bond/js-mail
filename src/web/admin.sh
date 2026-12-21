@@ -106,6 +106,7 @@ web_ips() {
       days=$(jq -r '.days // 30 | tonumber? // 30 | floor' <<<"$1"); (( days >= 1 && days <= 3650 )) || days=30
       out=$(st_cli create blockedip --field address="$ip" --field reason=manual --field expiresAt="$(date -u -d "+$days days" +%Y-%m-%dT%H:%M:%SZ)" 2>&1) \
         || { werr "Stalwart не заблокировал адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
+      st_bl_reload
       web_epoch_set >/dev/null 2>&1 || true
       jq -cn --arg i "$ip" --argjson d "$days" '{ok: true, message: "\($i) заблокирован на \($d) дн."}' ;;
     allow)
@@ -114,6 +115,7 @@ web_ips() {
       st_cli query allowedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
         && { werr "$ip уже в списке своих"; return; }
       out=$(st_cli create allowedip --field address="$ip" --field "reason=js-mail: свой${id:+ — $id}" 2>&1) || { werr "Stalwart не добавил адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
+      st_bl_reload
       do_unban "$ip" >/dev/null 2>&1 || true
       f2b_allow_write
       jq -cn --arg i "$ip" '{ok: true, message: "\($i) больше не блокируется"}' ;;
@@ -123,6 +125,7 @@ web_ips() {
       st_cli get allowedip "$id" --json 2>/dev/null | jq -e '(.reason // "") == "js-mail: local network"' >/dev/null 2>&1 \
         && { werr "Локальная сеть остаётся в списке всегда"; return; }
       st_cli delete allowedip --ids "$id" >/dev/null 2>&1 || { werr "Запись уже удалена"; return; }
+      st_bl_reload
       f2b_allow_write
       jq -cn '{ok: true, message: "Убрано из своих"}' ;;
     *) werr "Неизвестное действие" ;;

@@ -53,7 +53,7 @@ st_security() {
   ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
     if ! grep -qF "\"$net\"" <<<"$ips"; then
-      st_cli create allowedip --field address="$net" --field 'reason=js-mail: local network' >/dev/null 2>&1 || true
+      st_cli create allowedip --field address="$net" --field 'reason=js-mail: local network' >/dev/null 2>&1 && st_bl_reload
     fi
   done
 }
@@ -78,6 +78,7 @@ do_unban() (
     ids=$(st_cli query blockedip --fields id,address --json 2>/dev/null \
       | jq -r --arg ip "$ip" 'select(.address == $ip or (.address | startswith($ip + "/"))) | .id' | paste -sd, - || true)
     if [[ -n "$ids" ]] && st_cli delete blockedip --ids "$ids" >/dev/null 2>&1; then
+      st_bl_reload
       ok "Stalwart: $ip разблокирован."; found=1
     fi
   fi

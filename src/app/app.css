@@ -352,8 +352,8 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 .swa .sa1{background:var(--acc)}.swa .sa2{background:var(--bad)}.swa .sa3{background:var(--ok)}
 .swc{position:relative;z-index:1;background:var(--card);transition:transform .25s cubic-bezier(.2,.8,.2,1);touch-action:pan-y}
 .steps{margin:-4px 0}
-.clis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:2px 0 12px}
-.clis button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);text-align:left;box-shadow:none}
+.clis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 12px}
+.clis button{display:flex;flex-direction:row;align-items:center;gap:9px;padding:10px 12px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);text-align:left;box-shadow:none}
 .clis button b{font-size:14px}
 .clis button span{font-size:11.5px;color:var(--mute);font-weight:500;line-height:1.25}
 .clis button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
@@ -363,14 +363,14 @@ button .ico{width:17px;height:17px;margin:0 6px 0 -2px;vertical-align:-3.5px}
 .shot .ph .ico{width:44px;height:44px;margin-bottom:4px}
 .shot .ph b{font-size:18px}
 .shot .ph span{font-size:12.5px;opacity:.85}
-.shot.none{aspect-ratio:16/7}
+.shot.none{display:none}
 .shot.none img{display:none}
 .shot.none .ph{display:flex}
 .step{display:flex;gap:14px;padding:12px 0}
 .step+.step{border-top:1px solid var(--line)}
 .sn{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 14px -6px var(--glow)}
 .step .sc{min-width:0;flex:1}
-.step b{display:block;font-size:15.5px;margin:5px 0 2px}
+.step .sc>b{display:block;font-size:15.5px;margin:5px 0 2px}
 .step a{color:var(--acc);font-weight:600}
 .step .wide{display:flex;align-items:center;justify-content:center;width:100%;margin-top:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--glow);color:#fff}
 .cp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;background:var(--bg);transition:transform .12s}
@@ -2668,3 +2668,59 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 }
 /* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
 .ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}
+/* «Настройка»: значок «Почты как приложения» — если картинки нет, вместо битой иконки значок */
+.pwa .status .ic .ico{display:none;width:24px;height:24px}
+.pwa .status .ic.none{background:var(--tint);color:var(--acc)}.pwa .status .ic.none img{display:none}.pwa .status .ic.none .ico{display:block}
+/* Платформы: на телефоне — пять колонок, значок над подписью; точка — «это устройство» */
+.pls button{position:relative}
+.pls .pme{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--card)}
+@media (max-width:640px){
+  .seg.pls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
+  .seg.pls button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:14px;font-size:11.5px;white-space:normal;min-width:0}
+  .seg.pls button .ico{margin:0;width:18px;height:18px}
+  .seg.pls button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+/* Выбор программы: значок-буква на цвете программы */
+.clic{width:30px;height:30px;flex:none;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font-style:normal;font-weight:800;font-size:14px;letter-spacing:-.02em}
+.clic .ico{width:17px;height:17px;margin:0}
+.clis button .t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.clis button .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Шапка выбранной программы: значок, название, «рекомендуем», «Скачать» и QR */
+.clhd{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--bg);margin:0 0 12px;flex-wrap:wrap}
+.clhd>.clic{width:44px;height:44px;border-radius:13px;font-size:19px}.clhd>.clic .ico{width:22px;height:22px}
+.clhd .t{flex:1;min-width:140px;display:flex;flex-direction:column;gap:2px}
+.clhd .t b{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.clhd .clhb{display:flex;gap:8px;flex-wrap:wrap}
+.clhd .clhb .btn,.clhd .clhb button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px;min-height:var(--bh-m,40px)}
+.clhd .clhb .ico{width:16px;height:16px;margin:0}
+/* «Ждём подключения программы» → «Программа подключилась» */
+.conn{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--tint)}
+.conn b{display:block;font-size:14.5px}.conn .muted{font-size:12.5px}
+.conn .cnd{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px;background:var(--acc);animation:cnp 1.6s ease-in-out infinite}
+.conn.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.conn.ok .cnd{background:var(--ok);animation:none}
+@keyframes cnp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 50%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion:reduce){.conn .cnd{animation:none}}
+/* Данные для подключения: входящая и исходящая рядом */
+.cdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
+.cdb{border:1px solid var(--line);border-radius:16px;padding:10px}
+.cdb .cp{margin-bottom:8px;background:var(--card)}
+.cdh{display:flex;align-items:center;gap:7px;margin:0 2px 8px;font-size:14px}.cdh .ico{width:16px;height:16px;color:var(--acc)}
+.cdp{display:flex;gap:6px}.cdp span{flex:1;background:var(--bg);border-radius:10px;padding:7px 9px;font-size:12px;color:var(--mute)}.cdp b{display:block;font-size:14px;color:var(--ink)}
+.cdalt{font-size:12px;margin:7px 2px 0}
+.cdpw{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;margin-top:2px}.cdpw .ico{width:15px;height:15px;flex:none;margin-top:1px}
+/* «Не подключается?» */
+.trb details{border-top:1px solid var(--line);padding:10px 0}.trb details:first-of-type{border-top:0}
+.trb summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.trb summary::-webkit-details-marker{display:none}
+.trb summary::after{content:"+";color:var(--mute);font-weight:400;font-size:18px;line-height:1}.trb details[open] summary::after{content:"−"}
+.trb details>.muted{font-size:13px;margin-top:6px}
+.ipst{display:none}.ipst.on{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;color:var(--ink);font-size:13px}
+.ipst.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.ipst.bad{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.ipst .ico{width:16px;height:16px;flex:none}.ipst span{flex:1;min-width:160px}
+.ipst button{padding:7px 12px;font-size:13px}
+/* Компьютер: инструкция слева, данные и помощь справа */
+@media (min-width:1100px){.sgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}.sgrid .card{margin-top:0}.sgrid>div>.card+.card{margin-top:16px}}
+/* «Несколько ящиков»: значок не съезжает, на телефоне кнопка под текстом */
+#stlnk .tic{flex:none;align-self:flex-start}
+@media (max-width:640px){#stlnk{flex-wrap:wrap}#stlnk .t{flex:1 1 calc(100% - 60px)}#stlnk>button{width:100%;justify-content:center}}
+

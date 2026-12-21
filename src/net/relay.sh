@@ -37,6 +37,11 @@ st_set_outbound_route() {
 st_reload() {
   st_cli create action --field '@type=ReloadSettings' >/dev/null 2>&1
 }
+# Списки заблокированных и своих IP Stalwart держит в памяти: без перечитывания удалённый бан
+# продолжает действовать (соединения отклоняются), а новый — не сразу
+st_bl_reload() {
+  st_cli create action --field '@type=ReloadBlockedIps' >/dev/null 2>&1 || true
+}
 
 # Приводит маршрут релея в Stalwart в соответствие с relay.env
 st_relay_apply() {

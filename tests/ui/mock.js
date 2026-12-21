@@ -67,6 +67,10 @@
   R.myimport = { imp: P.get("imp") === "run" ? { st: "run", n: 412, t: 1290, from: "ivan.petrov@yandex.ru", ts: now - 300 } : P.get("imp") === "ok" ? { st: "ok", moved: 1290, skipped: 0, errs: 0, from: "ivan.petrov@yandex.ru", ts: now - 7200 } : { st: "none" } };
   R.my = { box: { a: "admin@example.com", q: 5368709120, used: 1.2e9, unread: 3, last: now - 600, lfrom: "Анна", vac: { on: false, text: "" }, fw: "", watch: true, wp: { quiet: "23-8", prev: true, from: "", sd: true }, sig: "С уважением,\nАдмин", seen: null, ask: null, news: null } };
   R.my_more = { recent: [], apps: [], logins: [] };
+  // «Настройка»: входы программы за 20 минут и проверка своего IP (?ipbl=1 — адрес заблокирован, ?conn=0 — ещё не подключались)
+  R.myconn = (a) => (a.op === "poll" ? { logins: P.get("conn") === "0" ? [] : [{ ts: new Date((now - 240) * 1000).toISOString(), ip: "198.51.100.23", via: "imaps", n: 2 }] }
+    : a.op === "unblock" ? { ip: "198.51.100.40", blocked: false, ok: true, message: "Блокировка снята — попробуйте подключиться ещё раз" }
+    : { ip: "198.51.100.40", blocked: P.has("ipbl") });
   R.me.prof = { bday: "", sex: "", tz: "Europe/Moscow", rec: "", recok: false, photo: "", asked: false, since: now - 86400 * 200, dn: "Админ Админов" };
   R.myprof = { prof: Object.assign({}, R.me.prof, P.get("full") ? { bday: "1990-03-12", sex: "m", rec: "admin.home@yandex.ru", recok: true, asked: true } : {}) };
   R.mystats = { started: now - 86400 * 200, months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({ m: m, in: [120, 98, 143, 160, 151, 87][i], out: [34, 22, 41, 52, 47, 19][i], spam: [12, 9, 15, 20, 18, 6][i], size: 1.0e9 + i * 3e7 })) };

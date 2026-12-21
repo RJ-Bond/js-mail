@@ -209,7 +209,7 @@ web_api() {
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
-    my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -456,6 +456,7 @@ web_api() {
       esac
       jq -cn --arg s "$(qr_svg "$t")" --arg u "$u" '{svg: $s, url: $u}' ;;
     my_more) web_box_more "$box" ;;
+    myconn) web_myconn "$box" "$args" ;;
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
@@ -718,6 +719,53 @@ web_box() {
 }
 
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
+# Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
+box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
+  local a="$1" lg src
+  local lf="$BASE_DIR/auth72.cache"
+  if [[ -n "${2:-}" ]]; then
+    src=$(docker logs --since "$2" stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' || true)
+  else
+    if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
+      ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+    fi
+    src=$(cat "$lf" 2>/dev/null || true)
+  fi
+  lg=$(printf '%s\n' "$src" \
+    | awk -v a="$a" -v n="${a%@*}" '{
+        an = ""; ip = ""; l = ""
+        if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+        if (an != a && an != n) next
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
+      } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
+  printf '%s\n' "${lg:-[]}"
+}
+# «Настройка»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
+# с которого пользователь открыл панель (обычно тот же, что у его программы). Снять блокировку
+# своего IP может сам владелец ящика: он уже вошёл, значит пароль знает
+web_myconn() { # АДРЕС ARGS
+  local a="$1" ip="$WEB_RIP" op bl=false jail
+  op=$(jq -r '.op // "poll"' <<<"$2")
+  case "$op" in
+    poll) jq -cn --argjson l "$(box_logins "$a" 20m)" '{logins: $l}' ;;
+    ip|unblock)
+      [[ -n "$ip" ]] || { jq -cn '{ip: "", blocked: false}'; return; }
+      if ip_private "$ip"; then jq -cn --arg i "$ip" '{ip: $i, blocked: false, local: true}'; return; fi
+      st_cli query blockedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
+      for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+        grep -qwF -- "$ip" < <(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p') && bl=true
+      done
+      if [[ "$op" == unblock && "$bl" == true ]]; then
+        do_unban "$ip" >/dev/null 2>&1 || true
+        printf '%s\t%s\t%s\n' "$(date +%s)" "$ip" "$a" >>"$BASE_DIR/self-unban.log"
+        jq -cn --arg i "$ip" '{ip: $i, blocked: false, ok: true, message: "Блокировка снята — попробуйте подключиться ещё раз"}'
+      else jq -cn --arg i "$ip" --argjson b "$bl" '{ip: $i, blocked: $b}'; fi ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
 web_box_more() { # АДРЕС
   local a="$1" id r inb snt days="" i t0 lg apps
   id=$(mb_resolve "$a")
@@ -752,20 +800,7 @@ web_box_more() { # АДРЕС
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
-  local lf="$BASE_DIR/auth72.cache"
-  if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
-    ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
-  fi
-  lg=$(cat "$lf" 2>/dev/null \
-    | awk -v a="$a" -v n="${a%@*}" '{
-        an = ""; ip = ""; l = ""
-        if (match($0, /accountName = "[^"]*"/)) an = tolower(substr($0, RSTART + 15, RLENGTH - 16))
-        if (an != a && an != n) next
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
-        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
-        k = ip " " l; last[k] = $1; c[k]++; I[k] = ip; L[k] = l
-      } END { for (k in last) print last[k] "\t" I[k] "\t" L[k] "\t" c[k] }' | sort -r | head -n 8 \
-    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
+  lg=$(box_logins "$a")
   jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" '
     ($r.methodResponses // []) as $m
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],

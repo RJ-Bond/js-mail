@@ -9,7 +9,7 @@ if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") 
 function pwaHtml() {
   if (INMAX() || PREVIEW) return "";
   const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : "Кнопка ниже или меню браузера → «Установить приложение».";
-  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt=""></span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
+  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
     (PWA_ON() ? "" : '<div class="btns" id="pwai"' + (PWA ? "" : " hidden") + '><button id="pwab">' + ic("down") + "Установить приложение</button></div>") + "</div>";
 }
 function pwaBind() {

@@ -160,8 +160,8 @@ st_configure() {
   if [[ -n "$proxy_subnet" ]]; then
     ips=$(st_cli query allowedip --fields address --json 2>/dev/null || true)
     if ! grep -qF "$proxy_subnet" <<<"$ips"; then
-      st_cli create allowedip --field address="$proxy_subnet" >/dev/null \
-        || warn "Stalwart: не удалось добавить $proxy_subnet в разрешённые адреса."
+      if st_cli create allowedip --field address="$proxy_subnet" >/dev/null; then st_bl_reload
+      else warn "Stalwart: не удалось добавить $proxy_subnet в разрешённые адреса."; fi
     fi
   fi
 }

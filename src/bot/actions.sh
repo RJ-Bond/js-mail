@@ -323,6 +323,7 @@ bot_action() {
         block)
           [[ "$warg" =~ ^[0-9A-Fa-f:.]+$ ]] || return 0
           out=$(st_cli create blockedip --field address="$warg" --field expiresAt="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)" 2>&1) || rc=$?
+          (( rc )) || st_bl_reload
           bot_answer "$cb" "$(scr "$(mx_msg "$( (( rc == 0 )) && echo "🚫" || echo "❌")" "IP $warg $( (( rc == 0 )) && echo "заблокирован на 30 дней" || echo "не заблокирован")" \
             "$( (( rc == 0 )) && echo "Снять блокировку: кнопка «Блокировки IP» или js-mail unban $warg" || pre "$(bot_out 5 <<<"$out")")")")" "" ;;
         *) return 0 ;;
