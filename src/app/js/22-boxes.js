@@ -18,7 +18,7 @@ async function vBoxes(d0) {
     const p = pct(b.used, b.q);
     h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
+      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + lnkChip(b) + "</div>" +
       '<div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : " · без ограничения") + (b.name ? " · " + e(b.name) : "") + "</div>" +
       '<div class="muted">' + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
   }
@@ -90,6 +90,8 @@ function sharedSheet(g, d, after) {
     try { const z = await call("adm_shared", { op: "del", addr: g.a, typed: ty }); toast(z.message); m.close(); after(); } catch (x) { fail(x); }
   };
 }
+// Значок «привязан»: к вашему профилю или к чьему-то основному ящику
+const lnkChip = (b) => (b.lnk ? ' <span class="lnkc" title="Привязан к ' + e(b.lnk) + '">' + ic("userp") + e(ME.box && b.lnk === ME.box.toLowerCase() ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
 // Удаление ящика целиком: письма, папки, календари, контакты, псевдонимы; подтверждение — вписать адрес
 async function boxDel(a, after) {
   if (ME.box && ME.box.toLowerCase() === a.toLowerCase()) return toast("Свой ящик здесь не удалить");
@@ -121,11 +123,16 @@ async function boxSheet(a, quiet) {
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
     // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
     (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div>" +
+    // Привязка к профилю: свой — «Отвязать», чужой — кто владелец; не привязан — «Привязать к моему профилю»
+    (b.lnk ? '<div class="row bxl"><span class="k">' + ic("userp") + "Привязан к</span><span class=\"v\">" + e(ME.box && b.lnk === ME.box.toLowerCase() ? "вашему профилю" : b.lnk) + ' · <a href="#" id="bunl">отвязать</a></span></div>'
+      : ME.box && ME.box.toLowerCase() !== a.toLowerCase() ? '<div class="btns"><button class="sec" id="blnk">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
   call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
+  if (m.querySelector("#blnk")) m.querySelector("#blnk").onclick = async () => { try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
+  if (m.querySelector("#bunl")) m.querySelector("#bunl").onclick = async (ev) => { ev.preventDefault(); if (!(await ask("Отвязать " + a + " от " + b.lnk + "? Ящик и письма останутся, он пропадёт из переключателя в «Почте»."))) return; try { const z = await call("adm_mb", { addr: a, op: "unlink" }); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
   if (m.querySelector("#bdel")) m.querySelector("#bdel").onclick = () => boxDel(a, () => { m.close(); vBoxes(); });
   const lme = m.querySelector("#lme");
   if (lme) lme.onclick = async () => {

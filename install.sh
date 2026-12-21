@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.22"
+JS_VERSION="1.36.23"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6897,6 +6897,12 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lsg{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .lsg .t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
 .lsg .btns{margin:0}
+/* Привязанный ящик: значок в списке, строка в карточке */
+.lnkc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px 1px 5px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:11.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.lnkc .ico{width:12px;height:12px;margin:0}
+.bxl .k{display:inline-flex;align-items:center;gap:6px}
+.bxl .k .ico{width:15px;height:15px;margin:0}
+.nmine{margin-top:12px}
 </style>
 </head>
 <body>
@@ -8333,7 +8339,7 @@ function boxTable(list) {
     l.map((b) => {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
-        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
+        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
         // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
@@ -8667,6 +8673,7 @@ async function newBox() {
     '<div class="lbl">Имя владельца</div><input id="nn" placeholder="Иван Петров" autocomplete="off">' +
     '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
     '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
+    (ME.box ? '<div class="tgs nmine">' + tgl("mine", "Это мой ящик", "привязать к моему профилю — переключаться в «Почте» без пароля", false, "userp") + "</div>" : "") +
     '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
   const nl = m.querySelector("#nl"), nd = m.querySelector("#nd");
   let nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null);
@@ -8682,7 +8689,8 @@ async function newBox() {
     if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(l)) return toast("Имя ящика: латиница, цифры, точка, дефис", true);
     if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
     const b = m.querySelector("#nc"); b.disabled = true;
-    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q };
+    const mine = m.querySelector('[data-tg="mine"]');
+    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q, mine: !!(mine && mine.checked) };
     try { const r = await call("adm_boxadd", args); m.close(); boxCreated(r); }
     catch (x) {
       // Адрес занят псевдонимом другого ящика — предложить снять его и завести отдельный ящик
@@ -8698,7 +8706,12 @@ function boxCreated(r) {
   const txt = "Ваша почта на " + ME.host + "\nЛогин: " + r.addr + "\nПароль: " + r.password + "\nСервер: " + ME.host + " (IMAP 993 и SMTP 465, SSL)";
   const m = sheet("<h3>" + ic("ok") + " Ящик создан</h3>" + '<div class="muted">Логин</div><div class="secret">' + e(r.addr) + '</div><div class="muted">Пароль — показывается один раз</div><div class="secret">' + e(r.password) + "</div>" +
     '<div class="btns"><button id="c1">' + ic("copy") + 'Пароль</button><button class="sec" id="c2">' + ic("copy") + 'Всё вместе</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="o1">' + ic("in") + "Открыть ящик</button></div>" +
-    '<p class="muted">Передайте данные владельцу лично. Пароль потом можно сменить на странице ящика.</p>');
+    (r.lnk ? '<div class="lcd ok">' + ic("check") + "<span>Привязан к вашему профилю — переключайтесь в «Почте»</span></div>"
+      : ME.box ? '<div class="btns"><button class="sec" id="lk1">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
+    '<p class="muted">' + (r.lnk ? "Пароль нужен для почтовых программ на телефоне и компьютере." : "Передайте данные владельцу лично. Пароль потом можно сменить на странице ящика.") + "</p>");
+  if (m.querySelector("#lk1")) m.querySelector("#lk1").onclick = async () => {
+    try { const z = await call("adm_mb", { addr: r.addr, op: "link" }); hap("n", "success"); toast(z.message); m.querySelector("#lk1").closest(".btns").outerHTML = '<div class="lcd ok">' + ic("check") + "<span>Привязан к вашему профилю</span></div>"; if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); }
+  };
   m.querySelector("#c1").onclick = () => copyText(r.password, "Пароль скопирован");
   m.querySelector("#c2").onclick = () => copyText(txt);
   m.querySelector("#s1").onclick = () => share(txt);
@@ -9139,7 +9152,7 @@ async function vBoxes(d0) {
     const p = pct(b.used, b.q);
     h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + "</div>" +
+      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + lnkChip(b) + "</div>" +
       '<div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : " · без ограничения") + (b.name ? " · " + e(b.name) : "") + "</div>" +
       '<div class="muted">' + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
   }
@@ -9211,6 +9224,8 @@ function sharedSheet(g, d, after) {
     try { const z = await call("adm_shared", { op: "del", addr: g.a, typed: ty }); toast(z.message); m.close(); after(); } catch (x) { fail(x); }
   };
 }
+// Значок «привязан»: к вашему профилю или к чьему-то основному ящику
+const lnkChip = (b) => (b.lnk ? ' <span class="lnkc" title="Привязан к ' + e(b.lnk) + '">' + ic("userp") + e(ME.box && b.lnk === ME.box.toLowerCase() ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
 // Удаление ящика целиком: письма, папки, календари, контакты, псевдонимы; подтверждение — вписать адрес
 async function boxDel(a, after) {
   if (ME.box && ME.box.toLowerCase() === a.toLowerCase()) return toast("Свой ящик здесь не удалить");
@@ -9242,11 +9257,16 @@ async function boxSheet(a, quiet) {
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
     // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
     (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div>" +
+    // Привязка к профилю: свой — «Отвязать», чужой — кто владелец; не привязан — «Привязать к моему профилю»
+    (b.lnk ? '<div class="row bxl"><span class="k">' + ic("userp") + "Привязан к</span><span class=\"v\">" + e(ME.box && b.lnk === ME.box.toLowerCase() ? "вашему профилю" : b.lnk) + ' · <a href="#" id="bunl">отвязать</a></span></div>'
+      : ME.box && ME.box.toLowerCase() !== a.toLowerCase() ? '<div class="btns"><button class="sec" id="blnk">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
   call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
+  if (m.querySelector("#blnk")) m.querySelector("#blnk").onclick = async () => { try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
+  if (m.querySelector("#bunl")) m.querySelector("#bunl").onclick = async (ev) => { ev.preventDefault(); if (!(await ask("Отвязать " + a + " от " + b.lnk + "? Ящик и письма останутся, он пропадёт из переключателя в «Почте»."))) return; try { const z = await call("adm_mb", { addr: a, op: "unlink" }); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
   if (m.querySelector("#bdel")) m.querySelector("#bdel").onclick = () => boxDel(a, () => { m.close(); vBoxes(); });
   const lme = m.querySelector("#lme");
   if (lme) lme.onclick = async () => {
@@ -13682,7 +13702,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
     adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
-    adm_mb:del) echo "удалил ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
+    adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
@@ -14081,7 +14101,10 @@ web_api() {
       [[ "$bq" =~ ^[0-9]+$ ]] && (( bq <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
       np=$(gen_password)
       out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" MB_UNALIAS="$(jq -r 'if .unalias then 1 else 0 end' <<<"$args")" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
-      jq -cn --arg a "$bl@$bd" --arg p "$np" '{ok: true, addr: $a, password: $p}' ;;
+      # «Это мой ящик»: сразу привязать к профилю администратора
+      x=""
+      if [[ "$(jq -r '.mine // false' <<<"$args")" == true && -n "$box" && "$bl@$bd" != "${box,,}" ]] && (( $(bl_list "$box" | wc -l) < 5 )); then bl_set "$box" "$bl@$bd" add; x="${box,,}"; fi
+      jq -cn --arg a "$bl@$bd" --arg p "$np" --arg x "$x" '{ok: true, addr: $a, password: $p, lnk: $x}' ;;
     adm_job)
       a=$(jq -r '.job // ""' <<<"$args")
       if job_busy; then werr "Уже выполняется другая операция — дождитесь её окончания"; return; fi
@@ -14125,6 +14148,27 @@ web_api() {
       [[ -n "$a" ]] || a=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
       jq -cn --arg t "$(REPORT_TEXT=1 report_month "$a" 2>/dev/null)" --arg m "$a" --arg c "$(date +%Y-%m)" '{text: $t, m: $m, cur: $c}' ;;
     adm_mb)
+      # Администратор привязывает ящик к своему профилю (или отвязывает от чьего-то) — без пароля:
+      # он и так может сменить пароль любого ящика
+      case "$(jq -r '.op // ""' <<<"$args")" in
+        link|unlink)
+          a=$(jq -r '.addr // "" | ascii_downcase' <<<"$args")
+          valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+          if [[ "$(jq -r '.op' <<<"$args")" == link ]]; then
+            [[ -n "$box" ]] || { werr "Сначала нужен свой ящик: «Это мой ящик» в карточке ящика"; return; }
+            [[ "$a" != "${box,,}" ]] || { werr "Это ваш основной ящик"; return; }
+            [[ -z "$(sh_gid "$a")" ]] || { werr "Это общий ящик — участников добавляют в «Общие ящики»"; return; }
+            bl_is "$box" "$a" || (( $(bl_list "$box" | wc -l) < 5 )) || { werr "Привязать можно не больше 5 ящиков"; return; }
+            bl_set "$box" "$a" add
+            jq -cn --arg a "$a" --arg o "${box,,}" '{ok: true, lnk: $o, message: "\($a) привязан к вашему профилю — переключайтесь в «Почте»"}'
+          else
+            x=$(awk -F'\t' -v b="$a" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)
+            [[ -n "$x" ]] || { werr "Ящик ни к кому не привязан"; return; }
+            bl_set "$x" "$a" del
+            jq -cn --arg a "$a" --arg o "$x" '{ok: true, lnk: "", message: "\($a) отвязан от \($o)"}'
+          fi
+          return ;;
+      esac
       if [[ "$(jq -r '.op // ""' <<<"$args")" == del && "$(jq -r '.addr // "" | ascii_downcase' <<<"$args")" == "${box,,}" && -n "$box" ]]; then
         werr "Это ваш собственный ящик — его удаляют из консоли: js-mail mailbox del"; return
       fi
@@ -14239,12 +14283,12 @@ web_box() {
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
   jq -cn --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
-    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" \
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
-     pts: ($pts | tonumber? // 0), doms: [$d[]]}
+     pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk}
     + (if $full != "" then {user: $u, vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
@@ -15608,11 +15652,14 @@ web_boxes() {
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
   acc=$(st_cli query account --fields 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' --json 2>/dev/null || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  jq -sc --argjson u "$users" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" --argjson dq "$(domq_cfg_json 2>/dev/null || echo '{}')" \
+  # Привязанный ящик → чей он (основной ящик владельца)
+  local lk; lk=$( { [[ -r "$BOX_LINKS" ]] && awk -F'\t' '{ print $2 "\t" $1 }' "$BOX_LINKS"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
+  jq -sc --argjson u "$users" --argjson lk "${lk:-{\}}" --argjson d "${doms:-[]}" --arg rq "$REG_QUOTA" --argjson s "$(seen_all)" --argjson ph "$(prof_photos)" --argjson dq "$(domq_cfg_json 2>/dev/null || echo '{}')" \
     --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
     "$JQ_SEEN"'{domains: $d, quota: ($rq | tonumber? // 0), dq: $dq, disk: {used: ($du * 1024), total: ($dt * 1024)}, boxes: [.[] | select(.emailAddress and ."@type" != "Group") | {a: .emailAddress, name: (.description // ""), ph: ($ph[.emailAddress] // ""),
       used: (.usedDiskQuota // 0), q: (.quotas.maxDiskQuota // 0), user: ($u[.emailAddress] // ""), seen: seen($s; .emailAddress),
-      send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not)}] | sort_by(.a)}' <<<"$acc"
+      send: ((.permissions["@type"] == "Merge" and (.permissions.disabledPermissions.emailSend // false)) | not),
+      lnk: ($lk[.emailAddress | ascii_downcase] // "")}] | sort_by(.a)}' <<<"$acc"
 }
 
 # Вкладка «Пользователи»: настройки регистрации, заявки, пользователи MAX, приглашения

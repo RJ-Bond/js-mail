@@ -134,6 +134,11 @@ AL3="jsmt-ci3@$D2"
 ( ASSUME_YES=1 mb_alias "$A" add "$AL3" </dev/null ) >/dev/null 2>&1
 r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci3", domain: $d, q: 1}')")" 2>/dev/null); check "ящик на адресе-псевдониме — понятная ошибка" '.error | test("псевдоним ящика")' "$r"
 r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci3", domain: $d, q: 1, unalias: true}')")" 2>/dev/null); check "псевдоним снят, ящик создан" '.ok == true' "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "link", addr: $a}')")" 2>/dev/null); check "привязка администратором без своего ящика — отказ" '.error | test("свой ящик")' "$r"
+bl_set "$A" "$AL3" add
+r=$(web_api "$(qa boxes)" 2>/dev/null); check "в списке ящиков видно, к кому привязан" "[.boxes[] | select(.a == \"$AL3\" and .lnk == \"$A\")] | length == 1" "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "unlink", addr: $a}')")" 2>/dev/null); check "администратор отвязал ящик" '.ok == true' "$r"
+bl_is "$A" "$AL3" && { echo "  ✖ привязка осталась"; FAILS=$(( FAILS + 1 )); } || echo "  ✔ привязки больше нет"; N=$(( N + 1 ))
 r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "del", addr: $a, typed: $a}')")" 2>/dev/null); check "тестовый ящик удалён" '.ok == true' "$r"
 
 echo "Проверок: $N, ошибок: $FAILS"

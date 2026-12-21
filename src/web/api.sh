@@ -59,7 +59,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
     adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
-    adm_mb:del) echo "удалил ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
+    adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
@@ -458,7 +458,10 @@ web_api() {
       [[ "$bq" =~ ^[0-9]+$ ]] && (( bq <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
       np=$(gen_password)
       out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" MB_UNALIAS="$(jq -r 'if .unalias then 1 else 0 end' <<<"$args")" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
-      jq -cn --arg a "$bl@$bd" --arg p "$np" '{ok: true, addr: $a, password: $p}' ;;
+      # «Это мой ящик»: сразу привязать к профилю администратора
+      x=""
+      if [[ "$(jq -r '.mine // false' <<<"$args")" == true && -n "$box" && "$bl@$bd" != "${box,,}" ]] && (( $(bl_list "$box" | wc -l) < 5 )); then bl_set "$box" "$bl@$bd" add; x="${box,,}"; fi
+      jq -cn --arg a "$bl@$bd" --arg p "$np" --arg x "$x" '{ok: true, addr: $a, password: $p, lnk: $x}' ;;
     adm_job)
       a=$(jq -r '.job // ""' <<<"$args")
       if job_busy; then werr "Уже выполняется другая операция — дождитесь её окончания"; return; fi
@@ -502,6 +505,27 @@ web_api() {
       [[ -n "$a" ]] || a=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
       jq -cn --arg t "$(REPORT_TEXT=1 report_month "$a" 2>/dev/null)" --arg m "$a" --arg c "$(date +%Y-%m)" '{text: $t, m: $m, cur: $c}' ;;
     adm_mb)
+      # Администратор привязывает ящик к своему профилю (или отвязывает от чьего-то) — без пароля:
+      # он и так может сменить пароль любого ящика
+      case "$(jq -r '.op // ""' <<<"$args")" in
+        link|unlink)
+          a=$(jq -r '.addr // "" | ascii_downcase' <<<"$args")
+          valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+          if [[ "$(jq -r '.op' <<<"$args")" == link ]]; then
+            [[ -n "$box" ]] || { werr "Сначала нужен свой ящик: «Это мой ящик» в карточке ящика"; return; }
+            [[ "$a" != "${box,,}" ]] || { werr "Это ваш основной ящик"; return; }
+            [[ -z "$(sh_gid "$a")" ]] || { werr "Это общий ящик — участников добавляют в «Общие ящики»"; return; }
+            bl_is "$box" "$a" || (( $(bl_list "$box" | wc -l) < 5 )) || { werr "Привязать можно не больше 5 ящиков"; return; }
+            bl_set "$box" "$a" add
+            jq -cn --arg a "$a" --arg o "${box,,}" '{ok: true, lnk: $o, message: "\($a) привязан к вашему профилю — переключайтесь в «Почте»"}'
+          else
+            x=$(awk -F'\t' -v b="$a" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)
+            [[ -n "$x" ]] || { werr "Ящик ни к кому не привязан"; return; }
+            bl_set "$x" "$a" del
+            jq -cn --arg a "$a" --arg o "$x" '{ok: true, lnk: "", message: "\($a) отвязан от \($o)"}'
+          fi
+          return ;;
+      esac
       if [[ "$(jq -r '.op // ""' <<<"$args")" == del && "$(jq -r '.addr // "" | ascii_downcase' <<<"$args")" == "${box,,}" && -n "$box" ]]; then
         werr "Это ваш собственный ящик — его удаляют из консоли: js-mail mailbox del"; return
       fi
@@ -616,12 +640,12 @@ web_box() {
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
   jq -cn --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
-    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" \
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
-     pts: ($pts | tonumber? // 0), doms: [$d[]]}
+     pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk}
     + (if $full != "" then {user: $u, vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'

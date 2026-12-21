@@ -236,6 +236,7 @@ async function newBox() {
     '<div class="lbl">Имя владельца</div><input id="nn" placeholder="Иван Петров" autocomplete="off">' +
     '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
     '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
+    (ME.box ? '<div class="tgs nmine">' + tgl("mine", "Это мой ящик", "привязать к моему профилю — переключаться в «Почте» без пароля", false, "userp") + "</div>" : "") +
     '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
   const nl = m.querySelector("#nl"), nd = m.querySelector("#nd");
   let nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null);
@@ -251,7 +252,8 @@ async function newBox() {
     if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(l)) return toast("Имя ящика: латиница, цифры, точка, дефис", true);
     if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
     const b = m.querySelector("#nc"); b.disabled = true;
-    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q };
+    const mine = m.querySelector('[data-tg="mine"]');
+    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q, mine: !!(mine && mine.checked) };
     try { const r = await call("adm_boxadd", args); m.close(); boxCreated(r); }
     catch (x) {
       // Адрес занят псевдонимом другого ящика — предложить снять его и завести отдельный ящик
@@ -267,7 +269,12 @@ function boxCreated(r) {
   const txt = "Ваша почта на " + ME.host + "\nЛогин: " + r.addr + "\nПароль: " + r.password + "\nСервер: " + ME.host + " (IMAP 993 и SMTP 465, SSL)";
   const m = sheet("<h3>" + ic("ok") + " Ящик создан</h3>" + '<div class="muted">Логин</div><div class="secret">' + e(r.addr) + '</div><div class="muted">Пароль — показывается один раз</div><div class="secret">' + e(r.password) + "</div>" +
     '<div class="btns"><button id="c1">' + ic("copy") + 'Пароль</button><button class="sec" id="c2">' + ic("copy") + 'Всё вместе</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="o1">' + ic("in") + "Открыть ящик</button></div>" +
-    '<p class="muted">Передайте данные владельцу лично. Пароль потом можно сменить на странице ящика.</p>');
+    (r.lnk ? '<div class="lcd ok">' + ic("check") + "<span>Привязан к вашему профилю — переключайтесь в «Почте»</span></div>"
+      : ME.box ? '<div class="btns"><button class="sec" id="lk1">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
+    '<p class="muted">' + (r.lnk ? "Пароль нужен для почтовых программ на телефоне и компьютере." : "Передайте данные владельцу лично. Пароль потом можно сменить на странице ящика.") + "</p>");
+  if (m.querySelector("#lk1")) m.querySelector("#lk1").onclick = async () => {
+    try { const z = await call("adm_mb", { addr: r.addr, op: "link" }); hap("n", "success"); toast(z.message); m.querySelector("#lk1").closest(".btns").outerHTML = '<div class="lcd ok">' + ic("check") + "<span>Привязан к вашему профилю</span></div>"; if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); }
+  };
   m.querySelector("#c1").onclick = () => copyText(r.password, "Пароль скопирован");
   m.querySelector("#c2").onclick = () => copyText(txt);
   m.querySelector("#s1").onclick = () => share(txt);
