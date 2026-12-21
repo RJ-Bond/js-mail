@@ -71,8 +71,9 @@ function mailClean(html, imgs, cids, dark) {
     (dark ? "<style>html{background:#ececf1!important;filter:invert(1) hue-rotate(180deg)}img,video,picture,svg,[background],[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)}</style>" : "");
   return { html: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + css + (doc.head ? doc.head.innerHTML : "") + "</head><body>" + (doc.body ? doc.body.innerHTML : "") + "</body></html>", hid: hid };
 }
-// Картинки из интернета: сразу — только от доверенных отправителей (PREF.imok) и со своего сервера
-const imgOk = (fe) => PREF.mimg === "1" || (!!fe && (PREF.imok || []).includes(String(fe).toLowerCase()));
+// Картинки из интернета: по умолчанию сразу; «Скрывать до нажатия» в «Профиле» (PREF.mimg = "0") —
+// тогда сразу только от доверенных отправителей (PREF.imok) и со своего сервера
+const imgOk = (fe) => PREF.mimg !== "0" || (!!fe && (PREF.imok || []).includes(String(fe).toLowerCase()));
 const ownUrl = (u) => { try { const h = new URL(u, location.href).hostname; return (!!(ME && ME.host) && h === ME.host) || h === location.hostname; } catch (x) { return false; } };
 function mailFrame(box, html, cids, fe) {
   let imgs = imgOk(fe);

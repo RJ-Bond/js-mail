@@ -279,6 +279,7 @@ web_stats() {
   f="$STATS_DIR/$mon"
   jq -cn --arg m "$mon" \
     --arg s "$( [[ -r "$f" ]] && awk '{ s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$f")" \
+    --arg ps "$( [[ -r "$STATS_DIR/$pm" ]] && awk '$1 ~ /^(in|out|spam|rcpt|ban)$/ { s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$STATS_DIR/$pm")" \
     --arg b0 "$(cat "$STATS_DIR/boxes-$pm" 2>/dev/null)" --arg b1 "$(cat "$STATS_DIR/boxes-$mon" 2>/dev/null)" \
     --arg cur "$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
     --arg ms "$(find "$STATS_DIR" -maxdepth 1 -name '20[0-9][0-9]-[0-9][0-9]' -printf '%f\n' 2>/dev/null | sort -r | head -n 12)" '
@@ -291,7 +292,10 @@ web_stats() {
        out: ($k | top("out:") | .[0:10]), in: ($k | top("in:") | .[0:10]), spam: ($k | top("spam:") | .[0:10]),
        dom: ([$k | top("in:")[] | {d: (.a | split("@")[1] // "?"), n}] | group_by(.d) | map({d: .[0].d, in: (map(.n) | add)}) | sort_by(-.in)),
        grow: ([$c | to_entries[] | {a: (.key | ascii_downcase), now: .value, was: ($base[.key] // null)} | select(.was != null) | . + {d: (.now - .was)}] | sort_by(-.d) | .[0:10]),
-       since: (if ($p | length) > 0 then "1 \($m)" else "" end)}'
+       since: (if ($p | length) > 0 then "1 \($m)" else "" end),
+       days: ([$k | to_entries[] | select(.key | test("^day:[0-9]{2}:(in|out|spam)$")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}]
+         | group_by(.d) | map({d: .[0].d, in: (map(select(.t == "in") | .n) | add // 0), out: (map(select(.t == "out") | .n) | add // 0), spam: (map(select(.t == "spam") | .n) | add // 0)})),
+       prev: (($ps | kv) as $o | if ($o | length) > 0 then {in: ($o.in // 0), out: ($o.out // 0), spam: ($o.spam // 0), rcpt: ($o.rcpt // 0), ban: ($o.ban // 0)} else null end)}'
 }
 
 # ---- 8. Действия над многими ящиками ------------------------------------------------

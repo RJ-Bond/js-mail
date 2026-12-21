@@ -106,8 +106,8 @@ function boxTable(list) {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
         '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
-        "<td>" + (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + " · " + p + "%</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
-        "<td>" + (sb ? ago(sb[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</td>" +
+        "<td>" + (b.q > 0 ? '<div class="bqr"><div class="bar bq"><i class="' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "ok") + '" style="width:' + Math.max(2, p) + '%"></i></div><b class="bqp ' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "") + '">' + p + '%</b></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + "</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
+        "<td>" + (sb ? '<span class="bsn ' + ((Date.now() / 1000 - sb[0]) < 86400 ? "on" : (Date.now() / 1000 - sb[0]) < 30 * 86400 ? "" : "old") + '"></span>' + ago(sb[0]) : '<span class="bsn old"></span><span style="color:var(--warn)">не заходил</span>') + "</td>" +
         // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
         "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') +
         // Быстрые действия появляются при наведении на строку

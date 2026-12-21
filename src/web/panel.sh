@@ -98,7 +98,9 @@ web_host_test() { # ХОСТ — открывается ли панель с к�
   local kopt=() b
   [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
   b=$(curl -sS -m 10 "${kopt[@]}" --compressed --resolve "$1:443:127.0.0.1" "https://$1/" 2>/dev/null) || return 1
-  grep -q '<base href="/js-mail-app/">' <<<"$b"
+  grep -q '<base href="/js-mail-app/">' <<<"$b" || return 1
+  # И сами запросы панели: без блока путей в NPM корень открывается, а вход и данные — нет
+  [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$1:443:127.0.0.1" "https://$1/js-mail-app/" 2>/dev/null)" == "200" ]]
 }
 WEB_HOST_STATE="$BASE_DIR/webhost.json"
 web_host_state() { jq -cn --arg st "$1" --arg h "$2" --arg m "${3:-}" '{st: $st, h: $h, msg: $m, ts: now | floor}' >"$WEB_HOST_STATE" 2>/dev/null || true; }
@@ -136,9 +138,16 @@ web_host_set() {
   hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || hosts='[]'
   [[ "$(jq -r --arg d "$h" '[.[] | select(.domain_names | index($d))][0].certificate_id // 0' <<<"$hosts")" != "0" ]] \
     || { echo "Не удалось выпустить сертификат Let's Encrypt для $h. Проверьте, что DNS-запись уже видна и порт 80 открыт, и повторите"; return 1; }
+  # NPM после выпуска сертификата ещё пару раз перезагружает nginx — блок путей пишем после этого
+  sleep 5
   WEB_HOST="$h"; save_notify
-  npm_hook_location on || { echo "nginx не принял настройки — адрес не подключён"; WEB_HOST=""; save_notify; return 1; }
-  for i in 1 2 3 4 5 6 7 8 9 10; do web_host_test "$h" && return 0; sleep 2; done
+  npm_hook_location on || { echo "nginx не принял настройки — адрес не подключён"; WEB_HOST=""; save_notify; npm_hook_location on >/dev/null 2>&1 || true; return 1; }
+  # Оба адреса должны работать: и новый, и старый …/js-mail-app/. Пропал блок путей — дописываем заново
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    web_host_test "$h" && web_selftest && return 0
+    [[ -s "$NPM_CUSTOM" ]] || npm_hook_location on >/dev/null 2>&1 || true
+    sleep 2
+  done
   echo "Сайт $h создан, но панель с него пока не открывается — js-mail web status"; return 1
 }
 # Панель, «Доступ» → «Адрес панели»: ARGS{op: get|set|off, h}

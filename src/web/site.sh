@@ -24,7 +24,9 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       fi
       if ! valid_email "$a" || [[ -z "$(mb_resolve "$a")" ]] || ! mb_pass_ok "$a" "$p"; then
         link_fail_add "ip:$ip" "$a"
-        jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)}'; return
+        # Это чей-то второй (привязанный) ящик — подскажем войти основным адресом; чей он, не говорим
+        l=false; [[ -r "$BOX_LINKS" ]] && awk -F'\t' -v b="$a" '$2 == b {f = 1} END {exit !f}' "$BOX_LINKS" 2>/dev/null && l=true
+        jq -cn --argjson l "$(( 5 - $(link_fails "ip:$ip") ))" --argjson k "$l" '{error: "Неверный адрес или пароль", left: (if $l < 0 then 0 else $l end)} + (if $k then {lnk: true} else {} end)'; return
       fi
       # Второй фактор: пароль верный — просим код из приложения; неверный код считается неудачей
       if totp_on "$a"; then

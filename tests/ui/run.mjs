@@ -54,7 +54,7 @@ const SC = [
   ["adm-bulk", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#ball").click(); await new Promise((r) => setTimeout(r, 300))'],
   ["dadm-boxes", "dadm=1", W, U("dboxes")],
   ["adm-sendto", "twodom=1", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hnew").click(); await new Promise((r) => setTimeout(r, 400)); document.querySelector("[data-q=\'4\']").click(); await new Promise((r) => setTimeout(r, 900))'],
-  ["adm-dns-cut", "dkcut=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dprt").scrollIntoView({block: "center"})'],
+  ["adm-dns-cut", "dkcut=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dtxp").scrollIntoView({block: "center"})'],
   ["adm-dns-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
@@ -102,6 +102,11 @@ const SC = [
   ["my-acct-m", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hav").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["my-setup-lnk", "", W, U("setup") + '; await new Promise((r) => setTimeout(r, 900)); const c = document.querySelector("#stlnk"); if (c) c.scrollIntoView()'],
   ["my-lc", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1800)); const c = document.querySelector(".lcc"); if (c) c.scrollIntoView()'],
+  ["adm-access-bot", "", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 1500)); const c = document.querySelector("#cfgb"); if (c) c.scrollIntoView({ block: "center" })'],
+  ["adm-dark-boxes", "theme=dark", D, A("boxes")], ["adm-dark-events", "theme=dark", D, A("events")], ["adm-dark-cfg", "theme=dark", D, A("c_server")], ["adm-dark-stats", "theme=dark", D, A("r_stats")],
+  ["adm-wm", "", D, A("c_wm")], ["adm-wm-m", "", W, A("c_wm")], ["adm-access", "", D, A("c_access")], ["adm-access-m", "", W, A("c_access")], ["adm-upd-cfg", "", D, A("c_upd")], ["adm-guard", "", D, A("c_guard")],
+  ["adm-dns-ring", "twodom=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1500))'],
+  ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["login", "s=login", W, ""], ["login-d", "s=login", D, ""], ["login-2fa", "s=login", W, '__f.tfaStep({ addr: "ivan@example.com", pass: "x" }, () => {})'],
 ];
 const want = process.argv[2] || "";

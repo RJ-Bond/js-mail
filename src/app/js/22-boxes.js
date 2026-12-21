@@ -257,6 +257,21 @@ function bindDom(M, d) {
   M.querySelectorAll("[data-bot2]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot2, b.textContent.trim())));
   M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
   M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
+  // Кольцо «готово N из M» у каждого домена — без захода внутрь; по нажатию — сразу экран DNS
+  M.querySelectorAll("[data-dom]").forEach((li) => {
+    const dom = li.dataset.dom, t = li.querySelector(".tic");
+    call0("adm_domdns", { dom: dom }).then((r) => {
+      if (!li.isConnected || !r || !r.rows) return;
+      const req = r.rows.filter((x) => x.req), ok = req.filter((x) => x.st === "ok").length, p = Math.round((ok / Math.max(1, req.length)) * 100);
+      const rg = document.createElement("button"); rg.type = "button";
+      rg.className = "ddr sm" + (ok === req.length ? " done" : ok < req.length - 2 ? " low" : "");
+      rg.style.setProperty("--p", p); rg.title = ok === req.length ? "DNS: все записи на месте" : "DNS: готово " + ok + " из " + req.length + " — нажмите, что добавить";
+      rg.setAttribute("aria-label", rg.title); rg.innerHTML = "<b>" + ok + "</b><small>из " + req.length + "</small>";
+      rg.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(dom); };
+      t.replaceWith(rg);
+      const mu = li.querySelector(".muted"); if (mu && ok < req.length) mu.insertAdjacentHTML("afterbegin", '<span class="pill warn" style="margin-right:6px">DNS: не хватает ' + (req.length - ok) + "</span>");
+    }).catch(() => {});
+  });
   if (M.querySelector("#ddall")) M.querySelector("#ddall").onclick = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
 }
 function domQ(d, x) {
@@ -326,7 +341,7 @@ async function domDnsPage(dom, o) {
       (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
           fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
         : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true) + (r.t === "TXT" && r.v.length > 120 ? '<div class="muted dprh">Длина ' + r.v.length + " " + plural(r.v.length, "символ", "символа", "символов") + " — копируйте кнопкой, не вручную; у регистратора должно получиться столько же.</div>" : "")) +
-      (r.t === "TXT" && r.v.length > 255 ? '<div class="dfl dprt"><span class="k">Частями</span><span class="v mono">' + e(txtParts(r.v)) + "</span>" + cp(txtParts(r.v), "значение частями") + '</div><div class="muted dprh">Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.</div>' : "") +
+      (r.t === "TXT" && r.v.length > 255 ? '<div class="dfl dtxp"><span class="k">Частями</span><span class="v mono">' + e(txtParts(r.v)) + "</span>" + cp(txtParts(r.v), "значение частями") + '</div><div class="muted dprh">Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.</div>' : "") +
       (r.st === "diff" && r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Запись обрезана:</b> в DNS только " + r.cut + " символов из " + r.v.replace(/ /g, "").length + ". Регистратор сократил длинное значение — подпись писем не сходится, Gmail кладёт их в спам. Удалите запись и добавьте заново значением «Частями» выше.</div></div>" : "") +
       (r.st === "diff" && r.cur && !r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
   };

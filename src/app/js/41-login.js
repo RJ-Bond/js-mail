@@ -104,7 +104,7 @@ async function vLogin(tab) {
       '<div class="card" id="lgc"><form id="lgf" autocomplete="on"><div class="lbl" style="margin-top:0">Адрес почты</div><input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '">' +
       '<div class="lbl">Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password") + capsHtml +
       '<label class="rmb"><input type="checkbox" id="lgr" checked><span>Запомнить меня на этом устройстве<small>Снимите на чужом компьютере — выход при закрытии браузера</small></span></label>' +
-      '<div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div>' +
+      '<div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div><div class="lglnk" id="lglnk" hidden></div>' +
       '<div class="btns"><button class="big" id="lgo" type="submit">' + ic("ok") + "Войти</button></div></form></div>" +
       (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : "") +
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
@@ -162,6 +162,9 @@ async function vLogin(tab) {
         B.disabled = false;
         if (x.wait) { lockRun(Date.now() / 1000 + x.wait); return; }
         fail(x); P.select(); F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake");
+        // Второй ящик, привязанный к профилю: у него свой пароль — проще войти основным адресом
+        const ln = $("#lglnk");
+        if (ln) { ln.hidden = !x.lnk; if (x.lnk) ln.innerHTML = ic("link") + "<div><b>Это ваш дополнительный ящик?</b><span>У него свой пароль. Войдите основным адресом — тем, к которому он привязан, — а между ящиками переключайтесь внутри. Новый пароль этому ящику может задать администратор.</span></div>"; }
         const lf = $("#lgleft");
         if (x.left !== undefined && x.left <= 3) { lf.hidden = false; lf.innerHTML = ic("lock") + "<span>Осталось попыток: <b>" + x.left + '</b>. Не помните пароль? <a href="#">Восстановить</a></span>'; lf.querySelector("a").onclick = (ev2) => { ev2.preventDefault(); forgotSheet(inf); }; }
       }

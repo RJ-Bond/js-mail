@@ -92,23 +92,52 @@ function botHtml(t) {
 }
 // Экран бота в мини-приложении: текст и кнопки как в MAX
 // Экран бота в приложении: o.top() — прокрутить к началу, o.leave() — уйти со страницы, o.home — прятать «🏠 Панель»
+// Эмодзи кнопок бота → значки панели
+const BTI = { "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
+  "📏": "gauge", "✍": "pen", "📝": "pen", "🔔": "bell", "🔕": "bell", "📣": "news", "➕": "plus", "🩺": "check", "📊": "chart", "📈": "chart", "🎟": "ticket", "🌐": "globe", "🌍": "globe", "⚡": "zap", "⚠": "zap", "🗑": "trash", "🧹": "trash", "🔗": "link",
+  "🔎": "search", "🔍": "search", "🔀": "fwd", "📦": "pkg", "📡": "globe", "💾": "cloud", "☁": "cloud", "💽": "disk", "⚙": "sliders", "🛠": "sliders", "🧰": "sliders", "🖥": "server", "🛡": "shield", "🚫": "ban", "🚀": "up", "🧪": "check", "📅": "clock", "📁": "folder",
+  "🤖": "zap", "↩": "reply", "⬅": "reply", "🏠": "home", "✖": "x", "‹": "reply", "↪": "fwd", "👑": "star", "▶": "zap", "⏯": "zap" };
+// Текст экрана бота: «• » — пункты, эмодзи в начале строки — значок, пустая строка — отступ
+function botBody(lines) {
+  while (lines.length && !lines[0].trim()) lines.shift();
+  return lines.map((l) => {
+    l = l.replace(/\s+·\s+(<code>)/g, " $1");
+    if (!l.trim()) return '<div class="bgap"></div>';
+    if (/^\s*•\s*/.test(l)) return '<div class="bli">' + botHtml(l.replace(/^\s*•\s*/, "")) + "</div>";
+    const m = /^([^\p{L}\p{N}<«"(]+)\s+/u.exec(l), k = m && m[1].trim().replace(/\uFE0F/g, "");
+    if (k && BTI[k]) return '<div class="bln"><span class="tic">' + ic(BTI[k]) + "</span><span>" + botHtml(l.slice(m[0].length)) + "</span></div>";
+    return '<div' + (l.length > 70 ? ' class="bpl"' : "") + ">" + botHtml(l) + "</div>";
+  }).join("");
+}
 function botView(box, p, o) {
   o = o || {};
   let cur = p;
   const render = (r) => {
     const sc = r.scr;
     if (!sc) { box.innerHTML = '<div class="card">' + empty("check", r.note || "Готово", "Итог операции придёт в бот MAX.") + "</div>"; return; }
-    const lines = String(sc.text || "").split("\n").filter((l) => !/━━━/.test(l));
-    const crumb = /^<i>.*›<\/i>$/.test(lines[0] || "") ? lines.shift() : "";
+    const lines = String(sc.text || "").split("\n").filter((l) => !/━━/.test(l));
+    const crumb = /^<i>[^<]*›[^<]*<\/i>$/.test(lines[0] || "") ? lines.shift() : "";
     const head = lines.shift() || "";
     const rows = ((sc.attachments || [])[0] || { payload: { buttons: [] } }).payload.buttons || [];
-    box.innerHTML = '<div class="card bscr">' + (crumb ? '<div class="muted" style="font-size:12px;margin-bottom:2px">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + botHtml(head) + '</div><div class="bst">' + botHtml(lines.join("\n").replace(/^\n+/, "")) + "</div></div>" +
-      (rows.length ? '<div class="bkb">' + rows.map((row) => '<div class="bkr">' + row.filter((b) => b.type !== "open_app" && !(o.home && /^(e\/)?menu$/.test(b.payload || ""))).map((b) =>
-        '<button class="' + (/^(⬅️|↩️|🏠|✖|🔄)/.test(b.text) ? "sec" : "") + '" data-bt="' + e(b.type) + '" data-bp="' + e(b.payload || b.url || "") + '">' + e(b.text) + "</button>").join("") + "</div>").join("") + "</div>" : "");
+    // Кнопки бота — обычные кнопки панели: значок вместо эмодзи, первая — главная, навигация — тихая
+    let first = true;
+    const hm = /^([^\p{L}\p{N}<]+)\s*/u.exec(head), hi = hm && BTI[hm[1].trim().replace(/\uFE0F/g, "")];
+    const headH = hi ? '<span class="tic">' + ic(hi) + "</span><span>" + botHtml(head.slice(hm[0].length)) + "</span>" : botHtml(head);
+    const btn = (b) => {
+      const m = /^([^\p{L}\p{N}]+)\s*/u.exec(b.text || ""), em = m ? m[1].trim() : "", t = (b.text || "").slice(m ? m[0].length : 0) || b.text;
+      const nav = /^(⬅️|↩️|🏠|‹|↪️)/.test(b.text) || /^✖\s*(Закрыть|Отмена)/.test(b.text), bad = /^(🗑|🚫|🔴)/.test(b.text) || /^✖\s*(?!(Закрыть|Отмена))/.test(b.text), cls = nav ? "sec ghost" : bad ? "sec dng" : first ? "" : "sec";
+      if (!nav && !bad && first) first = false;
+      return '<button class="' + cls + '" data-bt="' + e(b.type) + '" data-bp="' + e(b.payload || b.url || "") + '">' + (BTI[em.replace(/\uFE0F/g, "")] ? ic(BTI[em.replace(/\uFE0F/g, "")]) : "") + e(t) + "</button>";
+    };
+    const bl = rows.map((row) => row.filter((b) => b.type !== "open_app" && !(o.home && /^(e\/)?menu$/.test(b.payload || "")))).filter((r) => r.length);
+    const isNav = (b) => /^(⬅️|↩️|🏠|‹|↪️)/.test(b.text) || /^✖\s*(Закрыть|Отмена)/.test(b.text);
+    const main = bl.flat().filter((b) => !isNav(b)), navb = o.home && cur === p ? [] : bl.flat().filter(isNav);
+    box.innerHTML = '<div class="card bscr">' + (crumb && !o.home ? '<div class="muted bcr">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + headH + '</div><div class="bsx">' + botBody(lines) + "</div>" +
+      (main.length ? '<div class="bkb2">' + main.map(btn).join("") + "</div>" : "") + (navb.length ? '<div class="bkn">' + navb.map(btn).join("") + "</div>" : "") + "</div>";
     box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
   };
   const ask = (w) => {
-    box.innerHTML = '<div class="card bscr"><div class="bsh">' + ic("pen") + ' <b>Жду ответ</b></div><div class="bst">' + e(w.prompt) + '</div><textarea id="bwt" rows="3" placeholder="Ваш ответ"></textarea><div class="btns"><button id="bws">' + ic("send") + 'Отправить</button><button class="sec" id="bwc">Отмена</button></div></div>';
+    box.innerHTML = '<div class="card bscr"><div class="bsh">' + ic("pen") + ' <b>Жду ответ</b></div><div class="bsx">' + e(w.prompt) + '</div><textarea id="bwt" rows="3" placeholder="Ваш ответ"></textarea><div class="btns"><button id="bws">' + ic("send") + 'Отправить</button><button class="sec" id="bwc">Отмена</button></div></div>';
     const tx = box.querySelector("#bwt"); setTimeout(() => tx.focus(), 200);
     box.querySelector("#bwc").onclick = () => run(cur);
     box.querySelector("#bws").onclick = async () => {

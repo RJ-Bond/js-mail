@@ -22,7 +22,8 @@ async function vPeople() {
   let rh = '<div class="card"><h2>Заявки' + (d.requests.length ? ": " + d.requests.length : "") + '</h2><div class="list rqs">';
   if (!d.requests.length) rh += empty("userp", "Заявок нет", mode === "req" ? "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре»." : "Сейчас регистрация «" + RM[mode][0].toLowerCase() + "» — заявки приходят только в режиме «По заявкам» и при привязке своего ящика.");
   for (const r of d.requests)
-    rh += '<div class="rq">' + avatar(r.name, r.addr) + '<div class="t"><b>' + e(r.name || "без имени") + '</b><div class="muted">' + (r.kind === "link" ? "привязать свой: " : "новый ящик: ") + e(r.addr) + " · " + ago(r.ts) + "</div>" +
+    rh += '<div class="rq rqc">' + '<div class="t"><div class="rqt">' + avatar(r.name, r.addr) + '<div class="rqn"><b>' + e(r.name || "без имени") + '</b><span class="muted">' + ic("clock") + ago(r.ts) + '</span></div><span class="pill' + (r.kind === "link" ? "" : " ok") + '">' + (r.kind === "link" ? "привязка" : "новый ящик") + "</span></div>" +
+      '<div class="rqa">' + ic(r.kind === "link" ? "link" : "mail") + "<span>" + e(r.addr) + "</span></div>" +
       '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
   if (d.requests.length) rh += '</div><div class="muted rqh">' + ic("help") + "Создать — ящик появится сразу, человеку придёт сообщение. Отклонить — заявка удалится.";
   h += sec("req", rh + "</div></div>");

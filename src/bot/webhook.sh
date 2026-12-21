@@ -91,11 +91,12 @@ npm_hook_location() { # on|off — ошибка текстом в stdout
   [[ "$mode" == "on" ]] && new+=$'\n'"$(npm_hook_block)"
   new=$(sed -e '/./,$!d' <<<"$new")
   [[ "$new" == "$old" ]] && return 0
-  printf '%s\n' "$new" >"$NPM_CUSTOM"
-  [[ -n "${new//[[:space:]]/}" ]] || rm -f "$NPM_CUSTOM"
+  # Атомарно: nginx (и NPM при своих перезагрузках) не увидит файл наполовину записанным
+  if [[ -n "${new//[[:space:]]/}" ]]; then printf '%s\n' "$new" >"$NPM_CUSTOM.jsm" && mv -f "$NPM_CUSTOM.jsm" "$NPM_CUSTOM"
+  else rm -f "$NPM_CUSTOM"; fi
   local t
   if ! t=$(docker exec npm nginx -t 2>&1); then
-    if [[ -n "$old" ]]; then printf '%s\n' "$old" >"$NPM_CUSTOM"; else rm -f "$NPM_CUSTOM"; fi
+    if [[ -n "$old" ]]; then printf '%s\n' "$old" >"$NPM_CUSTOM.jsm" && mv -f "$NPM_CUSTOM.jsm" "$NPM_CUSTOM"; else rm -f "$NPM_CUSTOM"; fi
     echo "nginx в NPM не принял настройки: $(grep -m1 emerg <<<"$t" || echo "см. docker exec npm nginx -t")"
     return 1
   fi

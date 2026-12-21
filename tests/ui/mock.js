@@ -107,7 +107,8 @@
   let MAINB = P.get("mainb") || "";
   R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
     return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
-  R.adm_bot = (a) => ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } });
+  const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
+  R.adm_bot = (a) => /people/.test(a.p || "") ? PEOPLE : ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } });
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
   R.adm_sigtpl = (a) => (a.op === "get" ? { tpl: { text: "С уважением,\n{name}\n{addr}", logo: "" } } : { ok: true, message: "Готово" });
@@ -131,7 +132,7 @@
   R.adm_stats = () => ({ m: "2026-12", months: ["2026-12", "2026-11"], tot: { in: 1834, out: 642, spam: 211, rcpt: 903, ban: 17 },
     out: [{ a: "ivan@example.com", n: 210 }, { a: "anna@example.com", n: 160 }, { a: "sales@example.com", n: 72 }], in: [{ a: "info@example.com", n: 512 }, { a: "anna@example.com", n: 301 }],
     spam: [{ a: "info@example.com", n: 120 }, { a: "ivan@example.com", n: 33 }], dom: [{ d: "example.com", in: 1500 }, { d: "example.org", in: 334 }],
-    grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], since: "1 2026-12" });
+    grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], since: "1 2026-12", prev: { in: 1620, out: 700, spam: 160, rcpt: 950, ban: 25 }, days: Array.from({ length: 21 }, (_, i) => ({ d: i + 1, in: 60 + ((i * 37) % 50), out: 20 + ((i * 13) % 25), spam: 5 + ((i * 7) % 12) })) });
   R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [
     { ts: now - 600, who: "Админ", act: "adm_boxadd", tx: "создал ящик", det: "petr@example.com" },
     { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокировал IP", det: "unban" },
@@ -175,6 +176,7 @@
   // Привязанный ящик: «Мой ящик» с acc — его сводка; lnadm — администратору предложен ящик на другом домене
   const MY0 = R.my; R.my = (x) => (x && x.acc ? { box: Object.assign({}, MY0.box, { a: x.acc, q: 0, used: 2.1e8, unread: 2, lfrom: "Книжный клуб", ask: null }) } : MY0);
   if (P.get("lnadm")) R.mylinks = () => ({ list: [], sug: ["admin@example.org"], adm: true });
+  if (P.get("lnkfail")) R.wlogin = () => ({ error: "Неверный адрес или пароль", left: 4, lnk: true });
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
   window.fetch = async (u, o) => {

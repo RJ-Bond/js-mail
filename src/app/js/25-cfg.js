@@ -86,6 +86,45 @@ const cfgHead = (k, d) => {
   const [c, t] = cfgInfo(k, d), ico = { ok: "check", warn: "clock", bad: "ban", acc: "bell", mute: "clock" }[c] || "check";
   return t ? '<div class="card cfgh ' + c + '"><span class="tic" style="--c:var(--' + (c === "mute" ? "mute" : c) + ')">' + ic(ico) + '</span><div class="t">' + t + "</div></div>" : "";
 };
+// «Доступ» одним экраном: адрес панели, регистрация (переключатель), пользователи MAX и заявки
+async function accessCard(el) {
+  const d = await call("adm_users"), mode = d.reg.mode;
+  if (!el.isConnected) return;
+  const RMI = [["open", "zap", "Открытая", "ящик сразу"], ["req", "userp", "По заявкам", "вы решаете"], ["off", "lock", "Закрыта", "только вы"]];
+  const row = (id, i, c, t, sub, right) => '<div class="li acr" id="' + id + '"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + sub + "</div></div>" + (right || ic("chev", "chev")) + "</div>";
+  el.innerHTML = '<h2>' + ic("userp") + " Кто и как попадает в почту</h2>" +
+    '<div class="acg"><div class="acm"><div class="l">Регистрация через бота</div><div class="acs" role="radiogroup">' + RMI.map((x) => '<button role="radio" aria-checked="' + (x[0] === mode) + '" class="' + (x[0] === mode ? "on " + x[0] : "") + '" data-arm="' + x[0] + '">' + ic(x[1]) + "<b>" + x[2] + "</b><small>" + x[3] + "</small></button>").join("") + "</div></div>" +
+    '<div class="list">' + row("acu", "user", "acc", "Пользователи MAX: " + d.users.length, "привязали ящик к боту — получают уведомления о письмах") +
+    row("acq", "userp", d.requests.length ? "warn" : "ok", "Заявки" + (d.requests.length ? ": " + d.requests.length : ""), d.requests.length ? "ждут вашего решения" : "новых нет", d.requests.length ? '<span class="badge">' + d.requests.length + "</span>" + ic("chev", "chev") : "") +
+    row("aci", "ticket", "acc", "Приглашения: " + d.invites.length, "ссылка, по которой ящик создаётся сразу") +
+    row("ach", "globe", "acc", "Адрес панели", "своё короткое имя вместо …/js-mail-app/") + "</div></div>";
+  const toP = (t) => () => { PTAB = t; go("people"); };
+  el.querySelector("#acu").onclick = toP("users"); el.querySelector("#acq").onclick = toP("req"); el.querySelector("#aci").onclick = toP("inv");
+  el.querySelector("#ach").onclick = () => { const x = $("#cfgx"); if (x) x.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  el.querySelectorAll("[data-arm]").forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.arm; if (k === mode) return;
+    if (k === "open" && !(await ask("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик."))) return;
+    try { await call("adm_regmode", { mode: k }); hap("s"); toast(k === "open" ? "Открытая регистрация включена" : k === "req" ? "Регистрация по заявкам" : "Регистрация закрыта"); accessCard(el); } catch (x) { fail(x); }
+  }));
+}
+// Плитки-цифры вверху раздела: главное о разделе одним взглядом
+function cfgKpi(k, d) {
+  if (!d) return "";
+  const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec, os = d.os || {}, ld = (t) => (t ? (now - t) / 86400 : 1e9);
+  const T = (i, c, l, n, sub) => '<div class="ckt" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n">' + n + '</div><div class="muted">' + (sub || "") + "</div></div></div>";
+  let L = [];
+  if (k === "c_backup") L = [T("cloud", !d.backup.conf ? "bad" : ld(d.backup.last) < 1.5 ? "ok" : "warn", "Последний бэкап", d.backup.conf ? (d.backup.last ? ago(d.backup.last) : "ещё не было") : "нет", d.backup.conf ? "каждую ночь в 03:00" : "не настроены"),
+    T("disk", d.disk.days && d.disk.days < 30 ? "bad" : "acc", "Свободно на диске", fmtB(Math.max(0, d.disk.total - d.disk.used)), "из " + fmtB(d.disk.total)), T("mail", "acc", "Почта за месяц", (m.in || 0) + (m.out || 0), "принято и отправлено")];
+  else if (k === "c_ssl") L = d.ssl === null ? [] : [T("lock", d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "ok", "Сертификат", "ещё " + d.ssl + " дн.", d.ssl < 20 ? "продлевается сам — проверьте, что прошло" : "продлится сам"), T("clock", "acc", "Действует до", fmtD(now + d.ssl * 86400), "Let’s Encrypt, 90 дней")];
+  else if (k === "c_mail") L = [T("clock", d.queue ? "warn" : "ok", "В очереди", d.queue, d.queue ? "ждут отправки" : "все письма ушли"), T("in", "in", "Принято за месяц", m.in || 0, ""), T("send", "out", "Отправлено", m.out || 0, "за месяц"), T("spam", "spam", "Спам", m.spam || 0, "за месяц")];
+  else if (k === "c_guard") L = [T("ban", "bad", "Блокировок", m.ban || 0, "за месяц"), sc ? T("shield", sc.ban ? "warn" : "ok", "Заблокировано IP", sc.ban, "за сутки") : "", sc ? T("lock", sc.fail > 50 ? "bad" : sc.fail ? "warn" : "ok", "Неудачных входов", sc.fail, "за сутки") : "", sc ? T("globe", sc.newl.length ? "warn" : "ok", "Входы с новых мест", sc.newl.length, "за сутки") : ""].filter(Boolean);
+  else if (k === "c_upd") L = [T("pkg", d.newv ? "warn" : "ok", "JS Mail", e(d.version), d.newv ? "вышла " + e(d.newv) : "последняя"), T("up", (d.upd || []).length ? "warn" : "ok", "Контейнеры", (d.upd || []).length ? (d.upd || []).length + " обн." : "свежие", d.lupd && d.lupd.cont ? "обновлялись " + ago(d.lupd.cont) : ""),
+    T("server", os.n ? "warn" : "ok", "Debian", os.n ? os.n + " пак." : "всё стоит", os.reboot ? "нужна перезагрузка" : os.sec ? "безопасность: " + os.sec : "")];
+  else if (k === "c_server" && d.sys) { const mp = pct(d.mem.used, d.mem.total), dp = pct(d.disk.used, d.disk.total);
+    L = [T("cpu", d.sys.cpu > 80 ? "bad" : d.sys.cpu > 50 ? "warn" : "ok", "Процессор", d.sys.cpu + "%", "ядер " + d.sys.cores), T("gauge", mp > 90 ? "bad" : mp > 75 ? "warn" : "ok", "Память", mp + "%", fmtB(d.mem.used) + " из " + fmtB(d.mem.total)),
+      T("disk", dp > 90 ? "bad" : dp > 80 ? "warn" : "ok", "Диск", dp + "%", d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used)), T("clock", "acc", "Работает", e(d.uptime), "без перезагрузки")]; }
+  return L.length ? '<div class="ckp">' + L.join("") + "</div>" : "";
+}
 const cfgBack = () => '<button class="cfgbk" id="cfgbk">' + ic("chev") + "Настройки</button>";
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k), T = TAB;
@@ -93,13 +132,19 @@ async function vCfg(k) {
   if (TAB !== T) return;
   if (d) DASHD = d;
   if (hl) HLD = hl;
-  let h = cfgBack() + cfgHead(k, d);
+  let h = cfgBack() + cfgHead(k, d) + cfgKpi(k, d);
   if (k === "c_dns" && bx) h += domCard(bx);
   if (k === "c_wm" && d && d.wm && d.wm.url) {
-    h += '<div class="card"><div class="li" style="cursor:default"><span class="tic">' + ic(d.wm.rc ? "mail" : "cloud") + '</span><div class="t"><div class="a">' + e(d.wm.label) + '</div><div class="muted">' + e(d.wm.url.replace("https://", "")) + " · " + (d.wm.rc ? "только почта, лёгкая" : "облако: файлы, календари и почта") + "</div></div></div>" +
-      '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (d.wm.rc ? "Nextcloud" : "Roundcube") + "</button></div></div>";
+    // Карточка с превью: условное окно веб-почты в цветах программы, статус и действия
+    const rc = d.wm.rc, svc = (d.services || []).find((x) => x.n === d.wm.label), up = !svc || svc.ok;
+    const pv = '<div class="wmpv ' + (rc ? "rc" : "nc") + '" aria-hidden="true"><div class="wmb"><i></i><i></i><i></i><span>' + e(d.wm.url.replace("https://", "")) + '</span></div><div class="wmw"><div class="wms">' + (rc ? "<b></b><i></i><i></i><i></i><i></i>" : "<b></b><b></b><b></b><b></b>") +
+      '</div><div class="wml2">' + [1, 2, 3, 4].map((n) => '<div class="wmr"><u></u><div><i style="width:' + (40 + n * 9) + '%"></i><i style="width:' + (70 - n * 6) + '%"></i></div></div>').join("") + "</div></div></div>";
+    h += '<div class="card wmc">' + pv + '<div class="wmt"><div class="wmn"><span class="tic">' + ic(rc ? "mail" : "cloud") + "</span><div><b>" + e(d.wm.label) + '</b><div class="muted">' + (rc ? "только почта · лёгкая, ~100 МБ памяти" : "облако: файлы, календари и почта") + "</div></div>" +
+      '<span class="pill ' + (up ? "ok" : "bad") + '">' + ic(up ? "check" : "x") + (up ? "работает" : "остановлена") + "</span></div>" +
+      '<div class="wmu">' + ic("globe") + "<span>" + e(d.wm.url.replace("https://", "")) + '</span><button class="dcp" id="wmcp" title="Скопировать адрес" aria-label="Скопировать адрес">' + ic("copy") + "</button></div>" +
+      '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
-  if (k === "c_access") h += '<div class="card cfgl"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Регистрация и приглашения</b><span class="muted">Кто может завести ящик сам, заявки, приглашения</span></div><button class="sec" id="cfgpp">Открыть</button></div>';
+  if (k === "c_access") h += '<div class="card acx" id="acx">' + SK.card(3) + "</div>";
   h += '<div id="cfgx"></div>';
   if (c[3]) h += '<div id="cfgb">' + SK.card(4) + "</div>";
   const M = $("#main");
@@ -107,7 +152,9 @@ async function vCfg(k) {
   M.querySelector("#cfgbk").onclick = () => go("c_more");
   if (k === "c_dns" && bx) bindDom(M, bx);
   cfgExtra(k, M.querySelector("#cfgx"));
+  if (M.querySelector("#wmcp")) M.querySelector("#wmcp").onclick = () => copyText(d.wm.url, "Адрес веб-почты скопирован");
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
+  if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
   if (c[3]) botView(M.querySelector("#cfgb"), c[3], { home: true, top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   cfgBadges();
 }

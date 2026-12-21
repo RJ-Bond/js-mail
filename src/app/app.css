@@ -59,6 +59,7 @@ textarea{min-height:80px;resize:vertical}
 .switch{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .chead h2{margin:0}
+.chead h2{white-space:nowrap}.chead .fsel{width:auto;flex:none;min-width:170px;margin:0 0 0 12px}
 .mini{display:inline-flex;background:var(--bg);border-radius:10px;padding:2px}
 .mini button{background:none;color:var(--mute);padding:5px 10px;font-size:12px;border-radius:8px}
 .mini button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -464,8 +465,8 @@ h2+.td{border-top:0}
 .ms .dsn{color:var(--bad);font-weight:600;margin-right:6px}
 .qchips{margin:2px 0 8px}
 .bscr .bsh{font-size:17px;margin-bottom:8px}
-.bscr .bst{white-space:pre-wrap;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-.bscr .bst code,.bscr .bst pre{font-size:12.5px;background:var(--bg);border-radius:8px;padding:1px 5px;white-space:pre-wrap}
+.bscr .bsx{white-space:pre-wrap;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.bscr .bsx code,.bscr .bsx pre{font-size:12.5px;background:var(--bg);border-radius:8px;padding:1px 5px;white-space:pre-wrap}
 .bscr textarea{margin-top:10px}
 .bkb{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
 .bkr{display:flex;gap:8px}
@@ -943,6 +944,7 @@ input[type=date]{min-height:44px}
   .tabs .tc{display:inline-block;font-style:normal;font-size:12px;font-weight:600;color:var(--mute);background:var(--bg);border-radius:99px;padding:1px 8px}
   .tabs .tc[hidden]{display:none}
   .tabs .badge{position:static;border:0;height:20px;line-height:20px}
+  .tabs button:has(.badge:not([hidden])) .tc{display:none}
   .tabind{border-radius:12px}
   .tabs button.sbx{margin-top:auto;border:1px dashed var(--line);color:var(--ink)}
   .tabs button.sbx svg{color:var(--acc)}
@@ -2432,3 +2434,138 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .whu b{font-size:16px;overflow-wrap:anywhere}
 .whu small{color:var(--mute);font-size:12.5px}
 .whc .btns a.btn{gap:6px}
+/* Админка: группы плиток на «Обзоре» */
+.tgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--ink);margin:4px 2px -2px}
+.tgh .ico{width:16px;height:16px;color:var(--acc)}
+.tgh span{font-weight:500;color:var(--mute);font-size:12px;letter-spacing:0}
+.tgh~.tgh{margin-top:10px}
+#main[data-v=dash] .kpis:has(>.tgh){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media (max-width:699px){#main[data-v=dash] .kpis:has(>.tgh){grid-template-columns:1fr 1fr!important}}
+/* «Что не так?» — цветная шапка по серьёзности */
+.whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.whyh.s-bad{--c:var(--bad)}.whyh.s-mute{--c:var(--mute)}
+.whyh .tic{--c:inherit;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.whyh b{display:block;font-size:15.5px;color:var(--c)}.whyh.s-mute b{color:var(--ink)}
+.whyh span:not(.tic){font-size:12.5px;color:var(--mute)}
+#whycard.lb-warn{border-left-color:var(--bad)}
+/* «События»: значки по типу и лента на всю ширину */
+.ev .i[style]{background:color-mix(in srgb,var(--c) 13%,transparent)!important;color:var(--c)!important}
+.evt .ev .i[style]{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)!important}
+@media (min-width:1100px){#main[data-v=events]>*{max-width:none}.evsplit{grid-template-columns:minmax(0,1fr) minmax(340px,420px)}}
+/* «События»: значки по типу и лента на всю ширину */
+.ev .i[style]{background:color-mix(in srgb,var(--c) 13%,transparent)!important;color:var(--c)!important}
+.evt .ev .i[style]{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)!important}
+@media (min-width:1100px){#main[data-v=events]>*{max-width:none}.evsplit{grid-template-columns:minmax(0,1fr) minmax(340px,420px)}}
+/* Таблица ящиков: шкала по уровню, процент справа, точка активности */
+.bqr{display:flex;align-items:center;gap:8px;max-width:220px}
+.btab .bqr .bar{flex:1;margin:0;height:7px}
+.bar.bq i.ok{background:linear-gradient(90deg,var(--ok),color-mix(in srgb,var(--ok) 70%,#a3e635))}
+.bar.bq i.warn{background:linear-gradient(90deg,#f59e0b,var(--warn))}
+.bar.bq i.bad{background:linear-gradient(90deg,#f97316,var(--bad))}
+.bqp{font-size:12px;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.bqp.warn{color:var(--warn)}.bqp.bad{color:var(--bad)}
+.bsn{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.5;margin-right:7px;vertical-align:1px}
+.bsn.on{background:var(--ok);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.bsn.old{background:var(--warn);opacity:1}
+.btab th[data-s]{border-radius:8px 8px 0 0;transition:background .15s,color .15s}
+.btab th[data-s]:hover{background:var(--tint)}
+/* Заявки — карточки: кто, когда, какой адрес получит */
+.rqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.rqs .rqc{display:block;border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--bg);transition:box-shadow .15s,transform .15s}
+.rqs .rqc:hover{box-shadow:var(--sh);transform:translateY(-1px)}
+.rqt{display:flex;align-items:center;gap:10px}
+.rqn{flex:1;min-width:0}.rqn b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rqn .muted{font-size:12px;display:inline-flex;align-items:center;gap:4px}.rqn .muted .ico{width:12px;height:12px}
+.rqa{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:9px 12px;border-radius:12px;background:var(--card);font:600 13.5px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.rqa .ico{width:16px;height:16px;color:var(--acc);flex:none}
+.rqs .rqc .act{margin-top:12px;display:flex;gap:8px}.rqs .rqc .act button{flex:1}
+/* Экраны бота в разделах — как обычные карточки панели */
+.bscr .bcr{font-size:12px;margin-bottom:4px}
+.bscr .bsh{display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:10px}
+.bscr .bsh .tic{width:34px;height:34px;border-radius:11px}
+.bscr .bsx{color:var(--ink);opacity:.86}
+.bkb2{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.bkb2 button,.bkn button{width:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:10px 16px;font-size:14px;white-space:nowrap}
+.bkb2 button .ico,.bkn button .ico{width:16px;height:16px}
+.bkn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bkn button.ghost{background:none;box-shadow:none;color:var(--mute);padding:8px 10px}
+.bkn button.ghost:hover{color:var(--acc);background:var(--tint)}
+@media (max-width:599px){.bkb2 button{flex:1 1 calc(50% - 8px);justify-content:center;white-space:normal}}
+.bkb2 button.dng{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+/* Плитки-цифры вверху разделов настроек */
+.ckp{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 12px}
+.ckt{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--sh)}
+.ckt .tic{width:38px;height:38px;border-radius:12px}.ckt .tic .ico{width:19px;height:19px}
+.ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
+.ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:var(--c)}
+.ckt .muted{font-size:12px}
+@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}}
+/* Кольцо DNS у домена в списке */
+.ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
+.ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}
+.ddr.sm b{font-size:14px}.ddr.sm small{font-size:9px}
+/* Текст экрана бота: пункты, строки со значком, метки ID */
+.bscr .bsx>div{white-space:pre-wrap;margin:1px 0}
+.bscr .bgap{height:8px}
+.bscr .bli{position:relative;padding-left:18px}
+.bscr .bli::before{content:"";position:absolute;left:5px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.6}
+.bscr .bln{display:flex;align-items:center;gap:10px;padding:6px 0}
+.bscr .bln .tic{width:28px;height:28px;border-radius:9px}.bscr .bln .tic .ico{width:15px;height:15px}
+.bscr .bsx code{font-size:11.5px;color:var(--mute);background:var(--bg);border-radius:6px;padding:1px 6px;margin-left:2px}
+.bscr .bpl{color:var(--mute);font-size:13px}
+/* «Веб-почта»: превью окна программы, статус, адрес */
+.wmc{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:20px;align-items:center}
+@media (max-width:699px){.wmc{grid-template-columns:1fr}}
+.wmpv{--w:#2f7fd1;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 14px 30px -18px rgba(15,23,42,.35);aspect-ratio:16/10}
+.wmpv.nc{--w:#0082c9}.wmpv.rc{--w:#37beff}
+.wmb{display:flex;align-items:center;gap:5px;padding:7px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.wmb i{width:8px;height:8px;border-radius:50%;background:var(--line)}.wmb i:first-child{background:#f87171}.wmb i:nth-child(2){background:#fbbf24}.wmb i:nth-child(3){background:#34d399}
+.wmb span{margin-left:8px;font-size:10px;color:var(--mute);background:var(--bg);border-radius:6px;padding:2px 8px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wmw{display:grid;grid-template-columns:28% 1fr;height:calc(100% - 28px)}
+.wms{background:var(--w);padding:10px 8px;display:flex;flex-direction:column;gap:7px}
+.wms b{height:9px;border-radius:4px;background:rgba(255,255,255,.85);width:70%}
+.wms i{height:6px;border-radius:3px;background:rgba(255,255,255,.45);width:85%}
+.wml2{padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.wmr{display:flex;gap:7px;align-items:center;padding:4px;border-radius:7px}.wmr:first-child{background:color-mix(in srgb,var(--w) 12%,transparent)}
+.wmr u{width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--w) 35%,var(--line));flex:none}
+.wmr div{flex:1;display:flex;flex-direction:column;gap:4px}.wmr i{height:5px;border-radius:3px;background:var(--line)}
+.wmn{display:flex;align-items:center;gap:12px}.wmn>div{flex:1;min-width:0}.wmn b{font-size:17px}
+.wmn .tic{width:40px;height:40px;border-radius:13px}
+.wmn .pill{display:inline-flex;align-items:center;gap:4px}.wmn .pill .ico{width:12px;height:12px}
+.wmu{display:flex;align-items:center;gap:8px;margin:14px 0 4px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--bg);font:500 13.5px ui-monospace,Menlo,Consolas,monospace}
+.wmu>.ico{width:16px;height:16px;color:var(--acc);flex:none}.wmu span{flex:1;min-width:0;overflow-wrap:anywhere}
+/* «Доступ»: переключатель регистрации и сводка */
+.acg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:899px){.acg{grid-template-columns:1fr}}
+.acm .l{font-size:12.5px;color:var(--mute);font-weight:600;margin:2px 0 8px}
+.acs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acs button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px transparent;font-weight:500;transition:box-shadow .15s,background .15s}
+.acs button .ico{width:22px;height:22px;color:var(--mute)}
+.acs button b{font-size:14px}.acs button small{font-size:11.5px;color:var(--mute)}
+.acs button:hover{box-shadow:inset 0 0 0 1.5px var(--line)}
+.acs button.on{background:var(--tint);box-shadow:inset 0 0 0 2px var(--acc)}.acs button.on .ico{color:var(--acc)}
+.acs button.on.open{background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 2px var(--warn)}.acs button.on.open .ico{color:var(--warn)}
+.acr{cursor:pointer}.acr .badge{position:static;margin-right:6px}
+/* «Статистика»: сравнение с прошлым месяцем и столбики по дням */
+.stc{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
+.stc.g{color:var(--ok)}.stc.b{color:var(--bad)}
+.sdh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;font-size:14px}
+.sdg{display:flex;align-items:flex-end;gap:3px;height:120px;padding-bottom:16px;position:relative}
+.sdc{flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;position:relative;border-radius:4px;cursor:default}
+.sdc i{display:block;width:100%;min-height:0}.sdc i:first-child{border-radius:0 0 3px 3px}.sdc i:last-child{border-radius:3px 3px 0 0}
+.sdc:hover{background:var(--tint)}
+.sdc small{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+/* Окно уведомлений: группы, «Прочитать всё», время справа */
+.nthd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--tint);margin:4px 0 6px}
+.nthd span{font-size:13.5px}.nthd button{padding:7px 12px;font-size:13px}
+.ntg{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 2px 2px}
+.ntlist{max-height:none}
+.ntn{align-items:flex-start;border-radius:12px;padding-left:8px;padding-right:8px}
+.ntn.new{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.ntn .ntt{flex:none;font-size:11.5px;color:var(--mute);margin:2px 0 0 8px;font-variant-numeric:tabular-nums}
+#ntl{max-height:62vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.ddr.sm{color:var(--ink);box-shadow:none;flex:none}.ddr.sm b{color:var(--ink)}
+/* Вход: подсказка для привязанного (дополнительного) ящика */
+.lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
+.lglnk>.ico{width:18px;height:18px;flex:none;color:var(--acc);margin-top:2px}
+.lglnk b{display:block;font-size:13.5px;margin-bottom:2px}.lglnk span{color:var(--mute)}

@@ -181,6 +181,7 @@ x=$(jq -r '[.allowed[] | select(.ip == "203.0.113.250")][0].id // ""' <<<"$r")
 r=$(web_api "$(qa adm_ips "$(jq -cn --arg i "$x" '{op: "unallow", id: $i}')")" 2>/dev/null); check "свой IP убран" '.ok == true' "$r"
 r=$(web_api "$(qa adm_ips '{"op":"block","ip":"192.168.1.5"}')" 2>/dev/null); check "локальную сеть не заблокировать" '.error | test("локальной")' "$r"
 r=$(web_api "$(qa adm_stats)" 2>/dev/null); check "статистика месяца" '(.tot.in | type == "number") and (.out | type == "array")' "$r"
+check "статистика: по дням и прошлый месяц" '(.days | type == "array") and (has("prev"))' "$r"
 r=$(web_api "$(qa adm_audit '{"d":30}')" 2>/dev/null); check "журнал действий" '(.list | length) > 0 and (.who | length) > 0' "$r"
 r=$(web_api "$(qa adm_whatsnew)" 2>/dev/null); check "что нового: текущая версия" ".cur == \"$JS_VERSION\"" "$r"
 r=$(web_api "$(qa adm_restore '{"op":"start","addr":"nobody@example.invalid","snap":"abcdef12"}')" 2>/dev/null); check "восстановление: нет ящика — отказ" '.error | test("Ящика нет")' "$r"
