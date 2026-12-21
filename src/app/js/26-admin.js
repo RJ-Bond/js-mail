@@ -262,7 +262,7 @@ async function restoreCard(el) {
   const form = async () => {
     let bx, sn;
     try { [bx, sn] = await Promise.all([call("boxes"), call("adm_restore", { op: "snaps" })]); } catch (x) { b.innerHTML = '<div class="muted" style="margin-top:8px">' + e(x.message) + "</div>"; return; }
-    if (!sn.list.length) { b.innerHTML = '<div class="muted" style="margin-top:8px">Бэкапов пока нет.</div>'; return; }
+    if (!sn.list.length) { b.innerHTML = empty("cloud", "Бэкапов пока нет", "Первый снимок появится после ночного бэкапа или команды sudo js-mail backup.", "", "empty-backup"); return; }
     b.insertAdjacentHTML("beforeend", '<div class="form rsf"><div><label>Ящик</label><input id="rsa" list="rsal" placeholder="ivan@' + e(bx.domains[0] || "") + '" autocapitalize="off" spellcheck="false"><datalist id="rsal">' + bx.boxes.map((x) => '<option value="' + e(x.a) + '">').join("") + "</datalist></div>" +
       '<div><label>Бэкап</label><select id="rss" data-t="Бэкап">' + sn.list.map((x) => '<option value="' + e(x.id) + '">' + fmtD(x.ts) + " " + new Date(x.ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) + "</option>").join("") + "</select></div></div>" +
       '<div class="btns"><button id="rsgo">' + ic("cloud") + "Вернуть письма</button></div>");
@@ -314,13 +314,15 @@ async function vStats() {
     const D = r.days || []; if (!D.length) return "";
     const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), by = {}; D.forEach((x) => (by[x.d] = x));
     const mx = Math.max(1, ...D.map((x) => x.in + x.out + x.spam)), W = 100 / nd;
+    // Дни текущего месяца, которые ещё не наступили, — бледной штриховкой, а не «нулём»
+    const td = new Date(), fut = td.getFullYear() === y && td.getMonth() + 1 === mo ? td.getDate() : 99;
     let bars = "";
     for (let d = 1; d <= nd; d++) { const x = by[d] || { in: 0, out: 0, spam: 0 }, hgt = (v) => (v / mx) * 100;
-      bars += '<div class="sdc" title="' + d + "." + String(mo).padStart(2, "0") + ": принято " + x.in + ", отправлено " + x.out + ", спам " + x.spam + '"><i style="height:' + hgt(x.spam) + '%;background:var(--spam)"></i><i style="height:' + hgt(x.out) + '%;background:var(--out)"></i><i style="height:' + hgt(x.in) + '%;background:var(--in)"></i>' + (d === 1 || d % 5 === 0 ? "<small>" + d + "</small>" : "") + "</div>"; }
+      bars += '<div class="sdc' + (d > fut ? " fut" : "") + '" title="' + d + "." + String(mo).padStart(2, "0") + ": принято " + x.in + ", отправлено " + x.out + ", спам " + x.spam + '"><i style="height:' + hgt(x.spam) + '%;background:var(--spam)"></i><i style="height:' + hgt(x.out) + '%;background:var(--out)"></i><i style="height:' + hgt(x.in) + '%;background:var(--in)"></i>' + (d === 1 || d % 5 === 0 ? "<small>" + d + "</small>" : "") + "</div>"; }
     return '<div class="sdh"><b>По дням</b><span class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></span></div><div class="sdg" style="--w:' + W + '%">' + bars + "</div>";
   };
   let h = '<div class="card"><div class="chead"><h2>' + ic("chart") + " Статистика</h2>" + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
-    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="color:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div>" + dayChart() + "</div>";
+    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div>" + dayChart() + "</div>";
   h += '<div class="rpg">' + top("Больше всех отправляют", r.out, "out") + top("Больше всех получают", r.in, "in") + top("Больше всего спама", r.spam, "spam") +
     top("Быстрее всех растут" + (r.since ? " (с начала месяца)" : ""), r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc", fmtB) + "</div>";
   if (r.dom.length > 1) h += '<div class="card"><h2>По доменам — принято</h2>' + r.dom.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x.d) + "</div></div><b>" + x.in + "</b></div>").join("") + "</div>";
@@ -378,7 +380,7 @@ async function notifSheet() {
   const tod = r.list.filter((x) => x.ts >= t0.getTime() / 1000), old = r.list.filter((x) => x.ts < t0.getTime() / 1000), unr = r.list.filter((x) => x.ts > r.seen).length;
   const grp = (t, l) => (l.length ? '<div class="ntg">' + t + "</div>" + '<div class="list ntlist">' + l.map(nrow).join("") + "</div>" : "");
   m.querySelector("#ntl").innerHTML = pb + (r.list.length ? (unr ? '<div class="nthd"><span>Новых: <b>' + unr + '</b></span><button class="sec" id="ntrd">' + ic("check") + "Прочитать всё</button></div>" : "") + grp("Сегодня", tod) + grp("Раньше", old)
-    : empty("bell", "Уведомлений пока нет", "Сюда приходит то же, что администратор получает в MAX: проблемы, бэкапы, обновления, входы с новых мест.")) + push;
+    : empty("bell", "Уведомлений пока нет", "Сюда приходит то же, что администратор получает в MAX: проблемы, бэкапы, обновления, входы с новых мест.", "", "empty-notif")) + push;
   if (m.querySelector("#ntpb")) m.querySelector("#ntpb").onclick = async () => { m.close(); if (TAB !== "dash") await go("dash"); const h = $("#hcard"); if (h) jump(h); };
   const t = m.querySelector('[data-tg="push"]');
   if (t) t.onchange = () => pushSub(t.checked).then(toast, (x) => { t.checked = !t.checked; fail(x); });

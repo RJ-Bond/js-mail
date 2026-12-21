@@ -10,16 +10,19 @@ function CNM(n) {
 function passport(d) {
   const p = d.pass || {}, os = d.os || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0) + (os.n > 0 ? 1 : 0);
   const chip = (i, t, attr, c) => '<span class="ppc' + (c ? " " + c : "") + '"' + (attr || "") + ">" + ic(i) + t + "</span>";
-  return '<div class="pport" data-dk="pass">' +
-    chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"') +
-    (p.stv ? chip("mail", "Stalwart <b>" + e(p.stv) + "</b>", ' title="Версия почтового сервера"') : "") +
-    (p.ip ? chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap") : "") +
-    (p.os ? chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"') : "") +
-    chip("clock", "работает <b>" + e(d.uptime) + "</b>", ' title="Время с последней перезагрузки"') +
-    chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap") +
-    (d.stp !== undefined ? chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap") : "") +
-    (upd ? chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "warn tap") : chip("ok", "всё обновлено", "", "ok")) +
-    (os.reboot ? chip("refresh", "нужна перезагрузка", ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot) + '"', "warn tap") : "") + "</div>";
+  // На виду — то, что требует внимания, и IP; справочное (версии, система) — под «Подробнее»
+  const main = [], more = [];
+  if (p.ip) main.push(chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap"));
+  (d.mon ? more : main).push(chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap"));
+  if (d.stp !== undefined) (d.stp === "ok" || d.stp === "off" ? more : main).push(chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap"));
+  if (upd) main.push(chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "tap"));
+  else more.push(chip("ok", "всё обновлено", "", "ok"));
+  if (os.reboot) main.push(chip("refresh", "нужна перезагрузка", ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot) + '"', "warn tap"));
+  more.unshift(chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"'),
+    ...(p.stv ? [chip("mail", "Stalwart <b>" + e(p.stv) + "</b>", ' title="Версия почтового сервера"')] : []),
+    ...(p.os ? [chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"')] : []));
+  return '<div class="pport" data-dk="pass">' + main.join("") + '<span class="ppx">' + more.join("") + "</span>" +
+    '<button type="button" class="ppc tap ppm" data-ppm aria-expanded="false">' + ic("more") + "<span>Подробнее</span></button></div>";
 }
 // Две колонки на широком экране: слева карточки, справа живая лента событий и заявки
 const dsplit = () => window.innerWidth >= 1180;
@@ -43,7 +46,9 @@ const EVK = (x) => (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.ki
 const EVTC = { "🔐": "var(--in)", "🛡": "var(--bad)", "💾": "var(--ok)", "📦": "var(--acc2)", "🔄": "var(--acc2)", "🧑‍💼": "#f59e0b", "🙋": "#ec4899", "✉️": "var(--in)" };
 const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad" ? "var(--bad)" : EVTC[x.icon] || "var(--" + EVK(x) + ")");
 function evLine(x, fresh) {
-  return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="a">' + e(x.title) + '</div><div class="muted">' + (x.nw ? '<span class="nwm">новое место</span> · ' : "") + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) + " · " : "") + ago(x.ts) + "</div></div></div>";
+  return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
+    // Детали — одной строкой ниже, «новое место» — отдельной меткой
+    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + (x.org ? flag(x.org) : "") + e(x.sub || "") + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
   const ev = (list || []).slice(0, n), seen = old ? new Set(old) : null;
@@ -130,10 +135,12 @@ const dashBoxes = {};
 function fullBadge(boxes) { setBadge(boxes.filter((b) => b.q > 0 && pct(b.used, b.q) >= 90).length, "boxes", "warn"); }
 // Кольцо заполнения для карточки ящика на телефоне
 function fillRing(p, inf) {
-  const R = 15, C = 2 * Math.PI * R, col = inf ? "var(--mute)" : p >= 90 ? "var(--bad)" : p >= 80 ? "var(--warn)" : "var(--acc)";
+  // Без ограничения кольцо не нужно — короткая метка вместо пустого круга
+  if (inf) return '<span class="frg frn">без<br>лимита</span>';
+  const R = 15, C = 2 * Math.PI * R, col = p >= 90 ? "var(--bad)" : p >= 80 ? "var(--warn)" : "var(--acc)";
   return '<span class="frg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="4"/>' +
-    (inf ? "" : '<circle cx="18" cy="18" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + ((Math.max(p, 2) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 18 18)"/>') +
-    "</svg><b" + (inf ? "" : ' style="color:' + col + '"') + ">" + (inf ? "∞" : p + "%") + "</b></span>";
+    '<circle cx="18" cy="18" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + ((Math.max(p, 2) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
+    '</svg><b style="color:' + col + '">' + p + "%</b></span>";
 }
 // Сводка над списком ящиков: место, активность, кто не заходил, почти полные
 function boxStats(d) {

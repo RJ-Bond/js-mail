@@ -135,9 +135,22 @@ function accStrip(host, L) {
       '<small class="myacu">' + (x.q > 0 ? fmtB(x.used) + " из " + fmtB(x.q) : "занято " + fmtB(x.used)) + "</small></span>" +
       (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") +
       '<span class="myst' + (x.a === MYMAIN ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (x.a === MYMAIN ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (x.a === MYMAIN ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
-  }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>';
+  }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>' +
+    // Точки вместо полосы прокрутки: видно, сколько карточек и где вы; нажатие — к карточке
+    '<div class="myacdots" aria-hidden="true">' + L.concat([0]).map((_, i) => '<i data-di="' + i + '"></i>').join("") + "</div>";
   const on = host.querySelector(".myac.on"), st = host.firstChild;
   if (on && on.offsetLeft + on.offsetWidth > st.clientWidth) st.scrollLeft = on.offsetLeft - 12;
+  const dots = host.querySelector(".myacdots"), cards = [...st.querySelectorAll(".myac")];
+  const dsync = () => {
+    const over = st.scrollWidth > st.clientWidth + 4; dots.hidden = !over; if (!over) return;
+    const x = st.scrollLeft + st.clientWidth / 2;
+    let k = 0; cards.forEach((c, i) => { if (c.offsetLeft <= x) k = i; });
+    if (st.scrollLeft + st.clientWidth >= st.scrollWidth - 4) k = cards.length - 1;
+    dots.querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i === k));
+  };
+  st.addEventListener("scroll", () => requestAnimationFrame(dsync), { passive: true });
+  dots.querySelectorAll("[data-di]").forEach((d) => (d.onclick = () => { const c = cards[+d.dataset.di]; if (c) st.scrollTo({ left: c.offsetLeft - 12, behavior: "smooth" }); }));
+  setTimeout(dsync, 50);
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = (ev) => {
     if (ev.target.closest("[data-main]")) return;
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); vMy().catch(() => null); });

@@ -16,12 +16,12 @@
     ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
   ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
   const R = {
-    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], name: "Админ", host: "mail.example.com", version: "1.34.0", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
+    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
     dash: {
       services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
       health: { ts: now - 1800, n: 0, stale: false, problems: [], cats: "" }, queue: 0, people: { requests: 1, users: 4 },
-      backup: { conf: true, last: now - 7200 }, ssl: 62, version: "1.34.0", newv: "", uptime: "12 дн. 3 ч",
+      backup: { conf: true, last: now - 7200 }, ssl: 62, version: "__JSV__", newv: "", uptime: "12 дн. 3 ч",
       mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: null, dparts: null,
       lupd: { cont: now - 86400 * 3, self: now - 86400 }, wm: { rc: true, label: "Roundcube", url: "https://webmail.example.com" },
     },
@@ -128,7 +128,7 @@
     allowed: [{ id: "a1", ip: "192.168.0.0/16", note: "", sys: true, ts: now - 864000 }, { id: "a2", ip: "203.0.113.10", note: "Офис", sys: false, ts: now - 86400 }] });
   R.adm_restore = (a) => (a.op === "snaps" ? { list: [{ id: "a1b2c3d4", ts: now - 3600 * 5 }, { id: "e5f6a7b8", ts: now - 86400 - 3600 * 5 }] }
     : a.op === "status" ? { st: P.has("rsrun") ? { st: "run", addr: "anna@example.com", msg: "Копирую письма", n: 120, tot: 480, upd: now } : null } : { ok: true, message: "Восстановление началось" });
-  R.adm_whatsnew = () => ({ cur: "1.34.0", newv: "1.35.0", bak: "1.33.9", rts: now - 86400 * 3, notes: [{ v: "1.35.0", items: ["Очередь отправки и «Где письмо?» в мини-приложении", "Блокировки IP и свои адреса", "Восстановление одного ящика из бэкапа"] }] });
+  R.adm_whatsnew = () => ({ cur: "__JSV__", newv: "9.9.0", bak: "1.0.0", rts: now - 86400 * 3, notes: [{ v: "9.9.0", items: ["Очередь отправки и «Где письмо?» в мини-приложении", "Блокировки IP и свои адреса", "Восстановление одного ящика из бэкапа"] }] });
   R.adm_stats = () => ({ m: "2026-12", months: ["2026-12", "2026-11"], tot: { in: 1834, out: 642, spam: 211, rcpt: 903, ban: 17 },
     out: [{ a: "ivan@example.com", n: 210 }, { a: "anna@example.com", n: 160 }, { a: "sales@example.com", n: 72 }], in: [{ a: "info@example.com", n: 512 }, { a: "anna@example.com", n: 301 }],
     spam: [{ a: "info@example.com", n: 120 }, { a: "ivan@example.com", n: 33 }], dom: [{ d: "example.com", in: 1500 }, { d: "example.org", in: 334 }],

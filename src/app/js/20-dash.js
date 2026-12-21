@@ -25,22 +25,27 @@ async function vDash() {
   const svDown = d.services.filter((x) => !x.ok && (x.n === "Fail2ban" || x.n === "Бот MAX"));
   if (d.health.stale) st = ["warn", "↻", "После перезагрузки ещё не проверялось", "проверка запустится сама через пару минут"];
   else if (d.health.n === null) st = ["none", "?", "Проверка ещё не выполнялась", "нажмите «Проверить»"];
-  else if (d.health.n === 0 && (ownDown.length || svDown.length)) st = ["warn", "!", "Проверка в порядке, но не всё запущено", "остановлено: " + [...svDown.map((x) => x.n), ...ownDown.map((x) => CNM(x.n))].slice(0, 3).join(", ") + " · проверка " + ago(d.health.ts)];
+  else if (d.health.n === 0 && (ownDown.length || svDown.length)) {
+    // Одной фразой: что именно не так
+    const nm = [...svDown.map((x) => x.n), ...ownDown.map((x) => CNM(x.n))], k = nm.length;
+    st = ["warn", "!", k + " " + plural(k, "проблема", "проблемы", "проблем") + ": " + nm.slice(0, 2).join(", ") + (k > 2 ? " и ещё " + (k - 2) : "") + " " + (k === 1 ? "остановлен" : "остановлены"), "проверка " + ago(d.health.ts)];
+  }
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
   const mails = today.in + today.out;
   h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + st[0] + '" id="stp" title="' + e(st[3]) + '"><i>' + st[1] + "</i>" + e(st[2]) + "<small>" + e(st[3]) + "</small></button></div>";
   h += passport(d);
-  h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
+  // Если стоит только то, что показывает «Что не так?», карточка состояния его не повторяет
+  const whyOnly = (ownDown.length || svDown.length) && d.health.n === 0 && !d.health.stale;
+  if (!whyOnly) h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
   // «Что не так?»: какие контейнеры и службы стоят, с кнопкой «Перезапустить» для своих
-  if (ownDown.length || svDown.length || alienDown.length) {
+  if (ownDown.length || svDown.length) {
     const wr = (i, c, t, sub, btn) => '<div class="why"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + '</span><div class="t"><b>' + t + '</b><div class="muted">' + sub + "</div></div>" + (btn || "") + "</div>";
-    const wsev = ownDown.length || svDown.length ? "bad" : "mute", wn = ownDown.length + svDown.length;
-    h += '<div class="card' + (wn ? " lb-warn" : "") + '" id="whycard" data-dk="why"><div class="whyh s-' + wsev + '"><span class="tic">' + ic(wn ? "zap" : "server") + "</span><div><b>" + (wn ? "Что не так?" : "Чужие контейнеры стоят") + "</b><span>" +
+    const wsev = "bad", wn = ownDown.length + svDown.length;
+    h += '<div class="card' + (wn ? " lb-bad" : "") + '" id="whycard" data-dk="why"><div class="whyh s-' + wsev + '"><span class="tic">' + ic(wn ? "zap" : "server") + "</span><div><b>" + (wn ? "Что не так?" : "Чужие контейнеры стоят") + "</b><span>" +
       (wn ? "остановлено: " + wn + (ownDown.length ? " · можно перезапустить отсюда" : " · нужна консоль") : "JS Mail работает, это просто к сведению") + "</span></div></div>" +
       ownDown.map((x) => wr("pkg", "bad", e(CNM(x.n)), "контейнер <code>" + e(x.n) + "</code> остановлен", '<button data-rs="' + e(x.n) + '">' + ic("refresh") + "Перезапустить</button>")).join("") +
       svDown.map((x) => wr(x.n === "Fail2ban" ? "shield" : "bell", "bad", e(x.n), "служба остановлена · в консоли: <code>sudo systemctl restart " + (x.n === "Fail2ban" ? "fail2ban" : "js-mail-bot") + "</code>", "")).join("") +
-      (alienDown.length ? wr("server", "mute", "Не запущено вне JS Mail: " + alienDown.length, alienDown.slice(0, 6).map((x) => "<code>" + e(x.n) + "</code>").join(", ") + (alienDown.length > 6 ? " и ещё " + (alienDown.length - 6) : "") + " — это ваши контейнеры, панель их не трогает", "") : "") +
       "</div>";
   }
   // Что сделать сегодня: самое важное из проверки, бэкапов, диска и обновлений
@@ -127,7 +132,7 @@ async function vDash() {
   h += '<div class="card' + (DLC.includes("bad") ? " lb-bad" : DLC.includes("warn") ? " lb-warn" : "") + '" id="dlcard" data-dk="dl"><h2>' + ic("clock") + " Сроки</h2>" + dlh + "</div>";
   // Последние события
   if (evs && evs.events) {
-    h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 12 : 5) + "</div>";
+    h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 6 : 5) + "</div>";
   }
   // Проверка по разделам
   const hn = hl && hl.sections ? hl.sections.reduce((a, x) => a + x.items.length, 0) : (d.health.n || 0);
@@ -182,10 +187,13 @@ async function vDash() {
     srow("cloud", d.backup.conf ? "var(--ok)" : "var(--bad)", "Бэкап", d.backup.conf ? ago(d.backup.last) : '<span class="pill bad">не настроен</span>') +
     srow("clock", "var(--acc)", "Работает", e(d.uptime)) +
     srow("up", d.newv ? "var(--warn)" : "var(--acc)", "JS Mail", e(d.version) + (d.newv ? ' <span class="pill warn">есть ' + e(d.newv) + "</span>" : ' <span class="pill ok">последняя</span>')) + "</div>";
+  // Чужие контейнеры (не JS Mail) — к сведению, серой строкой внизу, не среди тревог
+  const alien = alienDown.length ? '<div class="muted dalien">' + ic("server") + "<span>Остановлены ваши контейнеры вне JS Mail: " + alienDown.slice(0, 6).map((x) => "<code>" + e(x.n) + "</code>").join(", ") + (alienDown.length > 6 ? " и ещё " + (alienDown.length - 6) : "") + " — панель их не трогает.</span></div>" : "";
   $("#main").innerHTML = h;
   if (TAB === "dash") $("#lt").textContent = greet();
   const M = $("#main");
   applyDash(M);
+  if (alien) { const b = M.querySelector(":scope > .btns"); if (b) b.insertAdjacentHTML("beforebegin", alien); else M.insertAdjacentHTML("beforeend", alien); }
   dashSplit(M);
   dashLone(M);
   bindSpark(M);
@@ -214,6 +222,7 @@ async function vDash() {
   }));
   M.querySelectorAll("[data-ip]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); copyText(b.dataset.ip, "IP скопирован"); }));
   M.querySelectorAll("[data-mon]").forEach((b) => (b.onclick = () => monSheet()));
+  M.querySelectorAll("[data-ppm]").forEach((b) => (b.onclick = () => { const o = b.parentNode.classList.toggle("all"); b.setAttribute("aria-expanded", o ? "true" : "false"); b.querySelector("span").textContent = o ? "Скрыть" : "Подробнее"; hap("s"); }));
   M.querySelectorAll("[data-stp]").forEach((b) => (b.onclick = () => stpSheet()));
   if ($("#osupd")) $("#osupd").onclick = () => runJob("osupd").catch(fail);
   if ($("#osrb")) $("#osrb").onclick = () => runJob("reboot").catch(fail);

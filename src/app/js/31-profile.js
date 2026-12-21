@@ -64,7 +64,7 @@ function secHtml(it) {
 // Почта по месяцам: столбики «пришло» и «ушло»
 function statsHtml(st, d) {
   const ms = (st && st.months) || [], has = ms.filter((m) => m.in !== null);
-  if (!has.length) return '<div class="card"><h2>' + ic("gauge") + " Статистика</h2>" + empty("gauge", "Статистики пока нет", "Она собирается с момента установки сервера — загляните через пару дней.") + "</div>";
+  if (!has.length) return '<div class="card"><h2>' + ic("gauge") + " Статистика</h2>" + empty("gauge", "Статистики пока нет", "Она собирается с момента установки сервера — загляните через пару дней.", "", "empty-stats") + "</div>";
   const mx = Math.max(1, ...has.map((m) => Math.max(m.in || 0, m.out || 0)));
   const cur = ms[ms.length - 1];
   const fi = ms.findIndex((m) => (m.in || 0) + (m.out || 0) > 0), msv = fi < 0 ? ms.slice(-3) : ms.slice(Math.min(fi, Math.max(0, ms.length - 3)));
@@ -139,7 +139,7 @@ function avSheet(p, name, a, after) {
   const m = sheet("<h3>" + ic("user") + ' Фото профиля</h3><div class="avpv">' + avatar(name, a, p.photo, own) + "</div>" +
     '<div class="btns avop"><button id="avup">' + ic("img") + (p.photo ? "Другое фото" : "Выбрать фото") + "</button>" + (p.photo ? '<button class="sec" id="avdl">' + ic("trash") + "Убрать фото</button>" : "") +
     (!ME.web && p.phs !== "max" ? '<button class="sec" id="avmx">' + MXI("", "") + " Фото из MAX</button>" : "") + '</div><input type="file" id="avf" accept="image/jpeg,image/png,image/webp" hidden>' +
-    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own === h ? "on" : "") + '" aria-label="Цвет" style="background:hsl(' + h + ',55%,52%)">' + (own === h ? ic("check") : "") + "</button>")).join("") + "</div>" +
+    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own === h ? "on" : "") + '" aria-label="Цвет" style="background:' + avBg(h) + '">' + (own === h ? ic("check") : "") + "</button>")).join("") + "</div>" +
     '<p class="muted">Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.</p>');
   const done = (r) => { ME.prof = r.prof; const s = document.querySelector(".sbu .av"); if (s) s.outerHTML = avatar(name, a, r.prof.photo, r.prof.avc); m.close(); after(); };
   const F = m.querySelector("#avf");

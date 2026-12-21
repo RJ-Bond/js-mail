@@ -15,7 +15,7 @@ async function newsPage() {
   try {
     const r = await call("news"), l = r.news || [];
     if (l.length) sset(LS, "jm_news_seen", l[0].id);
-    m.querySelector("#nwl").innerHTML = l.length ? l.map((n) => newsItem(n, true)).join("") : empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.");
+    m.querySelector("#nwl").innerHTML = l.length ? l.map((n) => newsItem(n, true)).join("") : empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.", "", "empty-news");
   } catch (x) { fail(x); }
 }
 // Редактор новости: панель разметки, эмодзи, шаблоны, черновик, предпросмотр «в приложении» и «в MAX»
@@ -134,7 +134,7 @@ async function newsAdmin(box, again) {
   box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
     (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
       '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
-      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.")) + "</div>";
+      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.", "", "empty-news")) + "</div>";
   box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
   box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {

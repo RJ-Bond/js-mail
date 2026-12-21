@@ -42,13 +42,18 @@ jobs:
           node-version: 22
       - name: Все экраны без ошибок JS
         # Chrome предустановлен на раннерах GitHub; подставной сервер — tests/ui/mock.js
-        run: node tests/ui/run.mjs
+        # axe-core — проверка контраста текста на каждом экране (отчёт: contrast.txt в артефакте)
+        run: |
+          (cd tests/ui && npm i --no-save --silent axe-core@4)
+          node tests/ui/run.mjs
       - name: Скриншоты
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ui-screens
-          path: tests/ui/out/*.png
+          path: |
+            tests/ui/out/*.png
+            tests/ui/out/contrast.txt
           retention-days: 30
       - name: Эталон — скриншоты прошлого удачного запуска main
         env:

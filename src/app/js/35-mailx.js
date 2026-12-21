@@ -1,4 +1,6 @@
 // ---------- Почта: папки (цвет, значок, порядок, меню), выбор писем, перетаскивание, «Напомнить позже», адресная книга, рассылки
+// Свёрнутые ветки папок (id родителей)
+let FCLD = (() => { try { const v = JSON.parse(sget(LS, "jsm_fcld") || "[]"); return Array.isArray(v) ? v : []; } catch (x) { return []; } })();
 const FCOL = { red: "#ef4444", orange: "#f97316", yellow: "#eab308", green: "#22c55e", teal: "#14b8a6", blue: "#3b82f6", violet: "#8b5cf6", pink: "#ec4899", gray: "#94a3b8" };
 const FCOLN = { red: "Красный", orange: "Оранжевый", yellow: "Жёлтый", green: "Зелёный", teal: "Бирюзовый", blue: "Синий", violet: "Фиолетовый", pink: "Розовый", gray: "Серый" };
 const FICS = ["folder", "work", "home", "cart", "card", "heart", "star", "tag", "user", "gift", "pkg", "news", "globe", "lock", "chart", "bell"];
@@ -216,7 +218,7 @@ async function mailsPage(fid, acc) {
   const m = W3
     ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
     : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div><div class="card" id="mlist">' + SK.mrows(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
-  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
+  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
   m.onclose = () => { if (SHBOX === acc0) SHBOX = sh0; if (oc0) oc0(); };
@@ -457,7 +459,8 @@ async function mailsPage(fid, acc) {
   const head = () => {
     const f = fo(), h2 = box.querySelector("h2"); if (!h2) return;
     if (Q || fAct()) { h2.innerHTML = "Найдено " + (F.all ? "во всех папках" : "в «" + e(fnm(f)) + "»") + ": " + total; return; }
-    h2.innerHTML = e(fnm(f)) + ": " + total + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+    // Телефон: имя папки уже в шапке — здесь только число писем
+    h2.innerHTML = (W3 ? e(fnm(f)) + ": " + total : '<span class="mlcnt">' + total + " " + plural(total, "письмо", "письма", "писем") + "</span>") + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
       '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>" +
       (W3 ? '<button class="fopt flay" aria-label="Вид" title="Вид списка и письма">' + ic("cols") + "</button>" : "");
     h2.querySelector(".fopt:not(.flay)").onclick = () => fmenu(f);
@@ -514,13 +517,29 @@ async function mailsPage(fid, acc) {
   const dropOp = (x) => { const r = frole(x); return r === "trash" ? ["del", ""] : r === "junk" ? ["spam", ""] : r === "flagged" ? ["flag", ""] : ["drafts", "sent"].includes(r) ? null : frole(fo()) === "junk" && r === "inbox" ? ["notspam", ""] : ["move", x.id]; };
   const chips = () => {
     const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
-    seg.innerHTML = FL.map((x) => {
-      const c = fColor(x, FP);
-      return '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" +
-        ic(fIcon(x, FP), c ? "fcol" : "") + e(fnm(x)) + (x.unread && x.role !== "trash" ? ' <span class="cnt">' + x.unread + "</span>" : "") + "</button>";
+    // Подпапки сворачиваются стрелкой у родителя (запоминается); свёрнутая ветка — с суммой непрочитанных
+    const stack = [];
+    seg.innerHTML = FL.map((x, i) => {
+      const c = fColor(x, FP), d = x.depth || 0, kids = (FL[i + 1] && (FL[i + 1].depth || 0) > d);
+      while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
+      const hide = stack.some((s) => s.cl);
+      const cl = kids && FCLD.includes(x.id);
+      if (kids) stack.push({ d, cl });
+      let un = x.unread && x.role !== "trash" ? x.unread : 0;
+      if (cl) for (let k = i + 1; k < FL.length && (FL[k].depth || 0) > d; k++) un += FL[k].role !== "trash" ? FL[k].unread || 0 : 0;
+      return '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + (d ? " fd fd" + Math.min(d, 3) : "") + (x.hid ? " fhid" : "") + (hide ? " fsub-h" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ' title="' + e(fnm(x)) + '">' +
+        ic(fIcon(x, FP), c ? "fcol" : "") + '<span class="fn">' + e(fnm(x)) + "</span>" + (un ? ' <span class="cnt">' + un + "</span>" : "") +
+        (kids ? '<i class="fexp' + (cl ? "" : " on") + '" data-fx="' + e(x.id) + '" role="button" aria-label="' + (cl ? "Показать" : "Скрыть") + ' подпапки">' + ic("chev") + "</i>" : "") + "</button>";
     }).join("") +
-      (nh ? '<button data-hd="1" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") +
-      '<button data-nf="1" class="mut">' + ic("plus") + "Папка</button>";
+      (nh ? '<button data-hd="1" class="mut" title="Скрытые папки">' + ic("eye") + '<span class="fn">' + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</span></button>" : "") +
+      '<button data-nf="1" class="mut" title="Новая папка">' + ic("plus") + '<span class="fn">Папка</span></button>' +
+      (W3 ? '<button data-fc="1" class="mut m3fcb" title="' + (m3.classList.contains("fc") ? "Развернуть папки" : "Свернуть папки") + '">' + ic("chev") + '<span class="fn">Свернуть</span></button>' : "");
+    seg.querySelectorAll("[data-fx]").forEach((t) => (t.onclick = (ev) => {
+      ev.stopPropagation(); const id = t.dataset.fx;
+      FCLD = FCLD.includes(id) ? FCLD.filter((z) => z !== id) : FCLD.concat(id); sset(LS, "jsm_fcld", JSON.stringify(FCLD.slice(-60))); hap("s"); chips();
+    }));
+    const fcb = seg.querySelector("[data-fc]");
+    if (fcb) fcb.onclick = () => { const on = m3.classList.toggle("fc"); sset(LS, "jsm_m3fc", on ? "1" : ""); hap("s"); chips(); };
     seg.querySelector("[data-nf]").onclick = () => folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
     const hb = seg.querySelector("[data-hd]"); if (hb) hb.onclick = () => { showHid = !showHid; FL = folderTree(ALL, FP, showHid); chips(); };
     seg.querySelectorAll("[data-f]").forEach((b) => {

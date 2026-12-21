@@ -35,7 +35,7 @@ function cfgInfo(k, d) {
     }
     case "c_backup": {
       const b = d.backup || {}, p = it("backup");
-      if (!b.conf) return ["bad", "Бэкапы не настроены — если с сервером что-то случится, почту не вернуть", "!", ""];
+      if (!b.conf) return ["bad", "Бэкапы не настроены — если с сервером что-то случится, почту не вернуть", "!", "warn"];
       const x = ld(b.last);
       return [p.length || x >= 3 ? "bad" : x >= 1.5 ? "warn" : "ok", (b.last ? "Последний бэкап " + ago(b.last) : "Бэкап ещё ни разу не выполнялся") + first(p), p.length || (x >= 3 ? "!" : 0), ""];
     }
@@ -44,7 +44,8 @@ function cfgInfo(k, d) {
       const t = ["JS Mail " + e(d.version) + (d.newv ? " → есть " + e(d.newv) : " · последняя"), n ? n + " " + plural(n, "контейнер", "контейнера", "контейнеров") + " можно обновить" : "контейнеры свежие"];
       if (os.n > 0) t.push("Debian: " + os.n + " " + plural(os.n, "обновление", "обновления", "обновлений") + (os.sec ? ", из них безопасности " + os.sec : ""));
       if (os.reboot) t.push("нужна перезагрузка");
-      return [c || os.reboot ? "warn" : "ok", t.join(" · "), c, "warn"];
+      // Обновления — не тревога: серый значок; жёлтый — только обновления безопасности
+      return [c || os.reboot ? "warn" : "ok", t.join(" · "), c, os.sec ? "warn" : "info"];
     }
     case "c_ssl": {
       const p = it("ssl");
@@ -74,13 +75,14 @@ function cfgInfo(k, d) {
 function cfgBadges() {
   const d = DASHD;
   if (!d) { if (admMode() && !cfgBadges.ld) { cfgBadges.ld = 1; call("dash").then((x) => { if (!DASHD) DASHD = x; cfgBadges(); }).catch(() => null); } return; }
-  let sum = 0, bad = false;
+  let sum = 0, bad = false, warn = false;
   for (const c of CFG) {
     const [, , n, cls] = cfgInfo(c[0], d);
     setBadge(n, c[0], cls);
-    if (n) { sum += typeof n === "number" ? n : 1; if (!cls) bad = true; }
+    if (n && cls !== "info") { sum += typeof n === "number" ? n : 1; if (!cls) bad = true; else warn = true; }
   }
-  setBadge(sum, "c_more", bad ? "" : "warn");
+  // «Ещё»: красный — только если где-то сбой; информационные значки (обновления) в сумму не входят
+  setBadge(sum, "c_more", bad ? "" : warn ? "warn" : "info");
 }
 const cfgHead = (k, d) => {
   const [c, t] = cfgInfo(k, d), ico = { ok: "check", warn: "clock", bad: "ban", acc: "bell", mute: "clock" }[c] || "check";
@@ -168,11 +170,15 @@ async function vCfgMore() {
   const row = (c) => { const [t, s, n, cls] = cfgInfo(c[0], d);
     return '<div class="li cfgr" data-cg="' + c[0] + '"><span class="tic" style="--c:var(--' + (t === "bad" || t === "warn" ? t : "acc") + ')">' + ic(c[1]) + '</span><div class="t"><div class="a">' + c[2] + '</div><div class="muted">' + (s && t !== "ok" && t !== "acc" ? s : c[4]) + "</div></div>" +
       (n ? '<i class="badge cfgn' + (cls ? " " + cls : "") + '">' + n + "</i>" : "") + ic("chev", "chev") + "</div>"; };
+  const top = '<div class="card"><div class="list">' +
+    '<div class="li cfgr" data-cg="events"><span class="tic">' + ic("clock") + '</span><div class="t"><div class="a">События</div><div class="muted">что было на сервере за 3 дня</div></div>' + ic("chev", "chev") + "</div>" +
+    (ME.box ? '<div class="li cfgr" id="cfgmine"><span class="tic" style="--c:var(--in)">' + ic("mail") + '</span><div class="t"><div class="a">Моя почта</div><div class="muted">' + e(ME.box) + "</div></div>" + ic("chev", "chev") + "</div>" : "") + "</div></div>";
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns", "c_wm"]], ["Обслуживание", ["c_backup", "c_upd", "c_ssl", "c_server"]], ["Бот MAX", ["c_notify", "c_access"]]];
-  $("#main").innerHTML = G.map((g) => '<div class="card"><h2>' + g[0] + '</h2><div class="list">' + g[1].map((k) => row(CFG.find((c) => c[0] === k))).join("") + "</div></div>").join("") +
+  $("#main").innerHTML = top + G.map((g) => '<div class="card"><h2>' + g[0] + '</h2><div class="list">' + g[1].map((k) => row(CFG.find((c) => c[0] === k))).join("") + "</div></div>").join("") +
     '<div class="card"><h2>Отчёты</h2><div class="list">' + REP.map((r) => '<div class="li cfgr" data-cg="' + r[0] + '"><span class="tic">' + ic(r[1]) + '</span><div class="t"><div class="a">' + r[2] + '</div><div class="muted">' + { r_stats: "кто сколько отправляет и получает", r_trace: "что стало с письмом", r_audit: "кто из администраторов что менял" }[r[0]] + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '<div class="li cfgr" id="cfgnt"><span class="tic">' + ic("bell") + '</span><div class="t"><div class="a">Уведомления</div><div class="muted">' + (NOTU ? "новых: " + NOTU : "то же, что приходит в MAX; пуш на телефон") + "</div></div>" + ic("chev", "chev") + "</div></div></div>";
   $("#main").querySelectorAll("[data-cg]").forEach((x) => (x.onclick = () => { hap("s"); go(x.dataset.cg); }));
+  if ($("#cfgmine")) $("#cfgmine").onclick = () => setMode("");
   $("#cfgnt").onclick = () => notifSheet().catch(fail);
   cfgBadges();
 }

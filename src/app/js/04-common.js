@@ -20,6 +20,8 @@ const SKEL = {
   prof: () => '<div class="card pfh pfsk"><span class="sk" style="width:76px;height:76px;border-radius:24px;margin:0;opacity:.35;flex:none"></span><div style="flex:1"><div class="sk" style="width:45%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div><div class="sk" style="width:35%;opacity:.25"></div></div></div>' +
     '<div class="pfgrid"><div class="pfcol">' + SK.rows(4) + SK.rows(2) + '</div><div class="pfcol">' + SK.card(4) + SK.rows(2) + "</div></div>",
 };
+// Цвет кружка с инициалами: жёлто-зелёные и бирюзовые темнее, чтобы белые буквы читались (контраст ≥ 4.5)
+const avBg = (h) => "hsl(" + h + ",55%," + (h >= 35 && h <= 200 ? 32 : 44) + "%)";
 // Цветной кружок с инициалами; HUE — свой цвет из профиля
 function avatar(name, addr, ph, hue) {
   if (ph && /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(ph)) return '<span class="av avp"><img src="' + ph + '" alt="" loading="lazy"></span>';
@@ -28,7 +30,7 @@ function avatar(name, addr, ph, hue) {
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
   let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
   if (Number.isFinite(hue)) h = hue;
-  return '<span class="av" style="background:hsl(' + h + ',55%,52%)">' + e(ini) + "</span>";
+  return '<span class="av" style="background:' + avBg(h) + '">' + e(ini) + "</span>";
 }
 // Кольцо заполнения: доля 0..1, подписи в центре
 function ring(frac, t1, t2, col) {

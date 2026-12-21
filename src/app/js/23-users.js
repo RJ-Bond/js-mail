@@ -86,7 +86,7 @@ async function vPeople() {
   bindSwipe(M);
 }
 let UNREAD = 0;
-function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my"); tabUnread(UNREAD); }
+function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my", "acc"); tabUnread(UNREAD); }
 // Сайт в браузере: число непрочитанных в заголовке вкладки и кружок на значке
 function tabUnread(n) {
   if (INMAX() || PREVIEW) return;
@@ -108,7 +108,9 @@ function tabUnread(n) {
   };
   if (im.complete && im.naturalWidth) draw(); else { im.onload = draw; if (!im.src) im.src = tabUnread.h0; }
 }
+// Значок: без класса — красный (сбой), warn — жёлтый, acc — фирменный (обычное: письма, заявки), info — серый
 function setBadge(n, t, cls) {
+  if (cls === undefined && !t) cls = "acc";
   const b = document.querySelector('.tabs button[data-t="' + (t || "people") + '"]') || (t ? null : document.querySelector('.tabs button[data-t="adm"]')) || (t === "my" ? document.querySelector('.tabs button[data-t="mine"]') : null); if (!b) return;
   let i = b.querySelector(".badge");
   if (!n) { if (i) i.remove(); return; }

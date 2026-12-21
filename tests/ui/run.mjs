@@ -2,8 +2,11 @@
 // headless Chrome на каждом экране — светлая и тёмная тема, телефон и компьютер. Любая ошибка JS
 // роняет тест; скриншоты — в tests/ui/out (в CI — артефакт). Нужны Node 22+ и Chrome.
 // node tests/ui/run.mjs [фильтр]   (CHROME=путь — если Chrome не находится сам)
+// Контраст текста: если стоит axe-core (cd tests/ui && npm i --no-save axe-core), на каждом экране
+// проверяется правило color-contrast; отчёт — tests/ui/out/contrast.txt. Ошибка теста — текст
+// с контрастом ниже 3:1 (читается с трудом); от 3 до 4.5 — только в отчёте. CONTRAST=0 — не проверять.
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,7 +22,9 @@ if (html.split(anchor).length !== 2) throw new Error("нет точки для �
 html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
 html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
 writeFileSync(join(OUT, "app.html"), html);
-copyFileSync(join(HERE, "mock.js"), join(OUT, "mock.js"));
+// Версия в моке — текущая из src/core/constants.sh (чтобы скриншоты в docs не показывали старую)
+const JSV = (/^JS_VERSION="([^"]+)"/m.exec(readFileSync(join(HERE, "..", "..", "src", "core", "constants.sh"), "utf8")) || [, "1.0.0"])[1];
+writeFileSync(join(OUT, "mock.js"), readFileSync(join(HERE, "mock.js"), "utf8").replace(/__JSV__/g, JSV));
 const PAGE = pathToFileURL(join(OUT, "app.html")).href;
 
 // Экраны: [имя, параметры адреса, ширина, высота, действие после загрузки]
@@ -77,6 +82,9 @@ const SC = [
   ["my-acc-newdev", "mainb=anna@example.org", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); await new Promise((r) => setTimeout(r, 1500)); if (!document.querySelector(\'.myac.on[data-acc="anna@example.org"]\')) throw new Error("на новом устройстве открылся не основной")'],
   ["my-acc-remember", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); if (localStorage.getItem("jsm_myacc:admin@example.com") !== "anna@example.org") throw new Error("выбор не запомнен")'],
   ["my-lnsug-adm", "lnadm=1", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500))'],
+  ["my-mail-fc", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("[data-fc]").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".m3.fc")) throw new Error("папки не свернулись"); if (localStorage.getItem("jsm_m3fc") !== "1") throw new Error("не запомнено")'],
+  ["my-mail-fsub", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'[data-fx="f6"]\').click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(\'#fseg [data-f="f7"].fsub-h\')) throw new Error("подпапка не скрылась"); if (!document.querySelector(\'#fseg [data-f="f6"] .cnt\')) throw new Error("нет суммы непрочитанных")'],
+  ["adm-dash-more", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-ppm]").click(); await new Promise((r) => setTimeout(r, 300)); if (!document.querySelector(".pport.all")) throw new Error("паспорт не раскрылся")'],
   ["my-mail", "", D, '__mode(""); __mp()'], ["my-mail-open", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'],
   ["my-mail-open-m", "", W, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'], ["my-mail-m", "", W, '__mode(""); __mp()'],
   ["my-mail-dsn", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml[data-mid=m5]").click(); await new Promise((r) => setTimeout(r, 1200))'],
@@ -116,6 +124,14 @@ if (!chrome) throw new Error("Chrome не найден — укажите CHROME
 // Часы страницы: 21.12.2026 12:00 МСК, дальше идут как обычно
 const FIXED_TIME = "(() => { const R = Date, base = R.UTC(2026, 11, 21, 9, 0, 0), t0 = R.now(), now = () => base + (R.now() - t0);" +
   " class D extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } window.Date = D; })();";
+let AXE = "";
+if (process.env.CONTRAST !== "0") { const f = join(HERE, "node_modules", "axe-core", "axe.min.js"); if (existsSync(f)) AXE = readFileSync(f, "utf8"); }
+const CONTRAST = [];
+// axe в странице: только color-contrast (без карточки ящика .mci — сквозь 3D-переворот axe видит фон страницы
+// вместо градиента и ошибается), итог — [{ t: селектор, r: контраст, n: нужный, fg, bg }]
+const AXE_RUN = '(async () => { const r = await axe.run({ exclude: [[".mci"]] }, { runOnly: { type: "rule", values: ["color-contrast"] }, resultTypes: ["violations"] });' +
+  ' return JSON.stringify(((r.violations[0] || {}).nodes || []).map((n) => { const d = ((n.any || [])[0] || {}).data || {};' +
+  ' return { t: n.target.join(" "), r: d.contrastRatio || 0, n: d.expectedContrastRatio || "", fg: d.fgColor || "", bg: d.bgColor || "", s: (n.html || "").replace(/\\s+/g, " ").slice(0, 90) }; })); })()';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function shoot([name, qs, [w, h], act]) {
@@ -150,6 +166,13 @@ async function shoot([name, qs, [w, h], act]) {
     }
     const shot = await cmd("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
+    if (AXE) {
+      await cmd("Runtime.evaluate", { expression: AXE });
+      const r = await cmd("Runtime.evaluate", { expression: AXE_RUN, awaitPromise: true, returnByValue: true });
+      const v = r.result && r.result.result && r.result.result.value;
+      if (v) for (const x of JSON.parse(v)) { CONTRAST.push({ scr: name, ...x }); if (x.r && x.r < 3) errs.push(`контраст ${x.r}:1 (${x.fg} на ${x.bg}) — ${x.t}`); }
+      else errs.push("axe не отработал: " + JSON.stringify((r.result && r.result.exceptionDetails) || r).slice(0, 200));
+    }
     ws.close();
     return errs;
   } finally { ch.kill(); }
@@ -161,5 +184,9 @@ for (const s of SC.filter((x) => x[0].includes(want))) {
   try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
   if (errs.length) { bad++; console.log("✖ " + s[0] + "\n    " + errs.join("\n    ")); } else console.log("✔ " + s[0]);
 }
+if (AXE) {
+  writeFileSync(join(OUT, "contrast.txt"), CONTRAST.map((x) => `${x.scr}\t${x.r}:1 (нужно ${x.n})\t${x.fg} на ${x.bg}\t${x.t}\t${x.s}`).join("\n") + "\n");
+  console.log(`Контраст: замечаний ${CONTRAST.length}, из них ниже 3:1 — ${CONTRAST.filter((x) => x.r && x.r < 3).length} (tests/ui/out/contrast.txt)`);
+} else if (process.env.CONTRAST !== "0") console.log("Контраст не проверялся: нет axe-core (cd tests/ui && npm i --no-save axe-core)");
 console.log(bad ? `Экранов с ошибками: ${bad}` : "Ошибок JS нет. Скриншоты: tests/ui/out");
 process.exit(bad ? 1 : 0);
