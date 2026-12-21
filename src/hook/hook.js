@@ -3,7 +3,7 @@
 // а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
 const http = require('http'), https = require('https'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
-const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
+const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = process.env.JSM_SPOOL || '/spool';
 let n = 0, PAGE = null;
 for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up', 'push-out', 'push-subs']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
@@ -71,6 +71,23 @@ function wUser(sid) {
   if (o.b) return { id: '', name: o.n || '', box: String(o.b), iat: o.iat || 0 };
   return /^[0-9]+$/.test(String(o.u || '')) ? { id: String(o.u), name: o.n || '', iat: o.iat || 0 } : null;
 }
+// Вход на сайте живёт в cookie с HttpOnly: скрипт страницы (и чужой, если бы его подсунули) токен не видит.
+// Странице отдаётся только метка «c.<отпечаток>» — по ней она понимает, что вход есть, и различает пользователей в кэше.
+const CK = '__Host-jsm';
+const ckGet = (req) => { const m = new RegExp('(?:^|;\\s*)' + CK + '=([^;]+)').exec(String(req.headers.cookie || '')); return m ? m[1] : ''; };
+const ckMark = (w) => 'c.' + crypto.createHash('sha256').update(w).digest('base64url').slice(0, 24);
+const ckSet = (res, w, rem) => {
+  let age = 0;
+  try { age = Math.floor(JSON.parse(Buffer.from(w.split('.')[1], 'base64url').toString()).exp - Date.now() / 1000); } catch (e) { age = 0; }
+  res.setHeader('Set-Cookie', CK + '=' + w + '; Path=/; Secure; HttpOnly; SameSite=Strict' + (rem && age > 0 ? '; Max-Age=' + age : ''));
+  return ckMark(w);
+};
+const ckDel = (res) => res.setHeader('Set-Cookie', CK + '=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0');
+// Запрос с cookie — только со своей страницы (вдобавок к SameSite). Имя сайта передаёт NPM (X-JSM-Host);
+// без него (блок путей в NPM ещё старый) остаётся защита SameSite=Strict
+const sameOrigin = (req) => { const o = req.headers.origin, h = req.headers['x-jsm-host']; if (!o || !h) return true; try { return new URL(o).host === String(h).toLowerCase(); } catch (e) { return false; } };
+// Метка c.… → токен из cookie (если отпечаток совпал)
+const ckSid = (req, sid) => { const w = ckGet(req); return w && ckMark(w) === sid ? w : ''; };
 const PRE = /^w(info|login|reg|regcheck|lstart|lpoll|forgot|reset|lc)$/, pres = new Map();
 const sessions = new Map();
 const newSession = (u) => { const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, { u, exp: Date.now() + 12 * 3600e3 }); return sid; };
@@ -89,7 +106,15 @@ function api(req, res) {
   body(req, 65536, (b) => {
     let q;
     try { q = JSON.parse(b); } catch (e) { return json(res, 400, { error: 'bad request' }); }
-    let u = null, sid = q.sid;
+    let u = null, sid = q.sid, viaCk = false;
+    // Выход на этом устройстве: cookie стирается
+    if (q.logout) { ckDel(res); return json(res, 200, { ok: true }); }
+    if (String(sid || '').startsWith('c.')) {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'bad origin' });
+      const w = ckSid(req, String(sid));
+      if (!w) { ckDel(res); return json(res, 401, { error: 'auth' }); }
+      sid = w; viaCk = true;
+    }
     const pre = typeof q.pre === 'string' && PRE.test(q.pre) ? q.pre : '';
     if (pre) {
       const p0 = pres.get(ip) || { n: 0, t: Date.now() };
@@ -113,22 +138,25 @@ function api(req, res) {
           if (o.wl && typeof o.wl === 'object') {
             const now = Math.floor(Date.now() / 1000);
             const ttl = o.wl.rem === false ? 12 * 3600 : 30 * 86400;
-            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.ttl > 0 ? Math.min(ttl, o.wl.ttl) : ttl) });
+            const w = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.ttl > 0 ? Math.min(ttl, o.wl.ttl) : ttl) });
+            o.wsid = ckSet(res, w, o.wl.rem !== false);
           }
           delete o.wl;
           return json(res, 200, o);
         }
-        if (o.error === 'auth' && String(sid || '').startsWith('w.')) return json(res, 401, { error: 'auth' });
+        if (o.error === 'auth' && String(sid || '').startsWith('w.')) { if (viaCk) ckDel(res); return json(res, 401, { error: 'auth' }); }
         // «Выйти на сайте везде»: этот браузер получает новый вход, остальные — нет
         if (o.wl && typeof o.wl === 'object' && u.box && String(o.wl.b || '') === u.box) {
           const now = Math.floor(Date.now() / 1000), w0 = (() => { try { return JSON.parse(Buffer.from(String(sid).split('.')[1], 'base64url').toString()); } catch (x) { return {}; } })();
           sid = wSign({ u: '', b: u.box, n: String(u.name || '').slice(0, 60), iat: now, exp: Math.max(now + 60, Number(w0.exp) || now + 12 * 3600) });
+          viaCk = true;
         }
         delete o.wl;
-        o.sid = sid;
+        // Вход сайта (в том числе старый, из хранилища страницы) переезжает в cookie: странице — только метка
+        o.sid = String(sid || '').startsWith('w.') ? ckSet(res, sid, true) : sid;
         return jsonz(req, res, o);
       }
-      if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя', sid }); }
+      if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя' }); }
       setTimeout(tick, Date.now() - t0 < 3000 ? 40 : 150);
     });
     tick();
@@ -137,7 +165,8 @@ function api(req, res) {
 
 // Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
 function upload(req, res) {
-  const sid = String(req.headers['x-sid'] || '');
+  let sid = String(req.headers['x-sid'] || '');
+  if (sid.startsWith('c.')) sid = sameOrigin(req) ? ckSid(req, sid) : '';
   const u = sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
   if (!u) return json(res, 401, { error: 'auth' });
   const MAXB = 25 * 1048576;
@@ -307,7 +336,11 @@ const ev=(s.events||[]).slice(0,10);if(ev.length)h+="<h2>"+T("Последние
 $("#c").innerHTML=h;}
 load();setInterval(load,60e3);
 </script></body></html>`;
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+// Скрипты страницы встроены в неё: разрешаются только они — по отпечатку (sha256), без 'unsafe-inline'.
+// Стили остаются встроенными (style="…" в разметке) — они не выполняют код.
+const scriptHashes = (html) => { const h = [], re = /<script>([\s\S]*?)<\/script>/g; let m; while ((m = re.exec(html))) h.push("'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'"); return h.join(' '); };
+const cspFor = (html) => "default-src 'self'; script-src 'self' " + scriptHashes(html) + " https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const STATUS_CSP = cspFor(STATUS_PAGE);
 
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -329,13 +362,13 @@ http.createServer((req, res) => {
       if (!PAGE || PAGE.key !== key) {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-        PAGE = { key, html, gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        PAGE = { key, html, csp: cspFor(String(html)), gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
         PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
       const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
-      const hd = { 'Content-Security-Policy': P === PAGE ? CSP : CSP.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
+      const hd = { 'Content-Security-Policy': P === PAGE ? PAGE.csp : PAGE.csp.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
       if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
       if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
       return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
@@ -350,7 +383,7 @@ http.createServer((req, res) => {
       return fs.readFile(SP + '/app/status.json', (er, d) => {
         if (er) return text(res, 404, 'Not found');
         if (rest === 'status.json') return send(res, 200, 'application/json; charset=utf-8', d, { 'Cache-Control': 'no-cache' });
-        return send(res, 200, 'text/html; charset=utf-8', STATUS_PAGE, { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache' });
+        return send(res, 200, 'text/html; charset=utf-8', STATUS_PAGE, { 'Content-Security-Policy': STATUS_CSP, 'Cache-Control': 'no-cache' });
       });
     }
     // Установка как приложения (PWA): описание и фоновый помощник
@@ -366,4 +399,4 @@ http.createServer((req, res) => {
   }
   req.resume();
   text(res, 404, 'Not found');
-}).listen(8099);
+}).listen(+process.env.JSM_PORT || 8099);

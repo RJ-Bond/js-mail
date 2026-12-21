@@ -5,6 +5,7 @@ async function pre(action, args) {
   catch (x) { throw new Error("Нет связи с сервером"); }
   if (o.error) { const er = new Error(o.error); er.wait = o.wait; er.left = o.left; er.need2fa = o.need2fa; er.lnk = o.lnk; throw er; }
   // «Не запоминать»: сессия только до закрытия вкладки
+  // Сам вход — в cookie (HttpOnly), здесь только метка «c.…»
   if (o.wsid) { SID = o.wsid; sset(SS, "jsm_sid", SID); sset(LS, "jsm_wsid", args && args.rem === false ? "" : SID); }
   return o;
 }
@@ -17,6 +18,7 @@ async function loggedIn(then) {
 }
 async function webLogout() {
   if (!(await ask("Выйти из почты на этом устройстве?"))) return;
+  try { await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logout: 1 }) }); } catch (x) { /* нет связи — cookie истечёт сама */ }
   sset(LS, "jsm_wsid", ""); sset(SS, "jsm_sid", ""); SID = ""; BC.clear();
   location.reload();
 }

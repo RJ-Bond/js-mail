@@ -56,6 +56,7 @@ const SC = [
   ["adm-sendto", "twodom=1", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hnew").click(); await new Promise((r) => setTimeout(r, 400)); document.querySelector("[data-q=\'4\']").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-dns-cut", "dkcut=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dtxp").scrollIntoView({block: "center"})'],
   ["adm-dns-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-dns-dkim", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dkc").scrollIntoView({block: "start"})'],
   ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
   ["my-fmenu-trash", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'#fseg [data-f="f5"]\').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); await new Promise((r) => setTimeout(r, 700))'],
@@ -104,7 +105,7 @@ const SC = [
   ["my-lc", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1800)); const c = document.querySelector(".lcc"); if (c) c.scrollIntoView()'],
   ["adm-access-bot", "", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 1500)); const c = document.querySelector("#cfgb"); if (c) c.scrollIntoView({ block: "center" })'],
   ["adm-dark-boxes", "theme=dark", D, A("boxes")], ["adm-dark-events", "theme=dark", D, A("events")], ["adm-dark-cfg", "theme=dark", D, A("c_server")], ["adm-dark-stats", "theme=dark", D, A("r_stats")],
-  ["adm-wm", "", D, A("c_wm")], ["adm-wm-m", "", W, A("c_wm")], ["adm-access", "", D, A("c_access")], ["adm-access-m", "", W, A("c_access")], ["adm-upd-cfg", "", D, A("c_upd")], ["adm-guard", "", D, A("c_guard")],
+  ["adm-wm", "", D, A("c_wm")], ["adm-wm-m", "", W, A("c_wm")], ["adm-access", "", D, A("c_access")], ["adm-access-m", "", W, A("c_access")], ["adm-upd-cfg", "", D, A("c_upd")], ["adm-guard", "", D, A("c_guard")], ["adm-guard-av", "av=1", D, A("c_guard")],
   ["adm-dns-ring", "twodom=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1500))'],
   ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["login", "s=login", W, ""], ["login-d", "s=login", D, ""], ["login-2fa", "s=login", W, '__f.tfaStep({ addr: "ivan@example.com", pass: "x" }, () => {})'],
@@ -112,6 +113,9 @@ const SC = [
 const want = process.argv[2] || "";
 const chrome = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
 if (!chrome) throw new Error("Chrome не найден — укажите CHROME=путь");
+// Часы страницы: 21.12.2026 12:00 МСК, дальше идут как обычно
+const FIXED_TIME = "(() => { const R = Date, base = R.UTC(2026, 11, 21, 9, 0, 0), t0 = R.now(), now = () => base + (R.now() - t0);" +
+  " class D extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } window.Date = D; })();";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function shoot([name, qs, [w, h], act]) {
@@ -134,6 +138,9 @@ async function shoot([name, qs, [w, h], act]) {
     await cmd("Runtime.enable"); await cmd("Page.enable");
     await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
     if (w < 600) await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
+    // Одно и то же время и часовой пояс при каждом запуске — скриншоты сравниваются с эталоном (diff.mjs)
+    await cmd("Emulation.setTimezoneOverride", { timezoneId: "Europe/Moscow" });
+    await cmd("Page.addScriptToEvaluateOnNewDocument", { source: FIXED_TIME });
     await cmd("Page.navigate", { url: PAGE + (qs ? "?" + qs : "") });
     await sleep(2500);
     if (act) {

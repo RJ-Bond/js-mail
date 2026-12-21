@@ -2,10 +2,25 @@
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
 WEB_RO=" multi me my my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+# Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
+# Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
+web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
+  [[ -s "$3" ]] || return 0
+  # Строки журнала запросов (начинаются со времени) — как есть, остальное (ошибки команд) — с номером
+  awk -v t="$(date -Is)" -v p="#$1 $2: " '/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ {print; next} {print t " " p $0}' "$3" >>"$WEB_LOG"
+}
 web_one() { # ИМЯ ЗАПРОС
-  local out
-  out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
-  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
+  local out er act rid
+  er=$(mktemp 2>/dev/null) || er=/dev/null
+  out=$( (web_api "$2") 2>>"$er" ) || true
+  act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "?" | tostring) end' <<<"$2" 2>/dev/null) || act="?"
+  rid="${1%.json}"; rid="${rid: -6}"
+  [[ "$er" == /dev/null ]] || { web_errlog "$rid" "$act" "$er"; rm -f "$er"; }
+  # Пустой или испорченный ответ: человеку — что не получилось и номер для администратора, в журнал — отметка
+  if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out"; then
+    printf '%s #%s %s: пустой или испорченный ответ\n' "$(date -Is)" "$rid" "$act" >>"$WEB_LOG"
+    out=$(jq -cn --arg a "${act#pre:}" --arg r "$rid" '{error: "Сервер не смог выполнить запрос — попробуйте ещё раз. Если повторится, сообщите администратору код \($r)", rid: $r, act: $a}')
+  fi
   adm_log_req "$2" "$out" 2>/dev/null || true
   printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
 }
@@ -49,7 +64,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -69,6 +84,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
+    adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
     *) echo "${1#adm_}" ;;
   esac
 }
@@ -86,7 +102,7 @@ web_api() {
       sub=$(jq -c --argjson i "$i" '.args.list[$i] as $x | del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {})' <<<"$q") || sub=""
       a=$(jq -r '.action' <<<"$sub" 2>/dev/null)
       if [[ -n "$a" && "$a" != multi && "$WEB_RO" == *" $a "* && "$a" != pre:* ]]; then
-        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'; printf '%s' "$out" >"$mt/$i" ) &
+        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'; printf '%s' "$out" >"$mt/$i" ) &
       else
         werr "Неизвестное действие" >"$mt/$i"
       fi
@@ -191,7 +207,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -584,6 +600,8 @@ web_api() {
     adm_monitor) web_monitor "$args" ;;
     adm_status) web_status "$args" ;;
     adm_domq) web_domq "$args" ;;
+    adm_dkim) web_dkim "$args" ;;
+    adm_av) web_av "$args" ;;
     adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)

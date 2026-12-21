@@ -482,6 +482,20 @@ print_dns_table() {
   printf '\n'
   note "⛔ Не создавайте AAAA-запись для $MAIL_HOSTNAME: почта работает только по IPv4."
   note "ℹ️  Записи TLSA (DANE) не нужны: ключ сертификата меняется при каждом продлении."
+  printf '\n   %s🛡  По желанию: DNSSEC и логотип BIMI%s\n' "$C_B" "$C_0"
+  local ex sec bimi pol
+  while read -r d; do
+    ex=$(dns_extra "$d" 2>/dev/null) || continue
+    sec=$(jq -r .dnssec <<<"$ex"); bimi=$(jq -r .bimi <<<"$ex"); pol=$(jq -r .dmarc <<<"$ex")
+    case "$sec" in
+      on)   printf '   ✅ %-22s DNSSEC включён — ответы DNS подписаны, подменить их нельзя\n' "$d" ;;
+      nods) printf '   %s⚠️  %-22s зона подписана, но регистратор не получил DS-запись — DNSSEC не действует%s\n' "$C_Y" "$d" "$C_0" ;;
+      *)    printf '   ⬜ %-22s DNSSEC выключен — включается у регистратора/DNS-хостинга одной настройкой\n' "$d" ;;
+    esac
+    if [[ -n "$bimi" ]]; then printf '   ✅ %-22s BIMI: %s\n' "$d" "$bimi"
+    elif [[ "$pol" == quarantine || "$pol" == reject ]]; then printf '   ⬜ %-22s BIMI нет — логотип: TXT default._bimi  v=BIMI1; l=https://…/logo.svg\n' "$d"
+    else printf '   ⬜ %-22s BIMI нет — сначала DMARC с p=quarantine или p=reject\n' "$d"; fi
+  done < <(mail_domains)
   note "📄 Файлы для импорта зоны (формат BIND): $DNS_DIR/import-<домен>.zone"
   note "🔁 Проверить снова: js-mail dns"
   if (( DNS_MISSING > 0 )); then

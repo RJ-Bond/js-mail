@@ -85,6 +85,19 @@ domain_submenu() {
 }
 
 
+# DNSSEC и BIMI — по желанию, на доставку не влияют. ДОМЕН → {dnssec: on|nods|off, bimi, dmarc}
+#   on — зона подписана и регистратор передал DS; nods — подписи есть, а DS у регистратора нет (защита не действует)
+dns_extra() {
+  local d="$1" z sec=off bimi dmarc
+  z=$(dns_zone_of "$d")
+  if [[ -n "$(dnsq +short DS "$z" 2>/dev/null | grep -E '^[0-9]+ ' | head -n 1)" ]]; then sec=on
+  elif [[ -n "$(dnsq +short DNSKEY "$z" 2>/dev/null | grep -E '^[0-9]+ ' | head -n 1)" ]]; then sec=nods; fi
+  bimi=$(dnsq +short TXT "default._bimi.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=BIMI1' | head -n 1 | cut -c1-400 || true)
+  dmarc=$(dnsq +short TXT "_dmarc.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=DMARC1' | head -n 1 \
+    | sed -n 's/.*[; ]p=\([a-z]*\).*/\1/Ip' | tr 'A-Z' 'a-z' || true)
+  jq -cn --arg s "$sec" --arg b "$bimi" --arg m "$dmarc" '{dnssec: $s, bimi: $b, dmarc: $m}'
+}
+
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
 # ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
 web_domdns() {
@@ -100,8 +113,16 @@ web_domdns() {
     for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
   fi
   dns_domain_rows "$d"
+  # Ключи DKIM: новые («ожидают») и уходящие помечаем; уходящие — не обязательны
+  local dkk="" dk did; did=$(st_domain_id "$d" 2>/dev/null || true)
+  [[ -z "$did" ]] || dkk=$(dkim_keys "$did" 2>/dev/null || true)
   for row in "${DNS_ROWS[@]}"; do
     IFS=$'\t' read -r req z n t v <<<"$row"
+    dk=""
+    if [[ "$n" == *._domainkey.* ]]; then
+      dk=$(awk -F'\t' -v s="${n%%._domainkey.*}" '$2 == s { print $3; exit }' <<<"$dkk")
+      [[ "$dk" != retiring && "$dk" != retired ]] || req=0
+    fi
     exp=$(dns_expect "$t" "$v"); cur=""; cut=0
     if dns_present "$t" "$n" "$exp"; then st=ok
     else
@@ -125,8 +146,8 @@ web_domdns() {
       SRV) read -r p w port val <<<"$v" ;;
     esac
     val="${val%.}"
-    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" --argjson cu "$cut" \
-      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c, cut: $cu}]' <<<"$out")
+    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" --argjson cu "$cut" --arg dk "$dk" \
+      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c, cut: $cu} + (if $dk == "" then {} else {dk: $dk} end)]' <<<"$out")
   done
   # PTR — у провайдера сервера, не у регистратора
   if (( own )); then
@@ -137,6 +158,8 @@ web_domdns() {
       '. + [{req: true, zone: "", n: $ip, full: $ip, t: "PTR", v: $h, pr: "", w: "", port: "", st: $s, cur: $c, ptr: true, nat: ($nat == "1")}]' <<<"$out")
   fi
   ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
-  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" \
-    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl}'
+  local ex; ex=$(dns_extra "$d" 2>/dev/null) && [[ -n "$ex" ]] || ex='{}'
+  [[ -z "$dkk" ]] || ex=$(jq -c --argjson k "$(dkim_status_json "$d" "$dkk" 2>/dev/null || echo null)" '. + {dkim: $k}' <<<"$ex")
+  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex}'
 }

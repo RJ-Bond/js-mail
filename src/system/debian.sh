@@ -252,9 +252,12 @@ SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 */5 * * * * root /usr/local/bin/js-mail status-page --cron >/dev/null 2>&1
+*/5 * * * * root /usr/local/bin/js-mail web-watch >> /var/log/js-mail-health.log 2>&1
 @reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
 40 3 * * * root /usr/local/bin/js-mail mail-autoclean >> /var/log/js-mail-report.log 2>&1
+50 3 * * * root /usr/local/bin/js-mail dkim cron >> /var/log/js-mail-report.log 2>&1
+20 5 3 * * root /usr/local/bin/js-mail restore-drill --cron >> /var/log/js-mail-backup.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
 5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1

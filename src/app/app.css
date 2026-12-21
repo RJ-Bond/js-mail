@@ -1182,7 +1182,7 @@ input[type=date]{min-height:44px}
 /* --- Вход и регистрация на сайте --- */
 body:has(#tabs[hidden]){--sbw:0px}
 .authc{position:relative}
-.thsw{position:absolute;top:-4px;right:0;display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line);z-index:2}
+.thsw{position:static;display:flex;width:max-content;margin:0 0 6px auto;gap:2px;padding:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line);z-index:2}
 .thsw button{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border-radius:9px}
 .thsw button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .thsw .ico{width:15px;height:15px;margin:0}
@@ -1285,7 +1285,6 @@ body:has(#tabs[hidden]){--sbw:0px}
   .axq .rst{color:#fff;opacity:.95;font-size:12.5px}
   .axq .rst.bad{color:#fecdd3}
 }
-.thsw{position:static;display:flex;width:max-content;margin:0 0 6px auto}
 @media (min-width:900px){.authg{position:relative}.authg>.authc{position:static}.authg .thsw{position:absolute;top:20px;right:20px;margin:0}}
 :root[data-theme=dark] .authx{box-shadow:inset 0 0 0 999px rgba(6,7,16,.32)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .authx{box-shadow:inset 0 0 0 999px rgba(6,7,16,.32)}}
@@ -2569,3 +2568,24 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
 .lglnk>.ico{width:18px;height:18px;flex:none;color:var(--acc);margin-top:2px}
 .lglnk b{display:block;font-size:13.5px;margin-bottom:2px}.lglnk span{color:var(--mute)}
+/* DNS: DNSSEC и BIMI */
+.dxc{display:grid;gap:10px}
+.dxr{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.dxi{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);color:var(--mute)}
+.dxi .ico{width:14px;height:14px}
+.dxi.ok{background:rgba(22,163,74,.12);color:var(--ok)}.dxi.warn{background:rgba(245,158,11,.14);color:var(--warn)}
+.dxr .mono{word-break:break-all}
+/* DNS: смена ключей DKIM */
+.dkt{display:inline-block;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
+.dkt.new{background:var(--tint);color:var(--acc)}.dkt.old{background:var(--line);color:var(--mute)}
+.dkc .btns{margin-top:10px}
+/* Антивирус */
+.avh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.avh h2{margin:0}
+.avk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.avk>div{background:var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px}
+.avk b{font-size:18px}.avk span{font-size:12px;color:var(--mute)}
+.avm{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ok)}
+.avm.bad{color:var(--bad)}.avm .ico{width:16px;height:16px;flex:none}
+.avc .btns{margin-top:12px}
+.avh .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px}.avh .pill .ico{width:12px;height:12px}

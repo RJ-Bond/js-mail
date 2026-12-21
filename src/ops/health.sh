@@ -100,6 +100,9 @@ do_health() (
     if container_running nextcloud-aio-apache; then good "Nextcloud работает"; else bad c-nc "Nextcloud остановлен"; fi
   fi
   if systemctl is-active --quiet fail2ban; then good "fail2ban активен"; else bad f2b "fail2ban не работает"; fi
+  if clam_on; then
+    if container_running "$CLAM_NAME"; then good "Антивирус ClamAV работает"; else bad c-clamav "Антивирус ClamAV остановлен — письма принимаются без проверки (js-mail antivirus on)"; fi
+  fi
   if max_configured && [[ ! -f "$BOT_OFF" ]]; then
     if bot_active; then good "Бот MAX работает"; else bad bot "Бот MAX (кнопки) не работает — js-mail bot on"; fi
     if [[ "${MAX_HOOK:-0}" == "1" ]]; then
@@ -442,6 +445,12 @@ do_health() (
     else
       good "Проверка бэкапов пройдена $(date -d "@$cts" '+%d.%m')"
     fi
+    local dts=0 dst=""
+    [[ -r "$RESTORE_DRILL_STATE" ]] && read -r dts dst _ <"$RESTORE_DRILL_STATE"
+    case "$dst" in
+      OK)   good "Репетиция восстановления пройдена $(date -d "@$dts" '+%d.%m')" ;;
+      FAIL) bad bdrill "Репетиция восстановления не пройдена (js-mail restore-drill)" ;;
+    esac
   else
     [[ "$cron_mode" == "--cron" ]] || warn "Бэкапы не настроены."
   fi
@@ -526,6 +535,7 @@ health_hint() {
     f2b*)    echo "systemctl restart fail2ban" ;;
     backup)  echo "js-mail backup" ;;
     bcheck)  echo "js-mail backup-check" ;;
+    bdrill)  echo "js-mail restore-drill" ;;
     queue)   echo "js-mail maillog — почему письма не уходят" ;;
     bl-*)    echo "проверьте IP на сайте спам-листа и запросите удаление" ;;
     disk|logs) echo "освободите место: docker system df, du -sh /var/log" ;;

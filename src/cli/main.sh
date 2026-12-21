@@ -118,6 +118,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
+  antivirus [on|off|status]   проверка вложений ClamAV (по желанию; нужно от 3 ГБ памяти)
+  restore-drill    репетиция: почта из последнего снимка поднимается временно, отчёт в MAX (cron — 3-го числа)
   restore          восстановление из S3
   migrate [status|stop]   перенос писем (imapsync) в фоне; ход переноса; остановить
   update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
@@ -143,6 +145,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
+  web-watch        сторож панели: проверить её адреса, починить пути в NPM, при сбое — сообщение в MAX (cron — раз в 5 минут)
+  dkim [status | new|activate|cancel <домен>]   смена ключей подписи DKIM в два шага: новые ключи → записи в DNS → переключение
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
   npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
@@ -199,6 +203,8 @@ main() {
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
+    restore-drill) do_restore_drill "${2:-}" ;;
+    antivirus)    require_root; do_antivirus "${2:-status}" "${3:-}" ;;
     restore)      do_restore ;;
     move)         do_move "${2:-}" ;;
     data)         do_data "${2:-}" "${3:-}" ;;
@@ -219,6 +225,8 @@ main() {
     post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
     mail-autoclean) require_root; do_mail_autoclean ;;
+    web-watch)    require_root; web_watch ;;
+    dkim)         require_root; do_dkim "${2:-status}" "${3:-}" "${4:-}" ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;

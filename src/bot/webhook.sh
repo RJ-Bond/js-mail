@@ -62,7 +62,7 @@ npm_hook_block() {
     "location ^~ /js-mail-app/ {" \
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
-    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "# js-mail-hook end"
 }
 # Старые версии (1.12–1.16 до этой правки) писали блок в «Advanced» прокси-хоста через API NPM

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.27"
+JS_VERSION="1.36.28"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -746,9 +746,12 @@ SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 */5 * * * * root /usr/local/bin/js-mail status-page --cron >/dev/null 2>&1
+*/5 * * * * root /usr/local/bin/js-mail web-watch >> /var/log/js-mail-health.log 2>&1
 @reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
 40 3 * * * root /usr/local/bin/js-mail mail-autoclean >> /var/log/js-mail-report.log 2>&1
+50 3 * * * root /usr/local/bin/js-mail dkim cron >> /var/log/js-mail-report.log 2>&1
+20 5 3 * * root /usr/local/bin/js-mail restore-drill --cron >> /var/log/js-mail-backup.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
 10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
 5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1
@@ -2238,6 +2241,181 @@ aio_child_containers() {
   docker ps --format '{{.Names}}' | grep '^nextcloud-aio-' | grep -v '^nextcloud-aio-mastercontainer$' || true
 }
 
+# Антивирус для вложений (по желанию): ClamAV проверяет входящие письма через milter Stalwart.
+# Письмо с вирусом отклоняется ещё при приёме (отправитель получит отказ). Если ClamAV не отвечает
+# (запускается, обновляет базы, нехватка памяти) — письмо принимается без проверки: почта не теряется.
+# Базы сигнатур занимают ~1,1 ГБ памяти, поэтому включение проверяет свободную память.
+CLAM_NAME="js-mail-clamav"
+CLAM_IMAGE="clamav/clamav:stable"
+CLAM_VOL="js-mail-clamav-db"
+CLAM_DIR="$BASE_DIR/clamav"
+CLAM_STATE="$BASE_DIR/av-state"
+CLAM_MIN_MB=1400     # свободной памяти перед включением
+CLAM_TOTAL_MB=3000   # всего памяти на сервере
+
+clam_milter_id() {
+  st_cli query mtamilter --json 2>/dev/null | jq -r --arg h "$CLAM_NAME" 'select(.host == $h) | .id' 2>/dev/null | head -n 1
+}
+clam_on() { docker inspect "$CLAM_NAME" >/dev/null 2>&1; }
+clam_mem() { # → «всего свободно» в МБ
+  awk '/^MemTotal:/ { t = int($2 / 1024) } /^MemAvailable:/ { a = int($2 / 1024) } END { print t + 0, a + 0 }' /proc/meminfo
+}
+# Хватит ли памяти. Ошибка — текстом в stdout
+clam_mem_ok() {
+  local t a
+  read -r t a <<<"$(clam_mem)"
+  (( t >= CLAM_TOTAL_MB )) || { echo "На сервере ${t} МБ памяти — антивирусу нужно от ${CLAM_TOTAL_MB} МБ всего (базы сигнатур занимают ~1,1 ГБ)"; return 1; }
+  (( a >= CLAM_MIN_MB )) || { echo "Свободно ${a} МБ памяти, нужно ${CLAM_MIN_MB} МБ: базы сигнатур занимают ~1,1 ГБ"; return 1; }
+}
+clam_state() { # СОСТОЯНИЕ ТЕКСТ
+  jq -cn --arg s "$1" --arg m "$2" --arg t "$(date +%s)" '{st: $s, msg: $m, upd: ($t | tonumber)}' >"$CLAM_STATE.tmp" && mv -f "$CLAM_STATE.tmp" "$CLAM_STATE"
+}
+
+clam_write_conf() {
+  mkdir -p "$CLAM_DIR"
+  # Настройки clamd — из образа; базы перечитываются без второй копии в памяти (иначе пик ~2,5 ГБ)
+  docker run --rm --entrypoint cat "$CLAM_IMAGE" /etc/clamav/clamd.conf 2>/dev/null \
+    | sed '/^ConcurrentDatabaseReload/d' >"$CLAM_DIR/clamd.conf.tmp" || return 1
+  grep -q '^LocalSocket' "$CLAM_DIR/clamd.conf.tmp" || { rm -f "$CLAM_DIR/clamd.conf.tmp"; return 1; }
+  printf 'ConcurrentDatabaseReload no\n' >>"$CLAM_DIR/clamd.conf.tmp"
+  mv -f "$CLAM_DIR/clamd.conf.tmp" "$CLAM_DIR/clamd.conf"
+  cat >"$CLAM_DIR/clamav-milter.conf" <<EOF
+# js-mail: проверка писем для Stalwart
+MilterSocket inet:7357
+User clamav
+ClamdSocket unix:$(sed -n 's/^LocalSocket[[:space:]]*//p' "$CLAM_DIR/clamd.conf" | head -n 1)
+OnClean Accept
+OnInfected Reject
+OnFail Accept
+RejectMsg Message rejected: virus found (%v)
+AddHeader Replace
+LogFile /var/log/clamav/milter.log
+LogTime yes
+LogInfected Basic
+MaxFileSize 30M
+EOF
+  chmod 644 "$CLAM_DIR/clamd.conf" "$CLAM_DIR/clamav-milter.conf"
+}
+
+# Включение. Ошибка — текстом в stdout
+clam_enable() {
+  local force="${1:-0}" e i id
+  container_running stalwart-mail || { echo "Stalwart не запущен"; return 1; }
+  if ! clam_on && [[ "$force" != 1 ]]; then e=$(clam_mem_ok) || { echo "$e"; return 1; }; fi
+  clam_state run "Скачиваю ClamAV"
+  docker pull -q "$CLAM_IMAGE" >/dev/null 2>&1 || docker image inspect "$CLAM_IMAGE" >/dev/null 2>&1 || { echo "Не удалось скачать образ $CLAM_IMAGE"; return 1; }
+  clam_write_conf || { echo "Не удалось подготовить настройки ClamAV"; return 1; }
+  docker rm -f "$CLAM_NAME" >/dev/null 2>&1 || true
+  # Том для баз: при первом подключении Docker копирует в него базы из образа — проверка работает сразу
+  docker run -d --name "$CLAM_NAME" --network proxy-net --restart unless-stopped \
+    --memory 2g --log-opt max-size=5m --log-opt max-file=2 -e CLAMAV_NO_MILTERD=false \
+    -v "$CLAM_VOL:/var/lib/clamav" -v "$CLAM_DIR/clamd.conf:/etc/clamav/clamd.conf:ro" \
+    -v "$CLAM_DIR/clamav-milter.conf:/etc/clamav/clamav-milter.conf:ro" "$CLAM_IMAGE" >/dev/null 2>&1 \
+    || { echo "Контейнер ClamAV не запустился"; return 1; }
+  clam_state run "Загружаю базы сигнатур — около минуты"
+  for i in $(seq 1 60); do
+    docker exec "$CLAM_NAME" clamdscan --ping 1 >/dev/null 2>&1 && break
+    container_running "$CLAM_NAME" || break
+    sleep 5
+  done
+  docker exec "$CLAM_NAME" clamdscan --ping 1 >/dev/null 2>&1 \
+    || { echo "ClamAV не загрузил базы: $(docker logs --tail 2 "$CLAM_NAME" 2>&1 | tr '\n' ' ' | cut -c1-160)"; docker rm -f "$CLAM_NAME" >/dev/null 2>&1; return 1; }
+  clam_state run "Подключаю к почте"
+  id=$(clam_milter_id)
+  if [[ -z "$id" ]]; then
+    st_cli create mtamilter --json "$(jq -cn --arg h "$CLAM_NAME" '{host: $h, port: 7357, enable: {else: "true"}, stages: {data: true},
+        tempFailOnError: false, protocolVersion: "v6", useTls: false, allowInvalidCerts: false,
+        connectTimeout: 10000, commandTimeout: 30000, dataTimeout: 120000, maxResponseSize: 52428800}')" >/dev/null 2>&1 \
+      || { echo "Stalwart не принял подключение антивируса"; docker rm -f "$CLAM_NAME" >/dev/null 2>&1; return 1; }
+    st_reload >/dev/null 2>&1 || true
+  fi
+}
+
+clam_disable() {
+  local id
+  id=$(clam_milter_id)
+  if [[ -n "$id" ]]; then
+    st_cli delete mtamilter --ids "$id" >/dev/null 2>&1 || { echo "Stalwart не отключил антивирус"; return 1; }
+    st_reload >/dev/null 2>&1 || true
+  fi
+  docker rm -f "$CLAM_NAME" >/dev/null 2>&1 || true
+  docker volume rm "$CLAM_VOL" >/dev/null 2>&1 || true
+  rm -rf "$CLAM_DIR"
+}
+
+# → JSON {on, run, mem (МБ занято), found (с включения), db (дата баз), free, total, st}
+clam_status_json() {
+  local on=0 run=0 mem="" found=0 db="" t a st
+  read -r t a <<<"$(clam_mem)"
+  if clam_on; then
+    on=1
+    if container_running "$CLAM_NAME"; then
+      run=1
+      mem=$(docker stats --no-stream --format '{{.MemUsage}}' "$CLAM_NAME" 2>/dev/null | awk '{ v = $1; u = v; gsub(/[0-9.]/, "", u); gsub(/[^0-9.]/, "", v);
+        if (u ~ /^G/) v *= 1024; else if (u ~ /^K/) v /= 1024; printf "%d", v }' || true)
+      found=$(docker exec "$CLAM_NAME" sh -c 'grep -ci "infected" /var/log/clamav/milter.log 2>/dev/null' 2>/dev/null || echo 0)
+      db=$(docker exec "$CLAM_NAME" sh -c 'ls -t /var/lib/clamav/daily.c[lv]d 2>/dev/null | head -n 1 | xargs -r stat -c %Y' 2>/dev/null || true)
+    fi
+  fi
+  st=$(jq -c '.' "$CLAM_STATE" 2>/dev/null || echo null)
+  jq -cn --argjson on "$on" --argjson run "$run" --arg mem "$mem" --arg f "${found//[^0-9]/}" --arg db "$db" --argjson t "${t:-0}" --argjson a "${a:-0}" \
+    --argjson st "$st" --argjson need "$CLAM_MIN_MB" --argjson tot "$CLAM_TOTAL_MB" \
+    '{on: ($on == 1), run: ($run == 1), mem: ($mem | tonumber? // null), found: ($f | tonumber? // 0), db: ($db | tonumber? // null),
+      total: $t, free: $a, need: $need, needTotal: $tot, st: $st}'
+}
+
+do_antivirus() {
+  local sub="${1:-status}" r j
+  case "$sub" in
+    on)
+      acquire_lock
+      if r=$(clam_enable "$([[ "${2:-}" == --force ]] && echo 1 || echo 0)"); then
+        clam_state ok "Антивирус включён"
+        ok "Антивирус ClamAV включён: входящие письма с вирусами отклоняются при приёме."
+        note "Базы сигнатур обновляются сами. Выключить: js-mail antivirus off"
+        notify_info "$(mx_msg "🦠" "Антивирус включён" "Входящие письма проверяет ClamAV: письма с вирусами отклоняются при приёме.")" || true
+      else
+        clam_state fail "$r"; die "$r"
+      fi ;;
+    off)
+      acquire_lock
+      r=$(clam_disable) || die "$r"
+      clam_state ok "Антивирус выключен"
+      ok "Антивирус выключен, память освобождена." ;;
+    status)
+      j=$(clam_status_json)
+      if jq -e '.on' >/dev/null <<<"$j"; then
+        jq -r '"Антивирус ClamAV: " + (if .run then "работает" else "остановлен" end)
+          + (if .mem then ", память \(.mem) МБ" else "" end) + ", найдено вирусов: \(.found)"
+          + (if .db then ", базы от " + (.db | strftime("%d.%m.%Y")) else "" end)' <<<"$j"
+      else
+        jq -r '"Антивирус выключен. Памяти: всего \(.total) МБ, свободно \(.free) МБ (нужно \(.needTotal) и \(.need)). Включить: js-mail antivirus on"' <<<"$j"
+      fi ;;
+    *) die "Использование: js-mail antivirus [status | on [--force] | off]" ;;
+  esac
+}
+
+# Мини-приложение: ARGS{op: status|on|off}
+web_av() {
+  local op e
+  op=$(jq -r '.op // "status"' <<<"$1")
+  case "$op" in
+    status) ;;
+    on)
+      jq -e '.st == "run" and ((now - (.upd // 0)) < 900)' "$CLAM_STATE" >/dev/null 2>&1 && { werr "Антивирус уже включается"; return; }
+      clam_on || { e=$(clam_mem_ok) || { werr "$e"; return; }; }
+      clam_state run "Начинаю"
+      if ! { command -v systemd-run >/dev/null 2>&1 && systemd-run --quiet --collect --unit "js-mail-av-$(date +%s)" \
+            ${JS_MAX_API:+--setenv=JS_MAX_API="$JS_MAX_API"} "$LINK_PATH" antivirus on >/dev/null 2>&1; }; then
+        setsid "$LINK_PATH" antivirus on </dev/null >/dev/null 2>&1 &
+      fi ;;
+    off)
+      e=$(clam_disable) || { werr "$e"; return; }
+      clam_state ok "Антивирус выключен" ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  clam_status_json
+}
 # ============================================================================
 # Установка и сведения
 # ============================================================================
@@ -2722,6 +2900,20 @@ print_dns_table() {
   printf '\n'
   note "⛔ Не создавайте AAAA-запись для $MAIL_HOSTNAME: почта работает только по IPv4."
   note "ℹ️  Записи TLSA (DANE) не нужны: ключ сертификата меняется при каждом продлении."
+  printf '\n   %s🛡  По желанию: DNSSEC и логотип BIMI%s\n' "$C_B" "$C_0"
+  local ex sec bimi pol
+  while read -r d; do
+    ex=$(dns_extra "$d" 2>/dev/null) || continue
+    sec=$(jq -r .dnssec <<<"$ex"); bimi=$(jq -r .bimi <<<"$ex"); pol=$(jq -r .dmarc <<<"$ex")
+    case "$sec" in
+      on)   printf '   ✅ %-22s DNSSEC включён — ответы DNS подписаны, подменить их нельзя\n' "$d" ;;
+      nods) printf '   %s⚠️  %-22s зона подписана, но регистратор не получил DS-запись — DNSSEC не действует%s\n' "$C_Y" "$d" "$C_0" ;;
+      *)    printf '   ⬜ %-22s DNSSEC выключен — включается у регистратора/DNS-хостинга одной настройкой\n' "$d" ;;
+    esac
+    if [[ -n "$bimi" ]]; then printf '   ✅ %-22s BIMI: %s\n' "$d" "$bimi"
+    elif [[ "$pol" == quarantine || "$pol" == reject ]]; then printf '   ⬜ %-22s BIMI нет — логотип: TXT default._bimi  v=BIMI1; l=https://…/logo.svg\n' "$d"
+    else printf '   ⬜ %-22s BIMI нет — сначала DMARC с p=quarantine или p=reject\n' "$d"; fi
+  done < <(mail_domains)
   note "📄 Файлы для импорта зоны (формат BIND): $DNS_DIR/import-<домен>.zone"
   note "🔁 Проверить снова: js-mail dns"
   if (( DNS_MISSING > 0 )); then
@@ -5821,7 +6013,7 @@ input[type=date]{min-height:44px}
 /* --- Вход и регистрация на сайте --- */
 body:has(#tabs[hidden]){--sbw:0px}
 .authc{position:relative}
-.thsw{position:absolute;top:-4px;right:0;display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line);z-index:2}
+.thsw{position:static;display:flex;width:max-content;margin:0 0 6px auto;gap:2px;padding:3px;border-radius:12px;background:var(--bg);border:1px solid var(--line);z-index:2}
 .thsw button{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border-radius:9px}
 .thsw button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .thsw .ico{width:15px;height:15px;margin:0}
@@ -5924,7 +6116,6 @@ body:has(#tabs[hidden]){--sbw:0px}
   .axq .rst{color:#fff;opacity:.95;font-size:12.5px}
   .axq .rst.bad{color:#fecdd3}
 }
-.thsw{position:static;display:flex;width:max-content;margin:0 0 6px auto}
 @media (min-width:900px){.authg{position:relative}.authg>.authc{position:static}.authg .thsw{position:absolute;top:20px;right:20px;margin:0}}
 :root[data-theme=dark] .authx{box-shadow:inset 0 0 0 999px rgba(6,7,16,.32)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .authx{box-shadow:inset 0 0 0 999px rgba(6,7,16,.32)}}
@@ -7208,6 +7399,27 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
 .lglnk>.ico{width:18px;height:18px;flex:none;color:var(--acc);margin-top:2px}
 .lglnk b{display:block;font-size:13.5px;margin-bottom:2px}.lglnk span{color:var(--mute)}
+/* DNS: DNSSEC и BIMI */
+.dxc{display:grid;gap:10px}
+.dxr{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.dxi{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);color:var(--mute)}
+.dxi .ico{width:14px;height:14px}
+.dxi.ok{background:rgba(22,163,74,.12);color:var(--ok)}.dxi.warn{background:rgba(245,158,11,.14);color:var(--warn)}
+.dxr .mono{word-break:break-all}
+/* DNS: смена ключей DKIM */
+.dkt{display:inline-block;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
+.dkt.new{background:var(--tint);color:var(--acc)}.dkt.old{background:var(--line);color:var(--mute)}
+.dkc .btns{margin-top:10px}
+/* Антивирус */
+.avh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.avh h2{margin:0}
+.avk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.avk>div{background:var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px}
+.avk b{font-size:18px}.avk span{font-size:12px;color:var(--mute)}
+.avm{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ok)}
+.avm.bad{color:var(--bad)}.avm .ico{width:16px;height:16px;flex:none}
+.avc .btns{margin-top:12px}
+.avh .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px}.avh .pill .ico{width:12px;height:12px}
 </style>
 </head>
 <body>
@@ -7228,7 +7440,10 @@ const W = window.WebApp || null;
 const $ = (s) => document.querySelector(s);
 const e = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // Ошибка скрипта — на экран, а не вечная «Загрузка…»
-window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>'; });
+// Без встроенных обработчиков (CSP без 'unsafe-inline'): кнопка «Повторить» и картинки, которых нет
+document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest("[data-reload]")) location.reload(); });
+document.addEventListener("error", (ev) => { const t = ev.target; if (t && t.tagName === "IMG" && t.hasAttribute("data-hide")) t.parentNode.classList.add("none"); }, true);
+window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button data-reload>Повторить</button></div></div>'; });
 function unsplash() { const s = $("#splash"); if (!s) return; s.classList.add("out"); setTimeout(() => s.remove(), 400); }
 const wide = () => !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
 // Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
@@ -7243,6 +7458,8 @@ let TOKEN = hp.get("t") || "";
 // В обычном браузере — сохранённый вход с сайта (30 дней)
 const INMAX = () => !!(W && W.initData);
 if (!SID && !TOKEN && !INMAX()) SID = sget(LS, "jsm_wsid");
+// Вход с сайта (не MAX): старый токен «w.…» или метка cookie «c.…»
+function WSID() { return !!SID && (SID.startsWith("w.") || SID.startsWith("c.")); }
 if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
 
 // Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
@@ -7266,7 +7483,7 @@ function preMulti(list, quiet) {
 // Запомненный вход и MAX — до 2 суток на устройстве, иначе только до закрытия вкладки
 const BC = {
   st: () => (INMAX() || sget(LS, "jsm_wsid") ? LS : SS),
-  who: () => { try { return SID.startsWith("w.") ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
+  who: () => { try { return WSID() ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
   keep: ["me", "my", "my_more", "myfolders", "mymails", "dash"],
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
   put(a, x, r) {
@@ -7310,11 +7527,12 @@ async function call0(action, args) {
   finally { clearTimeout(tm); }
   if (r.status === 401) {
     BC.clear();
-    if (SID && SID.startsWith("w.")) sset(LS, "jsm_wsid", "");
+    if (WSID()) sset(LS, "jsm_wsid", "");
     if (SID) { SID = ""; sset(SS, "jsm_sid", ""); if (W && W.initData) return call(action, args); }
     throw new Error("auth");
   }
-  if (o.sid) { SID = o.sid; sset(SS, "jsm_sid", SID); if (SID.startsWith("w.")) sset(LS, "jsm_wsid", SID); }
+  // Вход сайта: сервер держит его в cookie (HttpOnly), здесь — только метка «c.…»; «Не запоминать» — метка лишь в сессии
+  if (o.sid && o.sid !== SID) { const rem = !!sget(LS, "jsm_wsid"); SID = o.sid; sset(SS, "jsm_sid", SID); if (WSID() && rem) sset(LS, "jsm_wsid", SID); }
   if (o.error) throw new Error(o.error);
   return o;
 }
@@ -8103,7 +8321,7 @@ ILL.list = '<rect x="48" y="18" width="64" height="68" rx="10" fill="var(--card)
 const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
 // Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
-const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'none\')">' + (alt || "") + "</span>";
+const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" data-hide>' + (alt || "") + "</span>";
 const empty = (icn, title, text, btn, pk) => '<div class="empty">' + (pk ? pic(pk, ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") : ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
 // Ошибка загрузки с понятным объяснением
 const errBox = (msg, auth) => '<div class="card errb">' + (auth ? '<div class="eic bad">' + ic("lock") + "</div>" : pic("offline", '<div class="eic bad">' + ic("cloudoff") + "</div>")) + "<b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
@@ -9898,13 +10116,57 @@ async function domDnsPage(dom, o) {
   const txtParts = (v) => (v.match(/.{1,250}/g) || []).map((x) => '"' + x + '"').join(" ");
   const card = (r) => {
     const s = st[r.st] || st.miss, opt = !r.req;
-    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
+    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + (r.dk === "pending" ? ' <i class="dkt new">новый ключ</i>' : r.dk === "retiring" ? ' <i class="dkt old">старый ключ</i>' : "") + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
       (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
           fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
         : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true) + (r.t === "TXT" && r.v.length > 120 ? '<div class="muted dprh">Длина ' + r.v.length + " " + plural(r.v.length, "символ", "символа", "символов") + " — копируйте кнопкой, не вручную; у регистратора должно получиться столько же.</div>" : "")) +
       (r.t === "TXT" && r.v.length > 255 ? '<div class="dfl dtxp"><span class="k">Частями</span><span class="v mono">' + e(txtParts(r.v)) + "</span>" + cp(txtParts(r.v), "значение частями") + '</div><div class="muted dprh">Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.</div>' : "") +
       (r.st === "diff" && r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Запись обрезана:</b> в DNS только " + r.cut + " символов из " + r.v.replace(/ /g, "").length + ". Регистратор сократил длинное значение — подпись писем не сходится, Gmail кладёт их в спам. Удалите запись и добавьте заново значением «Частями» выше.</div></div>" : "") +
       (r.st === "diff" && r.cur && !r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
+  };
+  // Смена ключей DKIM: новые ключи «ожидают» → записи в DNS → переключение; старые неделю остаются в DNS
+  const dkCard = () => {
+    const k = (R.ex || {}).dkim;
+    if (!k || !k.keys || !k.keys.length) return "";
+    const dt = (s) => new Date(s * 1000).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    const miss = k.keys.filter((x) => x.st === "pending" && !x.dns).length;
+    let body, btn = "";
+    if (k.pend) {
+      body = k.ready ? "Записи новых ключей уже видны в DNS. Переключите подпись — письма начнут подписываться новыми ключами, а старые ещё 7 дней останутся в DNS для писем в пути."
+        : "Добавьте у регистратора " + (miss === 1 ? "запись" : miss + " " + plural(miss, "запись", "записи", "записей")) + " с пометкой «новый ключ» выше. Пока их нет в DNS, письма подписываются старыми ключами — ничего не сломается.";
+      btn = '<button id="dka"' + (k.ready ? "" : " disabled") + ">" + ic("check") + 'Переключить подпись</button><button class="sec" id="dkc">Отменить</button>';
+    } else if (k.till) {
+      body = "Письма подписываются новыми ключами с " + dt(k.since) + ". Старые ключи Stalwart удалит " + dt(k.till) + " — после этого удалите у регистратора записи с пометкой «старый ключ».";
+    } else {
+      body = "Ключам " + k.age + " " + plural(k.age, "день", "дня", "дней") + ". " + (k.age >= 365 ? "Пора сменить: ключи подписи принято менять раз в год." : "Менять ключи принято раз в год — js-mail напомнит.");
+      btn = '<button class="' + (k.age >= 365 ? "" : "sec") + '" id="dkn">' + ic("key") + "Сменить ключ</button>";
+    }
+    return '<div class="lbl">Ключ подписи DKIM</div><div class="card dkc' + (k.age >= 365 && !k.pend ? " st-warn" : "") + '"><div class="muted">' + body + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+  };
+  const dkRun = async (op, b) => {
+    if (op === "new" && !(await ask("Сменить ключ подписи DKIM для " + dom + "? Сначала создадутся новые ключи — их записи нужно будет добавить у регистратора. Подпись переключится, только когда записи появятся в DNS.", { ok: "Создать ключи" }))) return;
+    if (op === "cancel" && !(await ask("Отменить смену ключей? Новые ключи удалятся, их записи у регистратора можно будет удалить.", { ok: "Отменить смену", danger: true }))) return;
+    if (b) b.disabled = true;
+    try {
+      await call("adm_dkim", { dom: dom, op: op });
+      hap("n", "success");
+      toast(op === "new" ? "Новые ключи созданы — добавьте записи в DNS" : op === "activate" ? "Письма подписываются новыми ключами" : "Смена ключей отменена");
+      await load(false);
+    } catch (x) { fail(x); if (b) b.disabled = false; }
+  };
+  // DNSSEC и BIMI — по желанию: подпись ответов DNS и логотип отправителя в почтовых программах
+  const exCard = () => {
+    const x = R.ex || {};
+    if (!x.dnssec) return "";
+    const row = (s, t, d) => '<div class="dxr"><span class="dxi ' + s + '">' + ic(s === "ok" ? "check" : s === "warn" ? "x" : "plus") + "</span><div><b>" + t + '</b><div class="muted">' + d + "</div></div></div>";
+    const sec = x.dnssec === "on" ? row("ok", "DNSSEC включён", "Ответы DNS подписаны — подменить адрес сервера или MX-запись по дороге нельзя.")
+      : x.dnssec === "nods" ? row("warn", "DNSSEC: не хватает DS-записи", "Зона подписана, но регистратор не получил DS-запись — защита не действует. Скопируйте DS из панели DNS-хостинга в панель регистратора (или включите DNSSEC там, где куплен домен).")
+      : row("off", "DNSSEC выключен", "Подпись ответов DNS. Включается у регистратора или DNS-хостинга одной настройкой; на доставку писем не влияет, но защищает от подмены записей.");
+    const strict = x.dmarc === "quarantine" || x.dmarc === "reject";
+    const bimi = x.bimi ? row("ok", "Логотип BIMI есть", '<span class="mono">' + e(x.bimi) + "</span>")
+      : row("off", "Логотип BIMI", strict ? 'Почтовые программы могут показывать ваш логотип рядом с письмами. Положите логотип в формате SVG Tiny PS на сайт и добавьте TXT-запись <b>default._bimi</b> со значением <span class="mono">v=BIMI1; l=https://ваш-сайт/logo.svg</span>. Gmail и Apple дополнительно требуют платный сертификат VMC.'
+        : "Нужен DMARC с политикой quarantine или reject — сейчас " + (x.dmarc ? "p=" + e(x.dmarc) : "DMARC не найден") + ".");
+    return '<div class="lbl">Дополнительная защита</div><div class="card dxc">' + sec + bimi + "</div>";
   };
   const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
   const draw = () => {
@@ -9918,9 +10180,11 @@ async function domDnsPage(dom, o) {
       (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</div>" +
       '<div class="lbl">Обязательные</div>' + req.map(card).join("") +
       (opt.length ? '<details class="ddo"' + (done ? " open" : "") + '><summary class="lbl">По желанию: автонастройка программ и защита доставки · ' + opt.filter((r) => r.st === "ok").length + " из " + opt.length + "</summary>" + opt.map(card).join("") + "</details>" : "") +
+      dkCard() + exCard() +
       '<div class="muted ddf">⛔ Не создавайте AAAA-запись для ' + e(R.host) + ": почта работает только по IPv4.</div>";
     pg.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { hap("s"); copyText(b.dataset.cp); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1200); }));
     pg.querySelector("#ddr").onclick = () => load(true);
+    [["#dkn", "new"], ["#dka", "activate"], ["#dkc", "cancel"]].forEach(([s, op]) => { const b = pg.querySelector(s); if (b) b.onclick = () => dkRun(op, b); });
     pg.querySelector("#ddz").onclick = () => copyText(zoneTxt(), "Записи скопированы — формат зоны BIND, подходит для импорта");
     tick();
   };
@@ -10551,7 +10815,7 @@ function csvParse(t) {
 function cfgExtra(k, el) {
   if (!el) return;
   if (k === "c_mail") return queueCard(el);
-  if (k === "c_guard") return ipsCard(el);
+  if (k === "c_guard") { const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
   if (k === "c_backup") return restoreCard(el);
   if (k === "c_upd") return newsCard(el);
   if (k === "c_access") return webHostCard(el);
@@ -10700,13 +10964,64 @@ async function ipsCard(el) {
 }
 
 // 4. Восстановление ящика из бэкапа
+// Антивирус ClamAV для вложений: включение фоном (скачать образ, загрузить базы), память, найденные вирусы
+async function avCard(el) {
+  let r; try { r = await call0("adm_av", { op: "status" }); } catch (x) { return; }
+  let pt = 0;
+  const run = () => r.st && r.st.st === "run" && Date.now() / 1000 - (r.st.upd || 0) < 900;
+  const draw = () => {
+    if (!el.isConnected) return;
+    const memOk = r.total >= r.needTotal && r.free >= r.need;
+    let body, btn = "", pill;
+    if (run()) {
+      pill = '<span class="pill warn">' + ic("refresh", "spin") + "включается</span>";
+      body = '<div class="muted">' + e(r.st.msg || "") + ". Почта работает как обычно.</div>";
+    } else if (r.on) {
+      pill = '<span class="pill ' + (r.run ? "ok" : "bad") + '">' + ic(r.run ? "check" : "x") + (r.run ? "проверяет письма" : "остановлен") + "</span>";
+      body = '<div class="avk"><div><b>' + (r.found || 0) + '</b><span>' + plural(r.found || 0, "вирус отклонён", "вируса отклонено", "вирусов отклонено") + "</span></div>" +
+        (r.mem ? "<div><b>" + (r.mem >= 1024 ? (r.mem / 1024).toFixed(1) + " ГБ" : r.mem + " МБ") + "</b><span>памяти</span></div>" : "") +
+        (r.db ? "<div><b>" + fmtD(r.db) + "</b><span>базы сигнатур</span></div>" : "") + "</div>" +
+        '<div class="muted">' + (r.run ? "Письма с вирусами отклоняются при приёме — отправитель получит отказ. Если антивирус не ответит, письмо примется без проверки." : "Письма сейчас принимаются без проверки. Включите заново или проверьте память сервера.") + "</div>";
+      btn = (r.run ? "" : '<button id="avon">' + ic("refresh") + "Запустить заново</button>") + '<button class="sec" id="avoff">Выключить</button>';
+    } else {
+      pill = '<span class="pill">выключен</span>';
+      body = '<div class="muted">ClamAV проверит вложения входящих писем и отклонит письма с вирусами. Базы сигнатур занимают около 1,1 ГБ памяти и обновляются сами.</div>' +
+        '<div class="avm' + (memOk ? "" : " bad") + '">' + ic(memOk ? "check" : "x") + "<span>Память: всего " + (r.total / 1024).toFixed(1) + " ГБ, свободно " + (r.free / 1024).toFixed(1) + " ГБ" + (memOk ? " — хватает" : " — нужно от " + (r.needTotal / 1024).toFixed(0) + " ГБ всего и " + (r.need / 1024).toFixed(1) + " ГБ свободно") + "</span></div>";
+      btn = '<button id="avon"' + (memOk ? "" : " disabled") + ">" + ic("shield") + "Включить антивирус</button>";
+    }
+    const err = r.st && r.st.st === "fail" && Date.now() / 1000 - (r.st.upd || 0) < 3600 ? '<div class="rsdone bad">' + ic("x") + "<span>" + e(r.st.msg || "") + "</span></div>" : "";
+    el.innerHTML = '<div class="card avc"><div class="avh"><h2>' + ic("shield") + " Антивирус для вложений</h2>" + pill + "</div>" + err + body + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+    const on = el.querySelector("#avon"), off = el.querySelector("#avoff");
+    if (on) on.onclick = async () => {
+      if (!r.on && !(await ask("Включить антивирус ClamAV? Займёт 1–3 минуты: скачается программа и загрузятся базы сигнатур (~1,1 ГБ памяти).", { ok: "Включить" }))) return;
+      on.disabled = true;
+      try { r = await call("adm_av", { op: "on" }); draw(); poll(); } catch (x) { fail(x); on.disabled = false; }
+    };
+    if (off) off.onclick = async () => {
+      if (!(await ask("Выключить антивирус? Письма будут приниматься без проверки вложений, память освободится.", { ok: "Выключить", danger: true }))) return;
+      off.disabled = true;
+      try { r = await call("adm_av", { op: "off" }); toast("Антивирус выключен"); draw(); } catch (x) { fail(x); off.disabled = false; }
+    };
+  };
+  const poll = () => {
+    clearTimeout(pt);
+    if (!run()) return;
+    pt = setTimeout(async () => {
+      if (!el.isConnected) return;
+      try { r = await call0("adm_av", { op: "status" }); } catch (x) { return poll(); }
+      if (!run() && r.on && r.run) { hap("n", "success"); toast("Антивирус включён"); }
+      draw(); poll();
+    }, 4000);
+  };
+  draw(); poll();
+}
 async function restoreCard(el) {
   el.innerHTML = '<div class="card" id="rsc"><h2>' + ic("cloud") + ' Вернуть письма одного ящика</h2><div class="muted">Письма ящика из выбранного бэкапа вернутся в папку «Восстановлено ДД.ММ.ГГГГ». Остальная почта и сам ящик не меняются — ничего не перезаписывается.</div><div id="rsb">' + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div></div>";
   const b = el.querySelector("#rsb");
   const status = async () => {
     let s; try { s = (await call("adm_restore", { op: "status" })).st; } catch (x) { s = null; }
     if (s && s.st === "run" && Date.now() / 1000 - (s.upd || 0) < 1800) {
-      b.innerHTML = '<div class="rsst"><span class="spin"></span><div><b>Восстанавливаю ' + e(s.addr) + "</b><div class=\"muted\">" + e(s.msg || "") + (s.tot ? " · " + s.n + " из " + s.tot : "") + "</div></div></div>";
+      b.innerHTML = '<div class="rsst">' + ic("refresh", "spin") + '<div><b>Восстанавливаю ' + e(s.addr) + "</b><div class=\"muted\">" + e(s.msg || "") + (s.tot ? " · " + s.n + " из " + s.tot : "") + "</div></div></div>";
       setTimeout(() => { if (document.body.contains(b)) status(); }, 5000);
       return true;
     }
@@ -12790,7 +13105,7 @@ function howto(p) {
   const cur = list.find((x) => x[0] === c) || ["", ""];
   return '<div class="card"><h2>Почтовая программа</h2>' +
     (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '"><b>' + x[1] + "</b><span>" + x[2] + "</span></button>").join("") + "</div>" : "") +
-    '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" onerror="this.parentNode.classList.add(\'none\')"><div class="ph">' + ic(p === "android" || p === "iphone" ? "phone" : p === "web" ? "globe" : "laptop") + "<b>" + e(cur[1]) + "</b><span>" + e(cur[2]) + "</span></div></figure>" +
+    '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" data-hide><div class="ph">' + ic(p === "android" || p === "iphone" ? "phone" : p === "web" ? "globe" : "laptop") + "<b>" + e(cur[1]) + "</b><span>" + e(cur[2]) + "</span></div></figure>" +
     '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div></div>";
 }
 // Насколько почта настроена: по входам с устройств и настройкам ящика
@@ -14006,6 +14321,7 @@ async function pre(action, args) {
   catch (x) { throw new Error("Нет связи с сервером"); }
   if (o.error) { const er = new Error(o.error); er.wait = o.wait; er.left = o.left; er.need2fa = o.need2fa; er.lnk = o.lnk; throw er; }
   // «Не запоминать»: сессия только до закрытия вкладки
+  // Сам вход — в cookie (HttpOnly), здесь только метка «c.…»
   if (o.wsid) { SID = o.wsid; sset(SS, "jsm_sid", SID); sset(LS, "jsm_wsid", args && args.rem === false ? "" : SID); }
   return o;
 }
@@ -14018,6 +14334,7 @@ async function loggedIn(then) {
 }
 async function webLogout() {
   if (!(await ask("Выйти из почты на этом устройстве?"))) return;
+  try { await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logout: 1 }) }); } catch (x) { /* нет связи — cookie истечёт сама */ }
   sset(LS, "jsm_wsid", ""); sset(SS, "jsm_sid", ""); SID = ""; BC.clear();
   location.reload();
 }
@@ -14794,6 +15111,35 @@ web_selftest() {
   [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_app_url)" 2>/dev/null)" == "200" ]]
 }
 
+# ---- Сторож панели (cron, раз в 5 минут): оба адреса открываются и отвечают; пропали пути в NPM
+# (так было, когда NPM перезагружался после выпуска сертификата) — дописываем и проверяем снова.
+# Не починилось — одно сообщение в MAX, следующее не раньше чем через 6 часов; починилось — сообщаем.
+WEB_WATCH_STATE="$BASE_DIR/web-watch"
+web_watch_ok() { web_selftest && { [[ -z "${WEB_HOST:-}" ]] || web_host_test "$WEB_HOST"; }; }
+web_watch() {
+  web_on || return 0
+  container_running npm || return 0
+  hook_load
+  local was="" why=""
+  [[ -s "$WEB_WATCH_STATE" ]] && was=$(cut -d' ' -f1 "$WEB_WATCH_STATE")
+  if web_watch_ok; then
+    if [[ -n "$was" ]]; then rm -f "$WEB_WATCH_STATE"; notify_info "$(mx_msg "✅" "Панель снова открывается" "$(web_url)")"; printf '%s панель: снова работает\n' "$(date -Is)"; fi
+    return 0
+  fi
+  # Самопочинка: приёмник и пути в NPM
+  hook_container >/dev/null 2>&1 || true
+  npm_hook_location on >/dev/null 2>&1 || true
+  sleep 3
+  if web_watch_ok; then printf '%s панель: пути в NPM восстановлены\n' "$(date -Is)"; [[ -z "$was" ]] || rm -f "$WEB_WATCH_STATE"; return 0; fi
+  web_selftest || why="$(web_app_url) не отвечает"
+  [[ -z "${WEB_HOST:-}" ]] || web_host_test "$WEB_HOST" || why="${why:+$why; }https://$WEB_HOST/ не отвечает"
+  printf '%s панель: %s\n' "$(date -Is)" "$why"
+  if [[ -z "$was" ]] || (( $(date +%s) - was >= 21600 )); then
+    printf '%s %s\n' "$(date +%s)" "$why" >"$WEB_WATCH_STATE"
+    notify "$(mx_msg "⚠️" "Панель не открывается" "$why" "Пути в NPM переписаны заново, не помогло. Проверьте: sudo js-mail web status")"
+  fi
+}
+
 # ---- Свой адрес панели: отдельный сайт в NPM, панель открывается с корня (https://mail.example.ru)
 # Корень отдаёт ту же страницу, что /js-mail-app/ (приёмник добавляет <base>), остальные пути сайта — 404
 web_host_adv() {
@@ -14991,10 +15337,25 @@ web_button() { # UID → «текст|действие» для kb_row
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
 WEB_RO=" multi me my my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+# Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
+# Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
+web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
+  [[ -s "$3" ]] || return 0
+  # Строки журнала запросов (начинаются со времени) — как есть, остальное (ошибки команд) — с номером
+  awk -v t="$(date -Is)" -v p="#$1 $2: " '/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ {print; next} {print t " " p $0}' "$3" >>"$WEB_LOG"
+}
 web_one() { # ИМЯ ЗАПРОС
-  local out
-  out=$( (web_api "$2") 2>>"$WEB_LOG" ) || true
-  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'
+  local out er act rid
+  er=$(mktemp 2>/dev/null) || er=/dev/null
+  out=$( (web_api "$2") 2>>"$er" ) || true
+  act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "?" | tostring) end' <<<"$2" 2>/dev/null) || act="?"
+  rid="${1%.json}"; rid="${rid: -6}"
+  [[ "$er" == /dev/null ]] || { web_errlog "$rid" "$act" "$er"; rm -f "$er"; }
+  # Пустой или испорченный ответ: человеку — что не получилось и номер для администратора, в журнал — отметка
+  if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out"; then
+    printf '%s #%s %s: пустой или испорченный ответ\n' "$(date -Is)" "$rid" "$act" >>"$WEB_LOG"
+    out=$(jq -cn --arg a "${act#pre:}" --arg r "$rid" '{error: "Сервер не смог выполнить запрос — попробуйте ещё раз. Если повторится, сообщите администратору код \($r)", rid: $r, act: $a}')
+  fi
   adm_log_req "$2" "$out" 2>/dev/null || true
   printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
 }
@@ -15038,7 +15399,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -15058,6 +15419,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
+    adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
     *) echo "${1#adm_}" ;;
   esac
 }
@@ -15075,7 +15437,7 @@ web_api() {
       sub=$(jq -c --argjson i "$i" '.args.list[$i] as $x | del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {})' <<<"$q") || sub=""
       a=$(jq -r '.action' <<<"$sub" 2>/dev/null)
       if [[ -n "$a" && "$a" != multi && "$WEB_RO" == *" $a "* && "$a" != pre:* ]]; then
-        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Внутренняя ошибка сервера"}'; printf '%s' "$out" >"$mt/$i" ) &
+        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'; printf '%s' "$out" >"$mt/$i" ) &
       else
         werr "Неизвестное действие" >"$mt/$i"
       fi
@@ -15180,7 +15542,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -15573,6 +15935,8 @@ web_api() {
     adm_monitor) web_monitor "$args" ;;
     adm_status) web_status "$args" ;;
     adm_domq) web_domq "$args" ;;
+    adm_dkim) web_dkim "$args" ;;
+    adm_av) web_av "$args" ;;
     adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)
@@ -18922,7 +19286,7 @@ health_cat() {
     a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) echo dns ;;
     ssl-*) echo ssl ;;
     queue|relay|deltest|out|bl-*|mtu) echo mail ;;
-    backup|bcheck) echo backup ;;
+    backup|bcheck|bdrill) echo backup ;;
     disk|diskfc|ram|logs) echo res ;;
     quota-*) echo boxes ;;
     c|c-*|p|p-*|f|bot|stkey|dfw|reboot|web*) echo svc ;;
@@ -18968,6 +19332,7 @@ health_fix() {
     quota-*) fix="Ящик почти заполнен: увеличьте квоту или попросите владельца удалить старые письма."; box="${k#quota-}" ;;
     backup)  fix="Бэкап давно не выполнялся. Запустите его вручную и проверьте настройки S3."; job=backup ;;
     bcheck)  fix="Проверка бэкапов не пройдена или давно не выполнялась: js-mail backup-check." ;;
+    bdrill)  fix="Почта из последнего снимка не поднялась — бэкап может не восстановиться. Подробности: js-mail restore-drill." ;;
     disk|diskfc) fix="Мало места на диске: удалите старые снимки и логи, увеличьте диск. Что занимает место: js-mail health --full." ;;
     logs)    fix="Логи контейнеров разрослись: js-mail install ограничит их размер." ;;
     ram)     fix="Мало памяти: добавьте RAM или файл подкачки." ;;
@@ -19036,6 +19401,11 @@ web_events() {
   if [[ -r "$BASE_DIR/last-backup" ]]; then ts=$(<"$BASE_DIR/last-backup"); ev_add "$ts" "💾" "Бэкап выполнен" "" "" ok; fi
   if [[ -r "$BACKUP_CHECK_STATE" ]]; then read -r ts a <"$BACKUP_CHECK_STATE" || true
     if [[ "$a" == "OK" ]]; then ev_add "$ts" "🔍" "Проверка бэкапов пройдена" "" "" ok; else ev_add "$ts" "🔍" "Проверка бэкапов не пройдена" "js-mail backup-check" "" bad; fi; fi
+  if [[ -r "$RESTORE_DRILL_STATE" ]]; then IFS=$' \t' read -r ts a b <"$RESTORE_DRILL_STATE" || true
+    case "$a" in
+      OK)   ev_add "$ts" "🧪" "Репетиция восстановления пройдена" "${b:0:120}" "" ok ;;
+      FAIL) ev_add "$ts" "🧪" "Репетиция восстановления не пройдена" "${b:0:120}" "" bad ;;
+    esac; fi
   if [[ -r "$BASE_DIR/deltest" ]]; then read -r ts a <"$BASE_DIR/deltest" || true
     if [[ "$a" == "OK" ]]; then ev_add "$ts" "✉️" "Тест доставки пройден" "SPF, DKIM, DMARC в порядке" "" ok; else ev_add "$ts" "✉️" "Тест доставки не пройден" "" "" bad; fi; fi
   if [[ -s "$REG_REQ" ]]; then
@@ -21916,7 +22286,7 @@ hook_write_js() {
 // а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
 const http = require('http'), https = require('https'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
-const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
+const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = process.env.JSM_SPOOL || '/spool';
 let n = 0, PAGE = null;
 for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up', 'push-out', 'push-subs']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
@@ -21984,6 +22354,23 @@ function wUser(sid) {
   if (o.b) return { id: '', name: o.n || '', box: String(o.b), iat: o.iat || 0 };
   return /^[0-9]+$/.test(String(o.u || '')) ? { id: String(o.u), name: o.n || '', iat: o.iat || 0 } : null;
 }
+// Вход на сайте живёт в cookie с HttpOnly: скрипт страницы (и чужой, если бы его подсунули) токен не видит.
+// Странице отдаётся только метка «c.<отпечаток>» — по ней она понимает, что вход есть, и различает пользователей в кэше.
+const CK = '__Host-jsm';
+const ckGet = (req) => { const m = new RegExp('(?:^|;\\s*)' + CK + '=([^;]+)').exec(String(req.headers.cookie || '')); return m ? m[1] : ''; };
+const ckMark = (w) => 'c.' + crypto.createHash('sha256').update(w).digest('base64url').slice(0, 24);
+const ckSet = (res, w, rem) => {
+  let age = 0;
+  try { age = Math.floor(JSON.parse(Buffer.from(w.split('.')[1], 'base64url').toString()).exp - Date.now() / 1000); } catch (e) { age = 0; }
+  res.setHeader('Set-Cookie', CK + '=' + w + '; Path=/; Secure; HttpOnly; SameSite=Strict' + (rem && age > 0 ? '; Max-Age=' + age : ''));
+  return ckMark(w);
+};
+const ckDel = (res) => res.setHeader('Set-Cookie', CK + '=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0');
+// Запрос с cookie — только со своей страницы (вдобавок к SameSite). Имя сайта передаёт NPM (X-JSM-Host);
+// без него (блок путей в NPM ещё старый) остаётся защита SameSite=Strict
+const sameOrigin = (req) => { const o = req.headers.origin, h = req.headers['x-jsm-host']; if (!o || !h) return true; try { return new URL(o).host === String(h).toLowerCase(); } catch (e) { return false; } };
+// Метка c.… → токен из cookie (если отпечаток совпал)
+const ckSid = (req, sid) => { const w = ckGet(req); return w && ckMark(w) === sid ? w : ''; };
 const PRE = /^w(info|login|reg|regcheck|lstart|lpoll|forgot|reset|lc)$/, pres = new Map();
 const sessions = new Map();
 const newSession = (u) => { const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, { u, exp: Date.now() + 12 * 3600e3 }); return sid; };
@@ -22002,7 +22389,15 @@ function api(req, res) {
   body(req, 65536, (b) => {
     let q;
     try { q = JSON.parse(b); } catch (e) { return json(res, 400, { error: 'bad request' }); }
-    let u = null, sid = q.sid;
+    let u = null, sid = q.sid, viaCk = false;
+    // Выход на этом устройстве: cookie стирается
+    if (q.logout) { ckDel(res); return json(res, 200, { ok: true }); }
+    if (String(sid || '').startsWith('c.')) {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'bad origin' });
+      const w = ckSid(req, String(sid));
+      if (!w) { ckDel(res); return json(res, 401, { error: 'auth' }); }
+      sid = w; viaCk = true;
+    }
     const pre = typeof q.pre === 'string' && PRE.test(q.pre) ? q.pre : '';
     if (pre) {
       const p0 = pres.get(ip) || { n: 0, t: Date.now() };
@@ -22026,22 +22421,25 @@ function api(req, res) {
           if (o.wl && typeof o.wl === 'object') {
             const now = Math.floor(Date.now() / 1000);
             const ttl = o.wl.rem === false ? 12 * 3600 : 30 * 86400;
-            o.wsid = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.ttl > 0 ? Math.min(ttl, o.wl.ttl) : ttl) });
+            const w = wSign({ u: String(o.wl.u || ''), b: String(o.wl.b || ''), n: String(o.wl.n || '').slice(0, 60), iat: now, exp: now + (o.wl.ttl > 0 ? Math.min(ttl, o.wl.ttl) : ttl) });
+            o.wsid = ckSet(res, w, o.wl.rem !== false);
           }
           delete o.wl;
           return json(res, 200, o);
         }
-        if (o.error === 'auth' && String(sid || '').startsWith('w.')) return json(res, 401, { error: 'auth' });
+        if (o.error === 'auth' && String(sid || '').startsWith('w.')) { if (viaCk) ckDel(res); return json(res, 401, { error: 'auth' }); }
         // «Выйти на сайте везде»: этот браузер получает новый вход, остальные — нет
         if (o.wl && typeof o.wl === 'object' && u.box && String(o.wl.b || '') === u.box) {
           const now = Math.floor(Date.now() / 1000), w0 = (() => { try { return JSON.parse(Buffer.from(String(sid).split('.')[1], 'base64url').toString()); } catch (x) { return {}; } })();
           sid = wSign({ u: '', b: u.box, n: String(u.name || '').slice(0, 60), iat: now, exp: Math.max(now + 60, Number(w0.exp) || now + 12 * 3600) });
+          viaCk = true;
         }
         delete o.wl;
-        o.sid = sid;
+        // Вход сайта (в том числе старый, из хранилища страницы) переезжает в cookie: странице — только метка
+        o.sid = String(sid || '').startsWith('w.') ? ckSet(res, sid, true) : sid;
         return jsonz(req, res, o);
       }
-      if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя', sid }); }
+      if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя' }); }
       setTimeout(tick, Date.now() - t0 < 3000 ? 40 : 150);
     });
     tick();
@@ -22050,7 +22448,8 @@ function api(req, res) {
 
 // Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
 function upload(req, res) {
-  const sid = String(req.headers['x-sid'] || '');
+  let sid = String(req.headers['x-sid'] || '');
+  if (sid.startsWith('c.')) sid = sameOrigin(req) ? ckSid(req, sid) : '';
   const u = sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
   if (!u) return json(res, 401, { error: 'auth' });
   const MAXB = 25 * 1048576;
@@ -22220,7 +22619,11 @@ const ev=(s.events||[]).slice(0,10);if(ev.length)h+="<h2>"+T("Последние
 $("#c").innerHTML=h;}
 load();setInterval(load,60e3);
 </script></body></html>`;
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+// Скрипты страницы встроены в неё: разрешаются только они — по отпечатку (sha256), без 'unsafe-inline'.
+// Стили остаются встроенными (style="…" в разметке) — они не выполняют код.
+const scriptHashes = (html) => { const h = [], re = /<script>([\s\S]*?)<\/script>/g; let m; while ((m = re.exec(html))) h.push("'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'"); return h.join(' '); };
+const cspFor = (html) => "default-src 'self'; script-src 'self' " + scriptHashes(html) + " https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const STATUS_CSP = cspFor(STATUS_PAGE);
 
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -22242,13 +22645,13 @@ http.createServer((req, res) => {
       if (!PAGE || PAGE.key !== key) {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-        PAGE = { key, html, gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        PAGE = { key, html, csp: cspFor(String(html)), gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
         PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
       const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
-      const hd = { 'Content-Security-Policy': P === PAGE ? CSP : CSP.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
+      const hd = { 'Content-Security-Policy': P === PAGE ? PAGE.csp : PAGE.csp.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
       if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
       if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
       return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
@@ -22263,7 +22666,7 @@ http.createServer((req, res) => {
       return fs.readFile(SP + '/app/status.json', (er, d) => {
         if (er) return text(res, 404, 'Not found');
         if (rest === 'status.json') return send(res, 200, 'application/json; charset=utf-8', d, { 'Cache-Control': 'no-cache' });
-        return send(res, 200, 'text/html; charset=utf-8', STATUS_PAGE, { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache' });
+        return send(res, 200, 'text/html; charset=utf-8', STATUS_PAGE, { 'Content-Security-Policy': STATUS_CSP, 'Cache-Control': 'no-cache' });
       });
     }
     // Установка как приложения (PWA): описание и фоновый помощник
@@ -22279,7 +22682,7 @@ http.createServer((req, res) => {
   }
   req.resume();
   text(res, 404, 'Not found');
-}).listen(8099);
+}).listen(+process.env.JSM_PORT || 8099);
 EOF
 }
 
@@ -22318,7 +22721,7 @@ npm_hook_block() {
     "location ^~ /js-mail-app/ {" \
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
-    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "# js-mail-hook end"
 }
 # Старые версии (1.12–1.16 до этой правки) писали блок в «Advanced» прокси-хоста через API NPM
@@ -22931,6 +23334,88 @@ do_backup_check() (
   fi
 )
 
+
+# Репетиция восстановления (раз в месяц): почта из последнего снимка поднимается временным Stalwart
+# в отдельной сети без выхода в интернет, проверяется, что он запустился и в нём есть ящики,
+# замеряется время. Живая почта не трогается. Итог — в MAX и в «Проверке».
+RESTORE_DRILL_STATE="$BASE_DIR/restore-drill"   # «время OK|FAIL<TAB>итог»
+do_restore_drill() (
+  require_root
+  local cron=0 tmp="" cn="js-mail-drill" net="js-mail-drill-net" rp t0 t1 snap sts age need free mem i up=0 n live doms status=FAIL msg="" took sz
+  [[ "${1:-}" == "--cron" ]] && cron=1
+  if ! s3_configured; then (( cron )) && exit 0; die "Сначала настройте S3: js-mail backup-setup"; fi
+  ensure_backup_tools
+  fin() {
+    docker rm -f "$cn" >/dev/null 2>&1 || true
+    docker network rm "$net" >/dev/null 2>&1 || true
+    [[ -z "$tmp" ]] || rm -rf "$tmp"
+    printf '%s %s\t%s\n' "$(date +%s)" "$status" "${msg//$'\n'/ }" >"$RESTORE_DRILL_STATE"
+  }
+  trap fin EXIT
+  step "🧪 Репетиция восстановления"
+  # Временная копия почты — место на диске и память; не хватает — пропускаем без тревоги
+  need=$(du -sk "$STALWART_DIR/data" 2>/dev/null | cut -f1 || true); free=$(df -k --output=avail /var/tmp 2>/dev/null | tail -n 1 | tr -dc '0-9' || true)
+  mem=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || true)
+  if (( ${need:-0} * 12 / 10 > ${free:-0} )); then
+    status=SKIP; msg="не хватает места на диске для временной копии (нужно ~$(( ${need:-0} * 12 / 10 / 1024 )) МБ)"
+    warn "Репетиция пропущена: $msg"; exit 0
+  fi
+  if (( ${mem:-0} < 600 )); then
+    status=SKIP; msg="мало свободной памяти (${mem:-0} МБ, нужно 600)"
+    warn "Репетиция пропущена: $msg"; exit 0
+  fi
+  job_busy && { status=SKIP; msg="шла другая операция"; warn "Репетиция пропущена: $msg"; exit 0; }
+  snap=$(rs snapshots --json --tag js-mail --latest 1 2>/dev/null | jq -r 'sort_by(.time) | last | "\(.short_id) \(.time)"' 2>/dev/null || true)
+  [[ -n "$snap" && "$snap" != "null null" ]] || { msg="в хранилище нет ни одного снимка"; err "$msg"; drill_tell; exit 1; }
+  sts="${snap#* }"; snap="${snap%% *}"
+  age=$(( ( $(date +%s) - $(date -d "$sts" +%s) ) / 3600 ))
+  log "Снимок $snap от $(date -d "$sts" '+%d.%m.%Y %H:%M') ($age ч назад)"
+  t0=$(date +%s)
+  tmp=$(mktemp -d /var/tmp/js-mail-drill.XXXXXX) || { msg="нет места во /var/tmp"; drill_tell; exit 1; }
+  log "Скачиваю почту из снимка..."
+  if ! rs restore "$snap" --target "$tmp" --include "$STALWART_DIR/etc" --include "$STALWART_DIR/data" --include "$CLUSTER_ENV" >/dev/null 2>&1; then
+    msg="снимок $snap не прочитался"; err "$msg"; drill_tell; exit 1
+  fi
+  t1=$(date +%s)
+  sz=$(du -sh "$tmp$STALWART_DIR" 2>/dev/null | cut -f1 || true)
+  [[ -s "$tmp$CLUSTER_ENV" ]] || { msg="в снимке нет файла настроек js-mail"; err "$msg"; drill_tell; exit 1; }
+  [[ -d "$tmp$STALWART_DIR/data" && -d "$tmp$STALWART_DIR/etc" ]] || { msg="в снимке нет данных почты"; err "$msg"; drill_tell; exit 1; }
+  log "Запускаю почту из снимка (отдельная сеть без интернета)..."
+  rp=$(gen_password)
+  docker rm -f "$cn" >/dev/null 2>&1 || true
+  docker network inspect "$net" >/dev/null 2>&1 || docker network create --internal "$net" >/dev/null || { msg="не удалось создать сеть"; drill_tell; exit 1; }
+  docker run -d --name "$cn" --network "$net" --hostname "$MAIL_HOSTNAME" --memory 1g -e "STALWART_RECOVERY_ADMIN=admin:$rp" \
+    -v "$tmp$STALWART_DIR/etc:/etc/stalwart" -v "$tmp$STALWART_DIR/data:/var/lib/stalwart" -v "$STALWART_DIR/certs:/etc/stalwart/certs:ro" \
+    "$STALWART_IMAGE" >/dev/null 2>&1 || { msg="временный Stalwart не запустился"; err "$msg"; drill_tell; exit 1; }
+  for i in $(seq 1 60); do
+    if [[ "$(docker exec "$cn" curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz/live 2>/dev/null)" =~ ^2 ]]; then up=1; break; fi
+    container_running "$cn" || break
+    sleep 3
+  done
+  (( up )) || { msg="почта из снимка не запустилась: $(docker logs --tail 3 "$cn" 2>&1 | tr '\n' ' ' | cut -c1-200)"; err "$msg"; drill_tell; exit 1; }
+  n=$(STALWART_URL="http://$cn:8080" STALWART_USER=admin STALWART_PASSWORD="$rp" docker run --rm -i --network "$net" -e STALWART_URL -e STALWART_USER -e STALWART_PASSWORD \
+      "$STALWART_CLI_IMAGE" query account --fields id --json </dev/null 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  doms=$(STALWART_URL="http://$cn:8080" STALWART_USER=admin STALWART_PASSWORD="$rp" docker run --rm -i --network "$net" -e STALWART_URL -e STALWART_USER -e STALWART_PASSWORD \
+      "$STALWART_CLI_IMAGE" query domain --fields name --json </dev/null 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  live=$(st_cli query account --fields id --json 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  took=$(( $(date +%s) - t0 ))
+  if [[ -z "$n" || "$n" == 0 ]]; then msg="в почте из снимка не нашлось ни одного ящика"; err "$msg"; drill_tell; exit 1; fi
+  status=OK
+  msg="снимок $snap ($sz), за $(( (took + 59) / 60 )) мин: $n $(plural "$n" ящик ящика ящиков) из ${live:-?}, доменов ${doms:-?}"
+  (( age <= 48 )) || msg+="; снимок старше 48 ч"
+  ok "Репетиция пройдена: $msg (скачивание $(( t1 - t0 )) с)."
+  drill_tell
+)
+drill_tell() {
+  if [[ "$status" == OK ]]; then
+    notify_info "$(mx_msg "🧪" "Репетиция восстановления пройдена" \
+      "Почта из бэкапа поднялась за <b>$(( (took + 59) / 60 )) мин</b>" \
+      "📦 Снимок <code>$(h "$snap")</code> · $(h "$sz") · $(( age )) ч назад" \
+      "📮 Ящиков: <b>$n</b> из ${live:-?} сейчас · доменов: ${doms:-?}")"
+  else
+    notify "$(mx_msg "🚨" "Репетиция восстановления НЕ пройдена" "$(h "$msg")" "" "🔁 Повторить: <code>js-mail restore-drill</code>")"
+  fi
+}
 # ============================================================================
 # Восстановление из S3
 # ============================================================================
@@ -24502,6 +24987,19 @@ domain_submenu() {
 }
 
 
+# DNSSEC и BIMI — по желанию, на доставку не влияют. ДОМЕН → {dnssec: on|nods|off, bimi, dmarc}
+#   on — зона подписана и регистратор передал DS; nods — подписи есть, а DS у регистратора нет (защита не действует)
+dns_extra() {
+  local d="$1" z sec=off bimi dmarc
+  z=$(dns_zone_of "$d")
+  if [[ -n "$(dnsq +short DS "$z" 2>/dev/null | grep -E '^[0-9]+ ' | head -n 1)" ]]; then sec=on
+  elif [[ -n "$(dnsq +short DNSKEY "$z" 2>/dev/null | grep -E '^[0-9]+ ' | head -n 1)" ]]; then sec=nods; fi
+  bimi=$(dnsq +short TXT "default._bimi.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=BIMI1' | head -n 1 | cut -c1-400 || true)
+  dmarc=$(dnsq +short TXT "_dmarc.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=DMARC1' | head -n 1 \
+    | sed -n 's/.*[; ]p=\([a-z]*\).*/\1/Ip' | tr 'A-Z' 'a-z' || true)
+  jq -cn --arg s "$sec" --arg b "$bimi" --arg m "$dmarc" '{dnssec: $s, bimi: $b, dmarc: $m}'
+}
+
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
 # ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
 web_domdns() {
@@ -24517,8 +25015,16 @@ web_domdns() {
     for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
   fi
   dns_domain_rows "$d"
+  # Ключи DKIM: новые («ожидают») и уходящие помечаем; уходящие — не обязательны
+  local dkk="" dk did; did=$(st_domain_id "$d" 2>/dev/null || true)
+  [[ -z "$did" ]] || dkk=$(dkim_keys "$did" 2>/dev/null || true)
   for row in "${DNS_ROWS[@]}"; do
     IFS=$'\t' read -r req z n t v <<<"$row"
+    dk=""
+    if [[ "$n" == *._domainkey.* ]]; then
+      dk=$(awk -F'\t' -v s="${n%%._domainkey.*}" '$2 == s { print $3; exit }' <<<"$dkk")
+      [[ "$dk" != retiring && "$dk" != retired ]] || req=0
+    fi
     exp=$(dns_expect "$t" "$v"); cur=""; cut=0
     if dns_present "$t" "$n" "$exp"; then st=ok
     else
@@ -24542,8 +25048,8 @@ web_domdns() {
       SRV) read -r p w port val <<<"$v" ;;
     esac
     val="${val%.}"
-    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" --argjson cu "$cut" \
-      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c, cut: $cu}]' <<<"$out")
+    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" --argjson cu "$cut" --arg dk "$dk" \
+      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c, cut: $cu} + (if $dk == "" then {} else {dk: $dk} end)]' <<<"$out")
   done
   # PTR — у провайдера сервера, не у регистратора
   if (( own )); then
@@ -24554,8 +25060,244 @@ web_domdns() {
       '. + [{req: true, zone: "", n: $ip, full: $ip, t: "PTR", v: $h, pr: "", w: "", port: "", st: $s, cur: $c, ptr: true, nat: ($nat == "1")}]' <<<"$out")
   fi
   ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
-  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" \
-    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl}'
+  local ex; ex=$(dns_extra "$d" 2>/dev/null) && [[ -n "$ex" ]] || ex='{}'
+  [[ -z "$dkk" ]] || ex=$(jq -c --argjson k "$(dkim_status_json "$d" "$dkk" 2>/dev/null || echo null)" '. + {dkim: $k}' <<<"$ex")
+  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex}'
+}
+# Смена ключей подписи DKIM.
+# Stalwart подписывает письма «активными» ключами, а записи DNS у регистратора правятся вручную,
+# поэтому смена идёт в два шага, без единого письма с неподтверждённой подписью:
+#   1) новые ключи RSA и Ed25519 создаются «ожидающими» — ими ещё не подписывают, их записи видны в экране DNS;
+#   2) когда записи появились в DNS — новые ключи становятся активными, старые «уходят» (ещё неделю остаются
+#      в DNS: письма, отправленные до смены, проверяются по ним), потом js-mail удаляет их сам.
+# Раз в год (ключу больше 365 дней) — напоминание в MAX.
+DKIM_STATE="$BASE_DIR/dkim-rotate"   # строки: домен<TAB>время переключения (epoch)<TAB>время напоминания (epoch)
+DKIM_KEEP_DAYS=7
+
+# То же, что st_cli, но тело запроса читается со стандартного ввода: приватный ключ не попадает в список процессов
+st_cli_in() {
+  if [[ -n "$STALWART_API_KEY" ]]; then
+    STALWART_URL="http://stalwart-mail:8080" STALWART_TOKEN="$STALWART_API_KEY" \
+      docker run --rm -i --network proxy-net -e STALWART_URL -e STALWART_TOKEN "$STALWART_CLI_IMAGE" "$@"
+  else
+    STALWART_URL="http://stalwart-mail:8080" STALWART_USER="$STALWART_ADMIN_USER" STALWART_PASSWORD="$STALWART_INIT_PASS" \
+      docker run --rm -i --network proxy-net -e STALWART_URL -e STALWART_USER -e STALWART_PASSWORD "$STALWART_CLI_IMAGE" "$@"
+  fi
+}
+
+# ID_ДОМЕНА → строки id<TAB>селектор<TAB>стадия<TAB>алгоритм (rsa|ed25519)
+dkim_keys() {
+  st_cli query dkimsignature --where domainId="$1" --json 2>/dev/null \
+    | jq -r '[.id, .selector, .stage, (.["@type"] | if test("Rsa") then "rsa" else "ed25519" end)] | @tsv' 2>/dev/null
+}
+
+# Дата ключа: из селектора (v1-rsa-20261217, jsm-rsa-20261221) — 8 цифр подряд
+dkim_sel_epoch() {
+  local s
+  s=$(grep -oE '(19|20)[0-9]{6}' <<<"$1" | tail -n 1)
+  [[ -n "$s" ]] && date -d "$s" +%s 2>/dev/null
+}
+
+dkim_state_get() { # ДОМЕН ПОЛЕ(2|3)
+  [[ -s "$DKIM_STATE" ]] || return 0
+  awk -F'\t' -v d="$1" -v f="$2" '$1 == d { print $f; exit }' "$DKIM_STATE"
+}
+dkim_state_set() { # ДОМЕН ПОЛЕ(2|3) ЗНАЧЕНИЕ
+  local t="$DKIM_STATE.$$"
+  { [[ -s "$DKIM_STATE" ]] && awk -F'\t' -v d="$1" '$1 != d' "$DKIM_STATE"
+    awk -v d="$1" -v f="$2" -v v="$3" -v a="$(dkim_state_get "$1" 2)" -v b="$(dkim_state_get "$1" 3)" \
+      'BEGIN { if (f == 2) a = v; else b = v; print d "\t" a "\t" b }'
+  } >"$t" && mv -f "$t" "$DKIM_STATE"
+  chmod 600 "$DKIM_STATE" 2>/dev/null || true
+}
+
+# Записи ключа в зоне Stalwart: СЕЛЕКТОР ДОМЕН → имя<TAB>значение
+dkim_zone_rec() {
+  zone_records "$DNS_DIR/$2.zone" | awk -F'\t' -v n="$1._domainkey.$2" '$1 == n && $2 == "TXT" { print $1 "\t" $3; exit }'
+}
+# Опубликован ли ключ в DNS
+dkim_in_dns() { # СЕЛЕКТОР ДОМЕН
+  local r n v
+  r=$(dkim_zone_rec "$1" "$2"); [[ -n "$r" ]] || return 1
+  IFS=$'\t' read -r n v <<<"$r"
+  dns_present TXT "$n" "$(dns_expect TXT "$v")"
+}
+
+# ДОМЕН [КЛЮЧИ из dkim_keys] → JSON {keys: [{sel, st, alg, day, dns}], pend, ready, age, since, till}
+dkim_status_json() {
+  local d="$1" id dks="${2-}" out='[]' k sel st alg e dns pend=0 ready=1 age=0 since till=0 now
+  if [[ -z "$dks" ]]; then
+    id=$(st_domain_id "$d"); [[ -n "$id" ]] || { jq -cn '{keys: []}'; return 0; }
+    dks=$(dkim_keys "$id")
+  fi
+  now=$(date +%s)
+  while IFS=$'\t' read -r k sel st alg; do
+    [[ -n "$k" ]] || continue
+    e=$(dkim_sel_epoch "$sel" || true)
+    dns=""
+    if [[ "$st" == pending ]]; then
+      pend=1
+      if dkim_in_dns "$sel" "$d"; then dns=1; else dns=0; ready=0; fi
+    fi
+    [[ "$st" == active && -n "$e" ]] && (( (now - e) / 86400 > age )) && age=$(( (now - e) / 86400 ))
+    out=$(jq -c --arg s "$sel" --arg t "$st" --arg a "$alg" --arg e "${e:-0}" --arg n "$dns" \
+      '. + [{sel: $s, st: $t, alg: $a, day: ($e | tonumber), dns: (if $n == "" then null else $n == "1" end)}]' <<<"$out")
+  done <<<"$dks"
+  (( pend )) || ready=0
+  since=$(dkim_state_get "$d" 2)
+  if [[ -n "$since" ]] && grep -q $'\tretiring\t' <<<"$dks"; then till=$(( since + DKIM_KEEP_DAYS * 86400 )); fi
+  jq -cn --argjson k "$out" --argjson p "$pend" --argjson r "$ready" --argjson a "$age" --arg s "${since:-0}" --argjson t "$till" \
+    '{keys: $k, pend: ($p == 1), ready: ($r == 1), age: $a, since: ($s | tonumber), till: $t}'
+}
+
+# Шаг 1: новые ключи RSA и Ed25519 «ожидают» публикации в DNS. Ошибка — текстом в stdout
+dkim_new() {
+  local d="$1" id day t typ k sel
+  id=$(st_domain_id "$d"); [[ -n "$id" ]] || { echo "Домена $d нет в Stalwart"; return 1; }
+  local ks; ks=$(dkim_keys "$id")
+  if grep -q $'\tpending\t' <<<"$ks"; then return 0; fi
+  if grep -q $'\tretiring\t' <<<"$ks"; then
+    echo "Прошлая смена ещё не закончилась: старый ключ удалится через неделю после переключения"; return 1
+  fi
+  day=$(date +%Y%m%d)
+  for t in rsa ed25519; do
+    sel="jsm-$t-$day"
+    if [[ "$t" == rsa ]]; then typ=Dkim1RsaSha256; k=$(openssl genrsa 2048 2>/dev/null)
+    else typ=Dkim1Ed25519Sha256; k=$(openssl genpkey -algorithm ed25519 2>/dev/null); fi
+    [[ "$k" == *"PRIVATE KEY"* ]] || { echo "openssl не создал ключ $t"; dkim_cancel "$d" >/dev/null; return 1; }
+    if ! printf '%s' "$k" | jq -Rs --arg i "$id" --arg s "$sel" '{domainId: $i, selector: $s, stage: "pending", privateKey: {"@type": "Text", secret: .}}' \
+        | st_cli_in create "dkimsignature/$typ" --stdin >/dev/null 2>&1; then
+      k=""; echo "Stalwart не принял новый ключ $t"; dkim_cancel "$d" >/dev/null; return 1
+    fi
+    k=""
+  done
+  st_export_dns >/dev/null 2>&1 || true
+}
+
+# Отменить смену: удалить ожидающие ключи
+dkim_cancel() {
+  local d="$1" id ids
+  id=$(st_domain_id "$d"); [[ -n "$id" ]] || return 0
+  ids=$(dkim_keys "$id" | awk -F'\t' '$3 == "pending" { print $1 }' | paste -sd, -)
+  [[ -z "$ids" ]] || st_cli delete dkimsignature --ids "$ids" >/dev/null 2>&1 || { echo "Stalwart не удалил новые ключи"; return 1; }
+  st_export_dns >/dev/null 2>&1 || true
+}
+
+# Шаг 2: записи новых ключей в DNS — переключить подпись. FORCE=1 — не проверять DNS
+dkim_activate() {
+  local d="$1" force="${2:-0}" id dks k sel st alg miss="" new_alg=""
+  id=$(st_domain_id "$d"); [[ -n "$id" ]] || { echo "Домена $d нет в Stalwart"; return 1; }
+  dks=$(dkim_keys "$id")
+  grep -q $'\tpending\t' <<<"$dks" || { echo "Нет новых ключей — сначала подготовьте их"; return 1; }
+  [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
+  while IFS=$'\t' read -r k sel st alg; do
+    [[ "$st" == pending ]] || continue
+    new_alg+=" $alg "
+    [[ "$force" == 1 ]] || dkim_in_dns "$sel" "$d" || miss+="${miss:+, }$sel._domainkey"
+  done <<<"$dks"
+  [[ -z "$miss" ]] || { echo "В DNS ещё нет записей: $miss. Добавьте их у регистратора и подождите 5–60 минут"; return 1; }
+  # Сначала включаем новые (подпись не прерывается), потом убираем старые того же алгоритма
+  while IFS=$'\t' read -r k sel st alg; do
+    [[ "$st" == pending ]] || continue
+    st_cli update dkimsignature "$k" --field stage=active >/dev/null 2>&1 || { echo "Stalwart не включил ключ $sel"; return 1; }
+  done <<<"$dks"
+  while IFS=$'\t' read -r k sel st alg; do
+    [[ "$st" == active && "$new_alg" == *" $alg "* ]] || continue
+    st_cli update dkimsignature "$k" --field stage=retiring >/dev/null 2>&1 || echo "Stalwart не перевёл старый ключ $sel в «уходящие»" >&2
+  done <<<"$dks"
+  dkim_state_set "$d" 2 "$(date +%s)"
+  st_reload >/dev/null 2>&1 || true
+  st_export_dns >/dev/null 2>&1 || true
+}
+
+# Раз в сутки: удалить старые ключи через неделю после смены, напомнить о смене раз в год
+dkim_cron() {
+  local d id dks k sel st alg since now ids names e age last
+  st_has_auth && container_running stalwart-mail || return 0
+  now=$(date +%s)
+  while read -r d; do
+    id=$(st_domain_id "$d"); [[ -n "$id" ]] || continue
+    dks=$(dkim_keys "$id"); [[ -n "$dks" ]] || continue
+    since=$(dkim_state_get "$d" 2)
+    if grep -q $'\tretiring\t' <<<"$dks" && [[ -n "$since" ]] && (( now - since >= DKIM_KEEP_DAYS * 86400 )); then
+      ids=$(awk -F'\t' '$3 == "retiring" { print $1 }' <<<"$dks" | paste -sd, -)
+      names=$(awk -F'\t' '$3 == "retiring" { print $2 "._domainkey" }' <<<"$dks" | paste -sd' ' -)
+      if st_cli delete dkimsignature --ids "$ids" >/dev/null 2>&1; then
+        st_export_dns >/dev/null 2>&1 || true
+        printf '%s DKIM %s: старые ключи удалены (%s)\n' "$(date -Is)" "$d" "$names"
+        notify_info "$(mx_msg "🔑" "DKIM $(nolink "$d"): смена ключей закончена" \
+          "Старые ключи больше не используются." "Удалите у регистратора TXT-записи: $names")"
+      fi
+    fi
+    # Напоминание: активному ключу больше года, не чаще раза в 30 дней
+    age=0
+    while IFS=$'\t' read -r k sel st alg; do
+      [[ "$st" == active ]] || continue
+      e=$(dkim_sel_epoch "$sel" || true); [[ -n "$e" ]] || continue
+      (( (now - e) / 86400 > age )) && age=$(( (now - e) / 86400 ))
+    done <<<"$dks"
+    last=$(dkim_state_get "$d" 3)
+    if (( age >= 365 )) && ! grep -q $'\tpending\t' <<<"$dks" && { [[ -z "$last" ]] || (( now - last >= 30 * 86400 )); }; then
+      dkim_state_set "$d" 3 "$now"
+      notify_info "$(mx_msg "🔑" "DKIM $(nolink "$d"): ключу подписи $age дн." \
+        "Ключи подписи писем принято менять раз в год." "Мини-приложение → Домены → DNS → «Сменить ключ» или: sudo js-mail dkim new $d")"
+    fi
+  done < <(mail_domains)
+}
+
+do_dkim() {
+  local sub="${1:-status}" d="${2:-}" r
+  if [[ "$sub" != cron && "$sub" != status ]]; then
+    [[ -n "$d" ]] || die "Использование: js-mail dkim new|activate|cancel <домен>"
+    is_mail_domain "$d" || die "Домен $d не подключён к почте"
+  fi
+  case "$sub" in
+    status)
+      local dd j
+      for dd in ${d:-$(mail_domains)}; do
+        j=$(dkim_status_json "$dd")
+        printf '\n   %s🔑 %s%s — активному ключу %s дн.\n' "$C_B" "$dd" "$C_0" "$(jq -r .age <<<"$j")"
+        jq -r '.keys[] | "      " + (if .st == "active" then "✅ подписывает " elif .st == "pending" then (if .dns then "🟡 новый, в DNS есть " else "⏳ новый, ждёт DNS " end) elif .st == "retiring" then "🗑  уходит       " else "   " + .st + " " end) + .sel + "._domainkey"' <<<"$j"
+      done
+      printf '\n'; note "Сменить ключи: js-mail dkim new <домен> → добавить записи в DNS → js-mail dkim activate <домен>" ;;
+    new)
+      acquire_lock
+      r=$(dkim_new "$d") || die "$r"
+      ok "Новые ключи созданы. Добавьте у регистратора TXT-записи:"
+      local id sel rec n v
+      id=$(st_domain_id "$d")
+      while IFS=$'\t' read -r _ sel st _; do
+        [[ "$st" == pending ]] || continue
+        rec=$(dkim_zone_rec "$sel" "$d"); IFS=$'\t' read -r n v <<<"$rec"
+        printf '   TXT  %s\n        %s%s%s\n' "$(dns_rel "$n")" "$C_V" "$v" "$C_0"
+      done < <(dkim_keys "$id")
+      note "Когда записи появятся в DNS (5–60 минут): js-mail dkim activate $d" ;;
+    activate)
+      acquire_lock
+      r=$(dkim_activate "$d" "$([[ "${3:-}" == --force ]] && echo 1 || echo 0)") || die "$r"
+      ok "Письма $d подписываются новыми ключами. Старые записи удалятся из Stalwart через $DKIM_KEEP_DAYS дней — тогда удалите их и у регистратора." ;;
+    cancel)
+      acquire_lock
+      r=$(dkim_cancel "$d") || die "$r"
+      ok "Смена ключей $d отменена, новые ключи удалены." ;;
+    cron) dkim_cron ;;
+    *) die "Использование: js-mail dkim [status [домен] | new <домен> | activate <домен> [--force] | cancel <домен>]" ;;
+  esac
+}
+
+# Мини-приложение: ARGS{dom, op: new|activate|cancel}
+web_dkim() {
+  local d op r
+  d=$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$1"); op=$(jq -r '.op // ""' <<<"$1")
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d не подключён к почте"; return; }
+  case "$op" in
+    new)      r=$(dkim_new "$d") || { werr "$r"; return; } ;;
+    activate) r=$(dkim_activate "$d") || { werr "$r"; return; } ;;
+    cancel)   r=$(dkim_cancel "$d") || { werr "$r"; return; } ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  jq -cn --argjson k "$(dkim_status_json "$d")" '{ok: true, dk: $k}'
 }
 # ============================================================================
 # Еженедельная сводка в MAX
@@ -26696,6 +27438,9 @@ do_health() (
     if container_running nextcloud-aio-apache; then good "Nextcloud работает"; else bad c-nc "Nextcloud остановлен"; fi
   fi
   if systemctl is-active --quiet fail2ban; then good "fail2ban активен"; else bad f2b "fail2ban не работает"; fi
+  if clam_on; then
+    if container_running "$CLAM_NAME"; then good "Антивирус ClamAV работает"; else bad c-clamav "Антивирус ClamAV остановлен — письма принимаются без проверки (js-mail antivirus on)"; fi
+  fi
   if max_configured && [[ ! -f "$BOT_OFF" ]]; then
     if bot_active; then good "Бот MAX работает"; else bad bot "Бот MAX (кнопки) не работает — js-mail bot on"; fi
     if [[ "${MAX_HOOK:-0}" == "1" ]]; then
@@ -27038,6 +27783,12 @@ do_health() (
     else
       good "Проверка бэкапов пройдена $(date -d "@$cts" '+%d.%m')"
     fi
+    local dts=0 dst=""
+    [[ -r "$RESTORE_DRILL_STATE" ]] && read -r dts dst _ <"$RESTORE_DRILL_STATE"
+    case "$dst" in
+      OK)   good "Репетиция восстановления пройдена $(date -d "@$dts" '+%d.%m')" ;;
+      FAIL) bad bdrill "Репетиция восстановления не пройдена (js-mail restore-drill)" ;;
+    esac
   else
     [[ "$cron_mode" == "--cron" ]] || warn "Бэкапы не настроены."
   fi
@@ -27122,6 +27873,7 @@ health_hint() {
     f2b*)    echo "systemctl restart fail2ban" ;;
     backup)  echo "js-mail backup" ;;
     bcheck)  echo "js-mail backup-check" ;;
+    bdrill)  echo "js-mail restore-drill" ;;
     queue)   echo "js-mail maillog — почему письма не уходят" ;;
     bl-*)    echo "проверьте IP на сайте спам-листа и запросите удаление" ;;
     disk|logs) echo "освободите место: docker system df, du -sh /var/log" ;;
@@ -28060,6 +28812,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   backup-setup     настройка S3 и расписания
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
+  antivirus [on|off|status]   проверка вложений ClamAV (по желанию; нужно от 3 ГБ памяти)
+  restore-drill    репетиция: почта из последнего снимка поднимается временно, отчёт в MAX (cron — 3-го числа)
   restore          восстановление из S3
   migrate [status|stop]   перенос писем (imapsync) в фоне; ход переноса; остановить
   update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
@@ -28085,6 +28839,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
+  web-watch        сторож панели: проверить её адреса, починить пути в NPM, при сбое — сообщение в MAX (cron — раз в 5 минут)
+  dkim [status | new|activate|cancel <домен>]   смена ключей подписи DKIM в два шага: новые ключи → записи в DNS → переключение
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
   npm-login        js-mail не входит в NPM (пароль меняли в NPM) — запомнить новый
   health [--full|--cron]  диагностика (--full — все проверки, а не только итоги разделов)
@@ -28141,6 +28897,8 @@ main() {
     backup-setup) do_backup_setup ;;
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
+    restore-drill) do_restore_drill "${2:-}" ;;
+    antivirus)    require_root; do_antivirus "${2:-status}" "${3:-}" ;;
     restore)      do_restore ;;
     move)         do_move "${2:-}" ;;
     data)         do_data "${2:-}" "${3:-}" ;;
@@ -28161,6 +28919,8 @@ main() {
     post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
     mail-autoclean) require_root; do_mail_autoclean ;;
+    web-watch)    require_root; web_watch ;;
+    dkim)         require_root; do_dkim "${2:-status}" "${3:-}" "${4:-}" ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;
     autoupdate)   do_autoupdate "${2:-status}" "${3:-}" ;;

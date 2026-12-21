@@ -86,6 +86,35 @@ web_selftest() {
   [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_app_url)" 2>/dev/null)" == "200" ]]
 }
 
+# ---- Сторож панели (cron, раз в 5 минут): оба адреса открываются и отвечают; пропали пути в NPM
+# (так было, когда NPM перезагружался после выпуска сертификата) — дописываем и проверяем снова.
+# Не починилось — одно сообщение в MAX, следующее не раньше чем через 6 часов; починилось — сообщаем.
+WEB_WATCH_STATE="$BASE_DIR/web-watch"
+web_watch_ok() { web_selftest && { [[ -z "${WEB_HOST:-}" ]] || web_host_test "$WEB_HOST"; }; }
+web_watch() {
+  web_on || return 0
+  container_running npm || return 0
+  hook_load
+  local was="" why=""
+  [[ -s "$WEB_WATCH_STATE" ]] && was=$(cut -d' ' -f1 "$WEB_WATCH_STATE")
+  if web_watch_ok; then
+    if [[ -n "$was" ]]; then rm -f "$WEB_WATCH_STATE"; notify_info "$(mx_msg "✅" "Панель снова открывается" "$(web_url)")"; printf '%s панель: снова работает\n' "$(date -Is)"; fi
+    return 0
+  fi
+  # Самопочинка: приёмник и пути в NPM
+  hook_container >/dev/null 2>&1 || true
+  npm_hook_location on >/dev/null 2>&1 || true
+  sleep 3
+  if web_watch_ok; then printf '%s панель: пути в NPM восстановлены\n' "$(date -Is)"; [[ -z "$was" ]] || rm -f "$WEB_WATCH_STATE"; return 0; fi
+  web_selftest || why="$(web_app_url) не отвечает"
+  [[ -z "${WEB_HOST:-}" ]] || web_host_test "$WEB_HOST" || why="${why:+$why; }https://$WEB_HOST/ не отвечает"
+  printf '%s панель: %s\n' "$(date -Is)" "$why"
+  if [[ -z "$was" ]] || (( $(date +%s) - was >= 21600 )); then
+    printf '%s %s\n' "$(date +%s)" "$why" >"$WEB_WATCH_STATE"
+    notify "$(mx_msg "⚠️" "Панель не открывается" "$why" "Пути в NPM переписаны заново, не помогло. Проверьте: sudo js-mail web status")"
+  fi
+}
+
 # ---- Свой адрес панели: отдельный сайт в NPM, панель открывается с корня (https://mail.example.ru)
 # Корень отдаёт ту же страницу, что /js-mail-app/ (приёмник добавляет <base>), остальные пути сайта — 404
 web_host_adv() {

@@ -15,7 +15,9 @@ skip() { printf '  \033[33m–\033[0m %s\n' "$1"; }
 if bash build.sh --check >/dev/null 2>&1; then ok "install.sh собран из src/"; else bad "install.sh не совпадает с src/ — запустите ./build.sh"; fi
 if bash -n install.sh && bash -n tests/web-api.sh && bash -n tests/bot.sh; then ok "синтаксис bash"; else bad "синтаксис bash"; fi
 # Текстовые файлы; скриншоты UI-теста (tests/ui/out) и картинки не проверяем
-crlf=$(grep -rlI --exclude-dir=out $'\r' install.sh build.sh src tests | head -n 3 | tr '\n' ' ')
+# Шаблон \r через -P: на Windows (Git Bash) символ CR в аргументе портится и совпадает со всем подряд
+if grep -qP 'x' <<<x 2>/dev/null; then crlf=$(grep -rlIP --exclude-dir=out '\r$' install.sh build.sh src tests | head -n 3 | tr '\n' ' ')
+else crlf=$(grep -rlI --exclude-dir=out $'\r' install.sh build.sh src tests | head -n 3 | tr '\n' ' '); fi
 if [[ -n "$crlf" ]]; then bad "есть CRLF: $crlf"; else ok "окончания строк LF"; fi
 dup=$(grep -ohE '^[a-z_][a-z0-9_]*\(\) [{(]' install.sh | sed 's/().*//' | sort | uniq -d)
 if [[ -z "$dup" ]]; then ok "имена функций не повторяются"; else bad "функции объявлены дважды: $(tr '\n' ' ' <<<"$dup")"; fi
@@ -28,6 +30,14 @@ if command -v node >/dev/null 2>&1; then
     if node --check "$f" 2>/tmp/js-mail-check.$$; then ok "синтаксис $n"; else bad "синтаксис $n: $(head -n 5 /tmp/js-mail-check.$$)"; fi
   done
   rm -f /tmp/js-mail-check.$$ /tmp/js-mail-app.$$.js
+  if node tests/lint/css-dup.mjs >/tmp/js-mail-css.$$ 2>&1; then ok "CSS: классы не переопределяют раскладку друг друга"; else bad "CSS: один класс с разной раскладкой — переименуйте:"$'\n'"$(cat /tmp/js-mail-css.$$)"; fi
+  rm -f /tmp/js-mail-css.$$
+  # Приёмник webhook и панели: CSP по отпечаткам скриптов, вход сайта в cookie с HttpOnly
+  if node -e 'process.exit(typeof fetch === "function" ? 0 : 1)' 2>/dev/null; then
+    if node tests/hook.mjs >/tmp/js-mail-hook.$$ 2>&1; then ok "приёмник: CSP без 'unsafe-inline', вход в cookie ($(tail -n 1 /tmp/js-mail-hook.$$ | grep -oE '[0-9]+ из [0-9]+'))"
+    else bad "приёмник (tests/hook.mjs):"$'\n'"$(grep -E '✘|ошибка' /tmp/js-mail-hook.$$ | head -n 8)"; fi
+    rm -f /tmp/js-mail-hook.$$
+  else skip "node без fetch (нужен 18+) — приёмник не проверен"; fi
   lost=$(for f in src/app/js/*.js; do grep -qx "@@include js/${f##*/}" src/app/app.js || echo "${f##*/}"; done)
   if [[ -z "$lost" ]]; then ok "все части src/app/js/ подключены"; else bad "не подключены в app.js: $(tr '\n' ' ' <<<"$lost")"; fi
 else

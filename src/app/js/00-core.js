@@ -5,7 +5,10 @@ const W = window.WebApp || null;
 const $ = (s) => document.querySelector(s);
 const e = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // Ошибка скрипта — на экран, а не вечная «Загрузка…»
-window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button onclick="location.reload()">Повторить</button></div></div>'; });
+// Без встроенных обработчиков (CSP без 'unsafe-inline'): кнопка «Повторить» и картинки, которых нет
+document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest("[data-reload]")) location.reload(); });
+document.addEventListener("error", (ev) => { const t = ev.target; if (t && t.tagName === "IMG" && t.hasAttribute("data-hide")) t.parentNode.classList.add("none"); }, true);
+window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button data-reload>Повторить</button></div></div>'; });
 function unsplash() { const s = $("#splash"); if (!s) return; s.classList.add("out"); setTimeout(() => s.remove(), 400); }
 const wide = () => !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
 // Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
@@ -20,6 +23,8 @@ let TOKEN = hp.get("t") || "";
 // В обычном браузере — сохранённый вход с сайта (30 дней)
 const INMAX = () => !!(W && W.initData);
 if (!SID && !TOKEN && !INMAX()) SID = sget(LS, "jsm_wsid");
+// Вход с сайта (не MAX): старый токен «w.…» или метка cookie «c.…»
+function WSID() { return !!SID && (SID.startsWith("w.") || SID.startsWith("c.")); }
 if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (x) { /* внутри MAX */ }
 
 // Просмотр «как пользователь»: администратор видит экраны пользователя, но ничего не меняет
@@ -43,7 +48,7 @@ function preMulti(list, quiet) {
 // Запомненный вход и MAX — до 2 суток на устройстве, иначе только до закрытия вкладки
 const BC = {
   st: () => (INMAX() || sget(LS, "jsm_wsid") ? LS : SS),
-  who: () => { try { return SID.startsWith("w.") ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
+  who: () => { try { return WSID() ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
   keep: ["me", "my", "my_more", "myfolders", "mymails", "dash"],
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
   put(a, x, r) {
@@ -87,11 +92,12 @@ async function call0(action, args) {
   finally { clearTimeout(tm); }
   if (r.status === 401) {
     BC.clear();
-    if (SID && SID.startsWith("w.")) sset(LS, "jsm_wsid", "");
+    if (WSID()) sset(LS, "jsm_wsid", "");
     if (SID) { SID = ""; sset(SS, "jsm_sid", ""); if (W && W.initData) return call(action, args); }
     throw new Error("auth");
   }
-  if (o.sid) { SID = o.sid; sset(SS, "jsm_sid", SID); if (SID.startsWith("w.")) sset(LS, "jsm_wsid", SID); }
+  // Вход сайта: сервер держит его в cookie (HttpOnly), здесь — только метка «c.…»; «Не запоминать» — метка лишь в сессии
+  if (o.sid && o.sid !== SID) { const rem = !!sget(LS, "jsm_wsid"); SID = o.sid; sset(SS, "jsm_sid", SID); if (WSID() && rem) sset(LS, "jsm_wsid", SID); }
   if (o.error) throw new Error(o.error);
   return o;
 }

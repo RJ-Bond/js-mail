@@ -337,13 +337,57 @@ async function domDnsPage(dom, o) {
   const txtParts = (v) => (v.match(/.{1,250}/g) || []).map((x) => '"' + x + '"').join(" ");
   const card = (r) => {
     const s = st[r.st] || st.miss, opt = !r.req;
-    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
+    return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + (r.dk === "pending" ? ' <i class="dkt new">новый ключ</i>' : r.dk === "retiring" ? ' <i class="dkt old">старый ключ</i>' : "") + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
       (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
           fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
         : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true) + (r.t === "TXT" && r.v.length > 120 ? '<div class="muted dprh">Длина ' + r.v.length + " " + plural(r.v.length, "символ", "символа", "символов") + " — копируйте кнопкой, не вручную; у регистратора должно получиться столько же.</div>" : "")) +
       (r.t === "TXT" && r.v.length > 255 ? '<div class="dfl dtxp"><span class="k">Частями</span><span class="v mono">' + e(txtParts(r.v)) + "</span>" + cp(txtParts(r.v), "значение частями") + '</div><div class="muted dprh">Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.</div>' : "") +
       (r.st === "diff" && r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Запись обрезана:</b> в DNS только " + r.cut + " символов из " + r.v.replace(/ /g, "").length + ". Регистратор сократил длинное значение — подпись писем не сходится, Gmail кладёт их в спам. Удалите запись и добавьте заново значением «Частями» выше.</div></div>" : "") +
       (r.st === "diff" && r.cur && !r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
+  };
+  // Смена ключей DKIM: новые ключи «ожидают» → записи в DNS → переключение; старые неделю остаются в DNS
+  const dkCard = () => {
+    const k = (R.ex || {}).dkim;
+    if (!k || !k.keys || !k.keys.length) return "";
+    const dt = (s) => new Date(s * 1000).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    const miss = k.keys.filter((x) => x.st === "pending" && !x.dns).length;
+    let body, btn = "";
+    if (k.pend) {
+      body = k.ready ? "Записи новых ключей уже видны в DNS. Переключите подпись — письма начнут подписываться новыми ключами, а старые ещё 7 дней останутся в DNS для писем в пути."
+        : "Добавьте у регистратора " + (miss === 1 ? "запись" : miss + " " + plural(miss, "запись", "записи", "записей")) + " с пометкой «новый ключ» выше. Пока их нет в DNS, письма подписываются старыми ключами — ничего не сломается.";
+      btn = '<button id="dka"' + (k.ready ? "" : " disabled") + ">" + ic("check") + 'Переключить подпись</button><button class="sec" id="dkc">Отменить</button>';
+    } else if (k.till) {
+      body = "Письма подписываются новыми ключами с " + dt(k.since) + ". Старые ключи Stalwart удалит " + dt(k.till) + " — после этого удалите у регистратора записи с пометкой «старый ключ».";
+    } else {
+      body = "Ключам " + k.age + " " + plural(k.age, "день", "дня", "дней") + ". " + (k.age >= 365 ? "Пора сменить: ключи подписи принято менять раз в год." : "Менять ключи принято раз в год — js-mail напомнит.");
+      btn = '<button class="' + (k.age >= 365 ? "" : "sec") + '" id="dkn">' + ic("key") + "Сменить ключ</button>";
+    }
+    return '<div class="lbl">Ключ подписи DKIM</div><div class="card dkc' + (k.age >= 365 && !k.pend ? " st-warn" : "") + '"><div class="muted">' + body + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+  };
+  const dkRun = async (op, b) => {
+    if (op === "new" && !(await ask("Сменить ключ подписи DKIM для " + dom + "? Сначала создадутся новые ключи — их записи нужно будет добавить у регистратора. Подпись переключится, только когда записи появятся в DNS.", { ok: "Создать ключи" }))) return;
+    if (op === "cancel" && !(await ask("Отменить смену ключей? Новые ключи удалятся, их записи у регистратора можно будет удалить.", { ok: "Отменить смену", danger: true }))) return;
+    if (b) b.disabled = true;
+    try {
+      await call("adm_dkim", { dom: dom, op: op });
+      hap("n", "success");
+      toast(op === "new" ? "Новые ключи созданы — добавьте записи в DNS" : op === "activate" ? "Письма подписываются новыми ключами" : "Смена ключей отменена");
+      await load(false);
+    } catch (x) { fail(x); if (b) b.disabled = false; }
+  };
+  // DNSSEC и BIMI — по желанию: подпись ответов DNS и логотип отправителя в почтовых программах
+  const exCard = () => {
+    const x = R.ex || {};
+    if (!x.dnssec) return "";
+    const row = (s, t, d) => '<div class="dxr"><span class="dxi ' + s + '">' + ic(s === "ok" ? "check" : s === "warn" ? "x" : "plus") + "</span><div><b>" + t + '</b><div class="muted">' + d + "</div></div></div>";
+    const sec = x.dnssec === "on" ? row("ok", "DNSSEC включён", "Ответы DNS подписаны — подменить адрес сервера или MX-запись по дороге нельзя.")
+      : x.dnssec === "nods" ? row("warn", "DNSSEC: не хватает DS-записи", "Зона подписана, но регистратор не получил DS-запись — защита не действует. Скопируйте DS из панели DNS-хостинга в панель регистратора (или включите DNSSEC там, где куплен домен).")
+      : row("off", "DNSSEC выключен", "Подпись ответов DNS. Включается у регистратора или DNS-хостинга одной настройкой; на доставку писем не влияет, но защищает от подмены записей.");
+    const strict = x.dmarc === "quarantine" || x.dmarc === "reject";
+    const bimi = x.bimi ? row("ok", "Логотип BIMI есть", '<span class="mono">' + e(x.bimi) + "</span>")
+      : row("off", "Логотип BIMI", strict ? 'Почтовые программы могут показывать ваш логотип рядом с письмами. Положите логотип в формате SVG Tiny PS на сайт и добавьте TXT-запись <b>default._bimi</b> со значением <span class="mono">v=BIMI1; l=https://ваш-сайт/logo.svg</span>. Gmail и Apple дополнительно требуют платный сертификат VMC.'
+        : "Нужен DMARC с политикой quarantine или reject — сейчас " + (x.dmarc ? "p=" + e(x.dmarc) : "DMARC не найден") + ".");
+    return '<div class="lbl">Дополнительная защита</div><div class="card dxc">' + sec + bimi + "</div>";
   };
   const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
   const draw = () => {
@@ -357,9 +401,11 @@ async function domDnsPage(dom, o) {
       (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</div>" +
       '<div class="lbl">Обязательные</div>' + req.map(card).join("") +
       (opt.length ? '<details class="ddo"' + (done ? " open" : "") + '><summary class="lbl">По желанию: автонастройка программ и защита доставки · ' + opt.filter((r) => r.st === "ok").length + " из " + opt.length + "</summary>" + opt.map(card).join("") + "</details>" : "") +
+      dkCard() + exCard() +
       '<div class="muted ddf">⛔ Не создавайте AAAA-запись для ' + e(R.host) + ": почта работает только по IPv4.</div>";
     pg.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { hap("s"); copyText(b.dataset.cp); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1200); }));
     pg.querySelector("#ddr").onclick = () => load(true);
+    [["#dkn", "new"], ["#dka", "activate"], ["#dkc", "cancel"]].forEach(([s, op]) => { const b = pg.querySelector(s); if (b) b.onclick = () => dkRun(op, b); });
     pg.querySelector("#ddz").onclick = () => copyText(zoneTxt(), "Записи скопированы — формат зоны BIND, подходит для импорта");
     tick();
   };

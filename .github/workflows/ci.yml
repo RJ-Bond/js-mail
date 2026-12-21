@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # скачать скриншоты прошлого удачного запуска — эталон для сравнения
 
 jobs:
   lint:
@@ -20,6 +21,8 @@ jobs:
         run: |
           shellcheck --version | head -n 2
           bash tests/check.sh
+      - name: eslint и stylelint
+        run: bash tests/lint/run.sh
       - name: Версия и справка
         run: |
           grep -q '^JS_VERSION="[0-9]*\.[0-9]*\.[0-9]*"' install.sh
@@ -46,7 +49,27 @@ jobs:
         with:
           name: ui-screens
           path: tests/ui/out/*.png
+          retention-days: 30
+      - name: Эталон — скриншоты прошлого удачного запуска main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n ui-screens -D /tmp/ui-base || echo "Эталона нет"
+      - name: Сравнение с эталоном
+        # Намеренная переделка экранов: [ui-new] в сообщении коммита
+        if: ${{ !contains(github.event.head_commit.message, '[ui-new]') }}
+        run: |
+          cd tests/ui && npm i --no-save --silent pngjs@7 pixelmatch@7
+          node diff.mjs /tmp/ui-base
+      - name: Различия скриншотов
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-diff
+          path: tests/ui/diff/*.png
           retention-days: 14
+          if-no-files-found: ignore
 
   smoke:
     name: Установка в Debian 13
@@ -228,3 +251,62 @@ jobs:
           docker exec vps tail -n 200 /var/log/js-mail-install.log || true
           docker exec vps docker logs --tail 100 stalwart-mail || true
           docker exec vps docker logs --tail 100 npm || true
+
+  upgrade:
+    name: Обновление с прошлой версии
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 30
+      - name: Прошлая версия install.sh
+        # Последний коммит с другой JS_VERSION — так обновляются реальные серверы (self-update)
+        run: |
+          cur=$(sed -n 's/^JS_VERSION="\(.*\)"/\1/p' install.sh)
+          for c in $(git rev-list HEAD~1 -n 30); do
+            v=$(git show "$c:install.sh" 2>/dev/null | sed -n 's/^JS_VERSION="\(.*\)"/\1/p')
+            if [ -n "$v" ] && [ "$v" != "$cur" ]; then git show "$c:install.sh" > /tmp/install-old.sh; echo "Было: $v, станет: $cur"; break; fi
+          done
+          test -s /tmp/install-old.sh
+      - name: Освободить место на раннере
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Образ Debian 13 с systemd
+        run: |
+          cat > Dockerfile.ci <<'EOF'
+          FROM public.ecr.aws/docker/library/debian:trixie
+          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus curl && apt-get clean
+          STOPSIGNAL SIGRTMIN+3
+          CMD ["/sbin/init"]
+          EOF
+          docker build -t js-mail-ci -f Dockerfile.ci .
+      - name: Сервер на прошлой версии
+        run: |
+          docker run -d --name vps --hostname vps --privileged \
+            --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            -v vps-docker:/var/lib/docker -v vps-containerd:/var/lib/containerd \
+            -v "$PWD:/src:ro" -v /tmp/install-old.sh:/old/install.sh:ro js-mail-ci
+          sleep 5
+          docker exec vps systemctl is-system-running --wait || true
+          docker exec -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 -e MAIL_DOMAIN=example.net -e NC_DOMAIN=cloud.example.net \
+            -e ADMIN_PASSWORD=CiAdminPass_123 vps bash /old/install.sh install
+          docker exec -e MB_PASSWORD=CiBox_Pass_123 -e MB_QUOTA_GB=1 vps js-mail mailbox add ci@example.net "CI User"
+          docker exec -e MB_PASSWORD=CiBox_Pass_789 vps js-mail mailbox add ci2@example.net
+      - name: Обновление на новую версию
+        # Как self-update: новый install.sh на место и донастройка
+        run: |
+          docker exec vps cp /src/install.sh /opt/js-mail/install.sh
+          docker exec -e SKIP_SWAP=1 -e FORCE_LOW_DISK=1 vps js-mail post-update
+          test "$(docker exec vps sed -n 's/^JS_VERSION="\(.*\)"/\1/p' /usr/local/bin/js-mail)" = "$(sed -n 's/^JS_VERSION="\(.*\)"/\1/p' install.sh)"
+      - name: После обновления всё работает
+        run: |
+          for c in npm stalwart-mail; do test "$(docker exec vps docker inspect -f '{{.State.Running}}' "$c")" = true; done
+          docker exec vps js-mail mailbox list | grep -q 'ci@example.net'
+          docker exec vps curl -sk --resolve mail.example.net:993:127.0.0.1 \
+            --user 'ci@example.net:CiBox_Pass_123' 'imaps://mail.example.net:993/INBOX' -X 'EXAMINE INBOX'
+          docker exec vps sh -c 'printf "From: ci2@example.net\r\nTo: ci@example.net\r\nSubject: ci\r\n\r\nhello\r\n" > /tmp/ci.eml'
+          docker exec vps curl -sS -k --resolve mail.example.net:465:127.0.0.1 --url smtps://mail.example.net:465 \
+            --user 'ci2@example.net:CiBox_Pass_789' --mail-from ci2@example.net --mail-rcpt ci@example.net -T /tmp/ci.eml
+          docker exec vps js-mail health || true
+          docker exec vps bash /src/tests/web-api.sh ci@example.net

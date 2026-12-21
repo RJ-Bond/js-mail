@@ -46,7 +46,7 @@ function csvParse(t) {
 function cfgExtra(k, el) {
   if (!el) return;
   if (k === "c_mail") return queueCard(el);
-  if (k === "c_guard") return ipsCard(el);
+  if (k === "c_guard") { const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
   if (k === "c_backup") return restoreCard(el);
   if (k === "c_upd") return newsCard(el);
   if (k === "c_access") return webHostCard(el);
@@ -195,13 +195,64 @@ async function ipsCard(el) {
 }
 
 // 4. Восстановление ящика из бэкапа
+// Антивирус ClamAV для вложений: включение фоном (скачать образ, загрузить базы), память, найденные вирусы
+async function avCard(el) {
+  let r; try { r = await call0("adm_av", { op: "status" }); } catch (x) { return; }
+  let pt = 0;
+  const run = () => r.st && r.st.st === "run" && Date.now() / 1000 - (r.st.upd || 0) < 900;
+  const draw = () => {
+    if (!el.isConnected) return;
+    const memOk = r.total >= r.needTotal && r.free >= r.need;
+    let body, btn = "", pill;
+    if (run()) {
+      pill = '<span class="pill warn">' + ic("refresh", "spin") + "включается</span>";
+      body = '<div class="muted">' + e(r.st.msg || "") + ". Почта работает как обычно.</div>";
+    } else if (r.on) {
+      pill = '<span class="pill ' + (r.run ? "ok" : "bad") + '">' + ic(r.run ? "check" : "x") + (r.run ? "проверяет письма" : "остановлен") + "</span>";
+      body = '<div class="avk"><div><b>' + (r.found || 0) + '</b><span>' + plural(r.found || 0, "вирус отклонён", "вируса отклонено", "вирусов отклонено") + "</span></div>" +
+        (r.mem ? "<div><b>" + (r.mem >= 1024 ? (r.mem / 1024).toFixed(1) + " ГБ" : r.mem + " МБ") + "</b><span>памяти</span></div>" : "") +
+        (r.db ? "<div><b>" + fmtD(r.db) + "</b><span>базы сигнатур</span></div>" : "") + "</div>" +
+        '<div class="muted">' + (r.run ? "Письма с вирусами отклоняются при приёме — отправитель получит отказ. Если антивирус не ответит, письмо примется без проверки." : "Письма сейчас принимаются без проверки. Включите заново или проверьте память сервера.") + "</div>";
+      btn = (r.run ? "" : '<button id="avon">' + ic("refresh") + "Запустить заново</button>") + '<button class="sec" id="avoff">Выключить</button>';
+    } else {
+      pill = '<span class="pill">выключен</span>';
+      body = '<div class="muted">ClamAV проверит вложения входящих писем и отклонит письма с вирусами. Базы сигнатур занимают около 1,1 ГБ памяти и обновляются сами.</div>' +
+        '<div class="avm' + (memOk ? "" : " bad") + '">' + ic(memOk ? "check" : "x") + "<span>Память: всего " + (r.total / 1024).toFixed(1) + " ГБ, свободно " + (r.free / 1024).toFixed(1) + " ГБ" + (memOk ? " — хватает" : " — нужно от " + (r.needTotal / 1024).toFixed(0) + " ГБ всего и " + (r.need / 1024).toFixed(1) + " ГБ свободно") + "</span></div>";
+      btn = '<button id="avon"' + (memOk ? "" : " disabled") + ">" + ic("shield") + "Включить антивирус</button>";
+    }
+    const err = r.st && r.st.st === "fail" && Date.now() / 1000 - (r.st.upd || 0) < 3600 ? '<div class="rsdone bad">' + ic("x") + "<span>" + e(r.st.msg || "") + "</span></div>" : "";
+    el.innerHTML = '<div class="card avc"><div class="avh"><h2>' + ic("shield") + " Антивирус для вложений</h2>" + pill + "</div>" + err + body + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+    const on = el.querySelector("#avon"), off = el.querySelector("#avoff");
+    if (on) on.onclick = async () => {
+      if (!r.on && !(await ask("Включить антивирус ClamAV? Займёт 1–3 минуты: скачается программа и загрузятся базы сигнатур (~1,1 ГБ памяти).", { ok: "Включить" }))) return;
+      on.disabled = true;
+      try { r = await call("adm_av", { op: "on" }); draw(); poll(); } catch (x) { fail(x); on.disabled = false; }
+    };
+    if (off) off.onclick = async () => {
+      if (!(await ask("Выключить антивирус? Письма будут приниматься без проверки вложений, память освободится.", { ok: "Выключить", danger: true }))) return;
+      off.disabled = true;
+      try { r = await call("adm_av", { op: "off" }); toast("Антивирус выключен"); draw(); } catch (x) { fail(x); off.disabled = false; }
+    };
+  };
+  const poll = () => {
+    clearTimeout(pt);
+    if (!run()) return;
+    pt = setTimeout(async () => {
+      if (!el.isConnected) return;
+      try { r = await call0("adm_av", { op: "status" }); } catch (x) { return poll(); }
+      if (!run() && r.on && r.run) { hap("n", "success"); toast("Антивирус включён"); }
+      draw(); poll();
+    }, 4000);
+  };
+  draw(); poll();
+}
 async function restoreCard(el) {
   el.innerHTML = '<div class="card" id="rsc"><h2>' + ic("cloud") + ' Вернуть письма одного ящика</h2><div class="muted">Письма ящика из выбранного бэкапа вернутся в папку «Восстановлено ДД.ММ.ГГГГ». Остальная почта и сам ящик не меняются — ничего не перезаписывается.</div><div id="rsb">' + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div></div>";
   const b = el.querySelector("#rsb");
   const status = async () => {
     let s; try { s = (await call("adm_restore", { op: "status" })).st; } catch (x) { s = null; }
     if (s && s.st === "run" && Date.now() / 1000 - (s.upd || 0) < 1800) {
-      b.innerHTML = '<div class="rsst"><span class="spin"></span><div><b>Восстанавливаю ' + e(s.addr) + "</b><div class=\"muted\">" + e(s.msg || "") + (s.tot ? " · " + s.n + " из " + s.tot : "") + "</div></div></div>";
+      b.innerHTML = '<div class="rsst">' + ic("refresh", "spin") + '<div><b>Восстанавливаю ' + e(s.addr) + "</b><div class=\"muted\">" + e(s.msg || "") + (s.tot ? " · " + s.n + " из " + s.tot : "") + "</div></div></div>";
       setTimeout(() => { if (document.body.contains(b)) status(); }, 5000);
       return true;
     }

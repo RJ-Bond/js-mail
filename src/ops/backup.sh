@@ -241,3 +241,85 @@ do_backup_check() (
   fi
 )
 
+
+# Репетиция восстановления (раз в месяц): почта из последнего снимка поднимается временным Stalwart
+# в отдельной сети без выхода в интернет, проверяется, что он запустился и в нём есть ящики,
+# замеряется время. Живая почта не трогается. Итог — в MAX и в «Проверке».
+RESTORE_DRILL_STATE="$BASE_DIR/restore-drill"   # «время OK|FAIL<TAB>итог»
+do_restore_drill() (
+  require_root
+  local cron=0 tmp="" cn="js-mail-drill" net="js-mail-drill-net" rp t0 t1 snap sts age need free mem i up=0 n live doms status=FAIL msg="" took sz
+  [[ "${1:-}" == "--cron" ]] && cron=1
+  if ! s3_configured; then (( cron )) && exit 0; die "Сначала настройте S3: js-mail backup-setup"; fi
+  ensure_backup_tools
+  fin() {
+    docker rm -f "$cn" >/dev/null 2>&1 || true
+    docker network rm "$net" >/dev/null 2>&1 || true
+    [[ -z "$tmp" ]] || rm -rf "$tmp"
+    printf '%s %s\t%s\n' "$(date +%s)" "$status" "${msg//$'\n'/ }" >"$RESTORE_DRILL_STATE"
+  }
+  trap fin EXIT
+  step "🧪 Репетиция восстановления"
+  # Временная копия почты — место на диске и память; не хватает — пропускаем без тревоги
+  need=$(du -sk "$STALWART_DIR/data" 2>/dev/null | cut -f1 || true); free=$(df -k --output=avail /var/tmp 2>/dev/null | tail -n 1 | tr -dc '0-9' || true)
+  mem=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || true)
+  if (( ${need:-0} * 12 / 10 > ${free:-0} )); then
+    status=SKIP; msg="не хватает места на диске для временной копии (нужно ~$(( ${need:-0} * 12 / 10 / 1024 )) МБ)"
+    warn "Репетиция пропущена: $msg"; exit 0
+  fi
+  if (( ${mem:-0} < 600 )); then
+    status=SKIP; msg="мало свободной памяти (${mem:-0} МБ, нужно 600)"
+    warn "Репетиция пропущена: $msg"; exit 0
+  fi
+  job_busy && { status=SKIP; msg="шла другая операция"; warn "Репетиция пропущена: $msg"; exit 0; }
+  snap=$(rs snapshots --json --tag js-mail --latest 1 2>/dev/null | jq -r 'sort_by(.time) | last | "\(.short_id) \(.time)"' 2>/dev/null || true)
+  [[ -n "$snap" && "$snap" != "null null" ]] || { msg="в хранилище нет ни одного снимка"; err "$msg"; drill_tell; exit 1; }
+  sts="${snap#* }"; snap="${snap%% *}"
+  age=$(( ( $(date +%s) - $(date -d "$sts" +%s) ) / 3600 ))
+  log "Снимок $snap от $(date -d "$sts" '+%d.%m.%Y %H:%M') ($age ч назад)"
+  t0=$(date +%s)
+  tmp=$(mktemp -d /var/tmp/js-mail-drill.XXXXXX) || { msg="нет места во /var/tmp"; drill_tell; exit 1; }
+  log "Скачиваю почту из снимка..."
+  if ! rs restore "$snap" --target "$tmp" --include "$STALWART_DIR/etc" --include "$STALWART_DIR/data" --include "$CLUSTER_ENV" >/dev/null 2>&1; then
+    msg="снимок $snap не прочитался"; err "$msg"; drill_tell; exit 1
+  fi
+  t1=$(date +%s)
+  sz=$(du -sh "$tmp$STALWART_DIR" 2>/dev/null | cut -f1 || true)
+  [[ -s "$tmp$CLUSTER_ENV" ]] || { msg="в снимке нет файла настроек js-mail"; err "$msg"; drill_tell; exit 1; }
+  [[ -d "$tmp$STALWART_DIR/data" && -d "$tmp$STALWART_DIR/etc" ]] || { msg="в снимке нет данных почты"; err "$msg"; drill_tell; exit 1; }
+  log "Запускаю почту из снимка (отдельная сеть без интернета)..."
+  rp=$(gen_password)
+  docker rm -f "$cn" >/dev/null 2>&1 || true
+  docker network inspect "$net" >/dev/null 2>&1 || docker network create --internal "$net" >/dev/null || { msg="не удалось создать сеть"; drill_tell; exit 1; }
+  docker run -d --name "$cn" --network "$net" --hostname "$MAIL_HOSTNAME" --memory 1g -e "STALWART_RECOVERY_ADMIN=admin:$rp" \
+    -v "$tmp$STALWART_DIR/etc:/etc/stalwart" -v "$tmp$STALWART_DIR/data:/var/lib/stalwart" -v "$STALWART_DIR/certs:/etc/stalwart/certs:ro" \
+    "$STALWART_IMAGE" >/dev/null 2>&1 || { msg="временный Stalwart не запустился"; err "$msg"; drill_tell; exit 1; }
+  for i in $(seq 1 60); do
+    if [[ "$(docker exec "$cn" curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz/live 2>/dev/null)" =~ ^2 ]]; then up=1; break; fi
+    container_running "$cn" || break
+    sleep 3
+  done
+  (( up )) || { msg="почта из снимка не запустилась: $(docker logs --tail 3 "$cn" 2>&1 | tr '\n' ' ' | cut -c1-200)"; err "$msg"; drill_tell; exit 1; }
+  n=$(STALWART_URL="http://$cn:8080" STALWART_USER=admin STALWART_PASSWORD="$rp" docker run --rm -i --network "$net" -e STALWART_URL -e STALWART_USER -e STALWART_PASSWORD \
+      "$STALWART_CLI_IMAGE" query account --fields id --json </dev/null 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  doms=$(STALWART_URL="http://$cn:8080" STALWART_USER=admin STALWART_PASSWORD="$rp" docker run --rm -i --network "$net" -e STALWART_URL -e STALWART_USER -e STALWART_PASSWORD \
+      "$STALWART_CLI_IMAGE" query domain --fields name --json </dev/null 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  live=$(st_cli query account --fields id --json 2>/dev/null | jq -s 'length' 2>/dev/null || true)
+  took=$(( $(date +%s) - t0 ))
+  if [[ -z "$n" || "$n" == 0 ]]; then msg="в почте из снимка не нашлось ни одного ящика"; err "$msg"; drill_tell; exit 1; fi
+  status=OK
+  msg="снимок $snap ($sz), за $(( (took + 59) / 60 )) мин: $n $(plural "$n" ящик ящика ящиков) из ${live:-?}, доменов ${doms:-?}"
+  (( age <= 48 )) || msg+="; снимок старше 48 ч"
+  ok "Репетиция пройдена: $msg (скачивание $(( t1 - t0 )) с)."
+  drill_tell
+)
+drill_tell() {
+  if [[ "$status" == OK ]]; then
+    notify_info "$(mx_msg "🧪" "Репетиция восстановления пройдена" \
+      "Почта из бэкапа поднялась за <b>$(( (took + 59) / 60 )) мин</b>" \
+      "📦 Снимок <code>$(h "$snap")</code> · $(h "$sz") · $(( age )) ч назад" \
+      "📮 Ящиков: <b>$n</b> из ${live:-?} сейчас · доменов: ${doms:-?}")"
+  else
+    notify "$(mx_msg "🚨" "Репетиция восстановления НЕ пройдена" "$(h "$msg")" "" "🔁 Повторить: <code>js-mail restore-drill</code>")"
+  fi
+}

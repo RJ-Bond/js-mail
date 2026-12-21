@@ -9,6 +9,7 @@
 @@include services/stalwart.sh
 @@include services/nextcloud-aio.sh
 @@include services/webmail.sh
+@@include services/clamav.sh
 @@include install/install.sh
 @@include max/api.sh
 @@include ops/load.sh
@@ -67,6 +68,7 @@
 @@include services/nextcloud-setup.sh
 @@include security/fail2ban.sh
 @@include mail/domains.sh
+@@include mail/dkim.sh
 @@include ops/report.sh
 @@include net/ip-watch.sh
 @@include net/ddns-regru.sh

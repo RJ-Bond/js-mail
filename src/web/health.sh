@@ -5,7 +5,7 @@ health_cat() {
     a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) echo dns ;;
     ssl-*) echo ssl ;;
     queue|relay|deltest|out|bl-*|mtu) echo mail ;;
-    backup|bcheck) echo backup ;;
+    backup|bcheck|bdrill) echo backup ;;
     disk|diskfc|ram|logs) echo res ;;
     quota-*) echo boxes ;;
     c|c-*|p|p-*|f|bot|stkey|dfw|reboot|web*) echo svc ;;
@@ -51,6 +51,7 @@ health_fix() {
     quota-*) fix="Ящик почти заполнен: увеличьте квоту или попросите владельца удалить старые письма."; box="${k#quota-}" ;;
     backup)  fix="Бэкап давно не выполнялся. Запустите его вручную и проверьте настройки S3."; job=backup ;;
     bcheck)  fix="Проверка бэкапов не пройдена или давно не выполнялась: js-mail backup-check." ;;
+    bdrill)  fix="Почта из последнего снимка не поднялась — бэкап может не восстановиться. Подробности: js-mail restore-drill." ;;
     disk|diskfc) fix="Мало места на диске: удалите старые снимки и логи, увеличьте диск. Что занимает место: js-mail health --full." ;;
     logs)    fix="Логи контейнеров разрослись: js-mail install ограничит их размер." ;;
     ram)     fix="Мало памяти: добавьте RAM или файл подкачки." ;;
@@ -119,6 +120,11 @@ web_events() {
   if [[ -r "$BASE_DIR/last-backup" ]]; then ts=$(<"$BASE_DIR/last-backup"); ev_add "$ts" "💾" "Бэкап выполнен" "" "" ok; fi
   if [[ -r "$BACKUP_CHECK_STATE" ]]; then read -r ts a <"$BACKUP_CHECK_STATE" || true
     if [[ "$a" == "OK" ]]; then ev_add "$ts" "🔍" "Проверка бэкапов пройдена" "" "" ok; else ev_add "$ts" "🔍" "Проверка бэкапов не пройдена" "js-mail backup-check" "" bad; fi; fi
+  if [[ -r "$RESTORE_DRILL_STATE" ]]; then IFS=$' \t' read -r ts a b <"$RESTORE_DRILL_STATE" || true
+    case "$a" in
+      OK)   ev_add "$ts" "🧪" "Репетиция восстановления пройдена" "${b:0:120}" "" ok ;;
+      FAIL) ev_add "$ts" "🧪" "Репетиция восстановления не пройдена" "${b:0:120}" "" bad ;;
+    esac; fi
   if [[ -r "$BASE_DIR/deltest" ]]; then read -r ts a <"$BASE_DIR/deltest" || true
     if [[ "$a" == "OK" ]]; then ev_add "$ts" "✉️" "Тест доставки пройден" "SPF, DKIM, DMARC в порядке" "" ok; else ev_add "$ts" "✉️" "Тест доставки не пройден" "" "" bad; fi; fi
   if [[ -s "$REG_REQ" ]]; then
