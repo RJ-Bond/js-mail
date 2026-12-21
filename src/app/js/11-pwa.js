@@ -235,13 +235,15 @@ async function newBox() {
     '<div class="lbl">Адрес</div><div class="addr"><input id="nl" placeholder="ivan" autocapitalize="off" autocomplete="off" spellcheck="false"><span>@</span><select id="nd" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div class="lbl">Имя владельца</div><input id="nn" placeholder="Иван Петров" autocomplete="off">' +
     '<div class="lbl">Размер ящика</div><div id="nqp"></div>' +
+    '<div id="ntpl"></div>' +
     '<div class="muted" style="margin-top:8px">Пароль сгенерируется сам и покажется один раз. Размер можно изменить потом.</div>' +
-    (ME.box ? '<div class="tgs nmine">' + tgl("mine", "Это мой ящик", "привязать к моему профилю — переключаться в «Почте» без пароля", false, "userp") + "</div>" : "") +
+    (ME.box && ME.role === "admin" ? '<div class="tgs nmine">' + tgl("mine", "Это мой ящик", "привязать к моему профилю — переключаться в «Почте» без пароля", false, "userp") + "</div>" : "") +
     '<div class="btns"><button id="nc">' + ic("plus") + "Создать ящик</button></div>");
   const nl = m.querySelector("#nl"), nd = m.querySelector("#nd");
   let nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null);
   // У каждого домена свой размер новых ящиков
   nd.addEventListener("change", () => { nqp = qPicker(m.querySelector("#nqp"), domQ(d, nd.value).def, null); });
+  tplPick(m, (q) => { nqp = qPicker(m.querySelector("#nqp"), q, null); });
   nl.addEventListener("input", () => {
     const v = nl.value; if (!v.includes("@")) return;
     const k = v.indexOf("@"), dd = v.slice(k + 1).toLowerCase(); nl.value = v.slice(0, k);
@@ -253,7 +255,7 @@ async function newBox() {
     if (!(q >= 0 && q <= 10000) || Math.floor(q) !== q) return toast("Квота — целое число ГБ", true);
     const b = m.querySelector("#nc"); b.disabled = true;
     const mine = m.querySelector('[data-tg="mine"]');
-    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q, mine: !!(mine && mine.checked) };
+    const args = { local: l, domain: m.querySelector("#nd").value, name: m.querySelector("#nn").value.trim(), q: q, mine: !!(mine && mine.checked), tpl: m.querySelector("#ntp") ? m.querySelector("#ntp").value : "" };
     try { const r = await call("adm_boxadd", args); m.close(); boxCreated(r); }
     catch (x) {
       // Адрес занят псевдонимом другого ящика — предложить снять его и завести отдельный ящик

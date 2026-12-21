@@ -9,7 +9,7 @@ async function vPeople() {
     req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
   const mode = d.reg.mode || (d.reg.on ? "req" : "off");
   // Вкладки внутри страницы: заявки, приглашения, пользователи MAX, новости, регистрация
-  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["news", "news", "Новости", 0], ["reg", "sliders", "Регистрация", 0]];
+  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["news", "news", "Новости", 0], ["reg", "sliders", "Регистрация", 0], ["dadm", "shield", "Помощники", 0]];
   if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
   let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
   const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
@@ -38,8 +38,10 @@ async function vPeople() {
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
   h += sec("users", uh + "</div></div>");
   h += sec("news", '<div id="pnews">' + SK.card(3) + "</div>");
+  h += sec("dadm", '<div id="pdadm">' + SK.card(2) + "</div>");
   $("#main").innerHTML = h;
   newsAdmin($("#pnews"));
+  dadmCard($("#pdadm"));
   invQrs($("#main"));
   $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
     PTAB = b.dataset.pt; hap("s");

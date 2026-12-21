@@ -5,7 +5,7 @@ async function vBoxes(d0) {
   const touch = "ontouchstart" in window, tab = wide() && d.boxes.length > 0;
   let h = d.boxes.length ? boxStats(d) : "";
   h += '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "") + "</div>" +
-    (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
+    (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bmsg">' + ic("mail") + 'Написать</button><button class="sec rdz" id="bdelm">' + ic("trash") + 'Удалить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
   if (d.boxes.length > 1) {
     const fc = (f) => d.boxes.filter((b) => boxFlags(b).split(" ").includes(f)).length;
     h += '<div class="seg bfc" id="bfc">' + [["", "Все", d.boxes.length], ["full", "Почти полные", fc("full")], ["nolog", "Не заходили", fc("nolog")], ["nosend", "Не отправляют", fc("nosend")]]
@@ -25,6 +25,7 @@ async function vBoxes(d0) {
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div></div>";
   h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
+  h += '<div id="btools"></div>';
   h += '<div class="card cfgl" id="bdoml"><span class="tic">' + ic("globe") + '</span><div class="t"><b>Почтовые домены: ' + d.domains.length + '</b><span class="muted">' + e(d.domains.join(", ")) + ' · DNS-записи, размеры, подпись — в «Настройках»</span></div><button class="sec" id="bdomg">Открыть</button></div>';
   $("#main").innerHTML = h;
   if (BOXQ || BFLT) boxFilter();
@@ -36,6 +37,7 @@ async function vBoxes(d0) {
   }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   if ($("#bdomg")) $("#bdomg").onclick = () => go("c_dns");
+  boxTools($("#btools"), d);
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -317,13 +319,16 @@ async function domDnsPage(dom, o) {
   const st = { ok: ["check", "Работает", "ok"], miss: ["plus", "Нужно добавить", "bad"], diff: ["x", "Стоит другое значение", "warn"] };
   const cp = (v, t) => '<button class="dcp" data-cp="' + e(v) + '" title="Скопировать ' + t + '" aria-label="Скопировать ' + t + '">' + ic("copy") + "</button>";
   const fld = (k, v, t, mono) => '<div class="dfl"><span class="k">' + k + '</span><span class="v' + (mono ? " mono" : "") + '">' + e(v) + "</span>" + cp(v, t) + "</div>";
+  const txtParts = (v) => (v.match(/.{1,250}/g) || []).map((x) => '"' + x + '"').join(" ");
   const card = (r) => {
     const s = st[r.st] || st.miss, opt = !r.req;
     return '<div class="dnr s-' + r.st + (opt ? " opt" : "") + '"><div class="dnh"><span class="dtp">' + e(r.t) + '</span><span class="dwh">' + e(dnsWhy(r)) + '</span><span class="dst ' + s[2] + '">' + ic(s[0]) + (r.st !== "ok" && opt ? "По желанию" : s[1]) + "</span></div>" +
       (r.ptr ? '<div class="muted dptr">' + (r.nat ? "Делает интернет-провайдер (владелец IP): напишите в поддержку." : "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга.") + " Это не у регистратора домена.</div>" +
           fld("IP", r.n, "IP", true) + fld("Имя", r.v, "имя", true) + '<div class="dfl dreq"><span class="k">Текст</span><span class="v">Прошу настроить PTR (обратную DNS-запись) для IP ' + e(r.n) + " на имя " + e(r.v) + "</span>" + cp("Прошу настроить PTR (обратную DNS-запись) для IP " + r.n + " на имя " + r.v + ".", "текст") + "</div>"
-        : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true)) +
-      (r.st === "diff" && r.cur ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
+        : fld("Имя", r.n, "имя") + (r.pr ? fld("Приоритет", r.pr, "приоритет") : "") + (r.w ? fld("Вес", r.w, "вес") : "") + (r.port ? fld("Порт", r.port, "порт") : "") + fld("Значение", r.v, "значение", true) + (r.t === "TXT" && r.v.length > 120 ? '<div class="muted dprh">Длина ' + r.v.length + " " + plural(r.v.length, "символ", "символа", "символов") + " — копируйте кнопкой, не вручную; у регистратора должно получиться столько же.</div>" : "")) +
+      (r.t === "TXT" && r.v.length > 255 ? '<div class="dfl dprt"><span class="k">Частями</span><span class="v mono">' + e(txtParts(r.v)) + "</span>" + cp(txtParts(r.v), "значение частями") + '</div><div class="muted dprh">Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.</div>' : "") +
+      (r.st === "diff" && r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Запись обрезана:</b> в DNS только " + r.cut + " символов из " + r.v.replace(/ /g, "").length + ". Регистратор сократил длинное значение — подпись писем не сходится, Gmail кладёт их в спам. Удалите запись и добавьте заново значением «Частями» выше.</div></div>" : "") +
+      (r.st === "diff" && r.cur && !r.cut ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(r.cur).replace(/\n/g, "<br>") + "<br>" + (r.t === "TXT" && /^v=spf1/i.test(r.v) ? "SPF на домене может быть только одна — замените её значением выше." : r.t === "MX" ? "Удалите старые MX-записи (от прежней почты) и оставьте эту." : "Замените на значение выше.") + "</div></div>" : "") + "</div>";
   };
   const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
   const draw = () => {

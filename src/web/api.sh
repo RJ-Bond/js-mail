@@ -42,14 +42,14 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   local act args who what det
   act=$(jq -r '.action // ""' <<<"$1")
   [[ "$act" == adm_* ]] || return 0
-  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns " != *" $act "* ]] || return 0
+  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_audit adm_whatsnew adm_notif " != *" $act "* ]] || return 0
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl)$ || ! "$what" =~ ^(st|get)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -64,7 +64,11 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_job) echo "запустил задачу" ;;
-    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; *) echo "${1#adm_}" ;;
+    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
+    adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
+    adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
+    adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
+    *) echo "${1#adm_}" ;;
   esac
 }
 
@@ -121,10 +125,16 @@ web_api() {
   if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
   if [[ -n "$box" && -z "$(mb_resolve "$box")" ]]; then box=""; fi
   [[ "$role" == "none" && -n "$box" ]] && role=user
+  # Помощник администратора: ящики своих доменов
+  local WEB_DOMS=""
+  if [[ "$role" == user ]]; then WEB_DOMS=$(dadm_doms "$box"); [[ -z "$WEB_DOMS" ]] || role=dadmin; fi
   # Общий ящик (info@, sales@): письма читает и разбирает любой участник
   x=$(jq -r '.acc // "" | ascii_downcase' <<<"$args")
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
-    [[ "$act" =~ ^(mymails|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; } || { werr "Нет доступа к ящику $x"; return; }
+    # Сводка ящика («Мой ящик» в переключателе) — только для своих привязанных, не для общих
+    if [[ "$act" =~ ^(mymails|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; }; then :
+    elif [[ "$act" =~ ^(my|my_more|myspace|myclean)$ ]] && bl_is "$box" "$x"; then :
+    else werr "Нет доступа к ящику $x"; return; fi
     box="$x"
   fi
   printf '%s %s %s %s\n' "$(date -Is)" "$uid" "$role" "$act" >&2
@@ -157,9 +167,9 @@ web_api() {
         mf=$(prof_f "max:$uid" 8)
         [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
       fi
-      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" \
+      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" --arg dd "$WEB_DOMS" \
         --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end)}'
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end), doms: ($dd | split(" ") | map(select(length > 0)))}'
       return ;;
   esac
   case "$act" in
@@ -180,8 +190,8 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns)
-      [[ "$role" == "admin" ]] || { werr "Только для администратора"; return; } ;;
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+      [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
     *) werr "Неизвестное действие"; return ;;
@@ -219,7 +229,18 @@ web_api() {
       esac
       jq -cn --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
         '{ok: true, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
-    boxes) web_boxes ;;
+    boxes) if [[ "$role" == dadmin ]]; then web_boxes | dadm_filter; else web_boxes; fi ;;
+    adm_queue) web_queue "$args" ;;
+    adm_trace) web_trace "$args" ;;
+    adm_ips) web_ips "$args" ;;
+    adm_restore) web_restore "$args" ;;
+    adm_whatsnew) web_whatsnew ;;
+    adm_stats) web_stats "$args" ;;
+    adm_bulk) WEB_SELF="$box" web_admbulk "$args" ;;
+    adm_audit) web_audit "$args" ;;
+    adm_notif) web_notif "$args" "$uid" ;;
+    adm_dadm) web_dadm "$args" ;;
+    adm_tpl) web_tpl "$args" ;;
     box)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
@@ -265,7 +286,7 @@ web_api() {
     mylc)
       if [[ "$(jq -r '.op // "list"' <<<"$args")" == list ]]; then jq -cn --argjson l "$(lc_pending "$box")" '{list: $l}'
       else lc_answer "$(jq -r '.c // "" | tostring' <<<"$args")" "$(jq -r '.op | tostring' <<<"$args")" "$box" "$(jq -r '.ip // ""' <<<"$q")"; fi ;;
-    mylinks) web_links "$box" "$args" "$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" ;;
+    mylinks) web_links "$box" "$args" "$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" "$role" ;;
     myshared) jq -cn --argjson l "$(jq -cn --argjson s "$(sh_member_of "$box")" --argjson o "$(bl_json "$box")" '$o + $s')" --argjson al "$(mb_alias_addrs "$(mb_resolve "$box")" | jq -R . | jq -sc .)" '{list: $l, al: $al}' ;;
     myrule) web_rule "$box" "$args" ;;
     mycontacts)
@@ -458,6 +479,8 @@ web_api() {
       [[ "$bq" =~ ^[0-9]+$ ]] && (( bq <= 10000 )) || { werr "Квота — целое число ГБ (0 — без ограничения)"; return; }
       np=$(gen_password)
       out=$(MB_PASSWORD="$np" MB_QUOTA_GB="$bq" MB_UNALIAS="$(jq -r 'if .unalias then 1 else 0 end' <<<"$args")" ASSUME_YES=1 mb_add "$bl@$bd" "$bn" </dev/null 2>&1) || { werr "$(bot_out 2 <<<"$out" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ' | sed 's/ *$//')"; return; }
+      # Шаблон отдела: подпись и общие ящики
+      x=$(jq -r '.tpl // "" | tostring' <<<"$args"); [[ ! "$x" =~ ^[0-9a-f]{8}$ ]] || tpl_apply "$x" "$bl@$bd" >/dev/null 2>&1 || true
       # «Это мой ящик»: сразу привязать к профилю администратора
       x=""
       if [[ "$(jq -r '.mine // false' <<<"$args")" == true && -n "$box" && "$bl@$bd" != "${box,,}" ]] && (( $(bl_list "$box" | wc -l) < 5 )); then bl_set "$box" "$bl@$bd" add; x="${box,,}"; fi
@@ -475,6 +498,12 @@ web_api() {
           : >"$BASE_DIR/job-step" 2>/dev/null || true
           bot_spawn "$MAX_CHAT_ID" "$a"
           jq -cn --arg a "$a" '{message: (if $a == "wmrc" then "Перехожу на Roundcube — итог придёт и в MAX" else "Перехожу на Nextcloud — итог придёт и в MAX" end), track: true}' ;;
+        selfrollback)
+          [[ -s "$SELF_PATH.bak" ]] || { werr "Прежней версии нет"; return; }
+          jq -cn --arg t "$(date +%s)" '{act: "selfrollback", t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
+          : >"$BASE_DIR/job-step" 2>/dev/null || true
+          bot_spawn "$MAX_CHAT_ID" selfrollback
+          jq -cn '{message: "Возвращаю прежнюю версию JS Mail", track: true}' ;;
         update|selfupdate)
           jq -cn --arg a "$a" --arg t "$(date +%s)" '{act: $a, t0: ($t | tonumber), state: "queued"}' >"$BASE_DIR/job-state" 2>/dev/null || true
           : >"$BASE_DIR/job-step" 2>/dev/null || true
@@ -491,6 +520,14 @@ web_api() {
           jq -cn '{message: "Сервер перезагружается — вернётся через 1–3 минуты"}' ;;
         health)   bot_spawn "$MAX_CHAT_ID" health; jq -cn '{message: "Проверка запущена — итог придёт в MAX через минуту"}' ;;
         testsend) bot_spawn "$MAX_CHAT_ID" testsend; jq -cn '{message: "Проверяю доставку в Яндекс и Mail.ru — итог придёт в MAX"}' ;;
+        sendto)
+          local bd
+          x=$(jq -r '.to // "" | ascii_downcase' <<<"$args"); bd=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
+          valid_email "$x" || { werr "Это не похоже на адрес"; return; }
+          [[ -z "$bd" || "$bd" == all ]] || is_mail_domain "$bd" || { werr "Нет такого домена"; return; }
+          [[ "$bd" == all ]] && bd=""
+          bot_spawn "$MAX_CHAT_ID" sendto "$x${bd:+ $bd}"
+          jq -cn --arg t "$x" --arg d "$bd" --arg n "$(mail_domains | wc -l)" '{message: ("Отправляю на \($t) " + (if $d != "" then "с \($d)" elif ($n | tonumber) > 1 then "с каждого домена" else "" end) + " — итог придёт в MAX")}' ;;
         testru)   bot_spawn "$MAX_CHAT_ID" testru; jq -cn '{message: "Проверяю Яндекс и Mail.ru — итог придёт в MAX"}' ;;
         synccerts) bot_spawn "$MAX_CHAT_ID" synccerts; jq -cn '{message: "Передаю сертификаты в почту — итог придёт в MAX"}' ;;
         backup)   s3_configured || { werr "Бэкапы не настроены"; return; }

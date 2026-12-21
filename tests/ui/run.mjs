@@ -16,7 +16,7 @@ const js = readFileSync(join(SRC, "app.js"), "utf8").split("\n").filter((l) => l
 html = html.replace("@@include app.css", () => readFileSync(join(SRC, "app.css"), "utf8")).replace("@@include app.js", () => js);
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
-html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
+html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
 html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
 writeFileSync(join(OUT, "app.html"), html);
 copyFileSync(join(HERE, "mock.js"), join(OUT, "mock.js"));
@@ -40,9 +40,25 @@ const SC = [
   ["adm-shared", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-sh]").click()'],
   ["adm-domq", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-dom]").click()'],
   ["adm-dns", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-queue", "", D, A("c_mail") + '; await new Promise((r) => setTimeout(r, 900))'], ["adm-ips", "", D, A("c_guard") + '; await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-restore", "", D, A("c_backup") + '; await new Promise((r) => setTimeout(r, 900))'], ["adm-restore-run", "rsrun=1", W, A("c_backup") + '; await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-whatsnew", "", D, A("c_upd") + '; await new Promise((r) => setTimeout(r, 900))'], ["adm-stats", "", D, A("r_stats")], ["adm-stats-m", "", W, A("r_stats")],
+  ["adm-trace", "", D, 'TRQ_SET("client@example.net"); ' + A("r_trace") + '; await new Promise((r) => setTimeout(r, 900))'], ["adm-audit", "", D, A("r_audit")],
+  ["adm-notif", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hbell").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-dadm", "", D, A("people") + '; await new Promise((r) => setTimeout(r, 600)); document.querySelector("[data-pt=dadm]").click(); await new Promise((r) => setTimeout(r, 600))'],
+  ["adm-tpl", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#btpl").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-bulk", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#ball").click(); await new Promise((r) => setTimeout(r, 300))'],
+  ["dadm-boxes", "dadm=1", W, U("dboxes")],
+  ["adm-sendto", "twodom=1", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hnew").click(); await new Promise((r) => setTimeout(r, 400)); document.querySelector("[data-q=\'4\']").click(); await new Promise((r) => setTimeout(r, 900))'],
+  ["adm-dns-cut", "dkcut=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dprt").scrollIntoView({block: "center"})'],
   ["adm-dns-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
+  ["my-accs", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500))'],
+  ["my-accs-m", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500))'],
+  ["my-acc-hdr", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#hacc").click(); await new Promise((r) => setTimeout(r, 600))'],
+  ["my-acc-back", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mbk").click(); await new Promise((r) => setTimeout(r, 1500)); if (document.querySelector(".myac.on").dataset.acc !== "") throw new Error("не вернулся к основному")'],
+  ["my-lnsug-adm", "lnadm=1", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500))'],
   ["my-mail", "", D, '__mode(""); __mp()'], ["my-mail-open", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'],
   ["my-mail-open-m", "", W, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'], ["my-mail-m", "", W, '__mode(""); __mp()'],
   ["my-mail-dsn", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml[data-mid=m5]").click(); await new Promise((r) => setTimeout(r, 1200))'],

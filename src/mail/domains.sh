@@ -88,7 +88,7 @@ domain_submenu() {
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
 # ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
 web_domdns() {
-  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0
+  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0 cut c1 v1
   valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
   dns_init
   [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
@@ -102,7 +102,7 @@ web_domdns() {
   dns_domain_rows "$d"
   for row in "${DNS_ROWS[@]}"; do
     IFS=$'\t' read -r req z n t v <<<"$row"
-    exp=$(dns_expect "$t" "$v"); cur=""
+    exp=$(dns_expect "$t" "$v"); cur=""; cut=0
     if dns_present "$t" "$n" "$exp"; then st=ok
     else
       cur=$(dnsq +short "$t" "$n" 2>/dev/null | sed 's/" "//g; s/"//g; s/\.$//' || true)
@@ -111,6 +111,9 @@ web_domdns() {
         TXT:v=DMARC1*) cur=$(grep -i 'v=DMARC1' <<<"$cur" || true) ;;
         TXT:*)         cur=$(grep -iE 'v=|p=' <<<"$cur" || true) ;;
       esac
+      # Регистратор обрезал длинную запись (часто DKIM на 255 символах): в DNS — начало нужного значения
+      if [[ "$t" == TXT ]] && c1=$(head -n 1 <<<"$cur" | tr -d ' ') && [[ -n "$c1" ]] && v1=$(tr -d ' ' <<<"$v") \
+        && (( ${#c1} < ${#v1} )) && [[ "${v1:0:${#c1}}" == "$c1" ]]; then cut=${#c1}; fi
       cur=$(head -n 4 <<<"$cur" | cut -c1-300)
       if [[ -n "$cur" ]]; then st="diff"; else st="miss"; fi
     fi
@@ -122,8 +125,8 @@ web_domdns() {
       SRV) read -r p w port val <<<"$v" ;;
     esac
     val="${val%.}"
-    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" \
-      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c}]' <<<"$out")
+    out=$(jq -c --arg r "$req" --arg z "$z" --arg n "$rel" --arg f "$n" --arg t "$t" --arg v "$val" --arg p "$p" --arg w "$w" --arg o "$port" --arg s "$st" --arg c "$cur" --argjson cu "$cut" \
+      '. + [{req: ($r == "1"), zone: $z, n: $n, full: $f, t: $t, v: $v, pr: $p, w: $w, port: $o, st: $s, cur: $c, cut: $cu}]' <<<"$out")
   done
   # PTR — у провайдера сервера, не у регистратора
   if (( own )); then

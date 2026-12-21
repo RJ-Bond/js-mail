@@ -194,6 +194,7 @@ notify_kb() {
 # notify_info — несрочное (в тихие часы без звука). Второй аргумент — кнопки.
 notify() {
   local k="${2:-}"
+  notif_add "$1"
   if [[ -z "$k" && "${BTN_RETRY:-0}" == "1" ]]; then k=$(kb "$(kb_row "💾 Повторить бэкап|ask:backup")"); fi
   if [[ -n "${MAX_BOT_TOKEN:-}" && -n "${MAX_CHAT_ID:-}" ]]; then
     [[ -n "$k" ]] || k=$(notify_kb "$1")
@@ -204,6 +205,7 @@ notify() {
 # (full — целиком). В тихие часы не отправляется сразу, а копится в утреннюю сводку.
 DIGEST_FILE="$BASE_DIR/max-digest"
 notify_info() {
+  notif_add "$1" info
   [[ -n "${MAX_BOT_TOKEN:-}" && -n "${MAX_CHAT_ID:-}" ]] || return 0
   local t="$1" hd f1
   hd=$(mx_head "$t"); f1=$(mx_first "$t")

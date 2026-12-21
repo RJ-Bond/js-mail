@@ -20,12 +20,15 @@ letter_body() {
     --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" '
     def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
     def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
-    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐"}[.] // "✉️";
-    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c"}[.] // "#7c3aed";
+    def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐", test: "📬"}[.] // "✉️";
+    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // "#7c3aed";
     def para:
       if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
         capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
           "<div style=\"display:inline-block;padding:14px 22px;border-radius:14px;background:#f3efff;border:1px solid #e3d9ff;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.28em;color:#4c1d95\">\(.c | esc)</div>"
+      elif (split("\n") | length > 1 and all(test("^(?!\\s*([0-9]+[.)]|[-•]) )[^:\\n]{1,24}: \\S"))) then
+        "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:14px 0;width:100%;border-collapse:separate;border-spacing:0;background:#f7f7fc;border:1px solid #ececf6;border-radius:12px\">" +
+          (split("\n") | map(capture("^(?<k>[^:]+): (?<v>.*)$") | "<tr><td style=\"padding:8px 14px;color:#6b7085;font-size:13px;white-space:nowrap;vertical-align:top\">\(.k | esc)</td><td style=\"padding:8px 14px 8px 0;color:#151826;font-size:14px;font-weight:600;word-break:break-all\">\(.v | esc)</td></tr>") | join("")) + "</table>"
       elif (split("\n") | length > 1 and all(test("^\\s*([0-9]+[.)]|[-•]) "))) then
         "<ol style=\"margin:12px 0;padding-left:22px;color:#151826\">" + (split("\n") | map("<li style=\"margin:6px 0\">" + (sub("^\\s*([0-9]+[.)]|[-•]) "; "") | esc | links) + "</li>") | join("")) + "</ol>"
       else "<p style=\"margin:12px 0;color:#151826\">" + (esc | links | gsub("\n"; "<br>")) + "</p>" end;

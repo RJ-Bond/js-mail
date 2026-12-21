@@ -1,8 +1,9 @@
 // ---------- Задания на сервере: запуск и ход
-const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
+const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", selfrollback: "Возврат прежней версии JS Mail", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
   selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится.",
+  selfrollback: "Вернуть прежнюю версию JS Mail? Почта и настройки не меняются, панель перезапустится.",
   osupd: "Обновить пакеты Debian? Почта не останавливается. Если обновится ядро, потом понадобится перезагрузка." };
 const TYPET = { reboot: "Почта, сайты и панель будут недоступны 1–3 минуты. Бот напишет до и после.", wmrc: "Почта не остановится, но веб-почта будет недоступна несколько минут.", wmnc: "Почта не остановится, но веб-почта будет недоступна несколько минут." };
 async function runJob(job) {
@@ -56,10 +57,30 @@ function bindJob(root) { root.querySelectorAll("[data-reload]").forEach((b) => (
 // Быстрые действия: кнопка «+»
 function quick() {
   const it = [["userp", "Новый ящик", "адрес, имя и квота — пароль сразу", newBox], ["ticket", "Приглашение", "ссылка или QR-код для пользователей", newInvite],
-    ["check", "Проверить сервер", "итог придёт в MAX", () => runJob("health")], ["send", "Тест доставки", "примут ли Яндекс и Mail.ru", () => runJob("testsend")],
+    ["check", "Проверить сервер", "итог придёт в MAX", () => runJob("health")], ["send", "Тест доставки", "примут ли Яндекс и Mail.ru", () => runJob("testsend")], ["mail", "Тест на адрес", "письмо на ваш Gmail или Яндекс с каждого домена", sendTo],
     ["cloud", "Бэкап сейчас", "почта остановится примерно на минуту", () => runJob("backup")]];
   const m = sheet('<h3>Быстрые действия</h3><div class="qa">' + it.map((x, i) => '<button data-q="' + i + '"><span class="tic">' + ic(x[0]) + "</span><span>" + x[1] + "<small>" + x[2] + "</small></span></button>").join("") + "</div>");
   m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); Promise.resolve().then(it[Number(b.dataset.q)][3]).catch(fail); }));
+}
+// Тест доставки на свой адрес: письмо с каждого домена (или с одного)
+async function sendTo() {
+  const d = await call("boxes");
+  if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
+  let last = ""; try { last = localStorage.getItem("jsm-sendto") || ""; } catch (x) {}
+  const m = sheet("<h3>" + ic("send") + " Тест на адрес</h3>" +
+    '<div class="lbl">Куда отправить</div><input id="sto" type="email" placeholder="you@gmail.com" autocapitalize="off" autocomplete="email" spellcheck="false" value="' + e(last) + '">' +
+    (d.domains.length > 1 ? '<div class="lbl">С какого домена</div><select id="sdm" data-t="Домен"><option value="all">Со всех доменов — ' + d.domains.length + " " + plural(d.domains.length, "письмо", "письма", "писем") + "</option>" + d.domains.map((x) => '<option value="' + e(x) + '">' + e(x) + "</option>").join("") + "</select>" : "") +
+    '<div class="muted" style="margin-top:8px">Письмо уйдёт с временного ящика js-mail-test@домен (он удалится сам). Откройте его и проверьте «Показать оригинал»: SPF, DKIM и DMARC должны быть PASS. Итог придёт в MAX через 1–3 минуты.</div>' +
+    '<div class="btns"><button id="sgo">' + ic("send") + "Отправить</button></div>");
+  const to = m.querySelector("#sto");
+  setTimeout(() => to.focus(), 50);
+  m.querySelector("#sgo").onclick = async () => {
+    const v = to.value.trim().toLowerCase(), dm = m.querySelector("#sdm");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("Проверьте адрес", true);
+    const b = m.querySelector("#sgo"); b.disabled = true;
+    try { const r = await call("adm_job", { job: "sendto", to: v, dom: dm ? dm.value : "" }); try { localStorage.setItem("jsm-sendto", v); } catch (x) {} m.close(); toast(r.message || "Отправляю"); }
+    catch (x) { b.disabled = false; fail(x); }
+  };
 }
 // Шапка на компьютере
 let BOXQ = "", BFLT = "";
@@ -130,6 +151,7 @@ function bindBoxTable(M, d) {
     each(list, (a) => call("adm_send", { addr: a, on: false }), "Отправка запрещена");
   };
   M.querySelector("#bsendon").onclick = () => { const list = sel(); if (list.length) each(list, (a) => call("adm_send", { addr: a, on: true }), "Отправка разрешена"); };
+  bulkExtra(M, sel);
 }
 function hdrX() {
   const x = $("#hx"); if (!x) return;
@@ -141,7 +163,7 @@ function hdrX() {
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
     '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>" +
     (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
-      : ME && ME.box && !PREVIEW ? '<button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
+      : ME && ME.box && !PREVIEW ? '<span id="hacw"></span><button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
   $("#hrf").onclick = () => { if (TAB) go(TAB); };
   // Телефон: аватар в шапке — меню «Мои ящики, профиль, выход»
   let hav = $("#hav");
@@ -153,6 +175,7 @@ function hdrX() {
   if (!adm) {
     if ($("#hml")) $("#hml").onclick = () => mailsPage();
     if ($("#hcw")) $("#hcw").onclick = () => compose();
+    hdrAcc();
     return;
   }
   const q = $("#hsq");
@@ -161,7 +184,9 @@ function hdrX() {
   q.onkeydown = (ev) => { if (ev.key === "Escape") { q.value = ""; BOXQ = ""; boxFilter(); q.blur(); } };
   $("#hck").onclick = () => runJob("health").catch(fail);
   $("#hnew").onclick = quick;
-  $("#hbell").onclick = async () => { if (TAB !== "dash") await go("dash"); const h = $("#hcard"); if (h) jump(h); };
+  $("#hbell").onclick = () => notifSheet().catch(fail);
+  if (!hdrX.np) { hdrX.np = setInterval(notifPoll, 60000); notifPoll(); }
+  if (!hdrX.dl && /[?&]v=notif\b/.test(location.search)) { hdrX.dl = 1; setTimeout(() => notifSheet().catch(fail), 700); }
 }
 // Точка у логотипа: зелёная пульсирует — всё хорошо, красная — есть проблемы, жёлтая — проверка не шла
 function pulse(kind) {
@@ -174,9 +199,11 @@ function pulse(kind) {
   }
 }
 function hbell(n, kind) {
+  HBN = [n, kind];
   if (admMode()) pulse(n ? "bad" : kind);
   const b = $("#hbell"), i = $("#hbn"); if (!b || !i) return;
-  i.hidden = !n; i.textContent = n > 9 ? "9+" : String(n || "");
+  const t = n + NOTU;
+  i.hidden = !t; i.textContent = t > 9 ? "9+" : String(t || "");
   b.classList.toggle("bad", !!n);
-  b.title = n ? n + " " + plural(n, "проблема", "проблемы", "проблем") + " — открыть «Проверку»" : kind === "ok" ? "Проблем нет" : "Проверка ещё не выполнялась";
+  b.title = (n ? n + " " + plural(n, "проблема", "проблемы", "проблем") : kind === "ok" ? "Проблем нет" : "Проверка ещё не выполнялась") + (NOTU ? " · новых уведомлений: " + NOTU : "") + " — открыть уведомления";
 }

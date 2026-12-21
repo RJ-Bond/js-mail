@@ -100,11 +100,13 @@ async function vCfg(k) {
       '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (d.wm.rc ? "Nextcloud" : "Roundcube") + "</button></div></div>";
   }
   if (k === "c_access") h += '<div class="card cfgl"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Регистрация и приглашения</b><span class="muted">Кто может завести ящик сам, заявки, приглашения</span></div><button class="sec" id="cfgpp">Открыть</button></div>';
+  h += '<div id="cfgx"></div>';
   if (c[3]) h += '<div id="cfgb">' + SK.card(4) + "</div>";
   const M = $("#main");
   M.innerHTML = h;
   M.querySelector("#cfgbk").onclick = () => go("c_more");
   if (k === "c_dns" && bx) bindDom(M, bx);
+  cfgExtra(k, M.querySelector("#cfgx"));
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
   if (c[3]) botView(M.querySelector("#cfgb"), c[3], { home: true, top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   cfgBadges();
@@ -120,7 +122,10 @@ async function vCfgMore() {
     return '<div class="li cfgr" data-cg="' + c[0] + '"><span class="tic" style="--c:var(--' + (t === "bad" || t === "warn" ? t : "acc") + ')">' + ic(c[1]) + '</span><div class="t"><div class="a">' + c[2] + '</div><div class="muted">' + (s && t !== "ok" && t !== "acc" ? s : c[4]) + "</div></div>" +
       (n ? '<i class="badge cfgn' + (cls ? " " + cls : "") + '">' + n + "</i>" : "") + ic("chev", "chev") + "</div>"; };
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns", "c_wm"]], ["Обслуживание", ["c_backup", "c_upd", "c_ssl", "c_server"]], ["Бот MAX", ["c_notify", "c_access"]]];
-  $("#main").innerHTML = G.map((g) => '<div class="card"><h2>' + g[0] + '</h2><div class="list">' + g[1].map((k) => row(CFG.find((c) => c[0] === k))).join("") + "</div></div>").join("");
+  $("#main").innerHTML = G.map((g) => '<div class="card"><h2>' + g[0] + '</h2><div class="list">' + g[1].map((k) => row(CFG.find((c) => c[0] === k))).join("") + "</div></div>").join("") +
+    '<div class="card"><h2>Отчёты</h2><div class="list">' + REP.map((r) => '<div class="li cfgr" data-cg="' + r[0] + '"><span class="tic">' + ic(r[1]) + '</span><div class="t"><div class="a">' + r[2] + '</div><div class="muted">' + { r_stats: "кто сколько отправляет и получает", r_trace: "что стало с письмом", r_audit: "кто из администраторов что менял" }[r[0]] + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
+    '<div class="li cfgr" id="cfgnt"><span class="tic">' + ic("bell") + '</span><div class="t"><div class="a">Уведомления</div><div class="muted">' + (NOTU ? "новых: " + NOTU : "то же, что приходит в MAX; пуш на телефон") + "</div></div>" + ic("chev", "chev") + "</div></div></div>";
   $("#main").querySelectorAll("[data-cg]").forEach((x) => (x.onclick = () => { hap("s"); go(x.dataset.cg); }));
+  $("#cfgnt").onclick = () => notifSheet().catch(fail);
   cfgBadges();
 }

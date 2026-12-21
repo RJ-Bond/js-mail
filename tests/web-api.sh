@@ -95,6 +95,10 @@ r=$(web_api "$(qa dash)" 2>/dev/null)
 check "обзор: паспорт и остановленные контейнеры" '(.pass | type == "object") and (.sys.cont.down | type == "array")' "$r"
 r=$(web_api "$(qa adm_restart '{"cont":"ci-not-ours"}')" 2>/dev/null)
 check "чужой контейнер не перезапускается" '.error | test("не относится")' "$r"
+r=$(web_api "$(qa adm_job '{"job":"sendto","to":"not-an-address"}')" 2>/dev/null)
+check "тест на адрес: неверный адрес" '.error | test("не похоже")' "$r"
+r=$(web_api "$(qa adm_job '{"job":"sendto","to":"ci@example.net","dom":"not-ours.example"}')" 2>/dev/null)
+check "тест на адрес: чужой домен" '.error | test("Нет такого домена")' "$r"
 c=$(inv_new "$(mail_domains | head -n 1)" 3 1)
 r=$(web_api "$(qa adm_users)" 2>/dev/null); tsv_del "$INV_FILE" 1 "$c"
 check "приглашение: всего мест" "[.invites[] | select(.code == \"$c\") | .n] == [3]" "$r"
@@ -111,7 +115,10 @@ r=$(api myshared); check "привязанный ящик в переключа�
 check "псевдонимы ящика — список" '.al | type == "array"' "$r"
 r=$(api myfolders "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "папки привязанного ящика" '[.folders[] | select(.role == "inbox")] | length == 1' "$r"
 r=$(api mysend "$(jq -cn --arg t "$A" '{to: $t, subj: "ci", text: "ci", fa: "nobody-ci@example.invalid"}')"); check "чужой адрес в «От кого» — отказ" '.error | test("не относится")' "$r"
+r=$(api my "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "«Мой ящик» привязанного ящика" ".box.a == \"$B2\"" "$r"
+r=$(api my_more "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "свежие письма привязанного ящика" '.recent | type == "array"' "$r"
 r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "del", addr: $a}')"); check "ящик отвязан" '.ok == true' "$r"
+r=$(api my "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "отвязанный ящик — сводка закрыта" '.error | test("Нет доступа")' "$r"
 r=$(api myfolders "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "отвязанный ящик закрыт" '.error | test("Нет доступа")' "$r"
 r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: "не тот"}')")" 2>/dev/null); check "удаление без верного подтверждения — отказ" '.error | test("впишите")' "$r"
 r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: $a}')")" 2>/dev/null); check "администратор удалил ящик" '.ok == true' "$r"
@@ -127,7 +134,7 @@ r=$(api mylc "$(jq -cn --arg c "$c" '{op: "ok", c: $c}')"); check "«Это я»
 r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c, v: "no"}')"); check "повторное решение не меняет ответ" '.done == true and .st == "ok"' "$r"
 r=$(web_pre wlc 198.51.100.9 '{"c":"0123456789abcdef01234567"}'); check "чужой код — устарел" '.error | test("устарела")' "$r"
 awk -F'\t' -v c="$c" '$1 != c' "$LC_FILE" >"$LC_FILE.t" && mv -f "$LC_FILE.t" "$LC_FILE"
-r=$(api mylinks); check "привязка: список и подсказки" '(.list | type == "array") and (.sug | type == "array")' "$r"
+r=$(api mylinks); check "привязка: список и подсказки" '(.list | type == "array") and (.sug | type == "array") and (.adm | type == "boolean")' "$r"
 
 # Новый ящик на адресе, который занят псевдонимом другого ящика
 AL3="jsmt-ci3@$D2"
@@ -140,6 +147,45 @@ r=$(web_api "$(qa boxes)" 2>/dev/null); check "в списке ящиков ви
 r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "unlink", addr: $a}')")" 2>/dev/null); check "администратор отвязал ящик" '.ok == true' "$r"
 bl_is "$A" "$AL3" && { echo "  ✖ привязка осталась"; FAILS=$(( FAILS + 1 )); } || echo "  ✔ привязки больше нет"; N=$(( N + 1 ))
 r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$AL3" '{op: "del", addr: $a, typed: $a}')")" 2>/dev/null); check "тестовый ящик удалён" '.ok == true' "$r"
+
+# Админка: очередь, «Где письмо?», IP, статистика, журнал, уведомления, помощник, шаблоны, массовые действия
+r=$(web_api "$(qa adm_queue)" 2>/dev/null); check "очередь: список" '.list | type == "array"' "$r"
+r=$(web_api "$(qa adm_queue '{"op":"del","id":"../x"}')" 2>/dev/null); check "очередь: чужой id — отказ" '.error != null' "$r"
+r=$(web_api "$(qa adm_trace '{"q":"not-an-address"}')" 2>/dev/null); check "«Где письмо?»: неверный адрес" '.error | test("целиком")' "$r"
+r=$(web_api "$(qa adm_trace "$(jq -cn --arg a "$A" '{q: $a, h: 1}')")" 2>/dev/null); check "«Где письмо?»: журнал по адресу" '.list | type == "array"' "$r"
+r=$(web_api "$(qa adm_ips '{"op":"allow","ip":"203.0.113.250","note":"jsmt CI"}')" 2>/dev/null); check "свой IP добавлен" '.ok == true' "$r"
+r=$(web_api "$(qa adm_ips)" 2>/dev/null); check "IP: блоки и свои" '(.blocked | type == "array") and ([.allowed[] | select(.ip == "203.0.113.250" and .note == "jsmt CI")] | length == 1)' "$r"
+x=$(jq -r '[.allowed[] | select(.ip == "203.0.113.250")][0].id // ""' <<<"$r")
+r=$(web_api "$(qa adm_ips "$(jq -cn --arg i "$x" '{op: "unallow", id: $i}')")" 2>/dev/null); check "свой IP убран" '.ok == true' "$r"
+r=$(web_api "$(qa adm_ips '{"op":"block","ip":"192.168.1.5"}')" 2>/dev/null); check "локальную сеть не заблокировать" '.error | test("локальной")' "$r"
+r=$(web_api "$(qa adm_stats)" 2>/dev/null); check "статистика месяца" '(.tot.in | type == "number") and (.out | type == "array")' "$r"
+r=$(web_api "$(qa adm_audit '{"d":30}')" 2>/dev/null); check "журнал действий" '(.list | length) > 0 and (.who | length) > 0' "$r"
+r=$(web_api "$(qa adm_whatsnew)" 2>/dev/null); check "что нового: текущая версия" ".cur == \"$JS_VERSION\"" "$r"
+r=$(web_api "$(qa adm_restore '{"op":"start","addr":"nobody@example.invalid","snap":"abcdef12"}')" 2>/dev/null); check "восстановление: нет ящика — отказ" '.error | test("Ящика нет")' "$r"
+notif_add "$(mx_msg "🧪" "jsmt проверка уведомлений" "строка")"
+r=$(web_api "$(qa adm_notif)" 2>/dev/null); check "уведомление в ленте" '[.list[] | select(.h | test("jsmt проверка"))] | length == 1' "$r"
+r=$(web_api "$(qa adm_notif '{"op":"seen"}')" 2>/dev/null); r=$(web_api "$(qa adm_notif)" 2>/dev/null); check "прочитано — новых нет" '.unread == 0' "$r"
+r=$(web_api "$(qa adm_notif '{"op":"vapid"}')" 2>/dev/null); check "ключ для пуш-уведомлений" '.key | test("^[A-Za-z0-9_-]{80,}$")' "$r"
+sed -i '/jsmt проверка уведомлений/d' "$NOTIF_LOG"
+r=$(web_api "$(qa adm_tpl '{"op":"save","t":{"name":"jsmt Отдел","q":2,"sig":"С уважением,\n{name}","sh":[]}}')" 2>/dev/null); check "шаблон сохранён" '[.list[] | select(.name == "jsmt Отдел" and .q == 2)] | length == 1' "$r"
+TP=$(jq -r '[.list[] | select(.name == "jsmt Отдел")][0].id' <<<"$r")
+r=$(web_api "$(qa adm_bulk "$(jq -cn --arg d "$D2" '{op: "import", rows: [{a: ("jsmt-imp1@" + $d), name: "Импорт Один", q: "1"}, {a: "bad address"}]}' | jq -c --arg t "$TP" '.tpl = $t')")" 2>/dev/null)
+check "ящики из CSV: один создан, один с ошибкой" '([.res[] | select(.pass)] | length == 1) and ([.res[] | select(.err)] | length == 1)' "$r"
+IMP="jsmt-imp1@$D2"
+r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "msg", list: [$a], subj: "jsmt тема", text: "jsmt текст"}')")" 2>/dev/null); check "письмо в выбранные ящики" '.n == 1' "$r"
+# Помощник домена: видит только свой домен, настройки сервера ему закрыты
+r=$(web_api "$(qa adm_dadm "$(jq -cn --arg a "$IMP" --arg d "$D2" '{op: "set", addr: $a, doms: [$d]}')")" 2>/dev/null); check "помощник назначен" "[.list[] | select(.a == \"$IMP\")] | length == 1" "$r"
+qd() { jq -cn --arg w "$IMP" --argjson i "$IAT" --arg a "$1" --argjson x "${2:-{\}}" '{wbox: $w, iat: $i, action: $a, args: $x}'; }
+web_sess_ok() { return 0; }
+r=$(web_api "$(qd me)" 2>/dev/null); check "помощник: роль и домены" ".role == \"dadmin\" and .doms == [\"$D2\"]" "$r"
+r=$(web_api "$(qd boxes)" 2>/dev/null); check "помощник: только ящики своего домена" "(.boxes | length) > 0 and all(.boxes[]; .a | endswith(\"@$D2\")) and .domains == [\"$D2\"]" "$r"
+r=$(web_api "$(qd dash)" 2>/dev/null); check "помощник: обзор сервера закрыт" '.error | test("администратор")' "$r"
+r=$(web_api "$(qd adm_pass "$(jq -cn --arg a "$A" '{addr: $a}')")" 2>/dev/null)
+if [[ "${A#*@}" == "$D2" ]]; then echo "  ✔ (ящик A на домене помощника — пропуск)"; N=$(( N + 1 )); else check "помощник: чужой домен закрыт" '.error | test("администратор")' "$r"; fi
+r=$(web_api "$(qa adm_dadm "$(jq -cn --arg a "$IMP" '{op: "del", addr: $a}')")" 2>/dev/null); check "помощник снят" "[.list[] | select(.a == \"$IMP\")] | length == 0" "$r"
+r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typed: "удалить 2"}')")" 2>/dev/null); check "удаление списком без верного подтверждения — отказ" '.error | test("УДАЛИТЬ 1")' "$r"
+r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typed: "удалить 1"}')")" 2>/dev/null); check "удаление списком" '.n == 1' "$r"
+r=$(web_api "$(qa adm_tpl "$(jq -cn --arg i "$TP" '{op: "del", id: $i}')")" 2>/dev/null); check "шаблон удалён" '[.list[] | select(.name == "jsmt Отдел")] | length == 0' "$r"
 
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

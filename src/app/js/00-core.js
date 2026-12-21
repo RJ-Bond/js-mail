@@ -57,6 +57,8 @@ const BC = {
   clear() { sset(LS, "jsm_boot", ""); sset(SS, "jsm_boot", ""); },
 };
 async function call(action, args) {
+  // Открыт другой ящик: он — часть запроса и ключа кэша, чтобы письма ящиков не смешались
+  if (SHBOX && SHBA.includes(action) && !(args || {}).acc) args = Object.assign({ acc: SHBOX }, args || {});
   if (!PREVIEW) {
     const k = preKey(action, args), h = PRE.get(k);
     if (h) { PRE.delete(k); if (Date.now() < h.t) return h.p.catch(() => call(action, args)); }

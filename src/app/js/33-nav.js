@@ -2,6 +2,8 @@
 const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
 VIEWS.c_more = ["⚙", "Ещё", vCfgMore];
+VIEWS.r_stats = ["📈", "Статистика", vStats]; VIEWS.r_trace = ["🔎", "Где письмо?", vTrace]; VIEWS.r_audit = ["📜", "Журнал действий", vAudit];
+VIEWS.dboxes = ["📮", "Ящики домена", vDboxes]; ICO.dboxes = ICO.boxes;
 function posInd(quiet) {
   const nav = $("#tabs"), b = [...nav.querySelectorAll("button.on")].find((x) => x.offsetParent), i = nav.querySelector(".tabind");
   if (!b || !i) return;
@@ -23,6 +25,7 @@ async function go(t) {
   const dir = order.indexOf(t) >= order.indexOf(TAB) ? "sr" : "sl";
   const first = !TAB;
   TAB = t;
+  SHBOX = "";
   // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
   const n = go.n = (go.n || 0) + 1;
   document.body.classList.remove("tdn", "fbon");

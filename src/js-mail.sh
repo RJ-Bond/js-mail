@@ -43,6 +43,7 @@
 @@include cli/registration.sh
 @@include mail/blacklists.sh
 @@include web/health.sh
+@@include web/admin.sh
 @@include mail/weekly-test.sh
 @@include security/logins.sh
 @@include mail/spam-learn.sh

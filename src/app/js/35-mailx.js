@@ -206,6 +206,9 @@ async function mailsPage(fid, acc) {
   if (PREVIEW) return toast(NOPV, true);
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
+  // Без явного ящика — выбранный в переключателе («Мой ящик», шапка)
+  if (acc === undefined) acc = MYACC;
+  const sh0 = SHBOX;
   SHBOX = acc || "";
   // Поиск: «/» — к полю; под ним фильтры (непрочитанные, с вложениями, от кого, период, во всех папках)
   const srch = '<div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск" aria-label="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search">' + (W3 && !TOUCH ? '<kbd title="Нажмите «/», чтобы искать">/</kbd>' : "") + '</div><div class="mflt" id="mflt" hidden></div>';
@@ -215,10 +218,10 @@ async function mailsPage(fid, acc) {
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
-  m.onclose = () => { if (SHBOX === acc0) SHBOX = ""; if (oc0) oc0(); };
+  m.onclose = () => { if (SHBOX === acc0) SHBOX = sh0; if (oc0) oc0(); };
   let SHL = [], SHC = {};
   accBar(m, acc0, (L, c) => { SHL = L; SHC = c; });
-  m.querySelector("#mnew").onclick = () => compose(acc0 ? { acc: acc0 } : {});
+  m.querySelector("#mnew").onclick = () => compose({ acc: acc0 });
   const schedBtn = () => call("mysched").then((r) => {
     const n = (r.list || []).length, old = m.querySelector("#msch"); if (old) old.remove();
     if (!n) return;
@@ -546,7 +549,7 @@ async function mailsPage(fid, acc) {
         w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
       };
       if (WAIT || acc0) wd();
-      else { WAIT = []; call0("my_more").then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
+      else { WAIT = []; call0("my_more", acc0 ? { acc: acc0 } : undefined).then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
     };
     lay();
     if (!rd.dataset.mid) paneHome(rd);
@@ -561,7 +564,7 @@ async function mailsPage(fid, acc) {
       ev.preventDefault(); const d = k === "j" || k === "о" ? 1 : -1;
       if (rd.dataset.mid && rd.mnav) rd.mnav(d); else { const r = box.querySelector(".ml[data-mid]"); if (r) r.click(); }
     }
-    else if (k === "c" || k === "с") { ev.preventDefault(); compose(acc0 ? { acc: acc0 } : {}); }
+    else if (k === "c" || k === "с") { ev.preventDefault(); compose({ acc: acc0 }); }
     else if ((k === "r" || k === "к") && rd.dataset.mid) { const b = rd.querySelector('[data-rp="re"]'); if (b) { ev.preventDefault(); b.click(); } }
     else if (ev.key === "Escape" && rd.dataset.mid && rd.close && !SEL.size) { ev.preventDefault(); rd.close(); box.querySelectorAll(".ml.sel").forEach((x) => x.classList.remove("sel")); }
   });
@@ -641,19 +644,23 @@ function acctMenu() {
     const el = s.querySelector("#acml"); if (!el) return;
     el.innerHTML = L.map((x) => '<button data-aa="' + e(x.a) + '">' + avatar(x.a ? x.name || x.a : nm, x.a || myBox(), x.a ? "" : ph) + '<span class="t"><b>' + e(x.a || myBox()) + "</b><small>" + (x.a ? "привязан" : "основной") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + "</button>").join("") +
       '<button data-aa="@add" class="mut">' + ic("plus") + '<span class="t"><b>Добавить ящик</b><small>свой адрес на другом домене</small></span></button>';
-    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(); if (admMode()) setMode(""); mailsPage("", a); }));
+    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(() => { MYB.p = null; }); if (admMode()) setMode(""); MYACC = a; hdrAcc(); if (TAB === "my") vMy().catch(() => null); mailsPage("", a); }));
   }).catch(() => { const el = s.querySelector("#acml"); if (el) el.innerHTML = '<button data-aa="@add">' + ic("plus") + "Добавить ящик</button>"; const b = s.querySelector("[data-aa]"); if (b) b.onclick = () => { s.close(); linkSheet(); }; });
 }
-// Подсказка на «Мой ящик»: у этого человека есть ещё ящик (то же имя) — привязать в одно нажатие
+// Подсказка на «Мой ящик»: у этого человека есть ещё ящик (то же имя; у администратора — то же имя до «@» на другом домене)
 function linkSug(host) {
   if (!host || PREVIEW) return;
-  call0("mylinks").then((r) => {
+  myBoxes().then((r) => {
     const no = (PREF.lnx || []), a = (r.sug || []).find((x) => !no.includes(x));
     if (!a || !host.isConnected || host.querySelector(".lsg")) return;
-    host.insertAdjacentHTML("afterbegin", '<div class="card lsg"><span class="tic">' + ic("userp") + '</span><div class="t"><b>У вас есть ещё ящик ' + e(a) + '</b><span class="muted">Привяжите — и переключайтесь между ящиками в «Почте» без выхода</span></div>' +
+    host.insertAdjacentHTML("afterbegin", '<div class="card lsg"><span class="tic">' + ic("userp") + '</span><div class="t"><b>' + (r.adm ? "Это тоже ваш ящик? " : "У вас есть ещё ящик ") + e(a) + '</b><span class="muted">' + (r.adm ? "Привяжите в одно нажатие, без пароля — и переключайтесь между ящиками здесь и в «Почте»" : "Привяжите — и переключайтесь между ящиками без выхода") + "</span></div>" +
       '<div class="btns"><button id="lsgy">' + ic("plus") + 'Привязать</button><button class="sec" id="lsgn">Не надо</button></div></div>');
-    const c = host.querySelector(".lsg");
-    c.querySelector("#lsgy").onclick = () => linkSheet(() => c.remove(), a);
+    const c = host.querySelector(".lsg"), done = () => { c.remove(); MYB.p = null; hdrAcc(); if (TAB === "my") vMy().catch(() => null); };
+    c.querySelector("#lsgy").onclick = async (ev) => {
+      if (!r.adm) return linkSheet(done, a);
+      ev.currentTarget.disabled = true;
+      try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); done(); } catch (x) { fail(x); ev.currentTarget.disabled = false; }
+    };
     c.querySelector("#lsgn").onclick = () => { PREF.lnx = no.concat(a).slice(-20); savePrefs(); c.remove(); hap("s"); };
   }).catch(() => null);
 }

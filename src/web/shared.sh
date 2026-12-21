@@ -87,21 +87,27 @@ bl_json() { # ВЛАДЕЛЕЦ → [{a, name, own: true}]
   local x
   while read -r x; do [[ -n "$x" ]] && jq -cn --arg a "$x" --arg n "$(prof_dn "$x" 2>/dev/null || true)" '{a: $a, name: $n, own: true}'; done < <(bl_list "$1") | jq -sc '.'
 }
-bl_suggest() { # ВЛАДЕЛЕЦ → [до 3 адресов]: ящики с тем же именем владельца, ещё не привязанные
-  local o="${1,,}" dn
+bl_suggest() { # ВЛАДЕЛЕЦ [admin] → [до 3 адресов]: ящики с тем же именем владельца, ещё ни к кому не привязанные;
+  # администратору — ещё и с тем же именем до «@» на других доменах (admin@ на .pro → admin@ на .ru)
+  local o="${1,,}" dn adm=false x
   dn=$(prof_dn "$o" 2>/dev/null); dn="${dn,,}"; dn="${dn#"${dn%%[![:space:]]*}"}"; dn="${dn%"${dn##*[![:space:]]}"}"
-  (( ${#dn} >= 3 )) || { echo '[]'; return; }
-  st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
-    | jq -sc --arg o "$o" --arg n "$dn" --arg sa "${STALWART_ADMIN_USER,,}" --argjson have "$(bl_list "$o" | jq -R . | jq -sc .)" '
-      [.[] | select(."@type" == "User") | select((.description // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == $n) | (.emailAddress // "" | ascii_downcase)
-       | select(. != $o and . != "" and . != $sa and (. as $x | $have | index($x) | not))] | .[0:3]' 2>/dev/null || echo '[]'
+  [[ "${2:-}" != admin ]] || adm=true
+  (( ${#dn} >= 3 )) || dn=""
+  [[ -n "$dn" || "$adm" == true ]] || { echo '[]'; return; }
+  while read -r x; do [[ -n "$x" && -z "$(sh_gid "$x")" ]] && echo "$x"; done < <(
+    st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+      | jq -r -s --arg o "$o" --arg n "$dn" --arg l "${o%%@*}" --argjson adm "$adm" --arg sa "${STALWART_ADMIN_USER,,}" \
+        --argjson have "$({ awk -F'\t' '{print $2}' "$BOX_LINKS" 2>/dev/null || true; } | jq -R . | jq -sc .)" '
+        [.[] | select(."@type" == "User") | {a: (.emailAddress // "" | ascii_downcase), d: (.description // "" | ascii_downcase | gsub("^\\s+|\\s+$"; ""))}
+         | select(($n != "" and .d == $n) or ($adm and (.a | split("@")[0]) == $l)) | .a
+         | select(. != $o and . != "" and . != $sa and (. as $x | $have | index($x) | not))] | unique | .[0:3][]' 2>/dev/null) | jq -R . | jq -sc '.'
 }
 # Панель: {op: list|add|del, addr, pass}; КТО — uid или b:ящик (для счёта неверных паролей)
-web_links() { # ВЛАДЕЛЕЦ ARGS КТО
+web_links() { # ВЛАДЕЛЕЦ ARGS КТО [РОЛЬ]
   local o="${1,,}" op a p n
   op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
   case "$op" in
-    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o")" '{list: $l, sug: $s}' ;;
+    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" '{list: $l, sug: $s, adm: $adm}' ;;
     add)
       valid_email "$a" || { werr "Это не похоже на адрес ящика"; return; }
       [[ "$a" != "$o" ]] || { werr "Это ваш основной ящик"; return; }

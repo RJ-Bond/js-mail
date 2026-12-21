@@ -190,10 +190,20 @@ do_health() (
     fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
-    dk=$(zone_records "$DNS_DIR/$md.zone" | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
-    if [[ -n "$dk" ]]; then
-      res=$(dnsq +short TXT "$dk" || true)
-      if grep -q 'DKIM1' <<<"$res"; then good "DKIM $md опубликован"; else bad "dkim-$md" "Нет DKIM-записи $dk (js-mail dns)"; fi
+    # Каждый ключ DKIM сверяется со значением: регистраторы иногда обрезают длинную RSA-запись
+    local dkn=0 dkbad="" dkv dkc
+    while IFS=$'\t' read -r dk _ dkv; do
+      [[ "$dk" == *._domainkey.* ]] || continue
+      dkn=$((dkn + 1)); dkv=$(tr -d ' ' <<<"$dkv")
+      dkc=$(dnsq +short TXT "$dk" 2>/dev/null | sed 's/" "//g; s/"//g' | tr -d ' ' | grep -i 'DKIM1' | head -n 1 || true)
+      [[ "$dkc" == "$dkv" ]] && continue
+      if [[ -z "$dkc" ]]; then dkbad="Нет DKIM-записи $dk"
+      elif (( ${#dkc} < ${#dkv} )) && [[ "${dkv:0:${#dkc}}" == "$dkc" ]]; then dkbad="DKIM-запись $dk обрезана у регистратора (${#dkc} из ${#dkv} символов) — письма уходят в спам; добавьте её частями по 255 символов"
+      else dkbad="DKIM-запись $dk не совпадает с ключом сервера"; fi
+      break
+    done < <(zone_records "$DNS_DIR/$md.zone" 2>/dev/null)
+    if (( dkn )); then
+      if [[ -z "$dkbad" ]]; then good "DKIM $md опубликован"; else bad "dkim-$md" "$dkbad (Домены и DNS)"; fi
     fi
   done < <(mail_domains)
   res=$(dnsq +short -x "$ip" || true)

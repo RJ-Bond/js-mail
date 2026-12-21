@@ -41,8 +41,10 @@ bot_sync() {
 bot_api() { max_api "$@" 2>/dev/null; }
 strip_ansi() { sed -E $'s/\x1b\\[[0-9;?]*[A-Za-z]//g; s/\r//g'; }
 # Вывод команды для сообщения: без цвета, не длиннее N символов
+# Длинные строки сокращаются, кроме ключей DKIM: их копируют к регистратору целиком
 bot_out() {
-  strip_ansi | grep -v -e '^[[:space:]]*$' -e '^━━━' -e 'js-mail ' | sed 's/^   //' | tail -n "${1:-30}" | cut -c1-200
+  strip_ansi | grep -v -e '^[[:space:]]*$' -e '^━━━' -e 'js-mail ' | sed 's/^   //' | tail -n "${1:-30}" \
+    | awk '{ if (length($0) > 200 && $0 !~ /v=DKIM1|k=rsa|k=ed25519/) print substr($0, 1, 199) "…"; else print }'
 }
 
 # Имя человека для списков: «Имя Фамилия (@ник)»

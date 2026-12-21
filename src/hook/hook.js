@@ -1,11 +1,11 @@
 // JS Mail: события MAX (webhook) и веб-панель / мини-приложение MAX.
 // Запросы панели проверяются здесь (подпись MAX или одноразовая ссылка из бота),
 // а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
-const http = require('http'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
+const http = require('http'), https = require('https'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
 const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = '/spool';
 let n = 0, PAGE = null;
-for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up']) fs.mkdirSync(SP + '/' + d, { recursive: true });
+for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up', 'push-out', 'push-subs']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
 const put = (dir, body) => {
@@ -194,6 +194,58 @@ setInterval(() => {
   for (const [k, v] of pres) if (now - v.t > 600e3) pres.delete(k);
 }, 60e3);
 
+// Пуш-уведомления администратору (Web Push, RFC 8291/8292): сервер кладёт файл в push-out,
+// здесь он шифруется для каждого подписанного браузера и отправляется его службе пушей
+const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function vapidJwt(aud, sub, key) {
+  const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), p = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1e3) + 12 * 3600, sub }));
+  const sig = crypto.sign('sha256', Buffer.from(h + '.' + p), { key, dsaEncoding: 'ieee-p1363' });
+  return h + '.' + p + '.' + b64u(sig);
+}
+function pushOne(sub, payload, key, pub, subj, file) {
+  try {
+    const u = new URL(sub.endpoint);
+    if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(u.hostname)) return;
+    const ua = Buffer.from(sub.keys.p256dh, 'base64'), auth = Buffer.from(sub.keys.auth, 'base64');
+    const ec = crypto.createECDH('prime256v1'); ec.generateKeys();
+    const as = ec.getPublicKey(), shared = ec.computeSecret(ua), salt = crypto.randomBytes(16);
+    const ikm = Buffer.from(crypto.hkdfSync('sha256', shared, auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua, as]), 32));
+    const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+    const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+    const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+    const ct = Buffer.concat([c.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+    const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+    const body = Buffer.concat([salt, rs, Buffer.from([as.length]), as, ct]);
+    const rq = https.request(u, { method: 'POST', timeout: 15e3, headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+      'Content-Length': body.length, Authorization: 'vapid t=' + vapidJwt(u.origin, subj, key) + ', k=' + pub } }, (r) => {
+      r.resume();
+      // Подписка больше не действует (браузер отписался) — забываем её
+      if (r.statusCode === 404 || r.statusCode === 410) { try { fs.unlinkSync(file); } catch (e) { /* уже удалена */ } }
+    });
+    rq.on('error', () => null); rq.on('timeout', () => rq.destroy()); rq.end(body);
+  } catch (e) { /* неверная подписка — пропускаем */ }
+}
+setInterval(() => {
+  let out = [];
+  try { out = fs.readdirSync(SP + '/push-out').filter((x) => x.endsWith('.json')); } catch (e) { return; }
+  if (!out.length) return;
+  let key = null, pub = '';
+  try {
+    key = crypto.createPrivateKey(fs.readFileSync(SP + '/vapid.pem'));
+    pub = b64u(crypto.createPublicKey(key).export({ type: 'spki', format: 'der' }).subarray(-65));
+  } catch (e) { key = null; }
+  const subs = [];
+  try { for (const f of fs.readdirSync(SP + '/push-subs')) if (f.endsWith('.json')) subs.push([SP + '/push-subs/' + f, JSON.parse(fs.readFileSync(SP + '/push-subs/' + f, 'utf8'))]); } catch (e) { /* нет подписок */ }
+  for (const f of out.slice(0, 20)) {
+    let m = null;
+    try { m = JSON.parse(fs.readFileSync(SP + '/push-out/' + f, 'utf8')); } catch (e) { /* испорчен */ }
+    try { fs.unlinkSync(SP + '/push-out/' + f); } catch (e) { /* уже удалён */ }
+    if (!m || !key) continue;
+    const pl = JSON.stringify({ title: String(m.title || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
+    for (const [file, s] of subs) if (s && s.endpoint && s.keys) pushOne(s, pl, key, pub, String(m.sub || 'mailto:postmaster@localhost'), file);
+  }
+}, 4e3);
+
 const MANIFEST = JSON.stringify({
   name: 'JS Mail — почта', short_name: 'Почта', lang: 'ru', start_url: APP, scope: APP, display: 'standalone',
   background_color: '#f4f4fb', theme_color: '#7c3aed', description: 'Почта, уведомления и настройки ящика',
@@ -201,7 +253,7 @@ const MANIFEST = JSON.stringify({
     { src: 'img/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
 });
 // Страница — из сети, без сети — последняя сохранённая; картинки — из кэша; запросы к серверу не кэшируются
-const SW = `const C = 'jsm-v1', APP = '${APP}';
+const SW = `const C = 'jsm-v2', APP = '${APP}';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.add(APP)).catch(() => null)); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
@@ -213,7 +265,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
   }
 });
-self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow(APP)))); });`;
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
+  e.waitUntil(self.registration.showNotification(d.title || 'JS Mail', { body: d.body || '', icon: APP + 'img/icon-192.png', badge: APP + 'img/icon-192.png', tag: 'jsm-srv-' + Date.now(), data: { u: d.url || APP } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const u = (e.notification.data && e.notification.data.u) || APP;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => { if (l[0]) { l[0].focus(); if (u !== APP) l[0].postMessage({ go: u }); return null; } return self.clients.openWindow(u); }));
+});`;
 // Публичная страница состояния: без входа, данные — status.json (пишет js-mail status-page --cron)
 const STATUS_PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Состояние почты</title><meta name="robots" content="noindex"><link rel="icon" href="img/icon-192.png"><style>

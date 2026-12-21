@@ -47,16 +47,57 @@ smtp_probe() { # MX HELO ОТ КОМУ → строки «шаг код текс
   exec {fd}>&-
   return "$rc"
 }
+# test_dns_dom ДОМЕН — SPF, DKIM (все ключи, сверка значения), DMARC; поднимает bad/soft вызывающего
+test_dns_dom() {
+  local dom="$1" res p n t v exp cur kt nk=0
+  res=$(dnsq +short TXT "$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=spf1' | head -n 1)
+  if [[ -z "$res" ]]; then warn "SPF для $dom нет — письма попадут в спам"; bad=1
+  elif [[ "$res" == *"+all"* ]]; then warn "SPF $dom разрешает отправку всем (+all) — замените на -all"; bad=1
+  else ok "SPF: $res"; fi
+  [[ -s "$DNS_DIR/$dom.zone" ]] || st_export_dns >/dev/null 2>&1 || true
+  while IFS=$'\t' read -r n t v; do
+    [[ "$t" == TXT && "$n" == *._domainkey.* ]] || continue
+    nk=$((nk + 1))
+    if [[ "$v" == *ed25519* ]]; then kt="Ed25519"; else kt="RSA"; fi
+    exp=$(tr -d ' ' <<<"$v")
+    cur=$(dnsq +short TXT "$n" 2>/dev/null | sed 's/" "//g; s/"//g' | tr -d ' ' | grep -i 'DKIM1' | head -n 1 || true)
+    if [[ "$cur" == "$exp" ]]; then ok "DKIM $kt: $n"
+    elif [[ -z "$cur" ]]; then bad=1; warn "DKIM $kt: нет записи $n — без подписи письма уходят в спам"
+    elif (( ${#cur} < ${#exp} )) && [[ "${exp:0:${#cur}}" == "$cur" ]]; then
+      bad=1; warn "DKIM $kt: запись $n обрезана — в DNS ${#cur} символов из ${#exp}."
+      note "   Регистратор сократил длинное значение, подпись не сходится — Gmail кладёт письма в спам."
+      note "   Добавьте запись заново частями по 255 символов: мини-приложение → «Домены и DNS» → «DNS» → «Частями»."
+    else bad=1; warn "DKIM $kt: в DNS другой ключ ($n) — замените значением из «Домены и DNS»"; fi
+    [[ "$kt" == RSA && "$cur" != "$exp" ]] && note "   Gmail проверяет именно RSA-подпись: пока она не сходится, письма в Gmail попадают в спам."
+  done < <(zone_records "$DNS_DIR/$dom.zone" 2>/dev/null)
+  (( nk )) || note "DKIM: не знаю ключей домена — записи покажет «Домены и DNS»"
+  res=$(dnsq +short TXT "_dmarc.$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=DMARC1' | head -n 1)
+  if [[ -z "$res" ]]; then warn "DMARC для $dom нет — Gmail и Mail.ru без него чаще кладут письма в спам"; soft=1
+  else
+    p=$(sed -n 's/.*[; ]p=\([a-z]*\).*/\1/p' <<<" $res")
+    ok "DMARC: p=${p:-?}"
+  fi
+  return 0
+}
+
+# test_doms [ДОМЕН|all] → домены для проверки, по одному в строке
+test_doms() {
+  if [[ -n "${1:-}" && "$1" != all ]]; then
+    is_mail_domain "${1,,}" || die "Домен $1 не подключён к почте. Подключённые: $(mail_domains | paste -sd' ' -)"
+    printf '%s\n' "${1,,}"
+  else mail_domains; fi
+}
+
 do_test_ru() {
-  local dom="${1:-}" ip ptr res dk p bad=0 soft=0 name mxd rcpt out step code txt
+  local ip ptr bad=0 soft=0 name mxd rcpt out step code txt d doms=()
   dns_init
-  [[ -n "$dom" ]] || dom=$(mail_domains | head -n 1)
-  [[ -n "$dom" ]] || die "Нет почтовых доменов"
+  mapfile -t doms < <(test_doms "${1:-}")
+  (( ${#doms[@]} )) || die "Нет почтовых доменов"
   ip=$(public_ip)
   hdr "🇷🇺 ДОСТАВКА В ЯНДЕКС И MAIL.RU"
-  echo " Сервер $MAIL_HOSTNAME · IP $ip · домен $dom"
+  echo " Сервер $MAIL_HOSTNAME · IP $ip · $(if (( ${#doms[@]} > 1 )); then echo "домены ${doms[*]}"; else echo "домен ${doms[0]}"; fi)"
   echo
-  echo " Записи DNS, которые проверяют Яндекс и Mail.ru:"
+  echo " Сервер:"
   ptr=$(dnsq +short -x "$ip" 2>/dev/null | head -n 1 | sed 's/\.$//')
   if relay_configured; then ok "PTR не важен: письма уходят через релей $RELAY_HOST"
   elif [[ "${ptr,,}" == "${MAIL_HOSTNAME,,}" ]]; then ok "PTR: $ip → $ptr"
@@ -64,21 +105,12 @@ do_test_ru() {
   else warn "PTR для $ip нет — Mail.ru и Яндекс часто кладут такие письма в спам; PTR настраивает провайдер"; soft=1; fi
   if ! relay_configured && ! grep -qxF "$ip" <<<"$(dnsq +short A "$MAIL_HOSTNAME" 2>/dev/null)"; then
     warn "$MAIL_HOSTNAME не указывает на $ip — имя в приветствии (EHLO) не совпадёт с IP"; soft=1
-  fi
-  res=$(dnsq +short TXT "$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=spf1' | head -n 1)
-  if [[ -z "$res" ]]; then warn "SPF для $dom нет — письма попадут в спам"; bad=1
-  elif [[ "$res" == *"+all"* ]]; then warn "SPF $dom разрешает отправку всем (+all) — замените на -all"; bad=1
-  else ok "SPF: $res"; fi
-  dk=$(zone_records "$DNS_DIR/$dom.zone" 2>/dev/null | awk -F'\t' '$1 ~ /\._domainkey\./ {print $1}' | head -n 1)
-  if [[ -z "$dk" ]]; then note "DKIM: не знаю селектор — js-mail dns покажет записи"
-  elif grep -q 'DKIM1' <<<"$(dnsq +short TXT "$dk" 2>/dev/null)"; then ok "DKIM: $dk опубликован"
-  else warn "DKIM: нет записи $dk — без подписи Яндекс и Mail.ru не доверяют письмам"; bad=1; fi
-  res=$(dnsq +short TXT "_dmarc.$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=DMARC1' | head -n 1)
-  if [[ -z "$res" ]]; then warn "DMARC для $dom нет — Mail.ru без него чаще кладёт письма в спам"; soft=1
-  else
-    p=$(sed -n 's/.*[; ]p=\([a-z]*\).*/\1/p' <<<" $res")
-    ok "DMARC: p=${p:-?}"
-  fi
+  else ok "$MAIL_HOSTNAME → $ip"; fi
+  for d in "${doms[@]}"; do
+    echo
+    echo " Домен $d — записи, которые проверяют Яндекс, Mail.ru и Gmail:"
+    test_dns_dom "$d"
+  done
   echo
   if relay_configured; then
     note "Письма уходят через релей $RELAY_HOST — Яндекс и Mail.ru видят его IP, а не этот сервер."
@@ -89,40 +121,44 @@ do_test_ru() {
       [[ -n "$mxd" ]] || { [[ "$name" == yandex.ru ]] && mxd=mx.yandex.ru || mxd=mxs.mail.ru; }
       rcpt="postmaster@$name"
       echo " $(if [[ "$name" == yandex.ru ]]; then echo Яндекс; else echo Mail.ru; fi) ($mxd):"
-      if out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$dom" "$rcpt"); then
-        ok "сервер готов принять письмо (EHLO, MAIL FROM, RCPT — 250)"
-      else
-        read -r step code txt < <(tail -n 1 <<<"$out")
-        case "$step:$code" in
-          conn:000) bad=1; warn "нет соединения с портом 25 — похоже, провайдер закрыл исходящий порт 25; подключите SMTP-релей (js-mail relay)" ;;
-          conn:*)   bad=1; warn "сервер отказал сразу при подключении ($code): ${txt:0:220}" ;;
-          EHLO:*)   bad=1; warn "не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}" ;;
-          MAIL:*)   bad=1; warn "отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" ;;
-          RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then bad=1; warn "отказал получателю ($code): ${txt:0:220}"
-                    else ok "отправителя принял; получатель $rcpt отклонён ($code) — для проверки это не важно"; fi ;;
-          *)        bad=1; warn "ошибка ($code): ${txt:0:220}" ;;
-        esac
-      fi
+      for d in "${doms[@]}"; do
+        if out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt"); then
+          ok "$d: сервер готов принять письмо (EHLO, MAIL FROM, RCPT — 250)"
+        else
+          read -r step code txt < <(tail -n 1 <<<"$out")
+          case "$step:$code" in
+            conn:000) bad=1; warn "нет соединения с портом 25 — похоже, провайдер закрыл исходящий порт 25; подключите SMTP-релей (js-mail relay)"; break ;;
+            conn:*)   bad=1; warn "сервер отказал сразу при подключении ($code): ${txt:0:220}"; break ;;
+            EHLO:*)   bad=1; warn "не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}"; break ;;
+            MAIL:*)   bad=1; warn "$d: отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" ;;
+            RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then bad=1; warn "$d: отказал получателю ($code): ${txt:0:220}"
+                      else ok "$d: отправителя принял; получатель $rcpt отклонён ($code) — для проверки это не важно"; fi ;;
+            *)        bad=1; warn "$d: ошибка ($code): ${txt:0:220}" ;;
+          esac
+        fi
+      done
     done
   fi
   echo
-  if (( bad )); then warn "Письма в Яндекс и Mail.ru могут не доходить или попадать в спам — исправьте то, что отмечено выше."; return 1; fi
+  if (( bad )); then warn "Письма могут не доходить или попадать в спам — исправьте то, что отмечено выше."; return 1; fi
   if (( soft )); then ok "Яндекс и Mail.ru готовы принимать письма; замечания выше влияют на попадание в спам."; return 0; fi
   ok "Яндекс и Mail.ru готовы принимать письма с этого сервера."
 }
 
+# do_test_send [АДРЕС [ДОМЕН|all]] — без адреса проверка Яндекса и Mail.ru; с адресом — тестовое письмо
+# с каждого подключённого домена (или с одного указанного)
 do_test_send() (
-  local to="${1:-}" verifier=0 addr did old id="" pass tmp out q st last="" i gone=0 uid body
+  local to="${1:-}" sel="${2:-}" verifier=0 d rc=0 doms=() res=()
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
   mb_need_stalwart
   if [[ -z "$to" ]] && has_tty; then
     note "Enter — автопроверка: сервер поговорит с почтой Яндекса и Mail.ru (письмо не отправляется)"
-    note "и проверит PTR, SPF, DKIM, DMARC. Или укажите свой адрес — придёт настоящее тестовое письмо"
-    note "с временного ящика $TEST_USER@$MAIL_DOMAIN (он удалится после проверки)."
+    note "и проверит PTR, SPF, DKIM, DMARC всех доменов. Или укажите свой адрес — придёт настоящее"
+    note "тестовое письмо с каждого домена (с временного ящика $TEST_USER@…, он удалится после проверки)."
     ask to "Адрес получателя (Enter — Яндекс и Mail.ru)" ""
   fi
-  if [[ -z "$to" ]]; then do_test_ru; return $?; fi
-  if [[ "$to" == port25 ]]; then to="$TEST_VERIFIER"; verifier=1; fi
+  if [[ -z "$to" ]]; then do_test_ru "$sel"; return $?; fi
+  if [[ "$to" == port25 ]]; then to="$TEST_VERIFIER"; verifier=1; [[ -n "$sel" ]] || sel="$MAIL_DOMAIN"; fi
   [[ "$to" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес: $to"
   # Домен получателя подключён на этом сервере: письмо не уйдёт наружу, а ящика здесь нет
   if is_mail_domain "${to#*@}" && [[ -z "$(mb_resolve "${to,,}")" ]]; then
@@ -132,9 +168,65 @@ do_test_send() (
     fi
     die "Ящика ${to,,} на этом сервере нет (домен ${to#*@} — здешний). Проверьте адрес или создайте ящик."
   fi
-  addr="$TEST_USER@$MAIL_DOMAIN"
-  did=$(st_domain_id "$MAIL_DOMAIN")
-  [[ -n "$did" ]] || die "Домена $MAIL_DOMAIN нет в Stalwart."
+  mapfile -t doms < <(test_doms "$sel")
+  (( ${#doms[@]} )) || die "Нет почтовых доменов"
+  (( ${#doms[@]} == 1 )) || note "Письма уйдут с каждого домена: ${doms[*]}"
+  for d in "${doms[@]}"; do
+    (( ${#doms[@]} == 1 )) || hdr "📨 С ДОМЕНА $d"
+    if test_send_one "$to" "$d" "$verifier"; then res+=("✅ $d — письмо принято"); else rc=1; res+=("❌ $d — см. выше"); fi
+  done
+  if (( ${#doms[@]} > 1 )); then
+    echo
+    echo " Итог по доменам:"
+    printf '   %s\n' "${res[@]}"
+    (( verifier )) || note "Сравните письма в ящике $to: в «Показать оригинал» у каждого SPF, DKIM и DMARC — PASS."
+  fi
+  return "$rc"
+)
+
+# test_mime ОТ КОМУ ДОМЕН → письмо (текст + HTML), строки через CRLF
+test_mime() {
+  local from="$1" to="$2" dom="$3" lb tx bnd when
+  when=$(date '+%d.%m.%Y %H:%M %Z')
+  tx="Здравствуйте!
+
+Это тестовое письмо с вашего почтового сервера. Раз вы его видите — отправка с адресов @$dom работает.
+
+Отправитель: $from
+Сервер: $MAIL_HOSTNAME
+Отправлено: $when
+Версия: JS Mail $JS_VERSION
+
+Письмо попало в «Спам»? Отметьте «Не спам» и посмотрите, прошли ли проверки подписи:
+
+1. Gmail: «⋮» → «Показать оригинал» — SPF, DKIM и DMARC должны быть PASS
+2. Яндекс: «⋯» → «Свойства письма» — spf=pass, dkim=pass, dmarc=pass
+3. Mail.ru: «Ещё» → «Служебные заголовки» — строка Authentication-Results
+
+Если DKIM не PASS, откройте в мини-приложении «Домены и DNS» → $dom: там видно, какая запись не совпадает или обрезана."
+  lb=$(MAIL_DOMAIN="$dom" letter_body test "Проверка доставки: $dom" "$tx")
+  bnd="jsm-$(date +%s)-$RANDOM"
+  {
+    printf 'Date: %s\n' "$(LC_ALL=C date -R)"
+    printf 'From: =?UTF-8?B?%s?= <%s>\n' "$(printf '%s' 'Почта' | base64 -w0)" "$from"
+    printf 'To: <%s>\n' "$to"
+    printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "Проверка доставки: $dom ($MAIL_HOSTNAME)" | base64 -w0)"
+    printf 'Message-ID: <js-mail-test.%s.%s@%s>\n' "$(date +%s)" "$RANDOM" "$MAIL_HOSTNAME"
+    printf 'MIME-Version: 1.0\nContent-Type: multipart/alternative; boundary="%s"\n\n' "$bnd"
+    printf -- '--%s\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\n' "$bnd"
+    jq -r '.bodyValues.t.value' <<<"$lb" | base64 -w76
+    printf -- '--%s\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: base64\n\n' "$bnd"
+    jq -r '.bodyValues.h.value' <<<"$lb" | base64 -w76
+    printf -- '--%s--\n' "$bnd"
+  } | sed 's/$/\r/'
+}
+
+# test_send_one АДРЕС ДОМЕН VERIFIER — письмо с временного ящика js-mail-test@ДОМЕН, слежение за очередью
+test_send_one() (
+  local to="$1" dom="$2" verifier="$3" addr did old id="" pass tmp out q st last="" i gone=0 uid body
+  addr="$TEST_USER@$dom"
+  did=$(st_domain_id "$dom")
+  [[ -n "$did" ]] || die "Домена $dom нет в Stalwart."
   old=$(mb_resolve "$addr")
   if [[ -n "$old" ]]; then st_cli delete account --ids "$old" >/dev/null 2>&1 || true; fi
   pass=$(gen_password)
@@ -146,19 +238,7 @@ do_test_send() (
     || die "Не удалось создать временный ящик $addr."
   id=$(mb_resolve "$addr")
   [[ -n "$id" ]] || die "Временный ящик не найден после создания."
-
-  {
-    printf 'Date: %s\r\n' "$(LC_ALL=C date -R)"
-    printf 'From: js-mail <%s>\r\n' "$addr"
-    printf 'To: <%s>\r\n' "$to"
-    printf 'Subject: =?UTF-8?B?%s?= (%s)\r\n' "$(printf '%s' 'js-mail: проверка доставки' | base64 -w0)" "$MAIL_HOSTNAME"
-    printf 'Message-ID: <js-mail-test.%s.%s@%s>\r\n' "$(date +%s)" "$RANDOM" "$MAIL_HOSTNAME"
-    printf 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'
-    printf 'Тестовое письмо js-mail %s с сервера %s.\r\n\r\n' "$JS_VERSION" "$MAIL_HOSTNAME"
-    printf 'Если вы его видите, отправка почты работает.\r\n'
-    printf 'Gmail: «⋮» → «Показать оригинал» — SPF, DKIM и DMARC должны быть PASS.\r\n'
-    printf 'Яндекс: «⋯» → «Свойства письма» — строки spf=pass, dkim=pass, dmarc=pass.\r\n'
-  } >"$tmp"
+  test_mime "$addr" "$to" "$dom" >"$tmp"
 
   # Пробные письма прошлых тестов, застрявшие в очереди, мешают следить за новым — убираем их
   for i in $(st_cli query queuedmessage --where returnPath="$addr" --fields id --json 2>/dev/null | jq -r '.id // empty' 2>/dev/null); do
@@ -194,7 +274,7 @@ do_test_send() (
     elif [[ "$last" =~ DNS\ resolution|lookup\ error ]]; then
       note "Почта не смогла найти сервер получателя в DNS. Проверьте домен получателя и DNS сервера: js-mail health."
     elif relay_configured; then
-      note "Проверьте релей: js-mail relay test, и что домен $MAIL_DOMAIN подтверждён в сервисе релея."
+      note "Проверьте релей: js-mail relay test, и что домен $dom подтверждён в сервисе релея."
     else
       note "Частые причины: провайдер закрыл исходящий порт 25 (js-mail health, раздел «Порты»)"
       note "или получатель отклоняет письма без PTR. Решение — SMTP-релей: js-mail relay setup"

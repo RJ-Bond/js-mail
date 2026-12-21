@@ -16,7 +16,7 @@
     ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
   ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
   const R = {
-    me: { role: "admin", name: "Админ", host: "mail.example.com", version: "1.34.0", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
+    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], name: "Админ", host: "mail.example.com", version: "1.34.0", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
     dash: {
       services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
@@ -25,7 +25,7 @@
       mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: null, dparts: null,
       lupd: { cont: now - 86400 * 3, self: now - 86400 }, wm: { rc: true, label: "Roundcube", url: "https://webmail.example.com" },
     },
-    boxes: { boxes: boxes, domains: ["example.com"], quota: 5, dq: { "example.com": { def: 5, lim: 100 } }, disk: { used: 18e9, total: 40e9 } },
+    boxes: { boxes: boxes, domains: P.has("twodom") ? ["example.com", "example.org"] : ["example.com"], quota: 5, dq: { "example.com": { def: 5, lim: 100 } }, disk: { used: 18e9, total: 40e9 } },
     myfolders: { folders: [{ id: "f1", role: "inbox", name: "Inbox", total: 42, unread: 3 }, { id: "f2", role: "sent", name: "Sent", total: 17 }, { id: "f3", role: "drafts", name: "Drafts", total: 1 }, { id: "f4", role: "junk", name: "Junk", total: 5 }, { id: "f5", role: "trash", name: "Trash", total: 2 }, { id: "f6", role: "", name: "Проекты", total: 6 }] },
     mymails: { total: 42, list: [
       { id: "m1", from: "Анна Смирнова", to: "", subj: "Отчёт за ноябрь", prev: "Привет! Отправляю отчёт, посмотри, пожалуйста, до пятницы…", ts: iso(600), seen: false, att: true },
@@ -110,17 +110,51 @@
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
   R.adm_sigtpl = (a) => (a.op === "get" ? { tpl: { text: "С уважением,\n{name}\n{addr}", logo: "" } } : { ok: true, message: "Готово" });
   R.adm_domq = () => ({ ok: true, message: "Сохранено" });
+  // Админка: очередь, «Где письмо?», IP, восстановление, что нового, статистика, журнал, уведомления, помощники, шаблоны
+  R.adm_queue = (a) => (a.op ? { ok: true, message: "Готово" } : { list: [
+    { id: "q1", ts: now - 7200, next: now + 900, from: "ivan@example.com", size: 48213, rc: [{ a: "client@example.net", st: "TemporaryFailure", err: "550 5.7.1 Message rejected: DKIM signature verification failed", n: 3 }] },
+    { id: "q2", ts: now - 1800, next: now + 300, from: "anna@example.com", size: 912345, rc: [{ a: "boss@example.org", st: "TemporaryFailure", err: "Connection timed out", n: 1 }] }] });
+  R.adm_trace = (a) => ({ q: a.q, h: a.h, list: [
+    { t: now - 300, ic: "⏳", tx: "не доставлено: " + a.q + " — 550 5.7.1 DKIM signature verification failed" },
+    { t: now - 310, ic: "📤", tx: "отправлено: ivan@example.com → " + a.q },
+    { t: now - 9000, ic: "✅", tx: "во «Входящие»: " + a.q + " → ivan@example.com" },
+    { t: now - 9010, ic: "📥", tx: "принято: " + a.q + " → ivan@example.com [198.51.100.20]" }] });
+  R.adm_ips = (a) => (a.op ? { ok: true, message: "Готово" } : { blocked: [
+    { id: "b1", ip: "203.0.113.45", why: "authFailure", ts: now - 5400, till: now + 80000, src: "st", org: "example-hosting.net" },
+    { ip: "198.51.100.77", why: "f2b:sshd", ts: 0, till: 0, src: "f2b", org: "" }],
+    allowed: [{ id: "a1", ip: "192.168.0.0/16", note: "", sys: true, ts: now - 864000 }, { id: "a2", ip: "203.0.113.10", note: "Офис", sys: false, ts: now - 86400 }] });
+  R.adm_restore = (a) => (a.op === "snaps" ? { list: [{ id: "a1b2c3d4", ts: now - 3600 * 5 }, { id: "e5f6a7b8", ts: now - 86400 - 3600 * 5 }] }
+    : a.op === "status" ? { st: P.has("rsrun") ? { st: "run", addr: "anna@example.com", msg: "Копирую письма", n: 120, tot: 480, upd: now } : null } : { ok: true, message: "Восстановление началось" });
+  R.adm_whatsnew = () => ({ cur: "1.34.0", newv: "1.35.0", bak: "1.33.9", rts: now - 86400 * 3, notes: [{ v: "1.35.0", items: ["Очередь отправки и «Где письмо?» в мини-приложении", "Блокировки IP и свои адреса", "Восстановление одного ящика из бэкапа"] }] });
+  R.adm_stats = () => ({ m: "2026-12", months: ["2026-12", "2026-11"], tot: { in: 1834, out: 642, spam: 211, rcpt: 903, ban: 17 },
+    out: [{ a: "ivan@example.com", n: 210 }, { a: "anna@example.com", n: 160 }, { a: "sales@example.com", n: 72 }], in: [{ a: "info@example.com", n: 512 }, { a: "anna@example.com", n: 301 }],
+    spam: [{ a: "info@example.com", n: 120 }, { a: "ivan@example.com", n: 33 }], dom: [{ d: "example.com", in: 1500 }, { d: "example.org", in: 334 }],
+    grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], since: "1 2026-12" });
+  R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [
+    { ts: now - 600, who: "Админ", act: "adm_boxadd", tx: "создал ящик", det: "petr@example.com" },
+    { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокировал IP", det: "unban" },
+    { ts: now - 90000, who: "Админ", act: "adm_mb:quota", tx: "изменил размер ящика", det: "anna@example.com · quota" }] });
+  R.adm_notif = (a) => (a.op === "list" || !a.op ? { seen: now - 5000, unread: 2, list: [
+    { ts: now - 1200, h: "⚠️ Вход в ящик с нового места", t: "ivan@example.com\nIP 203.0.113.45", lvl: "warn" },
+    { ts: now - 3000, h: "💾 Бэкап выполнен", t: "Снимок a1b2c3d4 · 1,2 ГБ", lvl: "info" },
+    { ts: now - 90000, h: "🔄 Обновление JS Mail", t: "Версия 1.35.0", lvl: "info" }] } : { ok: true, key: "BExampleKeyOnlyForTests" });
+  R.adm_dadm = () => ({ ok: true, domains: ["example.com", "example.org"], list: [{ a: "maria@example.org", doms: ["example.org"] }] });
+  R.adm_tpl = () => ({ ok: true, shared: ["sales@example.com", "support@example.com"], list: [{ id: "0a1b2c3d", name: "Бухгалтерия", q: 10, sig: "С уважением,\n{name}\nБухгалтерия", sh: ["support@example.com"] }] });
+  R.adm_bulk = (a) => (a.op === "import" ? { ok: true, res: (a.rows || []).map((r, i) => (i ? { a: r.a, pass: "Test-Pass-" + i } : { a: r.a, err: "уже есть" })) } : { ok: true, n: (a.list || []).length, bad: [], message: "Готово" });
   R.adm_domdns = (a) => ({ dom: a.dom, zone: a.dom, host: "mail.example.com", ok: 3, need: 3, ns: ["ns1.reg.ru", "ns2.reg.ru"], dns: "1.1.1.1", rows: [
     { req: true, zone: a.dom, n: "@", full: a.dom, t: "MX", pr: "10", w: "", port: "", v: "mail.example.com", st: "diff", cur: "10 mx.old-hosting.example" },
     { req: true, zone: a.dom, n: "@", full: a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=spf1 mx -all", st: "ok", cur: "" },
     { req: true, zone: a.dom, n: "_dmarc", full: "_dmarc." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DMARC1; p=quarantine; rua=mailto:postmaster@" + a.dom, st: "ok", cur: "" },
-    { req: true, zone: a.dom, n: "202612r._domainkey", full: "202612r._domainkey." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx0example0key0only0for0tests", st: "miss", cur: "" },
+    { req: true, zone: a.dom, n: "202612r._domainkey", full: "202612r._domainkey." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0", st: P.has("dkcut") ? "diff" : "miss", cur: P.has("dkcut") ? "v=DKIM1;k=rsa;h=sha256;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0example0key0only0for0tests0x0e" : "", cut: P.has("dkcut") ? 246 : 0 },
     { req: true, zone: a.dom, n: "202612e._domainkey", full: "202612e._domainkey." + a.dom, t: "TXT", pr: "", w: "", port: "", v: "v=DKIM1; k=ed25519; h=sha256; p=Example0Ed25519Key0ForTests0Only=", st: "miss", cur: "" },
     { req: true, zone: "", n: "203.0.113.10", full: "203.0.113.10", t: "PTR", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "", ptr: true, nat: false },
     { req: false, zone: a.dom, n: "_imaps._tcp", full: "_imaps._tcp." + a.dom, t: "SRV", pr: "0", w: "1", port: "993", v: "mail.example.com", st: "miss", cur: "" },
     { req: false, zone: a.dom, n: "autoconfig", full: "autoconfig." + a.dom, t: "CNAME", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "" }] });
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
+  // Привязанный ящик: «Мой ящик» с acc — его сводка; lnadm — администратору предложен ящик на другом домене
+  const MY0 = R.my; R.my = (x) => (x && x.acc ? { box: Object.assign({}, MY0.box, { a: x.acc, q: 0, used: 2.1e8, unread: 2, lfrom: "Книжный клуб", ask: null }) } : MY0);
+  if (P.get("lnadm")) R.mylinks = () => ({ list: [], sug: ["admin@example.org"], adm: true });
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
   window.fetch = async (u, o) => {

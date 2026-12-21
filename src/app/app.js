@@ -15,6 +15,7 @@
 @@include js/23-users.js
 @@include js/24-admx.js
 @@include js/25-cfg.js
+@@include js/26-admin.js
 @@include js/30-mybox.js
 @@include js/31-profile.js
 @@include js/32-setup.js

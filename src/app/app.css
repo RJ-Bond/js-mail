@@ -2270,3 +2270,77 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .bxl .k{display:inline-flex;align-items:center;gap:6px}
 .bxl .k .ico{width:15px;height:15px;margin:0}
 .nmine{margin-top:12px}
+.dprh{font-size:12px;margin:-2px 0 4px 92px}
+/* Админка: очередь, «Где письмо?», IP, восстановление, что нового, статистика, журнал, уведомления */
+@media (max-width:899px){.sbg[data-g=rep]{display:none}}
+.qli{align-items:flex-start}.qli .ib{flex:none}
+.qerr{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:13px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.qerr .muted{font-size:12px}
+.trq{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.trq input{flex:1 1 220px;min-width:0}.trq select{flex:0 0 auto;width:auto}
+.trl{display:flex;flex-direction:column}
+.tri{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.tri:first-child{border-top:0}.tri .t{flex:1;min-width:0}
+.trt{flex:none;width:92px;color:var(--mute);font-size:12.5px;padding-top:2px;font-variant-numeric:tabular-nums}
+.tre{flex:none;width:22px;text-align:center}
+.tri.bad .t>div:first-child{color:var(--bad)}.tri.warn .t>div:first-child{color:var(--warn)}
+.rsf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+@media (max-width:600px){.rsf{grid-template-columns:1fr}}
+.rsst{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--tint)}
+.rsdone{display:flex;gap:8px;align-items:center;margin-top:10px;padding:8px 12px;border-radius:12px;font-size:13.5px}
+.rsdone.ok{background:rgba(22,163,74,.1)}.rsdone.bad{background:rgba(220,38,38,.1)}.rsdone .ico{width:16px;height:16px;flex:none}
+.wnv{margin:8px 0}.wnv ul{margin:4px 0 0;padding-left:20px}.wnv li{margin:3px 0;font-size:14px}
+.stt{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:6px}
+.stt div{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.stt b{font-size:22px}.stt span{color:var(--mute);font-size:12.5px}
+.rpg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:899px){.rpg{grid-template-columns:1fr}}
+.rpl{display:flex;flex-direction:column;gap:7px}
+.rpr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.rpa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr b{font-variant-numeric:tabular-nums}
+.rpb{height:8px;border-radius:5px;background:var(--bg);overflow:hidden}.rpb i{display:block;height:100%;border-radius:5px}
+.auf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf select{width:auto}.auf input{flex:1 1 200px;min-width:0}
+.ntp{width:100%;background:none;box-shadow:none;text-align:left;color:inherit;padding:10px 0}
+.ntn.new .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:middle}
+.ntt{font-size:12px;margin-top:2px}
+.ntlist{max-height:60vh;overflow-y:auto}
+.cipl{margin-top:8px;max-height:180px;overflow-y:auto;font-size:13px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
+.fbar .rdz{color:var(--bad)}
+/* Мои ящики: лента над карточкой «Мой ящик», цвет домена, переключатель в шапке */
+.myaccs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 4px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.myac{position:relative;flex:0 0 auto;min-width:230px;max-width:290px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-align:left;box-shadow:none;font-weight:400;scroll-snap-align:start;transition:border-color .2s,box-shadow .2s,transform .12s}
+.myac:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.myac.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),0 10px 24px -16px var(--acc)}
+.myac::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(var(--acc),var(--acc2))}
+.myac .av{width:36px;height:36px;border-radius:12px;font-size:14px}
+.myac .t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.myac .t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myac .t small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myacq{display:block;height:5px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:5px}
+.myacq i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.myacq i.inf{opacity:.25}
+.myac .t small.myacu{font-size:11px}
+.myac .cnt{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.myac.add{min-width:170px;border-style:dashed;color:var(--mute)}
+.myac.add::before{display:none}
+.myac.add>.ico{width:36px;height:36px;padding:9px;border-radius:12px;background:var(--tint);color:var(--acc);flex:none}
+.myacd{display:inline-block;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex:none;margin-right:5px;vertical-align:0}
+.hacc{max-width:280px}
+.hacc>span:not(.myacd){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hacc .myacd{margin-right:0}
+.hacc .ico.dn{width:14px;height:14px;opacity:.55}
+.hacn{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+#hacw{display:contents}
+/* Плитка «Последнее письмо»: кто, тема, «Открыть» */
+.tile.tlast{display:flex;flex-direction:column;gap:6px;text-align:left;min-width:0}
+.tlh{display:flex;align-items:center;gap:10px;min-width:0}
+.tlh .av{width:34px;height:34px;border-radius:11px;font-size:13px}
+.tlh .t{min-width:0;display:flex;flex-direction:column}
+.tlh b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlh small{color:var(--mute);font-size:12px}
+.tls{font-size:13px;color:var(--ink);opacity:.85;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;min-height:1.35em}
+.tlo{margin-top:auto;display:inline-flex;align-items:center;gap:3px;color:var(--acc);font-size:12.5px;font-weight:600}
+.tlo .ico{width:13px;height:13px}
+@media (max-width:899px){.myac{min-width:210px}.tlh .av{width:30px;height:30px}.tls{font-size:12.5px}}
+#main[data-v=my]>#myaccs{grid-column:1/-1;min-width:0}
+#main[data-v=my]>#myaccs:empty{display:none}
+.hacc .ico.dn,.myac .ico.dn{transform:rotate(90deg)}
+.mcard.lnk{cursor:default}

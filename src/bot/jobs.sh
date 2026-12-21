@@ -63,8 +63,25 @@ bot_health_text() {
 # Коротко: время, счёт ✔/⚠/✖ и строки с замечаниями; весь вывод — по кнопке «📄 Подробности»
 BOT_OUT_DIR="$BASE_DIR/bot-out"
 bot_out_clean() {
-  strip_ansi | grep -v -e '^[[:space:]]*$' -e '^━━━' | cut -c1-170 \
+  strip_ansi | grep -v -e '^[[:space:]]*$' -e '^━━━' | awk '{ if (length($0) > 170 && $0 !~ /v=DKIM1|k=rsa|k=ed25519/) print substr($0, 1, 170); else print }' \
     | sed -E 's/([A-Za-z0-9-])\.([A-Za-z][A-Za-z0-9-]*)/\1․\2/g; s/([A-Za-z0-9-])\.([A-Za-z][A-Za-z0-9-]*)/\1․\2/g'
+}
+# Ключи DKIM — отдельными сообщениями: в общей таблице длинные строки сокращаются,
+# а регистратору значение нужно целиком (иначе подпись не сойдётся и письма уйдут в спам)
+bot_dkim_keys() {
+  local chat="$1" d z n t v rel kt parts
+  while read -r d; do
+    z=$(dns_zone_of "$d")
+    while IFS=$'\t' read -r n t v; do
+      [[ "$t" == TXT && "$n" == *._domainkey.* ]] || continue
+      if [[ "$v" == *ed25519* ]]; then kt="Ed25519"; else kt="RSA"; fi
+      if [[ "$n" == "$z" ]]; then rel="@"; else rel="${n%".$z"}"; fi
+      parts=""
+      (( ${#v} <= 255 )) || parts=$(printf '%s' "$v" | fold -w 250 | sed 's/.*/"&"/' | paste -sd' ' -)
+      bot_send "$chat" "$(mx_msg "🔑" "DKIM $kt · $(nolink "$d")" "Тип: TXT" "Имя: <code>$(h "$rel")</code>" "Значение (${#v} символов):" "<code>$(h "$v")</code>" \
+        ${parts:+"" "Если регистратор не принимает длинную строку — вставьте так, с кавычками:" "<code>$(h "$parts")</code>"})"
+    done < <(zone_records "$DNS_DIR/$d.zone" 2>/dev/null)
+  done < <(mail_domains)
 }
 bot_send_out() {
   local icon="$1" title="$2" rc="$3" out="$4" n="${5:-25}" body id nok nwarn nbad el="" sum
@@ -197,7 +214,7 @@ bot_done() {
 }
 
 bot_job() {
-  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0
+  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2
   BOT_CHAT="$chat"
   exec 9>"$BASE_DIR/bot-job.lock"
   if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
@@ -209,7 +226,7 @@ bot_job() {
   export ASSUME_YES=1
   local pt=""
   case "$act" in
-    health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс и Mail.ru" ;; testru) pt="Проверяю Яндекс и Mail.ru" ;; sendto) pt="Тест доставки на $arg" ;;
+    health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс и Mail.ru" ;; testru) pt="Проверяю Яндекс и Mail.ru" ;; sendto) pt="Тест доставки на ${arg%% *}" ;;
     report) pt="Готовлю сводку" ;; monthreport) pt="Готовлю отчёт за месяц" ;; dns) pt="Проверяю DNS-записи" ;;
     clients) pt="Проверяю автонастройку" ;; ports) pt="Проверяю порты" ;; bcheck) pt="Проверяю бэкапы" ;;
     snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; domadd) pt="Добавляю домен $arg" ;;
@@ -222,13 +239,14 @@ bot_job() {
       BOT_HDR=check bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "🏠 Панель|menu")")"
       return 0 ;;
     testsend|sendto)
-      out=$(do_test_send "$arg" 2>&1) || rc=$?
+      read -r a1 a2 _ <<<"$arg"
+      out=$(do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
       [[ -n "$arg" ]] || echo "$(date +%s) $( (( rc == 0 )) && echo OK || echo FAIL)" >"$BASE_DIR/deltest"
-      bot_send_out "✉️" "Тест доставки${arg:+ на $arg}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 45
+      bot_send_out "✉️" "Тест доставки${arg:+ на ${arg%% *}}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 45
       return 0 ;;
     report)     out=$(do_report 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📈" "Сводка" "$rc" "$out"; fi; return 0 ;;
     monthreport) out=$(REPORT_QUIET=1 report_month 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📅" "Отчёт за месяц" "$rc" "$out"; fi; return 0 ;;
-    dns)        out=$(do_dns 2>&1) || rc=$?; bot_send_out "🌍" "DNS-записи" "$rc" "$out" 45; return 0 ;;
+    dns)        out=$(do_dns 2>&1) || rc=$?; bot_send_out "🌍" "DNS-записи" "$rc" "$out" 45; bot_dkim_keys "$chat"; return 0 ;;
     clients)    out=$(clients_status 2>&1) || rc=$?; bot_send_out "🪄" "Автонастройка и MTA-STS" "$rc" "$out" 45; return 0 ;;
     ports)      out=$(do_ports 2>&1) || rc=$?; bot_send_out "🧰" "Порты" "$rc" "$out" 40; return 0 ;;
     testru)     out=$(do_test_ru 2>&1) || rc=$?; bot_send_out "🇷🇺" "Доставка в Яндекс и Mail.ru" "$rc" "$out" 45; return 0 ;;
@@ -257,6 +275,7 @@ bot_job() {
     update)     title="Обновление контейнеров"; out=$(do_update 2>&1) || rc=$? ;;
     rollback)   title="Откат контейнеров";      out=$(do_rollback 2>&1) || rc=$? ;;
     selfupdate) title="Обновление JS Mail";     out=$(do_self_update 2>&1) || rc=$? ;;
+    selfrollback) title="Возврат прежней версии JS Mail"; out=$(ASSUME_YES=1 do_self_rollback 2>&1) || rc=$? ;;
     install)    title="Применение настроек";    out=$(do_install 2>&1) || rc=$? ;;
     # Смена веб-почты: без вопросов (домен по умолчанию, данные Nextcloud сохраняются для возврата)
     wmrc)       title="Переход на Roundcube";   out=$(webmail_switch roundcube </dev/null 2>&1) || rc=$? ;;
@@ -275,7 +294,7 @@ bot_job() {
     fi
     (( took < 2 )) || info+="${info:+$'\n'}⏱ Заняло $(dur "$took")"
     bot_done "$chat" "$mid" "$(mx_msg "✅" "$title — готово" "${info:-✔ Выполнено}")" "$(kb "$(kb_row "🏠 Панель|menu")")"
-    if [[ "$act" == "selfupdate" ]]; then systemctl try-restart js-mail-bot 2>/dev/null || true; fi
+    if [[ "$act" == "selfupdate" || "$act" == "selfrollback" ]]; then systemctl try-restart js-mail-bot 2>/dev/null || true; fi
   else
     bot_done "$chat" "$mid" "$(mx_msg "❌" "$title — ошибка" "$(pre "$(strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 12 | cut -c1-200)")")" "$(kb "$(kb_row "🏠 Панель|menu")")"
   fi
@@ -294,7 +313,10 @@ bot_wait_prompt() {
       [[ -n "$wb" ]] || return 1
       if [[ "$2" == w* ]]; then echo "Напишите ответ для ${wn:-пользователя} ($wb) — он увидит его на сайте и получит письмом в ящик."
       else echo "Напишите ответ для ${wn:-пользователя} ($wb) — бот перешлёт его в MAX, ответ будет виден и в мини-приложении."; fi ;;
-    sendto) echo "Пришлите адрес, на который отправить тестовое письмо (ваш Gmail, Яндекс…)." ;;
+    sendto)
+      if (( $(mail_domains | wc -l) > 1 )); then
+        echo "Пришлите адрес, на который отправить тестовое письмо (ваш Gmail, Яндекс…). Письмо придёт с каждого домена: $(mail_domains | paste -sd' ' - | sed 's/ /, /g'). Только с одного — напишите его через пробел: адрес домен."
+      else echo "Пришлите адрес, на который отправить тестовое письмо (ваш Gmail, Яндекс…)."; fi ;;
     quota)  echo "Пришлите размер ящика $2 в ГБ (0 — без ограничения)." ;;
     fwd)    echo "Пришлите адреса через запятую, куда пересылать письма ящика $2 (копия остаётся в ящике). off — выключить пересылку." ;;
     vac)    echo "Пришлите текст автоответа для $2. Пример: Я в отпуске до 10 января, по срочным вопросам — info@…" ;;
@@ -309,7 +331,7 @@ bot_wait_prompt() {
 
 # Ответ текстом на вопрос бота; 0 — сообщение обработано
 bot_wait_handle() {
-  local chat="$1" text="$2" f="$BASE_DIR/bot-wait-$1" kind arg ts out rc=0 pass addr name
+  local chat="$1" text="$2" f="$BASE_DIR/bot-wait-$1" kind arg ts out rc=0 pass addr name a1 a2 n
   [[ -r "$f" ]] || return 1
   IFS='|' read -r kind arg ts <"$f"
   rm -f "$f"
@@ -334,9 +356,12 @@ bot_wait_handle() {
           "$(kb "$(kb_row "📮 Открыть ящик|e/mb:$addr" "📏 Размер ящика|e/qpick:$addr")" "$(kb_row "📋 Ящики|e/boxes")")"
       else bot_send_out "📮" "Ящик не создан" 1 "$out"; fi ;;
     sendto)
-      valid_email "$text" || { bot_send "$chat" "$(mx_msg "❌" "Это не похоже на адрес" "$(h "$text")")"; return 0; }
-      bot_spawn "$chat" sendto "$text"
-      bot_send "$chat" "$(mx_msg "⏳" "Отправляю тестовое письмо" "📮 $(h "$text") · результат придёт через 1–3 минуты")" ;;
+      read -r a1 a2 _ <<<"$text"
+      valid_email "${a1:-}" || { bot_send "$chat" "$(mx_msg "❌" "Это не похоже на адрес" "$(h "$text")")"; return 0; }
+      a2="${a2,,}"
+      if [[ -n "$a2" ]] && ! is_mail_domain "$a2"; then bot_send "$chat" "$(mx_msg "❌" "Домен $(h "$a2") не подключён" "Подключены: $(h "$(mail_domains | paste -sd' ' -)")")"; return 0; fi
+      bot_spawn "$chat" sendto "$a1${a2:+ $a2}"
+      bot_send "$chat" "$(mx_msg "⏳" "Отправляю тестовое письмо" "📮 $(h "$a1") · $(if [[ -n "$a2" ]]; then echo "с домена $(h "$a2")"; else n=$(mail_domains | wc -l); if (( n > 1 )); then echo "с каждого из $n доменов"; else echo "с $(h "$MAIL_DOMAIN")"; fi; fi) · результат придёт через 1–3 минуты")" ;;
     quota)
       [[ "$text" =~ ^[0-9]+$ ]] || { bot_send "$chat" "$(mx_msg "❌" "Нужно целое число гигабайт")"; return 0; }
       out=$(q_apply "$arg" "$text") || rc=$?

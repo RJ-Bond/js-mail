@@ -107,7 +107,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   maillog [ящик] [часов]   журнал писем: принято, отклонено и почему, спам, доставка
   spam [ящик] [часов]      что попало в «Спам» (по умолчанию за сутки, все ящики)
   spam allow <ящик|all> <адрес|@домен>   не спам: доверять отправителю, вернуть его письма
-  test-send [адрес]  тест доставки: без адреса — Яндекс и Mail.ru (письмо не отправляется), с адресом — тестовое письмо;
+  test-send [адрес [домен]]  тест доставки: без адреса — Яндекс и Mail.ru (письмо не отправляется), с адресом — тестовое письмо с каждого домена (или с указанного);
                      port25 — письмо в port25.com с отчётом SPF/DKIM
   test-ru [домен]    доставка в Яндекс и Mail.ru: разговор с их серверами без отправки письма, PTR, SPF, DKIM, DMARC
   relay setup|status|test|off   SMTP-релей для исходящей почты (порт 25 закрыт / нет PTR)
@@ -123,6 +123,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   update [--no-backup]  бэкап, затем обновление контейнеров и сертификатов (с автооткатом)
   rollback         вернуть NPM и Stalwart к версиям до последнего update
   self-update      обновление самого js-mail
+  self-rollback    вернуть предыдущую версию js-mail (после неудачного обновления)
+  box-restore АДРЕС СНИМОК  письма ящика из бэкапа — в папку «Восстановлено ДД.ММ.ГГГГ»
   autoupdate on|off|status | containers on|off | reboot on|off   автообновление: JS Mail ночью, контейнеры по воскресеньям, перезагрузка
   notify-width [N]        ширина сообщений MAX: длина линии под заголовком (0 — без линии)
   notify-quiet [23-8|off] тихие часы: несрочные сообщения MAX без звука
@@ -186,7 +188,7 @@ main() {
     web)          shift; do_web "$@" ;;
     copy-run)     mb_copy_run "${2:-}" ;;
     mailbox|mb)   shift; do_mailbox "$@" ;;
-    test-send)    if [[ "${2:-}" == "--auto" ]]; then delivery_autotest; else do_test_send "${2:-}"; fi ;;
+    test-send)    if [[ "${2:-}" == "--auto" ]]; then delivery_autotest; else do_test_send "${2:-}" "${3:-}"; fi ;;
     test-ru)      do_test_ru "${2:-}" ;;
     maillog|log)  do_maillog "${2:-}" "${3:-}" ;;
     spam)         shift; do_spam "$@" ;;
@@ -209,6 +211,10 @@ main() {
     rollback)     do_rollback ;;
     uninstall)    do_uninstall ;;
     self-update)  do_self_update ;;
+    self-rollback) do_self_rollback ;;
+    box-restore)  require_root; [[ -n "${2:-}" && -n "${3:-}" ]] || die "Использование: js-mail box-restore АДРЕС СНИМОК"
+                  box_restore_run "$2" "$3" || { cat "$BOX_RESTORE_STATE" 2>/dev/null | jq -r '.msg // empty' >&2; exit 1; }
+                  jq -r '.msg // empty' "$BOX_RESTORE_STATE" ;;
     post-update)  do_post_update ;;
     sync-certs)   cmd_sync_certs ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
