@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.25"
+JS_VERSION="1.36.26"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -339,7 +339,7 @@ load_env() {
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}" "${MAX_RULE:=24}"
   : "${MAX_ADMINS:=}" "${MAX_CHATS:=}" "${MAX_QUIET=23-8}" "${MAX_WATCH:=}" "${MAX_HOOK:=0}"
-  : "${WEB_ON=}" "${WEB_MAXAPP:=0}"
+  : "${WEB_ON=}" "${WEB_MAXAPP:=0}" "${WEB_HOST:=}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
@@ -367,7 +367,7 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK WEB_ON WEB_MAXAPP; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK WEB_ON WEB_MAXAPP WEB_HOST; }
 save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
@@ -4604,7 +4604,10 @@ WEB_SVC="/etc/systemd/system/js-mail-web.service"
 WEB_PATHU="/etc/systemd/system/js-mail-web.path"
 WEB_LOG="/var/log/js-mail-web.log"
 web_on() { [[ "${WEB_ON:-0}" == "1" ]]; }
-web_url() { printf 'https://%s/js-mail-app/' "$MAIL_HOSTNAME"; }
+# Адрес панели для людей: свой (js-mail web host mail.example.ru) или путь на почтовом сервере.
+# web_app_url работает всегда: им проверяем панель и его указываем в настройках мини-приложения MAX
+web_app_url() { printf 'https://%s/js-mail-app/' "$MAIL_HOSTNAME"; }
+web_url() { if [[ -n "${WEB_HOST:-}" ]]; then printf 'https://%s/' "$WEB_HOST"; else web_app_url; fi; }
 web_wanted() { [[ "${MAX_HOOK:-0}" == "1" ]] || web_on; }
 
 web_write_app() {
@@ -7046,6 +7049,28 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ml.fly{opacity:0;transform:translateX(48px) scale(.97);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
 .fempty .empty .btns{justify-content:center}
 .fempty.clean .empty b{color:var(--ok,#10b981)}
+/* Основной ящик: звёздочка на карточке и метка */
+.myac .t b .mymn{font-style:normal;margin-left:6px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#f59e0b 16%,transparent);color:#b45309;font-size:10.5px;font-weight:700;vertical-align:1px}
+.myst{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mute);opacity:0;transition:opacity .15s,color .15s,background .15s;cursor:pointer}
+.myst .ico{width:14px;height:14px}
+.myac:hover .myst,.myac:focus-within .myst,.myst.on{opacity:1}
+.myst:hover{background:var(--tint);color:#f59e0b}
+.myst.on{color:#f59e0b}
+.myst.on .ico{fill:#f59e0b}
+@media (hover:none){.myst{opacity:.7}}
+.myac .cnt{margin-right:16px}
+/* Свой адрес панели */
+.whin{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)}
+.whin input{border:0;background:none;box-shadow:none;padding:12px 0;flex:1;min-width:0;font-weight:600}
+.whin input:focus{outline:none}
+.whin:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--tint)}
+.whc .dnr.whd{margin-top:4px}
+.whu{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:color-mix(in srgb,var(--ok,#10b981) 8%,transparent);margin:6px 0 8px}
+.whi{width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--ok,#10b981);color:#fff}
+.whu .t{display:flex;flex-direction:column;min-width:0}
+.whu b{font-size:16px;overflow-wrap:anywhere}
+.whu small{color:var(--mute);font-size:12.5px}
+.whc .btns a.btn{gap:6px}
 </style>
 </head>
 <body>
@@ -7179,7 +7204,7 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && BACK.l
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (b && !b.disabled) hap("i", "light");
   const a = ev.target.closest('a[target="_blank"]');
-  if (a && W && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
+  if (a && INMAX() && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
 }, true);
 function toast(t, bad, undo, uo) {
   uo = uo || {};
@@ -7382,7 +7407,12 @@ function secretSheet(title, login, pass, note) {
     '<p class="muted">' + e(note || "Он показывается один раз. Сохраните его в надёжном месте.") + "</p>");
   m.querySelector("#cp").onclick = () => copyText(pass);
 }
-function openLink(u) { try { if (W && W.openLink) { W.openLink(u); return; } } catch (x) { /* вне MAX */ } location.href = u; }
+// В MAX — через мост; в браузере мост тоже есть, но молча ничего не делает: там новая вкладка
+function openLink(u) {
+  try { if (INMAX() && W.openLink) { W.openLink(u); return; } } catch (x) { /* старый MAX */ }
+  let w = null; try { w = window.open(u, "_blank"); if (w) w.opener = null; } catch (x) { /* запрет всплывающих */ }
+  if (!w) location.href = u;
+}
 const fmtB = (b) => { b = Number(b) || 0; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? String(+b.toFixed(b < 10 ? 1 : 0)) : b) + " " + u[i]; };
 const pct = (u, q) => (q > 0 ? Math.min(100, Math.round((u * 100) / q)) : 0);
 const barCls = (p) => (p >= 95 ? "bad" : p >= 80 ? "warn" : "");
@@ -10288,6 +10318,78 @@ function cfgExtra(k, el) {
   if (k === "c_guard") return ipsCard(el);
   if (k === "c_backup") return restoreCard(el);
   if (k === "c_upd") return newsCard(el);
+  if (k === "c_access") return webHostCard(el);
+}
+
+// Свой адрес панели (mail.example.ru): DNS-запись с проверкой, подключение фоновой задачей
+async function webHostCard(el) {
+  let r; try { r = await call("adm_webhost"); } catch (x) { return; }
+  const box = document.createElement("div"); el.appendChild(box);
+  let pollT = 0, chkT = 0;
+  const cp = (v, t) => '<button class="dcp" data-cp="' + e(v) + '" title="Скопировать ' + t + '" aria-label="Скопировать ' + t + '">' + ic("copy") + "</button>";
+  const fld = (k, v, t) => '<div class="dfl"><span class="k">' + k + '</span><span class="v mono">' + e(v) + "</span>" + cp(v, t) + "</div>";
+  const bindCp = () => box.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Скопировано")));
+  const poll = () => {
+    clearTimeout(pollT);
+    pollT = setTimeout(async () => {
+      if (!box.isConnected) return;
+      try { r = await call0("adm_webhost"); } catch (x) { return poll(); }
+      if (r.st && r.st.st === "run") return poll();
+      if (r.st && r.st.st === "ok") { hap("n", "success"); doneFx(r.host ? "Адрес подключён" : "Свой адрес убран", r.host ? "https://" + r.host : r.app); }
+      draw();
+    }, 3000);
+  };
+  const dnsRow = (h, d) => {
+    const s = !d ? ["", "", ""] : d.ok ? ["ok", "check", "Работает"] : d.cur ? ["warn", "x", "Стоит другое значение"] : ["bad", "plus", "Нужно добавить"];
+    const zone = h.split(".").slice(1).join("."), name = h.split(".")[0];
+    return '<div class="dnr whd s-' + (d ? (d.ok ? "ok" : d.cur ? "diff" : "miss") : "miss") + '"><div class="dnh"><span class="dtp">A</span><span class="dwh">адрес панели у регистратора ' + e(zone) + "</span>" +
+      (d ? '<span class="dst ' + s[0] + '">' + ic(s[1]) + s[2] + "</span>" : '<span class="dst">' + ic("refresh", "spin") + "Проверяю</span>") + "</div>" +
+      fld("Имя", name, "имя") + fld("Значение", r.ip || "IP сервера", "IP") +
+      '<div class="muted dprh">Или CNAME: имя ' + e(name) + " → " + e(r.mh) + ". Запись появляется в интернете за 5–30 минут.</div>" +
+      (d && d.cur && !d.ok ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(d.cur) + " — замените на " + e(r.ip) + ".</div></div>" : "") + "</div>";
+  };
+  const draw = () => {
+    const run = r.st && r.st.st === "run", fl = r.st && r.st.st === "fail" && r.st.h !== "off" ? r.st : null;
+    if (run) {
+      box.innerHTML = '<div class="card whc"><h2>' + ic("globe") + " Адрес панели</h2>" + '<div class="jp"><div class="jt"><span>' + (r.st.h === "off" ? "Убираю свой адрес" : "Подключаю " + e(r.st.h)) + '</span></div><div class="muted">Сайт в NPM и сертификат Let\'s Encrypt — до минуты. Итог придёт и в MAX.</div><div class="bar ind"><i style="width:30%"></i></div></div></div>';
+      return poll();
+    }
+    if (r.host) {
+      box.innerHTML = '<div class="card whc st-ok"><h2>' + ic("globe") + ' Адрес панели</h2><div class="whu"><span class="whi">' + ic("lock") + '</span><div class="t"><b>https://' + e(r.host) + '</b><small>Панель открывается с этого адреса, ссылки в письмах и в боте ведут сюда</small></div></div>' +
+        '<div class="muted">Старый адрес тоже работает: ' + e(r.app) + "</div>" +
+        '<div class="btns"><a class="btn" href="https://' + e(r.host) + '/" target="_blank" rel="noopener">' + ic("link") + 'Открыть</a><button class="sec" id="whcp">' + ic("copy") + 'Скопировать</button><button class="sec dng" id="whoff">' + ic("x") + "Убрать адрес</button></div></div>";
+      box.querySelector("#whcp").onclick = () => copyText("https://" + r.host + "/", "Адрес скопирован");
+      box.querySelector("#whoff").onclick = async () => {
+        if (!(await dangerAsk({ title: "Убрать адрес https://" + r.host + "?", text: "Панель останется по адресу " + r.app + ". Сайт " + r.host + " в NPM удалится, DNS-запись можно будет удалить у регистратора.", ok: "Убрать адрес", ico: "globe" }))) return;
+        try { const z = await call("adm_webhost", { op: "off" }); toast(z.message); r.st = { st: "run", h: "off" }; draw(); } catch (x) { fail(x); }
+      };
+      return;
+    }
+    const v0 = (r.st && r.st.h && r.st.h !== "off" ? r.st.h : "") || r.sug || "";
+    box.innerHTML = '<div class="card whc"><h2>' + ic("globe") + ' Свой адрес панели</h2><p class="muted">Сейчас панель открывается по адресу ' + e(r.app) + ". Можно сделать короче и понятнее — например, <b>" + e(r.sug) + "</b>: без /js-mail-app/ в конце.</p>" +
+      (fl ? '<div class="dcur">' + ic("x") + "<div><b>Не получилось подключить " + e(fl.h) + ":</b> " + e(fl.msg || "ошибка") + "</div></div>" : "") +
+      '<div class="lbl">Адрес</div><div class="whin"><span class="muted">https://</span><input id="whh" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="' + e(r.sug) + '" value="' + e(v0) + '"></div>' +
+      '<div class="lbl">1. Добавьте у регистратора DNS-запись</div><div id="whd"></div>' +
+      '<div class="lbl">2. Подключите</div><p class="muted">JS Mail создаст сайт в NPM, выпустит сертификат и переведёт на новый адрес все ссылки: в письмах, приглашениях и в боте. После перехода войти нужно будет один раз заново.</p>' +
+      '<div class="btns"><button id="whgo">' + ic("check") + 'Подключить</button><button class="sec" id="whck">' + ic("refresh") + "Проверить DNS</button></div></div>";
+    const I = box.querySelector("#whh"), D = box.querySelector("#whd");
+    const hv = () => I.value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const check = async () => {
+      const h = hv();
+      if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) { D.innerHTML = '<div class="muted">Впишите адрес, например ' + e(r.sug) + ".</div>"; return; }
+      D.innerHTML = dnsRow(h, null); bindCp();
+      try { const z = await call0("adm_webhost", { h: h }); if (hv() === h && D.isConnected) { D.innerHTML = dnsRow(h, z.dns); bindCp(); } } catch (x) { D.innerHTML = '<div class="muted">' + e(x.message) + "</div>"; }
+    };
+    I.addEventListener("input", () => { clearTimeout(chkT); chkT = setTimeout(check, 700); });
+    box.querySelector("#whck").onclick = check;
+    box.querySelector("#whgo").onclick = async (ev) => {
+      const h = hv(), b = ev.currentTarget; b.disabled = true;
+      try { const z = await call("adm_webhost", { op: "set", h: h }); toast(z.message); r.st = { st: "run", h: h }; draw(); }
+      catch (x) { fail(x); b.disabled = false; }
+    };
+    check();
+  };
+  draw();
 }
 
 // 1. Очередь отправки
@@ -10679,7 +10781,7 @@ function mailClean(html, imgs, cids, dark) {
 }
 // Картинки из интернета: сразу — только от доверенных отправителей (PREF.imok) и со своего сервера
 const imgOk = (fe) => PREF.mimg === "1" || (!!fe && (PREF.imok || []).includes(String(fe).toLowerCase()));
-const ownUrl = (u) => { try { return !!(ME && ME.host) && new URL(u, location.href).hostname === ME.host; } catch (x) { return false; } };
+const ownUrl = (u) => { try { const h = new URL(u, location.href).hostname; return (!!(ME && ME.host) && h === ME.host) || h === location.hostname; } catch (x) { return false; } };
 function mailFrame(box, html, cids, fe) {
   let imgs = imgOk(fe);
   const draw = () => {
@@ -11730,6 +11832,7 @@ function spaceHtml(d, f) {
 async function vMy() {
   let d;
   // Выбранный привязанный ящик: сводка, письма и место — его; «Профиль» и проверка входа — общие для человека
+  accLoad();
   const acc = PREVIEW ? "" : MYACC, ax = acc ? { acc } : undefined;
   SHBOX = acc;
   if (PREVIEW) {
@@ -11737,7 +11840,11 @@ async function vMy() {
     const v = b.vac ? await mbcall(PREVIEW.a, "vac_get").catch(() => null) : null;
     d = Object.assign({}, b, { vac: { on: !!b.vac, text: v && v.text ? v.text : "" } });
   }
-  else { d = (await call("my", ax)).box; if (!acc && d.unread !== null && d.unread !== undefined) setUnread(d.unread); }
+  else {
+    // Запомненный ящик отвязали — открываем ящик входа
+    try { d = (await call("my", ax)).box; } catch (x) { if (acc && /доступа/.test(x.message)) { accSet(""); return vMy(); } throw x; }
+    if (!acc && d.unread !== null && d.unread !== undefined) setUnread(d.unread);
+  }
   const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
   const rcol = d.q > 0 ? (p >= 0.9 ? "#fda4af" : p >= 0.7 ? "#fde68a" : "#86efac") : "#fff";
@@ -11788,6 +11895,16 @@ async function vMy() {
   // Лента ящиков и цвет карточки по домену
   if (!PREVIEW) myBoxes().then((r) => {
     if (M !== $("#main") || !$("#myaccs")) return;
+    // Новое устройство: открываем основной ящик
+    if (accLoad.pending) { accLoad.pending = false; if (r.main && r.main !== acc && r.list.some((x) => x.a === r.main)) { MYACC = r.main; hdrAcc(); return vMy().catch(() => null); } }
+    const bk = $("#mbk");
+    if (bk && acc) {
+      const to = acc === r.main ? "" : r.main, nm = bk.querySelector("span");
+      if (nm) nm.textContent = acc === r.main ? "Ящик входа" : "Основной ящик";
+      bk.onclick = () => accPick(to);
+      if (acc !== r.main && !$("#mmain")) bk.insertAdjacentHTML("afterend", '<button id="mmain" style="--c:#f59e0b"><b>' + ic("star") + "</b><span>Сделать основным</span></button>");
+      if ($("#mmain")) $("#mmain").onclick = () => accMain(acc);
+    }
     accStrip($("#myaccs"), r.list);
     const f0 = $("#mcard .mcf"); if (f0) f0.style.cssText = r.list.length > 1 ? toneCss(accTone(r.list, acc)) : "";
   }).catch(() => null);
@@ -11863,7 +11980,7 @@ async function vMy() {
     const id = $("#tlast").dataset.mid, r = id && document.querySelector('#myfeed [data-mid="' + CSS.escape(id) + '"]');
     if (r) r.click(); else mailsPage();
   };
-  if ($("#mbk")) $("#mbk").onclick = () => accPick("");
+  if ($("#mbk")) $("#mbk").onclick = () => accPick(acc === MYMAIN ? "" : MYMAIN);
   if ($("#mh")) $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
   if ($("#mpr")) $("#mpr").onclick = () => go("prof");
   if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
@@ -12833,6 +12950,7 @@ async function mailsPage(fid, acc) {
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
   // Без явного ящика — выбранный в переключателе («Мой ящик», шапка)
+  accLoad();
   if (acc === undefined) acc = MYACC;
   const sh0 = SHBOX;
   SHBOX = acc || "";
@@ -13362,7 +13480,7 @@ function acctMenu() {
     const el = s.querySelector("#acml"); if (!el) return;
     el.innerHTML = L.map((x) => '<button data-aa="' + e(x.a) + '">' + avatar(x.a ? x.name || x.a : nm, x.a || myBox(), x.a ? "" : ph) + '<span class="t"><b>' + e(x.a || myBox()) + "</b><small>" + (x.a ? "привязан" : "основной") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + "</button>").join("") +
       '<button data-aa="@add" class="mut">' + ic("plus") + '<span class="t"><b>Добавить ящик</b><small>свой адрес на другом домене</small></span></button>';
-    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(() => { MYB.p = null; }); if (admMode()) setMode(""); MYACC = a; hdrAcc(); if (TAB === "my") vMy().catch(() => null); mailsPage("", a); }));
+    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(() => { MYB.p = null; }); if (admMode()) setMode(""); accSet(a); hdrAcc(); if (TAB === "my") vMy().catch(() => null); mailsPage("", a); }));
   }).catch(() => { const el = s.querySelector("#acml"); if (el) el.innerHTML = '<button data-aa="@add">' + ic("plus") + "Добавить ящик</button>"; const b = s.querySelector("[data-aa]"); if (b) b.onclick = () => { s.close(); linkSheet(); }; });
 }
 // Подсказка на «Мой ящик»: у этого человека есть ещё ящик (то же имя; у администратора — то же имя до «@» на другом домене)
@@ -13402,7 +13520,12 @@ function accBar(m, acc0, cb) {
       const s = sheet("<h3>" + ic("userp") + ' Ящики</h3><div class="mmenu accl">' + all.map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) +
         '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + (x.own ? " · мой" : x.a ? " · общий" : "") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + (x.a === acc0 ? ic("check") : "") + "</button>").join("") + '<button data-lnk="1">' + ic("plus") + '<span class="t"><b>Привязать ещё ящик</b><small>свой адрес на другом домене</small></span></button></div>');
       s.querySelector("[data-lnk]").onclick = () => { s.close(); linkSheet(() => { m.close(true); mailsPage("", acc0); }); };
-      s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
+      s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
+        s.close(); if (b.dataset.acc === acc0) return; hap("s");
+        // Свой ящик (не общий) — запоминается и для «Мой ящик»
+        const t = all.find((y) => y.a === b.dataset.acc); if (!b.dataset.acc || (t && t.own)) { accSet(b.dataset.acc); hdrAcc(); }
+        m.close(true); mailsPage("", b.dataset.acc);
+      }));
     };
     host.insertAdjacentElement("afterbegin", d);
   }).catch(() => null);
@@ -13507,8 +13630,18 @@ function myLive(render) {
 }
 
 // Мои ящики: основной и привязанные. MYACC — выбранный («» — основной): им живут «Мой ящик», «Почта» и «Написать»
-let MYACC = "";
+let MYACC = "", MYMAIN = "";
 const MYB = { at: 0, p: null };
+// Выбранный ящик помнится на устройстве: после обновления страницы открывается он.
+// На новом устройстве — основной (его выбирают звёздочкой, хранится на сервере)
+const accKey = () => "jsm_myacc:" + String((ME && ME.box) || "").toLowerCase();
+function accLoad() {
+  if (accLoad.done || PREVIEW || !ME || !ME.box) return;
+  accLoad.done = true;
+  const v = sget(LS, accKey());
+  if (v) MYACC = v === "-" ? "" : v; else accLoad.pending = true;
+}
+function accSet(a) { MYACC = a || ""; accLoad.pending = false; sset(LS, accKey(), MYACC || "-"); }
 function myBoxes() {
   if (PREVIEW || !ME || !ME.box) return Promise.resolve({ list: [{ a: "" }], sug: [], adm: false });
   if (MYB.p && Date.now() - MYB.at < 60000) return MYB.p;
@@ -13516,16 +13649,20 @@ function myBoxes() {
   MYB.p = call0("mylinks").then(async (r) => {
     const L = [{ a: "", name: ME.name || "" }].concat(r.list || []);
     await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
-    if (MYACC && !L.some((x) => x.a === MYACC)) MYACC = "";
-    return { list: L, sug: r.sug || [], adm: !!r.adm };
+    MYMAIN = r.main || "";
+    if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
+    // Основной — первым в ленте и списках
+    L.sort((x, y) => (y.a === MYMAIN) - (x.a === MYMAIN));
+    return { list: L, sug: r.sug || [], adm: !!r.adm, main: MYMAIN };
   }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false }; });
   return MYB.p;
 }
 // Свой цвет у каждого домена: основной — фирменный, остальные — бирюзовый, оранжевый, синий, малиновый
 const ACCT = ["#0d9488,#0891b2,#22c55e", "#ea580c,#e11d48,#f59e0b", "#2563eb,#0ea5e9,#6366f1", "#9333ea,#c026d3,#db2777"];
 function accTone(L, a) {
-  const ds = [];
-  L.forEach((x) => { const d = (x.a || myBox()).split("@")[1]; if (!ds.includes(d)) ds.push(d); });
+  // Порядок доменов — от ящика входа, а не от ленты: цвет не меняется, когда основным становится другой ящик
+  const ds = [myBox().split("@")[1]];
+  L.map((x) => x.a).filter(Boolean).sort().forEach((a2) => { const d = a2.split("@")[1]; if (!ds.includes(d)) ds.push(d); });
   const i = ds.indexOf((a || myBox()).split("@")[1]);
   return i > 0 ? ACCT[(i - 1) % ACCT.length] : "";
 }
@@ -13534,7 +13671,7 @@ const accAddr = (x) => x.a || myBox();
 function accPick(a) {
   hap("s");
   if (a === MYACC && TAB === "my") return;
-  MYACC = a; hdrAcc();
+  accSet(a); hdrAcc();
   if (TAB === "my") vMy().catch(fail); else go("my");
 }
 // Лента «Мои ящики» над карточкой: адрес, непрочитанные, место; нажатие — переключить страницу
@@ -13544,22 +13681,39 @@ function accStrip(host, L) {
   host.innerHTML = '<div class="myaccs">' + L.map((x) => {
     const a = accAddr(x), p = x.q > 0 ? Math.min(1, x.used / x.q) : 0;
     return '<button class="myac' + (x.a === MYACC ? " on" : "") + '" data-acc="' + e(x.a) + '" style="' + toneCss(accTone(L, x.a)) + '"' + (x.a === MYACC ? ' aria-current="true"' : "") + ">" +
-      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + "</b><small>" + e(a) + "</small>" +
+      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + (x.a === MYMAIN ? '<i class="mymn">основной</i>' : "") + "</b><small>" + e(a) + "</small>" +
       '<span class="myacq" title="' + (x.q > 0 ? "Занято " + Math.round(p * 100) + "%" : "Место не ограничено") + '"><i style="width:' + (x.q > 0 ? Math.max(3, Math.round(p * 100)) : 100) + '%"' + (x.q > 0 ? "" : ' class="inf"') + "></i></span>" +
       '<small class="myacu">' + (x.q > 0 ? fmtB(x.used) + " из " + fmtB(x.q) : "занято " + fmtB(x.used)) + "</small></span>" +
-      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") + "</button>";
+      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") +
+      '<span class="myst' + (x.a === MYMAIN ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (x.a === MYMAIN ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (x.a === MYMAIN ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
   }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>';
   const on = host.querySelector(".myac.on"), st = host.firstChild;
   if (on && on.offsetLeft + on.offsetWidth > st.clientWidth) st.scrollLeft = on.offsetLeft - 12;
-  host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
+  host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = (ev) => {
+    if (ev.target.closest("[data-main]")) return;
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); vMy().catch(() => null); });
     accPick(b.dataset.acc);
   }));
+  host.querySelectorAll("[data-main]").forEach((s) => {
+    const go1 = (ev) => { ev.stopPropagation(); ev.preventDefault(); accMain(s.dataset.main); };
+    s.onclick = go1;
+    s.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") go1(ev); };
+  });
+}
+// Сделать ящик основным: открывается первым на новом устройстве и стоит первым в списках
+async function accMain(a) {
+  if (a === MYMAIN) return toast("Этот ящик уже основной");
+  try {
+    const r = await call("mylinks", { op: "main", addr: a || myBox() });
+    MYMAIN = r.main || ""; MYB.p = null; hap("n", "success"); toast(r.message);
+    hdrAcc(); if (TAB === "my") vMy().catch(() => null);
+  } catch (x) { fail(x); }
 }
 // Переключатель ящика в шапке на компьютере — на всех страницах «Моей почты»
 function hdrAcc() {
   const w = $("#hacw");
   if (!w || PREVIEW || !ME || !ME.box) return;
+  accLoad();
   myBoxes().then((r) => {
     const L = r.list;
     if (!w.isConnected) return;
@@ -13574,7 +13728,7 @@ function accSheet(L) {
   const s = sheet("<h3>" + ic("userp") + ' Мои ящики</h3><div class="mmenu accl">' + L.map((x) => {
     const a = accAddr(x);
     return '<button data-acc="' + e(x.a) + '" class="' + (x.a === MYACC ? "on" : "") + '" style="' + toneCss(accTone(L, x.a)) + '">' + avatar(x.a ? x.name || a : ME.name || a, a) +
-      '<span class="t"><b>' + e(a) + '</b><small><span class="myacd"></span>' + (x.a ? "привязан" : "основной") + "</small></span>" + (x.un ? '<span class="cnt">' + x.un + "</span>" : "") + (x.a === MYACC ? ic("check") : "") + "</button>";
+      '<span class="t"><b>' + e(a) + '</b><small><span class="myacd"></span>' + (x.a === MYMAIN ? "основной" : x.a ? "привязан" : "ящик входа") + "</small></span>" + (x.un ? '<span class="cnt">' + x.un + "</span>" : "") + (x.a === MYACC ? ic("check") : "") + "</button>";
   }).join("") + '<button data-acc="@add">' + ic("plus") + '<span class="t"><b>Привязать ещё ящик</b><small>свой адрес на другом домене</small></span></button></div>');
   s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
     s.close();
@@ -14371,7 +14525,108 @@ EOF
 web_selftest() {
   local kopt=()
   [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
-  [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_url)" 2>/dev/null)" == "200" ]]
+  [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_app_url)" 2>/dev/null)" == "200" ]]
+}
+
+# ---- Свой адрес панели: отдельный сайт в NPM, панель открывается с корня (https://mail.example.ru)
+# Корень отдаёт ту же страницу, что /js-mail-app/ (приёмник добавляет <base>), остальные пути сайта — 404
+web_host_adv() {
+  printf '%s\n' "location = / {" "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" \
+    "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Root 1;" \
+    "    proxy_pass http://\$jsmail_hook:8099/js-mail-app/\$is_args\$args;" "}" \
+    "location / { return 404; }"
+}
+web_host_test() { # ХОСТ — открывается ли панель с корня
+  local kopt=() b
+  [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
+  b=$(curl -sS -m 10 "${kopt[@]}" --compressed --resolve "$1:443:127.0.0.1" "https://$1/" 2>/dev/null) || return 1
+  grep -q '<base href="/js-mail-app/">' <<<"$b"
+}
+WEB_HOST_STATE="$BASE_DIR/webhost.json"
+web_host_state() { jq -cn --arg st "$1" --arg h "$2" --arg m "${3:-}" '{st: $st, h: $h, msg: $m, ts: now | floor}' >"$WEB_HOST_STATE" 2>/dev/null || true; }
+# Проверка адреса до выпуска сертификата. Ошибка — в stdout
+web_host_check() {
+  local h="$1" x hosts
+  [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ && ${#h} -le 200 ]] || { echo "Это не похоже на адрес сайта: $h"; return 1; }
+  for x in "$MAIL_HOSTNAME" "${NC_DOMAIN:-}" "${NPM_DOMAIN:-}"; do
+    [[ -z "$x" || "$h" != "${x,,}" ]] || { echo "$h уже занят самим JS Mail — выберите другой поддомен"; return 1; }
+  done
+  ! is_mail_domain "$h" || { echo "$h — почтовый домен целиком; возьмите поддомен, например mail.$h"; return 1; }
+  [[ ! "$h" =~ ^(mta-sts|autoconfig|autodiscover|ua-auto-config)\. ]] || { echo "Этот поддомен нужен для автонастройки почты — выберите другой"; return 1; }
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || { echo "NPM не отвечает"; return 1; }
+  x=$(jq -r --arg d "$h" '[.[] | select(.domain_names | index($d))][0].forward_host // empty' <<<"$hosts")
+  [[ -z "$x" || "$x" == "$HOOK_NAME" ]] || { echo "В NPM уже есть сайт $h (ведёт в $x) — JS Mail его не трогает. Выберите другой поддомен или удалите сайт в NPM"; return 1; }
+  domain_points_here "$h" || { echo "DNS: $h пока не указывает на этот сервер. Добавьте у регистратора A-запись $h → $(public_ip) (или CNAME → $MAIL_HOSTNAME) и повторите через 5–30 минут"; return 1; }
+}
+# ДОМЕН|off — подключить или убрать свой адрес. Ошибка — в stdout
+web_host_set() {
+  local h="${1,,}" hosts id i
+  web_on || { echo "Сначала включите панель: js-mail web on"; return 1; }
+  container_running npm && npm_authenticate >/dev/null 2>&1 || { echo "NPM не отвечает — js-mail npm-login"; return 1; }
+  if [[ "$h" == off ]]; then
+    if [[ -n "${WEB_HOST:-}" ]]; then
+      hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || hosts='[]'
+      id=$(jq -r --arg d "$WEB_HOST" --arg f "$HOOK_NAME" '[.[] | select((.domain_names | index($d)) and .forward_host == $f)][0].id // empty' <<<"$hosts")
+      [[ -z "$id" ]] || npm_api DELETE "/nginx/proxy-hosts/$id" >/dev/null 2>&1 || true
+    fi
+    WEB_HOST=""; save_notify
+    npm_hook_location on >/dev/null || true
+    return 0
+  fi
+  web_host_check "$h" || return 1
+  npm_ensure_host "$h" "$HOOK_NAME" 8099 "$(web_host_adv)" >/dev/null 2>&1 || true
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || hosts='[]'
+  [[ "$(jq -r --arg d "$h" '[.[] | select(.domain_names | index($d))][0].certificate_id // 0' <<<"$hosts")" != "0" ]] \
+    || { echo "Не удалось выпустить сертификат Let's Encrypt для $h. Проверьте, что DNS-запись уже видна и порт 80 открыт, и повторите"; return 1; }
+  WEB_HOST="$h"; save_notify
+  npm_hook_location on || { echo "nginx не принял настройки — адрес не подключён"; WEB_HOST=""; save_notify; return 1; }
+  for i in 1 2 3 4 5 6 7 8 9 10; do web_host_test "$h" && return 0; sleep 2; done
+  echo "Сайт $h создан, но панель с него пока не открывается — js-mail web status"; return 1
+}
+# Панель, «Доступ» → «Адрес панели»: ARGS{op: get|set|off, h}
+web_adm_host() {
+  local op h ip pts=false cur="" st='{}' sug=""
+  op=$(jq -r '.op // "get"' <<<"$1"); h=$(jq -r '.h // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "") | sub("^https?://"; "") | sub("/.*$"; "")' <<<"$1")
+  case "$op" in
+    get)
+      ip=$(public_ip 2>/dev/null || true)
+      if [[ -n "$h" ]]; then
+        [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || { werr "Это не похоже на адрес сайта"; return; }
+        cur=$(dnsq +short A "$h" 2>/dev/null | grep -E '^[0-9.]+$' | paste -sd' ' -)
+        domain_points_here "$h" && pts=true
+      fi
+      [[ -s "$WEB_HOST_STATE" ]] && st=$(jq -c '.' "$WEB_HOST_STATE" 2>/dev/null || echo '{}')
+      sug=$(mail_domains | awk -v m="${MAIL_DOMAIN,,}" '$0 != m {print "mail." $0; exit}')
+      [[ -n "$sug" ]] || sug="panel.${MAIL_DOMAIN,,}"
+      jq -cn --arg host "${WEB_HOST:-}" --arg url "$(web_url)" --arg app "$(web_app_url)" --arg ip "$ip" --arg mh "$MAIL_HOSTNAME" --arg q "$h" --argjson pts "$pts" \
+        --arg cur "$cur" --argjson st "$st" --arg sug "$sug" \
+        '{host: $host, url: $url, app: $app, ip: $ip, mh: $mh, sug: $sug, st: $st} + (if $q != "" then {q: $q, dns: {ok: $pts, cur: $cur}} else {} end)' ;;
+    set)
+      [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || { werr "Впишите адрес, например mail.example.ru"; return; }
+      [[ "$h" != "${WEB_HOST:-}" ]] || { werr "Этот адрес уже подключён"; return; }
+      [[ -n "$MAX_CHAT_ID" ]] || { werr "Нет чата администратора MAX"; return; }
+      web_host_state run "$h"
+      bot_spawn "$MAX_CHAT_ID" webhost "$h"
+      jq -cn --arg h "$h" '{ok: true, message: "Подключаю \($h): сертификат выпускается до минуты"}' ;;
+    off)
+      [[ -n "${WEB_HOST:-}" ]] || { werr "Свой адрес не подключён"; return; }
+      web_host_state run off
+      bot_spawn "$MAX_CHAT_ID" webhost off
+      jq -cn '{ok: true, message: "Убираю свой адрес — панель останется на почтовом сервере"}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
+# Фоновая задача из панели или бота: состояние — для экрана «Доступ»
+web_host_job() {
+  local h="${1,,}" out rc=0
+  web_host_state run "$h"
+  out=$(web_host_set "$h" 2>&1) || rc=$?
+  if (( rc == 0 )); then
+    web_host_state ok "$h"
+    if [[ "$h" == off ]]; then echo "Свой адрес панели убран. Панель: $(web_url)"
+    else echo "Панель открывается по адресу https://$h — старый адрес $(web_app_url) тоже работает"; fi
+  else web_host_state fail "$h" "$out"; echo "$out"; fi
+  return "$rc"
 }
 
 # Включение: страница, контейнер, путь в NPM, служба запросов, самопроверка. Ошибка — в stdout
@@ -14508,7 +14763,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || -n "$what" ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -14518,6 +14773,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
     adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
+    adm_webhost:set) echo "подключил свой адрес панели" ;; adm_webhost:off) echo "убрал свой адрес панели" ;;
     adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
@@ -14649,7 +14905,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -15009,6 +15265,7 @@ web_api() {
       a=$(jq -r '.m // ""' <<<"$args"); [[ -z "$a" || "$a" =~ ^[0-9]{4}-[0-9]{2}$ ]] || { werr "Неверный месяц"; return; }
       [[ -n "$a" ]] || a=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m)
       jq -cn --arg t "$(REPORT_TEXT=1 report_month "$a" 2>/dev/null)" --arg m "$a" --arg c "$(date +%Y-%m)" '{text: $t, m: $m, cur: $c}' ;;
+    adm_webhost) web_adm_host "$args" ;;
     adm_mb)
       # Администратор привязывает ящик к своему профилю (или отвязывает от чьего-то) — без пароля:
       # он и так может сменить пароль любого ящика
@@ -16784,7 +17041,7 @@ do_web() (
       ok "Веб-панель работает: $(web_url)"
       note "Вход — только через бота: кнопка «📊 Панель» в MAX (одноразовая ссылка на 10 минут)."
       note "Мини-приложение внутри MAX: в business.max.ru → Чат-боты → ваш бот → Настройки укажите"
-      note "адрес $(web_url), затем: js-mail web maxapp on" ;;
+      note "адрес $(web_app_url), затем: js-mail web maxapp on" ;;
     off)
       web_disable; WEB_ON=0; WEB_MAXAPP=0; save_notify
       ok "Веб-панель выключена." ;;
@@ -16793,7 +17050,7 @@ do_web() (
         on)  web_on || die "Сначала включите панель: js-mail web on"
              WEB_MAXAPP=1; save_notify
              ok "Кнопка «📊 Панель» в боте теперь открывает мини-приложение внутри MAX."
-             note "Если MAX ответит, что приложения нет, — проверьте адрес $(web_url) в настройках бота на business.max.ru." ;;
+             note "Если MAX ответит, что приложения нет, — проверьте адрес $(web_app_url) в настройках бота на business.max.ru." ;;
         off) WEB_MAXAPP=0; save_notify; ok "Кнопка «📊 Панель» открывает панель в браузере по одноразовой ссылке." ;;
         *) die "Использование: js-mail web maxapp on|off" ;;
       esac ;;
@@ -16803,6 +17060,18 @@ do_web() (
       if [[ "${3:-}" == off ]]; then totp_off "$a"; web_epoch_set "$a"; ok "Второй фактор у $a выключен, входы на сайте завершены."
       elif totp_on "$a"; then ok "Второй фактор у $a включён, резервных кодов: $(totp_left "$a")."
       else note "Второй фактор у $a не включён."; fi ;;
+    host)
+      # js-mail web host [ДОМЕН|off] — свой адрес панели, например mail.example.ru
+      if [[ -z "${2:-}" ]]; then
+        kv "🌐" "Адрес панели" "$(web_url)"
+        [[ -z "$WEB_HOST" ]] || kv "↪️ " "Тоже работает" "$(web_app_url)"
+        [[ -n "$WEB_HOST" ]] || note "Свой адрес: js-mail web host mail.ваш-домен — нужна A-запись на $(public_ip) или CNAME на $MAIL_HOSTNAME"
+        return 0
+      fi
+      require_root
+      log "Подключаю адрес панели ${2,,}…"
+      web_host_job "$2" || die "Адрес не подключён"
+      ok "Готово" ;;
     link)
       web_on || die "Панель выключена: js-mail web on"
       local id="${2:-}"
@@ -16813,7 +17082,8 @@ do_web() (
     status)
       hdr "🌐 ВЕБ-ПАНЕЛЬ И МИНИ-ПРИЛОЖЕНИЕ MAX"
       if ! web_on; then kv "⏸️ " "Панель" "выключена · включить: js-mail web on"; return 0; fi
-      if web_selftest; then ok "Панель работает: $(web_url)"; else warn "$(web_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
+      if web_selftest; then ok "Панель работает: $(web_app_url)"; else warn "$(web_app_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
+      if [[ -n "$WEB_HOST" ]]; then if web_host_test "$WEB_HOST"; then ok "Свой адрес: https://$WEB_HOST"; else warn "https://$WEB_HOST не открывается — js-mail web host $WEB_HOST"; fi; fi
       if systemctl is-active --quiet js-mail-web.path; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
       local stuck
       stuck=$(find "$HOOK_DIR/req" -name '*.json' -mmin +1 2>/dev/null | wc -l)
@@ -16824,7 +17094,7 @@ do_web() (
       fi
       [[ -n "$MAX_BOT_TOKEN" ]] || warn "Нет токена бота — вход из мини-приложения не проверить"
       kv "📱" "В MAX" "$([[ "${WEB_MAXAPP:-0}" == "1" ]] && echo "мини-приложение" || echo "ссылка в браузер (мини-приложение: js-mail web maxapp on)")" ;;
-    *) die "Использование: js-mail web on|off|status|link [id]|maxapp on|off" ;;
+    *) die "Использование: js-mail web on|off|status|host [домен|off]|link [id]|maxapp on|off" ;;
   esac
 )
 
@@ -17031,6 +17301,20 @@ web_shared() {
 # ---------- Свои ящики под одним входом: владелец (основной ящик) ↔ привязанный ящик
 # Привязка — только с паролем привязываемого ящика. Файл: ВЛАДЕЛЕЦ<TAB>ЯЩИК<TAB>КОГДА
 BOX_LINKS="$BASE_DIR/box-links"
+# Основной из своих ящиков: он открывается по умолчанию на новом устройстве. Файл: владелец<TAB>ящик
+BOX_MAIN="$BASE_DIR/box-main"
+bm_get() { # ВЛАДЕЛЕЦ → основной привязанный ящик (пусто — ящик входа)
+  local m
+  m=$(awk -F'\t' -v o="${1,,}" '$1 == o {print $2; exit}' "$BOX_MAIN" 2>/dev/null || true)
+  [[ -n "$m" ]] && bl_is "$1" "$m" && echo "$m"
+  return 0
+}
+bm_set() { # ВЛАДЕЛЕЦ [ЯЩИК] — без ящика: основной снова ящик входа
+  touch "$BOX_MAIN"; chmod 600 "$BOX_MAIN"
+  awk -F'\t' -v o="${1,,}" '$1 != o' "$BOX_MAIN" >"$BOX_MAIN.tmp"
+  [[ -z "${2:-}" ]] || printf '%s\t%s\n' "${1,,}" "${2,,}" >>"$BOX_MAIN.tmp"
+  mv -f "$BOX_MAIN.tmp" "$BOX_MAIN"; chmod 600 "$BOX_MAIN"
+}
 bl_list() { # ВЛАДЕЛЕЦ → привязанные ящики, которые ещё существуют
   local x
   [[ -r "$BOX_LINKS" ]] || return 0
@@ -17047,6 +17331,7 @@ bl_set() { # ВЛАДЕЛЕЦ ЯЩИК add|del
 bl_forget() { # ЯЩИК удалён — убрать все его привязки
   [[ -r "$BOX_LINKS" ]] || return 0
   awk -F'\t' -v b="${1,,}" '$1 != b && $2 != b' "$BOX_LINKS" >"$BOX_LINKS.tmp" && mv -f "$BOX_LINKS.tmp" "$BOX_LINKS"; chmod 600 "$BOX_LINKS" 2>/dev/null || true
+  [[ ! -r "$BOX_MAIN" ]] || { awk -F'\t' -v b="${1,,}" '$1 != b && $2 != b' "$BOX_MAIN" >"$BOX_MAIN.tmp" && mv -f "$BOX_MAIN.tmp" "$BOX_MAIN"; chmod 600 "$BOX_MAIN" 2>/dev/null || true; }
 }
 bl_json() { # ВЛАДЕЛЕЦ → [{a, name, own: true}]
   local x
@@ -17072,7 +17357,13 @@ web_links() { # ВЛАДЕЛЕЦ ARGS КТО [РОЛЬ]
   local o="${1,,}" op a p n
   op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
   case "$op" in
-    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" '{list: $l, sug: $s, adm: $adm}' ;;
+    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" '{list: $l, sug: $s, adm: $adm, main: $m}' ;;
+    main)
+      # Основной ящик: открывается по умолчанию; «» или свой ящик входа — основной снова он
+      if [[ -z "$a" || "$a" == "$o" ]]; then bm_set "$o"; jq -cn --arg a "$o" '{ok: true, main: "", message: "Основной ящик — \($a)"}'; return; fi
+      bl_is "$o" "$a" || { werr "Ящик не привязан"; return; }
+      bm_set "$o" "$a"
+      jq -cn --arg a "$a" '{ok: true, main: $a, message: "Основной ящик — \($a): он будет открываться первым"}' ;;
     add)
       valid_email "$a" || { werr "Это не похоже на адрес ящика"; return; }
       [[ "$a" != "$o" ]] || { werr "Это ваш основной ящик"; return; }
@@ -19268,7 +19559,7 @@ lc_notify() { # ЯЩИК IP ОРГ ПРОГРАММА
   local a="${1,,}" ip="$2" org="$3" lst="$4" id c ok="" no="" text subj ad
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || return 0
   c=$(lc_new "$a" "$ip" "$org" "$lst")
-  if web_on 2>/dev/null; then ok="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=ok"; no="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=no"; fi
+  if web_on 2>/dev/null; then ok="$(web_url)?lc=$c&v=ok"; no="$(web_url)?lc=$c&v=no"; fi
   subj="🔐 Вход в ящик с нового места"
   text="Здравствуйте!
 
@@ -20371,7 +20662,7 @@ bot_send_out() {
 bot_progress_begin() { # ЧАТ ДЕЙСТВИЕ ЗАГОЛОВОК
   local chat="$1" act="$2" title="$3" exp=60 resp
   BOT_PACT="$act"; BOT_PT0=$(date +%s); BOT_PMID=""; BOT_TICK=""
-  case "$act" in health) exp=90 ;; testsend|sendto) exp=120 ;; report) exp=60 ;; dns|ports) exp=20 ;; *) exp=30 ;; esac
+  case "$act" in health) exp=90 ;; testsend|sendto) exp=120 ;; webhost) exp=240 ;; report) exp=60 ;; dns|ports) exp=20 ;; *) exp=30 ;; esac
   [[ -r "$BASE_DIR/bot-dur-$act" ]] && exp=$(<"$BASE_DIR/bot-dur-$act")
   [[ "$exp" =~ ^[0-9]+$ ]] && (( exp >= 5 )) || exp=30
   resp=$(bot_api POST "/messages?chat_id=$chat&disable_link_preview=true" \
@@ -20477,7 +20768,7 @@ bot_job() {
     health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс и Mail.ru" ;; testru) pt="Проверяю Яндекс и Mail.ru" ;; sendto) pt="Тест доставки на ${arg%% *}" ;;
     report) pt="Готовлю сводку" ;; monthreport) pt="Готовлю отчёт за месяц" ;; dns) pt="Проверяю DNS-записи" ;;
     clients) pt="Проверяю автонастройку" ;; ports) pt="Проверяю порты" ;; bcheck) pt="Проверяю бэкапы" ;;
-    snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; domadd) pt="Добавляю домен $arg" ;;
+    snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; webhost) pt="Подключаю адрес панели" ;; domadd) pt="Добавляю домен $arg" ;;
   esac
   [[ -z "$pt" ]] || bot_progress_begin "$chat" "$act" "$pt"
   case "$act" in
@@ -20506,6 +20797,7 @@ bot_job() {
     synccerts)  out=$(cmd_sync_certs 2>&1) || rc=$?; bot_send_out "🔐" "Сертификаты" "$rc" "$out"; return 0 ;;
     sslrenew)   out=$(acquire_lock; do_ssl_renew "$arg" 2>&1) || rc=$?; bot_send_out "🔐" "Продление SSL" "$rc" "$out" 40; return 0 ;;
     notifytest) do_notify_test >/dev/null 2>&1; return 0 ;;
+    webhost)    out=$(acquire_lock; web_host_job "$arg" 2>&1) || rc=$?; bot_send_out "🌐" "Адрес панели" "$rc" "$out"; return 0 ;;
     clean)
       local cl dn fl
       cl=$(bot_clean "$chat"); dn="${cl% *}"; fl="${cl#* }"
@@ -21670,11 +21962,15 @@ http.createServer((req, res) => {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
         PAGE = { key, html, gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
+        const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
+        PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
-      const hd = { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache', ETag: PAGE.etag, Vary: 'Accept-Encoding' };
-      if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
-      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', PAGE.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
-      return send(res, 200, 'text/html; charset=utf-8', PAGE.html, hd);
+      const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
+      const hd = { 'Content-Security-Policy': P === PAGE ? CSP : CSP.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
+      if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
+      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'POST' && rest === 'up') return upload(req, res);
@@ -21739,7 +22035,7 @@ npm_hook_block() {
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 1m;" \
     "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location ^~ /js-mail-app/ {" \
-    "    if (\$host != \"$MAIL_HOSTNAME\") { return 404; }" \
+    "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
     "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "# js-mail-hook end"

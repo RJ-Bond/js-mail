@@ -66,6 +66,20 @@ web_shared() {
 # ---------- Свои ящики под одним входом: владелец (основной ящик) ↔ привязанный ящик
 # Привязка — только с паролем привязываемого ящика. Файл: ВЛАДЕЛЕЦ<TAB>ЯЩИК<TAB>КОГДА
 BOX_LINKS="$BASE_DIR/box-links"
+# Основной из своих ящиков: он открывается по умолчанию на новом устройстве. Файл: владелец<TAB>ящик
+BOX_MAIN="$BASE_DIR/box-main"
+bm_get() { # ВЛАДЕЛЕЦ → основной привязанный ящик (пусто — ящик входа)
+  local m
+  m=$(awk -F'\t' -v o="${1,,}" '$1 == o {print $2; exit}' "$BOX_MAIN" 2>/dev/null || true)
+  [[ -n "$m" ]] && bl_is "$1" "$m" && echo "$m"
+  return 0
+}
+bm_set() { # ВЛАДЕЛЕЦ [ЯЩИК] — без ящика: основной снова ящик входа
+  touch "$BOX_MAIN"; chmod 600 "$BOX_MAIN"
+  awk -F'\t' -v o="${1,,}" '$1 != o' "$BOX_MAIN" >"$BOX_MAIN.tmp"
+  [[ -z "${2:-}" ]] || printf '%s\t%s\n' "${1,,}" "${2,,}" >>"$BOX_MAIN.tmp"
+  mv -f "$BOX_MAIN.tmp" "$BOX_MAIN"; chmod 600 "$BOX_MAIN"
+}
 bl_list() { # ВЛАДЕЛЕЦ → привязанные ящики, которые ещё существуют
   local x
   [[ -r "$BOX_LINKS" ]] || return 0
@@ -82,6 +96,7 @@ bl_set() { # ВЛАДЕЛЕЦ ЯЩИК add|del
 bl_forget() { # ЯЩИК удалён — убрать все его привязки
   [[ -r "$BOX_LINKS" ]] || return 0
   awk -F'\t' -v b="${1,,}" '$1 != b && $2 != b' "$BOX_LINKS" >"$BOX_LINKS.tmp" && mv -f "$BOX_LINKS.tmp" "$BOX_LINKS"; chmod 600 "$BOX_LINKS" 2>/dev/null || true
+  [[ ! -r "$BOX_MAIN" ]] || { awk -F'\t' -v b="${1,,}" '$1 != b && $2 != b' "$BOX_MAIN" >"$BOX_MAIN.tmp" && mv -f "$BOX_MAIN.tmp" "$BOX_MAIN"; chmod 600 "$BOX_MAIN" 2>/dev/null || true; }
 }
 bl_json() { # ВЛАДЕЛЕЦ → [{a, name, own: true}]
   local x
@@ -107,7 +122,13 @@ web_links() { # ВЛАДЕЛЕЦ ARGS КТО [РОЛЬ]
   local o="${1,,}" op a p n
   op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
   case "$op" in
-    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" '{list: $l, sug: $s, adm: $adm}' ;;
+    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" '{list: $l, sug: $s, adm: $adm, main: $m}' ;;
+    main)
+      # Основной ящик: открывается по умолчанию; «» или свой ящик входа — основной снова он
+      if [[ -z "$a" || "$a" == "$o" ]]; then bm_set "$o"; jq -cn --arg a "$o" '{ok: true, main: "", message: "Основной ящик — \($a)"}'; return; fi
+      bl_is "$o" "$a" || { werr "Ящик не привязан"; return; }
+      bm_set "$o" "$a"
+      jq -cn --arg a "$a" '{ok: true, main: $a, message: "Основной ящик — \($a): он будет открываться первым"}' ;;
     add)
       valid_email "$a" || { werr "Это не похоже на адрес ящика"; return; }
       [[ "$a" != "$o" ]] || { werr "Это ваш основной ящик"; return; }

@@ -2410,3 +2410,25 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ml.fly{opacity:0;transform:translateX(48px) scale(.97);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
 .fempty .empty .btns{justify-content:center}
 .fempty.clean .empty b{color:var(--ok,#10b981)}
+/* Основной ящик: звёздочка на карточке и метка */
+.myac .t b .mymn{font-style:normal;margin-left:6px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#f59e0b 16%,transparent);color:#b45309;font-size:10.5px;font-weight:700;vertical-align:1px}
+.myst{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mute);opacity:0;transition:opacity .15s,color .15s,background .15s;cursor:pointer}
+.myst .ico{width:14px;height:14px}
+.myac:hover .myst,.myac:focus-within .myst,.myst.on{opacity:1}
+.myst:hover{background:var(--tint);color:#f59e0b}
+.myst.on{color:#f59e0b}
+.myst.on .ico{fill:#f59e0b}
+@media (hover:none){.myst{opacity:.7}}
+.myac .cnt{margin-right:16px}
+/* Свой адрес панели */
+.whin{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)}
+.whin input{border:0;background:none;box-shadow:none;padding:12px 0;flex:1;min-width:0;font-weight:600}
+.whin input:focus{outline:none}
+.whin:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--tint)}
+.whc .dnr.whd{margin-top:4px}
+.whu{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:color-mix(in srgb,var(--ok,#10b981) 8%,transparent);margin:6px 0 8px}
+.whi{width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--ok,#10b981);color:#fff}
+.whu .t{display:flex;flex-direction:column;min-width:0}
+.whu b{font-size:16px;overflow-wrap:anywhere}
+.whu small{color:var(--mute);font-size:12.5px}
+.whc .btns a.btn{gap:6px}

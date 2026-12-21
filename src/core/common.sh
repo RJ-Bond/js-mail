@@ -72,7 +72,7 @@ load_env() {
   : "${APACHE_IP_BINDING:=127.0.0.1}" "${GITHUB_REPO_URL:=$DEFAULT_REPO_URL}"
   : "${MAX_BOT_TOKEN:=}" "${MAX_CHAT_ID:=}" "${MAX_RULE:=24}"
   : "${MAX_ADMINS:=}" "${MAX_CHATS:=}" "${MAX_QUIET=23-8}" "${MAX_WATCH:=}" "${MAX_HOOK:=0}"
-  : "${WEB_ON=}" "${WEB_MAXAPP:=0}"
+  : "${WEB_ON=}" "${WEB_MAXAPP:=0}" "${WEB_HOST:=}"
   : "${S3_ENDPOINT:=}" "${S3_REGION:=}" "${S3_BUCKET:=}" "${S3_PREFIX:=js-mail}"
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
@@ -100,7 +100,7 @@ save_cluster() {
   if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]]; then keys+=(GITHUB_REPO_URL); fi
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
-save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK WEB_ON WEB_MAXAPP; }
+save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK WEB_ON WEB_MAXAPP WEB_HOST; }
 save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {

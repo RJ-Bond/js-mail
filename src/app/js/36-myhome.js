@@ -79,8 +79,18 @@ function myLive(render) {
 }
 
 // Мои ящики: основной и привязанные. MYACC — выбранный («» — основной): им живут «Мой ящик», «Почта» и «Написать»
-let MYACC = "";
+let MYACC = "", MYMAIN = "";
 const MYB = { at: 0, p: null };
+// Выбранный ящик помнится на устройстве: после обновления страницы открывается он.
+// На новом устройстве — основной (его выбирают звёздочкой, хранится на сервере)
+const accKey = () => "jsm_myacc:" + String((ME && ME.box) || "").toLowerCase();
+function accLoad() {
+  if (accLoad.done || PREVIEW || !ME || !ME.box) return;
+  accLoad.done = true;
+  const v = sget(LS, accKey());
+  if (v) MYACC = v === "-" ? "" : v; else accLoad.pending = true;
+}
+function accSet(a) { MYACC = a || ""; accLoad.pending = false; sset(LS, accKey(), MYACC || "-"); }
 function myBoxes() {
   if (PREVIEW || !ME || !ME.box) return Promise.resolve({ list: [{ a: "" }], sug: [], adm: false });
   if (MYB.p && Date.now() - MYB.at < 60000) return MYB.p;
@@ -88,16 +98,20 @@ function myBoxes() {
   MYB.p = call0("mylinks").then(async (r) => {
     const L = [{ a: "", name: ME.name || "" }].concat(r.list || []);
     await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
-    if (MYACC && !L.some((x) => x.a === MYACC)) MYACC = "";
-    return { list: L, sug: r.sug || [], adm: !!r.adm };
+    MYMAIN = r.main || "";
+    if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
+    // Основной — первым в ленте и списках
+    L.sort((x, y) => (y.a === MYMAIN) - (x.a === MYMAIN));
+    return { list: L, sug: r.sug || [], adm: !!r.adm, main: MYMAIN };
   }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false }; });
   return MYB.p;
 }
 // Свой цвет у каждого домена: основной — фирменный, остальные — бирюзовый, оранжевый, синий, малиновый
 const ACCT = ["#0d9488,#0891b2,#22c55e", "#ea580c,#e11d48,#f59e0b", "#2563eb,#0ea5e9,#6366f1", "#9333ea,#c026d3,#db2777"];
 function accTone(L, a) {
-  const ds = [];
-  L.forEach((x) => { const d = (x.a || myBox()).split("@")[1]; if (!ds.includes(d)) ds.push(d); });
+  // Порядок доменов — от ящика входа, а не от ленты: цвет не меняется, когда основным становится другой ящик
+  const ds = [myBox().split("@")[1]];
+  L.map((x) => x.a).filter(Boolean).sort().forEach((a2) => { const d = a2.split("@")[1]; if (!ds.includes(d)) ds.push(d); });
   const i = ds.indexOf((a || myBox()).split("@")[1]);
   return i > 0 ? ACCT[(i - 1) % ACCT.length] : "";
 }
@@ -106,7 +120,7 @@ const accAddr = (x) => x.a || myBox();
 function accPick(a) {
   hap("s");
   if (a === MYACC && TAB === "my") return;
-  MYACC = a; hdrAcc();
+  accSet(a); hdrAcc();
   if (TAB === "my") vMy().catch(fail); else go("my");
 }
 // Лента «Мои ящики» над карточкой: адрес, непрочитанные, место; нажатие — переключить страницу
@@ -116,22 +130,39 @@ function accStrip(host, L) {
   host.innerHTML = '<div class="myaccs">' + L.map((x) => {
     const a = accAddr(x), p = x.q > 0 ? Math.min(1, x.used / x.q) : 0;
     return '<button class="myac' + (x.a === MYACC ? " on" : "") + '" data-acc="' + e(x.a) + '" style="' + toneCss(accTone(L, x.a)) + '"' + (x.a === MYACC ? ' aria-current="true"' : "") + ">" +
-      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + "</b><small>" + e(a) + "</small>" +
+      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + (x.a === MYMAIN ? '<i class="mymn">основной</i>' : "") + "</b><small>" + e(a) + "</small>" +
       '<span class="myacq" title="' + (x.q > 0 ? "Занято " + Math.round(p * 100) + "%" : "Место не ограничено") + '"><i style="width:' + (x.q > 0 ? Math.max(3, Math.round(p * 100)) : 100) + '%"' + (x.q > 0 ? "" : ' class="inf"') + "></i></span>" +
       '<small class="myacu">' + (x.q > 0 ? fmtB(x.used) + " из " + fmtB(x.q) : "занято " + fmtB(x.used)) + "</small></span>" +
-      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") + "</button>";
+      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") +
+      '<span class="myst' + (x.a === MYMAIN ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (x.a === MYMAIN ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (x.a === MYMAIN ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
   }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>';
   const on = host.querySelector(".myac.on"), st = host.firstChild;
   if (on && on.offsetLeft + on.offsetWidth > st.clientWidth) st.scrollLeft = on.offsetLeft - 12;
-  host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
+  host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = (ev) => {
+    if (ev.target.closest("[data-main]")) return;
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); vMy().catch(() => null); });
     accPick(b.dataset.acc);
   }));
+  host.querySelectorAll("[data-main]").forEach((s) => {
+    const go1 = (ev) => { ev.stopPropagation(); ev.preventDefault(); accMain(s.dataset.main); };
+    s.onclick = go1;
+    s.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") go1(ev); };
+  });
+}
+// Сделать ящик основным: открывается первым на новом устройстве и стоит первым в списках
+async function accMain(a) {
+  if (a === MYMAIN) return toast("Этот ящик уже основной");
+  try {
+    const r = await call("mylinks", { op: "main", addr: a || myBox() });
+    MYMAIN = r.main || ""; MYB.p = null; hap("n", "success"); toast(r.message);
+    hdrAcc(); if (TAB === "my") vMy().catch(() => null);
+  } catch (x) { fail(x); }
 }
 // Переключатель ящика в шапке на компьютере — на всех страницах «Моей почты»
 function hdrAcc() {
   const w = $("#hacw");
   if (!w || PREVIEW || !ME || !ME.box) return;
+  accLoad();
   myBoxes().then((r) => {
     const L = r.list;
     if (!w.isConnected) return;
@@ -146,7 +177,7 @@ function accSheet(L) {
   const s = sheet("<h3>" + ic("userp") + ' Мои ящики</h3><div class="mmenu accl">' + L.map((x) => {
     const a = accAddr(x);
     return '<button data-acc="' + e(x.a) + '" class="' + (x.a === MYACC ? "on" : "") + '" style="' + toneCss(accTone(L, x.a)) + '">' + avatar(x.a ? x.name || a : ME.name || a, a) +
-      '<span class="t"><b>' + e(a) + '</b><small><span class="myacd"></span>' + (x.a ? "привязан" : "основной") + "</small></span>" + (x.un ? '<span class="cnt">' + x.un + "</span>" : "") + (x.a === MYACC ? ic("check") : "") + "</button>";
+      '<span class="t"><b>' + e(a) + '</b><small><span class="myacd"></span>' + (x.a === MYMAIN ? "основной" : x.a ? "привязан" : "ящик входа") + "</small></span>" + (x.un ? '<span class="cnt">' + x.un + "</span>" : "") + (x.a === MYACC ? ic("check") : "") + "</button>";
   }).join("") + '<button data-acc="@add">' + ic("plus") + '<span class="t"><b>Привязать ещё ящик</b><small>свой адрес на другом домене</small></span></button></div>');
   s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
     s.close();

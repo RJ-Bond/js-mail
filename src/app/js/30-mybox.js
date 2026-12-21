@@ -73,7 +73,7 @@ function mailClean(html, imgs, cids, dark) {
 }
 // Картинки из интернета: сразу — только от доверенных отправителей (PREF.imok) и со своего сервера
 const imgOk = (fe) => PREF.mimg === "1" || (!!fe && (PREF.imok || []).includes(String(fe).toLowerCase()));
-const ownUrl = (u) => { try { return !!(ME && ME.host) && new URL(u, location.href).hostname === ME.host; } catch (x) { return false; } };
+const ownUrl = (u) => { try { const h = new URL(u, location.href).hostname; return (!!(ME && ME.host) && h === ME.host) || h === location.hostname; } catch (x) { return false; } };
 function mailFrame(box, html, cids, fe) {
   let imgs = imgOk(fe);
   const draw = () => {
@@ -1124,6 +1124,7 @@ function spaceHtml(d, f) {
 async function vMy() {
   let d;
   // Выбранный привязанный ящик: сводка, письма и место — его; «Профиль» и проверка входа — общие для человека
+  accLoad();
   const acc = PREVIEW ? "" : MYACC, ax = acc ? { acc } : undefined;
   SHBOX = acc;
   if (PREVIEW) {
@@ -1131,7 +1132,11 @@ async function vMy() {
     const v = b.vac ? await mbcall(PREVIEW.a, "vac_get").catch(() => null) : null;
     d = Object.assign({}, b, { vac: { on: !!b.vac, text: v && v.text ? v.text : "" } });
   }
-  else { d = (await call("my", ax)).box; if (!acc && d.unread !== null && d.unread !== undefined) setUnread(d.unread); }
+  else {
+    // Запомненный ящик отвязали — открываем ящик входа
+    try { d = (await call("my", ax)).box; } catch (x) { if (acc && /доступа/.test(x.message)) { accSet(""); return vMy(); } throw x; }
+    if (!acc && d.unread !== null && d.unread !== undefined) setUnread(d.unread);
+  }
   const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
   const rcol = d.q > 0 ? (p >= 0.9 ? "#fda4af" : p >= 0.7 ? "#fde68a" : "#86efac") : "#fff";
@@ -1182,6 +1187,16 @@ async function vMy() {
   // Лента ящиков и цвет карточки по домену
   if (!PREVIEW) myBoxes().then((r) => {
     if (M !== $("#main") || !$("#myaccs")) return;
+    // Новое устройство: открываем основной ящик
+    if (accLoad.pending) { accLoad.pending = false; if (r.main && r.main !== acc && r.list.some((x) => x.a === r.main)) { MYACC = r.main; hdrAcc(); return vMy().catch(() => null); } }
+    const bk = $("#mbk");
+    if (bk && acc) {
+      const to = acc === r.main ? "" : r.main, nm = bk.querySelector("span");
+      if (nm) nm.textContent = acc === r.main ? "Ящик входа" : "Основной ящик";
+      bk.onclick = () => accPick(to);
+      if (acc !== r.main && !$("#mmain")) bk.insertAdjacentHTML("afterend", '<button id="mmain" style="--c:#f59e0b"><b>' + ic("star") + "</b><span>Сделать основным</span></button>");
+      if ($("#mmain")) $("#mmain").onclick = () => accMain(acc);
+    }
     accStrip($("#myaccs"), r.list);
     const f0 = $("#mcard .mcf"); if (f0) f0.style.cssText = r.list.length > 1 ? toneCss(accTone(r.list, acc)) : "";
   }).catch(() => null);
@@ -1257,7 +1272,7 @@ async function vMy() {
     const id = $("#tlast").dataset.mid, r = id && document.querySelector('#myfeed [data-mid="' + CSS.escape(id) + '"]');
     if (r) r.click(); else mailsPage();
   };
-  if ($("#mbk")) $("#mbk").onclick = () => accPick("");
+  if ($("#mbk")) $("#mbk").onclick = () => accPick(acc === MYMAIN ? "" : MYMAIN);
   if ($("#mh")) $("#mh").onclick = () => (PREVIEW ? call("myask").catch(fail) : askAdmin());
   if ($("#mpr")) $("#mpr").onclick = () => go("prof");
   if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };

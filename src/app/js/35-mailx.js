@@ -207,6 +207,7 @@ async function mailsPage(fid, acc) {
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
   // Без явного ящика — выбранный в переключателе («Мой ящик», шапка)
+  accLoad();
   if (acc === undefined) acc = MYACC;
   const sh0 = SHBOX;
   SHBOX = acc || "";
@@ -736,7 +737,7 @@ function acctMenu() {
     const el = s.querySelector("#acml"); if (!el) return;
     el.innerHTML = L.map((x) => '<button data-aa="' + e(x.a) + '">' + avatar(x.a ? x.name || x.a : nm, x.a || myBox(), x.a ? "" : ph) + '<span class="t"><b>' + e(x.a || myBox()) + "</b><small>" + (x.a ? "привязан" : "основной") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + "</button>").join("") +
       '<button data-aa="@add" class="mut">' + ic("plus") + '<span class="t"><b>Добавить ящик</b><small>свой адрес на другом домене</small></span></button>';
-    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(() => { MYB.p = null; }); if (admMode()) setMode(""); MYACC = a; hdrAcc(); if (TAB === "my") vMy().catch(() => null); mailsPage("", a); }));
+    el.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { s.close(); hap("s"); const a = b.dataset.aa; if (a === "@add") return linkSheet(() => { MYB.p = null; }); if (admMode()) setMode(""); accSet(a); hdrAcc(); if (TAB === "my") vMy().catch(() => null); mailsPage("", a); }));
   }).catch(() => { const el = s.querySelector("#acml"); if (el) el.innerHTML = '<button data-aa="@add">' + ic("plus") + "Добавить ящик</button>"; const b = s.querySelector("[data-aa]"); if (b) b.onclick = () => { s.close(); linkSheet(); }; });
 }
 // Подсказка на «Мой ящик»: у этого человека есть ещё ящик (то же имя; у администратора — то же имя до «@» на другом домене)
@@ -776,7 +777,12 @@ function accBar(m, acc0, cb) {
       const s = sheet("<h3>" + ic("userp") + ' Ящики</h3><div class="mmenu accl">' + all.map((x) => '<button data-acc="' + e(x.a) + '" class="' + (x.a === acc0 ? "on" : "") + '">' + avatar(x.name || x.a || ME.name, x.a || myBox()) +
         '<span class="t"><b>' + e(x.a ? x.name || x.a.split("@")[0] : "Мой ящик") + "</b><small>" + e(x.a || myBox()) + (x.own ? " · мой" : x.a ? " · общий" : "") + "</small></span>" + (cnt[x.a] ? '<span class="cnt">' + cnt[x.a] + "</span>" : "") + (x.a === acc0 ? ic("check") : "") + "</button>").join("") + '<button data-lnk="1">' + ic("plus") + '<span class="t"><b>Привязать ещё ящик</b><small>свой адрес на другом домене</small></span></button></div>');
       s.querySelector("[data-lnk]").onclick = () => { s.close(); linkSheet(() => { m.close(true); mailsPage("", acc0); }); };
-      s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.acc === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.acc); }));
+      s.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => {
+        s.close(); if (b.dataset.acc === acc0) return; hap("s");
+        // Свой ящик (не общий) — запоминается и для «Мой ящик»
+        const t = all.find((y) => y.a === b.dataset.acc); if (!b.dataset.acc || (t && t.own)) { accSet(b.dataset.acc); hdrAcc(); }
+        m.close(true); mailsPage("", b.dataset.acc);
+      }));
     };
     host.insertAdjacentElement("afterbegin", d);
   }).catch(() => null);

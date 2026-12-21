@@ -556,7 +556,7 @@ do_web() (
       ok "Веб-панель работает: $(web_url)"
       note "Вход — только через бота: кнопка «📊 Панель» в MAX (одноразовая ссылка на 10 минут)."
       note "Мини-приложение внутри MAX: в business.max.ru → Чат-боты → ваш бот → Настройки укажите"
-      note "адрес $(web_url), затем: js-mail web maxapp on" ;;
+      note "адрес $(web_app_url), затем: js-mail web maxapp on" ;;
     off)
       web_disable; WEB_ON=0; WEB_MAXAPP=0; save_notify
       ok "Веб-панель выключена." ;;
@@ -565,7 +565,7 @@ do_web() (
         on)  web_on || die "Сначала включите панель: js-mail web on"
              WEB_MAXAPP=1; save_notify
              ok "Кнопка «📊 Панель» в боте теперь открывает мини-приложение внутри MAX."
-             note "Если MAX ответит, что приложения нет, — проверьте адрес $(web_url) в настройках бота на business.max.ru." ;;
+             note "Если MAX ответит, что приложения нет, — проверьте адрес $(web_app_url) в настройках бота на business.max.ru." ;;
         off) WEB_MAXAPP=0; save_notify; ok "Кнопка «📊 Панель» открывает панель в браузере по одноразовой ссылке." ;;
         *) die "Использование: js-mail web maxapp on|off" ;;
       esac ;;
@@ -575,6 +575,18 @@ do_web() (
       if [[ "${3:-}" == off ]]; then totp_off "$a"; web_epoch_set "$a"; ok "Второй фактор у $a выключен, входы на сайте завершены."
       elif totp_on "$a"; then ok "Второй фактор у $a включён, резервных кодов: $(totp_left "$a")."
       else note "Второй фактор у $a не включён."; fi ;;
+    host)
+      # js-mail web host [ДОМЕН|off] — свой адрес панели, например mail.example.ru
+      if [[ -z "${2:-}" ]]; then
+        kv "🌐" "Адрес панели" "$(web_url)"
+        [[ -z "$WEB_HOST" ]] || kv "↪️ " "Тоже работает" "$(web_app_url)"
+        [[ -n "$WEB_HOST" ]] || note "Свой адрес: js-mail web host mail.ваш-домен — нужна A-запись на $(public_ip) или CNAME на $MAIL_HOSTNAME"
+        return 0
+      fi
+      require_root
+      log "Подключаю адрес панели ${2,,}…"
+      web_host_job "$2" || die "Адрес не подключён"
+      ok "Готово" ;;
     link)
       web_on || die "Панель выключена: js-mail web on"
       local id="${2:-}"
@@ -585,7 +597,8 @@ do_web() (
     status)
       hdr "🌐 ВЕБ-ПАНЕЛЬ И МИНИ-ПРИЛОЖЕНИЕ MAX"
       if ! web_on; then kv "⏸️ " "Панель" "выключена · включить: js-mail web on"; return 0; fi
-      if web_selftest; then ok "Панель работает: $(web_url)"; else warn "$(web_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
+      if web_selftest; then ok "Панель работает: $(web_app_url)"; else warn "$(web_app_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
+      if [[ -n "$WEB_HOST" ]]; then if web_host_test "$WEB_HOST"; then ok "Свой адрес: https://$WEB_HOST"; else warn "https://$WEB_HOST не открывается — js-mail web host $WEB_HOST"; fi; fi
       if systemctl is-active --quiet js-mail-web.path; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
       local stuck
       stuck=$(find "$HOOK_DIR/req" -name '*.json' -mmin +1 2>/dev/null | wc -l)
@@ -596,7 +609,7 @@ do_web() (
       fi
       [[ -n "$MAX_BOT_TOKEN" ]] || warn "Нет токена бота — вход из мини-приложения не проверить"
       kv "📱" "В MAX" "$([[ "${WEB_MAXAPP:-0}" == "1" ]] && echo "мини-приложение" || echo "ссылка в браузер (мини-приложение: js-mail web maxapp on)")" ;;
-    *) die "Использование: js-mail web on|off|status|link [id]|maxapp on|off" ;;
+    *) die "Использование: js-mail web on|off|status|host [домен|off]|link [id]|maxapp on|off" ;;
   esac
 )
 

@@ -111,6 +111,10 @@ check "второй ящик создан" '.ok == true and (.password | length)
 P2=$(jq -r '.password // ""' <<<"$r")
 r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "add", addr: $a, pass: "wrong-pass-123"}')"); check "привязка с неверным паролем — отказ" '.error | test("Неверный")' "$r"
 r=$(api mylinks "$(jq -cn --arg a "$B2" --arg p "$P2" '{op: "add", addr: $a, pass: $p}')"); check "привязка с паролем ящика" ".ok == true and ([.list[].a] | index(\"$B2\")) != null" "$r"
+r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "main", addr: $a}')"); check "второй ящик — основной" ".ok == true and .main == \"$B2\"" "$r"
+r=$(api mylinks); check "основной ящик в списке" ".main == \"$B2\"" "$r"
+r=$(api mylinks '{"op":"main","addr":"nobody-ci@example.invalid"}'); check "основным — только свой привязанный" '.error | test("не привязан")' "$r"
+r=$(api mylinks '{"op":"main","addr":""}'); check "основной снова ящик входа" '.ok == true and .main == ""' "$r"
 r=$(api myshared); check "привязанный ящик в переключателе" "[.list[] | select(.a == \"$B2\" and .own == true)] | length == 1" "$r"
 check "псевдонимы ящика — список" '.al | type == "array"' "$r"
 r=$(api myfolders "$(jq -cn --arg a "$B2" '{acc: $a}')"); check "папки привязанного ящика" '[.folders[] | select(.role == "inbox")] | length == 1' "$r"
@@ -134,6 +138,14 @@ r=$(api mylc "$(jq -cn --arg c "$c" '{op: "ok", c: $c}')"); check "«Это я»
 r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c, v: "no"}')"); check "повторное решение не меняет ответ" '.done == true and .st == "ok"' "$r"
 r=$(web_pre wlc 198.51.100.9 '{"c":"0123456789abcdef01234567"}'); check "чужой код — устарел" '.error | test("устарела")' "$r"
 awk -F'\t' -v c="$c" '$1 != c' "$LC_FILE" >"$LC_FILE.t" && mv -f "$LC_FILE.t" "$LC_FILE"
+# Свой адрес панели
+r=$(web_api "$(qa adm_webhost)" 2>/dev/null); check "адрес панели: сведения" '(.app | endswith("/js-mail-app/")) and (.ip | type == "string") and (.sug | length > 3)' "$r"
+r=$(web_api "$(qa adm_webhost '{"h":"jsmt-panel.example.invalid"}')" 2>/dev/null); check "адрес панели: DNS ещё не готов" '.dns.ok == false' "$r"
+r=$(web_api "$(qa adm_webhost '{"op":"set","h":"не адрес"}')" 2>/dev/null); check "адрес панели: кривой адрес — отказ" '.error | test("Впишите")' "$r"
+x=$(web_host_check "$MAIL_HOSTNAME" 2>&1); check "адрес панели: адрес почты занят" 'test("занят")' "$(jq -cn --arg o "$x" '$o')"
+x=$(web_host_check "autoconfig.example.net" 2>&1); check "адрес панели: поддомен автонастройки — отказ" 'test("автонастройки")' "$(jq -cn --arg o "$x" '$o')"
+r=$(web_api "$(qa adm_webhost '{"op":"off"}')" 2>/dev/null); check "адрес панели: убрать, когда не подключён — отказ" '.error | test("не подключён")' "$r"
+
 # Папка перед очисткой: сведения, автоочистка «Корзины» и «Спама», «Вернуть»
 r=$(api myfolders); FI=$(jq -r '[.folders[] | select(.role == "inbox")][0].id // ""' <<<"$r"); FT=$(jq -r '[.folders[] | select(.role == "trash")][0].id // ""' <<<"$r")
 r=$(api myfolder "$(jq -cn --arg i "$FI" '{op: "info", id: $i}')"); check "папка: сведения перед очисткой" '(.n | type == "number") and (.size | type == "number") and (.list | type == "array") and (.kids | type == "number")' "$r"

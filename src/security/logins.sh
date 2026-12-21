@@ -144,7 +144,7 @@ lc_notify() { # ЯЩИК IP ОРГ ПРОГРАММА
   local a="${1,,}" ip="$2" org="$3" lst="$4" id c ok="" no="" text subj ad
   id=$(mb_resolve "$a"); [[ -n "$id" ]] || return 0
   c=$(lc_new "$a" "$ip" "$org" "$lst")
-  if web_on 2>/dev/null; then ok="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=ok"; no="https://$MAIL_HOSTNAME/js-mail-app/?lc=$c&v=no"; fi
+  if web_on 2>/dev/null; then ok="$(web_url)?lc=$c&v=ok"; no="$(web_url)?lc=$c&v=no"; fi
   subj="🔐 Вход в ящик с нового места"
   text="Здравствуйте!
 

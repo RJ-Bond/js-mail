@@ -123,7 +123,7 @@ bot_send_out() {
 bot_progress_begin() { # ЧАТ ДЕЙСТВИЕ ЗАГОЛОВОК
   local chat="$1" act="$2" title="$3" exp=60 resp
   BOT_PACT="$act"; BOT_PT0=$(date +%s); BOT_PMID=""; BOT_TICK=""
-  case "$act" in health) exp=90 ;; testsend|sendto) exp=120 ;; report) exp=60 ;; dns|ports) exp=20 ;; *) exp=30 ;; esac
+  case "$act" in health) exp=90 ;; testsend|sendto) exp=120 ;; webhost) exp=240 ;; report) exp=60 ;; dns|ports) exp=20 ;; *) exp=30 ;; esac
   [[ -r "$BASE_DIR/bot-dur-$act" ]] && exp=$(<"$BASE_DIR/bot-dur-$act")
   [[ "$exp" =~ ^[0-9]+$ ]] && (( exp >= 5 )) || exp=30
   resp=$(bot_api POST "/messages?chat_id=$chat&disable_link_preview=true" \
@@ -229,7 +229,7 @@ bot_job() {
     health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс и Mail.ru" ;; testru) pt="Проверяю Яндекс и Mail.ru" ;; sendto) pt="Тест доставки на ${arg%% *}" ;;
     report) pt="Готовлю сводку" ;; monthreport) pt="Готовлю отчёт за месяц" ;; dns) pt="Проверяю DNS-записи" ;;
     clients) pt="Проверяю автонастройку" ;; ports) pt="Проверяю порты" ;; bcheck) pt="Проверяю бэкапы" ;;
-    snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; domadd) pt="Добавляю домен $arg" ;;
+    snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; webhost) pt="Подключаю адрес панели" ;; domadd) pt="Добавляю домен $arg" ;;
   esac
   [[ -z "$pt" ]] || bot_progress_begin "$chat" "$act" "$pt"
   case "$act" in
@@ -258,6 +258,7 @@ bot_job() {
     synccerts)  out=$(cmd_sync_certs 2>&1) || rc=$?; bot_send_out "🔐" "Сертификаты" "$rc" "$out"; return 0 ;;
     sslrenew)   out=$(acquire_lock; do_ssl_renew "$arg" 2>&1) || rc=$?; bot_send_out "🔐" "Продление SSL" "$rc" "$out" 40; return 0 ;;
     notifytest) do_notify_test >/dev/null 2>&1; return 0 ;;
+    webhost)    out=$(acquire_lock; web_host_job "$arg" 2>&1) || rc=$?; bot_send_out "🌐" "Адрес панели" "$rc" "$out"; return 0 ;;
     clean)
       local cl dn fl
       cl=$(bot_clean "$chat"); dn="${cl% *}"; fl="${cl#* }"

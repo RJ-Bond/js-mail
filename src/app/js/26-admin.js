@@ -49,6 +49,78 @@ function cfgExtra(k, el) {
   if (k === "c_guard") return ipsCard(el);
   if (k === "c_backup") return restoreCard(el);
   if (k === "c_upd") return newsCard(el);
+  if (k === "c_access") return webHostCard(el);
+}
+
+// Свой адрес панели (mail.example.ru): DNS-запись с проверкой, подключение фоновой задачей
+async function webHostCard(el) {
+  let r; try { r = await call("adm_webhost"); } catch (x) { return; }
+  const box = document.createElement("div"); el.appendChild(box);
+  let pollT = 0, chkT = 0;
+  const cp = (v, t) => '<button class="dcp" data-cp="' + e(v) + '" title="Скопировать ' + t + '" aria-label="Скопировать ' + t + '">' + ic("copy") + "</button>";
+  const fld = (k, v, t) => '<div class="dfl"><span class="k">' + k + '</span><span class="v mono">' + e(v) + "</span>" + cp(v, t) + "</div>";
+  const bindCp = () => box.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Скопировано")));
+  const poll = () => {
+    clearTimeout(pollT);
+    pollT = setTimeout(async () => {
+      if (!box.isConnected) return;
+      try { r = await call0("adm_webhost"); } catch (x) { return poll(); }
+      if (r.st && r.st.st === "run") return poll();
+      if (r.st && r.st.st === "ok") { hap("n", "success"); doneFx(r.host ? "Адрес подключён" : "Свой адрес убран", r.host ? "https://" + r.host : r.app); }
+      draw();
+    }, 3000);
+  };
+  const dnsRow = (h, d) => {
+    const s = !d ? ["", "", ""] : d.ok ? ["ok", "check", "Работает"] : d.cur ? ["warn", "x", "Стоит другое значение"] : ["bad", "plus", "Нужно добавить"];
+    const zone = h.split(".").slice(1).join("."), name = h.split(".")[0];
+    return '<div class="dnr whd s-' + (d ? (d.ok ? "ok" : d.cur ? "diff" : "miss") : "miss") + '"><div class="dnh"><span class="dtp">A</span><span class="dwh">адрес панели у регистратора ' + e(zone) + "</span>" +
+      (d ? '<span class="dst ' + s[0] + '">' + ic(s[1]) + s[2] + "</span>" : '<span class="dst">' + ic("refresh", "spin") + "Проверяю</span>") + "</div>" +
+      fld("Имя", name, "имя") + fld("Значение", r.ip || "IP сервера", "IP") +
+      '<div class="muted dprh">Или CNAME: имя ' + e(name) + " → " + e(r.mh) + ". Запись появляется в интернете за 5–30 минут.</div>" +
+      (d && d.cur && !d.ok ? '<div class="dcur">' + ic("x") + "<div><b>Сейчас в DNS:</b> " + e(d.cur) + " — замените на " + e(r.ip) + ".</div></div>" : "") + "</div>";
+  };
+  const draw = () => {
+    const run = r.st && r.st.st === "run", fl = r.st && r.st.st === "fail" && r.st.h !== "off" ? r.st : null;
+    if (run) {
+      box.innerHTML = '<div class="card whc"><h2>' + ic("globe") + " Адрес панели</h2>" + '<div class="jp"><div class="jt"><span>' + (r.st.h === "off" ? "Убираю свой адрес" : "Подключаю " + e(r.st.h)) + '</span></div><div class="muted">Сайт в NPM и сертификат Let\'s Encrypt — до минуты. Итог придёт и в MAX.</div><div class="bar ind"><i style="width:30%"></i></div></div></div>';
+      return poll();
+    }
+    if (r.host) {
+      box.innerHTML = '<div class="card whc st-ok"><h2>' + ic("globe") + ' Адрес панели</h2><div class="whu"><span class="whi">' + ic("lock") + '</span><div class="t"><b>https://' + e(r.host) + '</b><small>Панель открывается с этого адреса, ссылки в письмах и в боте ведут сюда</small></div></div>' +
+        '<div class="muted">Старый адрес тоже работает: ' + e(r.app) + "</div>" +
+        '<div class="btns"><a class="btn" href="https://' + e(r.host) + '/" target="_blank" rel="noopener">' + ic("link") + 'Открыть</a><button class="sec" id="whcp">' + ic("copy") + 'Скопировать</button><button class="sec dng" id="whoff">' + ic("x") + "Убрать адрес</button></div></div>";
+      box.querySelector("#whcp").onclick = () => copyText("https://" + r.host + "/", "Адрес скопирован");
+      box.querySelector("#whoff").onclick = async () => {
+        if (!(await dangerAsk({ title: "Убрать адрес https://" + r.host + "?", text: "Панель останется по адресу " + r.app + ". Сайт " + r.host + " в NPM удалится, DNS-запись можно будет удалить у регистратора.", ok: "Убрать адрес", ico: "globe" }))) return;
+        try { const z = await call("adm_webhost", { op: "off" }); toast(z.message); r.st = { st: "run", h: "off" }; draw(); } catch (x) { fail(x); }
+      };
+      return;
+    }
+    const v0 = (r.st && r.st.h && r.st.h !== "off" ? r.st.h : "") || r.sug || "";
+    box.innerHTML = '<div class="card whc"><h2>' + ic("globe") + ' Свой адрес панели</h2><p class="muted">Сейчас панель открывается по адресу ' + e(r.app) + ". Можно сделать короче и понятнее — например, <b>" + e(r.sug) + "</b>: без /js-mail-app/ в конце.</p>" +
+      (fl ? '<div class="dcur">' + ic("x") + "<div><b>Не получилось подключить " + e(fl.h) + ":</b> " + e(fl.msg || "ошибка") + "</div></div>" : "") +
+      '<div class="lbl">Адрес</div><div class="whin"><span class="muted">https://</span><input id="whh" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="' + e(r.sug) + '" value="' + e(v0) + '"></div>' +
+      '<div class="lbl">1. Добавьте у регистратора DNS-запись</div><div id="whd"></div>' +
+      '<div class="lbl">2. Подключите</div><p class="muted">JS Mail создаст сайт в NPM, выпустит сертификат и переведёт на новый адрес все ссылки: в письмах, приглашениях и в боте. После перехода войти нужно будет один раз заново.</p>' +
+      '<div class="btns"><button id="whgo">' + ic("check") + 'Подключить</button><button class="sec" id="whck">' + ic("refresh") + "Проверить DNS</button></div></div>";
+    const I = box.querySelector("#whh"), D = box.querySelector("#whd");
+    const hv = () => I.value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const check = async () => {
+      const h = hv();
+      if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) { D.innerHTML = '<div class="muted">Впишите адрес, например ' + e(r.sug) + ".</div>"; return; }
+      D.innerHTML = dnsRow(h, null); bindCp();
+      try { const z = await call0("adm_webhost", { h: h }); if (hv() === h && D.isConnected) { D.innerHTML = dnsRow(h, z.dns); bindCp(); } } catch (x) { D.innerHTML = '<div class="muted">' + e(x.message) + "</div>"; }
+    };
+    I.addEventListener("input", () => { clearTimeout(chkT); chkT = setTimeout(check, 700); });
+    box.querySelector("#whck").onclick = check;
+    box.querySelector("#whgo").onclick = async (ev) => {
+      const h = hv(), b = ev.currentTarget; b.disabled = true;
+      try { const z = await call("adm_webhost", { op: "set", h: h }); toast(z.message); r.st = { st: "run", h: h }; draw(); }
+      catch (x) { fail(x); b.disabled = false; }
+    };
+    check();
+  };
+  draw();
 }
 
 // 1. Очередь отправки

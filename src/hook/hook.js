@@ -330,11 +330,15 @@ http.createServer((req, res) => {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
         PAGE = { key, html, gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
+        const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
+        PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
-      const hd = { 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache', ETag: PAGE.etag, Vary: 'Accept-Encoding' };
-      if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
-      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', PAGE.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
-      return send(res, 200, 'text/html; charset=utf-8', PAGE.html, hd);
+      const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
+      const hd = { 'Content-Security-Policy': P === PAGE ? CSP : CSP.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
+      if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
+      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'POST' && rest === 'up') return upload(req, res);

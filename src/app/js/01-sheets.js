@@ -21,7 +21,7 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && BACK.l
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (b && !b.disabled) hap("i", "light");
   const a = ev.target.closest('a[target="_blank"]');
-  if (a && W && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
+  if (a && INMAX() && W.openLink) { ev.preventDefault(); try { W.openLink(a.href); } catch (x) { location.href = a.href; } }
 }, true);
 function toast(t, bad, undo, uo) {
   uo = uo || {};
@@ -224,7 +224,12 @@ function secretSheet(title, login, pass, note) {
     '<p class="muted">' + e(note || "Он показывается один раз. Сохраните его в надёжном месте.") + "</p>");
   m.querySelector("#cp").onclick = () => copyText(pass);
 }
-function openLink(u) { try { if (W && W.openLink) { W.openLink(u); return; } } catch (x) { /* вне MAX */ } location.href = u; }
+// В MAX — через мост; в браузере мост тоже есть, но молча ничего не делает: там новая вкладка
+function openLink(u) {
+  try { if (INMAX() && W.openLink) { W.openLink(u); return; } } catch (x) { /* старый MAX */ }
+  let w = null; try { w = window.open(u, "_blank"); if (w) w.opener = null; } catch (x) { /* запрет всплывающих */ }
+  if (!w) location.href = u;
+}
 const fmtB = (b) => { b = Number(b) || 0; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? String(+b.toFixed(b < 10 ? 1 : 0)) : b) + " " + u[i]; };
 const pct = (u, q) => (q > 0 ? Math.min(100, Math.round((u * 100) / q)) : 0);
 const barCls = (p) => (p >= 95 ? "bad" : p >= 80 ? "warn" : "");

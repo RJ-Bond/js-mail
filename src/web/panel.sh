@@ -7,7 +7,10 @@ WEB_SVC="/etc/systemd/system/js-mail-web.service"
 WEB_PATHU="/etc/systemd/system/js-mail-web.path"
 WEB_LOG="/var/log/js-mail-web.log"
 web_on() { [[ "${WEB_ON:-0}" == "1" ]]; }
-web_url() { printf 'https://%s/js-mail-app/' "$MAIL_HOSTNAME"; }
+# Адрес панели для людей: свой (js-mail web host mail.example.ru) или путь на почтовом сервере.
+# web_app_url работает всегда: им проверяем панель и его указываем в настройках мини-приложения MAX
+web_app_url() { printf 'https://%s/js-mail-app/' "$MAIL_HOSTNAME"; }
+web_url() { if [[ -n "${WEB_HOST:-}" ]]; then printf 'https://%s/' "$WEB_HOST"; else web_app_url; fi; }
 web_wanted() { [[ "${MAX_HOOK:-0}" == "1" ]] || web_on; }
 
 web_write_app() {
@@ -80,7 +83,108 @@ EOF
 web_selftest() {
   local kopt=()
   [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
-  [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_url)" 2>/dev/null)" == "200" ]]
+  [[ "$(curl -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" "$(web_app_url)" 2>/dev/null)" == "200" ]]
+}
+
+# ---- Свой адрес панели: отдельный сайт в NPM, панель открывается с корня (https://mail.example.ru)
+# Корень отдаёт ту же страницу, что /js-mail-app/ (приёмник добавляет <base>), остальные пути сайта — 404
+web_host_adv() {
+  printf '%s\n' "location = / {" "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" \
+    "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Root 1;" \
+    "    proxy_pass http://\$jsmail_hook:8099/js-mail-app/\$is_args\$args;" "}" \
+    "location / { return 404; }"
+}
+web_host_test() { # ХОСТ — открывается ли панель с корня
+  local kopt=() b
+  [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
+  b=$(curl -sS -m 10 "${kopt[@]}" --compressed --resolve "$1:443:127.0.0.1" "https://$1/" 2>/dev/null) || return 1
+  grep -q '<base href="/js-mail-app/">' <<<"$b"
+}
+WEB_HOST_STATE="$BASE_DIR/webhost.json"
+web_host_state() { jq -cn --arg st "$1" --arg h "$2" --arg m "${3:-}" '{st: $st, h: $h, msg: $m, ts: now | floor}' >"$WEB_HOST_STATE" 2>/dev/null || true; }
+# Проверка адреса до выпуска сертификата. Ошибка — в stdout
+web_host_check() {
+  local h="$1" x hosts
+  [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ && ${#h} -le 200 ]] || { echo "Это не похоже на адрес сайта: $h"; return 1; }
+  for x in "$MAIL_HOSTNAME" "${NC_DOMAIN:-}" "${NPM_DOMAIN:-}"; do
+    [[ -z "$x" || "$h" != "${x,,}" ]] || { echo "$h уже занят самим JS Mail — выберите другой поддомен"; return 1; }
+  done
+  ! is_mail_domain "$h" || { echo "$h — почтовый домен целиком; возьмите поддомен, например mail.$h"; return 1; }
+  [[ ! "$h" =~ ^(mta-sts|autoconfig|autodiscover|ua-auto-config)\. ]] || { echo "Этот поддомен нужен для автонастройки почты — выберите другой"; return 1; }
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || { echo "NPM не отвечает"; return 1; }
+  x=$(jq -r --arg d "$h" '[.[] | select(.domain_names | index($d))][0].forward_host // empty' <<<"$hosts")
+  [[ -z "$x" || "$x" == "$HOOK_NAME" ]] || { echo "В NPM уже есть сайт $h (ведёт в $x) — JS Mail его не трогает. Выберите другой поддомен или удалите сайт в NPM"; return 1; }
+  domain_points_here "$h" || { echo "DNS: $h пока не указывает на этот сервер. Добавьте у регистратора A-запись $h → $(public_ip) (или CNAME → $MAIL_HOSTNAME) и повторите через 5–30 минут"; return 1; }
+}
+# ДОМЕН|off — подключить или убрать свой адрес. Ошибка — в stdout
+web_host_set() {
+  local h="${1,,}" hosts id i
+  web_on || { echo "Сначала включите панель: js-mail web on"; return 1; }
+  container_running npm && npm_authenticate >/dev/null 2>&1 || { echo "NPM не отвечает — js-mail npm-login"; return 1; }
+  if [[ "$h" == off ]]; then
+    if [[ -n "${WEB_HOST:-}" ]]; then
+      hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || hosts='[]'
+      id=$(jq -r --arg d "$WEB_HOST" --arg f "$HOOK_NAME" '[.[] | select((.domain_names | index($d)) and .forward_host == $f)][0].id // empty' <<<"$hosts")
+      [[ -z "$id" ]] || npm_api DELETE "/nginx/proxy-hosts/$id" >/dev/null 2>&1 || true
+    fi
+    WEB_HOST=""; save_notify
+    npm_hook_location on >/dev/null || true
+    return 0
+  fi
+  web_host_check "$h" || return 1
+  npm_ensure_host "$h" "$HOOK_NAME" 8099 "$(web_host_adv)" >/dev/null 2>&1 || true
+  hosts=$(npm_api GET /nginx/proxy-hosts 2>/dev/null) || hosts='[]'
+  [[ "$(jq -r --arg d "$h" '[.[] | select(.domain_names | index($d))][0].certificate_id // 0' <<<"$hosts")" != "0" ]] \
+    || { echo "Не удалось выпустить сертификат Let's Encrypt для $h. Проверьте, что DNS-запись уже видна и порт 80 открыт, и повторите"; return 1; }
+  WEB_HOST="$h"; save_notify
+  npm_hook_location on || { echo "nginx не принял настройки — адрес не подключён"; WEB_HOST=""; save_notify; return 1; }
+  for i in 1 2 3 4 5 6 7 8 9 10; do web_host_test "$h" && return 0; sleep 2; done
+  echo "Сайт $h создан, но панель с него пока не открывается — js-mail web status"; return 1
+}
+# Панель, «Доступ» → «Адрес панели»: ARGS{op: get|set|off, h}
+web_adm_host() {
+  local op h ip pts=false cur="" st='{}' sug=""
+  op=$(jq -r '.op // "get"' <<<"$1"); h=$(jq -r '.h // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "") | sub("^https?://"; "") | sub("/.*$"; "")' <<<"$1")
+  case "$op" in
+    get)
+      ip=$(public_ip 2>/dev/null || true)
+      if [[ -n "$h" ]]; then
+        [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || { werr "Это не похоже на адрес сайта"; return; }
+        cur=$(dnsq +short A "$h" 2>/dev/null | grep -E '^[0-9.]+$' | paste -sd' ' -)
+        domain_points_here "$h" && pts=true
+      fi
+      [[ -s "$WEB_HOST_STATE" ]] && st=$(jq -c '.' "$WEB_HOST_STATE" 2>/dev/null || echo '{}')
+      sug=$(mail_domains | awk -v m="${MAIL_DOMAIN,,}" '$0 != m {print "mail." $0; exit}')
+      [[ -n "$sug" ]] || sug="panel.${MAIL_DOMAIN,,}"
+      jq -cn --arg host "${WEB_HOST:-}" --arg url "$(web_url)" --arg app "$(web_app_url)" --arg ip "$ip" --arg mh "$MAIL_HOSTNAME" --arg q "$h" --argjson pts "$pts" \
+        --arg cur "$cur" --argjson st "$st" --arg sug "$sug" \
+        '{host: $host, url: $url, app: $app, ip: $ip, mh: $mh, sug: $sug, st: $st} + (if $q != "" then {q: $q, dns: {ok: $pts, cur: $cur}} else {} end)' ;;
+    set)
+      [[ "$h" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || { werr "Впишите адрес, например mail.example.ru"; return; }
+      [[ "$h" != "${WEB_HOST:-}" ]] || { werr "Этот адрес уже подключён"; return; }
+      [[ -n "$MAX_CHAT_ID" ]] || { werr "Нет чата администратора MAX"; return; }
+      web_host_state run "$h"
+      bot_spawn "$MAX_CHAT_ID" webhost "$h"
+      jq -cn --arg h "$h" '{ok: true, message: "Подключаю \($h): сертификат выпускается до минуты"}' ;;
+    off)
+      [[ -n "${WEB_HOST:-}" ]] || { werr "Свой адрес не подключён"; return; }
+      web_host_state run off
+      bot_spawn "$MAX_CHAT_ID" webhost off
+      jq -cn '{ok: true, message: "Убираю свой адрес — панель останется на почтовом сервере"}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
+# Фоновая задача из панели или бота: состояние — для экрана «Доступ»
+web_host_job() {
+  local h="${1,,}" out rc=0
+  web_host_state run "$h"
+  out=$(web_host_set "$h" 2>&1) || rc=$?
+  if (( rc == 0 )); then
+    web_host_state ok "$h"
+    if [[ "$h" == off ]]; then echo "Свой адрес панели убран. Панель: $(web_url)"
+    else echo "Панель открывается по адресу https://$h — старый адрес $(web_app_url) тоже работает"; fi
+  else web_host_state fail "$h" "$out"; echo "$out"; fi
+  return "$rc"
 }
 
 # Включение: страница, контейнер, путь в NPM, служба запросов, самопроверка. Ошибка — в stdout

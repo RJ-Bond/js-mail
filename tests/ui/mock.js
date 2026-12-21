@@ -104,7 +104,9 @@
   const LCX = { c: "0123456789abcdef01234567", ts: now - 1800, a: "ivan@example.com", ip: "198.51.100.23", org: "Example Telecom", ln: "почтовая программа (IMAP)", st: "new" };
   R.wlc = (a) => (a.v ? Object.assign({}, LCX, { ok: true, st: a.v, message: a.v === "no" ? "Адрес заблокирован, входы на сайте завершены. Теперь смените пароль" : "Спасибо! Отмечено, что это вы" }) : LCX);
   R.mylc = (a) => (a.op && a.op !== "list" ? R.wlc({ v: a.op }) : { list: [LCX] });
-  R.mylinks = (a) => ({ ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"] });
+  let MAINB = P.get("mainb") || "";
+  R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
+    return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
   R.adm_bot = (a) => ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } });
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
@@ -152,6 +154,14 @@
     { req: false, zone: a.dom, n: "autoconfig", full: "autoconfig." + a.dom, t: "CNAME", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "" }] });
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
+  // Свой адрес панели: wh=on — подключён, wh=run — подключается
+  let WH = P.get("wh") || "";
+  R.adm_webhost = (a) => {
+    if (a.op === "set") { WH = "run"; return { ok: true, message: "Подключаю " + a.h }; }
+    if (a.op === "off") { WH = ""; return { ok: true, message: "Убираю свой адрес" }; }
+    const b = { host: WH === "on" ? "mail.example.org" : "", url: WH === "on" ? "https://mail.example.org/" : "https://mail.example.com/js-mail-app/", app: "https://mail.example.com/js-mail-app/", ip: "203.0.113.10", mh: "mail.example.com", sug: "mail.example.org", st: WH === "run" ? { st: "run", h: "mail.example.org" } : {} };
+    return a.h ? Object.assign(b, { q: a.h, dns: a.h === "mail.example.org" ? { ok: false, cur: "" } : { ok: true, cur: "203.0.113.10" } }) : b;
+  };
   // Папка: сведения перед удалением, очистка с «Вернуть», автоочистка; bigbin — в «Корзине» много писем (кнопка с удержанием)
   if (P.get("bigbin")) R.myfolders.folders.find((x) => x.id === "f5").total = 120;
   R.myfolder = (a) => {
