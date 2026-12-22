@@ -106,7 +106,7 @@ function regDone(res, nc) {
 }
 function regLink() {
   const m = sheet("<h3>" + ic("userp") + ' Привязать свой ящик</h3><p class="muted">Ящик на этом сервере, который у вас уже есть. Введите его пароль — так видно, что ящик ваш. Один ящик привязывается только к одному человеку.</p>' +
-    '<div class="lbl">Адрес</div><input id="lka" type="email" autocapitalize="off" autocomplete="username" placeholder="ivan@' + e(ME.host.replace(/^mail\./, "")) + '"><div class="rst" id="lkst"></div>' +
+    '<div class="lbl">Адрес</div><input id="lka" type="email" autocapitalize="off" autocomplete="username" placeholder="ivan@' + e((ME.mdoms || [])[0] || ME.host.replace(/^mail\./, "")) + '"><div class="rst" id="lkst"></div>' +
     '<div class="lbl">Пароль от ящика</div><input id="lkp" type="password" autocomplete="current-password" placeholder="пароль"><div class="btns"><button class="big" id="lks" disabled>' + ic("ok") + "Привязать</button></div>" +
     '<div class="muted" style="margin-top:12px;text-align:center"><a href="#" id="lkr">Не помню пароль — попросить администратора</a></div>');
   const A = m.querySelector("#lka"), P = m.querySelector("#lkp"), B = m.querySelector("#lks"), st = m.querySelector("#lkst");
@@ -169,7 +169,7 @@ const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].incl
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
-  nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(ME.host || "") + "</span></div></div>" +
+  nav.innerHTML = '<div class="sbh">' + (logo ? '<img alt="" src="' + logo + '">' : "") + '<div><b>JS Mail</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
     '<i class="tabind"></i>' + sbGroup("srv", adm ? "Сервер" : "Моя почта", tabs.filter((t) => !["adm", "mine", "c_more"].includes(t) && !(adm && t === "setup")).map((t) => tabBtn(t)).join("")) +
     (adm ? sbGroup("cfg", "Настройки", CFG.map((c) => tabBtn(c[0], c[1])).join("")) + sbGroup("rep", "Отчёты", REP.map((r) => tabBtn(r[0], r[1])).join("")) + tabBtn("c_more", "more") : "") +
     tabs.filter((t) => ["adm", "mine"].includes(t) || (adm && t === "setup")).map((t) => tabBtn(t)).join("") +
@@ -201,7 +201,7 @@ function previewStart(addr, name) {
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
   $("#ttl").textContent = "JS Mail";
-  $("#sub").textContent = ME.host + (name ? " · " + name : "");
+  $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   setTabs(["my", "prof", "setup"]);
   fab(false);
   hap("n", "success");
@@ -216,7 +216,7 @@ function previewReg() {
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
   $("#ttl").textContent = "JS Mail";
-  $("#sub").textContent = ME.host;
+  $("#sub").textContent = domsTxt(ME.mdoms);
   $("#tabs").hidden = true;
   fab(false);
   hap("n", "success");
@@ -228,7 +228,7 @@ function previewStop() {
   $("#pvb").hidden = true;
   $("#tabs").hidden = false;
   $("#ttl").textContent = admMode() ? "Панель сервера" : "JS Mail";
-  $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
+  $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   hdrX();
   setTabs(ownTabs());
   setBadge(ME.requests || 0);

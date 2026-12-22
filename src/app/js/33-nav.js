@@ -35,7 +35,7 @@ async function go(t) {
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
   const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
-  const swap = () => { mn.innerHTML = (SKEL[t] || SKEL.setup)(); };
+  const swap = () => { mn.innerHTML = (SKEL[t] || (/^c_/.test(t) ? SKEL.cfg : SKEL.setup))(); };
   let vt = null;
   if (!first && wide() && document.startViewTransition && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { try { vt = document.startViewTransition(swap); vt.ready.catch(() => {}); vt.finished.catch(() => {}); } catch (x) { swap(); } } else swap();
   // Данные рисуются после смены: иначе запоздавший скелет затёр бы готовую вкладку
@@ -93,7 +93,7 @@ async function revalidate(list, fr, bc) {
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   const old = bc.d[preKey("me")] || {};
   if (ME.role !== old.role || ME.box !== old.box || ME.web !== old.web) { location.reload(); return; }
-  $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
+  $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   setBadge(ME.requests || 0); setUnread(ME.unread || 0); hdrX();
   const same = list.every((x, i) => i === 0 || (rs[i].status === "fulfilled" && JSON.stringify(rs[i].value) === JSON.stringify(bc.d[preKey(x[0], x[1])])));
   if (same || go.n !== n0 || document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
@@ -113,3 +113,21 @@ function preMails(f) {
     prePut("mymails", a, call0("mymails", a).then((r) => { BC.put("mymails", a, r); return r; }), 60000);
   }, 1200);
 }
+// Ленты, которые листаются вбок (вкладки, фильтры, ящики, действия): затухание у того края, где есть ещё что листать
+const HSF = ".seg,.selo,.ptabs,.myaccs,.accb,.rgsteps,.cmp .edt";
+function hsfUpd(el) {
+  const l = el.scrollLeft > 2, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+  el.classList.toggle("hsl", l); el.classList.toggle("hsr", r);
+}
+function hsfScan() {
+  document.querySelectorAll(HSF).forEach((el) => {
+    if (!el.dataset.hsf) { el.dataset.hsf = "1"; el.addEventListener("scroll", () => hsfUpd(el), { passive: true }); }
+    hsfUpd(el);
+  });
+}
+(() => {
+  let t = 0;
+  const q = () => { if (!t) t = requestAnimationFrame(() => { t = 0; hsfScan(); }); };
+  try { new MutationObserver(q).observe(document.body, { childList: true, subtree: true }); } catch (x) { /* старый браузер — без затухания */ }
+  window.addEventListener("resize", q);
+})();

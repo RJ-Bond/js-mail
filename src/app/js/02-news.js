@@ -27,7 +27,9 @@ const NWTPL = [
 ];
 function newsEdit(r, n0, done) {
   const DK = "jsm_nwdraft", dr = n0 ? null : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
-  const host = ((ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
+  const mdl = (ME && ME.mdoms) || [];
+  // Как в линии сообщений бота: почтовые домены (больше двух — «+N»), точки — без ссылок
+  const host = (mdl.length ? mdl.slice(0, 2).join(" · ") + (mdl.length > 2 ? " +" + (mdl.length - 2) : "") : (ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
   const tb = [["b", "Жирный (Ctrl+B)", "<b>Ж</b>"], ["i", "Курсив (Ctrl+I)", "<i>К</i>"], ["s", "Зачёркнутый", "<s>З</s>"], ["c", "Код", "<code>{}</code>"], ["a", "Ссылка (Ctrl+K)", ic("link")], ["l", "Список", ic("list")], ["e", "Эмодзи", "🙂"]];
   const m = sheet("<h3>" + ic("news") + " " + (n0 ? "Изменить новость" : "Новость") + "</h3>" +
     (n0 ? "" : '<div class="nwtp">' + NWTPL.map((x, i) => '<button class="sec" data-tp="' + i + '">' + e(x[0]) + "</button>").join("") + "</div>") +

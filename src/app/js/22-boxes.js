@@ -328,7 +328,7 @@ function dnsReg(ns) {
 }
 async function domDnsPage(dom, o) {
   o = o || {};
-  const pg = page('<div id="ddw">' + SK.card(3) + SK.card(5) + "</div>", "DNS · " + dom);
+  const pg = page('<div id="ddw">' + SK.steps() + SK.rows(5) + "</div>", "DNS · " + dom);
   const w = pg.querySelector("#ddw");
   let R = null, tm = 0, t0 = Date.now(), busy = false;
   const st = { ok: ["check", "Работает", "ok"], miss: ["plus", "Нужно добавить", "bad"], diff: ["x", "Стоит другое значение", "warn"] };

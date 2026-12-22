@@ -184,9 +184,9 @@ web_api() {
         mf=$(prof_f "max:$uid" 8)
         [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
       fi
-      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" --arg dd "$WEB_DOMS" \
+      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" --arg dd "$WEB_DOMS" --arg md "$(mail_domains | tr '\n' ' ')" \
         --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end), doms: ($dd | split(" ") | map(select(length > 0)))}'
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end), doms: ($dd | split(" ") | map(select(length > 0))), mdoms: ($md | split(" ") | map(select(length > 0)))}'
       return ;;
   esac
   case "$act" in

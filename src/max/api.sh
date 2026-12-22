@@ -113,7 +113,21 @@ h() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
 # сообщением; точка-заменитель «․» (U+2024) выглядит так же, но ссылкой не становится
 nolink() { printf '%s' "${1//./․}"; }
 
-# Линия с именем сервера посередине: ━━━ mail․example․com ━━━ (длина — js-mail notify-width)
+# Почтовые домены для линии: «example․com · example․org» (больше двух — «+N»), без ссылок
+mx_doms() {
+  local ds s
+  mapfile -t ds < <(mail_domains)
+  if (( ${#ds[@]} )); then
+    s="${ds[0]}"
+    (( ${#ds[@]} < 2 )) || s+=" · ${ds[1]}"
+    (( ${#ds[@]} < 3 )) || s+=" +$(( ${#ds[@]} - 2 ))"
+  else
+    s="${MAIL_HOSTNAME:-$(hostname)}"
+  fi
+  nolink "$s"
+}
+
+# Линия с почтовыми доменами посередине: ━━━ example․com ━━━ (длина — js-mail notify-width)
 mx_rule() {
   local host="$1" n="$2" l r
   l=$(( (n - ${#host} - 2) / 2 )); (( l >= 2 )) || l=2
@@ -127,7 +141,7 @@ mx_rule() {
 mx_msg() {
   local icon="$1" title="$2" out l n=0 host rule="${MAX_RULE:-24}"
   shift 2
-  host=$(nolink "${MAIL_HOSTNAME:-$(hostname)}")
+  host=$(mx_doms)
   [[ "$rule" =~ ^[0-9]+$ ]] || rule=24
   for l in "$@"; do
     [[ -z "$l" ]] || n=$(( n + 1 ))

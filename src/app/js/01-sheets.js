@@ -41,10 +41,11 @@ function toast(t, bad, undo, uo) {
 const fail = (x) => toast(x && x.message ? x.message : String(x), true);
 function sheet(html) {
   const m = document.createElement("div"); m.className = "modal";
-  m.innerHTML = '<div class="sheet">' + html + '<div class="btns"><button class="sec" data-close>Закрыть</button></div></div>';
+  // Компьютер: крестик в углу, а нижняя «Закрыть» скрыта (на телефоне — наоборот: окно снизу, кнопка под пальцем)
+  m.innerHTML = '<div class="sheet"><button type="button" class="shx" data-close aria-label="Закрыть" title="Закрыть">' + ic("x") + "</button>" + html + '<div class="btns shcl"><button class="sec" data-close>Закрыть</button></div></div>';
   const close = () => { m.remove(); const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack(); };
   m.close = close;
-  m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.hasAttribute("data-close")) close(); });
+  m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.closest("[data-close]")) close(); });
   document.body.appendChild(m); BACK.push(close); syncBack();
   sheetSwipe(m, close);
   return m;
@@ -136,8 +137,8 @@ function askTyped(title, text, word, ok) {
   return new Promise((res) => {
     const m = document.createElement("div"); m.className = "modal askm";
     m.innerHTML = '<div class="sheet ask dng" role="alertdialog" aria-modal="true"><span class="aski">' + ic("ban") + "</span><h3>" + e(title) + "</h3>" + (text ? '<p class="muted">' + e(text) + "</p>" : "") +
-      '<p class="tyw">Чтобы подтвердить, впишите <b>' + e(word) + "</b></p>" +
-      '<input class="askin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + e(word) + '">' +
+      '<p class="tyw">Чтобы подтвердить, впишите <b class="tyb">' + [...word].map((ch) => "<i>" + e(ch) + "</i>").join("") + "</b></p>" +
+      '<input class="askin tyin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + e(word) + '">' +
       '<div class="btns"><button class="sec" data-a="0">Отмена</button><button class="dng" data-a="1" disabled>' + e(ok || "Подтвердить") + "</button></div></div>";
     const inp = m.querySelector("input"), b1 = m.querySelector('[data-a="1"]');
     const good = () => inp.value.trim().toUpperCase() === word.toUpperCase();
@@ -145,7 +146,15 @@ function askTyped(title, text, word, ok) {
     const fin = (v) => { if (done) return; done = true; m.classList.add("out"); setTimeout(() => m.remove(), 160);
       const i = BACK.indexOf(cl); if (i >= 0) BACK.splice(i, 1); syncBack(); if (v !== null) hap("n", "warning"); res(v); };
     const cl = () => fin(null);
-    inp.oninput = () => { b1.disabled = !good(); };
+    // Совпавшие буквы закрашиваются в образце; опечатка — поле красное, всё совпало — зелёное
+    const L = m.querySelectorAll(".tyb i");
+    inp.oninput = () => {
+      const v = inp.value.trim().toUpperCase(), w = word.toUpperCase();
+      let k = 0; while (k < v.length && k < w.length && v[k] === w[k]) k++;
+      L.forEach((x, i) => x.classList.toggle("ok", i < k));
+      inp.classList.toggle("bad", v.length > k); inp.classList.toggle("good", good());
+      b1.disabled = !good();
+    };
     m.addEventListener("click", (ev) => { if (ev.target === m) fin(null); const b = ev.target.closest("[data-a]"); if (b && !b.disabled) fin(b.dataset.a === "1" ? inp.value.trim() : null); });
     inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && good()) { ev.preventDefault(); fin(inp.value.trim()); } else if (ev.key === "Escape") { ev.preventDefault(); fin(null); } });
     document.body.appendChild(m); BACK.push(cl); syncBack();

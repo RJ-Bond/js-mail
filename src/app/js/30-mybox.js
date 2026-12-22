@@ -87,12 +87,21 @@ function mailFrame(box, html, cids, fe) {
       imgs = true; hap("s"); draw();
     }));
     const f = box.querySelector("iframe");
-    const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight) + "px"; } catch (x) { /* недоступно */ } };
-    f.addEventListener("load", () => {
+    // Высота рамки — по содержимому: письмо читается целиком, без второй полосы прокрутки внутри
+    const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight, d.body ? d.body.scrollHeight + 8 : 0) + "px"; } catch (x) { /* недоступно */ } };
+    // Настройка — как только готов текст письма, не дожидаясь картинок: «load» рамки ждёт их все,
+    // и у рассылки с медленным сервером картинок письмо долго оставалось в маленькой рамке с прокруткой
+    let doc0 = null;
+    const setup = () => {
+      let d = null; try { d = f.contentDocument; } catch (x) { return; }
+      if (!d || d === doc0 || d.URL !== "about:srcdoc" || d.readyState === "loading" || !d.body) return;
+      doc0 = d;
       fit();
       try {
-        const d = f.contentDocument;
-        d.querySelectorAll("img").forEach((i) => i.addEventListener("load", fit));
+        d.documentElement.style.overflowY = "hidden";
+        // Картинка не загрузилась — её место тоже меняет высоту письма
+        d.querySelectorAll("img").forEach((i) => { i.addEventListener("load", fit); i.addEventListener("error", fit); });
+        [150, 600, 1500].forEach((t) => setTimeout(fit, t));
         if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
         // Ссылки — как везде в приложении: в MAX внешним браузером, mailto — новым письмом
         d.addEventListener("click", (ev) => {
@@ -103,8 +112,11 @@ function mailFrame(box, html, cids, fe) {
           if (/^https?:\/\//i.test(h)) openLink(h);
         });
       } catch (x) { /* рамка недоступна */ }
-    });
+    };
+    f.addEventListener("load", () => { setup(); fit(); });
     f.srcdoc = c.html;
+    // Опрос, пока документ письма не разобран (обычно 1–2 шага); после — только «load» (перезагрузка рамки при переносе)
+    let n = 0; const tk = setInterval(() => { setup(); if (doc0 || ++n > 60 || !f.isConnected) clearInterval(tk); }, 50);
   };
   box.redraw = draw;
   draw();
@@ -152,8 +164,8 @@ async function mailPage(id, hk) {
   if (PREVIEW) return toast(NOPV, true);
   hk = hk || {};
   const into = hk.into && hk.into.isConnected ? hk.into : null;
-  const sk = into ? null : skPage(SK.card(2) + SK.card(6), "Письмо");
-  if (into) { into.innerHTML = SK.card(2) + SK.card(6); into.dataset.mid = id; }
+  const sk = into ? null : skPage(SK.letter(), "Письмо");
+  if (into) { into.innerHTML = SK.letter(); into.dataset.mid = id; }
   let m;
   try { m = await call("mymail", { id: id }); } catch (x) { if (sk) sk.close(true); else if (into) paneHome(into); return fail(x); }
   if (sk && sk.gone()) return;
@@ -1143,7 +1155,7 @@ async function vMy() {
   const rcol = d.q > 0 ? (p >= 0.9 ? "#fda4af" : p >= 0.7 ? "#fde68a" : "#86efac") : "#fff";
   // Две колонки на широком экране: слева ящик и действия, справа новости, письма и проверка (на телефоне — подряд)
   let h = (PREVIEW ? "" : '<div id="myaccs"></div><div id="mylc"></div>') + '<div class="myl"><div class="mcard' + (acc ? " lnk" : "") + '" id="mcard"><div class="mci"><div class="mcf">' +
-    '<div class="mctop"><span class="mclogo">' + ic("mail") + "</span><span>" + e(acc ? "привязанный ящик" : ME.host) + "</span>" + (acc ? "" : '<span class="mcflip">' + ic("qr") + "визитка</span>") + "</div>" +
+    '<div class="mctop"><span class="mclogo">' + ic("mail") + "</span><span>" + e(acc ? "привязанный ящик" : String(d.a || "").split("@")[1] || ME.host) + "</span>" + (acc ? "" : '<span class="mcflip">' + ic("qr") + "визитка</span>") + "</div>" +
     '<div class="mcrow">' + (d.q > 0 ? ring(p, fmtB(d.used), "из " + fmtB(d.q), rcol) : ring(1, "∞", "занято " + fmtB(d.used), "rgba(255,255,255,.6)")) +
     '<div class="mct"><div class="mcdt">' + e(todayStr()) + '</div><div class="h">' + e(hello(first)) + '</div><div class="a">' + e(d.a) + "</div>" +
     '<span class="mcq"><i style="background:' + rcol + '"></i>' + (d.q > 0 ? "свободно " + fmtB(Math.max(0, d.q - d.used)) : "место не ограничено") + "</span></div></div></div>" +
@@ -1158,7 +1170,7 @@ async function vMy() {
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
   let hr = "";
   if (d.news) hr += '<div class="card nwc" id="mynews"><h2><span>' + ic("news") + " Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + '</span><a href="#" id="nwall">Все →</a></h2>' + newsItem(d.news, false) + "</div>";
-  hr += '<div id="myfeed">' + SK.card(3) + '</div><div id="mywaitb"></div>';
+  hr += '<div id="myfeed"><div class="card">' + SK.mrows(3) + '</div></div><div id="mywaitb"></div>';
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
   // На компьютере «Написать» и «Почта» уже в шапке, «Профиль» — в меню, визитка — на карточке: здесь контакты и правила

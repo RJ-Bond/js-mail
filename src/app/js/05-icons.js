@@ -91,7 +91,12 @@ ILL.ticket = '<g class="ilf"><path d="M40 34h80v10a8 8 0 0 0 0 16v10H40V60a8 8 0
 ILL.calm = '<g class="ilf"><path d="M92 22a28 28 0 1 0 24 40 24 24 0 0 1-24-40z" fill="url(#ilg)"/></g><circle cx="58" cy="36" r="3" fill="var(--acc2)"/><circle cx="50" cy="62" r="2" fill="var(--acc)"/><path d="M118 30h10l-10 12h10" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
 ILL.shield = '<path class="ilf" d="M80 16l30 12v22c0 20-13 32-30 38-17-6-30-18-30-38V28z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><path d="M66 52h28M66 62h18M66 42h22" stroke="url(#ilg)" stroke-width="4" stroke-linecap="round"/>';
 ILL.list = '<rect x="48" y="18" width="64" height="68" rx="10" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><g class="ilf"><circle cx="62" cy="36" r="5" fill="url(#ilg)"/><circle cx="62" cy="52" r="5" fill="var(--acc2)" opacity=".7"/><circle cx="62" cy="68" r="5" fill="var(--acc)" opacity=".5"/></g><path d="M74 36h26M74 52h20M74 68h24" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>';
-const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list" };
+// Рисунки для пустых экранов, у которых нет своей картинки: облако (бэкапы), колокольчик, папка, ползунки (правила)
+ILL.cloud = '<path class="ilf" d="M56 74a16 16 0 0 1 0-32 22 22 0 0 1 42-6 18 18 0 0 1 6 38z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M80 66V48m-8 8 8-8 8 8" fill="none" stroke="url(#ilg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+ILL.bell = '<g class="ilf"><path d="M80 18a22 22 0 0 0-22 22v16l-8 12h60l-8-12V40a22 22 0 0 0-22-22z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M72 74a8 8 0 0 0 16 0" fill="none" stroke="url(#ilg)" stroke-width="3" stroke-linecap="round"/></g><circle cx="102" cy="26" r="7" fill="var(--acc2)" opacity=".75"/>';
+ILL.folder = '<path class="ilf" d="M46 34a6 6 0 0 1 6-6h18l7 8h31a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H52a6 6 0 0 1-6-6z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M60 56h40M60 66h26" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>';
+ILL.sliders = '<rect x="46" y="20" width="68" height="64" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><path d="M58 38h44M58 52h44M58 66h44" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/><g class="ilf"><circle cx="90" cy="38" r="6" fill="url(#ilg)"/><circle cx="70" cy="52" r="6" fill="var(--acc2)"/><circle cx="84" cy="66" r="6" fill="var(--acc)" opacity=".7"/></g>';
+const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list", cloud: "cloud", bell: "bell", folder: "folder", sliders: "sliders" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
 // Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
 const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" data-hide>' + (alt || "") + "</span>";
@@ -190,6 +195,8 @@ function page(html, title, quiet) {
   if (wide()) document.querySelectorAll(".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");
   m.className = "page" + (quiet ? "" : " pin");
+  // Компьютер: панель начинается под шапкой — поиск и кнопки шапки остаются видны
+  if (wide()) { const hd = $("#hd"), b = hd && getComputedStyle(hd).display !== "none" ? Math.round(hd.getBoundingClientRect().bottom) : 0; document.documentElement.style.setProperty("--hdh", Math.max(0, b) + "px"); }
   m.innerHTML = '<div class="pghd"><button class="pgb" data-close>' + ic("chev", "back") + "Назад</button><b>" + e(title || "") + '</b></div><div class="pgc">' + html + "</div>";
   const close = (now) => {
     if (m.dataset.closing) return;
@@ -305,7 +312,7 @@ async function qrSheet(link) {
   const m = sheet("<h3>" + ic("qr") + " QR-код приглашения</h3><p class=\"muted\">Пользователь наводит камеру телефона — откроется бот MAX, и ящик создастся сразу. Можно распечатать или показать с экрана.</p>" +
     '<div class="qr">' + (i >= 0 ? svg.slice(i) : "") + '</div><div class="link" style="text-align:center">' + e(link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать ссылку</button><button class="sec" id="s1">' + ic("share") + "Поделиться</button></div>");
   m.querySelector("#c1").onclick = () => copyText(link, "Ссылка скопирована");
-  m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", link);
+  m.querySelector("#s1").onclick = () => share("Почтовый ящик: откройте ссылку в MAX, бот создаст ящик.", link);
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды

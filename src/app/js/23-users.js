@@ -38,7 +38,7 @@ async function vPeople() {
     uh += '<div class="swr"><div class="swa"><button class="sa1" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + 'Отвязать</button><button class="sa2 sdel" data-ud="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + ic("trash") + "Удалить</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
   h += sec("users", uh + "</div></div>");
-  h += sec("news", '<div id="pnews">' + SK.card(3) + "</div>");
+  h += sec("news", '<div id="pnews">' + SK.list(3) + "</div>");
   h += sec("dadm", '<div id="pdadm">' + SK.card(2) + "</div>");
   $("#main").innerHTML = h;
   newsAdmin($("#pnews"));
@@ -69,7 +69,7 @@ async function vPeople() {
   };
   M.querySelectorAll("[data-no]").forEach((b) => (b.onclick = async () => { if ((await ask("Отклонить заявку? Человеку придёт сообщение."))) busy(b, async () => { await call("adm_regno", { id: b.dataset.no }); toast("Заявка отклонена"); vPeople(); }); }));
   M.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp, "Ссылка скопирована")));
-  M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
+  M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик: откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
   M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if ((await ask("Удалить приглашение? Ссылка перестанет работать."))) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
   M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => unlink(b.dataset.ul, b.dataset.un)));
   // Удаление пользователя: его ящик и все привязанные к нему ящики удаляются безвозвратно; подтверждение — вписать адрес

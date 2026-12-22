@@ -81,26 +81,31 @@ function myLive(render) {
 // Мои ящики: основной и привязанные. MYACC — выбранный («» — основной): им живут «Мой ящик», «Почта» и «Написать»
 let MYACC = "", MYMAIN = "";
 const MYB = { at: 0, p: null };
-// Выбранный ящик помнится на устройстве: после обновления страницы открывается он.
-// На новом устройстве — основной (его выбирают звёздочкой, хранится на сервере)
+// Выбранный ящик помнится на устройстве вместе с тем, какой ящик был основным в тот момент:
+// после обновления страницы открывается выбранный, а если с тех пор основной сменили звёздочкой
+// (или устройство новое) — основной (он хранится на сервере)
 const accKey = () => "jsm_myacc:" + String((ME && ME.box) || "").toLowerCase();
 function accLoad() {
   if (accLoad.done || PREVIEW || !ME || !ME.box) return;
   accLoad.done = true;
-  const v = sget(LS, accKey());
-  if (v) MYACC = v === "-" ? "" : v; else accLoad.pending = true;
+  const v = String(sget(LS, accKey()) || ""), i = v.indexOf("\n");
+  // Старая запись без отметки основного считается устаревшей: решает основной с сервера
+  if (i > 0) { const a = v.slice(0, i); MYACC = a === "-" ? "" : a; accLoad.seen = v.slice(i + 1); }
+  accLoad.pending = true;
 }
-// На новом устройстве основной ящик узнаём до первой отрисовки: иначе сначала мелькает ящик входа, а потом страница перерисовывается
+// Основной ящик узнаём до первой отрисовки: иначе сначала мелькает ящик входа (или выбранный раньше), а потом страница перерисовывается
 async function accReady() {
   accLoad();
   if (!accLoad.pending) return;
   accLoad.pending = false;
   try {
-    const r = await call0("mylinks");
-    if (r.main && (r.list || []).some((x) => x.a === r.main)) { MYACC = r.main; hdrAcc(); }
-  } catch (x) { /* основного не узнали — откроется ящик входа */ }
+    const r = await call0("mylinks"), m = r.main || "", ok = (a) => !a || (r.list || []).some((x) => x.a === a);
+    MYMAIN = m;
+    if (accLoad.seen === undefined || accLoad.seen !== m || !ok(MYACC)) accSet(ok(m) ? m : "");
+    hdrAcc();
+  } catch (x) { /* основного не узнали — откроется запомненный ящик */ }
 }
-function accSet(a) { MYACC = a || ""; accLoad.pending = false; sset(LS, accKey(), MYACC || "-"); }
+function accSet(a) { MYACC = a || ""; accLoad.pending = false; accLoad.seen = MYMAIN; sset(LS, accKey(), (MYACC || "-") + "\n" + MYMAIN); }
 function myBoxes() {
   if (PREVIEW || !ME || !ME.box) return Promise.resolve({ list: [{ a: "" }], sug: [], adm: false });
   if (MYB.p && Date.now() - MYB.at < 60000) return MYB.p;

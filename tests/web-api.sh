@@ -27,6 +27,7 @@ r=$(api dash); check "чужое (админское) действие — от�
 r=$(api multi '{"list":[{"action":"me"},{"action":"my"},{"action":"myfolders"},{"action":"myclean"}]}')
 check "multi: четыре ответа" '.res | length == 4' "$r"
 check "multi: ящик и папки" '.res[1].box.a != null and (.res[2].folders | length) > 0' "$r"
+check "me: почтовые домены (mdoms)" '(.res[0].mdoms | type) == "array" and (.res[0].mdoms | length) > 0' "$r"
 check "multi: изменения не выполняет" '.res[3].error == "Неизвестное действие"' "$r"
 
 F=$(api myfolders); IB=$(jq -r '.folders[] | select(.role == "inbox") | .id' <<<"$F")

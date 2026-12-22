@@ -84,19 +84,20 @@ function lcCards(host) {
 const LC = (() => { try { const q = new URLSearchParams(location.search), c = q.get("lc") || ""; return /^[0-9a-f]{24}$/.test(c) ? { c: c, v: q.get("v") === "no" ? "no" : q.get("v") === "ok" ? "ok" : "" } : null; } catch (x) { return null; } })();
 async function vLc() {
   $("#tabs").hidden = true; fab(false);
+  $("#ttl").textContent = "Почта"; $("#sub").textContent = "Проверка входа";
   try { history.replaceState(null, "", location.pathname); } catch (x) { /* не важно */ }
   const M = $("#main");
   M.innerHTML = '<div class="card">' + SK.rows(3) + "</div>";
   let d;
-  try { d = await pre("wlc", { c: LC.c }); } catch (x) { M.innerHTML = '<div class="lcw">' + errBox(x.message) + '<div class="btns"><a class="btn sec" href="' + location.pathname + '">Войти в почту</a></div></div>'; return; }
+  try { d = await pre("wlc", { c: LC.c }); } catch (x) { M.innerHTML = '<div class="auth">' + ABG + '<div class="lcw">' + errBox(x.message) + '<div class="btns"><a class="btn sec" href="' + location.pathname + '">Войти в почту</a></div></div></div>'; return; }
   const draw = (r) => {
     const open = r.st === "new";
-    M.innerHTML = '<div class="lcw"><div class="card lcc lcp"><span class="lci">' + ic("lock") + "</span><h2>Вход в ящик с нового места</h2>" +
+    M.innerHTML = '<div class="auth">' + ABG + '<div class="lcw"><div class="card lcc lcp"><span class="lci">' + ic("lock") + "</span><h2>Вход в ящик с нового места</h2>" +
       '<div class="muted" style="margin:-2px 0 10px">' + e(r.a) + "</div>" + lcRows(r) +
       (open ? (LC.v ? '<div class="muted lch">' + (LC.v === "no" ? "Вы нажали «Это не я» в письме — подтвердите здесь." : "Вы нажали «Это я» в письме — подтвердите здесь.") + "</div>" : "") +
         '<div class="btns"><button data-lv="ok"' + (LC.v === "no" ? ' class="sec"' : "") + ">" + ic("check") + 'Это я</button><button class="' + (LC.v === "no" ? "dngf" : "sec dng") + '" data-lv="no">' + ic("ban") + "Это не я</button></div>"
         : lcDone(r) + (r.st === "no" ? '<p class="muted">Смените пароль: войдите в почту → «Профиль» → «Новый пароль». Не помните пароль — на странице входа «Забыли пароль?».</p>' : "")) +
-      '<div class="btns"><a class="btn sec" href="' + location.pathname + '">' + ic("mail") + "Войти в почту</a></div></div></div>";
+      '<div class="btns"><a class="btn sec" href="' + location.pathname + '">' + ic("mail") + "Войти в почту</a></div></div></div></div>";
     M.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
       const v = b.dataset.lv;
       if (v === "no" && !(await ask("Отметить вход как чужой? Адрес заблокируем на 30 дней, входы на сайте завершатся — затем смените пароль."))) return;

@@ -5,7 +5,7 @@ bot_request_access() {
   if [[ -f "$BASE_DIR/bot-asked-$chat" ]] && (( $(date +%s) - $(stat -c %Y "$BASE_DIR/bot-asked-$chat") < 86400 )); then return 0; fi
   touch "$BASE_DIR/bot-asked-$chat"
   bot_people_set "$chat" pending "${nm:-без имени}"
-  bot_send "$chat" "$(mx_msg "🔒" "Служебный бот" "Это бот сервера $(h "$MAIL_HOSTNAME"). Запрос на доступ отправлен администратору.")"
+  bot_send "$chat" "$(mx_msg "🔒" "Служебный бот" "Это служебный бот почты. Запрос на доступ отправлен администратору.")"
   max_send_to "$MAX_CHAT_ID" "$(mx_msg "🙋" "Запрос доступа к боту" "👤 $(h "${nm:-без имени}") · <code>$uid</code>" "" "Что разрешить?")" \
     "$(kb "$(kb_row "🔔 Оповещения|grant:chat:$chat:$uid" "👑 Админ|grant:admin:$chat:$uid")" "$(kb_row "✖ Отклонить|deny:$chat")")" >/dev/null 2>&1 || true
 }
@@ -104,7 +104,7 @@ bot_handle() {
       [[ -n "$chat" ]] || return 0
       bot_people_set "$chat" pending "$(jq -r '.chat.title // "группа"' <<<"$up")"
       if [[ " $MAX_ADMINS " == *" $uid "* ]]; then
-        bot_send "$chat" "$(mx_msg "👋" "Бот сервера $(h "$MAIL_HOSTNAME")" "Присылать сюда оповещения? Нажать может только администратор.")" \
+        bot_send "$chat" "$(mx_msg "👋" "Бот почты" "Присылать сюда оповещения? Нажать может только администратор.")" \
           "$(kb "$(kb_row "🔔 Присылать сюда|grant:chat:$chat:0")")"
       fi ;;
     bot_removed|bot_stopped)

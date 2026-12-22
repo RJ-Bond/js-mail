@@ -297,7 +297,7 @@ async function newBox() {
   };
 }
 function boxCreated(r) {
-  const txt = "Ваша почта на " + ME.host + "\nЛогин: " + r.addr + "\nПароль: " + r.password + "\nСервер: " + ME.host + " (IMAP 993 и SMTP 465, SSL)";
+  const txt = "Ваша почта на " + String(r.addr || "").split("@")[1] + "\nЛогин: " + r.addr + "\nПароль: " + r.password + "\nСервер: " + ME.host + " (IMAP 993 и SMTP 465, SSL)";
   const m = sheet("<h3>" + ic("ok") + " Ящик создан</h3>" + '<div class="muted">Логин</div><div class="secret">' + e(r.addr) + '</div><div class="muted">Пароль — показывается один раз</div><div class="secret">' + e(r.password) + "</div>" +
     '<div class="btns"><button id="c1">' + ic("copy") + 'Пароль</button><button class="sec" id="c2">' + ic("copy") + 'Всё вместе</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="o1">' + ic("in") + "Открыть ящик</button></div>" +
     (r.lnk ? '<div class="lcd ok">' + ic("check") + "<span>Привязан к вашему профилю — переключайтесь в «Почте»</span></div>"
@@ -330,7 +330,7 @@ function invCreated(r) {
   const m = sheet("<h3>" + ic("ticket") + " Приглашение создано</h3>" + (r.link ? '<p class="muted">Отправьте ссылку пользователям: в MAX она откроет бота, и ящик создастся сразу.</p><div class="secret">' + e(r.link) + '</div><div class="btns"><button id="c1">' + ic("copy") + 'Копировать</button><button class="sec" id="s1">' + ic("share") + 'Поделиться</button><button class="sec" id="q1">' + ic("qr") + "QR-код</button></div>" : "<p>Код приглашения: <code>" + e(r.code) + "</code> — его можно прислать боту сообщением.</p>") +
     (r.web ? '<div class="lbl">Ссылка для сайта — без MAX</div><div class="secret">' + e(r.web) + '</div><div class="btns"><button class="sec" id="c2">' + ic("copy") + 'Копировать</button><button class="sec" id="q2">' + ic("qr") + "QR-код</button></div>" : ""));
   if (r.web) { m.querySelector("#c2").onclick = () => copyText(r.web, "Ссылка скопирована"); m.querySelector("#q2").onclick = () => { m.close(); qrSheet(r.web); }; }
-  if (r.link) { m.querySelector("#q1").onclick = () => { m.close(); qrSheet(r.link); }; m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", r.link); }
+  if (r.link) { m.querySelector("#q1").onclick = () => { m.close(); qrSheet(r.link); }; m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик: откройте ссылку в MAX, бот создаст ящик.", r.link); }
 }
 // Подпись к письмам
 const sigRow = (sig) => '<div class="tg lnk" data-sig><span class="tl"><span class="tic">' + ic("pen") + '</span><span class="tt">Подпись<small>' + (sig ? "«" + e(sig.split("\n").filter(Boolean).slice(0, 2).join(" · ").slice(0, 48)) + "»" : "не задана") + "</small></span></span>" + ic("chev", "chev") + "</div>";

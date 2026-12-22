@@ -11,8 +11,8 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       # Приглашение по ссылке сайта ?inv=КОД: домен, сколько мест и до когда
       k=$(jq -r '.inv // ""' <<<"$args"); l=""
       [[ -z "$k" ]] || l=$(inv_valid "$k") || l=""
-      jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" \
-        '{host: $h, mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), bot: (if $bu != "" then "https://max.ru/" + $bu else "" end), quota: ($q | tonumber? // 0),
+      jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" --arg md "$(mail_domains | tr '\n' ' ')" \
+        '{host: $h, mdoms: ($md | split(" ") | map(select(length > 0))), mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), bot: (if $bu != "" then "https://max.ru/" + $bu else "" end), quota: ($q | tonumber? // 0),
           inv: (if $iv == "" then null else ($iv | split("\t") | {dom: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)}) end)}' ;;
     wlogin)
       a=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); p=$(jq -r '.pass // ""' <<<"$args")
@@ -121,7 +121,7 @@ bot_wl_ask() { # ЧАТ КОД
   if [[ ! -r "$f" ]] || ! read -r st ts ip <"$f" || [[ "$st" != wait ]] || (( $(date +%s) - ts > 600 )); then
     bot_send "$1" "$(mx_msg "⌛" "Ссылка для входа устарела" "Откройте сайт и нажмите «Войти через MAX» ещё раз.")"; return 0
   fi
-  bot_send "$1" "$(mx_msg "🔐" "Вход на сайт почты" "Кто-то — возможно, вы — входит на $(h "$MAIL_HOSTNAME") через MAX." "${ip:+🌐 IP: <code>$(h "$ip")</code>}" "" \
+  bot_send "$1" "$(mx_msg "🔐" "Вход на сайт почты" "Кто-то — возможно, вы — входит на сайт почты через MAX." "${ip:+🌐 IP: <code>$(h "$ip")</code>}" "" \
     "Подтвердите, только если это вы сейчас на сайте.")" "$(kb "$(kb_row "✅ Да, войти|wlok:$2" "✖ Это не я|wlno:$2")")"
 }
 bot_wl_answer() { # CB ok|no КОД UID ИМЯ

@@ -193,18 +193,21 @@ function invQrs(root) {
 function hourChart(list) {
   const now = Date.now() / 1000, h0 = Math.floor(now / 3600) * 3600 - 71 * 3600, all = Array(72).fill(0), bad = Array(72).fill(0);
   for (const x of list) { const i = Math.floor((x.ts - h0) / 3600); if (i >= 0 && i < 72) { all[i]++; if (x.kind === "bad" || x.kind === "warn") bad[i]++; } }
-  const mx = Math.max(1, ...all), W0 = 760, H = 50, bw = W0 / 72;
+  // Лента времени, а не столбики: событий обычно мало, и редкие тонкие столбики читались как пустой график.
+  // Точка на часе: больше событий — крупнее, с проблемами — красная; полосы суток и «сейчас» справа
+  const mx = Math.max(1, ...all), W0 = 760, H = 44, bw = W0 / 72, cy = 22;
   let s = '<svg class="scr hch" viewBox="0 0 ' + W0 + " " + (H + 12) + '" role="img" aria-label="События по часам">';
+  s += '<line x1="0" x2="' + W0 + '" y1="' + cy + '" y2="' + cy + '" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>';
   for (let i = 0; i < 72; i++) {
     const t = new Date((h0 + i * 3600) * 1000), x = i * bw;
-    if (t.getHours() === 0) s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="0" y2="' + H + '" stroke="var(--line)"/><text x="' + (x + 2).toFixed(1) + '" y="' + (H + 10) + '" font-size="10" fill="var(--mute)">' + String(t.getDate()).padStart(2, "0") + "." + String(t.getMonth() + 1).padStart(2, "0") + "</text>";
+    if (t.getHours() === 0) s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="4" y2="' + (H - 4) + '" stroke="var(--line)" stroke-dasharray="3 3"/><text x="' + (x + 4).toFixed(1) + '" y="' + (H + 10) + '" font-size="10" fill="var(--mute)">' + String(t.getDate()).padStart(2, "0") + "." + String(t.getMonth() + 1).padStart(2, "0") + "</text>";
     s += '<rect class="hl" data-i="' + i + '" x="' + x.toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"/>';
     if (all[i]) {
-      const ha = Math.max(2, (all[i] / mx) * (H - 4)), hb = (bad[i] / mx) * (H - 4);
-      s += '<rect x="' + (x + 0.6).toFixed(1) + '" y="' + (H - ha).toFixed(1) + '" width="' + (bw - 1.2).toFixed(1) + '" height="' + ha.toFixed(1) + '" rx="1" fill="var(--acc)" opacity=".7"/>' +
-        (hb ? '<rect x="' + (x + 0.6).toFixed(1) + '" y="' + (H - hb).toFixed(1) + '" width="' + (bw - 1.2).toFixed(1) + '" height="' + hb.toFixed(1) + '" rx="1" fill="var(--bad)"/>' : "");
+      const r = 3 + 5 * Math.sqrt(all[i] / mx), c = bad[i] ? "var(--bad)" : "var(--acc)";
+      s += '<circle cx="' + (x + bw / 2).toFixed(1) + '" cy="' + cy + '" r="' + (r + 3).toFixed(1) + '" fill="' + c + '" opacity=".16"/><circle cx="' + (x + bw / 2).toFixed(1) + '" cy="' + cy + '" r="' + r.toFixed(1) + '" fill="' + c + '"/>';
     }
   }
+  s += '<text x="' + (W0 - 2) + '" y="' + (H + 10) + '" font-size="10" fill="var(--mute)" text-anchor="end">сейчас</text>';
   s += "</svg>";
   return { html: s, all: all, bad: bad, h0: h0 };
 }

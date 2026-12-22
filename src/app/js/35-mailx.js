@@ -268,14 +268,20 @@ async function mailsPage(fid, acc) {
     box.querySelectorAll(".ml[data-mid]").forEach((r) => r.classList.toggle("pick", SEL.has(r.dataset.mid)));
     bar.hidden = !SEL.size;
     if (!SEL.size) return;
-    const role = frole(fo()), bin = role === "trash" || role === "junk";
+    const role = frole(fo()), bin = role === "trash" || role === "junk", ds = role === "drafts" || role === "sent", narrow = !wide() && window.innerWidth < 520;
     const b = (op, icn, t, cls) => '<button class="' + (cls || "") + '" data-bk="' + op + '" title="' + t + '" aria-label="' + t + '">' + ic(icn) + "<span>" + t + "</span></button>";
     bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button><b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") +
       '<button class="lnk" data-bk="all">Все</button></div><div class="selo">' +
       (bin ? b(role === "junk" ? "notspam" : "restore", "in", role === "junk" ? "Не спам" : "Вернуть") :
-        b("read", "check", "Прочитано") + b("unread", "mail", "Непрочитано") + b("flag", "star", "Важное") + (role === "drafts" || role === "sent" ? "" : b("snooze", "clock", "Напомнить")) + b("move", "folder", "В папку") + (role === "drafts" || role === "sent" ? "" : b("spam", "spam", "Спам"))) +
-      b("del", "trash", bin ? "Насовсем" : "Удалить", "dng") + "</div>";
-    bar.querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => selAct(x.dataset.bk)));
+        b("read", "check", "Прочитано") + (narrow ? "" : b("unread", "mail", "Непрочитано")) + b("flag", "star", "Важное") + (narrow || ds ? "" : b("snooze", "clock", "Напомнить")) + b("move", "folder", "В папку") + (narrow || ds ? "" : b("spam", "spam", "Спам"))) +
+      b("del", "trash", bin ? "Насовсем" : "Удалить", "dng") + (narrow && !bin ? b("more", "more", "Ещё") : "") + "</div>";
+    bar.querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => {
+      if (x.dataset.bk !== "more") return selAct(x.dataset.bk);
+      // Узкий экран: редкие действия — в «Ещё», чтобы панель не обрезалась справа
+      const R = [["unread", "mail", "Непрочитано"]].concat(ds ? [] : [["snooze", "clock", "Напомнить"], ["spam", "spam", "В спам"]]);
+      const m = sheet("<h3>" + SEL.size + " " + plural(SEL.size, "письмо", "письма", "писем") + '</h3><div class="mmenu">' + R.map((y) => '<button data-sm="' + y[0] + '">' + ic(y[1]) + y[2] + "</button>").join("") + "</div>");
+      m.querySelectorAll("[data-sm]").forEach((y) => (y.onclick = () => { m.close(); selAct(y.dataset.sm); }));
+    }));
   };
   const selClear = () => { SEL.clear(); lastPick = null; selUpd(); };
   const pick = (r, ev) => {
@@ -653,7 +659,7 @@ async function mailsPage(fid, acc) {
       rd.innerHTML = '<div class="m3e mhome"><span class="mhi">' + ic(un ? "mail" : "check") + "</span><h3>" + (un ? un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + (cur === (ib || {}).id ? "" : " во «Входящих»") : "Всё прочитано") + "</h3>" +
         '<div class="muted">Выберите письмо в списке — оно откроется здесь.</div>' + (un && ib && cur !== ib.id ? '<div class="btns"><button class="sec" id="mhin">' + ic("in") + "Открыть «Входящие»</button></div>" : "") +
         '<div id="mhw"></div>' +
-        (TOUCH ? "" : '<div class="mkeys"><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></div>') + "</div>";
+        (TOUCH ? "" : '<details class="mkeys"><summary title="Быстрые клавиши">?</summary><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></details>') + "</div>";
       const hi = rd.querySelector("#mhin"); if (hi) hi.onclick = () => { hap("s"); open(ib.id); };
       const wd = () => {
         const w = rd.querySelector("#mhw"); if (!w || !WAIT || !WAIT.length) return;

@@ -19,7 +19,7 @@ function pwGen() {
   c[3] = String(2 + (b[3] % 8)); c[9] = "ABCDEFGHJKMNPQRSTUVWXYZ"[b[9] % 23];
   return [0, 4, 8, 12].map((i) => c.slice(i, i + 4).join("")).join("-");
 }
-const pwField = (id, ph, ac) => '<div class="pwf"><input id="' + id + '" type="password" autocomplete="' + ac + '" placeholder="' + ph + '" autocapitalize="off" spellcheck="false"><button type="button" class="pwe" data-pw="' + id + '" aria-label="Показать пароль" title="Показать пароль">' + ic("eye") + "</button></div>";
+const pwField = (id, ph, ac, icn) => '<div class="pwf' + (icn ? " ifi" : "") + '">' + (icn ? ic(icn) : "") + '<input id="' + id + '" type="password" autocomplete="' + ac + '" placeholder="' + ph + '" autocapitalize="off" spellcheck="false"><button type="button" class="pwe" data-pw="' + id + '" aria-label="Показать пароль" title="Показать пароль">' + ic("eye") + "</button></div>";
 function pwBind(root) {
   root.querySelectorAll("[data-pw]").forEach((b) => (b.onclick = () => {
     const i = root.querySelector("#" + b.dataset.pw), sh = i.type === "password";
@@ -32,44 +32,69 @@ function pwBind(root) {
   });
 }
 const capsHtml = '<div class="caps" hidden>' + ic("up") + "Включён Caps Lock — пароль вводится заглавными</div>";
-// Подсказка домена: «ivan» → ivan@домен, Tab или Enter дописывает
-function addrSug(inp, doms, next) {
-  const box = document.createElement("div"); box.className = "acl"; box.hidden = true; inp.insertAdjacentElement("afterend", box);
+// Подсказка домена: «ivan» → ivan@домен, Tab или Enter дописывает. chips — строкой кнопок «@домен» под полем
+function addrSug(inp, doms, next, chips) {
+  const box = document.createElement("div"); box.className = chips ? "acl achip" : "acl"; box.hidden = true; (inp.closest(".ifi") || inp).insertAdjacentElement("afterend", box);
   const list = () => { const v = inp.value.trim().toLowerCase(); if (!v) return []; const [u, d] = v.split("@"); if (!u) return []; return doms.filter((x) => d === undefined || (x.startsWith(d) && x !== d)).map((x) => u + "@" + x); };
   const pick = (a) => { inp.value = a; box.hidden = true; hap("s"); if (next) next.focus(); };
-  const draw = () => { const l = list(); box.hidden = !l.length; box.innerHTML = l.map((a) => '<button type="button" data-a="' + e(a) + '">' + e(a) + "<small>нажмите Tab, чтобы дописать</small></button>").join(""); box.querySelectorAll("[data-a]").forEach((b) => (b.onmousedown = (ev) => { ev.preventDefault(); pick(b.dataset.a); })); };
+  const draw = () => {
+    const l = list(); box.hidden = !l.length;
+    box.innerHTML = chips ? l.map((a, i) => '<button type="button" data-a="' + e(a) + '"' + (i ? "" : ' class="on"') + ">@" + e(a.split("@")[1]) + "</button>").join("") + '<small class="achh">Tab — дописать первый</small>'
+      : l.map((a) => '<button type="button" data-a="' + e(a) + '">' + e(a) + "<small>нажмите Tab, чтобы дописать</small></button>").join(""); box.querySelectorAll("[data-a]").forEach((b) => (b.onmousedown = (ev) => { ev.preventDefault(); pick(b.dataset.a); })); };
   inp.addEventListener("input", draw);
   inp.addEventListener("keydown", (ev) => { const l = list(); if (l.length && !box.hidden && (ev.key === "Tab" || ev.key === "Enter")) { ev.preventDefault(); pick(l[0]); } if (ev.key === "Escape") box.hidden = true; });
   inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 120));
 }
+// Подпись под названием: почтовые домены («a.ru · b.ru»), а не адрес сервера — доменов может быть несколько
+// Фон страниц входа и регистрации: узор из конвертов (к центру растворяется) и бумажные самолётики с пунктирным следом
+const ABGP = (c, s) => '<svg class="abp ' + c + '" viewBox="0 0 170 90" style="--s:' + s + '"><path d="M2 86C30 84 46 58 72 54s44 8 62-22" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 8" stroke-linecap="round" opacity=".45"/><g transform="translate(128 10) rotate(-24)"><path d="M0 0 40 14 0 28 8 14z" fill="currentColor"/><path d="M8 14 40 14 15 22z" fill="#fff" opacity=".5"/></g></svg>';
+const ABG = '<div class="abg" aria-hidden="true">' + ABGP("p1", 1) + ABGP("p2", 0.8) + ABGP("p3", 0.65) + ABGP("p4", 0.9) + "</div>";
+const domsTxt = (l) => (l || []).slice(0, 3).join(" · ") + ((l || []).length > 3 ? " и ещё " + (l.length - 3) : "");
 // Переключатель темы прямо на экране входа
 const thSw = () => '<div class="thsw" id="thsw">' + [["", "auto", "Как в системе"], ["light", "sun", "Светлая"], ["dark", "moon", "Тёмная"]].map((x) => '<button type="button" data-th="' + x[0] + '" class="' + ((PREF.theme || "") === x[0] ? "on" : "") + '" title="' + x[2] + '" aria-label="' + x[2] + '">' + ic(x[1]) + "</button>").join("") + '<button type="button" class="lgsw" data-noen data-lang="' + (LANG === "en" ? "ru" : "en") + '" title="' + (LANG === "en" ? "Русский" : "English") + '">' + (LANG === "en" ? "RU" : "EN") + "</button></div>";
-function thBind() { document.querySelectorAll("#thsw [data-th]").forEach((b) => (b.onclick = () => { PREF.theme = b.dataset.th; savePrefs(); hap("s"); document.querySelectorAll("#thsw [data-th]").forEach((x) => x.classList.toggle("on", x === b)); })); langBind(document.getElementById("thsw") || document); }
+function thBind() {
+  document.querySelectorAll("#thsw [data-th]").forEach((b) => (b.onclick = () => {
+    // В шапке телефона виден только текущий вариант: нажатие — следующий (система → светлая → тёмная)
+    const o = ["", "light", "dark"], t = b.closest("#hx") ? o[(o.indexOf(PREF.theme || "") + 1) % 3] : b.dataset.th;
+    PREF.theme = t; savePrefs(); hap("s");
+    document.querySelectorAll("#thsw [data-th]").forEach((x) => x.classList.toggle("on", x.dataset.th === t));
+  }));
+  langBind(document.getElementById("thsw") || document);
+}
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
-  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div><div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(inf.host) + "</span></div>" +
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div><div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
     "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
+    // Стопка писем: заполняет место между возможностями и QR (на низких экранах скрыта)
+    '<div class="axil" aria-hidden="true">' + [0, 1, 2].map((i) => '<div class="axl l' + i + '"><span class="axav"></span><div><i></i><i></i><i></i></div>' + (i ? "" : '<em>новое</em>') + "</div>").join("") + "</div>" +
     (qr ? '<div class="axq" id="axq"><div class="axqc" id="axqc"><div class="sk" style="width:132px;height:132px;margin:0"></div></div><div><b>' + MXI("", "") + " Вход по QR-коду</b><small>Наведите камеру телефона, подтвердите вход в боте MAX — сайт откроется сам.</small><div class=\"rst wait\" id=\"axqs\">Готовлю код…</div></div></div>" : "") +
     "</div></aside>";
 }
-async function qrInline() {
+async function qrInline(n) {
+  n = n || 0;
   const box = $("#axqc"), st = $("#axqs"); if (!box) return;
   let s;
   try { s = await pre("wlstart"); } catch (x) { st.className = "rst bad"; st.textContent = x.message; return; }
   const sv = String(s.svg || ""), i = sv.indexOf("<svg");
-  box.innerHTML = i >= 0 ? sv.slice(i) : ""; st.className = "rst wait"; st.textContent = "Ждём подтверждения в MAX…";
+  const lg = ($("#hd .logo") || {}).src || "";
+  box.innerHTML = (i >= 0 ? sv.slice(i) : "") + (lg ? '<img class="axql" alt="" src="' + lg + '">' : ""); st.className = "rst wait axpl"; st.innerHTML = "<i></i>Ждём подтверждения в MAX…";
   const t0 = Date.now();
   while (box.isConnected && Date.now() - t0 < 590e3) {
     await new Promise((ok) => setTimeout(ok, 2500));
     if (!box.isConnected || document.hidden) continue;
     try { const r = await pre("wlpoll", { code: s.code, key: s.key }); if (r.wsid) { toast("Вход выполнен"); return loggedIn(); } }
-    catch (x) { st.className = "rst bad"; st.textContent = x.message; break; }
+    catch (x) { st.className = "rst bad"; st.textContent = x.message; n = 9; break; }
   }
   if (!box.isConnected) return;
+  if (n < 2 && !document.hidden && Date.now() - t0 >= 590e3) { box.innerHTML = '<div class="sk" style="width:132px;height:132px;margin:0"></div>'; st.className = "rst wait"; st.textContent = "Обновляю код…"; return qrInline(n + 1); }
   box.innerHTML = '<button class="sec" id="axqr">' + ic("refresh") + "Новый код</button>"; st.className = "rst"; st.textContent = "Код устарел";
   $("#axqr").onclick = () => { box.innerHTML = '<div class="sk" style="width:132px;height:132px;margin:0"></div>'; qrInline(); };
 }
+// Значки под формой входа: нажатие показывает, что они значат
+const LGFT = [["lock", "Шифрование HTTPS", "Пароль и письма передаются только в зашифрованном виде — их не прочитать по дороге, даже в чужом Wi-Fi."],
+  ["phone", "Как приложение", "Сайт можно установить на телефон или компьютер: значок на рабочем столе, отдельное окно и уведомления."],
+  ["server", "Свой сервер", "Почта хранится на собственном сервере, а не у крупного почтового сервиса: письма никто не анализирует для рекламы."]];
 // Пауза после неудачных входов: обратный отсчёт, форма недоступна
 function lockRun(until) {
   const box = $("#lglk"), B = $("#lgo"); if (!box) return;
@@ -89,26 +114,32 @@ async function vLogin(tab) {
   $("#tabs").hidden = true; fab(false);
   $("#ttl").textContent = "Почта";
   const M = $("#main");
-  M.innerHTML = SK.card(3);
+  M.innerHTML = SK.auth();
   let inf;
   try { inf = await pre("winfo", INV ? { inv: INV } : {}); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
-  $("#sub").textContent = inf.host;
+  $("#sub").textContent = domsTxt(inf.mdoms);
   const iv = inf.inv, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
+  // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
+  const ttlDom = (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
   const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
   const qr = wide() && inf.max && tab === "in";
+  // «С возвращением»: устройство помнит ящик прошлого входа (только если при входе стояло «Запомнить меня»)
+  const wb = (() => { try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); return o && /^[^@\s]+@[^@\s]+$/.test(o.a) ? o : null; } catch (x) { return null; } })();
   let c = "";
   if (tab === "in") {
-    c = (logo ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>Почта " + e(dom0) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
+    c = (logo ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
       (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
       (inf.max && !qr ? '<div class="lgmh">Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span></div>' : "") +
-      '<div class="card" id="lgc"><form id="lgf" autocomplete="on"><div class="lbl" style="margin-top:0">Адрес почты</div><input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '">' +
-      '<div class="lbl">Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password") + capsHtml +
+      '<div class="card" id="lgc"><form id="lgf" autocomplete="on">' +
+      (wb ? '<div class="lgwb" id="lgwb">' + avatar(wb.n || wb.a, wb.a) + '<div class="t"><small>С возвращением</small><b>' + e(wb.n || wb.a) + "</b>" + (wb.n ? "<span>" + e(wb.a) + "</span>" : "") + '</div><button type="button" class="sec" id="lgwx">Другой ящик</button></div>' : "") +
+      '<div id="lgaw"' + (wb ? " hidden" : "") + '><div class="lbl" style="margin-top:0">Адрес почты</div><div class="ifi">' + ic("mail") + '<input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '"' + (wb ? ' value="' + e(wb.a) + '"' : "") + "></div></div>" +
+      '<div class="lbl"' + (wb ? ' style="margin-top:0"' : "") + '>Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password", "lock") + capsHtml +
       '<label class="rmb"><input type="checkbox" id="lgr" checked><span>Запомнить меня на этом устройстве<small>Снимите на чужом компьютере — выход при закрытии браузера</small></span></label>' +
-      '<div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div><div class="lglnk" id="lglnk" hidden></div>' +
-      '<div class="btns"><button class="big" id="lgo" type="submit">' + ic("ok") + "Войти</button></div></form></div>" +
+      '<div class="lgerr" id="lgerr" role="alert" hidden></div><div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div><div class="lglnk" id="lglnk" hidden></div>' +
+      '<div class="btns"><button class="big' + (inf.max && !qr ? " sec" : "") + '" id="lgo" type="submit">' + ic("ok") + "<span>Войти</span></button></div></form></div>" +
       (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : "") +
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
-      '<div class="lgft"><span>' + ic("lock") + "Шифрование HTTPS</span><span>" + ic("phone") + "Как приложение</span><span>" + ic("server") + "Свой сервер</span></div>";
+      '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '</div><div class="lgfh" id="lgfh" hidden></div>';
   } else if (canReg) {
     c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
       : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
@@ -132,12 +163,20 @@ async function vLogin(tab) {
       '<div class="btns"><button class="sec" data-back="2">Назад</button><button class="big" id="rgo" disabled>' + ic("check") + "Создать ящик</button></div></section></div>" +
       '<div class="afoot"><span>Уже есть ящик? <a href="#" id="lgin">Войти</a></span></div></div>';
   } else {
-    c = "<h1>Почта " + e(dom0) + "</h1>" + '<div class="card">' + (inf.mode === "req" ? empty("clock", "Ящики выдаются по заявкам", inf.max ? "Заявку принимает бот MAX: войдите через MAX — откроется форма, а ответ администратора придёт в бот." : "Обратитесь к администратору сервера.")
+    c = "<h1>" + e(ttlDom) + "</h1>" + '<div class="card">' + (inf.mode === "req" ? empty("clock", "Ящики выдаются по заявкам", inf.max ? "Заявку принимает бот MAX: войдите через MAX — откроется форма, а ответ администратора придёт в бот." : "Обратитесь к администратору сервера.")
       : empty("lock", "Ящики выдаются по приглашению", "Попросите у администратора ссылку-приглашение.")) + "</div>" + (inf.mode === "req" && inf.max ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
       '<div class="afoot"><span><a href="#" id="lgin">Войти</a></span></div>';
   }
-  M.innerHTML = '<div class="auth"><div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + thSw() + c + "</div></div></div>";
+  const hx = $("#hx"); if (hx) hx.innerHTML = "";
+  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + thSw() + c + "</div></div></div>";
+  // Телефон: переключатель темы — значком в шапке, а не отдельной строкой над логотипом
+  if (!wide() && hx && $("#thsw")) hx.appendChild($("#thsw"));
   thBind();
+  M.querySelectorAll("[data-ft]").forEach((b) => (b.onclick = () => {
+    const h = $("#lgfh"), on = b.getAttribute("aria-expanded") !== "true";
+    M.querySelectorAll("[data-ft]").forEach((x) => x.setAttribute("aria-expanded", String(on && x === b)));
+    h.hidden = !on; if (on) { h.textContent = LGFT[Number(b.dataset.ft)][2]; h.classList.remove("in"); void h.offsetWidth; h.classList.add("in"); }
+  }));
   if (qr) qrInline();
   if ($("#lgm")) $("#lgm").onclick = maxLogin;
   if ($("#lgreg")) $("#lgreg").onclick = (ev) => { ev.preventDefault(); hap("s"); vLogin("reg"); };
@@ -146,22 +185,36 @@ async function vLogin(tab) {
   const F = $("#lgf");
   if (F) {
     const A = $("#lga"), P = $("#lgp"), B = $("#lgo");
-    pwBind(F); addrSug(A, inf.domains.length ? inf.domains : [dom0], P);
+    pwBind(F); addrSug(A, inf.domains.length ? inf.domains : [dom0], P, true);
     const lk = Number(sget(SS, "jsm_lock")) || 0;
-    if (lk > Date.now() / 1000) lockRun(lk); else setTimeout(() => A.focus(), 200);
+    if (lk > Date.now() / 1000) lockRun(lk); else setTimeout(() => (wb ? P : A).focus(), 200);
+    if ($("#lgwx")) $("#lgwx").onclick = () => { hap("s"); sset(LS, "jsm_lastbox", ""); $("#lgwb").remove(); $("#lgaw").hidden = false; A.value = ""; A.focus(); };
+    // Ошибка — у полей формы, а не всплывающим сообщением; исправили поле — ошибка уходит
+    const er = $("#lgerr");
+    const err = (t, fl) => {
+      er.hidden = false; er.innerHTML = ic("x") + "<span></span>"; er.lastChild.textContent = t;
+      F.querySelectorAll(".lbad").forEach((x) => x.classList.remove("lbad")); fl.forEach((x) => (x.closest(".ifi") || x).classList.add("lbad"));
+      F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake"); hap("n", "error");
+    };
+    [A, P].forEach((x) => x.addEventListener("input", () => { er.hidden = true; F.querySelectorAll(".lbad").forEach((y) => y.classList.remove("lbad")); }));
+    const done = (a) => {
+      if ($("#lgr").checked) sset(LS, "jsm_lastbox", JSON.stringify({ a: a, n: wb && wb.a === a ? wb.n || "" : "" })); else sset(LS, "jsm_lastbox", "");
+      B.classList.remove("ld"); B.classList.add("okd"); B.lastChild.textContent = "Готово";
+      setTimeout(() => loggedIn(), 380);
+    };
     F.onsubmit = async (ev) => {
       ev.preventDefault();
-      if (!A.value.trim() || !P.value) return toast("Введите адрес и пароль", true);
-      B.disabled = true;
+      if (!A.value.trim() || !P.value) { if (wb && !A.value.trim()) $("#lgaw").hidden = false; return err(!A.value.trim() ? "Введите адрес почты" : "Введите пароль", [!A.value.trim() ? A : P]); }
+      B.disabled = true; B.classList.add("ld"); er.hidden = true;
       try {
         const a0 = { addr: A.value.trim(), pass: P.value, rem: $("#lgr").checked }, r = await pre("wlogin", a0);
-        if (r.need2fa) { B.disabled = false; return tfaStep(a0, () => { P.value = ""; loggedIn(); }); }
-        P.value = ""; loggedIn();
+        if (r.need2fa) { B.disabled = false; B.classList.remove("ld"); return tfaStep(a0, () => { P.value = ""; done(a0.addr); }); }
+        P.value = ""; done(a0.addr);
       }
       catch (x) {
-        B.disabled = false;
+        B.disabled = false; B.classList.remove("ld");
         if (x.wait) { lockRun(Date.now() / 1000 + x.wait); return; }
-        fail(x); P.select(); F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake");
+        err(x.message, /адрес|ящик/i.test(x.message) && !/пароль/i.test(x.message) ? [A] : [A, P]); P.select();
         // Второй ящик, привязанный к профилю: у него свой пароль — проще войти основным адресом
         const ln = $("#lglnk");
         if (ln) { ln.hidden = !x.lnk; if (x.lnk) ln.innerHTML = ic("link") + "<div><b>Это ваш дополнительный ящик?</b><span>У него свой пароль. Войдите основным адресом — тем, к которому он привязан, — а между ящиками переключайтесь внутри. Новый пароль этому ящику может задать администратор.</span></div>"; }
@@ -249,7 +302,7 @@ function regWizard(M, inf, dom0, iv) {
 // Ящик создан на сайте: праздник, адрес крупно и что делать дальше
 function regWebDone(addr) {
   const M = $("#main");
-  M.innerHTML = '<div class="auth"><div class="authc rgdone"><div class="card rgok"><div class="cft">' + Array.from({ length: 34 }, (_, i) => '<i style="left:' + ((i * 37) % 100) + "%;animation-delay:" + ((i % 9) * 0.08).toFixed(2) + "s;background:hsl(" + ((i * 47) % 360) + ',80%,60%)"></i>').join("") + "</div>" +
+  M.innerHTML = '<div class="auth">' + ABG + '<div class="authc rgdone"><div class="card rgok"><div class="cft">' + Array.from({ length: 34 }, (_, i) => '<i style="left:' + ((i * 37) % 100) + "%;animation-delay:" + ((i % 9) * 0.08).toFixed(2) + "s;background:hsl(" + ((i * 47) % 360) + ',80%,60%)"></i>').join("") + "</div>" +
     '<div class="eic big">' + ic("check") + "</div><h2>Ящик готов!</h2>" +
     '<button class="rgad" id="rgad" title="Скопировать">' + e(addr) + ic("copy") + "</button>" +
     '<div class="muted" style="margin:10px 4px 0">Логин — этот адрес, пароль — тот, что вы придумали. Вы уже вошли.</div>' +
@@ -286,7 +339,8 @@ const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.s
 async function boot(prefsP) {
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? "Почта" : "JS Mail";
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
-  $("#sub").textContent = ME.host + (ME.name ? " · " + ME.name : "");
+  try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
+  $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   // Часовой пояс — с устройства, если человек его ещё не выбирал
   if (ME.prof && !ME.prof.tz && devTz()) call("myprofset", { tz: devTz() }).then((r) => { ME.prof = r.prof; }).catch(() => null);
   hdrX();

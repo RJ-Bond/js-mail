@@ -9,11 +9,21 @@ const SK = {
   mcard: () => '<div class="mcard"><div class="mci"><div class="mcf"><div class="mctop"><span class="sk" style="width:90px;opacity:.35;margin:0"></span></div><div class="mcrow"><div class="sk" style="width:104px;height:104px;border-radius:50%;opacity:.3;margin:0;flex:none"></div><div style="flex:1"><div class="sk" style="width:75%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div></div></div><div></div></div></div></div>',
   agrid: () => '<div class="agrid card3">' + '<button disabled style="opacity:1"><b><span class="sk" style="display:block;width:24px;height:24px;margin:0"></span></b><span class="sk" style="display:block;width:60%;margin:8px auto 0"></span></button>'.repeat(6) + "</div>",
   rows: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="tic sk" style="margin:0"></span><div class="t"><div class="sk" style="width:40%"></div><div class="sk" style="width:65%"></div></div></div>'.repeat(n || 4) + "</div>",
+  // Письмо: шапка с аватаром и темой, затем строки текста
+  letter: () => '<div class="card"><div class="sk" style="width:62%;height:20px"></div><div class="li" style="cursor:default;padding:10px 0 4px"><span class="av sk" style="margin:0;border-radius:50%"></span><div class="t"><div class="sk" style="width:45%"></div><div class="sk" style="width:30%"></div></div></div></div>' +
+    '<div class="card">' + [92, 100, 86, 97, 60, 0, 88, 74].map((w) => (w ? '<div class="sk" style="width:' + w + '%"></div>' : '<div style="height:10px"></div>')).join("") + "</div>",
+  // Вход: значок, заголовок, два поля и кнопка
+  auth: () => '<div class="auth"><div class="authc" style="max-width:420px"><span class="sk" style="display:block;width:76px;height:76px;border-radius:24px;margin:0 auto 16px"></span><div class="sk" style="width:50%;height:24px;margin:0 auto"></div><div class="sk" style="width:65%;margin:10px auto 22px"></div>' +
+    '<div class="card"><div class="sk" style="width:30%"></div><div class="sk" style="height:44px;border-radius:14px"></div><div class="sk" style="width:22%;margin-top:14px"></div><div class="sk" style="height:44px;border-radius:14px"></div><div class="sk" style="height:50px;border-radius:16px;margin-top:18px"></div></div></div></div>',
+  // Карточка с графиком
+  chart: () => '<div class="card"><div class="sk" style="width:30%"></div><div class="sk" style="height:56px;border-radius:12px;margin-top:10px"></div></div>',
   steps: () => '<div class="card">' + '<div class="step"><span class="sk" style="width:28px;height:28px;border-radius:50%;margin:0;flex:none"></span><div class="sc" style="flex:1"><div class="sk" style="width:45%"></div><div class="sk" style="width:80%"></div></div></div>'.repeat(3) + "</div>",
 };
 const SKEL = {
   dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
-  events: () => SK.list(7), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
+  events: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.chart() + SK.list(6),
+  // Страницы настроек: строка состояния и список пунктов
+  cfg: () => SK.card(1) + SK.rows(5), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
   my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + '<div class="ract">' + '<button disabled style="opacity:1"><b class="sk" style="margin:0 auto"></b><span class="sk" style="width:60%;height:10px;margin:8px auto 0;display:block"></span></button>'.repeat(4) + "</div>" + SK.rows(4),
   setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),
   // Профиль: шапка с кругом, две колонки карточек

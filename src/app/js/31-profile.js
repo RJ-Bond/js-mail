@@ -350,7 +350,7 @@ function nameSheet(cur, after) {
   I.onkeydown = (ev) => { if (ev.key === "Enter") m.querySelector("#pns").click(); };
   m.querySelector("#pns").onclick = async () => {
     if (!I.value.trim()) return toast("Введите имя", true);
-    try { const r = await call("myname", { name: I.value }); ME.name = r.name; $("#sub").textContent = ME.host + " · " + r.name; m.close(); toast("Имя сохранено"); after(); } catch (y) { fail(y); }
+    try { const r = await call("myname", { name: I.value }); ME.name = r.name; $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || ""; m.close(); toast("Имя сохранено"); after(); } catch (y) { fail(y); }
   };
   setTimeout(() => I.focus(), 300);
 }

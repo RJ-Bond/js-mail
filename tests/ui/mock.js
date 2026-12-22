@@ -16,7 +16,7 @@
     ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
   ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
   const R = {
-    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
+    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], mdoms: ["example.com", "example.org"], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
     dash: {
       services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
@@ -36,7 +36,7 @@
     ] },
     mymail: { subj: "Отчёт за ноябрь", from: "Анна Смирнова <anna@example.com>", fe: "anna@example.com", rt: "anna@example.com", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(600), role: "inbox",
       text: "Привет!\n\nОтправляю отчёт за ноябрь. Посмотри, пожалуйста, до пятницы — особенно раздел про продажи.\n\nСпасибо,\nАнна", att: [{ name: "отчёт-ноябрь.pdf", size: 482000, type: "application/pdf" }] },
-    winfo: { host: "mail.example.com", domains: ["example.com"], mode: "open", web: true, max: true, quota: 5 },
+    winfo: { host: "mail.example.com", mdoms: ["example.com", "example.org"], domains: ["example.com"], mode: "open", web: true, max: true, quota: 5 },
     box: { box: Object.assign({}, boxes[0], { fw: "", vac: false, sig: "", unread: 3 }) },
     box_more: {},
     events: { events: [] },
@@ -112,7 +112,17 @@
   R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
     return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
   const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
-  R.adm_bot = (a) => /people/.test(a.p || "") ? PEOPLE : ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } });
+  // Экран бота для страниц настроек: у каждой свой раздел (раньше на всех был «Бэкапы»)
+  const BOTS = { "e/sec:mail": ["📮", "Почта", "Очередь отправки пуста.\nЛимит: 300 писем в час на ящик.", [["📤 Очередь", "e/queue"], ["⚙️ Лимиты", "e/lim"]]],
+    "e/sec:guard": ["🛡", "Защита", "Fail2ban следит за подбором паролей.\nСпам-листы: 3 подключено.", [["🚫 Блокировки", "e/unban"], ["📋 Спам-листы", "e/rbl"]]],
+    "e/sec:net": ["🌐", "Домены и DNS", "Почтовых доменов: 1.\nПорты 25, 465, 587, 993 открыты.", [["🔎 Проверить DNS", "e/dns"], ["🔌 Порты", "e/ports"]]],
+    "e/updates": ["🔄", "Обновления", "JS Mail и контейнеры свежие.\nDebian: есть 7 обновлений.", [["⬆️ Обновить Debian", "e/apt"]]],
+    "e/ssl": ["🔒", "SSL", "Сертификат действует ещё 62 дня и продлевается сам.", [["🔁 Продлить сейчас", "e/ssl:renew"]]],
+    "e/sec:notify": ["🔔", "Оповещения", "Присылаю в MAX: проблемы, бэкапы, входы с новых мест.", [["✏️ Что присылать", "e/ntf"]]],
+    "e/sec:server": ["🖥", "Сервер", "Работает 20 ч 8 мин · диск занят на 35%.", [["🔁 Перезагрузить", "e/reboot"], ["📄 Состояние", "e/st"]]] };
+  R.adm_bot = (a) => { if (/people/.test(a.p || "")) return PEOPLE; const b = BOTS[a.p];
+    if (b) return { scr: { text: "<i>Панель › " + b[1] + "</i>\n" + b[0] + " <b>" + b[1] + "</b>\n\n" + b[2], attachments: [{ type: "inline_keyboard", payload: { buttons: [b[3].map((x) => ({ type: "callback", text: x[0], payload: x[1] })), [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
+    return ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждую ночь в 03:00.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "☁️ Настроить S3", payload: "e/bk:s3" }, { type: "callback", text: "▶️ Бэкап сейчас", payload: "e/bk:run" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } }); };
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
   R.adm_sigtpl = (a) => (a.op === "get" ? { tpl: { text: "С уважением,\n{name}\n{addr}", logo: "" } } : { ok: true, message: "Готово" });
@@ -183,6 +193,7 @@
   // Привязанный ящик: «Мой ящик» с acc — его сводка; lnadm — администратору предложен ящик на другом домене
   const MY0 = R.my; R.my = (x) => (x && x.acc ? { box: Object.assign({}, MY0.box, { a: x.acc, q: 0, used: 2.1e8, unread: 2, lfrom: "Книжный клуб", ask: null }) } : MY0);
   if (P.get("lnadm")) R.mylinks = () => ({ list: [], sug: ["admin@example.org"], adm: true });
+  if (P.get("lastbox")) localStorage.setItem("jsm_lastbox", JSON.stringify({ a: "ivan@example.com", n: "Иван Петров" }));
   if (P.get("lnkfail")) R.wlogin = () => ({ error: "Неверный адрес или пароль", left: 4, lnk: true });
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
