@@ -174,6 +174,8 @@ login_scan() {
     fi
     (( first )) && continue
     printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$acct" "$ip" "$org" >>"$BASE_DIR/new-logins.log"
+    # Почтовая программа (IMAP, POP3, SMTP) с верным паролем — не тревога: в журнал и панель попадает, а в бот и на почту — нет
+    scan_port_client "$lst" && continue
     key="$acct $ip"
     [[ " ${alerts[*]} " == *"|$key|"* ]] && continue
     alerts+=("|$key|$lst|$org")
