@@ -147,6 +147,7 @@ async function vCfg(k) {
       '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
   if (k === "c_access") h += '<div class="card acx" id="acx">' + SK.card(3) + "</div>";
+  if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(2) + "</div>";
   h += '<div id="cfgx"></div>';
   if (c[3]) h += '<div id="cfgb">' + SK.card(4) + "</div>";
   const M = $("#main");
@@ -156,9 +157,26 @@ async function vCfg(k) {
   cfgExtra(k, M.querySelector("#cfgx"));
   if (M.querySelector("#wmcp")) M.querySelector("#wmcp").onclick = () => copyText(d.wm.url, "Адрес веб-почты скопирован");
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
+  if (k === "c_server") slowCard(M.querySelector("#slw"));
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
   if (c[3]) botView(M.querySelector("#cfgb"), c[3], { home: true, top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   cfgBadges();
+}
+// «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
+const SLOWN = { multi: "Открытие страницы", me: "Вход и профиль", my: "Мой ящик", my_more: "Мой ящик — лента", mymails: "Список писем", mymail: "Письмо",
+  myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_health: "Проверка сервера", adm_stats: "Статистика",
+  mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль" };
+async function slowCard(el) {
+  if (!el) return;
+  let r; try { r = await call("adm_slow"); } catch (x) { el.remove(); return; }
+  if (!el.isConnected) return;
+  const sec = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1).replace(".", ",") + " с" : ms + " мс");
+  const cls = (ms) => (ms >= 3000 ? "bad" : ms >= 1200 ? "warn" : "ok");
+  if (!r.n) { el.innerHTML = '<h2>' + ic("zap") + ' Скорость панели</h2><div class="muted">Запросов за сутки ещё не было — данные появятся, когда панелью попользуются.</div>'; return; }
+  el.innerHTML = '<div class="chead"><h2>' + ic("zap") + ' Скорость панели <span class="muted" style="font-weight:400">· сутки</span></h2></div>' +
+    '<div class="slwk"><div><b class="' + cls(r.p50) + '">' + sec(r.p50) + '</b><small>обычный ответ</small></div><div><b class="' + cls(r.p95) + '">' + sec(r.p95) + '</b><small>95 из 100 быстрее</small></div><div><b>' + r.n + "</b><small>" + plural(r.n, "запрос", "запроса", "запросов") + "</small></div></div>" +
+    '<div class="slwl">' + r.top.map((x) => '<div class="slwr"><div class="t"><b>' + e(SLOWN[x.a] || x.a) + '</b><small>' + x.n + " " + plural(x.n, "раз", "раза", "раз") + " · обычно " + sec(x.p50) + " · дольше всего " + sec(x.max) + '</small></div><span class="pill ' + cls(x.p95) + '">' + sec(x.p95) + "</span></div>").join("") + "</div>" +
+    '<div class="muted slwh">Справа — время, быстрее которого отвечают 95 запросов из 100. Больше 3 секунд — повод проверить нагрузку сервера («Процессор», «Память» выше).</div>';
 }
 // Телефон: все настройки списком, со значками и строкой состояния
 async function vCfgMore() {

@@ -1,11 +1,11 @@
 // JS Mail: события MAX (webhook) и веб-панель / мини-приложение MAX.
 // Запросы панели проверяются здесь (подпись MAX или одноразовая ссылка из бота),
 // а выполняет их сервер: запрос — файлом в /spool/req, ответ — файлом из /spool/resp.
-const http = require('http'), https = require('https'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib');
+const http = require('http'), https = require('https'), fs = require('fs'), crypto = require('crypto'), zlib = require('zlib'), dns = require('dns'), net = require('net');
 const HOOK = '/js-mail-max/' + (process.env.HOOK_PATH || 'off'), SECRET = Buffer.from(process.env.HOOK_SECRET || '');
 const TOKEN = process.env.MAX_BOT_TOKEN || '', WEB = process.env.WEB_ON === '1', APP = '/js-mail-app/', SP = process.env.JSM_SPOOL || '/spool';
 let n = 0, PAGE = null;
-for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up', 'push-out', 'push-subs']) fs.mkdirSync(SP + '/' + d, { recursive: true });
+for (const d of ['in', 'req', 'resp', 'files', 'tokens', 'app', 'up', 'push-out', 'push-subs', 'ico']) fs.mkdirSync(SP + '/' + d, { recursive: true });
 const same = (v, b) => { const a = Buffer.from(String(v || '')); return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const uniq = () => Date.now() + '-' + String(n++ % 1000000).padStart(6, '0');
 const put = (dir, body) => {
@@ -223,6 +223,62 @@ setInterval(() => {
   for (const [k, v] of pres) if (now - v.t > 600e3) pres.delete(k);
 }, 60e3);
 
+// Значки сайтов отправителей (favicon) для кружков в списке писем: сервер сам берёт /favicon.ico у домена
+// отправителя и держит неделю в кэше. Только публичные адреса (не локальная сеть), только PNG/ICO/GIF/JPEG/WebP
+// (SVG — нет: открытый напрямую, он выполнялся бы на нашем адресе), до 64 КБ, не больше 60 новых доменов в минуту.
+const ICO_TTL = 7 * 86400e3, icoWait = new Map();
+let icoMin = 0, icoN = 0;
+const ipPublic = (ip) => {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)));
+  }
+  const s = ip.toLowerCase();
+  if (s.startsWith('::ffff:')) return ipPublic(s.slice(7));
+  return !(s === '::' || s === '::1' || /^f[cd]/.test(s) || /^fe[89ab]/.test(s) || s.startsWith('ff'));
+};
+const icoKind = (b) => (b.length < 8 ? '' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 ? 'image/x-icon'
+  : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : '');
+function icoGet(host, path, hops, cb) {
+  dns.lookup(host, { all: true }, (er, as) => {
+    const a = !er && as && as.find((x) => ipPublic(x.address));
+    if (!a || as.some((x) => !ipPublic(x.address))) return cb(null);
+    let done = false;
+    const end = (v) => { if (!done) { done = true; cb(v); } };
+    const rq = https.get({ host, servername: host, path, timeout: 4000, headers: { 'User-Agent': 'Mozilla/5.0 (JS Mail favicon)', Accept: 'image/*' },
+      lookup: (h, o, c) => (o && o.all ? c(null, [{ address: a.address, family: a.family }]) : c(null, a.address, a.family)) }, (rs) => {
+      const loc = rs.headers.location;
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && loc && hops > 0) {
+        rs.resume();
+        try { const u = new URL(loc, 'https://' + host + path); if (u.protocol !== 'https:') return end(null); return icoGet(u.hostname, u.pathname + u.search, hops - 1, end); } catch (x) { return end(null); }
+      }
+      if (rs.statusCode !== 200) { rs.resume(); return end(null); }
+      const ch = []; let sz = 0;
+      rs.on('data', (d) => { sz += d.length; if (sz > 65536) { rq.destroy(); end(null); } else ch.push(d); });
+      rs.on('end', () => { const b = Buffer.concat(ch); end(icoKind(b) ? b : null); });
+      rs.on('error', () => end(null));
+    });
+    rq.on('timeout', () => { rq.destroy(); end(null); });
+    rq.on('error', () => end(null));
+  });
+}
+function ico(res, dom) {
+  const f = SP + '/ico/' + dom, out = (b) => (b ? send(res, 200, icoKind(b), b, { 'Cache-Control': 'private, max-age=604800', 'Content-Security-Policy': "default-src 'none'" }) : send(res, 404, 'text/plain', 'Not found', { 'Cache-Control': 'private, max-age=86400' }));
+  fs.stat(f, (er, st) => {
+    if (!er && Date.now() - st.mtimeMs < ICO_TTL) return fs.readFile(f, (e2, b) => out(e2 || !b.length ? null : b));
+    if (icoWait.has(dom)) return icoWait.get(dom).push(out);
+    const m = Math.floor(Date.now() / 60e3); if (m !== icoMin) { icoMin = m; icoN = 0; }
+    if (++icoN > 60) return out(null);
+    icoWait.set(dom, [out]);
+    // Сначала сам домен, потом с www (у многих favicon только там)
+    icoGet(dom, '/favicon.ico', 2, (b) => {
+      const fin = (b2) => { fs.writeFile(f, b2 || '', () => null); const l = icoWait.get(dom) || []; icoWait.delete(dom); l.forEach((o) => o(b2)); };
+      if (b || dom.startsWith('www.')) return fin(b);
+      icoGet('www.' + dom, '/favicon.ico', 2, fin);
+    });
+  });
+}
+
 // Пуш-уведомления администратору (Web Push, RFC 8291/8292): сервер кладёт файл в push-out,
 // здесь он шифруется для каждого подписанного браузера и отправляется его службе пушей
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -392,6 +448,8 @@ http.createServer((req, res) => {
     // Логотип в подписи письма: открывается у получателей, поэтому без входа и надолго в кэше
     if (req.method === 'GET' && /^sig\/[a-f0-9]{24}\.png$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=31536000, immutable' })));
+    const ic = /^ico\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\.img$/.exec(rest);
+    if (req.method === 'GET' && ic && ic[1].length <= 100) return ico(res, ic[1]);
     // Фото профиля из MAX: имя файла случайное, меняется вместе с фото
     const av = /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.exec(rest);
     if (req.method === 'GET' && av)

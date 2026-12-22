@@ -271,10 +271,16 @@ st_sync_domains() {
     [[ -n "$name" ]] && ! is_mail_domain "$name" || continue
     if [[ "$old_doms" == *" $name "* ]]; then
       # Сразу после перезапуска Stalwart удаление иногда не проходит, а переезд администратора
-      # Stalwart учитывает не сразу («Object is linked») — пробуем до полутора минут
-      for _ in $(seq 1 30); do
+      # Stalwart учитывает не сразу («Object is linked») — пробуем до полутора минут; не помогло за
+      # полминуты — перезапускаем Stalwart (после перезапуска связи перечитываются) и пробуем дальше
+      local i
+      for i in $(seq 1 30); do
         rc=0; st_delete_domain "$id" || rc=$?
         [[ $rc -eq 1 ]] || break
+        if [[ $i -eq 10 ]]; then
+          [[ -z "$acc_id" ]] || st_cli update account "$acc_id" --field domainId="$main_id" >/dev/null 2>&1 || true
+          docker restart stalwart-mail >/dev/null 2>&1 && stalwart_wait
+        fi
         sleep 3
       done
       if [[ $rc -eq 1 ]]; then

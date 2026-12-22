@@ -6,7 +6,7 @@ const SK = {
   hero: () => '<div class="hero"><div class="sk" style="width:120px;height:120px;border-radius:50%;margin:0 auto;opacity:.4"></div></div>',
   mrows: (n) => '<div class="sk" style="width:32%;height:14px;margin-top:2px"></div>' + '<div class="ml" style="animation:none"><span class="avw"><span class="av sk" style="margin:0;border-radius:50%"></span></span><div class="t"><div class="sk" style="width:50%;margin-top:4px"></div><div class="sk" style="width:85%"></div></div></div>'.repeat(n || 6),
   chips: (n) => '<span class="sk" style="display:inline-block;width:110px;height:36px;border-radius:99px;margin:0"></span>'.repeat(n || 4),
-  mcard: () => '<div class="mcard"><div class="mci"><div class="mcf"><div class="mctop"><span class="sk" style="width:90px;opacity:.35;margin:0"></span></div><div class="mcrow"><div class="sk" style="width:104px;height:104px;border-radius:50%;opacity:.3;margin:0;flex:none"></div><div style="flex:1"><div class="sk" style="width:75%;height:18px;opacity:.35"></div><div class="sk" style="width:60%;opacity:.3"></div></div></div><div></div></div></div></div>',
+  mcard: () => '<div class="mcard"><div class="mci"><div class="mcf"><div class="mctop"><span class="sk" style="width:90px;opacity:.35;margin:0"></span></div><div class="mct"><div class="sk" style="width:55%;height:20px;opacity:.35"></div><div class="sk" style="width:40%;opacity:.3"></div></div><div class="mcst">' + '<div class="mcs1"><span class="sk" style="width:50%;height:18px;opacity:.35;margin:0"></span><span class="sk" style="width:80%;height:9px;opacity:.3;margin:6px 0 0"></span></div>'.repeat(3) + "</div></div></div></div>",
   agrid: () => '<div class="agrid card3">' + '<button disabled style="opacity:1"><b><span class="sk" style="display:block;width:24px;height:24px;margin:0"></span></b><span class="sk" style="display:block;width:60%;margin:8px auto 0"></span></button>'.repeat(6) + "</div>",
   rows: (n) => '<div class="card">' + '<div class="li" style="cursor:default"><span class="tic sk" style="margin:0"></span><div class="t"><div class="sk" style="width:40%"></div><div class="sk" style="width:65%"></div></div></div>'.repeat(n || 4) + "</div>",
   // Письмо: шапка с аватаром и темой, затем строки текста
@@ -40,16 +40,25 @@ function avatar(name, addr, ph, hue) {
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
   let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
   if (Number.isFinite(hue)) h = hue;
-  return '<span class="av" style="background:' + avBg(h) + '">' + e(ini) + "</span>";
+  // Письмо от сайта или компании — поверх букв значок сайта (сервер берёт favicon домена; не нашёлся — остаются буквы)
+  const dm = icoDom(addr);
+  return '<span class="av" style="background:' + avBg(h) + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
 }
-// Кольцо заполнения: доля 0..1, подписи в центре
-function ring(frac, t1, t2, col) {
-  const c = 2 * Math.PI * 15, f = Math.max(0.02, Math.min(1, frac || 0));
-  return '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.4"/>' +
-    '<circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="' + (col || "#fff") + '" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 ' + c.toFixed(1) + '" data-da="' + (c * f).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +
-    '<text x="18" y="18" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fff">' + e(t1) + "</text>" +
-    '<text x="18" y="23.5" text-anchor="middle" font-size="3.4" fill="#fff" opacity=".85">' + e(t2) + "</text></svg>";
-}
+// Домен для значка: не почтовые службы людей (gmail, mail.ru…) и не свои домены; адрес рассылки (news.steam.com) — до домена сайта
+const FREEM = /^(gmail|googlemail|yandex|ya|mail|bk|inbox|list|internet|rambler|lenta|autorambler|ro|outlook|hotmail|live|msn|icloud|me|mac|yahoo|ymail|aol|proton|protonmail|pm|gmx|web|zoho|tutanota|tuta|qq|163|126|ukr|i)\.[a-z.]+$/;
+const icoDom = (addr) => {
+  const m = /@([a-z0-9.-]+\.[a-z]{2,24})$/i.exec(String(addr || "").trim());
+  if (!m || PREVIEW || (typeof PREF === "object" && PREF && PREF.noico)) return "";
+  let d = m[1].toLowerCase();
+  const own = (typeof ME === "object" && ME && ME.mdoms) || [];
+  if (own.some((x) => d === x || d.endsWith("." + x))) return "";
+  const p = d.split("."), two = /^(co|com|org|net|gov|edu|ac|msk|spb)$/.test(p[p.length - 2] || "") && p.length > 2;
+  d = p.slice(two ? -3 : -2).join(".");
+  return FREEM.test(d) ? "" : d;
+};
+// Значок загрузился — показываем его на белом кружке; нет — убираем, остаются буквы
+document.addEventListener("load", (ev) => { const t = ev.target; if (t && t.classList && t.classList.contains("avi")) { if (t.naturalWidth < 8) t.remove(); else t.parentNode.classList.add("avok"); } }, true);
+document.addEventListener("error", (ev) => { const t = ev.target; if (t && t.classList && t.classList.contains("avi")) t.remove(); }, true);
 // Цвет нагрузки: зелёный — норма, жёлтый — много, красный — на пределе
 const cpuCol = (p) => (p >= 90 ? "var(--bad)" : p >= 70 ? "var(--warn)" : "var(--ok)");
 // График процессора и памяти за сутки (точка раз в 10 минут): заливка, оси, подсказка под пальцем или мышью

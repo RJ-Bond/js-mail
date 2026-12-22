@@ -16,7 +16,8 @@ mkdirSync(OUT, { recursive: true });
 // Страница как у build.sh: index.html + app.css + части app.js; перед стилями — подставной сервер
 let html = readFileSync(join(SRC, "index.html"), "utf8");
 const js = readFileSync(join(SRC, "app.js"), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => readFileSync(join(SRC, l.slice(10).trim()), "utf8")).join("");
-html = html.replace("@@include app.css", () => readFileSync(join(SRC, "app.css"), "utf8")).replace("@@include app.js", () => js);
+const css = readFileSync(join(SRC, "app.css"), "utf8").split("\n").map((l) => (l.startsWith("@@include ") ? readFileSync(join(SRC, l.slice(10).trim()), "utf8") : l + "\n")).join("");
+html = html.replace("@@include app.css", () => css).replace("@@include app.js", () => js);
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
 html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
@@ -64,6 +65,8 @@ const SC = [
   ["adm-dns-dkim", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dkc").scrollIntoView({block: "start"})'],
   ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
+  ["my-lasso", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const rs = document.querySelectorAll("#mlist .ml[data-mid]"), a = rs[0].querySelector(".avw").getBoundingClientRect(), z = rs[3].getBoundingClientRect(); rs[0].querySelector(".avw").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: a.left + 5, clientY: a.top + 5 })); document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: a.left + 260, clientY: z.top + 10 })); await new Promise((r) => setTimeout(r, 400))'],
+  ["my-home-xl", "", [1920, 1080], U("my")], ["my-acc-xl", "", [1920, 1080], U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelectorAll("#myaccs .myac")[1].click(); await new Promise((r) => setTimeout(r, 1500))'],
   ["my-fmenu-trash", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'#fseg [data-f="f5"]\').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); await new Promise((r) => setTimeout(r, 700))'],
   ["my-fmenu-own", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'#fseg [data-f="f6"]\').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); await new Promise((r) => setTimeout(r, 700))'],
   ["my-fclear-ask", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'#fseg [data-f="f5"]\').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); await new Promise((r) => setTimeout(r, 700)); document.querySelector(\'[data-fo="clear"]\').click(); await new Promise((r) => setTimeout(r, 700))'],
@@ -77,8 +80,8 @@ const SC = [
   ["my-accs", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500))'],
   ["my-accs-m", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500))'],
   ["my-acc-hdr", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#hacc").click(); await new Promise((r) => setTimeout(r, 600))'],
-  ["my-acc-back", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mbk").click(); await new Promise((r) => setTimeout(r, 1500)); if (document.querySelector(".myac.on").dataset.acc !== "") throw new Error("не вернулся к основному")'],
-  ["my-acc-main", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mmain").click(); await new Promise((r) => setTimeout(r, 1500)); if (!document.querySelector(\'.myac[data-acc="anna@example.org"] .myst.on\')) throw new Error("звёздочка не горит")'],
+  ["my-acc-back", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mbk").click(); await new Promise((r) => setTimeout(r, 1500)); if (document.querySelector(".myac.on").dataset.acc !== "") throw new Error("не вернулся к основному")'],
+  ["my-acc-main", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"] .myst\').click(); await new Promise((r) => setTimeout(r, 1500)); if (!document.querySelector(\'.myac[data-acc="anna@example.org"] .myst.on\')) throw new Error("звёздочка не горит")'],
   ["my-acc-newdev", "mainb=anna@example.org", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); await new Promise((r) => setTimeout(r, 1500)); if (!document.querySelector(\'.myac.on[data-acc="anna@example.org"]\')) throw new Error("на новом устройстве открылся не основной")'],
   ["my-acc-remember", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500)); document.querySelector(\'.myac[data-acc="anna@example.org"]\').click(); await new Promise((r) => setTimeout(r, 1500)); if (String(localStorage.getItem("jsm_myacc:admin@example.com")).split("\\n")[0] !== "anna@example.org") throw new Error("выбор не запомнен")'],
   ["my-lnsug-adm", "lnadm=1", D, U("my") + '; await new Promise((r) => setTimeout(r, 1500))'],
@@ -110,6 +113,8 @@ const SC = [
   ["typed-part", "", W, '__f.askTyped("Удалить ящик навсегда?", "Письма удалятся.", "ivan@example.com", "Удалить"); await new Promise((r) => setTimeout(r, 300)); const i = document.querySelector(".askin"); i.value = "ivan@exa"; i.dispatchEvent(new Event("input")); await new Promise((r) => setTimeout(r, 400))'],
   ["adm-access-m-end", "", W, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); window.scrollTo(0, document.body.scrollHeight); await new Promise((r) => setTimeout(r, 500))'],
   ["en-home", "lang=en", D, U("my")], ["en-mail", "lang=en", W, '__mode(""); __mp()'], ["en-prof", "lang=en", W, U("prof")], ["en-setup", "lang=en", D, U("setup")], ["en-login", "s=login&lang=en", D, ""],
+  ["en-dash", "lang=en", D, A("dash")], ["en-boxes", "lang=en", D, A("boxes")], ["en-events", "lang=en", D, A("events")], ["en-guard", "lang=en", D, A("c_guard")],
+  ["en-reg", "s=login&lang=en", W, '__f.vLogin("reg")'], ["en-home-m", "lang=en", W, U("my")],
   ["lc-page", "s=login&lc=0123456789abcdef01234567&v=no", W, ""], ["lc-page-d", "s=login&lc=0123456789abcdef01234567", D, ""],
   ["lc-page-done", "s=login&lc=0123456789abcdef01234567&v=no", W, 'await new Promise((r) => setTimeout(r, 900)); window.confirm = () => true; document.querySelector("[data-lv=no]").click(); await new Promise((r) => setTimeout(r, 400)); const y = [...document.querySelectorAll(".askm button")].pop(); if (y) y.click(); await new Promise((r) => setTimeout(r, 900))'],
   ["my-acct", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector(".sbu").click(); await new Promise((r) => setTimeout(r, 900))'],
@@ -117,7 +122,7 @@ const SC = [
   ["my-setup-lnk", "", W, U("setup") + '; await new Promise((r) => setTimeout(r, 900)); const c = document.querySelector("#stlnk"); if (c) c.scrollIntoView()'],
   ["my-lc", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1800)); const c = document.querySelector(".lcc"); if (c) c.scrollIntoView()'],
   ["adm-access-bot", "", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 1500)); const c = document.querySelector("#cfgb"); if (c) c.scrollIntoView({ block: "center" })'],
-  ["adm-dark-boxes", "theme=dark", D, A("boxes")], ["adm-dark-events", "theme=dark", D, A("events")], ["adm-dark-cfg", "theme=dark", D, A("c_server")], ["adm-dark-stats", "theme=dark", D, A("r_stats")],
+  ["adm-dark-boxes", "theme=dark", D, A("boxes")], ["adm-dark-events", "theme=dark", D, A("events")], ["adm-dark-cfg", "theme=dark", D, A("c_server")], ["adm-server-m", "", W, A("c_server")], ["adm-dark-stats", "theme=dark", D, A("r_stats")],
   ["adm-wm", "", D, A("c_wm")], ["adm-wm-m", "", W, A("c_wm")], ["adm-access", "", D, A("c_access")], ["adm-access-m", "", W, A("c_access")], ["adm-upd-cfg", "", D, A("c_upd")], ["adm-guard", "", D, A("c_guard")], ["adm-guard-av", "av=1", D, A("c_guard")],
   ["adm-dns-ring", "twodom=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1500))'],
   ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
@@ -141,6 +146,15 @@ const AXE_RUN = '(async () => { const r = await axe.run({ exclude: [[".mci"]] },
   ' return JSON.stringify(((r.violations[0] || {}).nodes || []).map((n) => { const d = ((n.any || [])[0] || {}).data || {};' +
   ' return { t: n.target.join(" "), r: d.contrastRatio || 0, n: d.expectedContrastRatio || "", fg: d.fgColor || "", bg: d.bgColor || "", s: (n.html || "").replace(/\\s+/g, " ").slice(0, 90) }; })); })()';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Перевод: на экранах lang=en собираем видимый текст, оставшийся по-русски. Тексты писем, поля ввода и
+// данные подставного сервера (имена, темы писем — они и не переводятся) не считаются
+const I18N = new Map(), MOCKTXT = readFileSync(join(HERE, "mock.js"), "utf8");
+const I18N_RUN = '(() => { const SK = "[data-noen], .mbody, .mhtml, iframe, script, style, textarea, input, select, [contenteditable]", SA = "[data-noen], .mbody, .mhtml, iframe", out = new Set();' +
+  ' const vis = (el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";' +
+  ' const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;' +
+  ' while ((n = w.nextNode())) { const t = n.nodeValue.replace(/\\s+/g, " ").trim(), p = n.parentElement; if (t && /[а-яё]/i.test(t) && p && !p.closest(SK) && vis(p)) out.add(t); }' +
+  ' document.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => { if (el.closest(SA)) return; for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && /[а-яё]/i.test(v)) out.add(a + ": " + v); } });' +
+  ' return JSON.stringify([...out]); })()';
 
 async function shoot([name, qs, [w, h], act]) {
   const port = 9300 + Math.floor(Math.random() * 600), prof = mkdtempSync(join(tmpdir(), "jsm-ui-"));
@@ -172,6 +186,11 @@ async function shoot([name, qs, [w, h], act]) {
       if (r.result && r.result.exceptionDetails) errs.push("действие: " + ((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text));
       await sleep(1800);
     }
+    if (/(^|&)lang=en(&|$)/.test(qs)) {
+      const r = await cmd("Runtime.evaluate", { expression: I18N_RUN, returnByValue: true });
+      const v = r.result && r.result.result && r.result.result.value;
+      for (const t of v ? JSON.parse(v) : []) { const b = t.replace(/^(placeholder|title|aria-label): /, ""); if (!MOCKTXT.includes(b)) { if (!I18N.has(t)) I18N.set(t, []); I18N.get(t).push(name); } }
+    }
     const shot = await cmd("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
     if (AXE) {
@@ -196,5 +215,9 @@ if (AXE) {
   writeFileSync(join(OUT, "contrast.txt"), CONTRAST.map((x) => `${x.scr}\t${x.r}:1 (нужно ${x.n})\t${x.fg} на ${x.bg}\t${x.t}\t${x.s}`).join("\n") + "\n");
   console.log(`Контраст: замечаний ${CONTRAST.length}, из них ниже 3:1 — ${CONTRAST.filter((x) => x.r && x.r < 3).length} (tests/ui/out/contrast.txt)`);
 } else if (process.env.CONTRAST !== "0") console.log("Контраст не проверялся: нет axe-core (cd tests/ui && npm i --no-save axe-core)");
+if (SC.some((x) => x[0].includes(want) && /lang=en/.test(x[1]))) {
+  writeFileSync(join(OUT, "i18n.txt"), [...I18N].map(([t, s]) => `${t}\t${[...new Set(s)].join(", ")}`).sort().join("\n") + "\n");
+  console.log(`Перевод: на английских экранах осталось по-русски фраз — ${I18N.size} (tests/ui/out/i18n.txt)`);
+}
 console.log(bad ? `Экранов с ошибками: ${bad}` : "Ошибок JS нет. Скриншоты: tests/ui/out");
 process.exit(bad ? 1 : 0);

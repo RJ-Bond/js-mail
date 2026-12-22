@@ -143,11 +143,10 @@ function accStrip(host, L) {
   if (!host) return;
   if (L.length < 2) { host.innerHTML = ""; return; }
   host.innerHTML = '<div class="myaccs">' + L.map((x) => {
-    const a = accAddr(x), p = x.q > 0 ? Math.min(1, x.used / x.q) : 0;
+    const a = accAddr(x);
+    // Компактно: домен, адрес, счётчик; основной — закрашенная звёздочка (место — на карточке ящика ниже)
     return '<button class="myac' + (x.a === MYACC ? " on" : "") + '" data-acc="' + e(x.a) + '" style="' + toneCss(accTone(L, x.a)) + '"' + (x.a === MYACC ? ' aria-current="true"' : "") + ">" +
-      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + (x.a === MYMAIN ? '<i class="mymn">основной</i>' : "") + "</b><small>" + e(a) + "</small>" +
-      '<span class="myacq" title="' + (x.q > 0 ? "Занято " + Math.round(p * 100) + "%" : "Место не ограничено") + '"><i style="width:' + (x.q > 0 ? Math.max(3, Math.round(p * 100)) : 100) + '%"' + (x.q > 0 ? "" : ' class="inf"') + "></i></span>" +
-      '<small class="myacu">' + (x.q > 0 ? fmtB(x.used) + " из " + fmtB(x.q) : "занято " + fmtB(x.used)) + "</small></span>" +
+      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + "</b><small>" + e(a) + "</small></span>" +
       (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") +
       '<span class="myst' + (x.a === MYMAIN ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (x.a === MYMAIN ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (x.a === MYMAIN ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
   }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>' +

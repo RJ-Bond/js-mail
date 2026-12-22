@@ -315,3 +315,4 @@ jobs:
             --user 'ci2@example.net:CiBox_Pass_789' --mail-from ci2@example.net --mail-rcpt ci@example.net -T /tmp/ci.eml
           docker exec vps js-mail health || true
           docker exec vps bash /src/tests/web-api.sh ci@example.net
+          docker exec vps bash /src/tests/bot.sh ci@example.net

@@ -32,6 +32,8 @@ if command -v node >/dev/null 2>&1; then
   rm -f /tmp/js-mail-check.$$ /tmp/js-mail-app.$$.js
   if node tests/lint/css-dup.mjs >/tmp/js-mail-css.$$ 2>&1; then ok "CSS: классы не переопределяют раскладку друг друга"; else bad "CSS: один класс с разной раскладкой — переименуйте:"$'\n'"$(cat /tmp/js-mail-css.$$)"; fi
   rm -f /tmp/js-mail-css.$$
+  if node tests/lint/js-globals.mjs >/tmp/js-mail-glb.$$ 2>&1; then ok "JS: $(cat /tmp/js-mail-glb.$$)"; else bad "JS: $(cat /tmp/js-mail-glb.$$)"; fi
+  rm -f /tmp/js-mail-glb.$$
   # Приёмник webhook и панели: CSP по отпечаткам скриптов, вход сайта в cookie с HttpOnly
   if node -e 'process.exit(typeof fetch === "function" ? 0 : 1)' 2>/dev/null; then
     if node tests/hook.mjs >/tmp/js-mail-hook.$$ 2>&1; then ok "приёмник: CSP без 'unsafe-inline', вход в cookie ($(tail -n 1 /tmp/js-mail-hook.$$ | grep -oE '[0-9]+ из [0-9]+'))"
@@ -40,6 +42,8 @@ if command -v node >/dev/null 2>&1; then
   else skip "node без fetch (нужен 18+) — приёмник не проверен"; fi
   lost=$(for f in src/app/js/*.js; do grep -qx "@@include js/${f##*/}" src/app/app.js || echo "${f##*/}"; done)
   if [[ -z "$lost" ]]; then ok "все части src/app/js/ подключены"; else bad "не подключены в app.js: $(tr '\n' ' ' <<<"$lost")"; fi
+  lost=$(for f in src/app/css/*.css; do grep -qx "@@include css/${f##*/}" src/app/app.css || echo "${f##*/}"; done)
+  if [[ -z "$lost" ]]; then ok "все части src/app/css/ подключены"; else bad "не подключены в app.css: $(tr '\n' ' ' <<<"$lost")"; fi
 else
   skip "node не установлен — JS не проверен"
 fi

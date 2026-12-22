@@ -1,0 +1,160 @@
+/* Фон входа и регистрации: узор из конвертов по краям (к центру растворяется) и самолётики-письма */
+.auth{position:relative;isolation:isolate}
+.abg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.abg::before{content:"";position:absolute;inset:0;background:var(--acc);opacity:.17;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='60' viewBox='0 0 70 60'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='8' y='10' width='26' height='18' rx='3'/%3E%3Cpath d='m9 12 12 9 12-9'/%3E%3Crect x='42' y='36' width='20' height='14' rx='3' transform='rotate(-12 52 43)'/%3E%3C/g%3E%3C/svg%3E") 0 0/70px 60px repeat,radial-gradient(ellipse 60% 55% at 50% 50%,transparent 35%,#000 90%);
+  -webkit-mask-composite:source-in;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='60' viewBox='0 0 70 60'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='8' y='10' width='26' height='18' rx='3'/%3E%3Cpath d='m9 12 12 9 12-9'/%3E%3Crect x='42' y='36' width='20' height='14' rx='3' transform='rotate(-12 52 43)'/%3E%3C/g%3E%3C/svg%3E") 0 0/70px 60px repeat,radial-gradient(ellipse 60% 55% at 50% 50%,transparent 35%,#000 90%);
+  mask-composite:intersect}
+:root[data-theme=dark] .abg::before{opacity:.22}
+.abp{position:absolute;height:auto;color:#818cf8;opacity:.85;display:none}
+.abp.p2{transform:scaleX(-1);color:#a78bfa}
+.abp.p3{color:#c084fc}
+.abp.p4{transform:scaleX(-1) rotate(8deg);color:#a5b4fc}
+@media (min-width:700px){.abp{display:block}}
+@media (prefers-reduced-motion:no-preference){
+  .abp{animation:abpf 9s ease-in-out infinite}
+  .abp.p2{animation-delay:-3s}.abp.p3{animation-delay:-6s}.abp.p4{animation-delay:-1.5s}
+  @keyframes abpf{50%{translate:6px -8px}}
+}
+/* Экран входа: тема в шапке телефона — один значок, нажатие перебирает варианты */
+#hx .thsw{margin:0;padding:2px;border-radius:11px;background:var(--card);border:1px solid var(--line)}
+#hx .thsw button[data-th]:not(.on){display:none}
+#hx .thsw button{width:32px;height:30px}
+#hx .thsw button.on{box-shadow:none;background:none}
+/* Телефон: логотип, заголовок и форма — в одной стеклянной карточке поверх фона */
+@media (max-width:899px){
+  .auth>.authg>.authc,.auth>.authc{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--line);border-radius:28px;padding:26px 18px 20px;box-shadow:0 24px 60px -36px rgba(15,23,42,.45)}
+  .auth .authc .card{background:none;box-shadow:none;padding:0;border:0}
+  .auth .authl{width:72px;height:72px;border-radius:22px}
+}
+/* Иконки внутри полей */
+.ifi{position:relative}
+.ifi>.ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;margin:0;color:var(--mute);pointer-events:none;transition:color .15s;z-index:1}
+.ifi>input{padding-left:42px!important}
+.ifi:focus-within>.ico{color:var(--acc)}
+.ifi.lbad>input,.lbad input{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent)!important}
+.ifi.lbad>.ico{color:var(--bad)}
+/* Ошибка входа — у формы */
+.lgerr{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad);font-size:13.5px;font-weight:600;text-align:left;animation:fin .2s ease both}
+.lgerr[hidden]{display:none}
+.lgerr .ico{width:16px;height:16px;margin:2px 0 0;flex:none}
+/* Домены кнопками под полем адреса */
+.acl.achip{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;background:none;border:0;box-shadow:none;margin:8px 0 0;overflow:visible}
+.acl.achip button{all:unset;cursor:pointer;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:600;background:var(--tint);color:var(--acc);border:1px solid transparent}
+.acl.achip button.on{border-color:var(--acc)}
+.acl.achip button:hover,.acl.achip button:focus-visible{background:var(--acc);color:#fff}
+.acl.achip button+button{border-top:1px solid transparent}
+.acl.achip button.on+button{border-top-color:transparent}
+.acl.achip .achh{color:var(--mute);font-size:11.5px;margin-left:2px}
+@media (hover:none){.acl.achip .achh{display:none}}
+/* Кнопка входа: крутилка во время проверки, галочка при успехе */
+#lgo.ld{pointer-events:none}
+#lgo.ld>.ico{display:none}
+#lgo.ld::before{content:"";width:17px;height:17px;margin-right:8px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ddsp .7s linear infinite;flex:none}
+#lgo.okd{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
+#lgo.okd>.ico{animation:pp .35s cubic-bezier(.2,1.4,.4,1) both}
+#lgo[disabled]:not(.ld){opacity:.6}
+/* «С возвращением» */
+.lgwb{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--tint);margin:0 0 4px;text-align:left}
+.lgwb .av{width:42px;height:42px;flex:none;font-size:15px}
+.lgwb .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.lgwb small{font-size:12px;color:var(--mute)}
+.lgwb b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgwb .t span{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgwb button{flex:none;padding:8px 11px;font-size:12.5px;border-radius:11px}
+#lgaw[hidden]{display:none}
+/* Значки под формой — кнопки с пояснением */
+.lgft button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:99px;font-size:12px;color:var(--mute);transition:background .15s,color .15s}
+.lgft button:hover,.lgft button:focus-visible,.lgft button[aria-expanded=true]{background:var(--tint);color:var(--ink)}
+.lgft .ico{width:14px;height:14px;margin:0;color:var(--acc)}
+.lgfh{margin:2px auto 6px;max-width:340px;font-size:12.5px;line-height:1.45;color:var(--mute);text-align:center}
+.lgfh.in{animation:fin .2s ease both}
+.lgfh[hidden]{display:none}
+/* Разделитель «— или —» в одну строку */
+.authc .orl{display:flex!important;width:auto}
+.authc .orl>span{flex:none;white-space:nowrap}
+/* Появление карточки и мягкое свечение логотипа */
+@media (prefers-reduced-motion:no-preference){
+  .auth .authg,.auth>.authc{animation:authin .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes authin{from{opacity:0;transform:translateY(16px) scale(.985)}}
+  .authl{animation:pp .5s cubic-bezier(.2,1.4,.4,1) both,authgl 4s ease-in-out .6s infinite}
+  @keyframes authgl{50%{box-shadow:0 18px 46px -10px rgba(139,92,246,.7)}}
+}
+/* QR в витрине: логотип в центре, пульсирующая точка ожидания */
+.axqc{position:relative}
+.axql{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:7px;background:#fff;padding:2px;box-shadow:0 0 0 3px #fff}
+.axq .rst.axpl{display:flex;align-items:center;gap:7px}
+.axq .rst.axpl>i{width:8px;height:8px;border-radius:50%;background:#86efac;flex:none;animation:lp 1.6s infinite}
+/* Витрина: стопка писем между возможностями и QR */
+.axil{display:none}
+@media (min-width:900px) and (min-height:780px){
+  .axil{display:block;position:relative;height:150px;margin:auto 0 -6px 8px;max-width:330px}
+  .axl{position:absolute;left:0;right:0;display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .axl.l0{top:46px;z-index:3;background:rgba(255,255,255,.24)}
+  .axl.l1{top:22px;transform:scale(.94);z-index:2;opacity:.75}
+  .axl.l2{top:0;transform:scale(.88);z-index:1;opacity:.5}
+  .axav{width:38px;height:38px;border-radius:50%;flex:none;background:linear-gradient(135deg,#fde68a,#f9a8d4)}
+  .axl>div{flex:1;display:flex;flex-direction:column;gap:7px}
+  .axl i{display:block;height:8px;border-radius:99px;background:rgba(255,255,255,.75)}
+  .axl i:nth-child(1){width:45%}.axl i:nth-child(2){width:85%;opacity:.7}.axl i:nth-child(3){width:65%;opacity:.5}
+  .axl em{font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#fff;color:#7c3aed;align-self:flex-start}
+  .authx .axq{margin-top:22px}
+}
+@media (min-width:900px) and (min-height:780px) and (prefers-reduced-motion:no-preference){
+  .axl.l0{animation:axlf 6s ease-in-out infinite}
+  @keyframes axlf{50%{translate:0 -6px}}
+}
+/* «Вход с нового места» по ссылке из письма: карточка по центру, фон — как у входа */
+.auth>.lcw{width:100%;margin:0 auto}
+@media (max-width:899px){.auth>.lcw .lcc{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}}
+/* Самолётики не заходят на карточку: только над и под ней и только на высоких экранах */
+.abp.p1{left:4%;top:14px}
+.abp.p2{right:5%;bottom:14px}
+.abp.p3{left:7%;bottom:18px}
+.abp.p4{right:9%;top:20px}
+.abp{width:calc(120px * var(--s))}
+@media (min-width:700px) and (max-height:999px){.abp{display:none}}
+#hx:has(>.thsw){display:flex;align-items:center;margin-left:auto}
+/* Компьютер: боковая панель — под шапкой, с закруглённым верхним углом */
+@media (min-width:900px){.page{top:var(--hdh,0px);border-top:1px solid var(--line);border-top-left-radius:20px}}
+/* Окна на компьютере: крестик в углу, кнопки действий справа */
+.sheet>.shx{display:none}
+@media (min-width:900px){
+  .sheet{position:relative}
+  .sheet>.shx{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:14px;right:14px;width:34px;height:34px;padding:0;border-radius:11px;background:var(--bg)!important;color:var(--mute)!important;box-shadow:none!important;z-index:2}
+  .sheet>.shx:hover{color:var(--ink)!important;background:var(--tint)!important}
+  .sheet>.shx .ico{width:17px;height:17px;margin:0}
+  .sheet>.shx~h3{padding-right:42px}
+  .sheet>.btns.shcl:has(>:only-child){display:none}
+  .sheet:not(.ask) .btns{justify-content:flex-end}
+}
+/* Ввод слова для необратимого действия: совпавшие буквы закрашены, опечатка — красным, совпало — зелёным */
+.tyb i{font-style:normal;transition:background .12s,color .12s;border-radius:3px}
+.tyb i.ok{background:var(--bad);color:#fff}
+.askin.tyin{border:1.5px solid color-mix(in srgb,var(--bad) 40%,var(--line));transition:border-color .15s,box-shadow .15s}
+.askin.tyin:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 16%,transparent)}
+.askin.tyin.bad{border-color:var(--bad);animation:shake .3s}
+.askin.tyin.good{border-color:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+/* «Почта» без открытого письма: клавиши — за значком «?», а не отдельной большой карточкой */
+details.mkeys{margin:18px auto 0;padding:0;border:0;display:block;text-align:center}
+details.mkeys>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);color:var(--mute);font-weight:700;cursor:pointer;user-select:none}
+details.mkeys>summary::-webkit-details-marker{display:none}
+details.mkeys>summary:hover,details.mkeys[open]>summary{color:var(--acc);border-color:var(--acc);background:var(--tint)}
+details.mkeys[open]{display:grid;gap:7px;text-align:left;margin-top:14px;padding:14px 16px;border-radius:16px;border:1px dashed var(--line);position:relative}
+details.mkeys[open]>summary{position:absolute;top:8px;right:8px;width:24px;height:24px;font-size:12px}
+details.mkeys:not([open])>b{display:none}
+.mhome{position:relative}
+/* Затухание у края лент, которые листаются вбок (классы ставит hsfUpd) */
+.hsr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.hsl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px);mask-image:linear-gradient(90deg,transparent,#000 36px)}
+.hsl.hsr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+/* «Сервер → Скорость панели» */
+.slwk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}
+.slwk>div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.slwk b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.slwk b.ok{color:var(--ok)}.slwk b.warn{color:var(--warn)}.slwk b.bad{color:var(--bad)}
+.slwk small{color:var(--mute);font-size:12px}
+.slwr{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.slwr .t{flex:1;min-width:0}.slwr b{font-size:14px}.slwr small{display:block;color:var(--mute);font-size:12px}
+.slwh{font-size:12.5px;margin-top:10px}

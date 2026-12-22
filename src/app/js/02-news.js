@@ -7,8 +7,10 @@ function nmd(t) {
 }
 // Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения
 document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest(".nwb a, .mxm a"); if (a) { ev.preventDefault(); openLink(a.href); } });
+// Заголовок новости — простым текстом: разметка (**жирный**, _курсив_) в нём не нужна
+const newsT = (t) => String(t || "").replace(/\*\*|__|~~|`/g, "").replace(/(^|\s)[*_](\S[^*_]*\S|\S)[*_](?=\s|$)/g, "$1$2").trim();
 function newsItem(n, full) {
-  return '<div class="nwi"><b>' + e(n.t) + '</b><div class="muted">' + fmtD(n.ts) + (n.ed ? " · изменено" : "") + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + nmd(n.b) + "</div></div>";
+  return '<div class="nwi"><b>' + e(newsT(n.t)) + '</b><div class="muted">' + fmtD(n.ts) + (n.ed ? " · изменено" : "") + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + nmd(n.b) + "</div></div>";
 }
 async function newsPage() {
   const m = page('<div class="card"><h2>' + ic("news") + ' Новости</h2><div id="nwl"><div class="sk" style="height:80px"></div></div></div>', "Новости");

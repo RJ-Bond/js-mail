@@ -2,7 +2,9 @@
 // с разной раскладкой (display / position / grid / flex). Так уже ломались экраны: имя .bst
 // взяли для плиток, и текст бота разъехался колонками. Переопределения с тем же значением — не ошибка.
 import { readFileSync } from "node:fs";
-const css = readFileSync(new URL("../../src/app/app.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+// app.css — список частей (@@include css/…): склеиваем, как build.sh
+const APP = new URL("../../src/app/", import.meta.url);
+const css = readFileSync(new URL("app.css", APP), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => readFileSync(new URL(l.slice(10).trim(), APP), "utf8")).join("").replace(/\/\*[\s\S]*?\*\//g, "");
 const KEYS = ["display", "position", "grid-template-columns", "flex-direction"];
 const rules = [];
 // Разбор по скобкам: запоминаем, внутри какого @media правило (разные экраны — не конфликт)

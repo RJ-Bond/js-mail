@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box pre:winfo pre:wregcheck "
+WEB_RO=" multi me my my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box adm_slow pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -9,11 +9,16 @@ web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
   # Строки журнала запросов (начинаются со времени) — как есть, остальное (ошибки команд) — с номером
   awk -v t="$(date -Is)" -v p="#$1 $2: " '/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ {print; next} {print t " " p $0}' "$3" >>"$WEB_LOG"
 }
+# Время ответа каждого запроса: «unix-время<TAB>действие<TAB>мс» — для «Сервер → Скорость панели»
+WEB_TIMES="$BASE_DIR/web-times.log"
 web_one() { # ИМЯ ЗАПРОС
-  local out er act rid
+  local out er act rid t0 ms
   er=$(mktemp 2>/dev/null) || er=/dev/null
+  t0=${EPOCHREALTIME/[.,]/}
   out=$( (web_api "$2") 2>>"$er" ) || true
+  ms=$(( (${EPOCHREALTIME/[.,]/} - t0) / 1000 ))
   act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "?" | tostring) end' <<<"$2" 2>/dev/null) || act="?"
+  printf '%s\t%s\t%s\n' "${EPOCHSECONDS:-$(date +%s)}" "$act" "$ms" >>"$WEB_TIMES" 2>/dev/null || true
   rid="${1%.json}"; rid="${rid: -6}"
   [[ "$er" == /dev/null ]] || { web_errlog "$rid" "$act" "$er"; rm -f "$er"; }
   # Пустой или испорченный ответ: человеку — что не получилось и номер для администратора, в журнал — отметка
@@ -46,6 +51,21 @@ web_handle() {
     done
   done
   wait
+  # Журнал времени — последние ~10 тысяч запросов
+  if [[ -f "$WEB_TIMES" ]] && (( $(wc -l <"$WEB_TIMES") > 20000 )); then tail -n 10000 "$WEB_TIMES" >"$WEB_TIMES.tmp" && mv "$WEB_TIMES.tmp" "$WEB_TIMES"; fi
+}
+
+# Скорость панели за сутки: медиана и 95-й процентиль по всем запросам и самые медленные действия
+web_slow() {
+  local since=$(( ${EPOCHSECONDS:-$(date +%s)} - 86400 ))
+  [[ -s "$WEB_TIMES" ]] || { jq -cn '{n: 0, top: []}'; return; }
+  awk -F'\t' -v s="$since" '$1 >= s && $3 ~ /^[0-9]+$/ { print $2 "\t" $3 }' "$WEB_TIMES" | jq -Rsc '
+    def pct(p): sort | .[((length - 1) * p | floor)];
+    [split("\n")[] | select(length > 0) | split("\t") | {a: .[0], ms: (.[1] | tonumber)}] as $all
+    | if ($all | length) == 0 then {n: 0, top: []} else
+      {n: ($all | length), p50: ([$all[].ms] | pct(0.5)), p95: ([$all[].ms] | pct(0.95)),
+       top: ($all | group_by(.a) | map({a: .[0].a, n: length, p50: ([.[].ms] | pct(0.5)), p95: ([.[].ms] | pct(0.95)), max: ([.[].ms] | max)})
+             | sort_by(-.p95) | .[:8])} end'
 }
 
 werr() { jq -cn --arg e "$1" '{error: $e}'; }
@@ -57,7 +77,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   local act args who what det
   act=$(jq -r '.action // ""' <<<"$1")
   [[ "$act" == adm_* ]] || return 0
-  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_audit adm_whatsnew adm_notif " != *" $act "* ]] || return 0
+  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_slow adm_audit adm_whatsnew adm_notif " != *" $act "* ]] || return 0
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
@@ -207,7 +227,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -253,6 +273,7 @@ web_api() {
     adm_restore) web_restore "$args" ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
+    adm_slow) web_slow ;;
     adm_bulk) WEB_SELF="$box" web_admbulk "$args" ;;
     adm_audit) web_audit "$args" ;;
     adm_notif) web_notif "$args" "$uid" ;;

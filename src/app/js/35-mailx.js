@@ -327,6 +327,49 @@ async function mailsPage(fid, acc) {
     bulk(op, "", ids);
   };
   m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  // Компьютер: рамка — потянуть мышью от кружка письма или с пустого места списка, выбираются письма под рамкой
+  if (W3 && !TOUCH) box.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || ev.shiftKey || PREVIEW) return;
+    const t = ev.target, row = t.closest(".ml[data-mid]");
+    if (row ? !t.closest(".avw") : t.closest("button,a,input,textarea,select,h2,.selb,.fempty,.empty")) return;
+    ev.preventDefault();
+    const pos0 = (cx, cy) => { const b = box.getBoundingClientRect(); return [cx - b.left + box.scrollLeft, cy - b.top + box.scrollTop]; };
+    const [x0, y0] = pos0(ev.clientX, ev.clientY), base = new Set(SEL);
+    let cx = ev.clientX, cy = ev.clientY, lz = null, on = false, raf = 0, auto = 0;
+    const upd = () => {
+      raf = 0;
+      const [x1, y1] = pos0(cx, cy), top = Math.min(y0, y1), bot = Math.max(y0, y1);
+      if (!lz) { lz = document.createElement("div"); lz.className = "lasso"; box.appendChild(lz); }
+      Object.assign(lz.style, { left: Math.min(x0, x1) + "px", top: top + "px", width: Math.abs(x1 - x0) + "px", height: bot - top + "px" });
+      const b = box.getBoundingClientRect();
+      SEL.clear(); base.forEach((id) => SEL.add(id));
+      box.querySelectorAll(".ml[data-mid]").forEach((r) => { const rr = r.getBoundingClientRect(), a = rr.top - b.top + box.scrollTop, z = a + rr.height; if (z > top && a < bot) SEL.add(r.dataset.mid); });
+      selUpd();
+    };
+    const mv = (e2) => {
+      cx = e2.clientX; cy = e2.clientY;
+      if (!on && Math.abs(cy - ev.clientY) + Math.abs(cx - ev.clientX) < 6) return;
+      on = true; if (!raf) raf = requestAnimationFrame(upd);
+    };
+    // У края списка — прокрутка, рамка тянется дальше
+    auto = setInterval(() => {
+      if (!on) return;
+      const b = box.getBoundingClientRect(), d = cy < b.top + 30 ? -14 : cy > b.bottom - 30 ? 14 : 0;
+      if (d) { box.scrollTop += d; if (!raf) raf = requestAnimationFrame(upd); }
+    }, 30);
+    const up = () => {
+      document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); clearInterval(auto);
+      if (raf) { cancelAnimationFrame(raf); upd(); }
+      if (lz) lz.remove();
+      if (!on) return;
+      lastPick = null; hap("s");
+      // Отпустили над кружком — клик не должен снять только что выбранное
+      const eat = (e3) => { e3.stopPropagation(); e3.preventDefault(); };
+      document.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", eat, { capture: true }), 0);
+    };
+    document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+  });
   // Строки уходят по очереди — перед очисткой открытой папки
   const rowsOut = () => new Promise((ok) => {
     const rs = [...box.querySelectorAll(".ml[data-mid]")].slice(0, 24);

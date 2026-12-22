@@ -1,0 +1,222 @@
+/* Админка: группы плиток на «Обзоре» */
+.tgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--ink);margin:4px 2px -2px}
+.tgh .ico{width:16px;height:16px;color:var(--acc)}
+.tgh span{font-weight:500;color:var(--mute);font-size:12px;letter-spacing:0}
+.tgh~.tgh{margin-top:10px}
+#main[data-v=dash] .kpis:has(>.tgh){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media (max-width:699px){#main[data-v=dash] .kpis:has(>.tgh){grid-template-columns:1fr 1fr!important}}
+/* «Что не так?» — цветная шапка по серьёзности */
+.whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.whyh.s-bad{--c:var(--bad)}.whyh.s-mute{--c:var(--mute)}
+.whyh .tic{--c:inherit;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.whyh b{display:block;font-size:15.5px;color:var(--c)}.whyh.s-mute b{color:var(--ink)}
+.whyh span:not(.tic){font-size:12.5px;color:var(--mute)}
+#main[data-v=dash] .dmain>.dalien{grid-column:1/-1}
+/* Нижняя панель админки на телефоне: цифра — только у заявок, у остальных вкладок точка */
+@media (max-width:899px){body.admm .tabs button:not([data-t=people]) .badge{font-size:0;min-width:0;width:12px;height:12px;padding:0;border-radius:50%}}
+/* «События»: значки по типу и лента на всю ширину */
+.ev .i[style]{background:color-mix(in srgb,var(--c) 13%,transparent)!important}
+.evt .ev .i[style]{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)!important}
+/* «События»: значки по типу и лента на всю ширину */
+.ev .i[style]{background:color-mix(in srgb,var(--c) 13%,transparent)!important;color:var(--c)!important}
+.evt .ev .i[style]{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)!important}
+@media (min-width:1100px){#main[data-v=events]>*{max-width:none}.evsplit{grid-template-columns:minmax(0,1fr) minmax(340px,420px)}}
+/* Таблица ящиков: шкала по уровню, процент справа, точка активности */
+.bqr{display:flex;align-items:center;gap:8px;max-width:220px}
+.btab .bqr .bar{flex:1;margin:0;height:7px}
+.bar.bq i.ok{background:linear-gradient(90deg,var(--ok),color-mix(in srgb,var(--ok) 70%,#a3e635))}
+.bar.bq i.warn{background:linear-gradient(90deg,#f59e0b,var(--warn))}
+.bar.bq i.bad{background:linear-gradient(90deg,#f97316,var(--bad))}
+.bqp{font-size:12px;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.bqp.warn{color:var(--warn)}.bqp.bad{color:var(--bad)}
+.bsn{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.5;margin-right:7px;vertical-align:1px}
+.bsn.on{background:var(--ok);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.bsn.old{background:var(--warn);opacity:1}
+.btab th[data-s]{border-radius:8px 8px 0 0;transition:background .15s,color .15s}
+.btab th[data-s]:hover{background:var(--tint)}
+/* Заявки — карточки: кто, когда, какой адрес получит */
+.rqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.rqs .rqc{display:block;border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--bg);transition:box-shadow .15s,transform .15s}
+.rqs .rqc:hover{box-shadow:var(--sh);transform:translateY(-1px)}
+.rqt{display:flex;align-items:center;gap:10px}
+.rqn{flex:1;min-width:0}.rqn b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rqn .muted{font-size:12px;display:inline-flex;align-items:center;gap:4px}.rqn .muted .ico{width:12px;height:12px}
+.rqa{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:9px 12px;border-radius:12px;background:var(--card);font:600 13.5px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.rqa .ico{width:16px;height:16px;color:var(--acc);flex:none}
+.rqs .rqc .act{margin-top:12px;display:flex;gap:8px}.rqs .rqc .act button{flex:1}
+/* Экраны бота в разделах — как обычные карточки панели */
+.bscr .bcr{font-size:12px;margin-bottom:4px}
+.bscr .bsh{display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:10px}
+.bscr .bsh .tic{width:34px;height:34px;border-radius:11px}
+.bscr .bsx{color:var(--ink);opacity:.86}
+.bkb2{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.bkb2 button,.bkn button{width:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:10px 16px;font-size:14px;white-space:nowrap}
+.bkb2 button .ico,.bkn button .ico{width:16px;height:16px}
+.bkn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bkn button.ghost{background:none;box-shadow:none;color:var(--mute);padding:8px 10px}
+.bkn button.ghost:hover{color:var(--acc);background:var(--tint)}
+@media (max-width:599px){.bkb2 button{flex:1 1 calc(50% - 8px);justify-content:center;white-space:normal}}
+.bkb2 button.dng{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+/* Плитки-цифры вверху разделов настроек */
+.ckp{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 12px}
+.ckt{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--sh)}
+.ckt .tic{width:38px;height:38px;border-radius:12px}.ckt .tic .ico{width:19px;height:19px}
+.ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
+.ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
+.ckt .muted{font-size:12px}
+@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}}
+/* Кольцо DNS у домена в списке */
+.ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
+.ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}
+.ddr.sm b{font-size:14px}.ddr.sm small{font-size:9px}
+/* Текст экрана бота: пункты, строки со значком, метки ID */
+.bscr .bsx>div{white-space:pre-wrap;margin:1px 0}
+.bscr .bgap{height:8px}
+.bscr .bli{position:relative;padding-left:18px}
+.bscr .bli::before{content:"";position:absolute;left:5px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.6}
+.bscr .bln{display:flex;align-items:center;gap:10px;padding:6px 0}
+.bscr .bln .tic{width:28px;height:28px;border-radius:9px}.bscr .bln .tic .ico{width:15px;height:15px}
+.bscr .bsx code{font-size:11.5px;color:var(--mute);background:var(--bg);border-radius:6px;padding:1px 6px;margin-left:2px}
+.bscr .bpl{color:var(--mute);font-size:13px}
+/* «Веб-почта»: превью окна программы, статус, адрес */
+.wmc{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:20px;align-items:center}
+@media (max-width:699px){.wmc{grid-template-columns:1fr}}
+.wmpv{--w:#2f7fd1;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 14px 30px -18px rgba(15,23,42,.35);aspect-ratio:16/10}
+.wmpv.nc{--w:#0082c9}.wmpv.rc{--w:#37beff}
+.wmb{display:flex;align-items:center;gap:5px;padding:7px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.wmb i{width:8px;height:8px;border-radius:50%;background:var(--line)}.wmb i:first-child{background:#f87171}.wmb i:nth-child(2){background:#fbbf24}.wmb i:nth-child(3){background:#34d399}
+.wmb span{margin-left:8px;font-size:10px;color:var(--mute);background:var(--bg);border-radius:6px;padding:2px 8px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wmw{display:grid;grid-template-columns:28% 1fr;height:calc(100% - 28px)}
+.wms{background:var(--w);padding:10px 8px;display:flex;flex-direction:column;gap:7px}
+.wms b{height:9px;border-radius:4px;background:rgba(255,255,255,.85);width:70%}
+.wms i{height:6px;border-radius:3px;background:rgba(255,255,255,.45);width:85%}
+.wml2{padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.wmr{display:flex;gap:7px;align-items:center;padding:4px;border-radius:7px}.wmr:first-child{background:color-mix(in srgb,var(--w) 12%,transparent)}
+.wmr u{width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--w) 35%,var(--line));flex:none}
+.wmr div{flex:1;display:flex;flex-direction:column;gap:4px}.wmr i{height:5px;border-radius:3px;background:var(--line)}
+.wmn{display:flex;align-items:center;gap:12px}.wmn>div{flex:1;min-width:0}.wmn b{font-size:17px}
+.wmn .tic{width:40px;height:40px;border-radius:13px}
+.wmn .pill{display:inline-flex;align-items:center;gap:4px}.wmn .pill .ico{width:12px;height:12px}
+.wmu{display:flex;align-items:center;gap:8px;margin:14px 0 4px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--bg);font:500 13.5px ui-monospace,Menlo,Consolas,monospace}
+.wmu>.ico{width:16px;height:16px;color:var(--acc);flex:none}.wmu span{flex:1;min-width:0;overflow-wrap:anywhere}
+/* «Доступ»: переключатель регистрации и сводка */
+.acg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:899px){.acg{grid-template-columns:1fr}}
+.acm .l{font-size:12.5px;color:var(--mute);font-weight:600;margin:2px 0 8px}
+.acs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acs button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px transparent;font-weight:500;transition:box-shadow .15s,background .15s}
+.acs button .ico{width:22px;height:22px;color:var(--mute)}
+.acs button b{font-size:14px}.acs button small{font-size:11.5px;color:var(--mute)}
+.acs button:hover{box-shadow:inset 0 0 0 1.5px var(--line)}
+.acs button.on{background:var(--tint);box-shadow:inset 0 0 0 2px var(--acc)}.acs button.on .ico{color:var(--acc)}
+.acs button.on.open{background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 2px var(--warn)}.acs button.on.open .ico{color:var(--warn)}
+.acr{cursor:pointer}.acr .badge{position:static;margin-right:6px}
+/* «Статистика»: сравнение с прошлым месяцем и столбики по дням */
+.stc{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
+.stc.g{color:var(--ok)}.stc.b{color:var(--bad)}
+.sdh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;font-size:14px}
+.sdg{display:flex;align-items:flex-end;gap:3px;height:120px;padding-bottom:16px;position:relative}
+.sdc{flex:1;min-width:0;height:100%;display:flex;flex-direction:column-reverse;position:relative;border-radius:4px;cursor:default}
+.sdc i{display:block;width:100%;min-height:0}.sdc i:first-child{border-radius:0 0 3px 3px}.sdc i:last-child{border-radius:3px 3px 0 0}
+.sdc:hover{background:var(--tint)}
+.sdc.fut{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mute) 14%,transparent) 0 3px,transparent 3px 7px)}
+.sdc small{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+/* Окно уведомлений: группы, «Прочитать всё», время справа */
+.nthd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--tint);margin:4px 0 6px}
+.nthd span{font-size:13.5px}.nthd button{padding:7px 12px;font-size:13px}
+.ntg{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 2px 2px}
+.ntlist{max-height:none}
+.ntn{align-items:flex-start;border-radius:12px;padding-left:8px;padding-right:8px}
+.ntn.new{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.ntn .ntt{flex:none;font-size:11.5px;color:var(--mute);margin:2px 0 0 8px;font-variant-numeric:tabular-nums}
+#ntl{max-height:62vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.ddr.sm{color:var(--ink);box-shadow:none;flex:none}.ddr.sm b{color:var(--ink)}
+/* Вход: подсказка для привязанного (дополнительного) ящика */
+.lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
+.lglnk>.ico{width:18px;height:18px;flex:none;color:var(--acc);margin-top:2px}
+.lglnk b{display:block;font-size:13.5px;margin-bottom:2px}.lglnk span{color:var(--mute)}
+/* DNS: DNSSEC и BIMI */
+.dxc{display:grid;gap:10px}
+.dxr{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.dxi{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);color:var(--mute)}
+.dxi .ico{width:14px;height:14px}
+.dxi.ok{background:rgba(22,163,74,.12);color:var(--ok)}.dxi.warn{background:rgba(245,158,11,.14);color:var(--warn)}
+.dxr .mono{word-break:break-all}
+/* DNS: смена ключей DKIM */
+.dkt{display:inline-block;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
+.dkt.new{background:var(--tint);color:var(--acc)}.dkt.old{background:var(--line);color:var(--mute)}
+.dkc .btns{margin-top:10px}
+/* Антивирус */
+.avh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.avh h2{margin:0}
+.avk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.avk>div{background:var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px}
+.avk b{font-size:18px}.avk span{font-size:12px;color:var(--mute)}
+.avm{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ok)}
+.avm.bad{color:var(--bad)}.avm .ico{width:16px;height:16px;flex:none}
+.avc .btns{margin-top:12px}
+.avh .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px}.avh .pill .ico{width:12px;height:12px}
+/* Дизайн-аудит 1.36.29 */
+.pport .ppx{display:contents}.pport:not(.all) .ppx{display:none}
+.pport .ppm{cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;color:var(--acc);background:var(--card);border:1px solid var(--line);box-shadow:none;padding:4px 10px;min-height:0;height:auto;width:auto;margin:0;border-radius:99px}
+.dalien{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:6px 4px 14px}.dalien .ico{width:15px;height:15px;flex:none;margin-top:1px}
+/* 5. Список писем на телефоне — во всю ширину, без карточки */
+@media (max-width:899px){
+  .mlp #mlist{margin:0 -14px 90px;border-radius:0;box-shadow:none;background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-left:14px;padding-right:14px}
+  .mlp .mlcnt{font-size:13px;font-weight:500;color:var(--mute)}
+}
+/* 6. Почта на компьютере: список на всю высоту, папки уже и сворачиваются в иконки */
+@media (min-width:900px){
+  .m3{grid-template-columns:200px minmax(340px,470px) minmax(0,1fr)}
+  .m3l{height:calc(100vh - 90px)}
+  .m3.fc{grid-template-columns:58px minmax(340px,500px) minmax(0,1fr)}
+  .m3.fc .m3f .big{font-size:0;padding:12px 0;gap:0}.m3.fc .m3f .big .ico{width:20px;height:20px;margin:0}
+  .m3.fc .msrch,.m3.fc .schb{display:none}
+  .m3.fc .seg button{justify-content:center;padding-left:0;padding-right:0;position:relative}
+  .m3.fc .seg .fn,.m3.fc .seg .fexp{display:none}
+  .m3.fc .seg .cnt{position:absolute;top:2px;right:4px;margin:0;font-size:10px;padding:0 4px}
+  .m3.fc .seg button.fd{padding-left:0}.m3.fc .seg button.fd:before{display:none}
+  .m3fcb .ico{transform:rotate(180deg);transition:transform .2s}.m3.fc .m3fcb .ico{transform:none}
+}
+/* 7. Подпапки: направляющая линия от родителя и стрелка раскрытия */
+.m3 .seg button.fd{position:relative}
+.m3 .seg button.fd:before{content:"";position:absolute;left:calc(var(--fdx,28px) - 12px);top:-6px;height:calc(50% + 6px);width:8px;border-left:1.5px solid var(--line);border-bottom:1.5px solid var(--line);border-bottom-left-radius:7px}
+.m3 .seg button.fd1{--fdx:28px}.m3 .seg button.fd2{--fdx:42px}.m3 .seg button.fd3{--fdx:56px}
+.m3 .seg .fsub-h{display:none}
+.fexp{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:4px;border-radius:7px;color:var(--mute);flex:none}
+.m3 .seg .cnt+.fexp{margin-left:4px}.m3 .seg .fn+.fexp{margin-left:auto}
+.fexp:hover{background:var(--line)}.fexp .ico{width:14px;height:14px;transition:transform .2s}.fexp.on .ico{transform:rotate(90deg)}
+.m3 .seg .fn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 8. «Мой ящик»: одна карточка — непрочитанные и последнее письмо */
+.tiles.tun1{grid-template-columns:1fr}
+.tunb{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:13px;color:var(--acc);background:var(--tint);border-radius:99px;padding:3px 10px;cursor:pointer;font-weight:600}
+.tunb b{font-size:15px}.tunb .ico{width:14px;height:14px}
+/* 9. Лента ящиков: без полосы прокрутки, точки-индикатор; на телефоне виден край следующей карточки */
+.myaccs{scrollbar-width:none;padding-bottom:4px}.myaccs::-webkit-scrollbar{display:none}
+.myacdots[hidden]{display:none}.myacdots{display:flex;justify-content:center;gap:6px;margin:2px 0 10px}
+.myacdots i{width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--mute) 35%,transparent);transition:width .2s,background .2s;cursor:pointer}
+.myacdots i.on{width:18px;background:var(--acc)}
+@media (max-width:899px){.myac{min-width:0;flex-basis:85%;max-width:none;scroll-snap-align:start}}
+/* 10. Профиль: цифры и «нет запасного адреса» — на сплошном фоне, контраст не ниже 4.5:1 */
+.pfk>div{background:var(--card);border-color:transparent;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 16px -10px rgba(15,23,42,.35)}
+.pfk>div span{color:var(--mute);font-size:12px;opacity:1}
+.pfp button.no{background:var(--card);color:#b45309;border-color:transparent;animation:none}
+:root[data-theme=dark] .pfp button.no{color:#fbbf24}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pfp button.no{color:#fbbf24}}
+.pfh .pfs{opacity:1}
+/* 11. Градиент — только у главных действий (Написать, Создать, плавающие кнопки, вход); остальные кнопки — сплошной цвет */
+:root{--bh-s:32px;--bh-m:40px;--bh-l:48px;--pill-h:22px}
+.btns>button:not(.sec):not(.danger):hover{background:color-mix(in srgb,var(--accb,var(--acc)) 88%,#000)}
+button.big:not(.sec),.btns>button.pri,.btns>.btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--glow)}
+/* 12. Высоты: ряды действий — 40, крупные — 48, мелкие — 32; таблетки статусов — 22 */
+.btns>button,.btns>.btn,.btns>a.btn{min-height:var(--bh-m);display:inline-flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0}
+button.big{min-height:var(--bh-l)}
+button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-radius:11px}
+.pill .ico{width:12px;height:12px;margin:0}
+/* 16. Телефон: открытая страница чуть сдвигает и притеняет экран под собой (как в iOS), закрытие — обратно */
+@media (max-width:899px) and (prefers-reduced-motion:no-preference){
+  #main{transition:transform .32s cubic-bezier(.2,.8,.2,1),filter .32s}
+  body.noscroll:not(.split) #main{transform:translateX(-14%);filter:brightness(.92)}
+}
+/* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
+.ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}
