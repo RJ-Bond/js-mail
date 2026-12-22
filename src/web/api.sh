@@ -79,7 +79,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
-    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_job) echo "запустил задачу" ;;
+    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
@@ -207,7 +207,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -653,6 +653,30 @@ web_api() {
       a=$(jq -r '.uid // "" | tostring' <<<"$args")
       [[ "$a" =~ ^[0-9]+$ ]] && mu_line "$a" >/dev/null || { werr "Нет такого пользователя"; return; }
       tsv_del "$MU_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
+    adm_userdel)
+      # Пользователь MAX удаляется вместе со всеми ящиками: основным и привязанными к нему. Подтверждение — вписать адрес
+      local ul ub bx nd=0 nf=0 fe=""
+      local -a bxs=()
+      a=$(jq -r '.uid // "" | tostring' <<<"$args")
+      [[ "$a" =~ ^[0-9]+$ ]] && ul=$(mu_line "$a") || { werr "Нет такого пользователя"; return; }
+      ub=$(cut -f3 <<<"$ul")
+      web_typed_ok userdel "$ub" "$(jq -r '.typed // "" | tostring | gsub("\\s"; "")' <<<"$args")" || { werr "Для подтверждения впишите адрес $ub"; return; }
+      mapfile -t bxs < <(printf '%s\n' "$ub"; bl_list "$ub")
+      # Сначала проверки, потом удаление: служебный администратор Stalwart и свой ящик не трогаем, и ничего не удаляется наполовину
+      for bx in "${bxs[@]}"; do
+        [[ -n "$bx" ]] || continue
+        [[ "${bx,,}" != "${STALWART_ADMIN_USER,,}" ]] || { werr "Среди ящиков пользователя — служебный администратор Stalwart ($bx), его удалять нельзя. Такого пользователя можно только отвязать"; return; }
+        [[ -z "$box" || "${bx,,}" != "${box,,}" ]] || { werr "Это ящик, под которым вы вошли, — удалить его здесь нельзя"; return; }
+        [[ -z "$(sh_gid "$bx")" ]] || { werr "$bx — общий ящик: удалите его в разделе «Общие ящики»"; return; }
+      done
+      for bx in "${bxs[@]}"; do
+        [[ -n "$bx" && -n "$(mb_resolve "$bx")" ]] || continue
+        if out=$(ASSUME_YES=1 mb_del "$bx" </dev/null 2>&1); then nd=$((nd + 1)); web_epoch_set "$bx" 2>/dev/null || true
+        else nf=$((nf + 1)); fe="$bx: $(bot_out 3 <<<"$out" | tr '\n' ' ')"; fi
+      done
+      (( nf == 0 )) || { werr "Удалено ящиков: $nd, не удалось: $nf ($fe). Пользователь остался — повторите удаление"; return; }
+      tsv_del "$MU_FILE" 1 "$a"; bl_forget "$ub" 2>/dev/null || true
+      jq -cn --argjson n "$nd" '{ok: true, deleted: $n}' ;;
     myapp)
       a=$(jq -r '.desc // "" | gsub("[\\r\\n\\t]"; " ")' <<<"$args"); a="${a:0:60}"
       np=$(mb_app_create "$box" "${a:-Панель $(date '+%d.%m %H:%M')}") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }

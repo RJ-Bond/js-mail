@@ -206,7 +206,7 @@ web_bot_cap() { # КАТАЛОГ КОМАНДА... — выполнить, пе�
 # Что вписать для подтверждения необратимого действия
 web_typed_word() { # ДЕЙСТВИЕ АРГУМЕНТ
   case "$1" in
-    mbdel) printf '%s' "${2,,}" ;; mbren) printf '%s' "${2%%/*}" ;;
+    mbdel|userdel) printf '%s' "${2,,}" ;; mbren) printf '%s' "${2%%/*}" ;;
     rollback) echo "ОТКАТ" ;; reboot) echo "ПЕРЕЗАГРУЗКА" ;; wmrc) echo "ROUNDCUBE" ;; wmnc) echo "NEXTCLOUD" ;;
   esac
 }

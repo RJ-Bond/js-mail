@@ -209,7 +209,7 @@ async function mailsPage(fid, acc) {
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
   // Без явного ящика — выбранный в переключателе («Мой ящик», шапка)
-  accLoad();
+  await accReady();
   if (acc === undefined) acc = MYACC;
   const sh0 = SHBOX;
   SHBOX = acc || "";

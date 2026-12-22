@@ -1125,7 +1125,7 @@ function spaceHtml(d, f) {
 async function vMy() {
   let d;
   // Выбранный привязанный ящик: сводка, письма и место — его; «Профиль» и проверка входа — общие для человека
-  accLoad();
+  await accReady();
   const acc = PREVIEW ? "" : MYACC, ax = acc ? { acc } : undefined;
   SHBOX = acc;
   if (PREVIEW) {

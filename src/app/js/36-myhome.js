@@ -90,6 +90,16 @@ function accLoad() {
   const v = sget(LS, accKey());
   if (v) MYACC = v === "-" ? "" : v; else accLoad.pending = true;
 }
+// На новом устройстве основной ящик узнаём до первой отрисовки: иначе сначала мелькает ящик входа, а потом страница перерисовывается
+async function accReady() {
+  accLoad();
+  if (!accLoad.pending) return;
+  accLoad.pending = false;
+  try {
+    const r = await call0("mylinks");
+    if (r.main && (r.list || []).some((x) => x.a === r.main)) { MYACC = r.main; hdrAcc(); }
+  } catch (x) { /* основного не узнали — откроется ящик входа */ }
+}
 function accSet(a) { MYACC = a || ""; accLoad.pending = false; sset(LS, accKey(), MYACC || "-"); }
 function myBoxes() {
   if (PREVIEW || !ME || !ME.box) return Promise.resolve({ list: [{ a: "" }], sug: [], adm: false });

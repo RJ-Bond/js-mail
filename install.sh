@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.32"
+JS_VERSION="1.36.33"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -10397,7 +10397,7 @@ async function vPeople() {
   let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
   if (!d.users.length) uh += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
   for (const u of d.users)
-    uh += '<div class="swr"><div class="swa"><button class="sa2" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + "Отвязать</button></div>" +
+    uh += '<div class="swr"><div class="swa"><button class="sa1" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + 'Отвязать</button><button class="sa2 sdel" data-ud="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + ic("trash") + "Удалить</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
   h += sec("users", uh + "</div></div>");
   h += sec("news", '<div id="pnews">' + SK.card(3) + "</div>");
@@ -10434,10 +10434,19 @@ async function vPeople() {
   M.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => share("Почтовый ящик на " + ME.host + ": откройте ссылку в MAX, бот создаст ящик.", b.dataset.sh)));
   M.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if ((await ask("Удалить приглашение? Ссылка перестанет работать."))) busy(b, async () => { await call("adm_invdel", { code: b.dataset.del }); toast("Приглашение удалено"); vPeople(); }); }));
   M.querySelectorAll("[data-ul]").forEach((b) => (b.onclick = () => unlink(b.dataset.ul, b.dataset.un)));
+  // Удаление пользователя: его ящик и все привязанные к нему ящики удаляются безвозвратно; подтверждение — вписать адрес
+  const userDel = async (uid, name, addr) => {
+    hap("w");
+    const ty = await askTyped("Удалить " + name + "?", "Безвозвратно удалятся пользователь и все его ящики со всеми письмами, папками, календарями и контактами. Вернуть можно только из резервной копии сервера.", addr, "Удалить");
+    if (ty === null) return;
+    try { const z = await call("adm_userdel", { uid: uid, typed: ty }); hap("s"); toast("Удалено ящиков: " + (z.deleted || 0)); vPeople(); } catch (x) { fail(x); }
+  };
+  M.querySelectorAll("[data-ud]").forEach((b) => (b.onclick = () => userDel(b.dataset.ud, b.dataset.un, b.dataset.ua)));
   M.querySelectorAll("[data-qr]").forEach((b) => (b.onclick = () => qrSheet(b.dataset.qr)));
   M.querySelectorAll("[data-uu]").forEach((x) => (x.onclick = () => {
     if (x.dataset.open) return swClose(x);
-    const m = sheet('<div style="display:flex;gap:12px;align-items:center">' + avatar(x.dataset.un, x.dataset.ua) + '<div style="min-width:0"><h3 style="margin:0">' + e(x.dataset.un) + '</h3><div class="muted">' + e(x.dataset.ua) + '</div></div></div><p class="muted">Ящик привязан к MAX: человек управляет им через бота. Отвязка не удаляет ящик.</p><div class="btns"><button class="danger" id="uu">' + ic("x") + "Отвязать от MAX</button></div>");
+    const m = sheet('<div style="display:flex;gap:12px;align-items:center">' + avatar(x.dataset.un, x.dataset.ua) + '<div style="min-width:0"><h3 style="margin:0">' + e(x.dataset.un) + '</h3><div class="muted">' + e(x.dataset.ua) + '</div></div></div><p class="muted">Ящик привязан к MAX: человек управляет им через бота. Отвязка не удаляет ящик.</p><div class="btns"><button class="danger" id="uu">' + ic("x") + 'Отвязать от MAX</button><button class="danger" id="ud">' + ic("trash") + "Удалить с ящиками</button></div>");
+    m.querySelector("#ud").onclick = () => { m.close(); userDel(x.dataset.uu, x.dataset.un, x.dataset.ua); };
     m.querySelector("#uu").onclick = () => { m.close(); unlink(x.dataset.uu, x.dataset.un); };
   }));
   $("#ia").onclick = () => busy($("#ia"), async () => {
@@ -12574,7 +12583,7 @@ function spaceHtml(d, f) {
 async function vMy() {
   let d;
   // Выбранный привязанный ящик: сводка, письма и место — его; «Профиль» и проверка входа — общие для человека
-  accLoad();
+  await accReady();
   const acc = PREVIEW ? "" : MYACC, ax = acc ? { acc } : undefined;
   SHBOX = acc;
   if (PREVIEW) {
@@ -13781,7 +13790,7 @@ async function mailsPage(fid, acc) {
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
   // Без явного ящика — выбранный в переключателе («Мой ящик», шапка)
-  accLoad();
+  await accReady();
   if (acc === undefined) acc = MYACC;
   const sh0 = SHBOX;
   SHBOX = acc || "";
@@ -14488,6 +14497,16 @@ function accLoad() {
   accLoad.done = true;
   const v = sget(LS, accKey());
   if (v) MYACC = v === "-" ? "" : v; else accLoad.pending = true;
+}
+// На новом устройстве основной ящик узнаём до первой отрисовки: иначе сначала мелькает ящик входа, а потом страница перерисовывается
+async function accReady() {
+  accLoad();
+  if (!accLoad.pending) return;
+  accLoad.pending = false;
+  try {
+    const r = await call0("mylinks");
+    if (r.main && (r.list || []).some((x) => x.a === r.main)) { MYACC = r.main; hdrAcc(); }
+  } catch (x) { /* основного не узнали — откроется ящик входа */ }
 }
 function accSet(a) { MYACC = a || ""; accLoad.pending = false; sset(LS, accKey(), MYACC || "-"); }
 function myBoxes() {
@@ -15697,7 +15716,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
-    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_job) echo "запустил задачу" ;;
+    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
@@ -15825,7 +15844,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|myshared|mylinks|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -16271,6 +16290,30 @@ web_api() {
       a=$(jq -r '.uid // "" | tostring' <<<"$args")
       [[ "$a" =~ ^[0-9]+$ ]] && mu_line "$a" >/dev/null || { werr "Нет такого пользователя"; return; }
       tsv_del "$MU_FILE" 1 "$a"; jq -cn '{ok: true}' ;;
+    adm_userdel)
+      # Пользователь MAX удаляется вместе со всеми ящиками: основным и привязанными к нему. Подтверждение — вписать адрес
+      local ul ub bx nd=0 nf=0 fe=""
+      local -a bxs=()
+      a=$(jq -r '.uid // "" | tostring' <<<"$args")
+      [[ "$a" =~ ^[0-9]+$ ]] && ul=$(mu_line "$a") || { werr "Нет такого пользователя"; return; }
+      ub=$(cut -f3 <<<"$ul")
+      web_typed_ok userdel "$ub" "$(jq -r '.typed // "" | tostring | gsub("\\s"; "")' <<<"$args")" || { werr "Для подтверждения впишите адрес $ub"; return; }
+      mapfile -t bxs < <(printf '%s\n' "$ub"; bl_list "$ub")
+      # Сначала проверки, потом удаление: служебный администратор Stalwart и свой ящик не трогаем, и ничего не удаляется наполовину
+      for bx in "${bxs[@]}"; do
+        [[ -n "$bx" ]] || continue
+        [[ "${bx,,}" != "${STALWART_ADMIN_USER,,}" ]] || { werr "Среди ящиков пользователя — служебный администратор Stalwart ($bx), его удалять нельзя. Такого пользователя можно только отвязать"; return; }
+        [[ -z "$box" || "${bx,,}" != "${box,,}" ]] || { werr "Это ящик, под которым вы вошли, — удалить его здесь нельзя"; return; }
+        [[ -z "$(sh_gid "$bx")" ]] || { werr "$bx — общий ящик: удалите его в разделе «Общие ящики»"; return; }
+      done
+      for bx in "${bxs[@]}"; do
+        [[ -n "$bx" && -n "$(mb_resolve "$bx")" ]] || continue
+        if out=$(ASSUME_YES=1 mb_del "$bx" </dev/null 2>&1); then nd=$((nd + 1)); web_epoch_set "$bx" 2>/dev/null || true
+        else nf=$((nf + 1)); fe="$bx: $(bot_out 3 <<<"$out" | tr '\n' ' ')"; fi
+      done
+      (( nf == 0 )) || { werr "Удалено ящиков: $nd, не удалось: $nf ($fe). Пользователь остался — повторите удаление"; return; }
+      tsv_del "$MU_FILE" 1 "$a"; bl_forget "$ub" 2>/dev/null || true
+      jq -cn --argjson n "$nd" '{ok: true, deleted: $n}' ;;
     myapp)
       a=$(jq -r '.desc // "" | gsub("[\\r\\n\\t]"; " ")' <<<"$args"); a="${a:0:60}"
       np=$(mb_app_create "$box" "${a:-Панель $(date '+%d.%m %H:%M')}") || { werr "Не удалось: у ящика уже 5 паролей приложений?"; return; }
@@ -17648,7 +17691,7 @@ web_bot_cap() { # КАТАЛОГ КОМАНДА... — выполнить, пе�
 # Что вписать для подтверждения необратимого действия
 web_typed_word() { # ДЕЙСТВИЕ АРГУМЕНТ
   case "$1" in
-    mbdel) printf '%s' "${2,,}" ;; mbren) printf '%s' "${2%%/*}" ;;
+    mbdel|userdel) printf '%s' "${2,,}" ;; mbren) printf '%s' "${2%%/*}" ;;
     rollback) echo "ОТКАТ" ;; reboot) echo "ПЕРЕЗАГРУЗКА" ;; wmrc) echo "ROUNDCUBE" ;; wmnc) echo "NEXTCLOUD" ;;
   esac
 }
