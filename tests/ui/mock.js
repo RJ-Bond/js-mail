@@ -74,7 +74,8 @@
   R.me.prof = { bday: "", sex: "", tz: "Europe/Moscow", rec: "", recok: false, photo: "", asked: false, since: now - 86400 * 200, dn: "Админ Админов" };
   R.myprof = { prof: Object.assign({}, R.me.prof, P.get("full") ? { bday: "1990-03-12", sex: "m", rec: "admin.home@yandex.ru", recok: true, asked: true } : {}) };
   R.mystats = { started: now - 86400 * 200, months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({ m: m, in: [120, 98, 143, 160, 151, 87][i], out: [34, 22, 41, 52, 47, 19][i], spam: [12, 9, 15, 20, 18, 6][i], size: 1.0e9 + i * 3e7 })) };
-  R.my_more = { recent: [{ id: "r1", from: "Книжный клуб", fe: "news@example.org", subj: "Подборка книг на зимние каникулы", ts: iso(600), seen: false }, { id: "r2", from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", ts: iso(3600 * 5), seen: false }, { id: "r3", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 3), seen: true }, { id: "r4", from: "Спортзал", fe: "club@example.org", subj: "Расписание тренировок на январь", ts: iso(86400 * 8), seen: true }], wait: [{ id: "w1", from: "Иван Петров", fe: "ivan@example.com", subj: "Когда сможешь посмотреть смету?", ts: iso(86400 * 3), seen: true }, { id: "w2", from: "Ольга", fe: "olga@example.net", subj: "Фото с выходных", ts: iso(86400 * 6), seen: false }], apps: [{ id: "a1", desc: "iPhone Ивана", ts: iso(86400 * 400) }, { id: "a2", desc: "Ноутбук", ts: iso(86400 * 30) }], logins: [{ ts: iso(600), ip: "198.51.100.23", via: "imaps", n: 4 }, { ts: iso(7200), ip: "192.168.1.5", via: "https", n: 1 }] };
+  R.my_more = { recent: [{ id: "r1", from: "Книжный клуб", fe: "news@example.org", subj: "Подборка книг на зимние каникулы", ts: iso(600), seen: false, bulk: true }, { id: "r2", from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", ts: iso(3600 * 5), seen: false }, { id: "r3", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 3), seen: true, bulk: true }, { id: "r4", from: "Спортзал", fe: "club@example.org", subj: "Расписание тренировок на январь", ts: iso(86400 * 8), seen: true, bulk: true }], wait: [{ id: "w1", from: "Иван Петров", fe: "ivan@example.com", subj: "Когда сможешь посмотреть смету?", ts: iso(86400 * 3), seen: true }, { id: "w2", from: "Ольга", fe: "olga@example.net", subj: "Фото с выходных", ts: iso(86400 * 6), seen: false }], apps: [{ id: "a1", desc: "iPhone Ивана", ts: iso(86400 * 400) }, { id: "a2", desc: "Ноутбук", ts: iso(86400 * 30) }], logins: [{ ts: iso(600), ip: "198.51.100.23", via: "imaps", n: 4 }, { ts: iso(7200), ip: "192.168.1.5", via: "https", n: 1 }] };
+  R.my_more.ppl = 1;
   R.my_more.days = [{ d: "20.12", in: 4, out: 1 }, { d: "21.12", in: 7, out: 2 }];
   R.my.box.pts = now - 86400 * 250; R.my.box.doms = ["example.com"];
   R.adm_news = { ok: true, bot: true, users: 4, news: [{ id: "a1a1a1a1a1a1", ts: now - 86400 * 2, t: "Плановые работы", b: "**Когда:** суббота", sent: { ok: 4, bad: 0, tot: 4, done: true } }] };
@@ -104,7 +105,8 @@
   R.dash.os = { n: 7, sec: 2, pkgs: ["openssl", "libssl3", "tzdata", "curl"], ts: now - 3600, auto: true, ua: now - 86400, reboot: "новое ядро 6.12.9 (работает 6.12.0)" };
   R.my2fa = (a) => (a.op === "new" ? { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", uri: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", svg: R.adm_qr.svg } : a.op === "on" ? { ok: true, codes: ["a1b2c3d4e5", "f6a7b8c9d0", "0a1b2c3d4e", "5f6a7b8c9d", "e0f1a2b3c4", "d5e6f7a8b9", "c0d1e2f3a4", "b5c6d7e8f9"] } : { on: false, left: 0, admin: true });
   R.myphoto = (a) => ({ ok: true, prof: Object.assign({}, R.myprof.prof, a.op === "color" ? { avc: a.h === "" ? null : Number(a.h) } : a.op === "del" ? { photo: "", phs: "none" } : {}) });
-  R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true, me: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
+  R.mywebsess = { list: [{ ts: iso(600), ip: "203.0.113.20", org: "Ростелеком", live: true, me: true }, { ts: iso(3600 * 5), t: now - 3600 * 5, ip: "192.0.2.77", org: "МТС", live: true }, { ts: iso(86400 * 3), ip: "198.51.100.4", org: "", live: false }], admin: true, ttl: 86400 };
+  R.mywebkill = () => ({ ok: true, message: "Вход завершён — на том устройстве нужно будет войти снова" });
   R.myshared = { list: [{ a: "anna@example.org", name: "", own: true }, { a: "sales@example.com", name: "Отдел продаж" }], al: ["info@example.com"] };
   const LCX = { c: "0123456789abcdef01234567", ts: now - 1800, a: "ivan@example.com", ip: "198.51.100.23", org: "Example Telecom", ln: "почтовая программа (IMAP)", st: "new" };
   R.wlc = (a) => (a.v ? Object.assign({}, LCX, { ok: true, st: a.v, message: a.v === "no" ? "Адрес заблокирован, входы на сайте завершены. Теперь смените пароль" : "Спасибо! Отмечено, что это вы" }) : LCX);
@@ -112,6 +114,7 @@
   let MAINB = P.get("mainb") || "";
   R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
     return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
+  R.myboxes = () => Object.assign({ cnt: { "admin@example.com": { un: 3, used: 1.2e9, q: 5368709120 }, "anna@example.org": { un: 2, used: 2e8, q: 0 } } }, R.mylinks({}));
   const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
   // Экран бота для страниц настроек: у каждой свой раздел (раньше на всех был «Бэкапы»)
   const BOTS = { "e/sec:mail": ["📮", "Почта", "Очередь отправки пуста.\nЛимит: 300 писем в час на ящик.", [["📤 Очередь", "e/queue"], ["⚙️ Лимиты", "e/lim"]]],
@@ -137,6 +140,14 @@
     { t: now - 310, ic: "📤", tx: "отправлено: ivan@example.com → " + a.q },
     { t: now - 9000, ic: "✅", tx: "во «Входящие»: " + a.q + " → ivan@example.com" },
     { t: now - 9010, ic: "📥", tx: "принято: " + a.q + " → ivan@example.com [198.51.100.20]" }] });
+  R.adm_sendlog = () => ({ h: 24, q: "", n: { ok: 2, wait: 1, fail: 1 }, list: [
+    { t: now - 600, f: "anna@example.com", r: "ivan@example.org", st: "ok", d: "mx.example.org" },
+    { t: now - 3600, f: "admin@example.com", r: "client@example.net", st: "wait", d: "Connection timed out" },
+    { t: now - 7200, f: "anna@example.com", r: "nobody@example.org", st: "fail", d: "550 5.1.1 No such user" },
+    { t: now - 9000, f: "admin@example.com", r: "olga@example.org", st: "ok", d: "mx.example.org" }] });
+  R.adm_net = () => ({ nat: true, hp: "no", hts: now - 1200, rts: now - 900, ip: "203.0.113.10", lip: "192.168.1.20",
+    mt: '/ip firewall nat add chain=dstnat src-address=192.168.1.0/24 dst-address=203.0.113.10 protocol=tcp dst-port=25,80,443 action=dst-nat to-addresses=192.168.1.20 comment="js-mail hairpin"\n/ip firewall nat add chain=srcnat src-address=192.168.1.0/24 dst-address=192.168.1.20 protocol=tcp dst-port=25,80,443 action=masquerade comment="js-mail hairpin"',
+    rbl: [{ k: "ip", n: "Spamhaus", z: "zen.spamhaus.org", st: "ok", u: "https://check.spamhaus.org/" }, { k: "ip", n: "Barracuda", z: "b.barracudacentral.org", st: "bad", u: "https://www.barracudacentral.org/rbl/removal-request" }, { k: "ip", n: "SpamCop", z: "bl.spamcop.net", st: "ok", u: "" }, { k: "dom", n: "Spamhaus DBL", z: "example.com", st: "ok", u: "" }] });
   R.adm_ips = (a) => (a.op ? { ok: true, message: "Готово" } : { blocked: [
     { id: "b0", ip: "198.51.100.31", why: "clientProbe", ts: now - 1200, till: now + 600000, src: "st", org: "example-isp.net" },
     { id: "b1", ip: "203.0.113.45", why: "authFailure", ts: now - 5400, till: now + 80000, src: "st", org: "example-hosting.net" },

@@ -107,10 +107,11 @@ js-mail $JS_VERSION — управление почтой и облаком
   maillog [ящик] [часов]   журнал писем: принято, отклонено и почему, спам, доставка
   spam [ящик] [часов]      что попало в «Спам» (по умолчанию за сутки, все ящики)
   spam allow <ящик|all> <адрес|@домен>   не спам: доверять отправителю, вернуть его письма
-  test-send [адрес [домен]]  тест доставки: без адреса — Яндекс и Mail.ru (письмо не отправляется), с адресом — тестовое письмо с каждого домена (или с указанного);
+  test-send [адрес [домен]]  тест доставки: без адреса — Яндекс, Mail.ru и Gmail (письмо не отправляется), с адресом — тестовое письмо с каждого домена (или с указанного);
                      port25 — письмо в port25.com с отчётом SPF/DKIM
-  test-ru [домен]    доставка в Яндекс и Mail.ru: разговор с их серверами без отправки письма, PTR, SPF, DKIM, DMARC
+  test-ru [домен]    доставка в Яндекс, Mail.ru и Gmail: разговор с их серверами без отправки письма, PTR, SPF, DKIM, DMARC
   relay setup|status|test|off   SMTP-релей для исходящей почты (порт 25 закрыт / нет PTR)
+  backup-mx [ИМЯ|off]  резервный MX (приоритет 20): записи DNS и проверка; без аргумента — состояние
   ddns setup|run|status|off     автообновление A-записей в reg.ru при смене IP
   monitor setup|<URL>|test|off  внешний мониторинг (healthchecks.io, Uptime Kuma)
   notify-setup [токен]  настройка оповещений MAX
@@ -198,6 +199,7 @@ main() {
     maillog|log)  do_maillog "${2:-}" "${3:-}" ;;
     spam)         shift; do_spam "$@" ;;
     relay)        do_relay "${2:-status}" ;;
+    backup-mx)    do_backup_mx "${2:-status}" ;;
     ddns)         do_ddns "${2:-status}" ;;
     monitor)      do_monitor "${2:-status}" ;;
     backup-setup) do_backup_setup ;;

@@ -12,7 +12,7 @@ install_packages() {
   apt-get purge -y 'exim4*' || warn "Не удалось удалить exim4."
   apt_install curl ca-certificates gnupg ufw fail2ban python3-systemd jq dnsutils openssl tmux \
     rclone restic tar zstd netcat-openbsd logrotate unattended-upgrades apt-listchanges \
-    cron procps iproute2 iptables util-linux sudo wget qrencode
+    cron procps iproute2 iptables util-linux sudo wget qrencode inotify-tools
 }
 
 setup_hostname() {
@@ -234,6 +234,8 @@ do_post_update() {
     ( st_spam_threshold ) >/dev/null 2>&1 || true
     ( postmaster_ensure ) >/dev/null 2>&1 || pfails+=("адрес postmaster")
   fi
+  # Постоянный обработчик запросов панели ждёт их через inotify (без него — опрос папки 10 раз в секунду)
+  command -v inotifywait >/dev/null 2>&1 || timeout 300 apt-get install -y inotify-tools >/dev/null 2>&1 || true
   web_sync >/dev/null 2>&1 || pfails+=("файлы мини-приложения")
   web_autoenable >/dev/null 2>&1 || true
   npm_hsts_all >/dev/null 2>&1 || true
@@ -358,6 +360,24 @@ local_subnet() {
   printf '%d.%d.%d.%d/%d' $(( n >> 24 & 255 )) $(( n >> 16 & 255 )) $(( n >> 8 & 255 )) $(( n & 255 )) "$pfx"
 }
 
+# Hairpin NAT: открываются ли сайты и почта по домену из локальной сети сервера.
+# Печатает ok или no; сервер не за роутером — ничего (проверять нечего).
+hairpin_state() {
+  behind_nat || return 0
+  local ip hp
+  ip=$(public_ip)
+  hp=$(curl -4 -sk -m 6 -o /dev/null -w '%{http_code}' --resolve "$NPM_DOMAIN:443:$ip" "https://$NPM_DOMAIN/" 2>/dev/null || true)
+  if [[ -n "$hp" && "$hp" != "000" ]]; then echo ok; else echo no; fi
+}
+# Команды hairpin для MikroTik без оформления (для панели и бота): две строки или пусто
+mikrotik_hairpin() {
+  local pub lip lan tcp
+  pub=$(public_ip); lip=$(local_ipv4); lan=$(local_subnet); tcp=$(public_tcp_ports | tr ' ' ',')
+  [[ -n "$lip" && -n "$lan" && "$pub" =~ ^[0-9.]+$ ]] || return 0
+  printf '/ip firewall nat add chain=dstnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail hairpin"\n' "$lan" "$pub" "$tcp" "$lip"
+  printf '/ip firewall nat add chain=srcnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=masquerade comment="js-mail hairpin"\n' "$lan" "$lip" "$tcp"
+}
+
 # Готовые команды для роутера MikroTik (RouterOS 7, Terminal / New Terminal)
 print_mikrotik() {
   local pub lip lan tcp udp mac
@@ -372,8 +392,7 @@ print_mikrotik() {
   printf '%s/ip firewall nat add chain=dstnat in-interface-list=WAN protocol=tcp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail"\n' "$C_V" "$tcp" "$lip"
   printf '/ip firewall nat add chain=dstnat in-interface-list=WAN protocol=udp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail"%s\n' "$udp" "$lip" "$C_0"
   printf '\n   %s2. Hairpin NAT — чтобы из домашней сети (Wi-Fi) работали почта и сайты по домену%s\n' "$C_B" "$C_0"
-  printf '%s/ip firewall nat add chain=dstnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=dst-nat to-addresses=%s comment="js-mail hairpin"\n' "$C_V" "$lan" "$pub" "$tcp" "$lip"
-  printf '/ip firewall nat add chain=srcnat src-address=%s dst-address=%s protocol=tcp dst-port=%s action=masquerade comment="js-mail hairpin"%s\n' "$lan" "$lip" "$tcp" "$C_0"
+  printf '%s%s%s\n' "$C_V" "$(mikrotik_hairpin)" "$C_0"
   note "Для WireGuard повторите обе строки блока 2, заменив $lan на подсеть WireGuard"
   note "(её показывает /ip address print — строка с интерфейсом wireguard)."
   note "⚠️  Если внешний IP $pub сменится — обновите его в первой строке блока 2:"

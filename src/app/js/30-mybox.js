@@ -205,6 +205,9 @@ async function mailPage(id, hk) {
       '<span class="mth' + (isIm(a) ? "" : " k" + (extK(a.name) || "x")) + '"' + (isIm(a) && a.size <= 5242880 ? ' data-th="' + i + '"' : "") + ">" + (isIm(a) ? ic("img") : "<b>" + e((extOf(a.name) || "файл").slice(0, 4).toUpperCase()) + "</b>") + "</span>" +
       '<span class="mat"><b>' + e(a.name) + "</b><small>" + fmtB(a.size) + "</small></span></button>").join("") +
     (A.length > 1 && !INMAX() ? '<button class="sec mall" id="mall">' + ic("down") + "Скачать все · " + fmtB(A.reduce((s, a) => s + (a.size || 0), 0)) + "</button>" : "") + "</div>" : "";
+  // Возможная подделка — красная полоса над письмом
+  const fw = fakeWarn(m);
+  const fakeH = fw.length ? '<div class="mfake" role="alert"><span class="mfi">' + ic("shield") + '</span><div><b>Осторожно: возможно, письмо поддельное</b><ul>' + fw.map((x) => "<li>" + e(x) + "</li>").join("") + '</ul><div class="muted">Не переходите по ссылкам, не открывайте вложения и не вводите пароль. Сомневаетесь — свяжитесь с отправителем другим способом.</div></div></div>' : "";
   // Недоставленное письмо: понятная причина, кому, и «отправить снова»
   const dsnH = ds ? '<div class="card mdsn ' + (ds.temp ? "st-warn" : "st-bad") + '"><div class="mdsh"><span class="mdsi">' + ic(ds.temp ? "clock" : "ban") + "</span><div><b>" + (ds.temp ? "Письмо пока не доставлено" : "Ваше письмо не доставлено") + '</b><div class="muted">' + e(ds.why) + "</div></div></div>" +
       (ds.rcpt && ds.rcpt.length ? '<div class="mdsr"><span class="k">Кому</span>' + ds.rcpt.map((a) => '<span class="mdsc">' + e(a) + "</span>").join("") + "</div>" : "") +
@@ -222,7 +225,7 @@ async function mailPage(id, hk) {
   const bbar = TB ? "" : '<div class="mbb">' + bb.map((x) => '<button data-' + x[0] + '="' + x[1] + '"' + (x[1] === "del" ? ' class="dz"' : "") + ">" + ic(x[2]) + "<span>" + e(x[3] === "Удалить навсегда" ? "Насовсем" : x[3]) + "</span></button>").join("") +
     '<button data-mm="1">' + ic("more") + "<span>Ещё</span></button></div>";
   const pg_html = dsnH +
-    '<div class="card mrc">' + tool + (TB ? '<h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" : '<div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" + star + moreB + "</div>") + hdr +
+    '<div class="card mrc">' + tool + (TB ? '<h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" : '<div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" + star + moreB + "</div>") + hdr + fakeH +
     (m.unsub ? '<div class="unsub">' + ic("mail") + '<span>Это рассылка · <a href="#" id="msubs">все рассылки</a></span><button class="sec" id="munsub">Отписаться</button></div>' : "") +
     attH +
     (m.html && /\S/.test(m.html) ? '<div class="mhtml" id="mhtml"></div>' : '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>") +
@@ -437,6 +440,36 @@ function pvClean(t) {
 }
 // Строка письма; to — показывать получателя (для «Отправленных» и «Черновиков»)
 // Фото коллег из MAX (ME.phs: адрес → картинка) — для писем со своего сервера
+// Признаки подделки: проверка отправителя не прошла (DMARC), письмо «от вашего домена» с чужого сервера,
+// адрес в имени не совпадает с настоящим, домен похож на ваш, имя банка или службы — с чужого домена
+const FAKEB = [[/сбер|sber/, /(^|\.)sber(bank)?\.(ru|com)$/, "Сбер"], [/госуслуг|gosuslug/, /(^|\.)gosuslugi\.ru$/, "Госуслуги"], [/тинькофф|tinkoff|т-банк|t-bank/, /(^|\.)(tinkoff|tbank)\.ru$/, "Т-Банк"],
+  [/\bвтб\b|\bvtb\b/, /(^|\.)vtb\.(ru|com)$/, "ВТБ"], [/альфа.?банк|alfa.?bank/, /(^|\.)alfabank\.(ru|com)$/, "Альфа-Банк"], [/почта росси/, /(^|\.)pochta\.ru$/, "Почта России"],
+  [/налогов|\bфнс\b/, /(^|\.)nalog\.(gov\.)?ru$/, "ФНС"], [/яндекс|yandex/, /(^|\.)(yandex\.[a-z]+|ya\.ru)$/, "Яндекс"], [/озон|\bozon\b/, /(^|\.)ozon\.(ru|com)$/, "Ozon"],
+  [/wildberries|вайлдберриз/, /(^|\.)(wildberries|wb)\.ru$/, "Wildberries"], [/\bapple\b|icloud/, /(^|\.)(apple|icloud)\.com$/, "Apple"], [/paypal/, /(^|\.)paypal\.com$/, "PayPal"],
+  [/microsoft|outlook/, /(^|\.)(microsoft|outlook|live|office)\.com$/, "Microsoft"], [/\bgoogle\b|gmail/, /(^|\.)(google|gmail|youtube)\.com$/, "Google"]];
+const dNorm = (d) => d.replace(/rn/g, "m").replace(/0/g, "o").replace(/[1l|]/g, "i").replace(/vv/g, "w");
+function dNear(a, b) {
+  if (a === b || a.length < 5) return false;
+  if (dNorm(a) === dNorm(b)) return true;
+  if (Math.abs(a.length - b.length) > 2) return false;
+  const p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { let q = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, q + (a[i - 1] === b[j - 1] ? 0 : 1)); q = t; } }
+  return p[b.length] <= 2;
+}
+function fakeWarn(m) {
+  const fe = String(m.fe || "").toLowerCase(), fd = fe.split("@")[1] || "", a = m.auth || {}, W = [];
+  if (!fd || ["sent", "drafts"].includes(m.role)) return W;
+  const own = (ME && ME.mdoms) || [], isOwn = own.some((d) => fd === d || fd.endsWith("." + d));
+  const nm = String(m.from || "").replace(/\s*<[^>]*>\s*$/, "").toLowerCase();
+  if (a.dmarc === "fail") W.push("Отправитель не подтверждён: домен " + fd + " не разрешает отправлять письма с сервера, откуда оно пришло (DMARC)");
+  else if (isOwn && /^(fail|softfail)$/.test(a.spf || "") && a.dkim !== "pass") W.push("Письмо «от вашего домена» " + fd + " пришло с чужого сервера");
+  const ne = (nm.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/) || [])[0];
+  if (ne && ne !== fe) W.push("В имени отправителя написано " + ne + ", а на самом деле письмо с адреса " + fe);
+  if (!isOwn) { const lk = own.find((d) => dNear(fd, d)); if (lk) W.push("Домен " + fd + " похож на ваш " + lk + ", но это другой домен"); }
+  const b = FAKEB.find((x) => x[0].test(nm) && !x[1].test(fd));
+  if (b) W.push("В имени — «" + b[2] + "», но письмо не с его адреса (" + fd + ")");
+  return W;
+}
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 // o.fn — имя папки по id (поиск во всех папках, «Отмеченные»): у строки появляется значок папки
 const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : '<span class="muted">' + ago(isoTs(x.ts)) + "</span>") + "</div>" +
@@ -1150,7 +1183,8 @@ async function vMy() {
   else {
     // Запомненный ящик отвязали — открываем ящик входа
     try { d = (await call("my", ax)).box; } catch (x) { if (acc && /доступа/.test(x.message)) { accSet(""); return vMy(); } throw x; }
-    if (!acc && d.unread !== null && d.unread !== undefined) setUnread(d.unread);
+    // Счётчик у «Почты» — выбранного ящика: «Почта» открывает именно его
+    if (d.unread !== null && d.unread !== undefined) setUnread(d.unread);
   }
   const first = ((PREVIEW ? PREVIEW.name : ME.name) || "").split(" ")[0];
   const p = d.q > 0 ? d.used / d.q : 0;
@@ -1160,7 +1194,8 @@ async function vMy() {
     '<div class="mctop"><span class="mclogo">' + ic("mail") + "</span><span>" + e(String(d.a || "").split("@")[1] || ME.host) + "</span>" + (acc ? "" : '<span class="mcflip">' + ic("qr") + "визитка</span>") + "</div>" +
     // Без кольца: приветствие и три цифры — непрочитанные, письма за сегодня, место (с полоской, если есть лимит)
     '<div class="mct"><div class="mcdt">' + e(todayStr()) + '</div><div class="h">' + e(hello(first)) + '</div><div class="a">' + e(d.a) + "</div></div>" +
-    '<div class="mcst"><button class="mcs1" id="mcun"><b>' + (d.unread || 0) + "</b><small>" + plural(d.unread || 0, "новое", "новых", "новых") + '</small></button><div class="mcs1"><b id="mctd">–</b><small>писем сегодня</small></div>' +
+    // Первая цифра — новые письма от людей (рассылки не считаются): общее число новых уже у ленты ящиков и «Свежих писем»
+    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><div class="mcs1"><b id="mctd">–</b><small>писем сегодня</small></div>' +
     '<div class="mcs1"><b>' + fmtB(d.used) + "</b><small>" + (d.q > 0 ? "из " + fmtB(d.q) + '</small><i class="mcbar"><i style="width:' + Math.max(3, Math.round(p * 100)) + "%;background:" + rcol + '"></i></i>' : "занято · без лимита</small>") + "</div>" +
     '<button class="mcgo" id="mcgo">' + ic("mail") + "Открыть почту" + ic("chev") + "</button></div></div>" +
     '<div class="mcb"><div class="mcqr" id="mcqr"><div class="sk" style="width:116px;height:116px;margin:0 auto"></div></div><div class="mcba">' + e(d.a) + "</div>" +
@@ -1172,11 +1207,12 @@ async function vMy() {
       (d.last ? '<div class="card tile tlast" id="tlast"><div class="tunb" id="tun">' + (d.unread > 0 ? "<b data-n=\"" + d.unread + '">' + d.unread + "</b> " + plural(d.unread, "непрочитанное", "непрочитанных", "непрочитанных") : ic("check") + " всё прочитано") + '</div><div class="tlh"><span id="tlav">' + avatar(d.lfrom || "?", "") + '</span><div class="t"><b>' + e(d.lfrom || "Последнее письмо") + "</b><small>" + ago(d.last) + '</small></div></div><div class="tls" id="tlsj">&nbsp;</div><span class="tlo">Открыть' + ic("chev") + "</span></div></div>"
         : '<div class="card tile emp" style="text-align:center;cursor:default"><div class="n">' + ic("gift") + '</div><div class="l">писем пока нет</div>' + (acc ? "" : '<button class="sec wel" id="mwel">Прислать приветствие</button>') + "</div></div>");
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
-  let hr = "";
+  let hr = "", nwH = "";
+  // Широкий экран — две ровные колонки: слева ящик, новости, проверка и место; справа письма
+  const TWO = wide() && window.innerWidth >= 1200;
   // Новость — одной строкой: заголовок и «→»; крестик прячет её до следующей новости
-  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) hr += '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><small>Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + " · " + fmtD(d.news.ts) + "</small><b>" + e(newsT(d.news.t)) + '</b></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
-  // «Ждут ответа» у привязанного ящика — в левой колонке: там только карточка ящика
-  hr += '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (acc ? "" : '<div id="mywaitb"></div>');
+  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) nwH = '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><small>Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + " · " + fmtD(d.news.ts) + "</small><b>" + e(newsT(d.news.t)) + '</b></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
+  hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? '<div id="mywaitb"></div>' : "");
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6", d.unread], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
   // На компьютере «Написать» и «Почта» уже в шапке, «Профиль» — в меню, визитка — на карточке: здесь контакты и правила
@@ -1184,8 +1220,8 @@ async function vMy() {
   const AG = acc ? [AG0[1], AG0[0], ["mbk", "userp", "Основной ящик", "#8b5cf6"]]
     : wide() && $("#hcw") ? [AG0[2], ["mbo", "userp", "Контакты", "#8b5cf6"], ["mru", "list", "Правила", "#10b981"], AG0[3]] : AG0;
   if (!(acc && wide() && $("#hcw"))) h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:var(--acc)"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div>";
-  h += (acc ? '<div id="mywaitb"></div>' : "") + '<div id="mycheck">' + SK.card(2) + "</div></div>";
-  h += '<div class="myr">' + hr + '<div id="myrest">' + SK.card(3) + "</div></div>";
+  h += (TWO ? nwH : "") + (!TWO && acc ? '<div id="mywaitb"></div>' : "") + '<div id="mycheck">' + SK.card(2) + "</div>" + (TWO ? '<div id="myrest">' + SK.card(3) + "</div>" : "") + "</div>";
+  h += '<div class="myr">' + hr + (TWO ? "" : '<div id="myrest">' + SK.card(3) + "</div>") + "</div>";
 
   $("#main").innerHTML = h;
   const M = $("#main");
@@ -1227,6 +1263,8 @@ async function vMy() {
   const ckc = $("#mycheck .mck");
   if (ckc) ckc.querySelector(".mckh").onclick = () => { ckc.classList.toggle("open"); hap("s"); };
   if (!PREVIEW && !acc) { lcCards($("#mylc")); linkSug($("#mycheck")); }
+  // Новые от людей; старый сервер без этого числа — все новые
+  if ($("#mcpp")) { if (x && x.ppl !== null && x.ppl !== undefined) $("#mcpp").textContent = x.ppl; else { $("#mcpp").textContent = d.unread || 0; $("#mcppl").textContent = plural(d.unread || 0, "новое", "новых", "новых"); } }
   // «Писем сегодня» — из счёта по дням (последний день — сегодня)
   if ($("#mctd")) { const dd = x && x.days && x.days.length ? x.days[x.days.length - 1] : null; $("#mctd").textContent = dd ? dd.in : "–"; }
   // Последнее письмо: тема и аватар — из свежих; нажатие открывает само письмо
@@ -1241,14 +1279,31 @@ async function vMy() {
   // Свежие письма сразу под карточкой; «Ждут ответа» — под ними. Обновляются сами раз в 30 секунд
   const feed = (xx, old) => {
     const fd = $("#myfeed"); if (!fd) return;
-    const rn = xx && xx.recent ? xx.recent.slice(0, 5) : [];
+    // Широкий экран — до 10 писем; от людей — первыми, рассылки — одной строкой (раскрывается)
+    const rn = xx && xx.recent ? xx.recent.slice(0, wide() ? 10 : 5) : [];
+    const ppl = rn.filter((y) => !y.bulk), blk = rn.filter((y) => y.bulk), grp = blk.length >= 2;
     const sig = JSON.stringify(rn.map((y) => [y.id, y.seen])) + JSON.stringify(((xx && xx.wait) || []).map((y) => y.id));
     if (old && fd.dataset.sig === sig) return;
     const was = new Set([...fd.querySelectorAll("[data-mid]")].map((r) => r.dataset.mid));
     fd.dataset.sig = sig;
     const nn = rn.filter((y) => !y.seen).length;
     const un = !acc && UNREAD > 0 ? UNREAD : d.unread || nn;
-    fd.innerHTML = rn.length ? '<div class="card feed"><h2><span>Свежие письма' + (un ? ' <span class="pill">' + un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + "</span>" : "") + '</span><a href="#" id="ml2">Все →</a></h2>' + mailRows(rn, false) + "</div>" : "";
+    const bn = blk.filter((y) => !y.seen).length, open0 = !!fd.querySelector(".fbg.open") || !ppl.length;
+    const who = [...new Set(blk.map((y) => y.from || y.fe))].slice(0, 3).join(", ") + (new Set(blk.map((y) => y.from || y.fe)).size > 3 ? "…" : "");
+    fd.innerHTML = rn.length ? '<div class="card feed"><h2><span>Свежие письма' + (un ? ' <span class="pill">' + un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + "</span>" : "") + "</span>" +
+      (un && !PREVIEW ? '<button class="lnk mlrd" id="mlrd" title="Отметить прочитанными все письма во «Входящих»">' + ic("check") + "Прочитать все</button>" : "") + '<a href="#" id="ml2">Все →</a></h2>' +
+      (grp ? mailRows(ppl, false) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false) + "</div></div>"
+        : mailRows(rn, false)) + "</div>" : "";
+    const fb = fd.querySelector(".fbh");
+    if (fb) fb.onclick = () => { const g = fb.parentNode, o = g.classList.toggle("open"); fb.setAttribute("aria-expanded", String(o)); hap("s"); };
+    const rd = fd.querySelector("#mlrd");
+    if (rd) rd.onclick = async (ev) => {
+      ev.preventDefault();
+      const ib = f && f.folders && (f.folders.find((y) => y.role === "inbox") || {}).id;
+      if (!ib) return mailsPage();
+      rd.disabled = true;
+      try { const r = await call("myfolder", { op: "read", id: ib }); hap("s"); toast(r.message || "Всё прочитано"); setUnread(0); MYB.p = null; vMy().catch(() => null); } catch (y) { fail(y); rd.disabled = false; }
+    };
     if (old) fd.querySelectorAll("[data-mid]").forEach((r) => { if (!was.has(r.dataset.mid)) r.classList.add("fresh"); });
     $("#mywaitb").innerHTML = waitHtml(xx && xx.wait);
     for (const b of [fd, $("#mywaitb")]) { bindMails(b, () => null, acc ? "" : "inbox", { reload: () => vMy() }); rowActs(b, f, () => vMy()); }

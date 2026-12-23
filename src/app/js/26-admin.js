@@ -46,7 +46,7 @@ function csvParse(t) {
 function cfgExtra(k, el) {
   if (!el) return;
   if (k === "c_mail") return queueCard(el);
-  if (k === "c_guard") { const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
+  if (k === "c_guard") { const n = document.createElement("div"); el.appendChild(n); netCard(n); const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
   if (k === "c_backup") return restoreCard(el);
   if (k === "c_upd") return newsCard(el);
   if (k === "c_access") return webHostCard(el);
@@ -149,7 +149,8 @@ async function queueCard(el) {
 async function vTrace() {
   const M = $("#main"), H = [[1, "час"], [6, "6 часов"], [24, "сутки"], [72, "3 дня"], [168, "неделя"]];
   M.innerHTML = '<div class="card"><h2>' + ic("search") + ' Где письмо?</h2><div class="muted">Что сервер делал с письмами от этого адреса и на него: принял, доставил, положил в спам, отклонил или не смог отправить — и почему.</div>' +
-    '<div class="trq"><input id="tq" type="email" placeholder="ivan@mail.ru" autocapitalize="off" spellcheck="false" value="' + e(TRQ) + '"><select id="th" data-t="Период">' + H.map((x) => '<option value="' + x[0] + '"' + (x[0] === 24 ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><button id="tgo">' + ic("search") + "Найти</button></div></div>" + '<div id="tres"></div>';
+    '<div class="trq"><input id="tq" type="email" placeholder="ivan@mail.ru" autocapitalize="off" spellcheck="false" value="' + e(TRQ) + '"><select id="th" data-t="Период">' + H.map((x) => '<option value="' + x[0] + '"' + (x[0] === 24 ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><button id="tgo">' + ic("search") + "Найти</button></div></div>" + '<div id="tres"></div><div id="tslog"></div>';
+  sendLogCard(M.querySelector("#tslog"));
   const q = M.querySelector("#tq"), out = M.querySelector("#tres");
   const run = async () => {
     const v = q.value.trim().toLowerCase();
@@ -166,6 +167,26 @@ async function vTrace() {
   M.querySelector("#tgo").onclick = () => run().catch(fail);
   q.onkeydown = (ev) => { if (ev.key === "Enter") run().catch(fail); };
   if (TRQ) run().catch(fail); else setTimeout(() => q.focus(), 50);
+}
+
+// 2а. Журнал отправки: кто, кому, когда и что стало с письмом
+async function sendLogCard(el, h, q) {
+  h = h || 24; q = q || "";
+  const P = [[24, "сутки"], [72, "3 дня"], [168, "неделя"]];
+  if (!el.querySelector(".slg")) el.innerHTML = '<div class="card slg"><div class="chead"><h2>' + ic("send") + ' Журнал отправки</h2><select id="slh" data-t="Период">' + P.map((x) => '<option value="' + x[0] + '"' + (x[0] === h ? " selected" : "") + ">за " + x[1] + "</option>").join("") + "</select></div>" +
+    '<div class="muted">Письма, которые отправили ящики сервера: кому, когда и дошли ли. Текст писем не показывается.</div><input id="slq" placeholder="Фильтр: адрес или домен" autocapitalize="off" spellcheck="false" value="' + e(q) + '"><div id="slb">' + '<div class="sk"></div>'.repeat(4) + "</div></div>";
+  const B = el.querySelector("#slb");
+  let r; try { r = await call0("adm_sendlog", { h: h, q: q }); } catch (x) { B.innerHTML = '<div class="muted">' + e(x.message || x) + "</div>"; return; }
+  if (!el.isConnected) return;
+  const ST = { ok: ["ok", "check", "доставлено"], wait: ["warn", "clock", "ждёт повтора"], fail: ["bad", "x", "не доставлено"] };
+  B.innerHTML = !r.list.length ? empty("send", "Писем нет", q ? "За этот период нет писем, где встречается «" + e(q) + "»." : "За этот период ящики сервера ничего не отправляли.") :
+    '<div class="slsum"><span class="pill ok">' + r.n.ok + " доставлено</span>" + (r.n.wait ? '<span class="pill warn">' + r.n.wait + " ждут повтора</span>" : "") + (r.n.fail ? '<span class="pill bad">' + r.n.fail + " не доставлено</span>" : "") + "</div>" +
+    '<div class="list">' + r.list.map((x) => { const s = ST[x.st] || ST.wait;
+      return '<div class="li sli" style="cursor:default"><span class="tic" style="--c:var(--' + s[0] + ')">' + ic(s[1]) + '</span><div class="t"><div class="a">' + e(x.r) + '</div><div class="muted">от ' + e(x.f) + " · " + fmtTs(x.t) + " · " + s[2] + (x.d ? (x.st === "ok" ? " на " : ": ") + e(x.d) : "") + "</div>" +
+        (x.st !== "ok" && x.d && whyErr(x.d) ? '<div class="muted"><b>' + e(whyErr(x.d)) + "</b></div>" : "") + "</div></div>"; }).join("") + "</div>";
+  moreRows(B.querySelector(".list"), 15);
+  el.querySelector("#slh").onchange = (ev) => sendLogCard(el, Number(ev.target.value), el.querySelector("#slq").value.trim().toLowerCase());
+  let tm; el.querySelector("#slq").oninput = (ev) => { clearTimeout(tm); tm = setTimeout(() => sendLogCard(el, Number(el.querySelector("#slh").value), ev.target.value.trim().toLowerCase()), 500); };
 }
 
 // 3. Заблокированные и свои IP
@@ -199,6 +220,33 @@ async function ipsCard(el) {
 
 // 4. Восстановление ящика из бэкапа
 // Антивирус ClamAV для вложений: включение фоном (скачать образ, загрузить базы), память, найденные вирусы
+// Сеть и спам-листы: hairpin NAT (сервер за роутером) и спам-листы со ссылками на удаление
+async function netCard(el, r) {
+  if (!r) { try { r = await call0("adm_net", {}); } catch (x) { return; } }
+  if (!el.isConnected) return;
+  const L = r.rbl || [], bad = L.filter((x) => x.st === "bad"), ipL = L.filter((x) => x.k === "ip"), domL = L.filter((x) => x.k === "dom");
+  const st = (x) => (x.st === "ok" ? '<span class="pill ok">чисто</span>' : x.st === "bad" ? '<span class="pill bad">в списке</span>' : '<span class="pill" title="Публичный DNS не дал ответ — проверьте на сайте списка">не проверено</span>');
+  const row = (x) => '<div class="nrb"><span class="t"><b>' + e(x.n) + "</b>" + (x.k === "dom" ? "<small>" + e(x.z) + "</small>" : "") + "</span>" + st(x) +
+    (x.st !== "ok" && x.u ? '<a class="lnk" href="' + e(x.u) + '" target="_blank" rel="noopener">' + (x.st === "bad" ? "Удалить из списка" : "Проверить") + "</a>" : "") + "</div>";
+  const hp = r.nat ? r.hp : "";
+  const pill = bad.length || hp === "no" ? '<span class="pill bad">' + ic("x") + "есть что исправить</span>" : L.length ? '<span class="pill ok">' + ic("check") + "в порядке</span>" : '<span class="pill">не проверено</span>';
+  const hpH = !r.nat ? "" :
+    '<div class="nhp ' + (hp === "no" ? "bad" : hp === "ok" ? "ok" : "") + '">' + ic(hp === "ok" ? "check" : hp === "no" ? "x" : "globe") + "<div><b>" +
+    (hp === "ok" ? "Из домашней сети всё открывается" : hp === "no" ? "Из домашней сети сайты и почта по домену не открываются" : "Hairpin NAT ещё не проверялся") + '</b><div class="muted">' +
+    (hp === "no" ? "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik вставьте в Winbox → New Terminal:" : "Сервер за роутером: внешний IP " + e(r.ip) + ", внутренний " + e(r.lip) + ".") + "</div></div></div>" +
+    (hp === "no" && r.mt ? '<pre class="nmt">' + e(r.mt) + '</pre><div class="btns"><button class="sec" id="nmtc">' + ic("copy") + "Скопировать команды</button></div>" : "");
+  el.innerHTML = '<div class="card netc"><div class="avh"><h2>' + ic("globe") + " Сеть и спам-листы</h2>" + pill + "</div>" + hpH +
+    (ipL.length ? '<div class="lbl">IP сервера ' + e(r.ip) + "</div>" + ipL.map(row).join("") : "") + (domL.length ? '<div class="lbl">Домены (ссылки в письмах)</div>' + domL.map(row).join("") : "") +
+    (bad.length ? '<div class="muted nhow">Как выбраться: найдите причину (взломанный ящик, рассылка без отписки), подайте заявку на сайте списка. Пока адрес в списке, отправляйте через SMTP-релей (js-mail relay).</div>' : "") +
+    '<div class="muted">' + (r.rts ? "Проверено " + ago(r.rts) + " · повторяется каждые полчаса, при попадании в список придёт сообщение в MAX" : "Проверка ещё не выполнялась") + "</div>" +
+    '<div class="btns"><button class="sec" id="nchk">' + ic("refresh") + "Проверить сейчас</button></div></div>";
+  const c = el.querySelector("#nmtc"); if (c) c.onclick = () => copyText(r.mt, "Команды скопированы");
+  el.querySelector("#nchk").onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; b.innerHTML = ic("refresh", "spin") + "Проверяю…";
+    try { netCard(el, await call("adm_net", { op: "check" })); } catch (x) { fail(x); b.disabled = false; b.innerHTML = ic("refresh") + "Проверить сейчас"; }
+  };
+}
+
 async function avCard(el) {
   let r; try { r = await call0("adm_av", { op: "status" }); } catch (x) { return; }
   let pt = 0;

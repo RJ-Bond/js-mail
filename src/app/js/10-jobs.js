@@ -1,5 +1,5 @@
 // ---------- Задания на сервере: запуск и ход
-const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс и Mail.ru", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", selfrollback: "Возврат прежней версии JS Mail", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
+const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс, Mail.ru и Gmail", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", selfrollback: "Возврат прежней версии JS Mail", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
   update: "Обновить контейнеры? Сначала делается бэкап, при сбое — автооткат. Почта и сайты будут недоступны несколько минут.",
   selfupdate: "Обновить JS Mail до новой версии? Панель перезапустится.",
@@ -57,7 +57,7 @@ function bindJob(root) { root.querySelectorAll("[data-reload]").forEach((b) => (
 // Быстрые действия: кнопка «+»
 function quick() {
   const it = [["userp", "Новый ящик", "адрес, имя и квота — пароль сразу", newBox], ["ticket", "Приглашение", "ссылка или QR-код для пользователей", newInvite],
-    ["check", "Проверить сервер", "итог придёт в MAX", () => runJob("health")], ["send", "Тест доставки", "примут ли Яндекс и Mail.ru", () => runJob("testsend")], ["mail", "Тест на адрес", "письмо на ваш Gmail или Яндекс с каждого домена", sendTo],
+    ["check", "Проверить сервер", "итог придёт в MAX", () => runJob("health")], ["send", "Тест доставки", "примут ли Яндекс, Mail.ru и Gmail", () => runJob("testsend")], ["mail", "Тест на адрес", "письмо на ваш Gmail или Яндекс с каждого домена", sendTo],
     ["cloud", "Бэкап сейчас", "почта остановится примерно на минуту", () => runJob("backup")]];
   const m = sheet('<h3>Быстрые действия</h3><div class="qa">' + it.map((x, i) => '<button data-q="' + i + '"><span class="tic">' + ic(x[0]) + "</span><span>" + x[1] + "<small>" + x[2] + "</small></span></button>").join("") + "</div>");
   m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); Promise.resolve().then(it[Number(b.dataset.q)][3]).catch(fail); }));

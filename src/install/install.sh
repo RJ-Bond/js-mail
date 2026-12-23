@@ -335,8 +335,10 @@ dns_add() {
     if [[ "$n" == "$z" || "$n" == *".$z" ]] && (( ${#z} > ${#best} )); then best="$z"; fi
   done
   [[ -n "$best" ]] || { best=$(zone_guess "$n"); DNS_ZONES+=("$best"); }
-  [[ -z "${DNS_SEEN[$t $n]:-}" ]] || return 0
-  DNS_SEEN[$t $n]=1
+  # MX у домена может быть два (основной и резервный) — различаются значением
+  local key="$t $n"; [[ "$t" != MX ]] || key+=" $v"
+  [[ -z "${DNS_SEEN[$key]:-}" ]] || return 0
+  DNS_SEEN[$key]=1
   DNS_ROWS+=("$req"$'\t'"$best"$'\t'"$n"$'\t'"$t"$'\t'"$v")
 }
 
@@ -377,6 +379,7 @@ dns_domain_rows() {
   local d="$1" r name type val
   local -a recs=()
   dns_add 1 MX "$d" "10 $MAIL_HOSTNAME."
+  [[ -z "${BACKUP_MX:-}" ]] || dns_add 1 MX "$d" "20 $BACKUP_MX."
   dns_add 1 TXT "$d" "$(spf_value)"
   dns_add 1 TXT "_dmarc.$d" "v=DMARC1; p=quarantine; rua=mailto:postmaster@$d"
   mapfile -t recs < <(zone_records "$DNS_DIR/$d.zone")
@@ -473,6 +476,13 @@ print_dns_table() {
     note "     Обратная запись (rDNS): в панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку."
   fi
   note "     Без неё Gmail, Mail.ru и Яндекс отправляют письма в спам или отклоняют их."
+  if [[ $nat -eq 1 && "$(hairpin_state)" == no ]]; then
+    printf '\n   %s🔁 На роутере — hairpin NAT%s\n' "$C_B" "$C_0"
+    note "     Из домашней сети (Wi-Fi) сайты и почта по домену пока не открываются — снаружи всё работает."
+    note "     Включите на роутере «NAT loopback» / «Hairpin NAT». MikroTik (Winbox → New Terminal):"
+    printf '%s%s%s\n' "$C_V" "$(mikrotik_hairpin)" "$C_0"
+    note "     Все команды для MikroTik: js-mail ports mikrotik. Проверить потом: js-mail health"
+  fi
 
   for f in "$DNS_DIR"/import-*.zone.tmp; do
     [[ -e "$f" ]] || continue

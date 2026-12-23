@@ -222,13 +222,17 @@ button.mcs1{cursor:pointer;transition:background .15s}button.mcs1:hover{backgrou
 .spc1:not(.open) #spbar{display:none}
 /* Выбор ящика в шапке на «Моём ящике» не нужен — ящики лентой над карточкой */
 body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
-/* Большой экран: «Мой ящик» на всю ширину — справа две колонки (письма | новости и место) */
-@media (min-width:1600px){
-  #main[data-v=my]{max-width:1640px;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
-  #main[data-v=my]>.myr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"feed news" "feed rest" "wait rest";align-items:start;gap:12px}
-  #main[data-v=my]>.myr>#mynews{grid-area:news}
-  #main[data-v=my]>.myr>#myfeed{grid-area:feed}
-  #main[data-v=my]>.myr>#mywaitb{grid-area:wait}
-  #main[data-v=my]>.myr>#myrest{grid-area:rest}
-  #main[data-v=my]>.myr:not(:has(>#mynews)){grid-template-areas:"feed rest" "wait rest"}
-}
+/* Большой экран: «Мой ящик» шире, две колонки — слева ящик, новости, проверка и место; справа письма */
+@media (min-width:1600px){#main[data-v=my]{max-width:1640px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+/* «Свежие письма»: рассылки одной строкой, раскрываются по нажатию; «Прочитать все» в заголовке */
+.feed h2 .mlrd{margin-left:auto;margin-right:8px;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--tint);color:var(--acc);box-shadow:none}
+.feed h2 .mlrd .ico{width:14px;height:14px;margin:0}
+.fbg{margin-top:6px;border-top:1px solid var(--line)}
+.fbh{width:100%;display:flex;align-items:center;gap:12px;padding:10px 6px;background:none;box-shadow:none;color:var(--ink);text-align:left;font-weight:400;border-radius:12px}
+.fbh:hover{background:var(--tint)}
+.fbi{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--mute) 14%,var(--card));color:var(--mute)}.fbi .ico{width:18px;height:18px;margin:0}
+.fbh .t{flex:1;min-width:0;display:flex;flex-direction:column}.fbh .t b{font-size:14.5px}.fbh .t small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbh>.chev{width:16px;height:16px;margin:0;color:var(--mute);transform:rotate(90deg);transition:transform .2s}
+.fbg.open .fbh>.chev{transform:rotate(-90deg)}
+.fbg:not(.open) .fbl{display:none}
+.wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px}

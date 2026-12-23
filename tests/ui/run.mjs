@@ -127,6 +127,7 @@ const SC = [
   ["adm-dns-ring", "twodom=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1500))'],
   ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["login", "s=login", W, ""], ["login-d", "s=login", D, ""],
+  ["privacy", "s=login", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lgpv").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".pvl")) throw new Error("нет окна")'],
   ["login-back", "s=login&lastbox=1", W, ""], ["login-back-d", "s=login&lastbox=1", D, ""],
   ["login-err", "s=login", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 500)); if (document.querySelector("#lgerr").hidden) throw new Error("ошибка не у формы")'],
   ["login-sug", "s=login", W, 'await new Promise((r) => setTimeout(r, 900)); const a = document.querySelector("#lga"); a.focus(); a.value = "ivan"; a.dispatchEvent(new Event("input")); await new Promise((r) => setTimeout(r, 300)); document.querySelector(\'[data-ft="2"]\').click(); await new Promise((r) => setTimeout(r, 300))'], ["login-2fa", "s=login", W, '__f.tfaStep({ addr: "ivan@example.com", pass: "x" }, () => {})'],

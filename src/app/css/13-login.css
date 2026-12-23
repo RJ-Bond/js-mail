@@ -158,3 +158,11 @@ details.mkeys:not([open])>b{display:none}
 .slwr{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .slwr .t{flex:1;min-width:0}.slwr b{font-size:14px}.slwr small{display:block;color:var(--mute);font-size:12px}
 .slwh{font-size:12.5px;margin-top:10px}
+.offb{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:60;max-width:min(92vw,560px);padding:8px 14px;border-radius:12px;background:#334155;color:#fff;font-size:13px;font-weight:600;box-shadow:0 10px 24px -12px rgba(0,0,0,.5);text-align:center}
+.offb[hidden]{display:none}
+/* «Как мы храним данные» */
+.pvl{display:grid;gap:14px;margin-top:6px}
+.pvi{display:flex;gap:12px;align-items:flex-start}
+.pvi .tic{flex:none}
+.pvi b{display:block;font-size:14.5px}
+.pvi p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}

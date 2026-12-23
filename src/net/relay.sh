@@ -155,7 +155,7 @@ do_relay() (
       container_running stalwart-mail && st_has_auth || die "Stalwart недоступен."
       RELAY_HOST=""; RELAY_USER=""; RELAY_PASS=""; RELAY_SPF=""
       st_relay_apply || die "Stalwart не переключился на прямую отправку."
-      rm -f "$RELAY_ENV"
+      if [[ -n "$BACKUP_MX" ]]; then save_relay; else rm -f "$RELAY_ENV"; fi
       ok "Релей отключён: письма снова уходят напрямую (нужен открытый порт 25 и PTR)."
       note "Уберите include из SPF у регистратора: $(spf_value)"
       ;;
@@ -176,3 +176,41 @@ do_relay() (
   esac
 )
 
+
+# ---- Резервный MX: второй сервер, который принимает почту, пока этот недоступен ----------------
+# js-mail сам второй сервер не поднимает: это услуга хостера или сервиса (backup MX), либо свой
+# второй сервер. Здесь — его имя: запись MX 20 в таблицах DNS, проверка в health и в «Домены и DNS».
+# Резервный MX хранит письма и передаёт их сюда, когда этот сервер снова отвечает.
+bmx_port25() { timeout 6 bash -c "exec 3<>/dev/tcp/$1/25" 2>/dev/null; }
+do_backup_mx() (
+  local v="${1:-status}" d miss=""
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  case "$v" in
+    status)
+      hdr "📮 РЕЗЕРВНЫЙ MX"
+      if [[ -z "$BACKUP_MX" ]]; then
+        note "Не задан: пока сервер недоступен, отправители держат письма у себя и повторяют до 5 дней."
+        note "Резервный MX (услуга хостера, сервиса или свой второй сервер) примет почту за это время."
+        note "Задать: js-mail backup-mx mx2.example.ru"
+        return 0
+      fi
+      kv "📮" "Резервный MX" "$BACKUP_MX (приоритет 20)"
+      if bmx_port25 "$BACKUP_MX"; then ok "Порт 25 на $BACKUP_MX отвечает"; else warn "Порт 25 на $BACKUP_MX не отвечает (или исходящий порт 25 закрыт у провайдера)"; fi
+      while read -r d; do
+        if grep -qixF "$BACKUP_MX" <<<"$(dnsq +short MX "$d" 2>/dev/null | awk '{print $2}' | sed 's/\.$//')"; then ok "$d: MX 20 $BACKUP_MX есть"
+        else warn "$d: нет записи MX 20 $BACKUP_MX — добавьте у регистратора"; miss=1; fi
+      done < <(mail_domains)
+      note "Резервный MX должен принимать почту для ваших доменов и передавать её на $MAIL_HOSTNAME."
+      [[ -z "$miss" ]] ;;
+    off|none|-)
+      BACKUP_MX=""; save_relay; ok "Резервный MX убран. Удалите записи MX 20 у регистратора." ;;
+    *)
+      v="${v,,}"; v="${v%.}"
+      valid_domain "$v" || die "Некорректное имя сервера: $v"
+      [[ "$v" != "${MAIL_HOSTNAME,,}" ]] || die "Это имя этого сервера — нужен другой"
+      BACKUP_MX="$v"; save_relay
+      ok "Резервный MX: $v. Добавьте у регистратора каждому домену запись MX с приоритетом 20:"
+      while read -r d; do printf '   %-28s MX 20 %s%s%s\n' "$d" "$C_V" "$v" "$C_0"; done < <(mail_domains)
+      note "Проверить: js-mail backup-mx" ;;
+  esac
+)

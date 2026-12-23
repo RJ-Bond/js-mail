@@ -95,6 +95,19 @@ async function qrInline(n) {
 const LGFT = [["lock", "Шифрование HTTPS", "Пароль и письма передаются только в зашифрованном виде — их не прочитать по дороге, даже в чужом Wi-Fi."],
   ["phone", "Как приложение", "Сайт можно установить на телефон или компьютер: значок на рабочем столе, отдельное окно и уведомления."],
   ["server", "Свой сервер", "Почта хранится на собственном сервере, а не у крупного почтового сервиса: письма никто не анализирует для рекламы."]];
+// «Как мы храним данные»: коротко и честно — где письма, что видит администратор, что уходит наружу.
+// Открывается со страницы входа, из профиля и по ссылке …/js-mail-app/?v=privacy (Policy в security.txt)
+function privacySheet(dom) {
+  const d = dom || (ME && ME.mdoms && ME.mdoms[0]) || location.hostname.replace(/^(mail|post|webmail)\./, "");
+  const S = [["server", "Где письма", "На сервере этой почты" + (location.hostname ? " (" + e(location.hostname) + ")" : "") + ", а не у крупного почтового сервиса. Письма никто не читает и не анализирует для рекламы."],
+    ["lock", "Пароль", "Хранится только на сервере и передаётся лишь по HTTPS. В панели его не увидеть — администратор может только задать новый. При создании и смене пароль сверяется с базой утечек анонимно: наружу уходят первые 5 знаков его отпечатка (SHA-1), сам пароль — нет."],
+    ["cloud", "Резервные копии", "Если администратор включил бэкапы, копии шифруются на сервере ключом, который есть только у него, и уже зашифрованными уходят в облачное хранилище."],
+    ["eye", "Что видит администратор", "Размер ящика, время и адреса входов (IP, устройство) и журнал отправки — кому и когда ушло письмо, без текста. Это нужно, чтобы замечать взлом и рассылку спама. Технически у администратора сервера есть доступ ко всему на нём — как у любого почтового сервиса."],
+    ["globe", "Что уходит наружу", "Значки сайтов у писем загружаются через сервер — сайты не видят ваш адрес. При входе через MAX сервер получает ваше имя и номер в MAX, чтобы узнать вас. Счётчиков и рекламы в почте нет."],
+    ["trash", "Удаление", "Удалённые письма сначала лежат в «Корзине», потом стираются с сервера. В резервных копиях они остаются до конца срока их хранения."],
+    ["shield", "Нашли уязвимость?", "Напишите на postmaster@" + e(d) + " — адрес указан и в /.well-known/security.txt."]];
+  sheet("<h3>" + ic("shield") + ' Как мы храним данные</h3><div class="pvl">' + S.map((x) => '<div class="pvi"><span class="tic">' + ic(x[0]) + "</span><div><b>" + x[1] + "</b><p>" + x[2] + "</p></div></div>").join("") + "</div>");
+}
 // Пауза после неудачных входов: обратный отсчёт, форма недоступна
 function lockRun(until) {
   const box = $("#lglk"), B = $("#lgo"); if (!box) return;
@@ -139,7 +152,7 @@ async function vLogin(tab) {
       '<div class="btns"><button class="big' + (inf.max && !qr ? " sec" : "") + '" id="lgo" type="submit">' + ic("ok") + "<span>Войти</span></button></div></form></div>" +
       (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : "") +
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
-      '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '</div><div class="lgfh" id="lgfh" hidden></div>';
+      '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '<button type="button" id="lgpv">' + ic("eye") + 'Как мы храним данные</button></div><div class="lgfh" id="lgfh" hidden></div>';
   } else if (canReg) {
     c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
       : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
@@ -177,6 +190,7 @@ async function vLogin(tab) {
     M.querySelectorAll("[data-ft]").forEach((x) => x.setAttribute("aria-expanded", String(on && x === b)));
     h.hidden = !on; if (on) { h.textContent = LGFT[Number(b.dataset.ft)][2]; h.classList.remove("in"); void h.offsetWidth; h.classList.add("in"); }
   }));
+  if ($("#lgpv")) $("#lgpv").onclick = () => privacySheet((inf.domains || [])[0]);
   if (qr) qrInline();
   if ($("#lgm")) $("#lgm").onclick = maxLogin;
   if ($("#lgreg")) $("#lgreg").onclick = (ev) => { ev.preventDefault(); hap("s"); vLogin("reg"); };
@@ -386,3 +400,5 @@ function tfaStep(a0, done) {
   };
   setTimeout(() => C.focus(), 250);
 }
+// Ссылка …/?v=privacy (Policy в security.txt) открывает «Как мы храним данные» поверх страницы
+if (/[?&]v=privacy\b/.test(location.search)) setTimeout(() => privacySheet(), 900);

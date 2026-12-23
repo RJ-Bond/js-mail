@@ -198,7 +198,7 @@ EOF
 
   step "Удаление заданий и служб"
   rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail
-  systemctl disable --now js-mail-docker-fw.service js-mail-bot.service js-mail-web.path >/dev/null 2>&1 || true
+  systemctl disable --now js-mail-docker-fw.service js-mail-bot.service js-mail-web.service js-mail-web.path >/dev/null 2>&1 || true
   rm -f "$FW_UNIT" "$FW_SCRIPT" "$BOT_UNIT" "$WEB_SVC" "$WEB_PATHU"
   systemctl daemon-reload || true
 

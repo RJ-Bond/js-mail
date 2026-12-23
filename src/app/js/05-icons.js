@@ -318,7 +318,7 @@ const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(
 // Полоска хода для действий, которые идут дольше секунды
 const QUIET = ["adm_users", "myqr", "myconn", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
 const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Проверяю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…", myschedx: "Секунду…" };
-const JOBTXT = { health: "Запускаю проверку…", testsend: "Проверяю Яндекс и Mail.ru…", testru: "Проверяю Яндекс и Mail.ru…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", sslrenew: "Продлеваю сертификат…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
+const JOBTXT = { health: "Запускаю проверку…", testsend: "Проверяю Яндекс, Mail.ru и Gmail…", testru: "Проверяю Яндекс, Mail.ru и Gmail…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", sslrenew: "Продлеваю сертификат…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
 function busyOn(action, args) {
   if (QUIET.includes(action)) return null;

@@ -226,7 +226,7 @@ bot_job() {
   export ASSUME_YES=1
   local pt=""
   case "$act" in
-    health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс и Mail.ru" ;; testru) pt="Проверяю Яндекс и Mail.ru" ;; sendto) pt="Тест доставки на ${arg%% *}" ;;
+    health) pt="Проверяю сервер" ;; testsend) pt="Проверяю Яндекс, Mail.ru и Gmail" ;; testru) pt="Проверяю Яндекс, Mail.ru и Gmail" ;; sendto) pt="Тест доставки на ${arg%% *}" ;;
     report) pt="Готовлю сводку" ;; monthreport) pt="Готовлю отчёт за месяц" ;; dns) pt="Проверяю DNS-записи" ;;
     clients) pt="Проверяю автонастройку" ;; ports) pt="Проверяю порты" ;; bcheck) pt="Проверяю бэкапы" ;;
     snapshots) pt="Читаю список снимков" ;; synccerts) pt="Передаю сертификаты" ;; sslrenew) pt="Продлеваю SSL-сертификат" ;; webhost) pt="Подключаю адрес панели" ;; domadd) pt="Добавляю домен $arg" ;;
@@ -249,7 +249,7 @@ bot_job() {
     dns)        out=$(do_dns 2>&1) || rc=$?; bot_send_out "🌍" "DNS-записи" "$rc" "$out" 45; bot_dkim_keys "$chat"; return 0 ;;
     clients)    out=$(clients_status 2>&1) || rc=$?; bot_send_out "🪄" "Автонастройка и MTA-STS" "$rc" "$out" 45; return 0 ;;
     ports)      out=$(do_ports 2>&1) || rc=$?; bot_send_out "🧰" "Порты" "$rc" "$out" 40; return 0 ;;
-    testru)     out=$(do_test_ru 2>&1) || rc=$?; bot_send_out "🇷🇺" "Доставка в Яндекс и Mail.ru" "$rc" "$out" 45; return 0 ;;
+    testru)     out=$(do_test_ru 2>&1) || rc=$?; bot_send_out "🇷🇺" "Доставка в Яндекс, Mail.ru и Gmail" "$rc" "$out" 45; return 0 ;;
     bcheck)     out=$(do_backup_check 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "🔍" "Проверка бэкапов" "$rc" "$out"; fi; return 0 ;;
     snapshots)
       out=$(rs snapshots --json --tag js-mail 2>&1 | jq -r 'sort_by(.time) | reverse | .[:12][] | "\(.time[0:16] | sub("T"; " "))  \(.short_id)"' 2>&1) || rc=$?

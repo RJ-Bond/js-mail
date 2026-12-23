@@ -49,6 +49,24 @@ do_report() (
       [[ -z "$(spark_line x "$wfrom" 7 in)$(spark_line x "$wfrom" 7 out)" ]] || L+=("<i>по дням: $(date -d "$wfrom" +%d.%m) → сегодня</i>")
       L+=("")
     fi
+    # Входы и доставка за неделю: подбор паролей, входы с новых мест, окончательные отказы получателей
+    local wl wfail wban wnew wbnc wbt wsince
+    wl=$(docker logs --since 168h stalwart-mail 2>&1 | grep -F -e '(auth.failed)' -e '(delivery.dsn-perm-fail)' | grep -vF 'API key' || true)
+    wfail=$(grep -cF '(auth.failed)' <<<"$wl" || true)
+    wbnc=$(grep -F '(delivery.dsn-perm-fail)' <<<"$wl" | grep -vF "from = \"$TEST_USER@" | grep -vF 'from = "<>"' || true)
+    wbt=$(sed -n 's/.*[ ,]to = "[^"@]*@\([^"]*\)".*/\1/p' <<<"$wbnc" | sort | uniq -c | sort -rn | head -n 3 | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }')
+    wsince=$(date -d '-7 days' '+%Y-%m-%d %H:%M:%S')
+    wban=$( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } | awk -v s="$wsince" '/ Ban / { if ($1 " " substr($2, 1, 8) >= s) n++ } END { print n + 0 }')
+    wnew=$( [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - 604800 )) '$1 > t' "$BASE_DIR/new-logins.log" || true)
+    L+=("<b>🔑 Входы и доставка за неделю</b>")
+    L+=("🚫 Неудачных входов: <b>${wfail:-0}</b> · заблокировано IP: <b>${wban:-0}</b>")
+    if [[ -n "$wnew" ]]; then
+      L+=("📍 Входов с новых мест: <b>$(grep -c . <<<"$wnew")</b>")
+      while IFS=$'\t' read -r _ x y z; do [[ -z "$x" ]] || L+=("   ▫️ $(h "$x") — $(h "${z:-$y}")"); done < <(tail -n 3 <<<"$wnew")
+    else L+=("📍 Входов с новых мест не было"); fi
+    if [[ -n "$wbnc" ]]; then L+=("📭 Не доставлено (отказ получателя): <b>$(grep -c . <<<"$wbnc")</b>${wbt:+ · $(h "$wbt")}")
+    else L+=("📭 Отказов в доставке не было"); fi
+    L+=("")
   fi
   disk=$(df -k / | awk 'NR==2{printf "%.0f из %.0f ГБ (%s)", $3/1048576, $2/1048576, $5}')
   mem=$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d%%", (t-a)*100/t}' /proc/meminfo)

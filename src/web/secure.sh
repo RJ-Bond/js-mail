@@ -4,6 +4,7 @@
 # Состояние new — секрет выдан, ждёт подтверждения кодом; on — включён. Резервные коды — sha256 через запятую.
 TOTP_DIR="$BASE_DIR/totp"
 WEB_EPOCH="$BASE_DIR/web-epoch"   # ящик → время «Выйти на сайте везде»: входы до него недействительны
+WEB_REVOKED="$BASE_DIR/web-revoked"   # ящик<TAB>время входа: один завершённый вход (кнопка «Выйти» у входа в профиле)
 ADM_WEB_TTL=86400                 # вход администратора паролем на сайте — на сутки
 totp_file() { printf '%s/%s' "$TOTP_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-24)"; }
 totp_line() { local f; f=$(totp_file "$1"); [[ -r "$f" ]] && head -n1 "$f"; }
@@ -65,7 +66,13 @@ web_sess_ok() { # ЯЩИК IAT
   pt=$(pass_ts_get "$1"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
   ep=$(web_epoch_get "$1"); [[ "$ep" =~ ^[0-9]+$ ]] || ep=0
   (( pt <= $2 && ep <= $2 )) || return 1
+  ! web_revoked "$1" "$2" || return 1
   ! box_is_admin "$1" || (( $(date +%s) - $2 <= ADM_WEB_TTL ))
+}
+# Этот вход завершён отдельно? Время входа в журнале и в подписи входа может разойтись на секунду-две
+web_revoked() { # ЯЩИК IAT
+  [[ -s "$WEB_REVOKED" ]] || return 1
+  awk -F'\t' -v a="${1,,}" -v t="$2" '$1 == a { d = $2 - t; if (d < 0) d = -d; if (d <= 3) f = 1 } END { exit !f }' "$WEB_REVOKED"
 }
 # Последние входы на сайт паролем этого ящика: из web-logins.log («время ip адрес»)
 web_sess_list() { # ЯЩИК
@@ -79,7 +86,9 @@ web_sess_list() { # ЯЩИК
     | jq -R -s --argjson ep "$ep" --argjson ttl "$(if box_is_admin "$a"; then echo "$ADM_WEB_TTL"; else echo 2592000; fi)" '
       [split("\n")[] | select(. != "") | split("\t") | {ts: .[0], ip: .[1], org: (.[2] // ""),
         ep: (.[0] | sub("[+-][0-9:]+$"; "Z") | try fromdateiso8601 catch 0)}
-       | .live = (.ep >= $ep and (now - .ep) < $ttl) | del(.ep)]'
+       | .live = (.ep >= $ep and (now - .ep) < $ttl) | .t = .ep | del(.ep)]' \
+    | jq -c --argjson rv "$(awk -F'\t' -v a="$a" '$1 == a { print $2 }' "$WEB_REVOKED" 2>/dev/null | jq -s -c '.' 2>/dev/null || echo '[]')" \
+      'map(. as $s | if $s.live and any($rv[]; (. - $s.t) | (if . < 0 then -. else . end) <= 3) then .live = false | .rev = true else . end)'
 }
 # Действия профиля: второй фактор и входы на сайт
 web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
@@ -125,6 +134,15 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
       jq -cn --argjson l "$(web_sess_list "$box")" --argjson a "$(box_is_admin "$box" && echo true || echo false)" --argjson t "$ADM_WEB_TTL" --arg rip "${WEB_RIP:-}" \
         '{list: ([$l | to_entries[] | .value + {me: ($rip != "" and .value.live and .value.ip == $rip
             and ([$l[:.key][] | select(.live and .ip == $rip)] | length) == 0)}]), admin: $a, ttl: (if $a then $t else 2592000 end)}' ;;
+    mywebkill)
+      # Завершить один вход на сайте (не этот браузер — для него есть «Выйти»)
+      local t
+      t=$(jq -r '.t // 0 | floor' <<<"$args" 2>/dev/null); [[ "$t" =~ ^[0-9]+$ ]] && (( t > 0 )) || { werr "Не указан вход"; return; }
+      printf '%s\t%s\n' "${box,,}" "$t" >>"$WEB_REVOKED"
+      # Старше 31 дня — уже недействительны сами, список не растёт
+      awk -F'\t' -v n="$(( $(date +%s) - 2678400 ))" '$2 >= n' "$WEB_REVOKED" >"$WEB_REVOKED.tmp" 2>/dev/null && mv -f "$WEB_REVOKED.tmp" "$WEB_REVOKED"
+      printf '%s выход на сайте (один вход %s): %s\n' "$(date -Is)" "$t" "$box" >>"$BASE_DIR/web-logins.log"
+      jq -cn '{ok: true, message: "Вход завершён — на том устройстве нужно будет войти снова"}' ;;
     mywebout)
       # Все входы на сайте паролем — недействительны; этому браузеру hook.js выдаст новый вход (поле wl)
       web_epoch_set "$box"

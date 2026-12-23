@@ -3,7 +3,7 @@
 const browser = ["window", "document", "navigator", "location", "localStorage", "sessionStorage", "fetch", "URL", "URLSearchParams", "Blob", "File", "FileReader",
   "FormData", "Image", "Notification", "MutationObserver", "ResizeObserver", "IntersectionObserver", "requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout",
   "setInterval", "clearInterval", "getComputedStyle", "matchMedia", "history", "screen", "console", "alert", "confirm", "prompt", "atob", "btoa", "crypto", "performance", "Event",
-  "CustomEvent", "KeyboardEvent", "Node", "HTMLElement", "DOMParser", "TextEncoder", "TextDecoder", "AbortController", "Intl", "caches", "self", "clients", "WebSocket",
+  "CustomEvent", "KeyboardEvent", "Node", "HTMLElement", "DOMParser", "TextEncoder", "TextDecoder", "AbortController", "Intl", "caches", "indexedDB", "self", "clients", "WebSocket",
   "EventSource", "PublicKeyCredential", "queueMicrotask", "structuredClone", "visualViewport", "innerWidth", "innerHeight", "devicePixelRatio", "open", "print", "XMLHttpRequest", "NodeFilter", "CSS", "scrollTo", "scrollBy"];
 const node = ["require", "module", "process", "Buffer", "__dirname", "console", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "URL", "URLSearchParams", "TextEncoder", "TextDecoder", "AbortController", "fetch", "queueMicrotask", "structuredClone"];
 const g = (l) => Object.fromEntries(l.map((x) => [x, "readonly"]));

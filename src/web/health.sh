@@ -42,6 +42,7 @@ health_fix() {
     aaaa)    fix="Удалите у регистратора AAAA-запись $MAIL_HOSTNAME: почта по IPv6 теряет адрес отправителя." ;;
     ssl-*)   fix="Сертификат Let's Encrypt выпускается, когда A-запись указывает на сервер и открыт порт 80. Когда он появится, передайте его в почту кнопкой ниже."; job=synccerts ;;
     queue)   fix="Письма не уходят. Частая причина — провайдер закрыл порт 25: подключите SMTP-релей (js-mail relay). Тест доставки покажет, что именно не так."; job=testsend ;;
+    bmx)     fix="У регистратора добавьте доменам запись MX с приоритетом 20 на $BACKUP_MX — иначе резервный MX не примет почту, пока этот сервер недоступен. Убрать резервный MX: js-mail backup-mx off." ;;
     relay)   fix="SMTP-релей не отвечает: проверьте логин и пароль у сервиса релея (js-mail relay)." ;;
     bl-dbl-*) fix="Домен ${k#bl-dbl-} в спам-листе Spamhaus DBL: письма со ссылками на него отклоняются. Найдите причину (взломанный ящик, сайт с вирусом), затем подайте заявку: $RBL_DBL_URL"; url="$RBL_DBL_URL" ;;
     bl-*)    url=$(rbl_url "${k#bl-}")
@@ -275,3 +276,28 @@ web_mb() {
   else werr "$(bot_out 3 <<<"$out" | tr '\n' ' ')"; fi
 }
 
+
+# «Защита → Сеть и спам-листы»: hairpin NAT (сервер за роутером) и спам-листы.
+# status — итог последней проверки (health по cron, каждые полчаса); check — проверить сейчас.
+web_net() { # ARGS{op: status|check}
+  local op nat=false hp="" hts=0 rts=0 rbl="" mt="" ip t
+  op=$(jq -r '.op // "status" | tostring' <<<"$1")
+  ip=$(public_ip)
+  behind_nat && nat=true
+  if [[ "$op" == check ]]; then
+    t=$(mktemp) || { werr "Нет места на сервере"; return; }
+    if [[ "$nat" == true ]]; then hairpin_state >"$t" & fi
+    rbl=$(rbl_check "$ip"); wait
+    hp=$(cat "$t" 2>/dev/null); rm -f "$t"
+    [[ "$nat" != true || -z "$hp" ]] || printf '%s %s\n' "$hp" "$(date +%s)" >"$BASE_DIR/hairpin"
+    [[ -z "$rbl" ]] || printf '%s\n' "$rbl" >"$BASE_DIR/rbl-last"
+  fi
+  [[ -r "$BASE_DIR/hairpin" ]] && read -r hp hts _ <"$BASE_DIR/hairpin"
+  [[ "$hts" =~ ^[0-9]+$ ]] || hts=0
+  if [[ -s "$BASE_DIR/rbl-last" ]]; then rbl=$(cat "$BASE_DIR/rbl-last"); rts=$(stat -c %Y "$BASE_DIR/rbl-last" 2>/dev/null || echo 0); fi
+  [[ "$nat" == true ]] && mt=$(mikrotik_hairpin)
+  jq -cn --argjson nat "$nat" --arg hp "$([[ "$nat" == true ]] && echo "$hp")" --argjson hts "$hts" --argjson rts "${rts:-0}" \
+    --arg ip "$ip" --arg lip "$(local_ipv4)" --arg mt "$mt" --arg r "$rbl" \
+    '{nat: $nat, hp: $hp, hts: $hts, rts: $rts, ip: $ip, lip: $lip, mt: $mt,
+      rbl: ($r | split("\n") | map(select(length > 0) | split("\t") | {k: .[0], n: .[1], z: .[2], st: .[3], u: (.[4] // "")}))}'
+}

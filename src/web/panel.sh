@@ -1,7 +1,7 @@
 # ============================================================================
 # Веб-панель и мини-приложение MAX: https://MAIL_HOSTNAME/js-mail-app/
 # Страницу и проверку входа обслуживает контейнер js-mail-hook (тот же, что принимает
-# webhook), а запросы выполняет js-mail: systemd следит за папкой запросов.
+# webhook), а запросы выполняет js-mail: постоянная служба js-mail-web ждёт файлы в папке запросов.
 # ============================================================================
 WEB_SVC="/etc/systemd/system/js-mail-web.service"
 WEB_PATHU="/etc/systemd/system/js-mail-web.path"
@@ -23,6 +23,10 @@ APPEOF
   [[ "$hh" =~ ^[A-Za-z0-9.-]+$ ]] || hh=""; [[ "$dd" =~ ^[A-Za-z0-9.-]+$ ]] || dd="$hh"
   sed -i -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
   mv "$HOOK_DIR/app/index.html.tmp" "$HOOK_DIR/app/index.html"
+  # https://почта/.well-known/security.txt (RFC 9116): куда сообщить об уязвимости. Срок (Expires)
+  # приёмник дописывает сам при каждом запросе — файл не «протухает» без обновлений
+  [[ -z "$hh" ]] || printf '%s\n' "Contact: mailto:postmaster@$dd" "Preferred-Languages: ru, en" \
+    "Canonical: https://$hh/.well-known/security.txt" "Policy: https://$hh/js-mail-app/?v=privacy" >"$HOOK_DIR/app/security.txt"
   web_client_imgs || true
 }
 
@@ -51,34 +55,34 @@ web_client_imgs() {
 }
 
 web_units() {
+  # Раньше: служба на каждый пакет запросов по сигналу .path (запуск js-mail — 0,3–0,8 с на пакет).
+  # Теперь служба работает всё время и отвечает сразу; обновление js-mail её перезапускает.
+  systemctl disable --now js-mail-web.path >/dev/null 2>&1 || true
+  rm -f "$WEB_PATHU"
   cat >"$WEB_SVC" <<EOF
 [Unit]
 Description=JS Mail: запросы веб-панели и мини-приложения MAX
+After=network-online.target docker.service
 StartLimitIntervalSec=0
 
 [Service]
-Type=oneshot
-ExecStart=$LINK_PATH web handle
+Type=simple
+ExecStart=$LINK_PATH web serve
+Restart=always
+RestartSec=1
+Nice=-2
 StandardOutput=append:$WEB_LOG
 StandardError=append:$WEB_LOG
-EOF
-  cat >"$WEB_PATHU" <<EOF
-[Unit]
-Description=JS Mail: ожидание запросов веб-панели
-
-[Path]
-PathExistsGlob=$HOOK_DIR/req/*.json
-TriggerLimitIntervalSec=1s
-TriggerLimitBurst=100
 
 [Install]
 WantedBy=multi-user.target
 EOF
   mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
   systemctl daemon-reload
-  systemctl enable js-mail-web.path >/dev/null 2>&1 || true
-  systemctl restart js-mail-web.path
+  systemctl enable js-mail-web.service >/dev/null 2>&1 || true
+  systemctl restart js-mail-web.service
 }
+web_svc_ok() { systemctl is-active --quiet js-mail-web.service; }
 
 web_selftest() {
   local kopt=()
@@ -93,6 +97,11 @@ WEB_WATCH_STATE="$BASE_DIR/web-watch"
 web_watch_ok() { web_selftest && { [[ -z "${WEB_HOST:-}" ]] || web_host_test "$WEB_HOST"; }; }
 web_watch() {
   web_on || return 0
+  # Обработчик запросов: не работает или запрос лежит дольше 20 секунд (завис) — перезапуск
+  if ! web_svc_ok || [[ -n "$(find "$HOOK_DIR/req" -name '*.json' -mmin -60 ! -newermt '-20 seconds' 2>/dev/null | head -n 1)" ]]; then
+    printf '%s панель: обработчик запросов перезапущен\n' "$(date -Is)"
+    if [[ -f "$WEB_SVC" ]] && grep -q 'web serve' "$WEB_SVC"; then systemctl restart js-mail-web.service >/dev/null 2>&1 || true; else web_units >/dev/null 2>&1 || true; fi
+  fi
   container_running npm || return 0
   hook_load
   local was="" why=""
@@ -241,7 +250,7 @@ web_enable() {
 
 web_disable() {
   WEB_ON=0
-  systemctl disable --now js-mail-web.path >/dev/null 2>&1 || true
+  systemctl disable --now js-mail-web.service js-mail-web.path >/dev/null 2>&1 || true
   rm -f "$WEB_SVC" "$WEB_PATHU"; systemctl daemon-reload 2>/dev/null || true
   hook_load
   if [[ "${MAX_HOOK:-0}" == "1" ]]; then
@@ -261,7 +270,9 @@ web_sync() {
   # Блок путей в NPM — всегда по текущей версии (меняется только при отличии, с проверкой nginx -t)
   npm_hook_location on >/dev/null 2>&1 || true
   web_selftest || { sleep 3; npm_hook_location on >/dev/null 2>&1 || true; }
-  [[ -f "$WEB_PATHU" ]] || web_units
+  # Служба старого вида (по сигналу .path) — переводим на постоянную; иначе перезапуск: новый код после обновления
+  if [[ -f "$WEB_PATHU" ]] || ! grep -q 'web serve' "$WEB_SVC" 2>/dev/null; then web_units
+  else systemctl restart js-mail-web.service >/dev/null 2>&1 || true; fi
 }
 
 # Панель включается сама один раз, если всё для неё есть (MAX и сертификат)

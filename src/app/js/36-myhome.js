@@ -98,27 +98,36 @@ async function accReady() {
   accLoad();
   if (!accLoad.pending) return;
   accLoad.pending = false;
-  try {
-    const r = await call0("mylinks"), m = r.main || "", ok = (a) => !a || (r.list || []).some((x) => x.a === a);
-    MYMAIN = m;
+  // Основной ящик — из ленты ящиков (тот же запрос, что рисует ленту); не узнали — откроется запомненный
+  const chk = myBoxes().then((r) => {
+    if (r.fail) return false;
+    const m = r.main || "", ok = (a) => !a || (r.list || []).some((x) => x.a === a), was = MYACC;
     if (accLoad.seen === undefined || accLoad.seen !== m || !ok(MYACC)) accSet(ok(m) ? m : "");
-    hdrAcc();
-  } catch (x) { /* основного не узнали — откроется запомненный ящик */ }
+    return was !== MYACC;
+  }).catch(() => false);
+  // Это устройство уже знает основной — рисуем сразу, проверка следом (сменили на другом устройстве — перерисуем)
+  if (accLoad.seen !== undefined) { chk.then((ch) => { hdrAcc(); if (ch && TAB === "my") vMy().catch(() => null); }); return; }
+  await chk; hdrAcc();
 }
 function accSet(a) { MYACC = a || ""; accLoad.pending = false; accLoad.seen = MYMAIN; sset(LS, accKey(), (MYACC || "-") + "\n" + MYMAIN); }
 function myBoxes() {
   if (PREVIEW || !ME || !ME.box) return Promise.resolve({ list: [{ a: "" }], sug: [], adm: false });
   if (MYB.p && Date.now() - MYB.at < 60000) return MYB.p;
   MYB.at = Date.now();
-  MYB.p = call0("mylinks").then(async (r) => {
+  // Один запрос: ящики, основной и числа по каждому (старый сервер без myboxes — как раньше, по запросу на ящик)
+  // Готовый ответ из стартового пакета — без нового запроса
+  const pk = preKey("myboxes"), ph = PRE.get(pk);
+  if (ph) PRE.delete(pk);
+  MYB.p = (ph && Date.now() < ph.t ? ph.p : call0("myboxes")).catch(() => call0("myboxes")).catch(() => call0("mylinks")).then(async (r) => {
     const L = [{ a: "", name: ME.name || "" }].concat(r.list || []);
-    await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
+    if (r.cnt) L.forEach((x) => { const c = r.cnt[(x.a || ME.box || "").toLowerCase()] || {}; x.un = c.un || 0; x.used = c.used || 0; x.q = c.q || 0; });
+    else await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
     MYMAIN = r.main || "";
     if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
     // Основной — первым в ленте и списках
     L.sort((x, y) => (y.a === MYMAIN) - (x.a === MYMAIN));
     return { list: L, sug: r.sug || [], adm: !!r.adm, main: MYMAIN };
-  }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false }; });
+  }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false, fail: true }; });
   return MYB.p;
 }
 // Свой цвет у каждого домена: основной — фирменный, остальные — бирюзовый, оранжевый, синий, малиновый

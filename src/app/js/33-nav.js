@@ -65,7 +65,9 @@ async function start() {
   const slow = setTimeout(() => { unsplash(); $("#main").innerHTML = '<div class="center">Сервер отвечает дольше обычного…</div>'; }, 8000);
   // Что нужно первому экрану — одним запросом; с прошлого раза — показываем сразу, свежее следом
   const bc = BC.get(), bme = bc && bc.d[preKey("me")];
-  const bl = (t) => (t === "dash" ? [["me"], ["dash"]] : t && t !== "my" ? [["me"]] : [["me"], ["my"], ["my_more"], ["myfolders"]]);
+  // «Мой ящик» — для ящика, выбранного на этом устройстве (иначе ответы не подойдут и всё запросится заново) и с лентой ящиков
+  const ax0 = (() => { try { const b = bme && bme.box, v = b ? String(sget(LS, "jsm_myacc:" + String(b).toLowerCase()) || "") : "", i = v.indexOf("\n"), a = i > 0 ? v.slice(0, i) : ""; return a && a !== "-" ? { acc: a } : undefined; } catch (x) { return undefined; } })();
+  const bl = (t) => (t === "dash" ? [["me"], ["dash"]] : t && t !== "my" ? [["me"]] : [["me"], ["my", ax0], ["my_more", ax0], ["myfolders", ax0], ["myboxes"]]);
   if (bme && !START) {
     clearTimeout(slow); unsplash();
     ME = bme;
@@ -98,6 +100,7 @@ async function revalidate(list, fr, bc) {
   const same = list.every((x, i) => i === 0 || (rs[i].status === "fulfilled" && JSON.stringify(rs[i].value) === JSON.stringify(bc.d[preKey(x[0], x[1])])));
   if (same || go.n !== n0 || document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
   list.forEach((x, i) => { if (i && rs[i].status === "fulfilled") PRE.set(preKey(x[0], x[1]), { t: Date.now() + 15000, p: Promise.resolve(rs[i].value) }); });
+  MYB.p = null;
   const y = window.scrollY;
   await go(TAB);
   window.scrollTo(0, y);

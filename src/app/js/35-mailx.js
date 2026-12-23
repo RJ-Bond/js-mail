@@ -255,7 +255,11 @@ async function mailsPage(fid, acc) {
     ALL = withFl(r.folders); FP = r.fp || {};
     FL = folderTree(ALL, FP, showHid);
   };
-  try { await loadFL(); } catch (x) { FL = []; }
+  // Папки с прошлого раза — сразу, свежие счётчики следом (без ожидания сервера)
+  const bcF = (() => { const b = BC.get(); return b && b.d[preKey("myfolders", SHBOX ? { acc: SHBOX } : undefined)]; })();
+  let swrF = false;
+  if (bcF && bcF.folders && !PREVIEW) { ALL = withFl(bcF.folders.slice()); FP = bcF.fp || {}; FL = folderTree(ALL, FP, showHid); swrF = true; }
+  else try { await loadFL(); } catch (x) { FL = []; }
   if (!cur) cur = (FL.find((x) => x.role === "inbox") || {}).id || "";
   const fo = () => ALL.find((x) => x.id === cur) || { role: "inbox", name: "Inbox" };
   const isTo = () => ["sent", "drafts"].includes(frole(fo()));
@@ -623,6 +627,7 @@ async function mailsPage(fid, acc) {
   // Счётчики папок — тихо, без перерисовки списка
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); }).catch(() => null);
   if (FL.length) chips(); else if (W3) seg.style.display = "none";
+  if (swrF) counts();
   // Поиск по текущей папке: через полсекунды после ввода
   const qi = m.querySelector("#msq");
   qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { const v = qi.value.trim(); if (v === Q) return; Q = v; fshow(); open(cur, true); }, 450); };

@@ -69,6 +69,7 @@ mb_ask_password() {
       return 0
     fi
     if (( ${#p1} < 8 )); then warn "Пароль короче 8 символов."; continue; fi
+    if pass_pwned "$p1" >/dev/null; then warn "Этот пароль есть в базах утечек — придумайте другой."; continue; fi
     read -r -s -p "Повторите пароль: " p2 </dev/tty || die "Ввод прерван."
     printf '\n' >/dev/tty
     if [[ "$p1" != "$p2" ]]; then warn "Пароли не совпадают, попробуйте ещё раз."; continue; fi

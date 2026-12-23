@@ -445,11 +445,19 @@ async function webSec(C) {
     (st.on || !ss.admin ? "" : '<div class="tfwarn">' + ic("shield") + "<span>У ящика администратора второй фактор особенно важен: по паролю открывается панель сервера.</span></div>") +
     '<div class="lbl">Входы паролем на сайт</div>' +
     // Текущий вход — зелёная точка и «это вы»
-    (ss.list.length ? ss.list.map((l) => '<div class="li wsr' + (l.me ? " me" : "") + '" style="cursor:default"><span class="tic" style="--c:' + (l.me ? "#10b981" : l.live ? "var(--acc)" : "var(--mute)") + '">' + ic(l.me ? "laptop" : "globe") + (l.me ? '<i class="wsd"></i>' : "") + '</span><div class="t"><div class="a">' + e(l.org || (innerIp(l.ip) ? "внутренняя сеть" : "IP " + l.ip)) + (l.me ? ' <span class="pill ok">это вы</span>' : l.live ? ' <span class="pill">действует</span>' : "") + '</div><div class="muted">' + e(l.ip) + " · " + ago(isoTs(l.ts)) + "</div></div></div>").join("")
+    (ss.list.length ? ss.list.map((l) => '<div class="li wsr' + (l.me ? " me" : "") + '" style="cursor:default"><span class="tic" style="--c:' + (l.me ? "#10b981" : l.live ? "var(--acc)" : "var(--mute)") + '">' + ic(l.me ? "laptop" : "globe") + (l.me ? '<i class="wsd"></i>' : "") + '</span><div class="t"><div class="a">' + e(l.org || (innerIp(l.ip) ? "внутренняя сеть" : "IP " + l.ip)) + (l.me ? ' <span class="pill ok">это вы</span>' : l.live ? ' <span class="pill">действует</span>' : l.rev ? ' <span class="pill bad">завершён</span>' : "") + '</div><div class="muted">' + e(l.ip) + " · " + ago(isoTs(l.ts)) + "</div></div>" +
+      (l.live && !l.me && l.t ? '<button class="sec wsk" data-wk="' + l.t + '" title="Завершить этот вход" aria-label="Завершить этот вход">' + ic("logout") + "Выйти</button>" : "") + "</div>").join("")
       : '<div class="esm">' + empty("globe", "Входов на сайт не было", "На сайт паролем этого ящика ещё не входили.") + "</div>") +
     '<div class="muted" style="margin-top:8px">' + ttl + "</div>" +
-    '<div class="btns"><button class="sec dng" id="wsout">' + ic("logout") + "Выйти на сайте везде</button></div>";
+    '<div class="btns"><button class="sec dng" id="wsout">' + ic("logout") + 'Выйти на сайте везде</button><button class="sec" id="wspv">' + ic("eye") + "Как мы храним данные</button></div>";
   moreRows(C, 3);
+  C.querySelectorAll("[data-wk]").forEach((b) => (b.onclick = async () => {
+    const r0 = b.closest(".wsr"), who = r0 ? r0.querySelector(".a").textContent.replace(/действует$/, "").trim() : "";
+    if (!(await ask("Завершить вход " + (who ? "«" + who + "»" : "") + "? На том устройстве откроется страница входа. Пароль не меняется."))) return;
+    b.disabled = true;
+    try { const r = await call("mywebkill", { t: Number(b.dataset.wk) }); toast(r.message); webSec(C); } catch (y) { fail(y); b.disabled = false; }
+  }));
+  C.querySelector("#wspv").onclick = () => privacySheet();
   C.querySelector("#wsout").onclick = async () => {
     if (!(await ask("Завершить все входы на сайт паролем? Пароль не меняется, почтовые программы продолжат работать." + (ME.web ? " Этот браузер останется в почте." : "")))) return;
     try { const r = await call("mywebout"); toast(r.message); webSec(C); } catch (y) { fail(y); }

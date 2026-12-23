@@ -57,6 +57,52 @@ web_trace() {
     | jq -Rsc --arg a "$a" --argjson h "$h" '[split("\n")[] | select(length > 0) | split("\t") | {t: (.[0] | tonumber? // 0), ic: .[1], tx: .[2]}] | reverse | {q: $a, h: $h, list: .}'
 }
 
+# ---- 2а. Журнал отправки: кто, кому, когда, доставлено ли --------------------------
+# Из журнала Stalwart: письма, отправленные ящиками сервера (вход по паролю), и что стало с каждым
+# получателем — доставлено (на какой сервер), ждёт повтора (почему) или окончательный отказ.
+sendlog_parse() { # ФАЙЛ_ЖУРНАЛА → «время<TAB>от<TAB>кому<TAB>ok|wait|fail<TAB>подробности»
+  awk '
+    function fld(k,   r) {
+      if (match(L, " " k " = \"[^\"]*\"")) { r = substr(L, RSTART, RLENGTH); sub(/^[^"]*"/, "", r); sub(/"$/, "", r); return r }
+      if (match(L, " " k " = \\[[^]]*\\]")) { r = substr(L, RSTART, RLENGTH); sub(/^[^[]*\[/, "", r); sub(/\]$/, "", r); gsub(/"/, "", r); gsub(/, */, ",", r); return r }
+      if (match(L, " " k " = [^,]*")) { r = substr(L, RSTART, RLENGTH); sub(/^[^=]*= /, "", r); return r }
+      return ""
+    }
+    function why() { r0 = fld("details"); if (r0 == "") r0 = fld("reason"); if (r0 == "") r0 = fld("causedBy"); return r0 }
+    { L = $0 }
+    / \(queue\.authenticated-message-queued\) / {
+      q = fld("queueId"); f = fld("from"); n = split(fld("to"), T, ",")
+      for (i = 1; i <= n; i++) { k = q SUBSEP tolower(T[i]); if (k in st) continue; ord[++N] = k; tm[k] = $1; fr[k] = f; rc[k] = T[i]; st[k] = "wait"; dt[k] = "" }
+      next
+    }
+    / \(delivery\.[a-z-]+\) / {
+      q = fld("queueId"); if (q == "") next
+      e = L; sub(/^.* \(delivery\./, "", e); sub(/\) .*$/, "", e)
+      n = split(fld("to"), T, ",")
+      for (i = 1; i <= n; i++) {
+        k = q SUBSEP tolower(T[i]); if (!(k in st) || st[k] == "ok" || st[k] == "fail") continue
+        if (e == "delivered") { st[k] = "ok"; dt[k] = fld("hostname") }
+        else if (e ~ /perm-fail|rejected/) { st[k] = "fail"; dt[k] = why() }
+        else if (e ~ /fail|error|refus|timeout|expired|unavailable/) { dt[k] = why() }
+      }
+    }
+    END { for (i = 1; i <= N; i++) { k = ord[i]; print tm[k] "\t" fr[k] "\t" rc[k] "\t" st[k] "\t" dt[k] } }' "$1"
+}
+web_sendlog() { # ARGS{h: 24|72|168, q: часть адреса}
+  local h q tmp
+  h=$(jq -r '.h // 24 | tonumber? // 24 | floor' <<<"$1"); [[ "$h" =~ ^(24|72|168)$ ]] || h=24
+  q=$(jq -r '.q // "" | tostring | ascii_downcase | gsub("^\\s+|\\s+$"; "") | .[0:100]' <<<"$1")
+  container_running stalwart-mail || { werr "Почтовый сервер не запущен"; return; }
+  tmp=$(mktemp) || { werr "Нет места на сервере"; return; }
+  docker logs --since "${h}h" stalwart-mail 2>&1 | grep -E ' \((queue\.authenticated-message-queued|delivery\.[a-z-]+)\) ' >"$tmp" || true
+  sendlog_parse "$tmp" | grep -vF $'\t'"$TEST_USER@" \
+    | while IFS=$'\t' read -r t f r s d; do printf '%s\t%s\t%s\t%s\t%s\n' "$(date -d "$t" +%s 2>/dev/null || echo 0)" "$f" "$r" "$s" "$d"; done \
+    | jq -Rsc --arg q "$q" --argjson h "$h" '[split("\n")[] | select(length > 0) | split("\t") | {t: (.[0] | tonumber? // 0), f: .[1], r: .[2], st: .[3], d: (.[4] // "")}
+        | select($q == "" or ((.f + " " + .r) | ascii_downcase | contains($q)))] | reverse | .[0:400] as $l
+        | {h: $h, q: $q, list: $l, n: {ok: ([$l[] | select(.st == "ok")] | length), wait: ([$l[] | select(.st == "wait")] | length), fail: ([$l[] | select(.st == "fail")] | length)}}'
+  rm -f "$tmp"
+}
+
 # ---- 3. Заблокированные и «свои» IP -------------------------------------------
 # Свои адреса никогда не блокируются: в Stalwart (allowedip) и во всех джейлах Fail2ban
 f2b_allow_write() {

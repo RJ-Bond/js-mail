@@ -117,12 +117,48 @@ bl_suggest() { # ВЛАДЕЛЕЦ [admin] → [до 3 адресов]: ящик�
          | select(($n != "" and .d == $n) or ($adm and (.a | split("@")[0]) == $l)) | .a
          | select(. != $o and . != "" and . != $sa and (. as $x | $have | index($x) | not))] | unique | .[0:3][]' 2>/dev/null) | jq -R . | jq -sc '.'
 }
+# Подсказки «у вас есть ещё ящик» — опрос всех учётных записей Stalwart (около секунды): помним 10 минут
+BL_SUGC="$BASE_DIR/cache/bl-sug"
+bl_suggest_c() { # ВЛАДЕЛЕЦ [admin]
+  local f r
+  f="$BL_SUGC/$(printf '%s %s' "${1,,}" "${2:-}" | sha1sum | cut -c1-16)"
+  if [[ -s "$f" && -n "$(find "$f" -mmin -10 2>/dev/null)" ]]; then cat "$f"; return; fi
+  r=$(bl_suggest "$@"); mkdir -p "$BL_SUGC"; printf '%s' "$r" >"$f"; printf '%s' "$r"
+}
+bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
+# Числа для ленты ящиков: непрочитанные во «Входящих», занято, лимит. АДРЕС → {un, used, q}
+box_lite() {
+  local id acc un tot lts lfrom
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
+  acc=$(st_cli get account "$id" --json 2>/dev/null) || acc="" ; [[ -n "$acc" ]] || acc='{}'
+  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
+  jq -cn --argjson acc "$acc" --arg un "$un" '{un: ($un | tonumber? // 0), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0)}' 2>/dev/null || echo '{}'
+}
+# Лента ящиков одним запросом (только чтение, идёт параллельно с другими): привязанные, основной,
+# подсказки и числа по каждому ящику (считаются одновременно)
+web_myboxes() { # ВЛАДЕЛЕЦ РОЛЬ
+  local o="${1,,}" x t d cnt='{}'
+  d=$(mktemp -d)
+  for x in "$o" $(bl_list "$o"); do
+    [[ -n "$x" ]] || continue
+    ( box_lite "$x" >"$d/$(printf '%s' "$x" | sha1sum | cut -c1-12)" ) &
+  done
+  t=$(bl_suggest_c "$o" "${2:-}")
+  wait
+  for x in "$o" $(bl_list "$o"); do
+    [[ -n "$x" ]] || continue
+    cnt=$(jq -c --arg a "$x" --slurpfile v "$d/$(printf '%s' "$x" | sha1sum | cut -c1-12)" '. + {($a): ($v[0] // {})}' <<<"$cnt" 2>/dev/null || echo "$cnt")
+  done
+  rm -rf "$d"
+  jq -cn --argjson l "$(bl_json "$o")" --argjson s "${t:-[]}" --argjson adm "$([[ "${2:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" --argjson c "$cnt" \
+    '{list: $l, sug: $s, adm: $adm, main: $m, cnt: $c}'
+}
 # Панель: {op: list|add|del, addr, pass}; КТО — uid или b:ящик (для счёта неверных паролей)
 web_links() { # ВЛАДЕЛЕЦ ARGS КТО [РОЛЬ]
   local o="${1,,}" op a p n
   op=$(jq -r '.op // "list"' <<<"$2"); a=$(jq -r '.addr // "" | tostring | ascii_downcase | gsub("\\s"; "")' <<<"$2")
   case "$op" in
-    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" '{list: $l, sug: $s, adm: $adm, main: $m}' ;;
+    list) jq -cn --argjson l "$(bl_json "$o")" --argjson s "$(bl_suggest_c "$o" "${4:-}")" --argjson adm "$([[ "${4:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" '{list: $l, sug: $s, adm: $adm, main: $m}' ;;
     main)
       # Основной ящик: открывается по умолчанию; «» или свой ящик входа — основной снова он
       if [[ -z "$a" || "$a" == "$o" ]]; then bm_set "$o"; jq -cn --arg a "$o" '{ok: true, main: "", message: "Основной ящик — \($a)"}'; return; fi
@@ -140,11 +176,11 @@ web_links() { # ВЛАДЕЛЕЦ ARGS КТО [РОЛЬ]
       [[ -n "$(mb_resolve "$a")" && -z "$(sh_gid "$a")" ]] || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }
       p=$(jq -r '.pass // "" | tostring' <<<"$2")
       mb_pass_ok "$a" "$p" || { link_fail_add "$3" "$a"; werr "Неверный адрес или пароль"; return; }
-      bl_set "$o" "$a" add
+      bl_set "$o" "$a" add; bl_sug_drop
       jq -cn --arg a "$a" --argjson l "$(bl_json "$o")" '{ok: true, message: "Ящик \($a) привязан — переключайтесь в «Почте»", list: $l}' ;;
     del)
       bl_is "$o" "$a" || { werr "Ящик не привязан"; return; }
-      bl_set "$o" "$a" del
+      bl_set "$o" "$a" del; bl_sug_drop
       jq -cn --argjson l "$(bl_json "$o")" '{ok: true, message: "Ящик отвязан", list: $l}' ;;
     *) werr "Неизвестное действие" ;;
   esac

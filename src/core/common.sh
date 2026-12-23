@@ -77,7 +77,7 @@ load_env() {
   : "${S3_ACCESS_KEY:=}" "${S3_SECRET_KEY:=}"
   : "${BACKUP_KEY:=}" "${BACKUP_KEEP:=7}" "${BACKUP_KEEP_WEEKLY:=4}" "${BACKUP_KEEP_MONTHLY:=6}"
   : "${BACKUP_TIME:=03:30}"
-  : "${RELAY_HOST:=}" "${RELAY_PORT:=587}" "${RELAY_USER:=}" "${RELAY_PASS:=}" "${RELAY_SPF:=}"
+  : "${RELAY_HOST:=}" "${RELAY_PORT:=587}" "${RELAY_USER:=}" "${RELAY_PASS:=}" "${RELAY_SPF:=}" "${BACKUP_MX:=}"
   : "${REGRU_USER:=}" "${REGRU_PASS:=}" "${MONITOR_URL:=}"
 }
 
@@ -101,7 +101,7 @@ save_cluster() {
   save_env "$CLUSTER_ENV" "${keys[@]}"
 }
 save_notify() { save_env "$NOTIFY_ENV" MAX_BOT_TOKEN MAX_CHAT_ID MONITOR_URL MAX_RULE MAX_ADMINS MAX_CHATS MAX_QUIET MAX_WATCH MAX_HOOK WEB_ON WEB_MAXAPP WEB_HOST; }
-save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF; }
+save_relay() { save_env "$RELAY_ENV" RELAY_HOST RELAY_PORT RELAY_USER RELAY_PASS RELAY_SPF BACKUP_MX; }
 save_ddns() { save_env "$DDNS_ENV" REGRU_USER REGRU_PASS; }
 save_backup() {
   save_env "$BACKUP_ENV" S3_ENDPOINT S3_REGION S3_BUCKET S3_PREFIX S3_ACCESS_KEY \
@@ -112,6 +112,22 @@ gen_password() {
   local p=""
   while [[ ${#p} -lt 20 ]]; do p+=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9'); done
   printf '%s' "${p:0:20}"
+}
+
+# Пароль есть в базах утечек? Проверка по k-анонимности (Have I Been Pwned):
+# на сервис уходят только первые 5 знаков SHA-1 пароля, сам пароль и его хеш —
+# нет. Нет связи или проверка выключена (PWNED_CHECK=0) — считаем, что не найден.
+# 0 — найден (печатает, сколько раз), 1 — не найден или проверить не удалось.
+pass_pwned() {
+  [[ "${PWNED_CHECK:-1}" == 1 && -n "$1" ]] || return 1
+  local h pre suf n
+  h=$(printf '%s' "$1" | sha1sum 2>/dev/null | awk '{print toupper($1)}')
+  [[ ${#h} == 40 ]] || return 1
+  pre="${h:0:5}"; suf="${h:5}"
+  n=$(curl -fsS -m 4 -H "Add-Padding: true" -A "js-mail" "https://api.pwnedpasswords.com/range/$pre" 2>/dev/null \
+    | tr -d '\r' | awk -F: -v s="$suf" '$1 == s {print $2; exit}') || return 1
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n > 0 )) || return 1
+  printf '%s' "$n"
 }
 
 acquire_lock() {

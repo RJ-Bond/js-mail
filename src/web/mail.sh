@@ -52,7 +52,7 @@ web_mail() {
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
   r=$(jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e],
-      properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds", "threadId", "header:List-Unsubscribe:asURLs"],
+      properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds", "threadId", "header:List-Unsubscribe:asURLs", "header:Authentication-Results:asText:all"],
       fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 400000}, "0"],
       ["Mailbox/get", {accountId: $i, properties: ["role"]}, "1"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
@@ -104,7 +104,10 @@ web_mail() {
        att: [$m.attachments[]? | select(.type != "message/delivery-status") | {name: (.name // (if .type == "message/rfc822" then "исходное письмо" else "без имени" end)), size: (.size // 0), type: (.type // "")}],
        fe: (($m.from // [])[0].email // ""), rt: ([($m.replyTo // [])[] | .email] | join(", ")),
        toe: [($m.to // [])[] | .email], cce: [($m.cc // [])[] | .email],
-       role: $role, dsn: $dsn, cids: $cids, thr: $thr, fl: (($m.keywords // {})["$flagged"] // false),
+       role: $role, dsn: $dsn, cids: $cids, thr: $thr,
+       # Проверка отправителя при приёме (верхний Authentication-Results — от нашего сервера): pass/fail/none/…; "" — не проверялось (письмо изнутри)
+       auth: (($m["header:Authentication-Results:asText:all"] // [])[0] // "" | ascii_downcase
+              | {spf: ((capture("spf=(?<v>[a-z]+)") // {}).v // ""), dkim: ((capture("dkim=(?<v>[a-z]+)") // {}).v // ""), dmarc: ((capture("dmarc=(?<v>[a-z]+)") // {}).v // "")}), fl: (($m.keywords // {})["$flagged"] // false),
        # Отписка от рассылки: ссылка https (лучше) или адрес mailto: из заголовка List-Unsubscribe
        unsub: ([($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^https://"; "i"))][0]
                // [($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^mailto:"; "i"))][0] // "")}' <<<"$m"

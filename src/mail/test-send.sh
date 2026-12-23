@@ -20,7 +20,7 @@ mail_uids() {
     | tr -d '\r' | sed -n 's/^\* SEARCH//p' | tr -s ' ' '\n' | grep -E '^[0-9]+$' || true
 }
 
-# ---- Проверка доставки в Россию: Яндекс и Mail.ru ----------------------------
+# ---- Проверка доставки в Россию: Яндекс, Mail.ru и Gmail ----------------------------
 # Сервер разговаривает с их почтовыми серверами до DATA (письмо не отправляется) и
 # проверяет записи DNS, на которые они смотрят: PTR, SPF, DKIM, DMARC.
 smtp_read() { # FD → «код текст» (многострочный ответ склеивается)
@@ -113,14 +113,14 @@ do_test_ru() {
   done
   echo
   if relay_configured; then
-    note "Письма уходят через релей $RELAY_HOST — Яндекс и Mail.ru видят его IP, а не этот сервер."
+    note "Письма уходят через релей $RELAY_HOST — Яндекс, Mail.ru и Gmail видят его IP, а не этот сервер."
     note "Прямой разговор с их серверами пропускаю."
   else
-    for name in yandex.ru mail.ru; do
+    for name in yandex.ru mail.ru gmail.com; do
       mxd=$(dnsq +short MX "$name" 2>/dev/null | sort -n | awk '{print $2; exit}' | sed 's/\.$//')
-      [[ -n "$mxd" ]] || { [[ "$name" == yandex.ru ]] && mxd=mx.yandex.ru || mxd=mxs.mail.ru; }
+      [[ -n "$mxd" ]] || case "$name" in yandex.ru) mxd=mx.yandex.ru ;; mail.ru) mxd=mxs.mail.ru ;; *) mxd=gmail-smtp-in.l.google.com ;; esac
       rcpt="postmaster@$name"
-      echo " $(if [[ "$name" == yandex.ru ]]; then echo Яндекс; else echo Mail.ru; fi) ($mxd):"
+      echo " $(case "$name" in yandex.ru) echo Яндекс ;; mail.ru) echo Mail.ru ;; *) echo Gmail ;; esac) ($mxd):"
       for d in "${doms[@]}"; do
         if out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt"); then
           ok "$d: сервер готов принять письмо (EHLO, MAIL FROM, RCPT — 250)"
@@ -141,21 +141,21 @@ do_test_ru() {
   fi
   echo
   if (( bad )); then warn "Письма могут не доходить или попадать в спам — исправьте то, что отмечено выше."; return 1; fi
-  if (( soft )); then ok "Яндекс и Mail.ru готовы принимать письма; замечания выше влияют на попадание в спам."; return 0; fi
-  ok "Яндекс и Mail.ru готовы принимать письма с этого сервера."
+  if (( soft )); then ok "Яндекс, Mail.ru и Gmail готовы принимать письма; замечания выше влияют на попадание в спам."; return 0; fi
+  ok "Яндекс, Mail.ru и Gmail готовы принимать письма с этого сервера."
 }
 
-# do_test_send [АДРЕС [ДОМЕН|all]] — без адреса проверка Яндекса и Mail.ru; с адресом — тестовое письмо
+# do_test_send [АДРЕС [ДОМЕН|all]] — без адреса проверка Яндекса, Mail.ru и Gmail; с адресом — тестовое письмо
 # с каждого подключённого домена (или с одного указанного)
 do_test_send() (
   local to="${1:-}" sel="${2:-}" verifier=0 d rc=0 doms=() res=()
   [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
   mb_need_stalwart
   if [[ -z "$to" ]] && has_tty; then
-    note "Enter — автопроверка: сервер поговорит с почтой Яндекса и Mail.ru (письмо не отправляется)"
+    note "Enter — автопроверка: сервер поговорит с почтой Яндекса, Mail.ru и Gmail (письмо не отправляется)"
     note "и проверит PTR, SPF, DKIM, DMARC всех доменов. Или укажите свой адрес — придёт настоящее"
     note "тестовое письмо с каждого домена (с временного ящика $TEST_USER@…, он удалится после проверки)."
-    ask to "Адрес получателя (Enter — Яндекс и Mail.ru)" ""
+    ask to "Адрес получателя (Enter — Яндекс, Mail.ru и Gmail)" ""
   fi
   if [[ -z "$to" ]]; then do_test_ru "$sel"; return $?; fi
   if [[ "$to" == port25 ]]; then to="$TEST_VERIFIER"; verifier=1; [[ -n "$sel" ]] || sel="$MAIL_DOMAIN"; fi

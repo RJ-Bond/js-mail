@@ -112,7 +112,7 @@ do_health() (
   fi
   if web_on; then
     if ! web_selftest && [[ "$cron_mode" == "--cron" ]]; then web_sync >/dev/null 2>&1 || true; fi
-    if web_selftest && systemctl is-active --quiet js-mail-web.path; then good "Веб-панель работает"
+    if web_selftest && web_svc_ok; then good "Веб-панель работает"
     else warn "Веб-панель $(web_url) не открывается — js-mail web status"; fi
   fi
 
@@ -225,7 +225,9 @@ do_health() (
   fi
 
   section "🚫 Спам-листы (DNSBL)"
-  local rk rn rz rs ru
+  local rk rn rz rs ru rbl
+  # Итог сохраняется для карточки «Сеть и спам-листы» в «Защите»
+  rbl=$(rbl_check "$ip"); { printf '%s\n' "$rbl" >"$BASE_DIR/rbl-last.tmp" && mv -f "$BASE_DIR/rbl-last.tmp" "$BASE_DIR/rbl-last"; } 2>/dev/null || true
   while IFS=$'\t' read -r rk rn rz rs ru; do
     case "$rs" in
       bad) if [[ "$rk" == ip ]]; then bad "bl-$rz" "IP $ip в спам-листе $rn"; else bad "bl-dbl-$rz" "Домен $rz в спам-листе $rn"; fi ;;
@@ -233,7 +235,7 @@ do_health() (
       ref) [[ "$cron_mode" == "--cron" ]] || warn "$rn: запрос отклонён (публичный DNS-резолвер), проверьте вручную: $ru" ;;
       *)   [[ "$cron_mode" == "--cron" ]] || warn "$rn: DNS не ответил, проверка пропущена" ;;
     esac
-  done < <(rbl_check "$ip")
+  done <<<"$rbl"
 
   section "🏠 Сеть"
   if behind_nat; then good "Сервер за роутером: внутренний IP $(local_ipv4), внешний $ip (js-mail ports)"; fi
@@ -246,8 +248,8 @@ do_health() (
   fi
   if behind_nat; then
     local hp
-    hp=$(curl -4 -sk -m 6 -o /dev/null -w '%{http_code}' --resolve "$NPM_DOMAIN:443:$ip" "https://$NPM_DOMAIN/" 2>/dev/null || true)
-    if [[ "$hp" == "000" || -z "$hp" ]]; then
+    hp=$(hairpin_state); printf '%s %s\n' "$hp" "$(date +%s)" >"$BASE_DIR/hairpin" 2>/dev/null || true
+    if [[ "$hp" == no ]]; then
       [[ "$cron_mode" == "--cron" ]] || warn "Из локальной сети (Wi-Fi) сайты и почта по домену не работают — нет hairpin NAT на роутере; снаружи всё работает. Как настроить: js-mail ports"
     else
       good "Hairpin NAT работает: сайты открываются по домену и из локальной сети"
@@ -319,6 +321,17 @@ do_health() (
   for port in 25 80 443 465 587 993 4190 $(wm_rc || echo 8080); do
     if grep -qE "[:.]${port}\$" <<<"$listening"; then good "порт $port слушается"; else bad "p-$port" "Порт $port не слушается"; fi
   done
+  # Резервный MX (js-mail backup-mx): запись MX 20 у каждого домена и порт 25 у него
+  if [[ -n "$BACKUP_MX" ]]; then
+    local bd bmiss=""
+    while read -r bd; do
+      grep -qixF "$BACKUP_MX" <<<"$(dnsq +short MX "$bd" 2>/dev/null | awk '{print $2}' | sed 's/\.$//')" || bmiss+=" $bd"
+    done < <(mail_domains)
+    if [[ -n "$bmiss" ]]; then bad bmx "Нет записи MX 20 $BACKUP_MX у доменов:$bmiss — резервный MX не получит их почту"
+    else good "Резервный MX $BACKUP_MX указан у всех доменов"; fi
+    if nc -zw5 "$BACKUP_MX" 25 2>/dev/null; then good "Резервный MX $BACKUP_MX отвечает на порту 25"
+    else [[ "$cron_mode" == "--cron" ]] || warn "Резервный MX $BACKUP_MX не отвечает на порту 25 (или исходящий порт 25 закрыт у провайдера)"; fi
+  fi
   if relay_configured; then
     if nc -zw5 "$RELAY_HOST" "$RELAY_PORT" 2>/dev/null; then
       good "Исходящая почта — через релей $RELAY_HOST:$RELAY_PORT (доступен)"

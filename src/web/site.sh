@@ -64,11 +64,13 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       l=$(reg_problem "$a" "$c"); [[ -z "$l" ]] || { werr "${l^}"; return; }
       (( ${#p} >= 10 && ${#p} <= 100 )) || { werr "Пароль — от 10 до 100 символов"; return; }
       [[ "${p,,}" != *"${a,,}"* ]] || { werr "Пароль не должен содержать имя ящика"; return; }
+      ! pass_pwned "$p" >/dev/null || { werr "Этот пароль есть в базах утечек — его подбирают первым. Придумайте другой"; return; }
       [[ -n "${n// /}" ]] || { werr "Укажите имя — оно будет в ваших письмах"; return; }
       l=$(grep -c "^$(date +%F) web $ip " "$BASE_DIR/reg-open.log" 2>/dev/null) || true
       (( ${l:-0} < 3 )) || { werr "С вашего адреса сегодня уже создано 3 ящика — попробуйте завтра"; return; }
       [[ -n "$f" ]] || (( $(reg_open_today) < REG_OPEN_DAY_MAX )) || { werr "Сегодня ящиков больше не выдаём — попробуйте завтра"; return; }
-      l=$(MB_PASSWORD="$p" MB_QUOTA_GB="${REG_QUOTA:-0}" ASSUME_YES=1 mb_add "$a@$c" "$n" </dev/null 2>&1) \
+      l=$(domq_check "$c" "$(domq_def "$c" 2>/dev/null)" 2>/dev/null) || { werr "В домене $c сейчас нет места для новых ящиков — напишите администратору"; return; }
+      l=$(MB_PASSWORD="$p" MB_QUOTA_GB="$(domq_def "$c" 2>/dev/null)" ASSUME_YES=1 mb_add "$a@$c" "$n" </dev/null 2>&1) \
         || { werr "Ящик не создан: $(bot_out 2 <<<"$l" | sed 's/^[[:space:]]*[✖✔›]*[[:space:]]*//' | tr '\n' ' ')"; return; }
       printf '%s web %s %s\n' "$(date +%F)" "$ip" "$a@$c" >>"$BASE_DIR/reg-open.log"
       [[ -z "$f" ]] || inv_use "$k"
@@ -551,6 +553,7 @@ do_web() (
   local sub="${1:-status}" err
   case "$sub" in
     handle) web_handle ;;
+    serve) web_serve ;;
     on)
       log "Включаю веб-панель: $(web_url)"
       if ! err=$(web_enable); then web_disable; die "Панель не включена: $err"; fi
@@ -601,7 +604,7 @@ do_web() (
       if ! web_on; then kv "⏸️ " "Панель" "выключена · включить: js-mail web on"; return 0; fi
       if web_selftest; then ok "Панель работает: $(web_app_url)"; else warn "$(web_app_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
       if [[ -n "$WEB_HOST" ]]; then if web_host_test "$WEB_HOST"; then ok "Свой адрес: https://$WEB_HOST"; else warn "https://$WEB_HOST не открывается — js-mail web host $WEB_HOST"; fi; fi
-      if systemctl is-active --quiet js-mail-web.path; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
+      if web_svc_ok; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
       local stuck
       stuck=$(find "$HOOK_DIR/req" -name '*.json' -mmin +1 2>/dev/null | wc -l)
       (( stuck == 0 )) || warn "Запросов ждут обработки больше минуты: $stuck — смотрите журнал $WEB_LOG"

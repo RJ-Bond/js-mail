@@ -156,6 +156,16 @@
 .avm.bad{color:var(--bad)}.avm .ico{width:16px;height:16px;flex:none}
 .avc .btns{margin-top:12px}
 .avh .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px}.avh .pill .ico{width:12px;height:12px}
+/* Сеть и спам-листы */
+.netc .lbl{margin-top:14px}
+.nrb{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.nrb .t{flex:1;min-width:0;display:grid}.nrb small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrb .lnk{font-size:12.5px;white-space:nowrap}
+.nhp{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--line)}
+.nhp>.ico{width:18px;height:18px;flex:none;margin-top:1px}.nhp.ok>.ico{color:var(--ok)}.nhp.bad>.ico{color:var(--bad)}
+.nhp.bad{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.nmt{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--line);font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;user-select:all}
+.nhow{margin:10px 0 4px}.netc .btns{margin-top:12px}
 /* Дизайн-аудит 1.36.29 */
 .pport .ppx{display:contents}.pport:not(.all) .ppx{display:none}
 .pport .ppm{cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;color:var(--acc);background:var(--card);border:1px solid var(--line);box-shadow:none;padding:4px 10px;min-height:0;height:auto;width:auto;margin:0;border-radius:99px}
@@ -220,3 +230,8 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 }
 /* «Защита»: бан почтовой программы при подборе настроек — янтарный, с подсказкой */
 .ipcp .ipcph{font-size:12px;margin-top:3px;color:var(--warn)}
+/* Журнал отправки */
+.slg #slq{margin:10px 0 4px}
+.slg .chead select{width:auto;margin:0}
+.slsum{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sli .a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
