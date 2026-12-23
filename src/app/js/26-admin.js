@@ -464,7 +464,7 @@ function bulkExtra(M, sel) {
 }
 function boxTools(el, d) {
   if (!el) return;
-  el.innerHTML = '<div class="card cfgl"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div>" +
+  el.innerHTML = '<div class="card cfgl cfgw"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><div class="cfgb"><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div></div>" +
     '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
   el.querySelector("#bcsv").onclick = () => csvSave("ящики.csv", [["Адрес", "Имя", "Занято, МБ", "Размер, ГБ", "Последний вход", "Отправка"]].concat(d.boxes.map((b) => { const sb = seenBest(b.seen); return [b.a, b.name || "", Math.round((b.used || 0) / 1048576), b.q > 0 ? Math.round(b.q / 1073741824) : "", sb ? new Date(sb[0] * 1000).toLocaleString("ru-RU") : "", b.send ? "да" : "нет"]; })));
   el.querySelector("#bimp").onclick = () => csvImport(d);

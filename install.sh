@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.41"
+JS_VERSION="1.36.42"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7246,6 +7246,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .cfgl{display:flex;align-items:center;gap:12px}
 .cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cfgl .t .muted{font-size:13px}
+/* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
+.cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
 .bkr:empty{display:none}
 #cfgb .bscr{margin-top:0}
@@ -12112,7 +12114,7 @@ function bulkExtra(M, sel) {
 }
 function boxTools(el, d) {
   if (!el) return;
-  el.innerHTML = '<div class="card cfgl"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div>" +
+  el.innerHTML = '<div class="card cfgl cfgw"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><div class="cfgb"><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div></div>" +
     '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
   el.querySelector("#bcsv").onclick = () => csvSave("ящики.csv", [["Адрес", "Имя", "Занято, МБ", "Размер, ГБ", "Последний вход", "Отправка"]].concat(d.boxes.map((b) => { const sb = seenBest(b.seen); return [b.a, b.name || "", Math.round((b.used || 0) / 1048576), b.q > 0 ? Math.round(b.q / 1073741824) : "", sb ? new Date(sb[0] * 1000).toLocaleString("ru-RU") : "", b.send ? "да" : "нет"]; })));
   el.querySelector("#bimp").onclick = () => csvImport(d);

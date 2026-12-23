@@ -38,6 +38,8 @@
 .cfgl{display:flex;align-items:center;gap:12px}
 .cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cfgl .t .muted{font-size:13px}
+/* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
+.cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
 .bkr:empty{display:none}
 #cfgb .bscr{margin-top:0}
