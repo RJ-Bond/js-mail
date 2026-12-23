@@ -46,6 +46,16 @@ stats_boxes_snapshot() {
   rm -f "$f.tmp"
 }
 
+# Размеры ящиков на начало каждого из последних шести месяцев: {адрес: [["ГГГГ-ММ", байт], …]}
+boxes_hist_json() {
+  local f; local -a L=()
+  for f in "$STATS_DIR"/boxes-[0-9][0-9][0-9][0-9]-[0-9][0-9]; do [[ -s "$f" ]] && L+=("$f"); done
+  (( ${#L[@]} )) || { echo '{}'; return; }
+  (( ${#L[@]} <= 6 )) || L=("${L[@]: -6}")
+  awk -F'\t' '$2 ~ /^[0-9]+$/ { m = FILENAME; sub(/.*boxes-/, "", m); print tolower($1) "\t" m "\t" $2 }' "${L[@]}" \
+    | jq -Rnc 'reduce (inputs | split("\t")) as $x ({}; .[$x[0]] += [[$x[1], ($x[2] | tonumber)]])' 2>/dev/null || echo '{}'
+}
+
 mail_stats_scan() {
   local since now l mon dd from t d n ext first kind nowe doms add="" recent=""
   container_running stalwart-mail || return 0

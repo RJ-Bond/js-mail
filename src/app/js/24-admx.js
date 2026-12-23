@@ -244,7 +244,11 @@ async function stpSheet() {
     (r.on ? '<div class="status"><span class="ic">' + ic(s.state === "ok" ? "check" : "zap") + "</span><div><b>" + e(lbl) + '</b><div class="muted">' + (s.up30 !== undefined ? "доступность за 30 дней " + e(s.up30) + "%" : "") + (s.ts ? " · проверено " + ago(s.ts) : "") + "</div></div></div>" +
       '<div class="secret">' + e(r.url) + '</div><div class="btns"><button class="sec" id="stc">' + ic("copy") + 'Скопировать</button><button class="sec" id="sto">' + ic("link") + "Открыть</button></div>" +
       "<h4>Работы на сервере</h4>" + (mt ? '<div class="btns"><button id="stm0">' + ic("check") + "Работы завершены</button></div>"
-        : '<input id="stn" type="text" maxlength="200" placeholder="Например: обновляем сервер, до 23:30"><div class="btns"><button class="sec" id="stm">' + ic("sliders") + "Идут работы</button></div>") +
+        : '<input id="stn" type="text" maxlength="200" placeholder="Например: обновляем сервер, до 23:30"><div class="btns"><button class="sec" id="stm">' + ic("sliders") + "Идут работы сейчас</button></div>") +
+      (r.plan ? '<div class="status" style="margin-top:12px"><span class="ic">' + ic("clock") + "</span><div><b>Запланировано: " + e(whenTxt(r.plan.a * 1000)) + " — " + e(whenTxt(r.plan.b * 1000)) + '</b><div class="muted">' + e(r.plan.t) + '</div></div></div><div class="btns"><button class="sec" id="stpx">' + ic("x") + "Отменить план</button></div>"
+        : mt ? "" : '<div class="lbl">Запланировать</div><div class="row2"><input id="stpa" type="datetime-local" aria-label="Начало"><select id="stpd" aria-label="Сколько продлится">' + [[15, "15 минут"], [30, "30 минут"], [60, "1 час"], [120, "2 часа"], [240, "4 часа"], [480, "8 часов"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === 30 ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select></div>" +
+          '<input id="stpt" type="text" maxlength="200" style="margin-top:8px" placeholder="Например: обновляем сервер, почта может быть недоступна">' + '<label class="tg"><span class="tl"><span class="tt">Сообщить всем в MAX и в новостях</span></span><input type="checkbox" id="stpm" checked><i></i></label>' +
+          '<div class="btns"><button class="sec" id="stpo">' + ic("clock") + 'Запланировать</button></div><p class="muted" style="font-size:12.5px">За трое суток до начала пользователи увидят плашку в почте. В назначенное время на странице состояния само появится «Идут работы», а в конце — исчезнет.</p>') +
       '<div class="btns"><button class="sec dng" id="sth">' + ic("ban") + "Скрыть страницу</button></div>"
       : '<div class="btns"><button class="big" id="sts">' + ic("globe") + "Открыть страницу</button></div>"));
   const run = async (op, a) => { try { const z = await call("adm_status", Object.assign({ op: op }, a || {})); toast(z.message || "Готово"); m.close(); vDash(); } catch (x) { fail(x); } };
@@ -252,6 +256,9 @@ async function stpSheet() {
   if (q("#stc")) q("#stc").onclick = () => copyText(r.url);
   if (q("#sto")) q("#sto").onclick = () => openLink(r.url);
   if (q("#stm")) q("#stm").onclick = () => run("maint", { note: q("#stn").value.trim() });
+  if (q("#stpa")) { const t = new Date(Date.now() + 86400e3); t.setHours(23, 0, 0, 0); q("#stpa").value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
+  if (q("#stpo")) q("#stpo").onclick = () => { const t = Math.floor(new Date(q("#stpa").value).getTime() / 1000); if (!t) return toast("Укажите начало", true); run("plan", { at: t, till: t + Number(q("#stpd").value) * 60, note: q("#stpt").value.trim(), max: q("#stpm").checked }); };
+  if (q("#stpx")) q("#stpx").onclick = () => run("planoff");
   if (q("#stm0")) q("#stm0").onclick = () => run("maintoff");
   if (q("#sth")) q("#sth").onclick = async () => { if (await ask("Скрыть страницу состояния? По ссылке будет «не найдено». Открыть снова можно здесь же.")) run("hide"); };
   if (q("#sts")) q("#sts").onclick = () => run("show");

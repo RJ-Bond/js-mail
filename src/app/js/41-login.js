@@ -350,7 +350,20 @@ async function maxLogin() {
 }
 // Параметр запуска из ссылки max.ru/бот?startapp=…: m_ID — открыть письмо
 const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || ""; } catch (x) { return ""; } })();
+// Администратор попросил новый пароль: на сайте, пока его не сменят, открыта только эта страница
+function mustPass() {
+  if (!ME || !ME.pmust || !ME.web || ME.role === "admin" || PREVIEW) return false;
+  document.querySelectorAll("#tabs, .fab").forEach((x) => (x.hidden = true));
+  $("#main").innerHTML = '<div class="card mpass"><span class="mhi">' + ic("lock") + "</span><h2>Придумайте новый пароль</h2><p class=\"muted\">Администратор просит сменить пароль ящика " + e(ME.box) + ". После этого откроется почта. В телефоне и почтовых программах пароль тоже нужно будет обновить.</p>" +
+    '<div class="btns"><button class="big" id="mpgo">' + ic("key") + 'Сменить пароль</button><button class="sec" id="mpout">' + ic("logout") + "Выйти</button></div></div>";
+  // Придуманный сервером пароль показывается в окне — ждём, пока его закроют
+  const go1 = () => passSheet(ME.box, true, () => { BC.clear(); const t = setInterval(() => { if (!document.querySelector(".modal")) { clearInterval(t); location.reload(); } }, 400); });
+  $("#mpgo").onclick = go1;
+  $("#mpout").onclick = () => webLogout();
+  return true;
+}
 async function boot(prefsP) {
+  if (mustPass()) return;
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? "Почта" : "JS Mail";
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }

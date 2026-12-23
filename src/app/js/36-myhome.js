@@ -14,7 +14,7 @@ async function quickReply(id) {
 }
 // Кнопки при наведении на письмо: «Ответить», «Прочитано», «В архив», «Удалить»; нажатие на строку
 // открывает письмо панелью справа, строка остаётся подсвеченной
-function rowActs(root, f, reload) {
+function rowActs(root, f, reload, gone) {
   if (PREVIEW) return;
   const arch = f && f.folders ? (f.folders.find((x) => frole(x) === "archive") || {}).id : "";
   root.querySelectorAll(".ml[data-mid]").forEach((r) => {
@@ -39,7 +39,7 @@ function rowActs(root, f, reload) {
         }
         const res = await call("mymailact", q === "ar" ? { id: id, op: "move", to: arch } : { id: id, op: "del" });
         if (r.classList.contains("new")) setUnread(UNREAD - 1);
-        rowOut(r);
+        rowOut(r, gone);
         toast(q === "ar" ? "В архиве" : res.message || "Удалено", false, async () => {
           await call("mymailact", q === "ar" ? { id: id, op: "move", to: (f.folders.find((x) => frole(x) === "inbox") || {}).id } : { id: id, op: "restore" });
           if (reload) reload();
@@ -120,7 +120,7 @@ function myBoxes() {
   if (ph) PRE.delete(pk);
   MYB.p = (ph && Date.now() < ph.t ? ph.p : call0("myboxes")).catch(() => call0("myboxes")).catch(() => call0("mylinks")).then(async (r) => {
     const L = [{ a: "", name: ME.name || "" }].concat(r.list || []);
-    if (r.cnt) L.forEach((x) => { const c = r.cnt[(x.a || ME.box || "").toLowerCase()] || {}; x.un = c.un || 0; x.used = c.used || 0; x.q = c.q || 0; });
+    if (r.cnt) L.forEach((x) => { const c = r.cnt[(x.a || ME.box || "").toLowerCase()] || {}; x.un = c.un || 0; x.used = c.used || 0; x.q = c.q || 0; x.lm = c.lm || null; });
     else await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
     MYMAIN = r.main || "";
     if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");

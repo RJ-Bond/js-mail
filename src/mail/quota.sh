@@ -35,7 +35,7 @@ quota_max_owner() {
   local chat
   max_configured 2>/dev/null || return 1
   chat=$(mu_line_addr "$1" 2>/dev/null | cut -f2); [[ "$chat" =~ ^-?[0-9]+$ ]] || return 1
-  max_send_to "$chat" "$2" "$(kb "$(kb_row "📮 Мой ящик|u/home")" 2>/dev/null)" >/dev/null 2>&1
+  max_send_to "$chat" "$2" "$(kb "$(kb_row "🧹 Очистить корзину и спам|u/clean")" "$(kb_row "📮 Мой ящик|u/home")" 2>/dev/null)" >/dev/null 2>&1
 }
 quota_notify_owner() {
   local a="$1" id="$2" u="$3" t="$4" p="$5" lv=0 was=0 text dl

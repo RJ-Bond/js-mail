@@ -337,15 +337,26 @@ const MANIFEST = JSON.stringify({
   icons: [{ src: 'img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'img/icon-512.png', sizes: '512x512', type: 'image/png' },
     { src: 'img/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
 });
-// Страница — из сети, без сети — последняя сохранённая; картинки — из кэша; запросы к серверу не кэшируются
-const SW = `const C = 'jsm-v2', APP = '${APP}';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.add(APP)).catch(() => null)); });
+// Страница — сразу сохранённая на устройстве, свежая — следом; картинки — из кэша; запросы к серверу не кэшируются
+const SW = `const C = 'jsm-v3', APP = '${APP}', PG = new URL(self.registration.scope).pathname;
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.add(PG)).catch(() => null)); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(APP)) return;
-  if (u.pathname === APP || u.pathname === APP + 'index.html') {
-    e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(APP, k)); } return r; }).catch(() => caches.match(APP)));
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname === PG || u.pathname === PG + 'index.html') {
+    // Сохранённая страница — сразу, свежая — следом; изменилась (вышла новая версия) — говорим открытой странице
+    const net = fetch(e.request).then(async (r) => {
+      const c = await caches.open(C);
+      // Панель с этого адреса убрали — сохранённую страницу больше не показываем
+      if (!r.ok) { if (r.type === 'opaqueredirect' || r.status === 404) await c.delete(PG); return r; }
+      const old = await c.match(PG), a = r.clone(), t = old ? await old.clone().text() : '', n = await r.clone().text();
+      await c.put(PG, a);
+      if (old && t !== n) for (const w of await self.clients.matchAll({ type: 'window' })) w.postMessage('jsm-new');
+      return r;
+    });
+    e.waitUntil(net.catch(() => null));
+    e.respondWith(caches.open(C).then((c) => c.match(PG)).then((m) => m || net));
   } else if (u.pathname.startsWith(APP + 'img/')) {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return r; })));
   }
@@ -386,6 +397,7 @@ const st=s.state,H={ok:["Всё работает","All systems operational","✓
 $("#h").textContent=T("Состояние почты","Mail status")+(s.domain?" · "+s.domain:"");document.title=$("#h").textContent;
 $("#u").textContent=T("Проверено ","Checked ")+fd(s.ts)+(Date.now()/1e3-s.ts>900?T(" — данные устарели"," — data is stale"):"");
 let h='<div class="hero '+e(st)+'"><span class="dot">'+H[2]+"</span><div><b>"+T(H[0],H[1])+'</b><div class="mu">'+(st==="maint"?e(s.note)+(s.since?" · "+T("с ","since ")+fd(s.since):""):st==="down"?T("Мы уже знаем и чиним. Письма не потеряются: отправители повторят доставку.","We are on it. No mail will be lost: senders will retry delivery."):T("Почта принимается, отправляется и открывается","Mail is being received, sent and delivered"))+"</div></div></div>";
+if(s.plan)h+='<div class="card"><div class="row"><span><b>'+T("Плановые работы","Scheduled maintenance")+'</b><div class="mu">'+e(s.plan.t)+'</div></span><span class="mu">'+fd(s.plan.a)+" — "+fd(s.plan.b)+"</span></div></div>";
 h+='<div class="card">'+(s.svc||[]).map((x)=>'<div class="row"><span>'+e(SV[x.k]?T(SV[x.k][0],SV[x.k][1]):x.n)+'</span><span class="s '+(x.ok?"y":"n")+'">'+(x.ok?T("работает","operational"):T("не отвечает","down"))+"</span></div>").join("")+"</div>";
 h+="<h2>"+T("Доступность за 30 дней","Uptime, last 30 days")+" · "+e(s.up30)+'%</h2><div class="bars">'+(s.days||[]).map((d)=>'<i class="'+(d<0?"e":d>0.05?"b":d>0?"w":"")+'" title="'+(d<0?"—":(100-d*100).toFixed(1)+"%")+'"></i>').join("")+'</div><div class="mu" style="display:flex;justify-content:space-between"><span>'+T("30 дней назад","30 days ago")+"</span><span>"+T("сегодня","today")+"</span></div>";
 const ev=(s.events||[]).slice(0,10);if(ev.length)h+="<h2>"+T("Последние события","Recent events")+'</h2><div class="card">'+ev.map((x)=>'<div class="ev"><b>'+({ok:T("Всё снова работает","Resolved"),down:T("Сбой","Outage"),maint:T("Работы","Maintenance")}[x.st]||e(x.st))+'</b> <span class="mu">'+fd(x.ts)+"</span>"+(x.t?'<div class="mu">'+e(x.t)+"</div>":"")+"</div>").join("")+"</div>";
@@ -447,10 +459,13 @@ http.createServer((req, res) => {
       return fs.readFile(SP + '/app/security.txt', (er, d) => (er ? text(res, 404, 'Not found') : send(res, 200, 'text/plain; charset=utf-8', String(d).trimEnd() + '\nExpires: ' + new Date(Date.now() + 180 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z') + '\n', { 'Cache-Control': 'public, max-age=86400' })));
     // Установка как приложения (PWA): описание и фоновый помощник
     if (req.method === 'GET' && rest === 'manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, { 'Cache-Control': 'public, max-age=3600' });
-    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', SW, { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': APP });
+    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', SW, { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
     // Логотип в подписи письма: открывается у получателей, поэтому без входа и надолго в кэше
     if (req.method === 'GET' && /^sig\/[a-f0-9]{24}\.png$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=31536000, immutable' })));
+    // Логотип домена для BIMI: его забирают почтовые службы, поэтому без входа; внутри SVG ничего не выполняется
+    if (req.method === 'GET' && /^bimi\/[a-z0-9][a-z0-9.-]{1,250}\.svg$/.test(rest) && !rest.includes('..'))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/svg+xml', d, { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Cache-Control': 'public, max-age=3600' })));
     const ic = /^ico\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\.img$/.exec(rest);
     if (req.method === 'GET' && ic && ic[1].length <= 100) return ico(res, ic[1]);
     // Фото профиля из MAX: имя файла случайное, меняется вместе с фото

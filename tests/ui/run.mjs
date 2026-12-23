@@ -7,7 +7,7 @@
 // с контрастом ниже 3:1 (читается с трудом); от 3 до 4.5 — только в отчёте. CONTRAST=0 — не проверять.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -64,6 +64,11 @@ const SC = [
   ["adm-dns-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-dns-dkim", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dkc").scrollIntoView({block: "start"})'],
   ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
+  ["my-mt", "mt=1", D, U("my")], ["my-pmust", "pmust=1", D, ""],
+  ["my-mail-grp", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const b = document.querySelector("#mlist .mgn"); if (!b) throw new Error("письма одного отправителя не сгруппированы"); if (document.querySelectorAll("#mlist .ml.gh").length !== 2) throw new Error("лишние письма не свёрнуты"); b.click(); await new Promise((r) => setTimeout(r, 300)); if (document.querySelectorAll("#mlist .ml.gk").length !== 2) throw new Error("группа не раскрылась")'],
+  ["my-mail-tab", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("[data-tf=p]").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector("[data-tf=p].on") || !document.querySelector("#mlist .ml")) throw new Error("вкладка «Люди» не открылась")'],
+  ["my-space", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("#mcsp").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".modal .spb")) throw new Error("нет места по папкам")'],
+  ["adm-stp", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 800)); document.querySelector("[data-stp]").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector("#stpo")) throw new Error("нельзя запланировать работы")'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
   ["my-lasso", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const rs = document.querySelectorAll("#mlist .ml[data-mid]"), a = rs[0].querySelector(".avw").getBoundingClientRect(), z = rs[3].getBoundingClientRect(); rs[0].querySelector(".avw").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: a.left + 5, clientY: a.top + 5 })); document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: a.left + 260, clientY: z.top + 10 })); await new Promise((r) => setTimeout(r, 400))'],
   ["my-home-xl", "", [1920, 1080], U("my")], ["my-acc-xl", "", [1920, 1080], U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelectorAll("#myaccs .myac")[1].click(); await new Promise((r) => setTimeout(r, 1500))'],
@@ -160,8 +165,10 @@ const I18N_RUN = '(() => { const SK = "[data-noen], .mbody, .mhtml, iframe, scri
   ' document.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => { if (el.closest(SA)) return; for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && /[а-яё]/i.test(v)) out.add(a + ": " + v); } });' +
   ' return JSON.stringify([...out]); })()';
 
+// Порт у каждого экрана свой: несколько Chrome работают одновременно
+let PORT = 9300 + Math.floor(Math.random() * 400);
 async function shoot([name, qs, [w, h], act]) {
-  const port = 9300 + Math.floor(Math.random() * 600), prof = mkdtempSync(join(tmpdir(), "jsm-ui-"));
+  const port = PORT++, prof = mkdtempSync(join(tmpdir(), "jsm-ui-"));
   const ch = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, "about:blank"], { stdio: "ignore" });
   try {
     let tabs = [];
@@ -210,11 +217,13 @@ async function shoot([name, qs, [w, h], act]) {
 }
 
 let bad = 0;
-for (const s of SC.filter((x) => x[0].includes(want))) {
+// Сколько экранов снимать сразу: четверть ядер, не больше 6 (на слабой машине — по одному); задать самому — UI_JOBS=N
+const JOBS = Math.max(1, Number(process.env.UI_JOBS) || Math.min(6, Math.floor(cpus().length / 4))), queue = SC.filter((x) => x[0].includes(want));
+await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) {
   let errs;
   try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
   if (errs.length) { bad++; console.log("✖ " + s[0] + "\n    " + errs.join("\n    ")); } else console.log("✔ " + s[0]);
-}
+} }));
 if (AXE) {
   writeFileSync(join(OUT, "contrast.txt"), CONTRAST.map((x) => `${x.scr}\t${x.r}:1 (нужно ${x.n})\t${x.fg} на ${x.bg}\t${x.t}\t${x.s}`).join("\n") + "\n");
   console.log(`Контраст: замечаний ${CONTRAST.length}, из них ниже 3:1 — ${CONTRAST.filter((x) => x.r && x.r < 3).length} (tests/ui/out/contrast.txt)`);

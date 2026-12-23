@@ -204,7 +204,7 @@ async function subsPage() {
 }
 
 // Почта по папкам, по 25 писем; fid — с какой папки начать (по умолчанию «Входящие»)
-async function mailsPage(fid, acc) {
+async function mailsPage(fid, acc, f0) {
   if (PREVIEW) return toast(NOPV, true);
   const W3 = wide(), TOUCH = "ontouchstart" in window;
   markTab("mail");
@@ -216,8 +216,8 @@ async function mailsPage(fid, acc) {
   // Поиск: «/» — к полю; под ним фильтры (непрочитанные, с вложениями, от кого, период, во всех папках)
   const srch = '<div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск" aria-label="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search">' + (W3 && !TOUCH ? '<kbd title="Нажмите «/», чтобы искать">/</kbd>' : "") + '</div><div class="mflt" id="mflt" hidden></div>';
   const m = W3
-    ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
-    : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div><div class="card" id="mlist">' + SK.mrows(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
+    ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(4) + '</div></div><div class="card m3l" id="mlist">' + SK.mrows(8) + '</div><i class="m3s" role="separator" aria-orientation="vertical" tabindex="0" title="Потяните, чтобы изменить ширину; двойное нажатие — как было"></i><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
+    : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mrows(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
@@ -246,7 +246,24 @@ async function mailsPage(fid, acc) {
   }
   let ALL = [], FL = [], FP = {}, showHid = false, cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0, busy = false, IO = null;
   const F = { u: false, a: false, fr: "", d: 0, all: false };
-  const fAct = () => !!(F.u || F.a || F.fr || F.d || F.all);
+  const fAct = () => !!(F.u || F.a || F.fr || F.d || F.all || F.td);
+  // Вкладки над «Входящими»: все, от людей (p), рассылки (n), непрочитанные (u)
+  let TF = f0 && f0.p ? "p" : "", TC = null;
+  if (f0 && f0.td) F.td = true;
+  const inb = () => frole(fo()) === "inbox";
+  const qf = () => (fAct() || (TF && inb()) ? { f: Object.assign({}, F, TF && inb() ? { [TF]: true } : {}) } : {});
+  const mtabs = () => {
+    const old = box.querySelector(".mtabs"); if (old) old.remove();
+    if (!inb() || Q) return;
+    const un = (ALL.find((x) => x.role === "inbox") || {}).unread || 0, c = TC === null ? {} : { p: TC, n: Math.max(0, un - TC) };
+    const d = document.createElement("div"); d.className = "mtabs"; d.setAttribute("role", "tablist");
+    d.innerHTML = [["", "Все"], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
+    box.querySelector("h2").insertAdjacentElement("afterend", d);
+    d.querySelectorAll("[data-tf]").forEach((b) => (b.onclick = () => { if (TF === b.dataset.tf) return; TF = b.dataset.tf; SEL.clear(); hap("s"); open(cur); }));
+  };
+  // Сколько непрочитанных от людей — из сводки ящика (у общих ящиков её нет — вкладки без чисел)
+  const tcLoad = () => (MORE = call0("my_more", acc0 ? { acc: acc0 } : undefined).then((x) => { if (x && x.ppl !== null && x.ppl !== undefined) { TC = x.ppl; if (m.isConnected && box.querySelector("h2")) mtabs(); } return x; }).catch(() => null));
+  let MORE = null;
   const SEL = new Set();
   let lastPick = null;
   const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0, parent: "" }); return l; };
@@ -524,12 +541,12 @@ async function mailsPage(fid, acc) {
     busy = true;
     const g = gen, f = fo();
     try {
-      const r = await call("mymails", Object.assign({ pos: pos, box: cur }, Q ? { q: Q } : {}, fAct() ? { f: F } : {}));
+      const r = await call("mymails", Object.assign({ pos: pos, box: cur }, Q ? { q: Q } : {}, qf()));
       if (g !== gen) return;
       total = r.total;
-      if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); }
+      if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); mtabs(); }
       const old = box.querySelector("#mm"); if (old) old.remove();
-      if (!r.list.length && !pos && (Q || fAct())) box.insertAdjacentHTML("beforeend", empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search"));
+      if (!r.list.length && !pos && (Q || fAct() || (TF && inb()))) box.insertAdjacentHTML("beforeend", (TF && inb() && !Q && !fAct() ? empty("check", TF === "u" ? "Всё прочитано" : TF === "p" ? "Писем от людей нет" : "Рассылок нет", "Остальные письма — на вкладке «Все».", "", "empty-inbox") : empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search")));
       else if (!r.list.length && !pos) {
         const rl = frole(f), bn = binOf(rl);
         box.insertAdjacentHTML("beforeend", '<div class="fempty' + (bn ? " clean" : "") + '">' + empty(FICON[rl] || "in", rl === "trash" ? "Корзина пуста" : rl === "junk" ? "Спама нет" : "Здесь пусто",
@@ -556,10 +573,43 @@ async function mailsPage(fid, acc) {
     fid: cur, reload: () => open(cur), into: rd,
     sel: { active: () => SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
     drag: W3 && !TOUCH,
-  });
+  }) || acts();
+  // Кнопки при наведении: ответить, прочитано, в архив, удалить
+  const acts = () => { if (W3 && !TOUCH && !["trash", "junk", "sent", "drafts"].includes(frole(fo()))) rowActs(box, { folders: ALL }, () => open(cur), () => { total--; pos--; head(); }); };
+  // Несколько писем одного отправителя за день — одной строкой «ещё N»; раскрывается по нажатию
+  const GO = new Set();
+  let GR = 0;
+  const group = () => {
+    GR = 0; gob.disconnect();
+    box.querySelectorAll(".mgn").forEach((x) => x.remove());
+    box.querySelectorAll(".ml.gh, .ml.gk").forEach((x) => x.classList.remove("gh", "gk"));
+    if (!isTo() && !Q && cur !== "@flagged") {
+      const secs = []; let k = "", s = null;
+      box.querySelectorAll(".mgrp, .ml[data-mid]").forEach((x) => {
+        if (x.classList.contains("mgrp")) { k = x.textContent; s = null; return; }
+        if (x.classList.contains("out") || !x.dataset.fe) return;
+        if (!s) secs.push(s = { k, m: new Map() });
+        s.m.set(x.dataset.fe, (s.m.get(x.dataset.fe) || []).concat(x));
+      });
+      secs.forEach((s2) => s2.m.forEach((L, fe) => {
+        if (L.length < 2) return;
+        const key = s2.k + "|" + fe, on = GO.has(key), top = L[0], un = L.slice(1).filter((x) => x.classList.contains("new")).length;
+        let at = top;
+        L.slice(1).forEach((x) => { at.after(x); at = x; x.classList.add(on ? "gk" : "gh"); });
+        const b = document.createElement("button"); b.className = "mgn" + (un ? " new" : ""); b.type = "button"; b.setAttribute("aria-expanded", String(on));
+        b.innerHTML = (on ? "свернуть" : "ещё " + (L.length - 1)) + ic("chev"); b.title = on ? "Свернуть письма отправителя" : "Показать все письма этого отправителя за день";
+        b.onclick = (ev) => { ev.stopPropagation(); hap("s"); if (on) GO.delete(key); else GO.add(key); group(); };
+        ["pointerdown", "mousedown"].forEach((t) => b.addEventListener(t, (ev) => ev.stopPropagation()));
+        (top.querySelector(".mf>span:first-child") || top).after(b);
+      }));
+    }
+    gob.observe(box, { childList: true });
+  };
+  const gob = new MutationObserver(() => { if (!GR) GR = requestAnimationFrame(group); });
+  gob.observe(box, { childList: true });
   const open = (id) => {
     if (rd && id !== cur) { if (rd.dataset.mid && rd.close) rd.close(); else paneHome(rd); }
-    if (id !== cur) { SEL.clear(); lastPick = null; }
+    if (id !== cur) { SEL.clear(); lastPick = null; TF = ""; }
     cur = id; pos = 0; gen++; busy = false;
     if (IO) IO.disconnect();
     seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
@@ -625,7 +675,7 @@ async function mailsPage(fid, acc) {
     if (rd && !rd.dataset.mid) paneHome(rd);
   };
   // Счётчики папок — тихо, без перерисовки списка
-  const counts = () => loadFL(true).then(() => { if (FL.length) chips(); }).catch(() => null);
+  const counts = () => loadFL(true).then(() => { if (FL.length) chips(); if (box.querySelector("h2")) mtabs(); }).catch(() => null);
   if (FL.length) chips(); else if (W3) seg.style.display = "none";
   if (swrF) counts();
   // Поиск по текущей папке: через полсекунды после ввода
@@ -638,14 +688,14 @@ async function mailsPage(fid, acc) {
   const fshow = () => { flt.hidden = !(qfoc || Q || fAct()); };
   const PER = { 7: "За неделю", 30: "За месяц", 365: "За год" };
   const fdraw = () => {
-    flt.innerHTML = [["u", "Непрочитанные", "mail"], ["a", "С вложениями", "clip"], ["fr", F.fr ? "От: " + F.fr : "От кого…", "user"], ["d", PER[F.d] || "За всё время", "clock"], ["all", "Во всех папках", "folder"]]
+    flt.innerHTML = [["u", "Непрочитанные", "mail"], ["a", "С вложениями", "clip"], ["fr", F.fr ? "От: " + F.fr : "От кого…", "user"], ["td", "Сегодня", "sun"], ["d", PER[F.d] || "За всё время", "clock"], ["all", "Во всех папках", "folder"]]
       .map((x) => '<button type="button" data-fk="' + x[0] + '" class="' + (F[x[0]] ? "on" : "") + '">' + ic(x[2]) + e(x[1]) + "</button>").join("") +
       (fAct() ? '<button type="button" data-fk="x" class="mut">' + ic("x") + "Сбросить</button>" : "");
     flt.querySelectorAll("[data-fk]").forEach((b) => {
       b.onmousedown = (ev) => ev.preventDefault();
       b.onclick = async () => {
         const k = b.dataset.fk;
-        if (k === "x") { F.u = F.a = F.all = false; F.fr = ""; F.d = 0; }
+        if (k === "x") { F.u = F.a = F.all = F.td = false; F.fr = ""; F.d = 0; }
         else if (k === "fr") { const v = await askText("От кого", "Имя, адрес или домен отправителя", F.fr, "Найти"); if (v === null) return; F.fr = v.trim().slice(0, 100); }
         else if (k === "d") F.d = F.d === 0 ? 7 : F.d === 7 ? 30 : F.d === 30 ? 365 : 0;
         else F[k] = !F[k];
@@ -654,6 +704,7 @@ async function mailsPage(fid, acc) {
     });
   };
   fdraw();
+  if (fAct()) { fshow(); if (!W3) m.querySelector("#msw").hidden = false; }
   qi.addEventListener("focus", () => { qfoc = true; fshow(); });
   qi.addEventListener("blur", () => { qfoc = false; setTimeout(fshow, 150); });
   // Имя папки у строки — когда список из разных папок
@@ -704,7 +755,7 @@ async function mailsPage(fid, acc) {
     let WAIT = null;
     rd.home = () => {
       const ib = ALL.find((x) => x.role === "inbox"), un = ib ? ib.unread || 0 : 0;
-      rd.innerHTML = '<div class="m3e mhome"><span class="mhi">' + ic(un ? "mail" : "check") + "</span><h3>" + (un ? un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + (cur === (ib || {}).id ? "" : " во «Входящих»") : "Всё прочитано") + "</h3>" +
+      rd.innerHTML = mtBar() + '<div class="m3e mhome"><span class="mhi">' + ic(un ? "mail" : "check") + "</span><h3>" + (un ? un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + (cur === (ib || {}).id ? "" : " во «Входящих»") : "Всё прочитано") + "</h3>" +
         '<div class="muted">Выберите письмо в списке — оно откроется здесь.</div>' + (un && ib && cur !== ib.id ? '<div class="btns"><button class="sec" id="mhin">' + ic("in") + "Открыть «Входящие»</button></div>" : "") +
         '<div id="mhw"></div>' +
         (TOUCH ? "" : '<details class="mkeys"><summary title="Быстрые клавиши">?</summary><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></details>') + "</div>";
@@ -715,9 +766,22 @@ async function mailsPage(fid, acc) {
         w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
       };
       if (WAIT || acc0) wd();
-      else { WAIT = []; call0("my_more", acc0 ? { acc: acc0 } : undefined).then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
+      else { WAIT = []; (MORE || tcLoad()).then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
     };
     lay();
+    // Ширина списка: тянем границу мышью или стрелками, помним на устройстве
+    const sp = m.querySelector(".m3s"), setW = (px) => { const mx = m3.clientWidth - box.offsetLeft - 380; px = Math.round(Math.max(340, Math.min(mx, px))); m3.style.setProperty("--mlw", px + "px"); return px; };
+    const w0 = Number(sget(LS, "jsm_mlw") || 0); if (w0) setW(w0);
+    const spos = () => { sp.style.left = box.offsetLeft + box.offsetWidth + "px"; };
+    new ResizeObserver(spos).observe(box); spos();
+    sp.onpointerdown = (ev) => {
+      ev.preventDefault(); sp.setPointerCapture(ev.pointerId); sp.classList.add("on");
+      const x0 = ev.clientX, b0 = box.offsetWidth; let px = b0;
+      sp.onpointermove = (e2) => { px = setW(b0 + e2.clientX - x0); };
+      sp.onpointerup = sp.onpointercancel = () => { sp.onpointermove = null; sp.classList.remove("on"); sset(LS, "jsm_mlw", String(px)); };
+    };
+    sp.ondblclick = () => { m3.style.removeProperty("--mlw"); sset(LS, "jsm_mlw", ""); };
+    sp.onkeydown = (ev) => { const d = ev.key === "ArrowLeft" ? -24 : ev.key === "ArrowRight" ? 24 : 0; if (d) { ev.preventDefault(); sset(LS, "jsm_mlw", String(setW(box.offsetWidth + d))); } };
     if (!rd.dataset.mid) paneHome(rd);
   }
   // Клавиши (компьютер): / — поиск, J/K — соседние письма, C — новое, R — ответить
@@ -744,8 +808,9 @@ async function mailsPage(fid, acc) {
     if (!m.isConnected) return clearInterval(live);
     if (document.hidden || Q || fAct() || SEL.size || busy || cur === "@flagged" || !box.querySelector("h2")) return;
     let r;
-    try { r = await call0("mymails", { pos: 0, box: cur }); } catch (x) { return; }
-    if (!m.isConnected || Q || fAct() || SEL.size) return;
+    const tf0 = TF, c0 = cur;
+    try { r = await call0("mymails", Object.assign({ pos: 0, box: cur }, qf())); } catch (x) { return; }
+    if (!m.isConnected || Q || fAct() || SEL.size || tf0 !== TF || c0 !== cur) return;
     const have = new Set([...box.querySelectorAll(".ml[data-mid]")].map((x) => x.dataset.mid)), top = [];
     for (const x of r.list || []) { if (have.has(x.id)) break; top.push(x); }
     if (!top.length) return;
@@ -755,8 +820,9 @@ async function mailsPage(fid, acc) {
     const anchor = box.querySelector(".mgrp, .ml"), lastG = [...tmp.querySelectorAll(".mgrp")].pop();
     [...tmp.childNodes].forEach((x) => box.insertBefore(x, anchor));
     if (anchor && anchor.classList.contains("mgrp") && lastG && anchor.textContent === lastG.textContent) anchor.remove();
-    total = r.total; pos += top.length; head(); bind(); counts();
+    total = r.total; pos += top.length; head(); bind(); counts(); tcLoad();
   }, 30000);
+  if (!MORE) tcLoad();
   open(cur);
 }
 // Переключатель ящиков (мой и общие: info@, sales@) — с непрочитанными во «Входящих» каждого.

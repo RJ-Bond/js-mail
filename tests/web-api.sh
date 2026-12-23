@@ -209,6 +209,12 @@ r=$(web_api "$(qd dash)" 2>/dev/null); check "помощник: обзор се�
 r=$(web_api "$(qd adm_pass "$(jq -cn --arg a "$A" '{addr: $a}')")" 2>/dev/null)
 if [[ "${A#*@}" == "$D2" ]]; then echo "  ✔ (ящик A на домене помощника — пропуск)"; N=$(( N + 1 )); else check "помощник: чужой домен закрыт" '.error | test("администратор")' "$r"; fi
 r=$(web_api "$(qa adm_dadm "$(jq -cn --arg a "$IMP" '{op: "del", addr: $a}')")" 2>/dev/null); check "помощник снят" "[.list[] | select(.a == \"$IMP\")] | length == 0" "$r"
+# Требование сменить пароль: сайт закрыт, пока пароль прежний
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$IMP" '{op: "pmust", addr: $a, on: true}')")" 2>/dev/null); check "требование сменить пароль включено" '.ok == true' "$r"
+r=$(web_api "$(qd me)" 2>/dev/null); check "me: нужно сменить пароль" '.pmust == true' "$r"
+r=$(web_api "$(qd my)" 2>/dev/null); check "до смены пароля ящик на сайте закрыт" '.error | test("смените пароль")' "$r"
+r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$IMP" '{op: "pmust", addr: $a, on: false}')")" 2>/dev/null); check "требование снято" '.ok == true' "$r"
+r=$(web_api "$(qd my)" 2>/dev/null); check "после снятия ящик открыт" ".box.a == \"$IMP\"" "$r"
 r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typed: "удалить 2"}')")" 2>/dev/null); check "удаление списком без верного подтверждения — отказ" '.error | test("УДАЛИТЬ 1")' "$r"
 r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typed: "удалить 1"}')")" 2>/dev/null); check "удаление списком" '.n == 1' "$r"
 r=$(web_api "$(qa adm_tpl "$(jq -cn --arg i "$TP" '{op: "del", id: $i}')")" 2>/dev/null); check "шаблон удалён" '[.list[] | select(.name == "jsmt Отдел")] | length == 0' "$r"
@@ -219,6 +225,22 @@ r=$(api mylogmap); check "откуда входили: список по про�
 r=$(api mywebkill '{"t":1}'); check "завершить чужой вход: ответ без ошибки разбора" '(.ok == true) or (.error | type) == "string"' "$r"
 r=$(web_api "$(qa adm_net)" 2>/dev/null); check "сеть и спам-листы: состояние" '(.nat | type) == "boolean" and (.rbl | type) == "array"' "$r"
 r=$(web_api "$(qa adm_sendlog '{"h":24}')" 2>/dev/null); check "журнал отправки: список и итоги" '(.list | type) == "array" and (.n.ok | type) == "number"' "$r"
+
+# 1.36.39: вкладки «Почты», рост ящиков, плановые работы, логотип домена
+for k in p n td; do r=$(api mymails "$(jq -cn --arg b "$IB" --arg k "$k" '{pos: 0, box: $b, f: {($k): true}}')"); check "вкладка «Почты» ($k): список и число" '(.list | type) == "array" and (.total | type) == "number"' "$r"; done
+r=$(web_api "$(qa boxes)" 2>/dev/null); check "ящики: рост по месяцам" 'all(.boxes[]; .gh | type == "array")' "$r"
+if [[ -e "$MAINT_PLAN" ]]; then echo "  (работы уже запланированы — пропуск)"; else
+  T0=$(( $(date +%s) + 7200 ))
+  r=$(web_api "$(qa adm_status "$(jq -cn --argjson t "$T0" '{op: "plan", at: $t, till: ($t + 1800), note: "jsmt работы", max: false}')")" 2>/dev/null); check "плановые работы: записаны" ".plan.a == $T0 and .plan.t == \"jsmt работы\"" "$r"
+  r=$(api me); check "me: плашка о работах" ".mt.a == $T0" "$r"
+  r=$(web_api "$(qa adm_status "$(jq -cn --argjson t "$T0" '{op: "plan", at: $t, till: ($t - 60), max: false}')")" 2>/dev/null); check "плановые работы: конец раньше начала — отказ" '.error | type == "string"' "$r"
+  r=$(web_api "$(qa adm_status '{"op":"planoff"}')" 2>/dev/null); check "плановые работы: план отменён" '.plan == null' "$r"
+fi
+if [[ -e "$BIMI_DIR/$D2.svg" ]]; then echo "  (логотип уже загружен — пропуск)"; else
+  r=$(web_api "$(qa adm_bimi "$(jq -cn --arg d "$D2" '{op: "set", dom: $d, svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" baseProfile=\"tiny-ps\" viewBox=\"0 0 64 64\"><title>jsmt</title><script>alert(1)</script></svg>"}')")" 2>/dev/null); check "логотип со скриптом — отказ" '.error | type == "string"' "$r"
+  r=$(web_api "$(qa adm_bimi "$(jq -cn --arg d "$D2" '{op: "set", dom: $d, svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" baseProfile=\"tiny-ps\" viewBox=\"0 0 64 64\"><title>jsmt</title><rect width=\"64\" height=\"64\" fill=\"#63f\"/></svg>"}')")" 2>/dev/null); check "логотип загружен" '.ok == true and (.url | endswith(".svg"))' "$r"
+  r=$(web_api "$(qa adm_bimi "$(jq -cn --arg d "$D2" '{op: "del", dom: $d}')")" 2>/dev/null); check "логотип убран" '.ok == true' "$r"
+fi
 
 # Служба js-mail-web: отвечает и на первый, и на следующие запросы (раньше после первой пачки
 # обработчик ждал свой же inotifywait и больше ничего не брал)

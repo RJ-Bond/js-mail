@@ -115,6 +115,7 @@ async function boxSheet(a, quiet) {
     (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
     '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · " + b.unread + " непрочитанных" : "") + "</div>" +
     '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Последний вход" + (seenBest(b.seen) ? ' <span class="muted" style="font-weight:400">· ' + ago(seenBest(b.seen)[0]) + "</span>" : "") + "</h2>" + seenHtml(b.seen) + "</div>" +
+    ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
     '<div class="agrid">' +
     '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
     '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
@@ -122,6 +123,7 @@ async function boxSheet(a, quiet) {
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
     tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + sigRow(b.sig) +
     '<div class="tg lnk" id="bslim"><span class="tl"><span class="tic">' + ic("zap") + '</span><span class="tt">Порог отправки<small>' + (b.slim === null || b.slim === undefined ? "общий: " + (b.slg ? b.slg + " писем в час" : "не следим") : b.slim ? "свой: " + b.slim + " писем в час" : "без порога") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
+    (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : tgl("pmust", "Сменить пароль при входе", b.pmust ? "ждём: на сайте откроется только смена пароля" : "на сайте попросим придумать новый", !!b.pmust, "lock")) +
     (b.tfa ? '<div class="tg lnk" id="btfa"><span class="tl"><span class="tic">' + ic("shield") + '</span><span class="tt">Второй фактор включён<small>потерян телефон — сбросить</small></span></span>' + ic("chev", "chev") + "</div>" : "") + "</div>" +
     '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
@@ -163,6 +165,10 @@ async function boxSheet(a, quiet) {
   };
   const act = {
     pass: async () => { passSheet(a, false); },
+    pmust: async () => {
+      if (!b.pmust && !(await ask("Попросить " + a + " сменить пароль? При следующем открытии сайта почты откроется только смена пароля. Почтовые программы работают со старым, пока его не сменят."))) return again();
+      const z = await mbcall(a, "pmust", { on: !b.pmust }); toast(z.message); again();
+    },
     send: async () => { if (b.send && !(await ask("Запретить отправку писем с " + a + "?"))) return; await call("adm_send", { addr: a, on: !b.send }); toast(b.send ? "Отправка запрещена" : "Отправка разрешена"); again(); if (TAB === "boxes") vBoxes(); },
     apps: async () => {
       const r = await mbcall(a, "apps");
@@ -328,6 +334,23 @@ function dnsReg(ns) {
   for (const x of R) if (x[0].test(s)) return { n: x[1], h: x[2] };
   return null;
 }
+// Обычный SVG → SVG Tiny PS, который принимают почтовые службы: версия, название, без скриптов, растра и внешних ссылок
+function svgTiny(src, dom) {
+  if (src.length > 200000) throw new Error("Файл больше 200 КБ — упростите логотип");
+  const D = new DOMParser().parseFromString(src, "image/svg+xml"), r = D.documentElement;
+  if (!r || r.nodeName !== "svg" || D.querySelector("parsererror")) throw new Error("Это не SVG-файл");
+  if (r.querySelector("image, foreignObject")) throw new Error("Внутри логотипа — обычная картинка. Нужен векторный SVG: линии и фигуры");
+  if (!r.getAttribute("viewBox")) { const a = parseFloat(r.getAttribute("width")), b = parseFloat(r.getAttribute("height")); if (!(a > 0 && b > 0)) throw new Error("У логотипа не указан размер (viewBox)"); r.setAttribute("viewBox", "0 0 " + a + " " + b); }
+  const v = r.getAttribute("viewBox").trim().split(/[\s,]+/).map(Number);
+  if (Math.abs(v[2] - v[3]) > Math.max(v[2], v[3]) * 0.02) throw new Error("Логотип должен быть квадратным — сейчас " + Math.round(v[2]) + "×" + Math.round(v[3]));
+  r.querySelectorAll("script, animate, animateTransform, animateMotion, set, metadata, a, iframe, audio, video").forEach((x) => (x.nodeName === "a" ? x.replaceWith(...x.childNodes) : x.remove()));
+  [r, ...r.querySelectorAll("*")].forEach((x) => [...x.attributes].forEach((t) => { if (/^on/i.test(t.name) || /^(inkscape|sodipodi):/.test(t.name) || t.name === "xml:space" || (/href$/i.test(t.name) && !t.value.startsWith("#"))) x.removeAttributeNode(t); }));
+  for (const k of ["x", "y", "overflow"]) r.removeAttribute(k);
+  r.setAttribute("version", "1.2"); r.setAttribute("baseProfile", "tiny-ps");
+  r.querySelectorAll(":scope > title").forEach((x) => x.remove());
+  const t = D.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = dom; r.insertBefore(t, r.firstChild);
+  return new XMLSerializer().serializeToString(r).replace(/<!--[\s\S]*?-->/g, "");
+}
 async function domDnsPage(dom, o) {
   o = o || {};
   const pg = page('<div id="ddw">' + SK.steps() + SK.rows(5) + "</div>", "DNS · " + dom);
@@ -386,10 +409,28 @@ async function domDnsPage(dom, o) {
       : x.dnssec === "nods" ? row("warn", "DNSSEC: не хватает DS-записи", "Зона подписана, но регистратор не получил DS-запись — защита не действует. Скопируйте DS из панели DNS-хостинга в панель регистратора (или включите DNSSEC там, где куплен домен).")
       : row("off", "DNSSEC выключен", "Подпись ответов DNS. Включается у регистратора или DNS-хостинга одной настройкой; на доставку писем не влияет, но защищает от подмены записей.");
     const strict = x.dmarc === "quarantine" || x.dmarc === "reject";
-    const bimi = x.bimi ? row("ok", "Логотип BIMI есть", '<span class="mono">' + e(x.bimi) + "</span>")
-      : row("off", "Логотип BIMI", strict ? 'Почтовые программы могут показывать ваш логотип рядом с письмами. Положите логотип в формате SVG Tiny PS на сайт и добавьте TXT-запись <b>default._bimi</b> со значением <span class="mono">v=BIMI1; l=https://ваш-сайт/logo.svg</span>. Gmail и Apple дополнительно требуют платный сертификат VMC.'
+    // Свой логотип: файл лежит на этом же сервере, запись для DNS — готовая
+    const rec = x.logo ? "v=BIMI1; l=" + x.logo : "", live = x.bimi && x.logo && x.bimi.includes(x.logo);
+    const vmc = '<div class="muted" style="margin-top:6px">Gmail и Apple показывают логотип только с платным сертификатом (VMC или CMC); остальные службы решают сами.</div>';
+    const upb = '<div class="btns"><button class="sec" id="bmu">' + ic("plus") + (x.logo ? "Заменить логотип" : "Загрузить логотип (SVG)") + "</button>" + (x.logo ? '<button class="sec" id="bmd">' + ic("trash") + "Убрать</button>" : "") + "</div>";
+    const bimi = x.logo ? row(live ? "ok" : "warn", live ? "Логотип домена подключён" : "Логотип загружен — добавьте запись в DNS", '<img class="bmi" src="' + e(x.logo) + '?' + Date.now() + '" alt="Логотип">' + (live ? "" : fld("Имя", "default._bimi", "имя") + fld("Тип", "TXT", "тип") + fld("Значение", rec, "значение", true)) +
+        (strict ? "" : "<div>Нужен DMARC с политикой quarantine или reject — сейчас " + (x.dmarc ? "p=" + e(x.dmarc) : "DMARC не найден") + ".</div>") + vmc + upb)
+      : x.bimi ? row("ok", "Логотип BIMI есть", '<span class="mono">' + e(x.bimi) + "</span>")
+      : row("off", "Логотип BIMI", strict ? 'Почтовые программы могут показывать ваш логотип рядом с письмами. Загрузите квадратный логотип в SVG — сервер разместит его и даст готовую запись для DNS.' + vmc + upb
         : "Нужен DMARC с политикой quarantine или reject — сейчас " + (x.dmarc ? "p=" + e(x.dmarc) : "DMARC не найден") + ".");
     return '<div class="lbl">Дополнительная защита</div><div class="card dxc">' + sec + bimi + "</div>";
+  };
+  const bimiBind = () => {
+    const up = w.querySelector("#bmu"), dl = w.querySelector("#bmd");
+    if (up) up.onclick = () => {
+      const i = document.createElement("input"); i.type = "file"; i.accept = ".svg,image/svg+xml";
+      i.onchange = async () => {
+        const f = i.files[0]; if (!f) return;
+        try { const z = await call("adm_bimi", { dom: dom, op: "set", svg: svgTiny(await f.text(), dom) }); hap("n", "success"); toast(z.message); await load(false); } catch (x) { fail(x); }
+      };
+      i.click();
+    };
+    if (dl) dl.onclick = async () => { if (!(await ask("Убрать логотип домена? Запись default._bimi у регистратора тоже нужно будет удалить."))) return; try { const z = await call("adm_bimi", { dom: dom, op: "del" }); toast(z.message); await load(false); } catch (x) { fail(x); } };
   };
   const zoneTxt = () => R.rows.filter((r) => !r.ptr).map((r) => r.full + ".\t3600\tIN\t" + r.t + "\t" + (r.t === "TXT" ? '"' + r.v + '"' : (r.pr ? r.pr + " " : "") + (r.w ? r.w + " " + r.port + " " : "") + r.v + (/^(MX|SRV|CNAME)$/.test(r.t) ? "." : ""))).join("\n");
   const draw = () => {
@@ -408,6 +449,7 @@ async function domDnsPage(dom, o) {
     pg.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { hap("s"); copyText(b.dataset.cp); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1200); }));
     pg.querySelector("#ddr").onclick = () => load(true);
     [["#dkn", "new"], ["#dka", "activate"], ["#dkc", "cancel"]].forEach(([s, op]) => { const b = pg.querySelector(s); if (b) b.onclick = () => dkRun(op, b); });
+    bimiBind();
     pg.querySelector("#ddz").onclick = () => copyText(zoneTxt(), "Записи скопированы — формат зоны BIND, подходит для импорта");
     tick();
   };

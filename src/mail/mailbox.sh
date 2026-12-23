@@ -204,6 +204,7 @@ mb_passwd() {
     || die "Stalwart не сменил пароль: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   ok "Пароль $addr изменён."
   pass_ts_set "$addr"
+  pass_must_set "$addr" 0 2>/dev/null || true
   if [[ $MB_GENERATED -eq 1 ]]; then kv "🔐" "Пароль" "$pass"; fi
   if [[ "$addr" == "${STALWART_ADMIN_USER,,}" ]]; then
     STALWART_INIT_PASS="$pass"

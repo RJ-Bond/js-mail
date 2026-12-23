@@ -147,7 +147,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
     adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
     adm_webhost:set) echo "подключил свой адрес панели" ;; adm_webhost:off) echo "убрал свой адрес панели" ;;
-    adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
+    adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_regquota) echo "изменил размер нового ящика" ;;
     adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
@@ -156,6 +156,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
+    adm_bimi:set) echo "загрузил логотип домена" ;; adm_bimi:del) echo "убрал логотип домена" ;;
     adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
     *) echo "${1#adm_}" ;;
   esac
@@ -227,6 +228,8 @@ web_api() {
     box="$x"
   fi
   printf '%s %s %s %s\n' "$(date -Is)" "$uid" "$role" "$act" >&2
+  # Администратор потребовал новый пароль: вошедший на сайт может только сменить его
+  if [[ -n "$wbox" && "$role" != admin && ! "$act" =~ ^(me|mypass|mywebout)$ ]] && pass_must "$wbox"; then werr "Сначала смените пароль"; return; fi
   # Изменяющее действие — кэш этого ящика (и ящика входа) больше не верен
   if [[ "$WEB_RO" != *" $act "* ]]; then
     wc_drop "$box"; [[ -z "$wbox" ]] || wc_drop "$wbox"
@@ -262,9 +265,9 @@ web_api() {
         mf=$(prof_f "max:$uid" 8)
         [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
       fi
-      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" --arg dd "$WEB_DOMS" --arg md "$(mail_domains | tr '\n' ' ')" \
+      jq -cn --argjson pf "$prof" --arg r "$role" --arg n "$nm" --arg h "$MAIL_HOSTNAME" --arg v "$JS_VERSION" --arg b "$box" --arg nc "$ncu" --arg wm "${WEBMAIL:-nextcloud}" --argjson rq "${mrq:-0}" --arg un "${mun:-0}" --arg w "${wbox:+1}" --arg ob "$onb" --arg mf "$mf" --arg dd "$WEB_DOMS" --argjson mt "$(maint_json 2>/dev/null || echo null)" --arg pm "$( [[ -n "$box" ]] && pass_must "$box" && echo 1)" --arg md "$(mail_domains | tr '\n' ' ')" \
         --argjson phs "$( [[ -n "$box" ]] && prof_photos || echo '{}')" \
-        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end), doms: ($dd | split(" ") | map(select(length > 0))), mdoms: ($md | split(" ") | map(select(length > 0)))}'
+        '{role: $r, name: $n, host: $h, version: $v, box: $b, nc: $nc, wm: (if $wm == "roundcube" then "rc" else "nc" end), requests: $rq, unread: ($un | tonumber? // 0), web: ($w == "1"), onb: ($ob == "1"), prof: $pf, phs: $phs, mph: (if $mf == "" then "" else "av/" + $mf end), doms: ($dd | split(" ") | map(select(length > 0))), mdoms: ($md | split(" ") | map(select(length > 0))), mt: $mt, pmust: ($pm == "1")}'
       return ;;
   esac
   case "$act" in
@@ -285,7 +288,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news) ;;
@@ -561,8 +564,12 @@ web_api() {
         [[ "${np,,}" != *"${a%%@*}"* ]] || { werr "Пароль не должен содержать имя ящика"; return; }
         [[ "$np" != *[[:cntrl:]]* ]] || { werr "В пароле есть недопустимые символы"; return; }
         ! pass_pwned "$np" >/dev/null || { werr "Этот пароль есть в базах утечек — его подбирают первым. Придумайте другой"; return; }
+        if [[ "$act" == mypass ]] && pass_must "$a" && mb_pass_ok "$a" "$np"; then werr "Это прежний пароль — придумайте новый"; return; fi
       else np=$(gen_password); fi
+      # Временный пароль от администратора требование сменить его не снимает
+      x=0; [[ "$act" != adm_pass ]] || ! pass_must "$a" || x=1
       out=$(MB_PASSWORD="$np" mb_passwd "$a" 2>&1) || { werr "Пароль не изменён: $(bot_out 3 <<<"$out" | tr '\n' ' ')"; return; }
+      (( x == 0 )) || pass_must_set "$a" 1
       jq -cn --arg p "$np" '{ok: true, password: $p}' ;;
     adm_send)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
@@ -689,6 +696,7 @@ web_api() {
     adm_domq) web_domq "$args" ;;
     adm_dkim) web_dkim "$args" ;;
     adm_av) web_av "$args" ;;
+    adm_bimi) web_bimi "$args" ;;
     adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)
@@ -816,14 +824,14 @@ web_box() {
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
-  jq -cn --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
+  jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
     --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
      pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk}
-    + (if $full != "" then {user: $u, vac: ($vac == "true"),
+    + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
 }
@@ -899,8 +907,8 @@ web_box_more() { # АДРЕС
       [($d | to_entries[] | .key as $k | .value as $v
         | ["Email/query", {accountId: $i, filter: {inMailbox: $in, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "i\($k)"],
           (if $sn != "" then ["Email/query", {accountId: $i, filter: {inMailbox: $sn, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "o\($k)"] else empty end)),
-       ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 10}, "rq"],
-       ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
+       ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 25}, "rq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords", "preview",
          "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "rg"]]')" 2>/dev/null) || r='{}'
   # Отдельным запросом: в одном Stalwart принимает не больше 16 вызовов
   w='{}'
@@ -908,14 +916,14 @@ web_box_more() { # АДРЕС
       [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
        ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
          "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"],
-       # Непрочитанные от людей: без заголовков рассылки
-       ["Email/query", {accountId: $i, filter: {operator: "AND", conditions: [{inMailbox: $in, notKeyword: "$seen"},
-         {operator: "NOT", conditions: [{header: ["List-Unsubscribe"]}, {header: ["List-Id"]}]}]}, calculateTotal: true, limit: 1}, "pu"]]')" 2>/dev/null) || w='{}'
+       # Непрочитанные от людей: рассылки отсеиваем сами — отбор по заголовкам Stalwart не применяет и считает всё подряд
+       ["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$seen"}, sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "pq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "pq", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "pg"]]')" 2>/dev/null) || w='{}'
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
   lg=$(box_logins "$a")
-  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" '
+  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" "$JQ_BULK"'
     ($r.methodResponses // []) as $m
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
          in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
@@ -923,9 +931,8 @@ web_box_more() { # АДРЕС
          | {id: .id, from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end), fe: ((.from // [])[0].email // "" | ascii_downcase), subj: (.subject // ""),
             ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false),
             # Рассылка (магазины, сервисы): на «Мой ящик» они сворачиваются в одну строку
-            bulk: ((((.["header:List-Unsubscribe:asURLs"] // []) | length) > 0) or ((.["header:List-Id:asText"] // "") != "")
-                   or ((.["header:Precedence:asText"] // "") | ascii_downcase | test("bulk|list")))}] | sort_by(.ts) | reverse),
-       ppl: ([($w.methodResponses // [])[] | select(.[2] == "pu")][0][1].total // null),
+            bulk: isbulk, prev: ((.preview // "") | .[0:140])}] | sort_by(.ts) | reverse),
+       ppl: ([($w.methodResponses // [])[] | select(.[2] == "pg")][0][1].list // null | if . == null then null else map(select(isbulk | not)) | length end),
        wait: ([([($w.methodResponses // [])[] | select(.[2] == "wg")][0][1].list // [])[]
          | ((.from // [])[0] // {}) as $f | ($f.email // "" | ascii_downcase) as $fe
          | select($fe != "" and $fe != $me and ($fe | test("(^|[.+_-])(no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|notifications?|newsletter|news|info|support|robot|bounce)[@.+_-]|@(noreply|bounce|news)\\."; "i") | not))

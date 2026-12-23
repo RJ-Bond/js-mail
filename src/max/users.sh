@@ -46,6 +46,10 @@ tsv_del() {
 # Когда менялся пароль ящика (для проверки «пароль давно не меняли»)
 PASS_TS="$BASE_DIR/pass-ts"
 pass_ts_set() { tsv_set "$PASS_TS" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || true; }
+# Администратор потребовал сменить пароль: пока не сменён, на сайте доступна только смена. Адрес<TAB>когда
+PASS_MUST="$BASE_DIR/pass-must"
+pass_must() { tsv_get "$PASS_MUST" 1 "${1,,}" >/dev/null 2>&1; }
+pass_must_set() { if [[ "$2" == 1 ]]; then tsv_set "$PASS_MUST" "${1,,}"$'\t'"$(date +%s)"; else tsv_del "$PASS_MUST" 1 "${1,,}"; fi; }
 pass_ts_get() { tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null | cut -f2; }
 # Настройки уведомлений о письмах у пользователя MAX: uid, тихие часы, начало письма (1/0), только от
 WP_FILE="$BASE_DIR/watch-prefs"

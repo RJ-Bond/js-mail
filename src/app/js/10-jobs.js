@@ -120,16 +120,27 @@ function boxFilter() {
 const boxFlags = (b) => [b.q > 0 && pct(b.used, b.q) >= 80 ? "full" : "", seenBest(b.seen) ? "" : "nolog", b.send ? "" : "nosend"].filter(Boolean).join(" ");
 // Сортировка таблицы ящиков: a — адрес, u — место, s — последний вход
 let BSORT = { k: "a", d: 1 };
+// Рост ящика: снимок размера на 1-е число каждого месяца (до полугода) и сейчас
+function grow(b) { const g = b.gh || []; return g.length ? (b.used || 0) - g[g.length - 1][1] : null; }
+function growHtml(b) {
+  const v = grow(b), pt = (b.gh || []).map((x) => x[1]).concat(b.used || 0);
+  if (v === null) return '<span class="muted">нет данных</span>';
+  const mx = Math.max(...pt), mn = Math.min(...pt), W = 64, H = 20;
+  const xy = pt.map((y, i) => ((i / Math.max(1, pt.length - 1)) * W).toFixed(1) + "," + (H - 2 - (mx > mn ? (y - mn) / (mx - mn) : 0.5) * (H - 4)).toFixed(1)).join(" ");
+  const fast = v > 1048576 * 100 && v > (b.used || 0) * 0.2;
+  return '<span class="bgw' + (fast ? " fast" : "") + '"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + xy + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><b>' + (Math.abs(v) < 1048576 ? "без изменений" : (v > 0 ? "+" : "−") + fmtB(Math.abs(v))) + "</b></span>";
+}
 function boxTable(list) {
-  const key = (b) => BSORT.k === "u" ? (b.q > 0 ? b.used / b.q : 0) * 1e12 + b.used : BSORT.k === "s" ? ((seenBest(b.seen) || [0])[0] || 0) : b.a.toLowerCase();
+  const key = (b) => BSORT.k === "g" ? grow(b) || 0 : BSORT.k === "u" ? (b.q > 0 ? b.used / b.q : 0) * 1e12 + b.used : BSORT.k === "s" ? ((seenBest(b.seen) || [0])[0] || 0) : b.a.toLowerCase();
   const l = list.slice().sort((x, y) => { const a = key(x), b = key(y); return (a < b ? -1 : a > b ? 1 : 0) * BSORT.d; });
   const th = (k, t) => '<th data-s="' + k + '">' + t + (BSORT.k === k ? ic(BSORT.d > 0 ? "up" : "down") : "") + "</th>";
-  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + '<th class="rhc" aria-label="Действия"></th></tr></thead><tbody>' +
+  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("g", "Рост за месяц").replace("<th ", '<th class="bgr" ') + th("s", "Последний вход") + '<th class="rhc" aria-label="Действия"></th></tr></thead><tbody>' +
     l.map((b) => {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
         '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bqr"><div class="bar bq"><i class="' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "ok") + '" style="width:' + Math.max(2, p) + '%"></i></div><b class="bqp ' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "") + '">' + p + '%</b></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + "</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
+        "<td class=\"bgr\">" + growHtml(b) + "</td>" +
         "<td>" + (sb ? '<span class="bsn ' + ((Date.now() / 1000 - sb[0]) < 86400 ? "on" : (Date.now() / 1000 - sb[0]) < 30 * 86400 ? "" : "old") + '"></span>' + ago(sb[0]) : '<span class="bsn old"></span><span style="color:var(--warn)">не заходил</span>') + "</td>" +
         // «Не отправляет» — у адреса; в последней колонке только быстрые действия при наведении
         '<td class="rhc">' +
@@ -229,7 +240,7 @@ function hdrX() {
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
     (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
-      : ME && ME.box && !PREVIEW ? '<span id="hacw"></span><button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
+      : ME && ME.box && !PREVIEW ? '<span id="hacw"></span><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
   // Вместо кнопки «Обновить»: вернулись на вкладку через минуту и больше — страница перечитывается сама
   // (не трогаем открытое окно, письмо и набор текста)
   if (!hdrX.vis) {
@@ -249,7 +260,6 @@ function hdrX() {
     hav.onclick = () => { hap("s"); acctMenu(); };
   } else if (hav) hav.remove();
   if (!adm) {
-    if ($("#hml")) $("#hml").onclick = () => mailsPage();
     if ($("#hcw")) $("#hcw").onclick = () => compose();
     hdrAcc();
     return;

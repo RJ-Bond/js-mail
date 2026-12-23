@@ -418,6 +418,21 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
         ml)
           [[ "${arg%%:*}" =~ ^(spam|del|notspam)$ ]] || { bot_answer "$cb" "" "Неизвестная кнопка"; return 0; }
           body=$(mail_btn_done "${arg%%:*}" "${arg#*:}" "$a" "$(kb "$(kb_row "📮 Мой ящик|u/home")")") ;;
+        clean|cleango)
+          # «Корзина» и «Спам»: сначала показываем, сколько писем уйдёт, потом удаляем
+          local cf cn cs
+          cf=$(web_folders "$a" 2>/dev/null) || cf='{}'
+          cn=$(jq -r '(.trash.n // 0) + (.junk.n // 0)' <<<"$cf" 2>/dev/null); cs=$(jq -r '(.trash.size // 0) + (.junk.size // 0)' <<<"$cf" 2>/dev/null)
+          if (( ${cn:-0} == 0 )); then
+            body=$(scr "$(mx_msg "✅" "Корзина и спам пусты" "Чистить нечего. Место занимают письма в других папках — удалите ненужные с большими вложениями.")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+          elif [[ "$act" == clean ]]; then
+            body=$(scr "$(mx_msg "🧹" "Очистить корзину и спам?" "📮 $(h "$(nolink "$a")")" "Удалится писем: <b>$cn</b> ($(human_bytes "$cs")). Вернуть их не получится.")" "$(kb "$(kb_row "🧹 Удалить навсегда|u/cleango" "✖ Отмена|u/home")")")
+          else
+            local c1 c2; c1=$(mb_clean "$a" trash 2>/dev/null) || c1=0; c2=$(mb_clean "$a" junk 2>/dev/null) || c2=0
+            wc_drop "$a" 2>/dev/null || true
+            if (( ${c1:-0} + ${c2:-0} > 0 )); then body=$(scr "$(mx_msg "✅" "Готово" "Удалено писем: <b>$(( c1 + c2 ))</b>, освободилось примерно $(human_bytes "$cs").")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")")
+            else body=$(scr "$(mx_msg "❌" "Не получилось очистить" "Попробуйте позже.")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")"); fi
+          fi ;;
         sdoff)
           local w1 w2 w3
           IFS=$'\x1f' read -r _ w1 w2 w3 _ < <(tsv_get "$WP_FILE" 1 "$uid" 2>/dev/null | tr '\t' '\037'; echo) || true

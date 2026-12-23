@@ -235,3 +235,40 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 .slg .chead select{width:auto;margin:0}
 .slsum{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .sli .a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Почта на компьютере: без пустой шапки и строки с адресом (адрес — в переключателе), во всю ширину */
+@media (min-width:900px){
+  body:has(>.page.full) #hd{visibility:hidden}
+  .page.full{top:0!important;border-top:0!important;border-radius:0!important}
+  .page.full>.pghd{display:none}
+  .page.full .pgc{max-width:none;padding:14px 16px}
+  .page.full .m3{position:relative;grid-template-columns:220px minmax(340px,var(--mlw,38%)) minmax(0,1fr)}
+  .page.full .m3.cmp{grid-template-columns:220px minmax(340px,var(--mlw,50%)) minmax(0,1fr)}
+  .page.full .m3.fc{grid-template-columns:58px minmax(340px,var(--mlw,40%)) minmax(0,1fr)}
+  .page.full .m3.nop{grid-template-columns:220px minmax(0,1fr)}
+  .page.full .m3.nop.fc{grid-template-columns:58px minmax(0,1fr)}
+  .page.full .m3l,.page.full .m3r{height:calc(100vh - 28px);top:0}
+  .page.full .m3f{max-height:calc(100vh - 28px);top:0}
+}
+/* Граница между списком и письмом */
+.m3s{position:absolute;top:0;bottom:0;width:14px;cursor:col-resize;touch-action:none;z-index:3;outline:0}
+.m3s::after{content:"";position:absolute;left:5px;top:50%;height:44px;width:4px;margin-top:-22px;border-radius:4px;background:var(--line);transition:background .15s,height .15s,margin .15s}
+.m3s:hover::after,.m3s:focus-visible::after,.m3s.on::after{background:var(--acc);height:72px;margin-top:-36px}
+.m3.nop .m3s{display:none}
+/* Вкладки над «Входящими» */
+.mtabs{display:flex;gap:4px;margin:0 0 6px;overflow-x:auto;scrollbar-width:none}
+.mtabs button{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 11px;border-radius:99px;background:none;box-shadow:none;color:var(--mute);font-size:13px;font-weight:600}
+.mtabs button:hover{background:var(--tint)}
+.mtabs button.on{background:var(--tint);color:var(--acc)}
+.mtabs i{font-style:normal;font-size:11.5px;opacity:.85}
+/* Непрочитанные видно сразу: жирная тема и лёгкий фон */
+#mlist .ml.new{background:linear-gradient(90deg,rgba(99,102,241,.09),transparent 75%);border-radius:12px}
+#mlist .ml.new .ms{font-weight:650;color:var(--ink)}
+#mlist .ml.sel,#mlist .ml.pick{background:var(--tint)}
+.m3l .ml{margin:0 -8px;padding-left:8px;padding-right:8px}
+@media (hover:hover){.m3l:not(.selm) .ml:hover .mha,.m3l:not(.selm) .ml:focus-within .mha{opacity:1;pointer-events:auto}}
+/* Письма одного отправителя за день: свёрнуты под последним */
+.ml.gh{display:none}
+.ml.gk{margin-left:14px!important;border-left:2px solid var(--line);border-radius:0 12px 12px 0!important}
+.mf .mgn{flex:none;display:inline-flex;align-items:center;gap:2px;margin:0 auto 0 0;padding:0 4px 0 8px;height:20px;min-height:0;border-radius:99px;background:var(--tint);color:var(--mute);box-shadow:none;font-size:11.5px;font-weight:600}
+.mf .mgn.new{color:var(--acc)}
+.mf .mgn .ico{width:12px;height:12px;margin:0;transform:rotate(90deg)}.mf .mgn[aria-expanded=true] .ico{transform:rotate(-90deg)}

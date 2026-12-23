@@ -2,16 +2,22 @@
 qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
 
 # Входящие постранично: АДРЕС С_КАКОГО
-web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам] [ФИЛЬТРЫ JSON {u, a, fr, d, all}]
+# Рассылка (магазины, сервисы): по заголовкам письма — для списка «от людей» и «Моего ящика»
+# shellcheck disable=SC2016
+JQ_BULK='def isbulk: (((.["header:List-Unsubscribe:asURLs"] // []) | length) > 0) or ((.["header:List-Id:asText"] // "") != "") or ((.["header:Precedence:asText"] // "") | ascii_downcase | test("bulk|list"));'
+web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам] [ФИЛЬТРЫ JSON {u, a, fr, d, td, p, n, all}]
   local id inb r
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
-  local flt fx='{}' all
-  # Фильтры поиска: непрочитанные (u), с вложениями (a), от кого (fr), за последние d дней, во всех папках (all)
+  local flt fx='{}' all kind="" ids
+  # Фильтры поиска: непрочитанные (u), с вложениями (a), от кого (fr), за последние d дней, во всех папках (all),
+  # сегодня (td), только от людей (p), только рассылки (n)
   if [[ -n "${5:-}" && "${5:-}" != "{}" ]]; then
     fx=$(jq -c --arg now "$(date -u +%s)" '{} + (if .u == true then {notKeyword: "$seen"} else {} end)
       + (if .a == true then {hasAttachment: true} else {} end)
       + (if (.fr // "" | tostring | gsub("[[:cntrl:]]"; "") | length) > 0 then {from: (.fr | tostring | gsub("[[:cntrl:]]"; "") | .[0:100])} else {} end)
-      + (if (.d // 0 | tonumber? // 0) > 0 then {after: (($now | tonumber) - ((.d | tonumber | floor | if . > 3650 then 3650 else . end) * 86400) | todate)} else {} end)' <<<"$5" 2>/dev/null) || fx='{}'
+      + (if (.d // 0 | tonumber? // 0) > 0 then {after: (($now | tonumber) - ((.d | tonumber | floor | if . > 3650 then 3650 else . end) * 86400) | todate)} else {} end)
+      + (if .td == true then {after: ($t0 | tonumber | todate)} else {} end)' --arg t0 "$(date -d "$(date +%F)" +%s)" <<<"$5" 2>/dev/null) || fx='{}'
+    kind=$(jq -r 'if .p == true then "p" elif .n == true then "n" else "" end' <<<"$5" 2>/dev/null || true)
     all=$(jq -r '.all == true' <<<"$5" 2>/dev/null || echo false)
   fi
   if [[ "${3:-}" == "@flagged" || "${all:-}" == true ]]; then
@@ -32,11 +38,26 @@ web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчан
     flt=$(jq -cn --arg b "$inb" '{inMailbox: $b}')
   fi
   flt=$(jq -c --argjson x "$fx" '. + $x' <<<"$flt")
+  if [[ -n "$kind" ]]; then
+    # Люди или рассылки: заголовки последних 500 писем разбираем сами, страницу собираем по номерам
+    r=$(jm "$(jq -cn --arg i "$id" --argjson f "$flt" --arg q "${4:-}" '[
+        ["Email/query", {accountId: $i, filter: ($f + (if $q != "" then {text: $q} else {} end)), sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "0"],
+        ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "1"]]')" 2>/dev/null) \
+      || { werr "Почтовый сервер не ответил"; return; }
+    ids=$(jq -c --arg k "$kind" "$JQ_BULK"'([.methodResponses[1][1].list[]? | select(isbulk == ($k == "n")) | {key: .id, value: 1}] | from_entries) as $ok
+      | [.methodResponses[0][1].ids[]? | select($ok[.])]' <<<"$r")
+    r=$(jm "$(jq -cn --arg i "$id" --argjson d "${ids:-[]}" --argjson p "${2:-0}" '[
+        ["Email/get", {accountId: $i, ids: $d[$p:$p + 25], properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId", "mailboxIds", "size"]}, "1"],
+        ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
+      || { werr "Почтовый сервер не ответил"; return; }
+    r=$(jq -c --argjson d "${ids:-[]}" --argjson p "${2:-0}" '.methodResponses |= [["Email/query", {total: ($d | length), position: $p}, "0"]] + .' <<<"$r")
+  else
   r=$(jm "$(jq -cn --arg i "$id" --argjson f "$flt" --argjson p "${2:-0}" --arg q "${4:-}" '[
       ["Email/query", {accountId: $i, filter: ($f + (if $q != "" then {text: $q} else {} end)), sort: [{property: "receivedAt", isAscending: false}], position: $p, limit: 25, calculateTotal: true}, "0"],
       ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["from", "to", "subject", "receivedAt", "keywords", "preview", "hasAttachment", "threadId", "mailboxIds", "size"]}, "1"],
       ["Thread/get", {accountId: $i, "#ids": {resultOf: "1", name: "Email/get", path: "/list/*/threadId"}}, "2"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
+  fi
   jq -c --arg dre "$DSN_SUBJ_RE" --argjson snz "$(snooze_list "$1")" 'def nm: (. // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end;
     ([.methodResponses[2][1].list[]? | {key: .id, value: (.emailIds | length)}] | from_entries) as $tn
     | {total: (.methodResponses[0][1].total // 0), pos: (.methodResponses[0][1].position // 0),

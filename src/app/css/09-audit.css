@@ -116,7 +116,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ml .msz{background:rgba(245,158,11,.14);color:var(--warn)}
 .ml .mfc{background:var(--tint);color:var(--acc);max-width:130px;overflow:hidden;text-overflow:ellipsis}
 #mlist .mgrp{position:sticky;top:51px;z-index:2;background:var(--card);margin:0 -2px;padding-left:2px;padding-right:2px}
-#mlist.m3l .mgrp{top:0}
+#mlist.m3l .mgrp{top:-16px}
 /* Телефон: шапка «Папка ▾» и поиск значком, «Написать» — круглой кнопкой */
 .mft{display:flex;flex-direction:column;align-items:flex-start;background:none;box-shadow:none;border:0;color:var(--ink);padding:2px 8px;min-width:0;position:relative;padding-right:24px;text-align:left}
 .mft .mfn{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;display:flex;align-items:center;gap:6px}

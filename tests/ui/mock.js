@@ -46,6 +46,8 @@
   R.myfolders.fp = { c: { f6: "green" }, i: { f6: "work" }, o: [], h: [] };
   R.mymails.list.forEach((x, i) => { x.fe = ["anna@example.com", "noreply@yandex.ru", "ivan@example.com", "news@shop.ru", "mailer-daemon@x"][i]; });
   R.mymails.list[0].sz = 3565000; R.mymails.list.forEach((x, i) => { x.mb = i === 3 ? "f6" : "f1"; });
+  // Три письма одного отправителя за день — сворачиваются в одну строку
+  { const x = R.mymails.list[0]; R.mymails.list.splice(1, 0, Object.assign({}, x, { id: "g1", subj: "Ещё одно письмо от того же отправителя", seen: true }), Object.assign({}, x, { id: "g2", subj: "И третье", seen: false })); }
   { const ml = R.mymails; R.mymails = (a) => (a && a.pos ? { total: ml.total, list: [] } : a && (a.q || a.f) ? { total: 2, list: ml.list.slice(0, 2) } : ml); }
   // Письма по id: с картинкой из интернета, недоставленное, с несколькими получателями и вложениями
   { const m0 = R.mymail;
@@ -75,7 +77,11 @@
   R.myprof = { prof: Object.assign({}, R.me.prof, P.get("full") ? { bday: "1990-03-12", sex: "m", rec: "admin.home@yandex.ru", recok: true, asked: true } : {}) };
   R.mystats = { started: now - 86400 * 200, months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({ m: m, in: [120, 98, 143, 160, 151, 87][i], out: [34, 22, 41, 52, 47, 19][i], spam: [12, 9, 15, 20, 18, 6][i], size: 1.0e9 + i * 3e7 })) };
   R.my_more = { recent: [{ id: "r1", from: "Книжный клуб", fe: "news@example.org", subj: "Подборка книг на зимние каникулы", ts: iso(600), seen: false, bulk: true }, { id: "r2", from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", ts: iso(3600 * 5), seen: false }, { id: "r3", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 3), seen: true, bulk: true }, { id: "r4", from: "Спортзал", fe: "club@example.org", subj: "Расписание тренировок на январь", ts: iso(86400 * 8), seen: true, bulk: true }], wait: [{ id: "w1", from: "Иван Петров", fe: "ivan@example.com", subj: "Когда сможешь посмотреть смету?", ts: iso(86400 * 3), seen: true }, { id: "w2", from: "Ольга", fe: "olga@example.net", subj: "Фото с выходных", ts: iso(86400 * 6), seen: false }], apps: [{ id: "a1", desc: "iPhone Ивана", ts: iso(86400 * 400) }, { id: "a2", desc: "Ноутбук", ts: iso(86400 * 30) }], logins: [{ ts: iso(600), ip: "198.51.100.23", via: "imaps", n: 4 }, { ts: iso(7200), ip: "192.168.1.5", via: "https", n: 1 }] };
-  R.my_more.ppl = 1;
+  R.boxes.boxes.forEach((b, i) => { b.gh = [["2026-08", (b.used || 0) * 0.3], ["2026-09", (b.used || 0) * 0.42], ["2026-10", (b.used || 0) * 0.5], ["2026-11", (b.used || 0) * 0.7], ["2026-12", (b.used || 0) * (i % 2 ? 0.75 : 1)]]; });
+  { const bx = R.box; if (bx && bx.box) bx.box.gh = R.boxes.boxes[0].gh; }
+  R.my_more.ppl = 1; R.my_more.recent.forEach((x, i) => { x.prev = i === 1 ? "Добрый день! Отправляю договор, посмотрите до пятницы." : "**************** Короткий текст письма ( ) "; });
+  if (P.get("mt")) R.me.mt = { on: false, a: now + 86400, b: now + 86400 + 1800, t: "Обновляем сервер, почта может быть недоступна" };
+  if (P.get("pmust")) { R.me.pmust = true; R.me.web = true; R.me.role = "user"; }
   R.my_more.days = [{ d: "20.12", in: 4, out: 1 }, { d: "21.12", in: 7, out: 2 }];
   R.my.box.pts = now - 86400 * 250; R.my.box.doms = ["example.com"];
   R.adm_news = { ok: true, bot: true, users: 4, news: [{ id: "a1a1a1a1a1a1", ts: now - 86400 * 2, t: "Плановые работы", b: "**Когда:** суббота", sent: { ok: 4, bad: 0, tot: 4, done: true } }] };
@@ -114,7 +120,7 @@
   let MAINB = P.get("mainb") || "";
   R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
     return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
-  R.myboxes = () => Object.assign({ cnt: { "admin@example.com": { un: 3, used: 1.2e9, q: 5368709120 }, "anna@example.org": { un: 2, used: 2e8, q: 0 } } }, R.mylinks({}));
+  R.myboxes = () => Object.assign({ cnt: { "admin@example.com": { un: 3, used: 1.2e9, q: 5368709120, lm: { id: "r2", ts: iso(3600), from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", seen: false } }, "anna@example.org": { un: 2, used: 2e8, q: 0, lm: { id: "q1", ts: iso(7200), from: "Книжный клуб", fe: "news@example.org", subj: "Встреча в четверг", seen: false } } } }, R.mylinks({}));
   const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
   // Экран бота для страниц настроек: у каждой свой раздел (раньше на всех был «Бэкапы»)
   const BOTS = { "e/sec:mail": ["📮", "Почта", "Очередь отправки пуста.\nЛимит: 300 писем в час на ящик.", [["📤 Очередь", "e/queue"], ["⚙️ Лимиты", "e/lim"]]],
@@ -187,6 +193,7 @@
     { req: true, zone: "", n: "203.0.113.10", full: "203.0.113.10", t: "PTR", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "", ptr: true, nat: false },
     { req: false, zone: a.dom, n: "_imaps._tcp", full: "_imaps._tcp." + a.dom, t: "SRV", pr: "0", w: "1", port: "993", v: "mail.example.com", st: "miss", cur: "" },
     { req: false, zone: a.dom, n: "autoconfig", full: "autoconfig." + a.dom, t: "CNAME", pr: "", w: "", port: "", v: "mail.example.com", st: "ok", cur: "" }] });
+  R.adm_bimi = (a) => (a.op === "set" ? { ok: true, message: "Логотип загружен — добавьте запись в DNS" } : { ok: true, message: "Логотип убран" });
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
   // Свой адрес панели: wh=on — подключён, wh=run — подключается

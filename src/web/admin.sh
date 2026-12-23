@@ -497,7 +497,7 @@ dadm_ok() { # ДЕЙСТВИЕ АРГУМЕНТЫ
     box|adm_pass|adm_send) ;;
     adm_mb)
       op=$(jq -r '.op // ""' <<<"$2")
-      [[ "$op" =~ ^(quota|alias_add|alias_del|fwd|vac|vac_get|log|del|apps|tfa_off|info|logins)$ ]] || return 1
+      [[ "$op" =~ ^(quota|alias_add|alias_del|fwd|vac|vac_get|log|del|apps|tfa_off|pmust|info|logins)$ ]] || return 1
       x=$(jq -r '.alias // "" | ascii_downcase' <<<"$2")
       [[ -z "$x" || " $WEB_DOMS " == *" ${x#*@} "* ]] || return 1 ;;
     *) return 1 ;;

@@ -128,11 +128,18 @@ bl_suggest_c() { # ВЛАДЕЛЕЦ [admin]
 bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 # Числа для ленты ящиков: непрочитанные во «Входящих», занято, лимит. АДРЕС → {un, used, q}
 box_lite() {
-  local id acc un tot lts lfrom
+  local id acc r inb
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
   acc=$(st_cli get account "$id" --json 2>/dev/null) || acc="" ; [[ -n "$acc" ]] || acc='{}'
-  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
-  jq -cn --argjson acc "$acc" --arg un "$un" '{un: ($un | tonumber? // 0), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0)}' 2>/dev/null || echo '{}'
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null) || r='{}'
+  inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
+  # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»
+  r='{}'
+  [[ "$inb" == "{}" ]] || r=$(jm "$(jq -cn --arg i "$id" --argjson b "$inb" '[["Email/query", {accountId: $i, filter: {inMailbox: $b.id}, sort: [{property: "receivedAt", isAscending: false}], limit: 1}, "q"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "from", "subject", "keywords"]}, "g"]]')" 2>/dev/null) || r='{}'
+  jq -cn --argjson acc "$acc" --argjson b "$inb" --argjson r "${r:-{\}}" '{un: ($b.unreadEmails // 0), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
+    lm: (($r.methodResponses // [])[1][1].list[0]? // null | if . == null then null else {id: .id, ts: (.receivedAt // ""), subj: (.subject // ""), seen: ((.keywords // {})["$seen"] // false),
+      fe: ((.from // [])[0].email // "" | ascii_downcase), from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)} end)}' 2>/dev/null || echo '{}'
 }
 # Лента ящиков одним запросом (только чтение, идёт параллельно с другими): привязанные, основной,
 # подсказки и числа по каждому ящику (считаются одновременно)

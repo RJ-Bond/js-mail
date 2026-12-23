@@ -95,7 +95,39 @@ dns_extra() {
   bimi=$(dnsq +short TXT "default._bimi.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=BIMI1' | head -n 1 | cut -c1-400 || true)
   dmarc=$(dnsq +short TXT "_dmarc.$d" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=DMARC1' | head -n 1 \
     | sed -n 's/.*[; ]p=\([a-z]*\).*/\1/Ip' | tr 'A-Z' 'a-z' || true)
-  jq -cn --arg s "$sec" --arg b "$bimi" --arg m "$dmarc" '{dnssec: $s, bimi: $b, dmarc: $m}'
+  jq -cn --arg s "$sec" --arg b "$bimi" --arg m "$dmarc" --arg l "$(bimi_url "$d")" '{dnssec: $s, bimi: $b, dmarc: $m, logo: $l}'
+}
+# Логотип домена для BIMI: SVG лежит рядом с мини-приложением и открывается без входа
+BIMI_DIR="$BASE_DIR/hook/app/bimi"
+bimi_url() { [[ ! -s "$BIMI_DIR/$1.svg" ]] || printf 'https://%s/js-mail-app/bimi/%s.svg' "$MAIL_HOSTNAME" "$1"; }
+# Картинка, которую примут почтовые службы (SVG Tiny PS): до 32 КБ, без скриптов, растра, анимации и внешних ссылок.
+# Печатает, что не так; пусто — годится
+bimi_problem() { # ФАЙЛ
+  local sz root
+  sz=$(stat -c %s "$1" 2>/dev/null || echo 0)
+  (( sz >= 60 )) || { echo "Файл пустой"; return; }
+  (( sz <= 32768 )) || { echo "Логотип больше 32 КБ — упростите его"; return; }
+  root=$(tr '\n\r\t' '   ' <"$1" | grep -oiE '<svg[^>]*>' | head -n 1)
+  [[ "$root" == *'version="1.2"'* && "$root" == *'baseProfile="tiny-ps"'* ]] || { echo "Это не SVG Tiny PS"; return; }
+  grep -qi '<title>' "$1" || { echo "В логотипе нет названия (title)"; return; }
+  if grep -qiE '<!(doctype|entity)|<[[:space:]]*(script|image|foreignobject|animate|set|iframe|a|audio|video)[^a-z]|[[:space:]]on[a-z]+[[:space:]]*=|javascript:|data:|@import|href[[:space:]]*=[[:space:]]*.[^#]|url\([[:space:]]*[^#[:space:]]' < <(tr '\n\r\t' '   ' <"$1"); then
+    echo "В логотипе есть то, что почтовые службы не принимают: картинки, скрипты, анимация или внешние ссылки"; fi
+}
+# Панель: {dom, op: set|del, svg}
+web_bimi() {
+  local d op t p
+  d=$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$1"); op=$(jq -r '.op // ""' <<<"$1")
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+  case "$op" in
+    del) rm -f "$BIMI_DIR/$d.svg"; jq -cn '{ok: true, message: "Логотип убран. Удалите и запись default._bimi у регистратора"}' ;;
+    set)
+      t=$(mktemp) || { werr "Нет места на сервере"; return; }
+      jq -r '.svg // "" | tostring' <<<"$1" >"$t"
+      p=$(bimi_problem "$t"); [[ -z "$p" ]] || { rm -f "$t"; werr "$p"; return; }
+      mkdir -p "$BIMI_DIR"; chmod 755 "$BIMI_DIR"; mv -f "$t" "$BIMI_DIR/$d.svg"; chmod 644 "$BIMI_DIR/$d.svg"
+      jq -cn --arg u "$(bimi_url "$d")" '{ok: true, url: $u, message: "Логотип загружен — добавьте запись в DNS"}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
 }
 
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.

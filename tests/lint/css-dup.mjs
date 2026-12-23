@@ -7,7 +7,7 @@ const APP = new URL("../../src/app/", import.meta.url);
 const css = readFileSync(new URL("app.css", APP), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => readFileSync(new URL(l.slice(10).trim(), APP), "utf8")).join("").replace(/\/\*[\s\S]*?\*\//g, "");
 const KEYS = ["display", "position", "grid-template-columns", "flex-direction"];
 const rules = [];
-// Разбор по скобкам: запоминаем, внутри какого @media правило (разные экраны — не конфликт)
+// Разбор по скобкам: запоминаем, внутри какого @media/@container правило (разные размеры — не конфликт)
 let i = 0, media = "", depth = 0, mediaDepth = -1, line = 1;
 while (i < css.length) {
   const open = css.indexOf("{", i), close = css.indexOf("}", i);
@@ -15,7 +15,7 @@ while (i < css.length) {
   if (close >= 0 && (open < 0 || close < open)) { depth--; if (depth === mediaDepth) { media = ""; mediaDepth = -1; } i = close + 1; continue; }
   const sel = css.slice(i, open).trim();
   line += (css.slice(i, open).match(/\n/g) || []).length;
-  if (sel.startsWith("@")) { if (/^@(media|supports)/.test(sel)) { media = sel; mediaDepth = depth; } depth++; i = open + 1; continue; }
+  if (sel.startsWith("@")) { if (/^@(media|supports|container)/.test(sel)) { media = sel; mediaDepth = depth; } depth++; i = open + 1; continue; }
   const end = css.indexOf("}", open), body = css.slice(open + 1, end);
   for (const s of sel.split(",").map((x) => x.trim())) if (/^\.[a-z][\w-]*$/i.test(s)) rules.push({ c: s, media, body, line });
   line += (css.slice(open, end).match(/\n/g) || []).length;

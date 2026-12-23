@@ -1,9 +1,16 @@
 // ---------- Приложение на телефоне и компьютере (PWA) и уведомления в браузере — только вне MAX
 let PWA = null;
+// Почта открыта с корня своего адреса (https://mail.…/) — помощник отвечает и за него
+function swScope() { return location.pathname === "/" ? { scope: "/" } : undefined; }
 const PWA_ON = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (x) { return false; } };
 const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => null));
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", swScope()).catch(() => null));
+  // Страница открылась из памяти устройства, а на сервере уже новая версия: обновляемся сами, если человек ещё ничего не делает
+  const t0 = Date.now(); let nv = false;
+  const idle = () => !document.querySelector(".modal, .page") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data !== "jsm-new" || nv) return; nv = true; if (Date.now() - t0 < 8000 && idle()) location.reload(); });
+  document.addEventListener("visibilitychange", () => { if (nv && document.hidden && idle()) location.reload(); });
   window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) b.hidden = false; });
 }
 function pwaHtml() {
