@@ -220,5 +220,20 @@ r=$(api mywebkill '{"t":1}'); check "завершить чужой вход: о�
 r=$(web_api "$(qa adm_net)" 2>/dev/null); check "сеть и спам-листы: состояние" '(.nat | type) == "boolean" and (.rbl | type) == "array"' "$r"
 r=$(web_api "$(qa adm_sendlog '{"h":24}')" 2>/dev/null); check "журнал отправки: список и итоги" '(.list | type) == "array" and (.n.ok | type) == "number"' "$r"
 
+# Служба js-mail-web: отвечает и на первый, и на следующие запросы (раньше после первой пачки
+# обработчик ждал свой же inotifywait и больше ничего не брал)
+if ! systemctl is-active -q js-mail-web.service 2>/dev/null; then
+  env -i PATH="$PATH" HOME=/root "$LINK_PATH" web serve >/dev/null 2>&1 & SV=$!
+  sleep 1
+  for k in 1 2 3; do
+    id="$(date +%s%N | cut -c1-13)-jsmt0$k.json"
+    jq -cn --arg w "$A" --argjson i "$(( $(date +%s) + 5 ))" '{wbox: $w, iat: $i, action: "me", args: {}}' >"$HOOK_DIR/req/$id.tmp" && mv "$HOOK_DIR/req/$id.tmp" "$HOOK_DIR/req/$id"
+    for _ in $(seq 1 100); do [[ -s "$HOOK_DIR/resp/$id" ]] && break; sleep 0.1; done
+    check "служба отвечает на запрос $k" ".box == \"$A\"" "$(cat "$HOOK_DIR/resp/$id" 2>/dev/null)"
+    rm -f "$HOOK_DIR/resp/$id"; sleep 1.5
+  done
+  pkill -P "$SV" 2>/dev/null; kill "$SV" 2>/dev/null; pkill -f "inotifywait -mq .*hook/req" 2>/dev/null; wait "$SV" 2>/dev/null
+fi
+
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

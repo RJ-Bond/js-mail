@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.37"
+JS_VERSION="1.36.38"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -16526,8 +16526,10 @@ web_one() { # ИМЯ ЗАПРОС
   adm_log_req "$2" "$out" 2>/dev/null || true
   printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
 }
+# Ждём только свои запросы: «wait» без номеров ждал бы и inotifywait службы (он не кончается никогда)
 web_handle() {
-  local f id q act n=0
+  local f id q act n=0 p
+  local -a pids=()
   exec 7>"$BASE_DIR/web.lock"
   flock -n 7 || return 0
   export MB_RES_CACHE=1
@@ -16539,17 +16541,27 @@ web_handle() {
       id="${f##*/}"; q=$(<"$f"); rm -f "$f"
       act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "me" | tostring) end' <<<"$q" 2>/dev/null) || act=""
       if [[ -n "$act" && "$WEB_RO" == *" $act "* ]]; then
-        while (( $(jobs -rp | wc -l) >= 4 )); do wait -n 2>/dev/null || break; done
+        while :; do
+          local -a run=()
+          for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && run+=("$p"); done
+          pids=("${run[@]}")
+          (( ${#pids[@]} >= 4 )) || break
+          wait -n "${pids[@]}" 2>/dev/null || sleep 0.02
+        done
         web_one "$id" "$q" 7>&- &
+        pids+=("$!")
       else
-        wait
-        web_one "$id" "$q"
+        (( ${#pids[@]} == 0 )) || wait "${pids[@]}" 2>/dev/null
+        pids=()
+        # Без блокировки у потомков: долгая фоновая работа действия иначе держала бы её и останавливала службу
+        web_one "$id" "$q" 7>&-
       fi
     done
   done
-  wait
+  (( ${#pids[@]} == 0 )) || wait "${pids[@]}" 2>/dev/null
   # Журнал времени — последние ~10 тысяч запросов
   if [[ -f "$WEB_TIMES" ]] && (( $(wc -l <"$WEB_TIMES") > 20000 )); then tail -n 10000 "$WEB_TIMES" >"$WEB_TIMES.tmp" && mv "$WEB_TIMES.tmp" "$WEB_TIMES"; fi
+  exec 7>&-
 }
 
 # Постоянный обработчик (служба js-mail-web): ждёт файлы запросов через inotify и выполняет сразу.
