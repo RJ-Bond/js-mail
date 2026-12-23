@@ -272,3 +272,13 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 .mf .mgn{flex:none;display:inline-flex;align-items:center;gap:2px;margin:0 auto 0 0;padding:0 4px 0 8px;height:20px;min-height:0;border-radius:99px;background:var(--tint);color:var(--mute);box-shadow:none;font-size:11.5px;font-weight:600}
 .mf .mgn.new{color:var(--acc)}
 .mf .mgn .ico{width:12px;height:12px;margin:0;transform:rotate(90deg)}.mf .mgn[aria-expanded=true] .ico{transform:rotate(-90deg)}
+/* «События»: линия ленты не просвечивает сквозь значок, подсветка строки не режет значок, время по центру строки.
+   Подсветка (:hover) на сенсорном экране залипала после нажатия — теперь она только при наведении мышью, а при касании — на время нажатия */
+.evt .ev{--rb:var(--card);margin-left:-10px;padding-left:10px;padding-right:6px}
+.evt .ev.sel{--rb:transparent}
+.evt .ev .i[style]{background:color-mix(in srgb,var(--c) 13%,var(--card))!important;box-shadow:0 0 0 4px var(--rb),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)!important}
+@media (hover:hover){.evt .ev:hover{--rb:transparent}}
+@media (hover:none){.evt .ev:hover:not(.sel){background:transparent}}
+.evt .ev:active{background:var(--tint);--rb:transparent}
+.evt .ev time{align-self:center;padding-top:0}
+.evt .ev:has(.t>div:nth-child(2):not(:empty)) time{align-self:flex-start;padding-top:3px}
