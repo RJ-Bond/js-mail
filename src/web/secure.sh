@@ -151,3 +151,26 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
     *) werr "Неизвестное действие" ;;
   esac
 }
+
+# «Откуда входили за месяц» для владельца ящика: почтовые программы и сайт, по провайдерам.
+# Источник — последний вход с каждого IP за 30 дней ($AUTH_IPS); провайдер — по обратной записи IP.
+web_logmap() { # ЯЩИК
+  local nm ip t org lmr="" tmp i=0
+  nm=$(st_cli query account --fields name,emailAddress --json 2>/dev/null | jq -r --arg a "${1,,}" 'select((.emailAddress // "" | ascii_downcase) == $a) | .name // empty' | head -n 1 | tr 'A-Z' 'a-z')
+  [[ -n "$nm" && -r "$AUTH_IPS" ]] || { jq -cn '{list: [], n: 0}'; return; }
+  tmp=$(mktemp -d) || { werr "Нет места на сервере"; return; }
+  # Обратные записи — параллельно: до 40 адресов не ждут друг друга
+  while IFS=$'\t' read -r ip t _; do
+    [[ -n "$ip" ]] || continue
+    i=$(( i + 1 )); printf '%s\t%s\n' "$ip" "$t" >"$tmp/$i.r"
+    if ip_private "$ip"; then echo "локальная сеть" >"$tmp/$i.o"; else ( ip_org "$ip" >"$tmp/$i.o" 2>/dev/null ) & fi
+  done < <(awk -F'\t' -v n="$nm" 'tolower($3) == n' "$AUTH_IPS" | sort -t$'\t' -k2,2r | head -n 40)
+  wait
+  for (( t = 1; t <= i; t++ )); do
+    IFS=$'\t' read -r ip org <"$tmp/$t.r"
+    lmr+="$ip"$'\t'"$(date -d "$org" +%s 2>/dev/null || echo 0)"$'\t'"$(head -n 1 "$tmp/$t.o" 2>/dev/null)"$'\n'
+  done
+  rm -rf "$tmp"
+  jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ip: .[0], ts: (.[1] | tonumber? // 0), org: (.[2] // "")})
+    | group_by(.org) | map({org: .[0].org, n: length, last: (map(.ts) | max), ips: (sort_by(-.ts) | map(.ip) | .[0:3])}) | sort_by(-.last) | {list: ., n: (map(.n) | add // 0)}' <<<"$lmr"
+}

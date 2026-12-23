@@ -55,12 +55,35 @@ function trackJob() {
 function bindJob(root) { root.querySelectorAll("[data-reload]").forEach((b) => (b.onclick = () => location.reload())); }
 
 // Быстрые действия: кнопка «+»
-function quick() {
+function quick(ev) {
   const it = [["userp", "Новый ящик", "адрес, имя и квота — пароль сразу", newBox], ["ticket", "Приглашение", "ссылка или QR-код для пользователей", newInvite],
     ["check", "Проверить сервер", "итог придёт в MAX", () => runJob("health")], ["send", "Тест доставки", "примут ли Яндекс, Mail.ru и Gmail", () => runJob("testsend")], ["mail", "Тест на адрес", "письмо на ваш Gmail или Яндекс с каждого домена", sendTo],
     ["cloud", "Бэкап сейчас", "почта остановится примерно на минуту", () => runJob("backup")]];
-  const m = sheet('<h3>Быстрые действия</h3><div class="qa">' + it.map((x, i) => '<button data-q="' + i + '"><span class="tic">' + ic(x[0]) + "</span><span>" + x[1] + "<small>" + x[2] + "</small></span></button>").join("") + "</div>");
-  m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); Promise.resolve().then(it[Number(b.dataset.q)][3]).catch(fail); }));
+  // Что создать — отдельной группой от проверок; на компьютере — меню под кнопкой, на телефоне — окно снизу
+  const sh = async () => { const d = await call("boxes"); sharedNew(d.domains, () => { if (TAB === "boxes") go("boxes"); }); };
+  const nw = async () => { const r = await call("adm_news", { op: "list" }); newsEdit(r, null, () => toast("Новость сохранена")); };
+  it.splice(1, 0, ["userp", "Общий ящик", "один адрес на нескольких человек", sh]);
+  it.splice(3, 0, ["news", "Новость", "в мини-приложении, на сайте и в MAX", nw]);
+  const G = [["Создать", it.slice(0, 4)], ["Запустить", it.slice(4)]];
+  const btn = (x) => '<button data-q="' + it.indexOf(x) + '"><span class="tic">' + ic(x[0]) + "</span><span>" + x[1] + "<small>" + x[2] + "</small></span></button>";
+  const run = (k) => Promise.resolve().then(it[k][3]).catch(fail);
+  const b0 = ev && ev.currentTarget;
+  if (wide() && b0) {
+    const old = document.querySelector(".qmenu"); if (old) { old.remove(); return; }
+    const mm = document.createElement("div"); mm.className = "qmenu"; mm.setAttribute("role", "menu");
+    mm.innerHTML = G.map((g) => '<div class="qmg">' + g[0] + "</div>" + g[1].map(btn).join("")).join("");
+    const r = b0.getBoundingClientRect();
+    mm.style.top = r.bottom + 8 + "px"; mm.style.right = Math.max(8, innerWidth - r.right) + "px";
+    document.body.appendChild(mm);
+    const off = (e2) => { if (!mm.contains(e2.target) && e2.target !== b0 && !b0.contains(e2.target)) shut(); };
+    const esc = (e2) => { if (e2.key === "Escape") shut(); };
+    const shut = () => { mm.remove(); document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+    setTimeout(() => { document.addEventListener("mousedown", off); document.addEventListener("keydown", esc); });
+    mm.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { shut(); run(Number(b.dataset.q)); }));
+    return;
+  }
+  const m = sheet("<h3>Быстрые действия</h3>" + G.map((g) => '<div class="qmg">' + g[0] + '</div><div class="qa">' + g[1].map(btn).join("") + "</div>").join(""));
+  m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); run(Number(b.dataset.q)); }));
 }
 // Тест доставки на свой адрес: письмо с каждого домена (или с одного)
 async function sendTo() {
@@ -101,15 +124,15 @@ function boxTable(list) {
   const key = (b) => BSORT.k === "u" ? (b.q > 0 ? b.used / b.q : 0) * 1e12 + b.used : BSORT.k === "s" ? ((seenBest(b.seen) || [0])[0] || 0) : b.a.toLowerCase();
   const l = list.slice().sort((x, y) => { const a = key(x), b = key(y); return (a < b ? -1 : a > b ? 1 : 0) * BSORT.d; });
   const th = (k, t) => '<th data-s="' + k + '">' + t + (BSORT.k === k ? ic(BSORT.d > 0 ? "up" : "down") : "") + "</th>";
-  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + "<th>Ограничения</th></tr></thead><tbody>" +
+  return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("s", "Последний вход") + '<th class="rhc" aria-label="Действия"></th></tr></thead><tbody>' +
     l.map((b) => {
       const p = pct(b.used, b.q), sb = seenBest(b.seen);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
-        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
+        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bqr"><div class="bar bq"><i class="' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "ok") + '" style="width:' + Math.max(2, p) + '%"></i></div><b class="bqp ' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "") + '">' + p + '%</b></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + "</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td>" + (sb ? '<span class="bsn ' + ((Date.now() / 1000 - sb[0]) < 86400 ? "on" : (Date.now() / 1000 - sb[0]) < 30 * 86400 ? "" : "old") + '"></span>' + ago(sb[0]) : '<span class="bsn old"></span><span style="color:var(--warn)">не заходил</span>') + "</td>" +
-        // Статус — только когда что-то не так: зелёная плашка у каждой строки лишь шумит
-        "<td>" + (b.send ? "" : '<span class="pill bad">не отправляет</span>') +
+        // «Не отправляет» — у адреса; в последней колонке только быстрые действия при наведении
+        '<td class="rhc">' +
         // Быстрые действия появляются при наведении на строку
         '<span class="rha"><button class="sec ib" data-rp="' + e(b.a) + '" title="Новый пароль" aria-label="Пароль">' + ic("key") + '</button><button class="sec ib" data-rq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер">' + ic("gauge") + '</button><button class="sec ib" data-rv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button>" + (ME.box && ME.box.toLowerCase() === b.a.toLowerCase() ? "" : '<button class="sec ib rdz" data-rd="' + e(b.a) + '" title="Удалить ящик" aria-label="Удалить ящик">' + ic("trash") + "</button>") + "</span></td></tr>";
     }).join("") + "</tbody></table>";
@@ -153,18 +176,71 @@ function bindBoxTable(M, d) {
   M.querySelector("#bsendon").onclick = () => { const list = sel(); if (list.length) each(list, (a) => call("adm_send", { addr: a, on: true }), "Отправка разрешена"); };
   bulkExtra(M, sel);
 }
+// Общий поиск в шапке: ящики, пользователи MAX, разделы настроек и отчётов; адрес целиком — «Где письмо?».
+// На странице «Ящики» поле, как раньше, фильтрует таблицу.
+const GS = { bx: null, us: null };
+function gsBind(q) {
+  const lab = q.closest(".hs"); let dd = null, sel = 0, res = [];
+  const load = () => {
+    if (!GS.bx) GS.bx = call0("boxes").then((d) => d.boxes || [], () => (GS.bx = null, []));
+    if (!GS.us) GS.us = call0("adm_users").then((d) => d.users || [], () => (GS.us = null, []));
+  };
+  const close = () => { if (dd) dd.remove(); dd = null; };
+  const pick = (r) => { close(); q.value = ""; BOXQ = ""; q.blur(); r.go(); };
+  const draw = () => {
+    if (!dd) { dd = document.createElement("div"); dd.className = "gsd"; dd.setAttribute("role", "listbox"); lab.appendChild(dd); }
+    dd.innerHTML = res.length ? res.map((r, i) => '<button type="button" role="option" class="gsi' + (i === sel ? " on" : "") + '" data-i="' + i + '"><span class="tic">' + ic(r.i) + '</span><span class="t"><b>' + e(r.t) + "</b>" + (r.s ? "<small>" + e(r.s) + "</small>" : "") + '</span><span class="gsk">' + e(r.k) + "</span></button>").join("")
+      : '<div class="gse">Ничего не нашлось</div>';
+    dd.querySelectorAll("[data-i]").forEach((b) => (b.onmousedown = (ev) => { ev.preventDefault(); pick(res[Number(b.dataset.i)]); }));
+  };
+  const find = async () => {
+    const v = q.value.trim().toLowerCase();
+    if (TAB === "boxes") { close(); BOXQ = q.value; boxFilter(); return; }
+    if (!v) { close(); return; }
+    load();
+    const has = (...xs) => xs.some((x) => String(x || "").toLowerCase().includes(v));
+    const secs = [["dash", "home", "Обзор", ""], ["events", "clock", "События", ""], ["boxes", "in", "Ящики", ""], ["people", "userp", "Пользователи", "заявки, приглашения, регистрация"],
+      ...CFG.map((c) => [c[0], c[1], c[2], c[4]]), ...REP.map((r) => [r[0], r[1], r[2], ""])]
+      .filter((x) => has(x[2], x[3])).slice(0, 4).map((x) => ({ i: x[1], t: x[2], s: x[3], k: "раздел", go: () => go(x[0]) }));
+    const [bx, us] = await Promise.all([GS.bx || [], GS.us || []]);
+    if (q.value.trim().toLowerCase() !== v) return;
+    const boxes = bx.filter((b) => has(b.a, b.name, b.user)).slice(0, 6).map((b) => ({ i: "mail", t: b.a, s: b.name || b.user || "", k: "ящик", go: () => boxSheet(b.a) }));
+    const users = us.filter((u) => has(u.name, u.addr)).slice(0, 3).map((u) => ({ i: "user", t: u.name || u.addr, s: u.addr, k: "MAX", go: () => { PTAB = "users"; go("people"); } }));
+    res = [...boxes, ...users, ...secs];
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) res.push({ i: "search", t: "Где письмо: " + v, s: "что сервер делал с письмами этого адреса", k: "журнал", go: () => { TRQ = v; go("r_trace"); } });
+    sel = 0; draw();
+  };
+  q.onfocus = load;
+  q.oninput = () => { find().catch(() => null); };
+  q.onblur = () => setTimeout(close, 150);
+  q.onkeydown = (ev) => {
+    if (ev.key === "Escape") { q.value = ""; BOXQ = ""; if (TAB === "boxes") boxFilter(); close(); q.blur(); return; }
+    if (!dd || !res.length) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); sel = (sel + (ev.key === "ArrowDown" ? 1 : res.length - 1)) % res.length; draw(); }
+    else if (ev.key === "Enter") { ev.preventDefault(); pick(res[sel]); }
+  };
+}
 function hdrX() {
   const x = $("#hx"); if (!x) return;
   const adm = admMode();
   // Видно, что открыта панель сервера: полоса над шапкой и щит у заголовка
   document.body.classList.toggle("admm", adm && !PREVIEW);
-  x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Найти ящик…" autocomplete="off"></label>' +
+  x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Поиск: ящик, человек, раздел…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
-    '<button class="hb" id="hrf" title="Обновить">' + ic("refresh") + "</button>" +
     (adm ? '<button class="hb pri" id="hnew" title="Новый ящик, приглашение, проверка, тест доставки, бэкап">' + ic("plus") + "<span>Создать</span></button>"
       : ME && ME.box && !PREVIEW ? '<span id="hacw"></span><button class="hb" id="hml" title="Все письма">' + ic("mail") + '<span>Почта</span></button><button class="hb pri" id="hcw" title="Новое письмо">' + ic("pen") + "<span>Написать</span></button>" : "");
-  $("#hrf").onclick = () => { if (TAB) go(TAB); };
+  // Вместо кнопки «Обновить»: вернулись на вкладку через минуту и больше — страница перечитывается сама
+  // (не трогаем открытое окно, письмо и набор текста)
+  if (!hdrX.vis) {
+    hdrX.vis = 1; let hid = 0;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { hid = Date.now(); return; }
+      const busy = document.querySelector(".modal") || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) || document.activeElement?.isContentEditable;
+      if (hid && Date.now() - hid > 60000 && TAB && !busy && !["mail", "my"].includes(TAB)) go(TAB);
+      hid = 0;
+    });
+  }
   // Телефон: аватар в шапке — меню «Мои ящики, профиль, выход»
   let hav = $("#hav");
   if (ME && !PREVIEW && (ME.box || ME.web)) {
@@ -180,10 +256,9 @@ function hdrX() {
   }
   const q = $("#hsq");
   q.value = BOXQ;
-  q.oninput = async () => { BOXQ = q.value; if (TAB !== "boxes") { await go("boxes"); q.focus(); } boxFilter(); };
-  q.onkeydown = (ev) => { if (ev.key === "Escape") { q.value = ""; BOXQ = ""; boxFilter(); q.blur(); } };
+  gsBind(q);
   $("#hck").onclick = () => runJob("health").catch(fail);
-  $("#hnew").onclick = quick;
+  $("#hnew").onclick = (ev) => quick(ev);
   $("#hbell").onclick = () => notifSheet().catch(fail);
   if (!hdrX.np) { hdrX.np = setInterval(notifPoll, 60000); notifPoll(); }
   if (!hdrX.dl && /[?&]v=notif\b/.test(location.search)) { hdrX.dl = 1; setTimeout(() => notifSheet().catch(fail), 700); }

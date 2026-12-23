@@ -280,3 +280,22 @@ input[type=date]{min-height:44px}
 }
 .nwed>.btns:last-child{display:none}
 .nwbtn .nwx{margin-left:auto;background:none;color:var(--mute)}
+/* Настройки, отчёты и «Пользователи» на широком экране — ширина для чтения: карточки не растягиваются
+   на весь экран с содержимым у левого края */
+@media (min-width:1300px){#main:is([data-v=people],[data-v^=c_],[data-v=r_trace],[data-v=r_audit]){max-width:1120px}}
+/* Общий поиск в шапке */
+.hs{position:relative}
+.gsd{position:absolute;top:calc(100% + 6px);left:0;width:min(420px,70vw);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(15,23,42,.16);padding:6px;z-index:60;display:grid;gap:2px}
+.gsi{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px}
+.gsi.on,.gsi:hover{background:var(--tint)}
+.gsi .t{flex:1;min-width:0;display:grid}.gsi b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsi small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsk{font-size:11px;color:var(--mute);background:var(--line);border-radius:99px;padding:2px 8px;flex:none}
+.gse{padding:10px;font-size:13px;color:var(--mute)}
+/* «Создать» — меню под кнопкой */
+.qmg{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:12px 4px 2px}
+.qmenu{position:fixed;z-index:70;width:330px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(15,23,42,.18);padding:4px 8px 8px;animation:dlg .18s ease-out}
+.qmenu .qmg{margin:8px 6px 2px}
+.qmenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;color:var(--ink);padding:7px 6px;border-radius:10px;box-shadow:none;font-weight:600;font-size:13.5px;min-height:0;height:auto;margin:0}
+.qmenu button:hover{background:var(--tint)}
+.qmenu small{display:block;font-weight:400;font-size:12px;color:var(--mute)}

@@ -24,7 +24,7 @@ mailwatch_kb() { # КЛЮЧ АДРЕС ID_ПИСЬМА ОТКРЫТЬ(ссылк
   kb "${r[@]}"
 }
 mailwatch_tick() {
-  local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr bu="" op QTZ=""
+  local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr wpp blk mid bu="" op QTZ=""
   targets=$(mailwatch_targets)
   [[ -n "$targets" ]] || return 0
   container_running stalwart-mail && st_has_auth || return 0
@@ -43,12 +43,12 @@ mailwatch_tick() {
     fi
     r=$(jm "$(jq -cn --arg a "$id" --arg b "$box" --arg t "$last" '[
         ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
-        ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["id", "from", "subject", "preview", "receivedAt"]}, "1"]]')" 2>/dev/null) || continue
+        ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["id", "from", "subject", "preview", "receivedAt", "header:List-Unsubscribe:asText", "header:List-Id:asText", "header:Precedence:asText"]}, "1"]]')" 2>/dev/null) || continue
     # Свои настройки пользователя MAX: тихие часы, начало письма, только от
-    wq=""; wpv=1; wfr=""; QTZ=""
-    if [[ "$key" == u* ]]; then IFS=$'\x1f' read -r _ wq wpv wfr _ < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null | tr '\t' '\037'; echo) || true; QTZ=$(prof_tz "$a"); fi
+    wq=""; wpv=1; wfr=""; wpp=""; QTZ=""
+    if [[ "$key" == u* ]]; then IFS=$'\x1f' read -r _ wq wpv wfr _ wpp _ < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null | tr '\t' '\037'; echo) || true; QTZ=$(prof_tz "$a"); fi
     cnt=0; sent=0
-    while IFS=$'\x1f' read -r rt from subj prev fe mid; do
+    while IFS=$'\x1f' read -r rt from subj prev fe mid blk; do
       [[ -n "$rt" ]] || continue
       cnt=$(( cnt + 1 ))
       last=$(date -u -d "$rt + 1 second" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "$rt")
@@ -60,12 +60,15 @@ mailwatch_tick() {
         continue
       fi
       wp_from_ok "$fe" "$wfr" || continue
+      # «Только от людей»: рассылки и автоматические письма не присылаются
+      [[ "$wpp" != "1" || "$blk" != "1" ]] || continue
       sent=$(( sent + 1 ))
       (( sent <= 5 )) || continue
       if [[ "$wpv" == "0" ]]; then t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>")
       else t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>" "" "<i>$(h "${prev:0:300}")</i>"); fi
       mailwatch_send "$dest" "$t" "$wq" "$(mailwatch_kb "$key" "$a" "$mid" "$op" mail)"
-    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // "" | gsub("[\u001f\n]"; " ")), ((.preview // "") | gsub("[\t\n\u001f]+"; " ")), ((.from // [])[0].email // "" | ascii_downcase), .id] | join("\u001f")' <<<"$r")
+    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // "" | gsub("[\u001f\n]"; " ")), ((.preview // "") | gsub("[\t\n\u001f]+"; " ")), ((.from // [])[0].email // "" | ascii_downcase), .id,
+        (if ((.["header:List-Unsubscribe:asText"] // "") != "" or (.["header:List-Id:asText"] // "") != "" or ((.["header:Precedence:asText"] // "") | test("bulk|list|junk"; "i"))) then "1" else "0" end)] | join("\u001f")' <<<"$r")
     (( sent <= 5 )) || mailwatch_send "$dest" "$(mx_msg "📩" "Ещё писем в $a: $(( sent - 5 ))")" "$wq"
     { awk -v a="$key" '$1 != a' "$WATCH_STATE"; printf '%s %s %s %s\n' "$key" "$id" "$box" "$last"; } >"$WATCH_STATE.tmp"
     mv "$WATCH_STATE.tmp" "$WATCH_STATE"

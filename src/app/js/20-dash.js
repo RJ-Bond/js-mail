@@ -28,7 +28,8 @@ async function vDash() {
   else if (d.health.n === 0 && (ownDown.length || svDown.length)) {
     // Одной фразой: что именно не так
     const nm = [...svDown.map((x) => x.n), ...ownDown.map((x) => CNM(x.n))], k = nm.length;
-    st = ["warn", "!", k + " " + plural(k, "проблема", "проблемы", "проблем") + ": " + nm.slice(0, 2).join(", ") + (k > 2 ? " и ещё " + (k - 2) : "") + " " + (k === 1 ? "остановлен" : "остановлены"), "проверка " + ago(d.health.ts)];
+    // Что именно стоит — в карточке «Что не так?» ниже: здесь только число, без повтора имён
+    st = ["warn", "!", k + " " + plural(k, "проблема", "проблемы", "проблем") + " — ниже", "проверка " + ago(d.health.ts)];
   }
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
@@ -239,6 +240,17 @@ async function vDash() {
     if ($("#hcard")) jump(x || $("#hcard")); else dashCfg();
   };
   for (const id of ["#stcard", "#stp"]) if ($(id)) $(id).onclick = stGo;
+  // «Скорость панели» — чипом рядом с IP: обычный ответ за сутки; медленно — жёлтый или красный, ведёт в «Сервер»
+  call0("adm_slow").then((r) => {
+    const pp = $("#main .pport"); if (!pp || !r || !r.n || pp.querySelector(".ppsl")) return;
+    const ms = r.p50, t = ms >= 1000 ? (ms / 1000).toFixed(1).replace(".", ",") + " с" : ms + " мс", c = r.p95 >= 3000 ? "bad" : r.p95 >= 1200 ? "warn" : "";
+    const ch = document.createElement("span");
+    ch.className = "ppc tap ppsl" + (c ? " " + c : ""); ch.setAttribute("role", "button"); ch.tabIndex = 0;
+    ch.title = "Обычный ответ панели за сутки; 95 из 100 запросов — быстрее " + (r.p95 >= 1000 ? (r.p95 / 1000).toFixed(1).replace(".", ",") + " с" : r.p95 + " мс") + ". Подробнее — «Сервер»";
+    ch.innerHTML = ic("zap") + "панель <b>" + t + "</b>";
+    ch.onclick = () => go("c_server");
+    (c ? pp : pp.querySelector(".ppx") || pp).insertBefore(ch, c ? pp.querySelector(".ppx") : null);
+  }).catch(() => null);
   if ($("#evall")) $("#evall").onclick = (ev) => { ev.preventDefault(); go("events"); };
   const ds = $("#diskcard svg.scr");
   if (ds && DISKXY.length) {

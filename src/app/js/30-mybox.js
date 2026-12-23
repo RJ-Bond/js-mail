@@ -1126,12 +1126,13 @@ function wpSheet(wp, after) {
   let q = Q.some((x) => x[0] === wp.quiet) ? wp.quiet : "";
   const m = sheet("<h3>" + ic("bell") + " Уведомления о письмах</h3>" +
     '<div class="lbl">Тихие часы — уведомления приходят без звука</div><div class="seg">' + Q.map((x) => '<button class="' + (x[0] === q ? "on" : "") + '" data-q="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" +
+    tgl("pp", "Только письма от людей", "без рассылок, магазинов и автоматических писем", !!wp.ppl, "user") +
     tgl("pv", "Показывать начало письма", "иначе — только от кого и тема", wp.prev !== false, "eye") +
     '<div class="lbl">Только от этих отправителей</div><textarea id="wf" rows="3" placeholder="boss@firma.ru, @bank.ru, nalog.ru">' + e(wp.from || "") + "</textarea>" +
     '<div class="muted" style="margin-top:6px">Адреса или домены через запятую. Пусто — обо всех письмах во «Входящих». Спам не присылается.</div><div class="btns"><button id="ws">Сохранить</button></div>');
   m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { q = b.dataset.q; hap("s"); m.querySelectorAll("[data-q]").forEach((x) => x.classList.toggle("on", x === b)); }));
   m.querySelector("#ws").onclick = async () => {
-    try { await call("mywprefs", { quiet: q, prev: m.querySelector("[data-tg=pv]").checked, from: m.querySelector("#wf").value }); m.close(); toast("Сохранено"); if (after) after(); } catch (x) { fail(x); }
+    try { await call("mywprefs", { quiet: q, prev: m.querySelector("[data-tg=pv]").checked, ppl: m.querySelector("[data-tg=pp]").checked, from: m.querySelector("#wf").value }); m.close(); toast("Сохранено"); if (after) after(); } catch (x) { fail(x); }
   };
 }
 // Проверка ящика: что стоит поправить

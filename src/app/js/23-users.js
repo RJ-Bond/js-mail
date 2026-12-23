@@ -9,7 +9,7 @@ async function vPeople() {
     req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
   const mode = d.reg.mode || (d.reg.on ? "req" : "off");
   // Вкладки внутри страницы: заявки, приглашения, пользователи MAX, новости, регистрация
-  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["news", "news", "Новости", 0], ["reg", "sliders", "Регистрация", 0], ["dadm", "shield", "Помощники", 0]];
+  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["reg", "sliders", "Регистрация", 0]];
   if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
   let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
   const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
@@ -23,7 +23,7 @@ async function vPeople() {
   if (!d.requests.length) rh += empty("userp", "Заявок нет", mode === "req" ? "Когда кто-то попросит ящик в боте, заявка появится здесь и на «Обзоре»." : "Сейчас регистрация «" + RM[mode][0].toLowerCase() + "» — заявки приходят только в режиме «По заявкам» и при привязке своего ящика.");
   for (const r of d.requests)
     rh += '<div class="rq rqc">' + '<div class="t"><div class="rqt">' + avatar(r.name, r.addr) + '<div class="rqn"><b>' + e(r.name || "без имени") + '</b><span class="muted">' + ic("clock") + ago(r.ts) + '</span></div><span class="pill' + (r.kind === "link" ? "" : " ok") + '">' + (r.kind === "link" ? "привязка" : "новый ящик") + "</span></div>" +
-      '<div class="rqa">' + ic(r.kind === "link" ? "link" : "mail") + "<span>" + e(r.addr) + "</span></div>" +
+      '<div class="rqa">' + ic(r.kind === "link" ? "link" : "mail") + "<span>" + (r.addr ? e(r.addr) : '<span class="muted">адрес выберете при создании</span>') + "</span></div>" +
       '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
   if (d.requests.length) rh += '</div><div class="muted rqh">' + ic("help") + "Создать — ящик появится сразу, человеку придёт сообщение. Отклонить — заявка удалится.";
   h += sec("req", rh + "</div></div>");
@@ -38,11 +38,7 @@ async function vPeople() {
     uh += '<div class="swr"><div class="swa"><button class="sa1" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + 'Отвязать</button><button class="sa2 sdel" data-ud="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + ic("trash") + "Удалить</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
   h += sec("users", uh + "</div></div>");
-  h += sec("news", '<div id="pnews">' + SK.list(3) + "</div>");
-  h += sec("dadm", '<div id="pdadm">' + SK.card(2) + "</div>");
   $("#main").innerHTML = h;
-  newsAdmin($("#pnews"));
-  dadmCard($("#pdadm"));
   invQrs($("#main"));
   $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
     PTAB = b.dataset.pt; hap("s");

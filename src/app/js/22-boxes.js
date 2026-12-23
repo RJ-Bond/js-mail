@@ -4,7 +4,9 @@ async function vBoxes(d0) {
   setCnt("boxes", d.boxes.length); fullBadge(d.boxes);
   const touch = "ontouchstart" in window, tab = wide() && d.boxes.length > 0;
   let h = d.boxes.length ? boxStats(d) : "";
-  h += '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2>" + (touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "") + "</div>" +
+  // Число ящиков уже на чипе «Все N» — заголовок нужен, только когда чипов нет
+  const hint = touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "";
+  h += '<div class="card">' + (d.boxes.length <= 1 || hint ? '<div class="chead">' + (d.boxes.length <= 1 ? "<h2>Ящики: " + d.boxes.length + "</h2>" : "<span></span>") + hint + "</div>" : "") +
     (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bmsg">' + ic("mail") + 'Написать</button><button class="sec rdz" id="bdelm">' + ic("trash") + 'Удалить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
   if (d.boxes.length > 1) {
     const fc = (f) => d.boxes.filter((b) => boxFlags(b).split(" ").includes(f)).length;

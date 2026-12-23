@@ -12,12 +12,13 @@ function passport(d) {
   const chip = (i, t, attr, c) => '<span class="ppc' + (c ? " " + c : "") + '"' + (attr || "") + ">" + ic(i) + t + "</span>";
   // На виду — то, что требует внимания, и IP; справочное (версии, система) — под «Подробнее»
   const main = [], more = [];
-  if (p.ip) main.push(chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap"));
+  // На телефоне IP — под «Подробнее»: на виду только то, что требует действий
+  if (p.ip) (wide() ? main : more).push(chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap"));
   (d.mon ? more : main).push(chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap"));
   if (d.stp !== undefined) (d.stp === "ok" || d.stp === "off" ? more : main).push(chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap"));
-  if (upd) main.push(chip("up", "обновлений: <b>" + upd + "</b>", ' data-pu="1" role="button" tabindex="0" title="Что можно обновить"', "tap"));
-  else more.push(chip("ok", "всё обновлено", "", "ok"));
-  if (os.reboot) main.push(chip("refresh", "нужна перезагрузка", ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot) + '"', "warn tap"));
+  // Обновления и перезагрузка — одним чипом: ведут в одно место
+  if (upd || os.reboot) main.push(chip(os.reboot ? "refresh" : "up", (upd ? "обновлений: <b>" + upd + "</b>" : "") + (upd && os.reboot ? " · " : "") + (os.reboot ? "перезагрузка" : ""), ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot ? "Нужна перезагрузка: " + os.reboot : "Что можно обновить") + '"', os.reboot ? "warn tap" : "tap"));
+  if (!upd) more.push(chip("ok", "всё обновлено", "", "ok"));
   more.unshift(chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"'),
     ...(p.stv ? [chip("mail", "Stalwart <b>" + e(p.stv) + "</b>", ' title="Версия почтового сервера"')] : []),
     ...(p.os ? [chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"')] : []));
@@ -132,7 +133,8 @@ function trendSheet(d, k, more) {
 }
 // Красная метка «почти полных» ящиков у пункта «Ящики»
 const dashBoxes = {};
-function fullBadge(boxes) { setBadge(boxes.filter((b) => b.q > 0 && pct(b.used, b.q) >= 90).length, "boxes", "warn"); }
+// Почти полные ящики видны в самом списке (фильтр «Почти полные»): значок в меню не нужен
+function fullBadge() { setBadge(0, "boxes"); }
 // Кольцо заполнения для карточки ящика на телефоне
 function fillRing(p, inf) {
   // Без ограничения кольцо не нужно — короткая метка вместо пустого круга

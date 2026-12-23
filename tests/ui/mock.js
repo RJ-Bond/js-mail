@@ -93,7 +93,7 @@
   if (P.get("user")) { R.me.web = false; R.me.role = "user"; }
   if (P.get("empty")) { R.boxes.boxes = []; R.mymails = { total: 0, list: [] }; }
   R.multi = (a) => ({ res: a.list.map((x) => { const f = R[x.action]; return typeof f === "function" ? f(x.args || {}) : f !== undefined ? f : { error: "Неизвестное действие" }; }) });
-  R.adm_users = { requests: [{ uid: "5", name: "Пётр", ts: now - 600, want: "petr" }], reg: { mode: "req", on: true, web: true, url: "https://mail.example.com/js-mail-app/", dmax: 1, quota: 1073741824, domains: ["example.com"], today: 0 }, domains: ["example.com"],
+  R.adm_users = { requests: [{ id: "r5", kind: "new", uid: "5", name: "Пётр", ts: now - 600, addr: "petr@example.com" }], reg: { mode: "req", on: true, web: true, url: "https://mail.example.com/js-mail-app/", dmax: 1, quota: 1073741824, domains: ["example.com"], today: 0 }, domains: ["example.com"],
     invites: [{ domain: "example.com", left: 9, n: 10, exp: now + 86400 * 5, code: "jec1f2a7b3c", link: "https://max.ru/jsmail_bot?start=jec1f2a7b3c" }, { domain: "example.com", left: 2, n: 20, exp: now + 86400 * 1, code: "j0a9b8c7d6e", link: "https://max.ru/jsmail_bot?start=j0a9b8c7d6e" }, { domain: "example.com", left: 5, exp: now + 86400 * 30, code: "j11aa22bb33", link: "" , web: "https://mail.example.com/js-mail-app/?inv=j11aa22bb33"}],
     users: [{ uid: "7", name: "Алексей", addr: "aleksey@example.com", ts: now - 86400 * 2, bday: "1990-11-22", sex: "m" }, { uid: "8", name: "Анна", addr: "anna@example.com", ts: now - 86400 * 9 }], news: [], bot: true };
   R.myspace = { list: [{ id: "f1", name: "Inbox", role: "inbox", total: 15, size: 14e6 }, { id: "f3", name: "Sent", role: "sent", total: 40, size: 4.2e6 }, { id: "f5", name: "Trash", role: "trash", total: 12, size: 1.8e6 }, { id: "f6", name: "Junk", role: "junk", total: 5, size: 0.6e6 }, { id: "f7", name: "Работа", role: "", total: 3, size: 0.4e6, est: true }] };
@@ -145,6 +145,8 @@
     { t: now - 3600, f: "admin@example.com", r: "client@example.net", st: "wait", d: "Connection timed out" },
     { t: now - 7200, f: "anna@example.com", r: "nobody@example.org", st: "fail", d: "550 5.1.1 No such user" },
     { t: now - 9000, f: "admin@example.com", r: "olga@example.org", st: "ok", d: "mx.example.org" }] });
+  R.mylogmap = { n: 6, list: [{ org: "mts.ru", n: 3, last: now - 1800, ips: ["198.51.100.23", "198.51.100.40", "198.51.100.77"] }, { org: "локальная сеть", n: 1, last: now - 7200, ips: ["192.168.1.15"] },
+    { org: "telekom.de", n: 1, last: now - 86400 * 6, ips: ["203.0.113.8"] }, { org: "", n: 1, last: now - 86400 * 20, ips: ["192.0.2.55"] }] };
   R.adm_net = () => ({ nat: true, hp: "no", hts: now - 1200, rts: now - 900, ip: "203.0.113.10", lip: "192.168.1.20",
     mt: '/ip firewall nat add chain=dstnat src-address=192.168.1.0/24 dst-address=203.0.113.10 protocol=tcp dst-port=25,80,443 action=dst-nat to-addresses=192.168.1.20 comment="js-mail hairpin"\n/ip firewall nat add chain=srcnat src-address=192.168.1.0/24 dst-address=192.168.1.20 protocol=tcp dst-port=25,80,443 action=masquerade comment="js-mail hairpin"',
     rbl: [{ k: "ip", n: "Spamhaus", z: "zen.spamhaus.org", st: "ok", u: "https://check.spamhaus.org/" }, { k: "ip", n: "Barracuda", z: "b.barracudacentral.org", st: "bad", u: "https://www.barracudacentral.org/rbl/removal-request" }, { k: "ip", n: "SpamCop", z: "bl.spamcop.net", st: "ok", u: "" }, { k: "dom", n: "Spamhaus DBL", z: "example.com", st: "ok", u: "" }] });

@@ -236,3 +236,9 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .fbg.open .fbh>.chev{transform:rotate(-90deg)}
 .fbg:not(.open) .fbl{display:none}
 .wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px}
+/* «Откуда входили за месяц» */
+.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.lmr .t{display:grid;min-width:0}.lmr b{font-size:13.5px;display:flex;align-items:center;gap:6px}.lmr b .ico{width:15px;height:15px;color:var(--acc)}
+.lmr small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lmb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.lmb i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
+.lmr .muted{font-size:12px;white-space:nowrap}

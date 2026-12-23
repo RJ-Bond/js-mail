@@ -213,5 +213,12 @@ r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typ
 r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "del", list: [$a], typed: "удалить 1"}')")" 2>/dev/null); check "удаление списком" '.n == 1' "$r"
 r=$(web_api "$(qa adm_tpl "$(jq -cn --arg i "$TP" '{op: "del", id: $i}')")" 2>/dev/null); check "шаблон удалён" '[.list[] | select(.name == "jsmt Отдел")] | length == 0' "$r"
 
+# 1.36.36–37: список ящиков со счётчиками, карта входов, сеть и спам-листы, журнал отправки
+r=$(api myboxes); check "мои ящики одним запросом: список и счётчики" '(.list | type) == "array" and (.cnt | type) == "object"' "$r"
+r=$(api mylogmap); check "откуда входили: список по провайдерам" '(.list | type) == "array" and (.n | type) == "number"' "$r"
+r=$(api mywebkill '{"t":1}'); check "завершить чужой вход: ответ без ошибки разбора" '(.ok == true) or (.error | type) == "string"' "$r"
+r=$(web_api "$(qa adm_net)" 2>/dev/null); check "сеть и спам-листы: состояние" '(.nat | type) == "boolean" and (.rbl | type) == "array"' "$r"
+r=$(web_api "$(qa adm_sendlog '{"h":24}')" 2>/dev/null); check "журнал отправки: список и итоги" '(.list | type) == "array" and (.n.ok | type) == "number"' "$r"
+
 echo "Проверок: $N, ошибок: $FAILS"
 (( FAILS == 0 ))

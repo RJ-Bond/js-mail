@@ -215,6 +215,7 @@ async function vProf() {
   // Правая колонка: безопасность, место, статистика, оформление
   let R = '<div class="pfgl">' + ic("shield") + "Безопасность</div>" + secHtml(secItems(d, x, p, !PREVIEW));
   if (!PREVIEW) R += '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
+  if (!PREVIEW) R += '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
   if (x) {
     R += '<div class="card" id="mydev"><h2>' + ic("phone") + " Мои устройства</h2>" + (x.apps.length ? x.apps.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic(devIc(a.desc)) + '</span><div class="t"><div class="a">' + e(a.desc || "без названия") + '</div><div class="muted">свой пароль' + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : "") + "</div></div>" +
       (a.id ? '<button class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" aria-label="Удалить">' + ic("trash") + "</button>" : "") + "</div>").join("") : empty("phone", "Отдельных паролей нет", "Все устройства входят основным паролем. Свой пароль у телефона пригодится, если он потеряется.")) +
@@ -323,6 +324,7 @@ async function vProf() {
   }));
   if ($("#ma2")) $("#ma2").onclick = () => (PREVIEW ? call("myapp").catch(fail) : addDevice(again));
   if ($("#pfweb")) webSec($("#pfweb"));
+  if ($("#pflm")) logMap($("#pflm"));
   // Почта и уведомления
   M.querySelector("[data-sig]").onclick = () => sigSheet(d.sig, name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); again(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) });
   onTg(M, {
@@ -433,6 +435,17 @@ function forgotSheet(inf) {
     } catch (y) { S.className = "rst bad"; S.textContent = y.message; C.select(); }
   };
   setTimeout(() => A.focus(), 300);
+}
+// «Откуда входили за месяц»: почтовые программы и сайт по провайдерам (страна — по домену провайдера)
+async function logMap(C) {
+  let r; try { r = await call0("mylogmap"); } catch (x) { C.remove(); return; }
+  if (!C.isConnected) return;
+  if (!r.list.length) { C.innerHTML = "<h2>" + ic("globe") + " Откуда входили за месяц</h2>" + '<div class="esm">' + empty("globe", "Входов не было", "За 30 дней в ящик не входили почтовыми программами.") + "</div>"; return; }
+  const mx = Math.max(...r.list.map((x) => x.n));
+  C.innerHTML = '<div class="chead"><h2>' + ic("globe") + ' Откуда входили за месяц</h2><span class="muted">' + r.n + " " + plural(r.n, "адрес", "адреса", "адресов") + "</span></div>" +
+    '<div class="lmap">' + r.list.map((x) => '<div class="lmr"><div class="t"><b>' + (x.org === "локальная сеть" ? ic("home") : flag(x.org)) + e(x.org || "неизвестный провайдер") + "</b><small>" + e(x.ips.join(", ")) + (x.n > x.ips.length ? " и ещё " + (x.n - x.ips.length) : "") + "</small></div>" +
+      '<div class="lmb"><i style="width:' + Math.max(8, Math.round((x.n / mx) * 100)) + '%"></i></div><span class="muted">' + ago(x.last) + "</span></div>").join("") + "</div>" +
+    '<div class="muted" style="margin-top:8px">Последний вход с каждого адреса: телефоны и компьютеры с почтовыми программами. Незнакомый провайдер или страна — смените пароль («Это не я» в карточке входа или «Сменить пароль» выше).</div>';
 }
 // Вход на сайт: второй фактор, где выполнен вход, «Выйти на сайте везде»
 async function webSec(C) {

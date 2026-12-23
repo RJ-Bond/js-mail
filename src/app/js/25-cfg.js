@@ -1,18 +1,20 @@
 // ---------- Настройки сервера: разделы в левом меню, на телефоне — вкладка «Ещё»
-let HLD = null;
+let HLD = null, CFGJ = "";
 // [вкладка, значок, название, раздел бота, что внутри]
+// Шестое поле — раздел, внутрь которого вложен этот: в меню его нет, ссылка ведёт к его части в родителе
 const CFG = [
-  ["c_mail", "mail", "Почта", "e/sec:mail", "очередь, лимиты, релей"],
+  ["c_mail", "mail", "Почта", "e/sec:mail", "очередь, лимиты, релей, веб-почта"],
   ["c_guard", "shield", "Защита", "e/sec:guard", "блокировки, спам-листы"],
-  ["c_dns", "globe", "Домены и DNS", "e/sec:net", "домены, записи, порты, MTA-STS"],
+  ["c_dns", "globe", "Домены и DNS", "e/sec:net", "домены, записи, SSL, порты"],
   ["c_backup", "cloud", "Бэкапы", "e/sec:backup", "S3, расписание"],
   ["c_upd", "up", "Обновления", "e/updates", "контейнеры, JS Mail, Debian"],
-  ["c_ssl", "lock", "SSL", "e/ssl", "сертификаты"],
-  ["c_notify", "bell", "Оповещения", "e/sec:notify", "что присылать в MAX"],
-  ["c_access", "userp", "Доступ", "e/people", "администраторы бота"],
-  ["c_wm", "in", "Веб-почта", "", "Roundcube или Nextcloud"],
+  ["c_ssl", "lock", "SSL", "e/ssl", "сертификаты", "c_dns"],
+  ["c_notify", "bell", "Оповещения", "e/sec:notify", "что присылать в MAX", "c_access"],
+  ["c_access", "userp", "Доступ", "e/people", "администраторы бота, оповещения"],
+  ["c_wm", "in", "Веб-почта", "", "Roundcube или Nextcloud", "c_mail"],
   ["c_server", "server", "Сервер", "e/sec:server", "диск, перезагрузка, состояние"],
 ];
+const CFGM = CFG.filter((c) => !c[5]), cfgKids = (k) => CFG.filter((c) => c[5] === k);
 const cfgSec = (id) => (HLD && HLD.sections ? (HLD.sections.find((x) => x.id === id) || { items: [] }).items : []);
 // Состояние раздела: [цвет, текст строки, значок в меню, цвет значка]
 function cfgInfo(k, d) {
@@ -76,9 +78,12 @@ function cfgBadges() {
   const d = DASHD;
   if (!d) { if (admMode() && !cfgBadges.ld) { cfgBadges.ld = 1; call("dash").then((x) => { if (!DASHD) DASHD = x; cfgBadges(); }).catch(() => null); } return; }
   let sum = 0, bad = false, warn = false;
-  for (const c of CFG) {
-    const [, , n, cls] = cfgInfo(c[0], d);
-    setBadge(n, c[0], cls);
+  for (const c of CFGM) {
+    // Сбой во вложенном разделе — точка у родителя
+    const [, , n0, cls0] = cfgInfo(c[0], d), kb = cfgKids(c[0]).map((x) => cfgInfo(x[0], d)).find((x) => x[2] && !x[3]);
+    const n = n0 && !cls0 ? n0 : kb ? kb[2] : n0, cls = n0 && !cls0 ? cls0 : kb ? kb[3] : cls0;
+    // В меню — только сбои, точкой без числа: подробности и предупреждения — в самом разделе
+    setBadge(n && !cls ? 1 : 0, c[0], "dotb");
     if (n && cls !== "info") { sum += typeof n === "number" ? n : 1; if (!cls) bad = true; else warn = true; }
   }
   // «Ещё»: красный — только если где-то сбой; информационные значки (обновления) в сумму не входят
@@ -127,39 +132,50 @@ function cfgKpi(k, d) {
       T("disk", dp > 90 ? "bad" : dp > 80 ? "warn" : "ok", "Диск", dp + "%", d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used)), T("clock", "acc", "Работает", e(d.uptime), "без перезагрузки")]; }
   return L.length ? '<div class="ckp">' + L.join("") + "</div>" : "";
 }
+// Веб-почта: превью окна в цветах программы, статус и действия
+function wmCard(d) {
+  if (!(d && d.wm && d.wm.url)) return "";
+  // Карточка с превью: условное окно веб-почты в цветах программы, статус и действия
+  const rc = d.wm.rc, svc = (d.services || []).find((x) => x.n === d.wm.label), up = !svc || svc.ok;
+  const pv = '<div class="wmpv ' + (rc ? "rc" : "nc") + '" aria-hidden="true"><div class="wmb"><i></i><i></i><i></i><span>' + e(d.wm.url.replace("https://", "")) + '</span></div><div class="wmw"><div class="wms">' + (rc ? "<b></b><i></i><i></i><i></i><i></i>" : "<b></b><b></b><b></b><b></b>") +
+    '</div><div class="wml2">' + [1, 2, 3, 4].map((n) => '<div class="wmr"><u></u><div><i style="width:' + (40 + n * 9) + '%"></i><i style="width:' + (70 - n * 6) + '%"></i></div></div>').join("") + "</div></div></div>";
+  return '<div class="card wmc">' + pv + '<div class="wmt"><div class="wmn"><span class="tic">' + ic(rc ? "mail" : "cloud") + "</span><div><b>" + e(d.wm.label) + '</b><div class="muted">' + (rc ? "только почта · лёгкая, ~100 МБ памяти" : "облако: файлы, календари и почта") + "</div></div>" +
+    '<span class="pill ' + (up ? "ok" : "bad") + '">' + ic(up ? "check" : "x") + (up ? "работает" : "остановлена") + "</span></div>" +
+    '<div class="wmu">' + ic("globe") + "<span>" + e(d.wm.url.replace("https://", "")) + '</span><button class="dcp" id="wmcp" title="Скопировать адрес" aria-label="Скопировать адрес">' + ic("copy") + "</button></div>" +
+    '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
+  }
 const cfgBack = () => '<button class="cfgbk" id="cfgbk">' + ic("chev") + "Настройки</button>";
 async function vCfg(k) {
-  const c = CFG.find((x) => x[0] === k), T = TAB;
+  const c = CFG.find((x) => x[0] === k);
+  if (c[5]) { CFGJ = k; return go(c[5]); }
+  const T = TAB, kids = cfgKids(k);
   const [d, hl, bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), HLD ? Promise.resolve(HLD) : call("adm_health").catch(() => null), k === "c_dns" ? call("boxes") : null]);
   if (TAB !== T) return;
   if (d) DASHD = d;
   if (hl) HLD = hl;
-  let h = cfgBack() + cfgHead(k, d) + cfgKpi(k, d);
+  // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
+  const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
+  let h = cfgBack() + cfgHead(k, d) + (noBk ? "" : cfgKpi(k, d));
   if (k === "c_dns" && bx) h += domCard(bx);
-  if (k === "c_wm" && d && d.wm && d.wm.url) {
-    // Карточка с превью: условное окно веб-почты в цветах программы, статус и действия
-    const rc = d.wm.rc, svc = (d.services || []).find((x) => x.n === d.wm.label), up = !svc || svc.ok;
-    const pv = '<div class="wmpv ' + (rc ? "rc" : "nc") + '" aria-hidden="true"><div class="wmb"><i></i><i></i><i></i><span>' + e(d.wm.url.replace("https://", "")) + '</span></div><div class="wmw"><div class="wms">' + (rc ? "<b></b><i></i><i></i><i></i><i></i>" : "<b></b><b></b><b></b><b></b>") +
-      '</div><div class="wml2">' + [1, 2, 3, 4].map((n) => '<div class="wmr"><u></u><div><i style="width:' + (40 + n * 9) + '%"></i><i style="width:' + (70 - n * 6) + '%"></i></div></div>').join("") + "</div></div></div>";
-    h += '<div class="card wmc">' + pv + '<div class="wmt"><div class="wmn"><span class="tic">' + ic(rc ? "mail" : "cloud") + "</span><div><b>" + e(d.wm.label) + '</b><div class="muted">' + (rc ? "только почта · лёгкая, ~100 МБ памяти" : "облако: файлы, календари и почта") + "</div></div>" +
-      '<span class="pill ' + (up ? "ok" : "bad") + '">' + ic(up ? "check" : "x") + (up ? "работает" : "остановлена") + "</span></div>" +
-      '<div class="wmu">' + ic("globe") + "<span>" + e(d.wm.url.replace("https://", "")) + '</span><button class="dcp" id="wmcp" title="Скопировать адрес" aria-label="Скопировать адрес">' + ic("copy") + "</button></div>" +
-      '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
-  }
+
   if (k === "c_access") h += '<div class="card acx" id="acx">' + SK.card(3) + "</div>";
   if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(2) + "</div>";
   h += '<div id="cfgx"></div>';
   if (c[3]) h += '<div id="cfgb">' + SK.card(4) + "</div>";
+  // Вложенные разделы (SSL в «Доменах», веб-почта в «Почте», оповещения в «Доступе») — ниже своим блоком
+  for (const x of kids) h += '<div class="cfgsub" id="cfgs-' + x[0] + '"><h2 class="cfgst">' + ic(x[1]) + " " + x[2] + "</h2>" + cfgHead(x[0], d) + (x[0] === "c_wm" ? wmCard(d) : "") + (x[3] ? '<div id="cfgb-' + x[0] + '">' + SK.card(3) + "</div>" : "") + "</div>";
   const M = $("#main");
   M.innerHTML = h;
   M.querySelector("#cfgbk").onclick = () => go("c_more");
   if (k === "c_dns" && bx) bindDom(M, bx);
-  cfgExtra(k, M.querySelector("#cfgx"));
+  if (!noBk) cfgExtra(k, M.querySelector("#cfgx"));
   if (M.querySelector("#wmcp")) M.querySelector("#wmcp").onclick = () => copyText(d.wm.url, "Адрес веб-почты скопирован");
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
   if (k === "c_server") slowCard(M.querySelector("#slw"));
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
   if (c[3]) botView(M.querySelector("#cfgb"), c[3], { home: true, top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+  for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true });
+  if (CFGJ) { const t = M.querySelector("#cfgs-" + CFGJ); CFGJ = ""; if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 300); }
   cfgBadges();
 }
 // «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
@@ -191,7 +207,7 @@ async function vCfgMore() {
   const top = '<div class="card"><div class="list">' +
     '<div class="li cfgr" data-cg="events"><span class="tic">' + ic("clock") + '</span><div class="t"><div class="a">События</div><div class="muted">что было на сервере за 3 дня</div></div>' + ic("chev", "chev") + "</div>" +
     (ME.box ? '<div class="li cfgr" id="cfgmine"><span class="tic" style="--c:var(--in)">' + ic("mail") + '</span><div class="t"><div class="a">Моя почта</div><div class="muted">' + e(ME.box) + "</div></div>" + ic("chev", "chev") + "</div>" : "") + "</div></div>";
-  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns", "c_wm"]], ["Обслуживание", ["c_backup", "c_upd", "c_ssl", "c_server"]], ["Бот MAX", ["c_notify", "c_access"]]];
+  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server"]], ["Бот MAX", ["c_access"]]];
   $("#main").innerHTML = top + G.map((g) => '<div class="card"><h2>' + g[0] + '</h2><div class="list">' + g[1].map((k) => row(CFG.find((c) => c[0] === k))).join("") + "</div></div>").join("") +
     '<div class="card"><h2>Отчёты</h2><div class="list">' + REP.map((r) => '<div class="li cfgr" data-cg="' + r[0] + '"><span class="tic">' + ic(r[1]) + '</span><div class="t"><div class="a">' + r[2] + '</div><div class="muted">' + { r_stats: "кто сколько отправляет и получает", r_trace: "что стало с письмом", r_audit: "кто из администраторов что менял" }[r[0]] + "</div></div>" + ic("chev", "chev") + "</div>").join("") +
     '<div class="li cfgr" id="cfgnt"><span class="tic">' + ic("bell") + '</span><div class="t"><div class="a">Уведомления</div><div class="muted">' + (NOTU ? "новых: " + NOTU : "то же, что приходит в MAX; пуш на телефон") + "</div></div>" + ic("chev", "chev") + "</div></div></div>";

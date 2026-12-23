@@ -48,8 +48,10 @@ function cfgExtra(k, el) {
   if (k === "c_mail") return queueCard(el);
   if (k === "c_guard") { const n = document.createElement("div"); el.appendChild(n); netCard(n); const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
   if (k === "c_backup") return restoreCard(el);
-  if (k === "c_upd") return newsCard(el);
-  if (k === "c_access") return webHostCard(el);
+  // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
+  const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
+  if (k === "c_upd") { newsCard(sub()); return newsAdmin(sub()); }
+  if (k === "c_access") { webHostCard(sub()); return dadmCard(sub()); }
 }
 
 // Свой адрес панели (mail.example.ru): DNS-запись с проверкой, подключение фоновой задачей
@@ -313,7 +315,8 @@ async function restoreCard(el) {
   const form = async () => {
     let bx, sn;
     try { [bx, sn] = await Promise.all([call("boxes"), call("adm_restore", { op: "snaps" })]); } catch (x) { b.innerHTML = '<div class="muted" style="margin-top:8px">' + e(x.message) + "</div>"; return; }
-    if (!sn.list.length) { b.innerHTML = empty("cloud", "Бэкапов пока нет", "Первый снимок появится после ночного бэкапа или команды sudo js-mail backup.", "", "empty-backup"); return; }
+    // Снимков нет — возвращать не из чего: карточку не показываем (когда был бэкап — видно выше)
+    if (!sn.list.length) { el.innerHTML = ""; return; }
     b.insertAdjacentHTML("beforeend", '<div class="form rsf"><div><label>Ящик</label><input id="rsa" list="rsal" placeholder="ivan@' + e(bx.domains[0] || "") + '" autocapitalize="off" spellcheck="false"><datalist id="rsal">' + bx.boxes.map((x) => '<option value="' + e(x.a) + '">').join("") + "</datalist></div>" +
       '<div><label>Бэкап</label><select id="rss" data-t="Бэкап">' + sn.list.map((x) => '<option value="' + e(x.id) + '">' + fmtD(x.ts) + " " + new Date(x.ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) + "</option>").join("") + "</select></div></div>" +
       '<div class="btns"><button id="rsgo">' + ic("cloud") + "Вернуть письма</button></div>");

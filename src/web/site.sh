@@ -344,9 +344,9 @@ mb_clean() {
 
 # Уведомления: строка настроек пользователя → JSON
 wp_json() { # UID
-  local q="" pv=1 fr="" sd=""
-  IFS=$'\x1f' read -r _ q pv fr sd _ < <(tsv_get "$WP_FILE" 1 "$1" 2>/dev/null | tr '\t' '\037'; echo) || true
-  jq -cn --arg q "$q" --arg p "${pv:-1}" --arg f "$fr" --arg s "$sd" '{quiet: $q, prev: ($p != "0"), from: $f, sd: ($s != "0")}'
+  local q="" pv=1 fr="" sd="" pp=""
+  IFS=$'\x1f' read -r _ q pv fr sd pp _ < <(tsv_get "$WP_FILE" 1 "$1" 2>/dev/null | tr '\t' '\037'; echo) || true
+  jq -cn --arg q "$q" --arg p "${pv:-1}" --arg f "$fr" --arg s "$sd" --arg pp "$pp" '{quiet: $q, prev: ($p != "0"), from: $f, sd: ($s != "0"), ppl: ($pp == "1")}'
 }
 # Подходит ли отправитель под список «только от»: АДРЕС_ОТПРАВИТЕЛЯ СПИСОК
 wp_from_ok() {
