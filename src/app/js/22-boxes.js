@@ -95,7 +95,11 @@ function sharedSheet(g, d, after) {
   };
 }
 // Значок «привязан»: к вашему профилю или к чьему-то основному ящику
-const lnkChip = (b) => (b.lnk ? ' <span class="lnkc" title="Привязан к ' + e(b.lnk) + '">' + ic("userp") + e(ME.box && b.lnk === ME.box.toLowerCase() ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
+const lnkChip = (b) => {
+  const mb = ME.box ? ME.box.toLowerCase() : "", me = !!mb && (b.lnk === mb || String(b.a).toLowerCase() === mb);
+  return (b.rw ? ' <span class="lnkc webc" title="Зарегистрирован на сайте, без MAX">' + ic("globe") + "с сайта</span>" : "") +
+    (b.lnk || me ? ' <span class="lnkc' + (me ? " me" : "") + '" title="' + (me ? "Ваш ящик" : "Привязан к " + e(b.lnk)) + '">' + ic("userp") + e(me ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
+};
 // Удаление ящика целиком: письма, папки, календари, контакты, псевдонимы; подтверждение — вписать адрес
 async function boxDel(a, after) {
   if (ME.box && ME.box.toLowerCase() === a.toLowerCase()) return toast("Свой ящик здесь не удалить");

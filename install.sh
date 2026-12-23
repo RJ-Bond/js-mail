@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.43"
+JS_VERSION="1.36.44"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7451,6 +7451,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .whu b{font-size:16px;overflow-wrap:anywhere}
 .whu small{color:var(--mute);font-size:12.5px}
 .whc .btns a.btn{gap:6px}
+/* значки ящика: «с сайта» и «ваш» */
+.lnkc.webc{background:color-mix(in srgb,var(--in,#2f7bf5) 14%,var(--card));color:var(--in,#2f7bf5)}
+.lnkc.me{background:var(--acc);color:#fff}
+.lnkc.me .ico{color:#fff}
 /* Админка: группы плиток на «Обзоре» */
 .tgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--ink);margin:4px 2px -2px}
 .tgh .ico{width:16px;height:16px;color:var(--acc)}
@@ -10647,7 +10651,11 @@ function sharedSheet(g, d, after) {
   };
 }
 // Значок «привязан»: к вашему профилю или к чьему-то основному ящику
-const lnkChip = (b) => (b.lnk ? ' <span class="lnkc" title="Привязан к ' + e(b.lnk) + '">' + ic("userp") + e(ME.box && b.lnk === ME.box.toLowerCase() ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
+const lnkChip = (b) => {
+  const mb = ME.box ? ME.box.toLowerCase() : "", me = !!mb && (b.lnk === mb || String(b.a).toLowerCase() === mb);
+  return (b.rw ? ' <span class="lnkc webc" title="Зарегистрирован на сайте, без MAX">' + ic("globe") + "с сайта</span>" : "") +
+    (b.lnk || me ? ' <span class="lnkc' + (me ? " me" : "") + '" title="' + (me ? "Ваш ящик" : "Привязан к " + e(b.lnk)) + '">' + ic("userp") + e(me ? "ваш" : b.lnk.split("@")[0]) + "</span>" : "");
+};
 // Удаление ящика целиком: письма, папки, календари, контакты, псевдонимы; подтверждение — вписать адрес
 async function boxDel(a, after) {
   if (ME.box && ME.box.toLowerCase() === a.toLowerCase()) return toast("Свой ящик здесь не удалить");
@@ -17622,11 +17630,12 @@ web_box() {
   pts=$(pass_ts_get "$a")
   jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
     --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
+    --arg rw "$(awk -v b="${a,,}" '$2 == "web" && tolower($4) == b {print 1; exit}' "$BASE_DIR/reg-open.log" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
-     pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk}
+     pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk, rw: ($rw == "1")}
     + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($vac == "true"),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
