@@ -197,8 +197,10 @@ button.sec>.mxi:first-child{margin-right:8px}
 /* Адрес сервера в тексте не рвётся посередине; если совсем не влезает — переносится целиком */
 p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 /* «Обзор»: числа месяца не рвутся по буквам; нагрузка на телефоне — в одну строку */
-.mvals{flex-wrap:wrap;justify-content:flex-end;gap:2px 10px!important}
+.mvals{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px!important}
 .mvals>span{white-space:nowrap}
+.mvals>span{display:inline-flex;align-items:center;gap:5px}.mvals .ico{width:15px;height:15px;flex:none}
+.mv-in .ico{color:var(--in)}.mv-out .ico{color:var(--out)}.mv-spam .ico{color:var(--spam)}
 .ldh{display:none;font-size:11px;color:var(--mute)}
 .ldb{flex-wrap:nowrap}
 @media (max-width:520px){.ldc small{display:none}.ldc{padding:3px 7px}.ldh{display:block}}

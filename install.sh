@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.42"
+JS_VERSION="1.36.43"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6315,8 +6315,10 @@ button.sec>.mxi:first-child{margin-right:8px}
 /* Адрес сервера в тексте не рвётся посередине; если совсем не влезает — переносится целиком */
 p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 /* «Обзор»: числа месяца не рвутся по буквам; нагрузка на телефоне — в одну строку */
-.mvals{flex-wrap:wrap;justify-content:flex-end;gap:2px 10px!important}
+.mvals{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px!important}
 .mvals>span{white-space:nowrap}
+.mvals>span{display:inline-flex;align-items:center;gap:5px}.mvals .ico{width:15px;height:15px;flex:none}
+.mv-in .ico{color:var(--in)}.mv-out .ico{color:var(--out)}.mv-spam .ico{color:var(--spam)}
 .ldh{display:none;font-size:11px;color:var(--mute)}
 .ldb{flex-wrap:nowrap}
 @media (max-width:520px){.ldc small{display:none}.ldc{padding:3px 7px}.ldh{display:block}}
@@ -10346,7 +10348,7 @@ async function vDash() {
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
   h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
-  h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v mvals"><span>принято ' + d.mail.month.in + "</span><span>отправлено " + d.mail.month.out + "</span><span>спам " + d.mail.month.spam + "</span></span></div>" +
+  h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v mvals"><span class="mv-in">' + ic("in") + "принято " + d.mail.month.in + '</span><span class="mv-out">' + ic("send") + "отправлено " + d.mail.month.out + '</span><span class="mv-spam">' + ic("spam") + "спам " + d.mail.month.spam + "</span></span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
   h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + (!d.diskh || d.diskh.length < 2 ? '<div class="muted dkn">' + ic("clock") + "График роста появится через пару дней.</div>" : "") + "</div>";
   const sy = d.sys;
