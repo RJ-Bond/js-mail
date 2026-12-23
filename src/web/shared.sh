@@ -130,7 +130,7 @@ bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 box_lite() {
   local id acc r inb
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
-  acc=$(st_cli get account "$id" --json 2>/dev/null) || acc="" ; [[ -n "$acc" ]] || acc='{}'
+  acc=$(st_acc_get "$id") || acc="" ; [[ -n "$acc" ]] || acc='{}'
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null) || r='{}'
   inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
   # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»

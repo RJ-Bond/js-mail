@@ -45,7 +45,7 @@ bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет; --М�
   (( 10#${BASH_REMATCH[1]} >= y - 120 && 10#${BASH_REMATCH[1]} <= y - 5 ))
 }
 # Имя ящика (подпись «От кого»): описание учётной записи в Stalwart
-prof_dn() { st_cli get account "$(mb_resolve "$1")" --json 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
+prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
 
 prof_json() { # АДРЕС [ИМЯ]
   local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" since="" ph=""

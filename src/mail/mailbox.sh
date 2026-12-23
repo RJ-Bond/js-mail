@@ -338,6 +338,17 @@ jm_big() {
   { jq -c 'map(.[2])' <<<"$1"; cat "$t"; } | jq -sc '.[0] as $ids | {methodResponses: ([.[1:][][]] | sort_by(.[2] as $x | $ids | index($x)))}'
   rm -f "$t"
 }
+# Учётная запись Stalwart одним вызовом JMAP (около 0,15 с) вместо `st_cli get account` — тот запускает
+# контейнер (около 0,6 с, на занятом сервере с подкачкой — секунды). Ответ тот же объект, что у CLI.
+# Нет ответа или он другой формы — прежний путь через CLI, так что хуже не станет
+st_acc_get() { # ID → JSON учётной записи
+  local r a
+  [[ -n "${1:-}" ]] || return 1
+  r=$(jm "$(jq -cn --arg i "$1" '[["x:Account/get", {ids: [$i]}, "0"]]')" 2>/dev/null) || r=""
+  a=$(jq -c '.methodResponses[0][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
+  st_cli get account "$1" --json 2>/dev/null
+}
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e

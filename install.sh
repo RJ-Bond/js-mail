@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.39"
+JS_VERSION="1.36.40"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -17591,7 +17591,7 @@ web_api() {
 web_box() {
   local a="$1" id acc info fw vac vt napp sig user="" ul
   id=$(mb_resolve "$a")
-  acc=$(st_cli get account "$id" --json 2>/dev/null || echo '{}')
+  acc=$(st_acc_get "$id" || echo '{}')
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
       ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"]]')" 2>/dev/null || echo '{}')
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
@@ -18004,7 +18004,7 @@ mb_blob() {
 # Адреса-псевдонимы учётной записи (ID), по одному в строке, строчными
 mb_alias_addrs() {
   local acc doms
-  acc=$(st_cli get account "$1" --json 2>/dev/null) || return 0
+  acc=$(st_acc_get "$1") || return 0
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   jq -r --argjson d "$doms" '.aliases // {} | .[] | select(($d[.domainId] // "") != "") | (.name + "@" + $d[.domainId]) | ascii_downcase' <<<"$acc" 2>/dev/null
 }
@@ -19681,7 +19681,7 @@ bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 box_lite() {
   local id acc r inb
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
-  acc=$(st_cli get account "$id" --json 2>/dev/null) || acc="" ; [[ -n "$acc" ]] || acc='{}'
+  acc=$(st_acc_get "$id") || acc="" ; [[ -n "$acc" ]] || acc='{}'
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null) || r='{}'
   inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
   # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»
@@ -19876,7 +19876,7 @@ bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет; --М�
   (( 10#${BASH_REMATCH[1]} >= y - 120 && 10#${BASH_REMATCH[1]} <= y - 5 ))
 }
 # Имя ящика (подпись «От кого»): описание учётной записи в Stalwart
-prof_dn() { st_cli get account "$(mb_resolve "$1")" --json 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
+prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
 
 prof_json() { # АДРЕС [ИМЯ]
   local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" since="" ph=""
@@ -28295,6 +28295,17 @@ jm_big() {
   done < <(jm_split_calls "$1")
   { jq -c 'map(.[2])' <<<"$1"; cat "$t"; } | jq -sc '.[0] as $ids | {methodResponses: ([.[1:][][]] | sort_by(.[2] as $x | $ids | index($x)))}'
   rm -f "$t"
+}
+# Учётная запись Stalwart одним вызовом JMAP (около 0,15 с) вместо `st_cli get account` — тот запускает
+# контейнер (около 0,6 с, на занятом сервере с подкачкой — секунды). Ответ тот же объект, что у CLI.
+# Нет ответа или он другой формы — прежний путь через CLI, так что хуже не станет
+st_acc_get() { # ID → JSON учётной записи
+  local r a
+  [[ -n "${1:-}" ]] || return 1
+  r=$(jm "$(jq -cn --arg i "$1" '[["x:Account/get", {ids: [$i]}, "0"]]')" 2>/dev/null) || r=""
+  a=$(jq -c '.methodResponses[0][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
+  st_cli get account "$1" --json 2>/dev/null
 }
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {

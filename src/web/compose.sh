@@ -35,7 +35,7 @@ mb_blob() {
 # Адреса-псевдонимы учётной записи (ID), по одному в строке, строчными
 mb_alias_addrs() {
   local acc doms
-  acc=$(st_cli get account "$1" --json 2>/dev/null) || return 0
+  acc=$(st_acc_get "$1") || return 0
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   jq -r --argjson d "$doms" '.aliases // {} | .[] | select(($d[.domainId] // "") != "") | (.name + "@" + $d[.domainId]) | ascii_downcase' <<<"$acc" 2>/dev/null
 }

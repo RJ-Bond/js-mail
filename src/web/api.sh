@@ -809,7 +809,7 @@ web_api() {
 web_box() {
   local a="$1" id acc info fw vac vt napp sig user="" ul
   id=$(mb_resolve "$a")
-  acc=$(st_cli get account "$id" --json 2>/dev/null || echo '{}')
+  acc=$(st_acc_get "$id" || echo '{}')
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
       ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"]]')" 2>/dev/null || echo '{}')
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)

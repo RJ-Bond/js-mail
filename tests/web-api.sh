@@ -20,6 +20,7 @@ check() { # ОПИСАНИЕ JQ-УСЛОВИЕ JSON
 }
 echo "Веб-панель: $A"
 
+a1=$(st_acc_get "$(mb_resolve "$A")"); check "st_acc_get: учётная запись ящика" 'has("name")' "$a1"
 r=$(api me); check "me: пользователь и ящик" ".role == \"user\" and .box == \"$A\" and .web == true" "$r"
 r=$(web_api '{"action":"me","args":{}}' 2>/dev/null); check "без входа — auth" '.error == "auth"' "$r"
 r=$(api dash); check "чужое (админское) действие — отказ" '.error | test("администратор")' "$r"
