@@ -39,7 +39,7 @@ sh_member() { # ОБЩИЙ УЧАСТНИК add|del
   local g u cur new
   g=$(sh_gid "$1"); [[ -n "$g" ]] || { echo "Нет такого общего ящика"; return 1; }
   u=$(mb_resolve "${2,,}"); [[ -n "$u" ]] || { echo "Ящика ${2,,} нет"; return 1; }
-  cur=$(st_cli get account "$u" --json 2>/dev/null | jq -c '.memberGroupIds // {}') || cur='{}'
+  cur=$(st_acc_get "$u" | jq -c '.memberGroupIds // {}') || cur='{}'
   if [[ "$3" == add ]]; then new=$(jq -c --arg g "$g" '. + {($g): true}' <<<"$cur"); else new=$(jq -c --arg g "$g" 'del(.[$g])' <<<"$cur"); fi
   st_cli update account "$u" --json "$(jq -cn --argjson m "$new" '{memberGroupIds: $m}')" >/dev/null 2>&1 || { echo "Stalwart не изменил участников"; return 1; }
   mu_tell "${2,,}" "$(mx_msg "👥" "$( [[ "$3" == add ]] && echo "Вам открыт общий ящик" || echo "Доступ к общему ящику закрыт")" "📮 $(h "$(nolink "${1,,}")")" \
@@ -130,8 +130,10 @@ bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 box_lite() {
   local id acc r inb
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
-  acc=$(st_acc_get "$id") || acc="" ; [[ -n "$acc" ]] || acc='{}'
-  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null) || r='{}'
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"], ["x:Account/get", {ids: [$i]}, "1"]]')" 2>/dev/null) || r='{}'
+  acc=$(jq -c '.methodResponses[1][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  [[ -n "$acc" ]] || acc=$(st_acc_get "$id") || acc=""
+  [[ -n "$acc" ]] || acc='{}'
   inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
   # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»
   r='{}'

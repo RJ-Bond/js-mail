@@ -18,7 +18,7 @@ web_queue() {
   op=$(jq -r '.op // "list"' <<<"$1"); id=$(jq -r '.id // "" | tostring' <<<"$1")
   case "$op" in
     list)
-      st_cli query queuedmessage --fields id,createdAt,nextRetry,returnPath,size,recipients --json 2>/dev/null \
+      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients \
         | jq -sc "$JQ_TS"'[.[] | select(.id) | {id, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
             rc: [(.recipients // {}) | to_entries[] | {a: .key, st: (.value.status["@type"] // "?"),
               err: ((.value.status.errorMessage // .value.status.responseMessage // .value.status.reason // .value.status.details // "") | tostring | .[0:400]),
@@ -107,7 +107,7 @@ web_sendlog() { # ARGS{h: 24|72|168, q: часть адреса}
 # Свои адреса никогда не блокируются: в Stalwart (allowedip) и во всех джейлах Fail2ban
 f2b_allow_write() {
   local ips
-  ips=$(st_cli query allowedip --fields address,reason --json 2>/dev/null | jq -r 'select((.reason // "") | startswith("js-mail: свой")) | .address' 2>/dev/null | paste -sd' ' -)
+  ips=$(st_list AllowedIp address,reason | jq -r 'select((.reason // "") | startswith("js-mail: свой")) | .address' 2>/dev/null | paste -sd' ' -)
   if [[ -n "$ips" ]]; then
     printf '# Создано js-mail: свои адреса (мини-приложение → Защита)\n[DEFAULT]\nignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 %s\n' "$ips" >/etc/fail2ban/jail.d/js-mail-allow.local
   else rm -f /etc/fail2ban/jail.d/js-mail-allow.local; fi
@@ -118,9 +118,9 @@ web_ips() {
   op=$(jq -r '.op // "list"' <<<"$1"); ip=$(jq -r '.ip // "" | gsub("\\s"; "")' <<<"$1")
   case "$op" in
     list)
-      bl=$(st_cli query blockedip --fields id,address,reason,createdAt,expiresAt --json 2>/dev/null \
+      bl=$(st_list BlockedIp id,address,reason,createdAt,expiresAt \
         | jq -sc "$JQ_TS"'[.[] | select(.address) | {id, ip: .address, why: (.reason // "other"), ts: (.createdAt | ts), till: (.expiresAt | ts), src: "st"}]' 2>/dev/null) || bl='[]'
-      al=$(st_cli query allowedip --fields id,address,reason,createdAt --json 2>/dev/null \
+      al=$(st_list AllowedIp id,address,reason,createdAt \
         | jq -sc "$JQ_TS"'[.[] | select(.address) | {id, ip: .address, note: (.reason // "" | sub("^js-mail: свой ?(— )?"; "")), ts: (.createdAt | ts), sys: ((.reason // "") == "js-mail: local network")}]' 2>/dev/null) || al='[]'
       f2b=""
       for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
@@ -158,7 +158,7 @@ web_ips() {
     allow)
       [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}(/[0-9]{1,3})?$ ]] || { werr "Это не похоже на IP"; return; }
       id=$(jq -r '.note // "" | gsub("[\\t\\r\\n]"; " ") | .[0:60]' <<<"$1")
-      st_cli query allowedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
+      st_list AllowedIp address | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
         && { werr "$ip уже в списке своих"; return; }
       out=$(st_cli create allowedip --field address="$ip" --field "reason=js-mail: свой${id:+ — $id}" 2>&1) || { werr "Stalwart не добавил адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
       st_bl_reload
@@ -334,7 +334,7 @@ web_stats() {
     --arg s "$( [[ -r "$f" ]] && awk '{ s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$f")" \
     --arg ps "$( [[ -r "$STATS_DIR/$pm" ]] && awk '$1 ~ /^(in|out|spam|rcpt|ban)$/ { s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$STATS_DIR/$pm")" \
     --arg b0 "$(cat "$STATS_DIR/boxes-$pm" 2>/dev/null)" --arg b1 "$(cat "$STATS_DIR/boxes-$mon" 2>/dev/null)" \
-    --arg cur "$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
+    --arg cur "$(st_acc_list emailAddress,usedDiskQuota | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
     --arg ms "$(find "$STATS_DIR" -maxdepth 1 -name '20[0-9][0-9]-[0-9][0-9]' -printf '%f\n' 2>/dev/null | sort -r | head -n 12)" '
     def kv: split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] | tonumber? // 0)}) | add // {};
     def top(p): to_entries | map(select(.key | startswith(p)) | {a: (.key | ltrimstr(p) | ascii_downcase), n: .value}) | sort_by(-.n);
@@ -507,7 +507,7 @@ tpl_apply() { # ID АДРЕС — подпись и общие ящики из �
   t=$(tpl_list | jq -c --arg i "$1" '.[] | select(.id == $i)'); [[ -n "$t" ]] || return 1
   sg=$(jq -r '.sig // ""' <<<"$t")
   if [[ -n "$sg" ]]; then
-    nm=$(st_cli get account "$(mb_resolve "$a")" --json 2>/dev/null | jq -r '.description // ""')
+    nm=$(st_acc_get "$(mb_resolve "$a")" | jq -r '.description // ""')
     sg="${sg//\{name\}/$nm}"; sg="${sg//\{addr\}/$a}"
     sig_save "$a" "$sg" keep >/dev/null 2>&1 || true
   fi

@@ -251,9 +251,17 @@ snooze_tick() {
 
 # ---- Вложения с устройства: файл приходит в hook (/up), здесь уходит в Stalwart. УЧЁТКА ФАЙЛ ТИП → blobId
 mb_upload() {
-  local auth tmp="/tmp/jsm-up-$$-$RANDOM"
+  local auth rc ST_IP tmp="/tmp/jsm-up-$$-$RANDOM"
   if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
   else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
+  if st_addr; then
+    # Файл лежит на хосте — отправляем сразу, без копии в контейнер
+    rc=0
+    auth=$(printf '%s\nheader = %s\n' "$auth" "$(curl_cfg_q "Content-Type: $3")" | curl -q -sS -f -m 300 --connect-timeout 3 --noproxy '*' --connect-to "stalwart-mail:8080:$ST_IP:8080" \
+      -K - --data-binary "@$2" "http://stalwart-mail:8080/jmap/upload/$1/") || rc=$?
+    (( rc != 0 )) || jq -r '.blobId // empty' <<<"$auth"
+    return "$rc"
+  fi
   docker exec -i stalwart-mail sh -c "cat > $tmp" <"$2" || return 1
   printf '%s\nheader = %s\ndata-binary = "@%s"\nurl = %s\n' "$auth" "$(curl_cfg_q "Content-Type: $3")" "$tmp" "$(curl_cfg_q "http://stalwart-mail:8080/jmap/upload/$1/")" \
     | docker exec -i stalwart-mail sh -c "curl -sS -f -m 300 -K -; rc=\$?; rm -f $tmp; exit \$rc" | jq -r '.blobId // empty'

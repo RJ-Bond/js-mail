@@ -156,7 +156,7 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
 # Источник — последний вход с каждого IP за 30 дней ($AUTH_IPS); провайдер — по обратной записи IP.
 web_logmap() { # ЯЩИК
   local nm ip t org lmr="" tmp i=0
-  nm=$(st_cli query account --fields name,emailAddress --json 2>/dev/null | jq -r --arg a "${1,,}" 'select((.emailAddress // "" | ascii_downcase) == $a) | .name // empty' | head -n 1 | tr 'A-Z' 'a-z')
+  nm=$(st_acc_list name,emailAddress | jq -r --arg a "${1,,}" 'select((.emailAddress // "" | ascii_downcase) == $a) | .name // empty' | head -n 1 | tr 'A-Z' 'a-z')
   [[ -n "$nm" && -r "$AUTH_IPS" ]] || { jq -cn '{list: [], n: 0}'; return; }
   tmp=$(mktemp -d) || { werr "Нет места на сервере"; return; }
   # Обратные записи — параллельно: до 40 адресов не ждут друг друга

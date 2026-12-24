@@ -11,13 +11,13 @@ web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
 }
 # Время ответа каждого запроса: «unix-время<TAB>действие<TAB>мс» — для «Сервер → Скорость панели»
 WEB_TIMES="$BASE_DIR/web-times.log"
-web_one() { # ИМЯ ЗАПРОС
+web_one() { # ИМЯ ЗАПРОС ДЕЙСТВИЕ
   local out er act rid t0 ms
   er=$(mktemp 2>/dev/null) || er=/dev/null
   t0=${EPOCHREALTIME/[.,]/}
   out=$( (web_api "$2") 2>>"$er" ) || true
   ms=$(( (${EPOCHREALTIME/[.,]/} - t0) / 1000 ))
-  act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "?" | tostring) end' <<<"$2" 2>/dev/null) || act="?"
+  act="${3:-?}"
   printf '%s\t%s\t%s\n' "${EPOCHSECONDS:-$(date +%s)}" "$act" "$ms" >>"$WEB_TIMES" 2>/dev/null || true
   rid="${1%.json}"; rid="${rid: -6}"
   [[ "$er" == /dev/null ]] || { web_errlog "$rid" "$act" "$er"; rm -f "$er"; }
@@ -26,18 +26,29 @@ web_one() { # ИМЯ ЗАПРОС
     printf '%s #%s %s: пустой или испорченный ответ\n' "$(date -Is)" "$rid" "$act" >>"$WEB_LOG"
     out=$(jq -cn --arg a "${act#pre:}" --arg r "$rid" '{error: "Сервер не смог выполнить запрос — попробуйте ещё раз. Если повторится, сообщите администратору код \($r)", rid: $r, act: $a}')
   fi
-  adm_log_req "$2" "$out" 2>/dev/null || true
+  # Сначала ответ человеку, потом журнал действий
   printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
+  [[ "$act" != adm_* ]] || adm_log_req "$2" "$out" 2>/dev/null || true
 }
 # Ждём только свои запросы: «wait» без номеров ждал бы и inotifywait службы (он не кончается никогда)
 web_handle() {
   local f id q act n=0 p
-  local -a pids=()
+  local -a pids=() run=()
   exec 7>"$BASE_DIR/web.lock"
   flock -n 7 || return 0
   export MB_RES_CACHE=1
   mkdir -p "$HOOK_DIR/resp"
-  while compgen -G "$HOOK_DIR/req/*.json" >/dev/null && (( n < 500 )); do
+  while (( n < 500 )); do
+    if ! compgen -G "$HOOK_DIR/req/*.json" >/dev/null; then
+      # Новых запросов нет, но читающие ещё выполняются: ждём и их, и новые запросы. Раньше новый запрос
+      # стоял, пока не закончится самый долгий из начатых («Обзор» держал открытие письма)
+      run=()
+      for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && run+=("$p"); done
+      pids=("${run[@]}")
+      (( ${#pids[@]} > 0 )) || break
+      if [[ -n "${IW_PID:-}" ]] && kill -0 "$IW_PID" 2>/dev/null; then read -r -t 0.05 _ <&"${IW[0]}" || true; else sleep 0.03; fi
+      continue
+    fi
     for f in "$HOOK_DIR"/req/*.json; do
       [[ -f "$f" ]] || continue
       n=$(( n + 1 ))
@@ -45,19 +56,19 @@ web_handle() {
       act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "me" | tostring) end' <<<"$q" 2>/dev/null) || act=""
       if [[ -n "$act" && "$WEB_RO" == *" $act "* ]]; then
         while :; do
-          local -a run=()
+          run=()
           for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && run+=("$p"); done
           pids=("${run[@]}")
           (( ${#pids[@]} >= 4 )) || break
           wait -n "${pids[@]}" 2>/dev/null || sleep 0.02
         done
-        web_one "$id" "$q" 7>&- &
+        web_one "$id" "$q" "$act" 7>&- &
         pids+=("$!")
       else
         (( ${#pids[@]} == 0 )) || wait "${pids[@]}" 2>/dev/null
         pids=()
         # Без блокировки у потомков: долгая фоновая работа действия иначе держала бы её и останавливала службу
-        web_one "$id" "$q" 7>&-
+        web_one "$id" "$q" "$act" 7>&-
       fi
     done
   done
@@ -82,7 +93,7 @@ web_serve() {
     if [[ -n "${IW_PID:-}" ]] && kill -0 "$IW_PID" 2>/dev/null; then
       # Событие — новый запрос; остальные события пачки выбираем: web_handle и так возьмёт все файлы
       read -r -t 60 ev <&"${IW[0]}" || true
-      while read -r -t 0.01 ev <&"${IW[0]}"; do :; done
+      while read -r -t 0 <&"${IW[0]}" && read -r -t 1 ev <&"${IW[0]}"; do :; done
     else
       sleep 0.1
     fi
@@ -180,8 +191,13 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
 
 web_api() {
   local q="$1" uid nm act args role=none box out rc=0 a np x
-  uid=$(jq -r '.uid // empty' <<<"$q"); nm=$(jq -r '.name // empty' <<<"$q")
-  act=$(jq -r '.action // "me"' <<<"$q"); args=$(jq -c '.args // {} | if type == "object" then . else {} end' <<<"$q")
+  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос)
+  local -a H=()
+  mapfile -t H < <(jq -r '(.args | if type == "object" then . else {} end) as $a
+    | def s: tostring | gsub("[\\r\\n]"; " ");
+      (.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
+      (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor), ($a.acc // "" | s | ascii_downcase), ($a | tojson)' <<<"$q")
+  uid="${H[0]:-}"; nm="${H[1]:-}"; act="${H[2]:-}"; args="${H[8]:-{\}}"
   # Несколько читающих запросов одним (первый экран): каждый — как отдельный, параллельно
   if [[ "$act" == multi ]]; then
     local mt i n sub
@@ -201,16 +217,15 @@ web_api() {
     rm -rf "$mt"; return
   fi
   # До входа: сайт без MAX
-  if [[ -n "$(jq -r '.pre // empty' <<<"$q")" ]]; then
-    printf '%s pre %s\n' "$(date -Is)" "$(jq -r '.pre' <<<"$q")" >&2
-    web_pre "$(jq -r '.pre' <<<"$q")" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
+  if [[ -n "${H[3]:-}" ]]; then
+    printf '%s pre %s\n' "$(date -Is)" "${H[3]}" >&2
+    web_pre "${H[3]}" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
   fi
   # Вход на сайте паролем ящика: действует, пока пароль не сменили
   local wbox wiat WEB_WBOX="" WEB_RIP=""
-  WEB_RIP=$(jq -r '.ip // "" | sub("^::ffff:"; "")' <<<"$q"); [[ "$WEB_RIP" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || WEB_RIP=""
-  wbox=$(jq -r '.wbox // "" | ascii_downcase' <<<"$q")
+  WEB_RIP="${H[4]:-}"; [[ "$WEB_RIP" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || WEB_RIP=""
+  wbox="${H[5]:-}"; wiat="${H[6]:-0}"
   if [[ -n "$wbox" ]]; then
-    wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
     valid_email "$wbox" && [[ -n "$(mb_resolve "$wbox")" ]] || { werr auth; return; }
     web_sess_ok "$wbox" "$wiat" || { werr auth; return; }
     WEB_WBOX="$wbox"
@@ -225,7 +240,6 @@ web_api() {
   [[ -z "$wbox" && " $MAX_ADMINS " == *" $uid "* ]] && role="admin"
   # Вход администратора на сайте через MAX — тоже не дольше суток (в самом MAX сессия своя, без iat)
   if [[ -z "$wbox" && "$role" == admin ]]; then
-    wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
     (( wiat == 0 || $(date +%s) - wiat <= ADM_WEB_TTL )) || { werr auth; return; }
   fi
   if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
@@ -235,7 +249,7 @@ web_api() {
   local WEB_DOMS=""
   if [[ "$role" == user ]]; then WEB_DOMS=$(dadm_doms "$box"); [[ -z "$WEB_DOMS" ]] || role=dadmin; fi
   # Общий ящик (info@, sales@): письма читает и разбирает любой участник
-  x=$(jq -r '.acc // "" | ascii_downcase' <<<"$args")
+  x="${H[7]:-}"
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
     # Сводка ящика («Мой ящик» в переключателе) — только для своих привязанных, не для общих
     if [[ "$act" =~ ^(mymails|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; }; then :
@@ -840,10 +854,14 @@ web_api() {
 # Карточка ящика для панели (JSON); full — с полями для администратора
 web_box() {
   local a="$1" id acc info fw vac vt napp sig user="" ul
+  local bsf
   id=$(mb_resolve "$a")
-  acc=$(st_acc_get "$id" || echo '{}')
+  # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
+  exec {bsf}< <(box_stats "$id"; echo)
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
-      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"]]')" 2>/dev/null || echo '{}')
+      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
+  acc=$(jq -c '.methodResponses[4][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$info" 2>/dev/null)
+  [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
   vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
   vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
@@ -852,7 +870,8 @@ web_box() {
   local w="" doms un="" tot="" lts="" lfrom="" pts sigl
   sigl=$(sig_logo_of "$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].htmlSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)")
   if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
-  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
+  IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
+  exec {bsf}<&-
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
@@ -905,7 +924,7 @@ web_myconn() { # АДРЕС ARGS
     ip|unblock)
       [[ -n "$ip" ]] || { jq -cn '{ip: "", blocked: false}'; return; }
       if ip_private "$ip"; then jq -cn --arg i "$ip" '{ip: $i, blocked: false, local: true}'; return; fi
-      st_cli query blockedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
+      st_list BlockedIp address | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
       for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
         grep -qwF -- "$ip" < <(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p') && bl=true
       done

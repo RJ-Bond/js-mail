@@ -175,7 +175,7 @@ st_domains() {
   if [[ "${MB_RES_CACHE:-0}" == "1" && -s "$ST_DOM_FILE" ]] && (( $(date +%s) - $(stat -c %Y "$ST_DOM_FILE" 2>/dev/null || echo 0) < 60 )); then
     cat "$ST_DOM_FILE"; return 0
   fi
-  out=$(st_cli query domain --fields id,name --json 2>/dev/null | jq -r '[.id, .name] | @tsv' 2>/dev/null)
+  out=$(st_list Domain id,name | jq -r '[.id, .name] | @tsv' 2>/dev/null)
   if [[ "${MB_RES_CACHE:-0}" == "1" && -n "$out" ]]; then printf '%s\n' "$out" >"$ST_DOM_FILE.$$" && mv -f "$ST_DOM_FILE.$$" "$ST_DOM_FILE"; fi
   [[ -z "$out" ]] || printf '%s\n' "$out"
 }

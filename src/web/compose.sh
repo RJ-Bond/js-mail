@@ -27,7 +27,7 @@ mb_blob() {
   if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
   else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
   url="http://stalwart-mail:8080/jmap/download/$1/$2/$(jq -rn --arg n "$3" '$n | @uri')?accept=$(jq -rn --arg t "$4" '$t | @uri')"
-  printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | docker exec -i stalwart-mail curl -sS -f -m 180 -K -
+  printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | st_curl -sS -f -m 180
 }
 
 # mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.

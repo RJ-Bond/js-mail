@@ -54,6 +54,14 @@ try {
   check("CSP: в script-src нет 'unsafe-inline'", !scr.includes("unsafe-inline"), scr);
   check("CSP: MAX-скрипт разрешён", scr.includes("https://st.max.ru"));
 
+  // Страница сжата: Brotli, для старых браузеров — gzip, повторно — 304
+  for (const [ae, ce] of [["gzip, deflate, br", "br"], ["gzip", "gzip"]]) {
+    const z = await fetch(base, { headers: { "Accept-Encoding": ae } });
+    check("страница сжата: " + ce, z.headers.get("content-encoding") === ce && (await z.text()).includes(INL), z.headers.get("content-encoding"));
+  }
+  const p3 = await fetch(base, { headers: { "If-None-Match": pg.headers.get("etag") } });
+  check("страница не изменилась — 304", p3.status === 304, String(p3.status));
+
   // 2. Вход паролем: токен — только в cookie с HttpOnly, странице — метка c.
   let r = await post({ pre: "wlogin", args: { a: "user@example.org", pass: "good" } });
   let o = await r.json();

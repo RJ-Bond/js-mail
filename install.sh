@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.59"
+JS_VERSION="1.36.60"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1597,7 +1597,7 @@ st_domains() {
   if [[ "${MB_RES_CACHE:-0}" == "1" && -s "$ST_DOM_FILE" ]] && (( $(date +%s) - $(stat -c %Y "$ST_DOM_FILE" 2>/dev/null || echo 0) < 60 )); then
     cat "$ST_DOM_FILE"; return 0
   fi
-  out=$(st_cli query domain --fields id,name --json 2>/dev/null | jq -r '[.id, .name] | @tsv' 2>/dev/null)
+  out=$(st_list Domain id,name | jq -r '[.id, .name] | @tsv' 2>/dev/null)
   if [[ "${MB_RES_CACHE:-0}" == "1" && -n "$out" ]]; then printf '%s\n' "$out" >"$ST_DOM_FILE.$$" && mv -f "$ST_DOM_FILE.$$" "$ST_DOM_FILE"; fi
   [[ -z "$out" ]] || printf '%s\n' "$out"
 }
@@ -4241,7 +4241,7 @@ addr_taken() {
   [[ -n "$(mb_resolve "$a")" ]] && return 0
   did=$(st_domain_id "${a#*@}")
   [[ -n "$did" ]] || return 1
-  st_cli query account --where text="${a%@*}" --fields aliases --json 2>/dev/null \
+  st_acc_list aliases \
     | jq -e --arg n "${a%@*}" --arg d "$did" 'select(any(.aliases // {} | .[]; .name == $n and .domainId == $d))' >/dev/null 2>&1
 }
 
@@ -17586,7 +17586,9 @@ APPEOF
   # Превью ссылки в мессенджерах (og:…): адрес сайта и домен почты
   local hh="$MAIL_HOSTNAME" dd="${MAIL_DOMAIN:-$MAIL_HOSTNAME}"
   [[ "$hh" =~ ^[A-Za-z0-9.-]+$ ]] || hh=""; [[ "$dd" =~ ^[A-Za-z0-9.-]+$ ]] || dd="$hh"
-  sed -i -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
+  # Строки, где только комментарий, браузеру не нужны: страница легче на десятую часть (tests/ui/run.mjs убирает их так же)
+  sed -i -e '/^[[:space:]]*\/\/ /d' -e '/^[[:space:]]*\/\*[^*]*\*\/[[:space:]]*$/d' \
+    -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
   mv "$HOOK_DIR/app/index.html.tmp" "$HOOK_DIR/app/index.html"
   # https://почта/.well-known/security.txt (RFC 9116): куда сообщить об уязвимости. Срок (Expires)
   # приёмник дописывает сам при каждом запросе — файл не «протухает» без обновлений
@@ -17897,13 +17899,13 @@ web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
 }
 # Время ответа каждого запроса: «unix-время<TAB>действие<TAB>мс» — для «Сервер → Скорость панели»
 WEB_TIMES="$BASE_DIR/web-times.log"
-web_one() { # ИМЯ ЗАПРОС
+web_one() { # ИМЯ ЗАПРОС ДЕЙСТВИЕ
   local out er act rid t0 ms
   er=$(mktemp 2>/dev/null) || er=/dev/null
   t0=${EPOCHREALTIME/[.,]/}
   out=$( (web_api "$2") 2>>"$er" ) || true
   ms=$(( (${EPOCHREALTIME/[.,]/} - t0) / 1000 ))
-  act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "?" | tostring) end' <<<"$2" 2>/dev/null) || act="?"
+  act="${3:-?}"
   printf '%s\t%s\t%s\n' "${EPOCHSECONDS:-$(date +%s)}" "$act" "$ms" >>"$WEB_TIMES" 2>/dev/null || true
   rid="${1%.json}"; rid="${rid: -6}"
   [[ "$er" == /dev/null ]] || { web_errlog "$rid" "$act" "$er"; rm -f "$er"; }
@@ -17912,18 +17914,29 @@ web_one() { # ИМЯ ЗАПРОС
     printf '%s #%s %s: пустой или испорченный ответ\n' "$(date -Is)" "$rid" "$act" >>"$WEB_LOG"
     out=$(jq -cn --arg a "${act#pre:}" --arg r "$rid" '{error: "Сервер не смог выполнить запрос — попробуйте ещё раз. Если повторится, сообщите администратору код \($r)", rid: $r, act: $a}')
   fi
-  adm_log_req "$2" "$out" 2>/dev/null || true
+  # Сначала ответ человеку, потом журнал действий
   printf '%s' "$out" >"$HOOK_DIR/resp/$1.tmp" && mv "$HOOK_DIR/resp/$1.tmp" "$HOOK_DIR/resp/$1"
+  [[ "$act" != adm_* ]] || adm_log_req "$2" "$out" 2>/dev/null || true
 }
 # Ждём только свои запросы: «wait» без номеров ждал бы и inotifywait службы (он не кончается никогда)
 web_handle() {
   local f id q act n=0 p
-  local -a pids=()
+  local -a pids=() run=()
   exec 7>"$BASE_DIR/web.lock"
   flock -n 7 || return 0
   export MB_RES_CACHE=1
   mkdir -p "$HOOK_DIR/resp"
-  while compgen -G "$HOOK_DIR/req/*.json" >/dev/null && (( n < 500 )); do
+  while (( n < 500 )); do
+    if ! compgen -G "$HOOK_DIR/req/*.json" >/dev/null; then
+      # Новых запросов нет, но читающие ещё выполняются: ждём и их, и новые запросы. Раньше новый запрос
+      # стоял, пока не закончится самый долгий из начатых («Обзор» держал открытие письма)
+      run=()
+      for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && run+=("$p"); done
+      pids=("${run[@]}")
+      (( ${#pids[@]} > 0 )) || break
+      if [[ -n "${IW_PID:-}" ]] && kill -0 "$IW_PID" 2>/dev/null; then read -r -t 0.05 _ <&"${IW[0]}" || true; else sleep 0.03; fi
+      continue
+    fi
     for f in "$HOOK_DIR"/req/*.json; do
       [[ -f "$f" ]] || continue
       n=$(( n + 1 ))
@@ -17931,19 +17944,19 @@ web_handle() {
       act=$(jq -r 'if (.pre // "") != "" then "pre:" + (.pre | tostring) else (.action // "me" | tostring) end' <<<"$q" 2>/dev/null) || act=""
       if [[ -n "$act" && "$WEB_RO" == *" $act "* ]]; then
         while :; do
-          local -a run=()
+          run=()
           for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && run+=("$p"); done
           pids=("${run[@]}")
           (( ${#pids[@]} >= 4 )) || break
           wait -n "${pids[@]}" 2>/dev/null || sleep 0.02
         done
-        web_one "$id" "$q" 7>&- &
+        web_one "$id" "$q" "$act" 7>&- &
         pids+=("$!")
       else
         (( ${#pids[@]} == 0 )) || wait "${pids[@]}" 2>/dev/null
         pids=()
         # Без блокировки у потомков: долгая фоновая работа действия иначе держала бы её и останавливала службу
-        web_one "$id" "$q" 7>&-
+        web_one "$id" "$q" "$act" 7>&-
       fi
     done
   done
@@ -17968,7 +17981,7 @@ web_serve() {
     if [[ -n "${IW_PID:-}" ]] && kill -0 "$IW_PID" 2>/dev/null; then
       # Событие — новый запрос; остальные события пачки выбираем: web_handle и так возьмёт все файлы
       read -r -t 60 ev <&"${IW[0]}" || true
-      while read -r -t 0.01 ev <&"${IW[0]}"; do :; done
+      while read -r -t 0 <&"${IW[0]}" && read -r -t 1 ev <&"${IW[0]}"; do :; done
     else
       sleep 0.1
     fi
@@ -18066,8 +18079,13 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
 
 web_api() {
   local q="$1" uid nm act args role=none box out rc=0 a np x
-  uid=$(jq -r '.uid // empty' <<<"$q"); nm=$(jq -r '.name // empty' <<<"$q")
-  act=$(jq -r '.action // "me"' <<<"$q"); args=$(jq -c '.args // {} | if type == "object" then . else {} end' <<<"$q")
+  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос)
+  local -a H=()
+  mapfile -t H < <(jq -r '(.args | if type == "object" then . else {} end) as $a
+    | def s: tostring | gsub("[\\r\\n]"; " ");
+      (.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
+      (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor), ($a.acc // "" | s | ascii_downcase), ($a | tojson)' <<<"$q")
+  uid="${H[0]:-}"; nm="${H[1]:-}"; act="${H[2]:-}"; args="${H[8]:-{\}}"
   # Несколько читающих запросов одним (первый экран): каждый — как отдельный, параллельно
   if [[ "$act" == multi ]]; then
     local mt i n sub
@@ -18087,16 +18105,15 @@ web_api() {
     rm -rf "$mt"; return
   fi
   # До входа: сайт без MAX
-  if [[ -n "$(jq -r '.pre // empty' <<<"$q")" ]]; then
-    printf '%s pre %s\n' "$(date -Is)" "$(jq -r '.pre' <<<"$q")" >&2
-    web_pre "$(jq -r '.pre' <<<"$q")" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
+  if [[ -n "${H[3]:-}" ]]; then
+    printf '%s pre %s\n' "$(date -Is)" "${H[3]}" >&2
+    web_pre "${H[3]}" "$(jq -r '.ip // ""' <<<"$q")" "$args"; return
   fi
   # Вход на сайте паролем ящика: действует, пока пароль не сменили
   local wbox wiat WEB_WBOX="" WEB_RIP=""
-  WEB_RIP=$(jq -r '.ip // "" | sub("^::ffff:"; "")' <<<"$q"); [[ "$WEB_RIP" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || WEB_RIP=""
-  wbox=$(jq -r '.wbox // "" | ascii_downcase' <<<"$q")
+  WEB_RIP="${H[4]:-}"; [[ "$WEB_RIP" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] || WEB_RIP=""
+  wbox="${H[5]:-}"; wiat="${H[6]:-0}"
   if [[ -n "$wbox" ]]; then
-    wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
     valid_email "$wbox" && [[ -n "$(mb_resolve "$wbox")" ]] || { werr auth; return; }
     web_sess_ok "$wbox" "$wiat" || { werr auth; return; }
     WEB_WBOX="$wbox"
@@ -18111,7 +18128,6 @@ web_api() {
   [[ -z "$wbox" && " $MAX_ADMINS " == *" $uid "* ]] && role="admin"
   # Вход администратора на сайте через MAX — тоже не дольше суток (в самом MAX сессия своя, без iat)
   if [[ -z "$wbox" && "$role" == admin ]]; then
-    wiat=$(jq -r '.iat // 0 | tonumber? // 0 | floor' <<<"$q")
     (( wiat == 0 || $(date +%s) - wiat <= ADM_WEB_TTL )) || { werr auth; return; }
   fi
   if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
@@ -18121,7 +18137,7 @@ web_api() {
   local WEB_DOMS=""
   if [[ "$role" == user ]]; then WEB_DOMS=$(dadm_doms "$box"); [[ -z "$WEB_DOMS" ]] || role=dadmin; fi
   # Общий ящик (info@, sales@): письма читает и разбирает любой участник
-  x=$(jq -r '.acc // "" | ascii_downcase' <<<"$args")
+  x="${H[7]:-}"
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
     # Сводка ящика («Мой ящик» в переключателе) — только для своих привязанных, не для общих
     if [[ "$act" =~ ^(mymails|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; }; then :
@@ -18726,10 +18742,14 @@ web_api() {
 # Карточка ящика для панели (JSON); full — с полями для администратора
 web_box() {
   local a="$1" id acc info fw vac vt napp sig user="" ul
+  local bsf
   id=$(mb_resolve "$a")
-  acc=$(st_acc_get "$id" || echo '{}')
+  # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
+  exec {bsf}< <(box_stats "$id"; echo)
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
-      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"]]')" 2>/dev/null || echo '{}')
+      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
+  acc=$(jq -c '.methodResponses[4][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$info" 2>/dev/null)
+  [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
   vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
   vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
@@ -18738,7 +18758,8 @@ web_box() {
   local w="" doms un="" tot="" lts="" lfrom="" pts sigl
   sigl=$(sig_logo_of "$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].htmlSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)")
   if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
-  IFS=$'\t' read -r un tot lts lfrom < <(box_stats "$id"; echo) || true
+  IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
+  exec {bsf}<&-
   doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
@@ -18791,7 +18812,7 @@ web_myconn() { # АДРЕС ARGS
     ip|unblock)
       [[ -n "$ip" ]] || { jq -cn '{ip: "", blocked: false}'; return; }
       if ip_private "$ip"; then jq -cn --arg i "$ip" '{ip: $i, blocked: false, local: true}'; return; fi
-      st_cli query blockedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
+      st_list BlockedIp address | jq -e --arg i "$ip" 'select(.address == $i or (.address | startswith($i + "/")))' >/dev/null 2>&1 && bl=true
       for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
         grep -qwF -- "$ip" < <(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p') && bl=true
       done
@@ -19133,7 +19154,7 @@ mb_blob() {
   if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
   else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
   url="http://stalwart-mail:8080/jmap/download/$1/$2/$(jq -rn --arg n "$3" '$n | @uri')?accept=$(jq -rn --arg t "$4" '$t | @uri')"
-  printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | docker exec -i stalwart-mail curl -sS -f -m 180 -K -
+  printf '%s\nurl = %s\n' "$auth" "$(curl_cfg_q "$url")" | st_curl -sS -f -m 180
 }
 
 # mb_mail_send — отправить письмо от имени ящика: АДРЕС ARGS(JSON: to, cc, subj, text, re, fwd, at). Ошибка — в MS_ERR.
@@ -19545,9 +19566,17 @@ snooze_tick() {
 
 # ---- Вложения с устройства: файл приходит в hook (/up), здесь уходит в Stalwart. УЧЁТКА ФАЙЛ ТИП → blobId
 mb_upload() {
-  local auth tmp="/tmp/jsm-up-$$-$RANDOM"
+  local auth rc ST_IP tmp="/tmp/jsm-up-$$-$RANDOM"
   if [[ -n "$STALWART_API_KEY" ]]; then auth="header = $(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")"
   else auth="user = $(curl_cfg_q "$STALWART_ADMIN_USER:$STALWART_INIT_PASS")"; fi
+  if st_addr; then
+    # Файл лежит на хосте — отправляем сразу, без копии в контейнер
+    rc=0
+    auth=$(printf '%s\nheader = %s\n' "$auth" "$(curl_cfg_q "Content-Type: $3")" | curl -q -sS -f -m 300 --connect-timeout 3 --noproxy '*' --connect-to "stalwart-mail:8080:$ST_IP:8080" \
+      -K - --data-binary "@$2" "http://stalwart-mail:8080/jmap/upload/$1/") || rc=$?
+    (( rc != 0 )) || jq -r '.blobId // empty' <<<"$auth"
+    return "$rc"
+  fi
   docker exec -i stalwart-mail sh -c "cat > $tmp" <"$2" || return 1
   printf '%s\nheader = %s\ndata-binary = "@%s"\nurl = %s\n' "$auth" "$(curl_cfg_q "Content-Type: $3")" "$tmp" "$(curl_cfg_q "http://stalwart-mail:8080/jmap/upload/$1/")" \
     | docker exec -i stalwart-mail sh -c "curl -sS -f -m 300 -K -; rc=\$?; rm -f $tmp; exit \$rc" | jq -r '.blobId // empty'
@@ -20278,7 +20307,7 @@ web_boxes() {
   local acc users doms
   reg_load
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
-  acc=$(st_cli query account --fields 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' --json 2>/dev/null || true)
+  acc=$(st_acc_list 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
   # Привязанный ящик → чей он (основной ящик владельца)
   local lk; lk=$( { [[ -r "$BOX_LINKS" ]] && awk -F'\t' '{ print $2 "\t" $1 }' "$BOX_LINKS"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
@@ -20404,25 +20433,40 @@ passport_calc() {
 web_dash() {
   local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
   local since rs si
-  for c in npm stalwart-mail "$(web_cont)"; do
+  # Долгое (Docker, очередь) — одновременно с остальным
+  local fsys fq
+  exec {fsys}< <(sys_json 2>/dev/null || echo null)
+  exec {fq}< <(st_count QueuedMessage)
+  # Все контейнеры — одним вопросом к Docker: каждый отдельный стоит около 40 мс
+  local wbc ins
+  wbc=$(web_cont)
+  ins=$(docker inspect -f '{{.Name}}|{{.State.Running}}|{{.State.StartedAt}}|{{.RestartCount}}' npm stalwart-mail "$wbc" 2>/dev/null || true)
+  for c in npm stalwart-mail "$wbc"; do
     case "$c" in npm) n="NPM" ;; stalwart-mail) n="Почта" ;; *) n="$(web_label)" ;; esac
-    if container_running "$c"; then ok=true; else ok=false; fi
-    si=$(docker inspect -f '{{.State.StartedAt}}|{{.RestartCount}}' "$c" 2>/dev/null || true)
-    since=$(date -d "${si%%|*}" +%s 2>/dev/null || echo 0); rs="${si##*|}"
+    ok=false; since=0; rs=0
+    IFS='|' read -r _ ok si rs < <(grep -F "/$c|" <<<"$ins") || { ok=false; si=""; rs=0; }
+    [[ "$ok" == true ]] || ok=false
+    [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
     svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
   done
+  # Обе службы — одним вызовом systemctl; ответ — блоками, порядок свой
+  ins=$(systemctl show -p Id -p ActiveState -p ActiveEnterTimestamp -p NRestarts fail2ban js-mail-bot 2>/dev/null \
+    | awk -F= '$1 == "" { if (id != "") print id "|" st "|" ts "|" nr; id = st = ts = nr = ""; next } { v = substr($0, length($1) + 2) }
+        $1 == "Id" { id = v } $1 == "ActiveState" { st = v } $1 == "ActiveEnterTimestamp" { ts = v } $1 == "NRestarts" { nr = v }
+        END { if (id != "") print id "|" st "|" ts "|" nr }' || true)
   for c in fail2ban js-mail-bot; do
-    if systemctl is-active --quiet "$c"; then ok=true; else ok=false; fi
-    si=$(systemctl show -p ActiveEnterTimestamp --value "$c" 2>/dev/null || true)
-    since=$(date -d "$si" +%s 2>/dev/null || echo 0)
-    rs=$(systemctl show -p NRestarts --value "$c" 2>/dev/null || echo 0)
+    ok=""; since=0; rs=0
+    IFS='|' read -r _ ok si rs < <(grep -F "$c.service|" <<<"$ins") || { ok=""; si=""; rs=0; }
+    if [[ "$ok" == active ]]; then ok=true; else ok=false; fi
+    [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
     n="Fail2ban"; [[ "$c" == js-mail-bot ]] && n="Бот MAX"
     svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
   done
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
   if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
   [[ -r "$BASE_DIR/health-problems" ]] && probs=$(head -n 15 "$BASE_DIR/health-problems" | jq -Rn '[inputs | select(length > 0)]')
-  q=$(st_count QueuedMessage)
+  q=$(cat <&"$fq"); exec {fq}<&-
+  local sysj; sysj=$(cat <&"$fsys"); exec {fsys}<&-
   dl=$(disk_days_left)
   [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
   newv=$(newer_version 2>/dev/null || true)
@@ -20439,7 +20483,7 @@ web_dash() {
     --arg hc "$(health_cats)" --argjson rq "$(req_count)" --argjson mun "$(mu_count)" \
     --argjson bc "$(s3_configured && echo true || echo false)" --arg bl "$last" --arg ssl "$(mail_cert_days)" \
     --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson dh "${dh:-[]}" \
-    --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
+    --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "${sysj:-null}" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
     --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" --arg mon "${MONITOR_URL:+1}" --arg stp "$( [[ -f "$STATUS_OFF" ]] && echo off || jq -r '.state // ""' "$STATUS_JSON" 2>/dev/null)" --argjson os "$(os_upd_json 2>/dev/null || echo null)" \
@@ -20693,7 +20737,7 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
 # Источник — последний вход с каждого IP за 30 дней ($AUTH_IPS); провайдер — по обратной записи IP.
 web_logmap() { # ЯЩИК
   local nm ip t org lmr="" tmp i=0
-  nm=$(st_cli query account --fields name,emailAddress --json 2>/dev/null | jq -r --arg a "${1,,}" 'select((.emailAddress // "" | ascii_downcase) == $a) | .name // empty' | head -n 1 | tr 'A-Z' 'a-z')
+  nm=$(st_acc_list name,emailAddress | jq -r --arg a "${1,,}" 'select((.emailAddress // "" | ascii_downcase) == $a) | .name // empty' | head -n 1 | tr 'A-Z' 'a-z')
   [[ -n "$nm" && -r "$AUTH_IPS" ]] || { jq -cn '{list: [], n: 0}'; return; }
   tmp=$(mktemp -d) || { werr "Нет места на сервере"; return; }
   # Обратные записи — параллельно: до 40 адресов не ждут друг друга
@@ -20752,7 +20796,7 @@ sh_member() { # ОБЩИЙ УЧАСТНИК add|del
   local g u cur new
   g=$(sh_gid "$1"); [[ -n "$g" ]] || { echo "Нет такого общего ящика"; return 1; }
   u=$(mb_resolve "${2,,}"); [[ -n "$u" ]] || { echo "Ящика ${2,,} нет"; return 1; }
-  cur=$(st_cli get account "$u" --json 2>/dev/null | jq -c '.memberGroupIds // {}') || cur='{}'
+  cur=$(st_acc_get "$u" | jq -c '.memberGroupIds // {}') || cur='{}'
   if [[ "$3" == add ]]; then new=$(jq -c --arg g "$g" '. + {($g): true}' <<<"$cur"); else new=$(jq -c --arg g "$g" 'del(.[$g])' <<<"$cur"); fi
   st_cli update account "$u" --json "$(jq -cn --argjson m "$new" '{memberGroupIds: $m}')" >/dev/null 2>&1 || { echo "Stalwart не изменил участников"; return 1; }
   mu_tell "${2,,}" "$(mx_msg "👥" "$( [[ "$3" == add ]] && echo "Вам открыт общий ящик" || echo "Доступ к общему ящику закрыт")" "📮 $(h "$(nolink "${1,,}")")" \
@@ -20843,8 +20887,10 @@ bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 box_lite() {
   local id acc r inb
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
-  acc=$(st_acc_get "$id") || acc="" ; [[ -n "$acc" ]] || acc='{}'
-  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null) || r='{}'
+  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"], ["x:Account/get", {ids: [$i]}, "1"]]')" 2>/dev/null) || r='{}'
+  acc=$(jq -c '.methodResponses[1][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  [[ -n "$acc" ]] || acc=$(st_acc_get "$id") || acc=""
+  [[ -n "$acc" ]] || acc='{}'
   inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
   # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»
   r='{}'
@@ -20984,7 +21030,7 @@ web_sigtpl() {
       while IFS=$'\t' read -r a nm; do
         [[ -n "$a" ]] || continue
         sig_save "$a" "$(sig_tpl_for "$a" "$nm" | jq -r '.text')" "$l" >/dev/null && n=$((n + 1))
-      done < <(st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+      done < <(st_acc_list 'emailAddress,description,@type' \
         | jq -r --arg d "@$d" 'select(."@type" == "User" and ((.emailAddress // "") | ascii_downcase | endswith($d))) | [.emailAddress, (.description // "")] | @tsv')
       out="Подпись по шаблону — у $n $(plural_ru "$n" ящика ящиков ящиков)"
       jq -cn --arg m "$out" '{ok: true, message: $m}' ;;
@@ -21424,7 +21470,7 @@ bot_user_box() { # UID АДРЕС
   local uid="$1" a="$2" id acc used q info fw vac w wb
   local -a L=() rows=()
   id=$(mb_resolve "$a")
-  acc=$(st_cli get account "$id" --json 2>/dev/null || echo '{}')
+  acc=$(st_acc_get "$id" || echo '{}')
   used=$(jq -r '.usedDiskQuota // 0' <<<"$acc"); q=$(jq -r '.quotas.maxDiskQuota // 0' <<<"$acc")
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"]]')" 2>/dev/null || true)
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
@@ -22512,7 +22558,7 @@ web_queue() {
   op=$(jq -r '.op // "list"' <<<"$1"); id=$(jq -r '.id // "" | tostring' <<<"$1")
   case "$op" in
     list)
-      st_cli query queuedmessage --fields id,createdAt,nextRetry,returnPath,size,recipients --json 2>/dev/null \
+      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients \
         | jq -sc "$JQ_TS"'[.[] | select(.id) | {id, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
             rc: [(.recipients // {}) | to_entries[] | {a: .key, st: (.value.status["@type"] // "?"),
               err: ((.value.status.errorMessage // .value.status.responseMessage // .value.status.reason // .value.status.details // "") | tostring | .[0:400]),
@@ -22601,7 +22647,7 @@ web_sendlog() { # ARGS{h: 24|72|168, q: часть адреса}
 # Свои адреса никогда не блокируются: в Stalwart (allowedip) и во всех джейлах Fail2ban
 f2b_allow_write() {
   local ips
-  ips=$(st_cli query allowedip --fields address,reason --json 2>/dev/null | jq -r 'select((.reason // "") | startswith("js-mail: свой")) | .address' 2>/dev/null | paste -sd' ' -)
+  ips=$(st_list AllowedIp address,reason | jq -r 'select((.reason // "") | startswith("js-mail: свой")) | .address' 2>/dev/null | paste -sd' ' -)
   if [[ -n "$ips" ]]; then
     printf '# Создано js-mail: свои адреса (мини-приложение → Защита)\n[DEFAULT]\nignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 %s\n' "$ips" >/etc/fail2ban/jail.d/js-mail-allow.local
   else rm -f /etc/fail2ban/jail.d/js-mail-allow.local; fi
@@ -22612,9 +22658,9 @@ web_ips() {
   op=$(jq -r '.op // "list"' <<<"$1"); ip=$(jq -r '.ip // "" | gsub("\\s"; "")' <<<"$1")
   case "$op" in
     list)
-      bl=$(st_cli query blockedip --fields id,address,reason,createdAt,expiresAt --json 2>/dev/null \
+      bl=$(st_list BlockedIp id,address,reason,createdAt,expiresAt \
         | jq -sc "$JQ_TS"'[.[] | select(.address) | {id, ip: .address, why: (.reason // "other"), ts: (.createdAt | ts), till: (.expiresAt | ts), src: "st"}]' 2>/dev/null) || bl='[]'
-      al=$(st_cli query allowedip --fields id,address,reason,createdAt --json 2>/dev/null \
+      al=$(st_list AllowedIp id,address,reason,createdAt \
         | jq -sc "$JQ_TS"'[.[] | select(.address) | {id, ip: .address, note: (.reason // "" | sub("^js-mail: свой ?(— )?"; "")), ts: (.createdAt | ts), sys: ((.reason // "") == "js-mail: local network")}]' 2>/dev/null) || al='[]'
       f2b=""
       for jail in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
@@ -22652,7 +22698,7 @@ web_ips() {
     allow)
       [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}(/[0-9]{1,3})?$ ]] || { werr "Это не похоже на IP"; return; }
       id=$(jq -r '.note // "" | gsub("[\\t\\r\\n]"; " ") | .[0:60]' <<<"$1")
-      st_cli query allowedip --fields address --json 2>/dev/null | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
+      st_list AllowedIp address | jq -e --arg i "$ip" 'select(.address == $i)' >/dev/null 2>&1 \
         && { werr "$ip уже в списке своих"; return; }
       out=$(st_cli create allowedip --field address="$ip" --field "reason=js-mail: свой${id:+ — $id}" 2>&1) || { werr "Stalwart не добавил адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }
       st_bl_reload
@@ -22828,7 +22874,7 @@ web_stats() {
     --arg s "$( [[ -r "$f" ]] && awk '{ s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$f")" \
     --arg ps "$( [[ -r "$STATS_DIR/$pm" ]] && awk '$1 ~ /^(in|out|spam|rcpt|ban)$/ { s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$STATS_DIR/$pm")" \
     --arg b0 "$(cat "$STATS_DIR/boxes-$pm" 2>/dev/null)" --arg b1 "$(cat "$STATS_DIR/boxes-$mon" 2>/dev/null)" \
-    --arg cur "$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
+    --arg cur "$(st_acc_list emailAddress,usedDiskQuota | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
     --arg ms "$(find "$STATS_DIR" -maxdepth 1 -name '20[0-9][0-9]-[0-9][0-9]' -printf '%f\n' 2>/dev/null | sort -r | head -n 12)" '
     def kv: split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] | tonumber? // 0)}) | add // {};
     def top(p): to_entries | map(select(.key | startswith(p)) | {a: (.key | ltrimstr(p) | ascii_downcase), n: .value}) | sort_by(-.n);
@@ -23001,7 +23047,7 @@ tpl_apply() { # ID АДРЕС — подпись и общие ящики из �
   t=$(tpl_list | jq -c --arg i "$1" '.[] | select(.id == $i)'); [[ -n "$t" ]] || return 1
   sg=$(jq -r '.sig // ""' <<<"$t")
   if [[ -n "$sg" ]]; then
-    nm=$(st_cli get account "$(mb_resolve "$a")" --json 2>/dev/null | jq -r '.description // ""')
+    nm=$(st_acc_get "$(mb_resolve "$a")" | jq -r '.description // ""')
     sg="${sg//\{name\}/$nm}"; sg="${sg//\{addr\}/$a}"
     sig_save "$a" "$sg" keep >/dev/null 2>&1 || true
   fi
@@ -25671,7 +25717,7 @@ function api(req, res) {
         return jsonz(req, res, o);
       }
       if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя' }); }
-      setTimeout(tick, Date.now() - t0 < 3000 ? 40 : 150);
+      setTimeout(tick, Date.now() - t0 < 3000 ? 12 : 100);
     });
     tick();
   });
@@ -25937,22 +25983,31 @@ http.createServer((req, res) => {
   if (WEB && url.startsWith(APP)) {
     const rest = url.slice(APP.length);
     if (req.method === 'GET' && (rest === '' || rest === 'index.html')) {
-      // Страница ~0,5 МБ: отдаём сжатой и с ETag — повторное открытие получает «304, не изменилась»
+      // Страница больше мегабайта: отдаём сжатой (Brotli, если браузер умеет, — на четверть легче gzip) и с ETag — повторное открытие получает «304, не изменилась»
       let st;
       try { st = fs.statSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
       const key = st.mtimeMs + ':' + st.size;
       if (!PAGE || PAGE.key !== key) {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-        PAGE = { key, html, csp: cspFor(String(html)), gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        PAGE = { key, html, csp: cspFor(String(html)), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
-        PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
+        PAGE.root = { html: rh, etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
       const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
       const hd = { 'Content-Security-Policy': P === PAGE ? PAGE.csp : PAGE.csp.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
       if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
-      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      // Сжимаем один раз, при первом обращении
+      const ae = String(req.headers['accept-encoding'] || '');
+      if (/\bbr\b/.test(ae)) {
+        if (!P.br) P.br = zlib.brotliCompressSync(P.html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: P.html.length } });
+        return send(res, 200, 'text/html; charset=utf-8', P.br, Object.assign(hd, { 'Content-Encoding': 'br' }));
+      }
+      if (/\bgzip\b/.test(ae)) {
+        if (!P.gz) P.gz = zlib.gzipSync(P.html, { level: 9 });
+        return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      }
       return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
@@ -29361,22 +29416,20 @@ mb_addr() {
 }
 
 # Адрес → id учётной записи в Stalwart (пусто, если нет)
-# Каждый поиск — два вызова CLI Stalwart (~0,6 с). Обработчик сайта (MB_RES_CACHE=1) запоминает
+# Поиск — по списку учётных записей. Обработчик сайта (MB_RES_CACHE=1) запоминает
 # найденные ящики: внутри запроса — в памяти, между запросами — на минуту в файле. Удаление и
 # переименование ящика файл сбрасывают; ненайденное не запоминается.
 MB_RES_FILE="$BASE_DIR/mb-resolve.cache"
 declare -gA MB_RES_MEMO=()
 mb_resolve() {
-  local addr="$1" did id
+  local addr="$1" id
   [[ "$addr" == ?*@?* ]] || return 0
   if [[ "${MB_RES_CACHE:-0}" == "1" ]]; then
     if [[ -n "${MB_RES_MEMO[$addr]:-}" ]]; then printf '%s\n' "${MB_RES_MEMO[$addr]}"; return 0; fi
     id=$(awk -v a="$addr" -v t=$(( $(date +%s) - 60 )) '$1 == a && $3 >= t { i = $2 } END { print i }' "$MB_RES_FILE" 2>/dev/null)
     if [[ -n "$id" ]]; then MB_RES_MEMO[$addr]="$id"; printf '%s\n' "$id"; return 0; fi
   fi
-  did=$(st_domain_id "${addr#*@}")
-  [[ -n "$did" ]] || return 0
-  id=$(st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
+  id=$(st_acc_list id,emailAddress \
     | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1)
   if [[ -n "$id" && "${MB_RES_CACHE:-0}" == "1" && "$id" =~ ^[A-Za-z0-9]+$ ]]; then
     MB_RES_MEMO[$addr]="$id"
@@ -29389,7 +29442,7 @@ mb_resolve() {
 mb_alias_owner() {
   local an="${1%@*}" did
   did=$(st_domain_id "${1#*@}"); [[ -n "$did" ]] || return 0
-  st_cli query account --where text="$an" --fields emailAddress,aliases --json 2>/dev/null \
+  st_acc_list emailAddress,aliases \
     | jq -r --arg n "${an,,}" --arg d "$did" 'select(any(.aliases // {} | .[]; (.name | ascii_downcase) == $n and .domainId == $d)) | .emailAddress' 2>/dev/null | head -n 1 || true
 }
 mb_resolve_forget() { rm -f "$MB_RES_FILE"; MB_RES_MEMO=(); }
@@ -29647,7 +29700,52 @@ mb_quota() {
 # ----------------------------------------------------------------------------
 JMAP_USING='["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission","urn:ietf:params:jmap:vacationresponse","urn:stalwart:jmap"]'
 
-# st_jmap ЗАПРОС — сырой JMAP-запрос; curl из контейнера Stalwart, секреты только через stdin
+# Прямой адрес Stalwart. `docker exec` на каждый запрос — это 50–60 мс, хотя сам Stalwart отвечает за доли
+# миллисекунды; curl с хоста на адрес контейнера в proxy-net — около 7 мс. Адрес помним в файле
+# «id контейнера, pid, IP, время» и отдаём, только пока жив именно тот процесс именно того контейнера
+# (/proc/PID/cgroup): после пересоздания контейнера адрес мог достаться другому, а в запросе — ключ.
+# Прямой путь проверяется настоящим запросом; не вышло (сеть закрыта, ключ не принят) — «-»: через docker exec.
+ST_ADDR_FILE="$BASE_DIR/cache/st-addr"
+st_addr() { # → ST_IP; код 1 — прямого пути нет
+  local cid="" pid="" ip="" ts="" cg="" now="${EPOCHSECONDS:-$(date +%s)}"
+  ST_IP=""
+  # Только с API-ключом: пароль с адреса хоста не пробуем — за ошибки Stalwart заблокировал бы сам хост
+  [[ -n "$STALWART_API_KEY" ]] || return 1
+  [[ -r "$ST_ADDR_FILE" ]] && read -r cid pid ip ts _ <"$ST_ADDR_FILE" || true
+  if [[ "$cid" =~ ^[0-9a-f]{64}$ && "$pid" =~ ^[0-9]+$ && "$ts" =~ ^[0-9]+$ ]] && (( now - ts < 600 && now >= ts )); then
+    { IFS= read -r -d '' cg <"/proc/$pid/cgroup"; } 2>/dev/null || true
+    if [[ "$cg" == *"$cid"* ]]; then
+      [[ "$ip" != "-" ]] || return 1
+      ST_IP="$ip"; return 0
+    fi
+  fi
+  cid="" pid="" ip=""
+  read -r cid pid ip < <(docker inspect -f '{{.Id}} {{.State.Pid}} {{with index .NetworkSettings.Networks "proxy-net"}}{{.IPAddress}}{{end}}' stalwart-mail 2>/dev/null) || true
+  [[ "$cid" =~ ^[0-9a-f]{64}$ && "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  if [[ ! "$ip" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || [[ "$(printf 'header = %s\nheader = "Content-Type: application/json"\n' "$(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")" \
+      | curl -q -s -m 3 --connect-timeout 1 --noproxy '*' --connect-to "stalwart-mail:8080:$ip:8080" -o /dev/null -w '%{http_code}' -K - \
+        --data-binary '{"using":["urn:ietf:params:jmap:core"],"methodCalls":[["Core/echo",{},"0"]]}' http://stalwart-mail:8080/jmap 2>/dev/null)" != 200 ]]; then ip="-"; fi
+  ( umask 077; mkdir -p "${ST_ADDR_FILE%/*}"; printf '%s %s %s %s\n' "$cid" "$pid" "$ip" "$now" >"$ST_ADDR_FILE.$BASHPID" && mv -f "$ST_ADDR_FILE.$BASHPID" "$ST_ADDR_FILE" ) 2>/dev/null || true
+  [[ "$ip" != "-" ]] || return 1
+  ST_IP="$ip"
+}
+# curl к Stalwart: настройки (ключ, адрес, данные) — через stdin, флаги — аргументами. Напрямую, а если
+# соединиться не удалось (запрос ещё не ушёл) — из контейнера
+st_curl() {
+  local cfg rc ST_IP
+  cfg=$(cat)
+  if st_addr; then
+    rc=0
+    curl -q --connect-timeout 5 --noproxy '*' --connect-to "stalwart-mail:8080:$ST_IP:8080" "$@" -K - <<<"$cfg" 2>/dev/null || rc=$?
+    # Сообщение curl спрятано: jm читает и stderr, текст неудачной попытки попал бы в ответ запасного пути.
+    # 28 — не дождались: письмо могло уже уйти, второй раз не шлём, но адрес перепроверим
+    (( rc != 7 && rc != 28 )) || rm -f "$ST_ADDR_FILE"
+    (( rc == 7 )) || { (( rc == 0 )) || printf 'Stalwart не ответил (curl: %s)\n' "$rc" >&2; return "$rc"; }
+  fi
+  docker exec -i stalwart-mail curl "$@" -K - <<<"$cfg"
+}
+
+# st_jmap ЗАПРОС — сырой JMAP-запрос, секреты только через stdin
 st_jmap() {
   local auth
   if [[ -n "$STALWART_API_KEY" ]]; then
@@ -29657,7 +29755,7 @@ st_jmap() {
   fi
   # По имени, а не 127.0.0.1: с адреса loopback Stalwart ключ не принимает
   printf '%s\nheader = "Content-Type: application/json"\ndata-binary = %s\n' "$auth" "$(curl_cfg_q "$1")" \
-    | docker exec -i stalwart-mail curl -sS -m 60 -K - http://stalwart-mail:8080/jmap
+    | st_curl -sS -m 60 http://stalwart-mail:8080/jmap
 }
 
 # Stalwart принимает не больше 16 вызовов за запрос. Больше — jm делит сам: вызов со ссылкой на
@@ -29697,17 +29795,19 @@ st_acc_get() { # ID → JSON учётной записи
   if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
   st_cli get account "$1" --json 2>/dev/null
 }
-# Учётные записи с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli (около 0,6 с).
-# Печатает по объекту на строку, как stalwart-cli. Не получилось (или записей меньше, чем есть) — stalwart-cli.
-st_acc_list() { # ПОЛЯ
-  local f="$1" r l
-  r=$(jm '[["x:Account/query", {"calculateTotal": true}, "0"], ["x:Account/get", {"#ids": {"resultOf": "0", "name": "x:Account/query", "path": "/ids"}}, "1"]]' 2>/dev/null) || r=""
-  if jq -e '(.methodResponses[0][1].total // -1) as $t | (.methodResponses[1][1].list | length) as $n | $n > 0 and ($t < 0 or $t == $n)' >/dev/null 2>&1 <<<"$r"; then
-    l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses[1][1].list[] | with_entries(select(.key as $x | $k | index($x)))' <<<"$r" 2>/dev/null)
-    if [[ -n "$l" ]]; then printf '%s\n' "$l"; return 0; fi
+# Объекты Stalwart с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli
+# (0,3–0,6 с). Печатает по объекту на строку, как stalwart-cli. Не получилось или пришли не все — stalwart-cli.
+st_list() { # ОБЪЕКТ (Account, Domain, BlockedIp, AllowedIp, QueuedMessage) ПОЛЯ
+  local o="$1" f="$2" r l
+  r=$(jm "[[\"x:$o/query\", {\"calculateTotal\": true}, \"0\"], [\"x:$o/get\", {\"#ids\": {\"resultOf\": \"0\", \"name\": \"x:$o/query\", \"path\": \"/ids\"}}, \"1\"]]" 2>/dev/null) || r=""
+  if [[ -n "$r" ]] && l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses as $m | $m[1][1].list as $l
+      | if ($l | type) == "array" and ($m[0][1].total // -1) == ($l | length) then $l[] | with_entries(select(.key as $x | $k | index($x))) else error("не все") end' <<<"$r" 2>/dev/null); then
+    [[ -z "$l" ]] || printf '%s\n' "$l"
+    return 0
   fi
-  st_cli query account --fields "$f" --json 2>/dev/null
+  st_cli query "${o,,}" --fields "$f" --json 2>/dev/null
 }
+st_acc_list() { st_list Account "$1"; }
 # Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
 st_count() { # ОБЪЕКТ
   local r n
@@ -29717,20 +29817,24 @@ st_count() { # ОБЪЕКТ
   st_cli query "${1,,}" --fields id --json 2>/dev/null | grep -c . || true
 }
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
+# (разбор — двумя вызовами jq, а не пятью: страница делает таких запросов до десятка)
 jm() {
-  local out e
-  if (( $(jq 'length' <<<"$1" 2>/dev/null || echo 0) > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
-  out=$(st_jmap "$(jq -c --argjson u "$JMAP_USING" '{using: $u, methodCalls: .}' <<<"$1")" 2>&1) || {
-    printf 'JMAP: %s\n' "$out" >&2; return 1; }
-  if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then
-    printf 'JMAP: %s\n' "$(jq -r '.detail // .title // .' <<<"$out" 2>/dev/null | head -c 300)" >&2
-    return 1
-  fi
-  e=$(jq -r '[.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
+  local out e q n
+  q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: .}' <<<"$1") || q=""
+  n="${q%%$'\n'*}"
+  if [[ "$n" =~ ^[0-9]+$ ]] && (( n > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
+  out=$(st_jmap "${q#*$'\n'}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+  e=$(jq -r 'if type != "object" or (.methodResponses | type) != "array" then "! " + ((.detail? // .title? // .) | tostring | .[0:300])
+    else [.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
       + [.methodResponses[] | .[1] | (.notCreated, .notUpdated, .notDestroyed) // {} | to_entries[]
          | (.value.type + ": " + (.value.description // "") + " " + ((.value.properties // []) | join(",")))]
-      | join("; ")' <<<"$out")
-  if [[ -n "$e" ]]; then printf 'JMAP: %s\n' "$e" >&2; return 1; fi
+      | join("; ") end' <<<"$out" 2>/dev/null) || e="! ${out:0:300}"
+  [[ -n "$out" ]] || e="! пустой ответ"
+  if [[ -n "$e" ]]; then
+    # Ответ не похож на Stalwart — следующий запрос определит адрес заново
+    [[ "$e" != "! "* ]] || rm -f "$ST_ADDR_FILE"
+    printf 'JMAP: %s\n' "${e#! }" >&2; return 1
+  fi
   printf '%s' "$out"
 }
 

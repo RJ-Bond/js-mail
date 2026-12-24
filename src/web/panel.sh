@@ -21,7 +21,9 @@ APPEOF
   # Превью ссылки в мессенджерах (og:…): адрес сайта и домен почты
   local hh="$MAIL_HOSTNAME" dd="${MAIL_DOMAIN:-$MAIL_HOSTNAME}"
   [[ "$hh" =~ ^[A-Za-z0-9.-]+$ ]] || hh=""; [[ "$dd" =~ ^[A-Za-z0-9.-]+$ ]] || dd="$hh"
-  sed -i -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
+  # Строки, где только комментарий, браузеру не нужны: страница легче на десятую часть (tests/ui/run.mjs убирает их так же)
+  sed -i -e '/^[[:space:]]*\/\/ /d' -e '/^[[:space:]]*\/\*[^*]*\*\/[[:space:]]*$/d' \
+    -e "s/__JSM_HOST__/$hh/g" -e "s/__JSM_DOM__/$dd/g" "$HOOK_DIR/app/index.html.tmp"
   mv "$HOOK_DIR/app/index.html.tmp" "$HOOK_DIR/app/index.html"
   # https://почта/.well-known/security.txt (RFC 9116): куда сообщить об уязвимости. Срок (Expires)
   # приёмник дописывает сам при каждом запросе — файл не «протухает» без обновлений

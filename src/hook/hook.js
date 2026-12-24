@@ -157,7 +157,7 @@ function api(req, res) {
         return jsonz(req, res, o);
       }
       if (Date.now() - t0 > 55000) { fs.unlink(f, () => {}); return json(res, 504, { error: 'Сервер не ответил вовремя' }); }
-      setTimeout(tick, Date.now() - t0 < 3000 ? 40 : 150);
+      setTimeout(tick, Date.now() - t0 < 3000 ? 12 : 100);
     });
     tick();
   });
@@ -423,22 +423,31 @@ http.createServer((req, res) => {
   if (WEB && url.startsWith(APP)) {
     const rest = url.slice(APP.length);
     if (req.method === 'GET' && (rest === '' || rest === 'index.html')) {
-      // Страница ~0,5 МБ: отдаём сжатой и с ETag — повторное открытие получает «304, не изменилась»
+      // Страница больше мегабайта: отдаём сжатой (Brotli, если браузер умеет, — на четверть легче gzip) и с ETag — повторное открытие получает «304, не изменилась»
       let st;
       try { st = fs.statSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
       const key = st.mtimeMs + ':' + st.size;
       if (!PAGE || PAGE.key !== key) {
         let html;
         try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-        PAGE = { key, html, csp: cspFor(String(html)), gz: zlib.gzipSync(html, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
+        PAGE = { key, html, csp: cspFor(String(html)), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
-        PAGE.root = { html: rh, gz: zlib.gzipSync(rh, { level: 9 }), etag: PAGE.etag.slice(0, -1) + 'r"' };
+        PAGE.root = { html: rh, etag: PAGE.etag.slice(0, -1) + 'r"' };
       }
       const P = req.headers['x-jsm-root'] === '1' ? PAGE.root : PAGE;
       const hd = { 'Content-Security-Policy': P === PAGE ? PAGE.csp : PAGE.csp.replace("base-uri 'none'", "base-uri 'self'"), 'Cache-Control': 'no-cache', ETag: P.etag, Vary: 'Accept-Encoding' };
       if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(P.etag)) { res.writeHead(304, Object.assign({}, base, hd)); return res.end(); }
-      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      // Сжимаем один раз, при первом обращении
+      const ae = String(req.headers['accept-encoding'] || '');
+      if (/\bbr\b/.test(ae)) {
+        if (!P.br) P.br = zlib.brotliCompressSync(P.html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: P.html.length } });
+        return send(res, 200, 'text/html; charset=utf-8', P.br, Object.assign(hd, { 'Content-Encoding': 'br' }));
+      }
+      if (/\bgzip\b/.test(ae)) {
+        if (!P.gz) P.gz = zlib.gzipSync(P.html, { level: 9 });
+        return send(res, 200, 'text/html; charset=utf-8', P.gz, Object.assign(hd, { 'Content-Encoding': 'gzip' }));
+      }
       return send(res, 200, 'text/html; charset=utf-8', P.html, hd);
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);

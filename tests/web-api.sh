@@ -21,6 +21,19 @@ check() { # ОПИСАНИЕ JQ-УСЛОВИЕ JSON
 echo "Веб-панель: $A"
 
 a1=$(st_acc_get "$(mb_resolve "$A")"); check "st_acc_get: учётная запись ящика" 'has("name")' "$a1"
+# Прямой путь к Stalwart (без docker exec): работает, данные те же, что у stalwart-cli; адрес умер — запрос всё равно проходит
+check "Stalwart: прямой путь с хоста" '.ip | test("^[0-9.]+$")' "$(st_addr; jq -cn --arg i "$ST_IP" '{ip: $i}')"
+for x in "Account id,emailAddress,quotas,permissions,description,@type" "Domain id,name" "BlockedIp id,address,reason" "AllowedIp id,address,reason" "QueuedMessage id,returnPath,size,recipients"; do
+  r=$(jq -cn --argjson a "$(st_list "${x%% *}" "${x#* }" | jq -Ssc 'sort_by(.id)')" --argjson b "$(l="${x%% *}"; st_cli query "${l,,}" --fields "${x#* }" --json 2>/dev/null | jq -Ssc 'sort_by(.id)')" '{same: ($a == $b), a: ($a | length), b: ($b | length)}')
+  check "st_list ${x%% *} = stalwart-cli" '.same' "$r"
+done
+read -r x y _ <"$ST_ADDR_FILE"
+# У NPM порт 8080 закрыт — «в соединении отказано»; на 127.0.0.1:8080 может ответить чужая программа (Nextcloud AIO)
+printf '%s %s %s %s\n' "$x" "$y" "$(docker inspect -f '{{(index .NetworkSettings.Networks "proxy-net").IPAddress}}' npm)" "$(date +%s)" >"$ST_ADDR_FILE"
+r=$(jm '[["x:Domain/query", {}, "0"]]' 2>/dev/null); check "Stalwart: по адресу никого — запрос через контейнер" '.methodResponses[0][1].ids | length > 0' "$r"
+printf '%s %s 127.0.0.1 %s\n' "$x" "$y" "$(date +%s)" >"$ST_ADDR_FILE"
+jm '[["x:Domain/query", {}, "0"]]' >/dev/null 2>&1
+r=$(jm '[["x:Domain/query", {}, "0"]]' 2>/dev/null); check "Stalwart: ответил чужой — адрес определён заново" '.methodResponses[0][1].ids | length > 0' "$r"
 r=$(api me); check "me: пользователь и ящик" ".role == \"user\" and .box == \"$A\" and .web == true" "$r"
 r=$(web_api '{"action":"me","args":{}}' 2>/dev/null); check "без входа — auth" '.error == "auth"' "$r"
 r=$(api dash); check "чужое (админское) действие — отказ" '.error | test("администратор")' "$r"

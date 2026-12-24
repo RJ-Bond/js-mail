@@ -18,6 +18,8 @@ let html = readFileSync(join(SRC, "index.html"), "utf8");
 const js = readFileSync(join(SRC, "app.js"), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => readFileSync(join(SRC, l.slice(10).trim()), "utf8")).join("");
 const css = readFileSync(join(SRC, "app.css"), "utf8").split("\n").map((l) => (l.startsWith("@@include ") ? readFileSync(join(SRC, l.slice(10).trim()), "utf8") : l + "\n")).join("");
 html = html.replace("@@include app.css", () => css).replace("@@include app.js", () => js);
+// Как на сервере (web_write_app): строки-комментарии в страницу не попадают
+html = html.split("\n").filter((l) => !/^\s*\/\/ /.test(l) && !/^\s*\/\*[^*]*\*\/\s*$/.test(l)).join("\n");
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
 html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { empty, loadPrefs, monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);

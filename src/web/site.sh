@@ -367,7 +367,7 @@ web_boxes() {
   local acc users doms
   reg_load
   doms=$(mail_domains | jq -Rsc 'split("\n") | map(select(length > 0))')
-  acc=$(st_cli query account --fields 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' --json 2>/dev/null || true)
+  acc=$(st_acc_list 'emailAddress,usedDiskQuota,quotas,description,permissions,@type' || true)
   users=$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '{ print $3 "\t" $4 }' "$MU_FILE"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
   # Привязанный ящик → чей он (основной ящик владельца)
   local lk; lk=$( { [[ -r "$BOX_LINKS" ]] && awk -F'\t' '{ print $2 "\t" $1 }' "$BOX_LINKS"; } | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
@@ -493,25 +493,40 @@ passport_calc() {
 web_dash() {
   local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
   local since rs si
-  for c in npm stalwart-mail "$(web_cont)"; do
+  # Долгое (Docker, очередь) — одновременно с остальным
+  local fsys fq
+  exec {fsys}< <(sys_json 2>/dev/null || echo null)
+  exec {fq}< <(st_count QueuedMessage)
+  # Все контейнеры — одним вопросом к Docker: каждый отдельный стоит около 40 мс
+  local wbc ins
+  wbc=$(web_cont)
+  ins=$(docker inspect -f '{{.Name}}|{{.State.Running}}|{{.State.StartedAt}}|{{.RestartCount}}' npm stalwart-mail "$wbc" 2>/dev/null || true)
+  for c in npm stalwart-mail "$wbc"; do
     case "$c" in npm) n="NPM" ;; stalwart-mail) n="Почта" ;; *) n="$(web_label)" ;; esac
-    if container_running "$c"; then ok=true; else ok=false; fi
-    si=$(docker inspect -f '{{.State.StartedAt}}|{{.RestartCount}}' "$c" 2>/dev/null || true)
-    since=$(date -d "${si%%|*}" +%s 2>/dev/null || echo 0); rs="${si##*|}"
+    ok=false; since=0; rs=0
+    IFS='|' read -r _ ok si rs < <(grep -F "/$c|" <<<"$ins") || { ok=false; si=""; rs=0; }
+    [[ "$ok" == true ]] || ok=false
+    [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
     svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
   done
+  # Обе службы — одним вызовом systemctl; ответ — блоками, порядок свой
+  ins=$(systemctl show -p Id -p ActiveState -p ActiveEnterTimestamp -p NRestarts fail2ban js-mail-bot 2>/dev/null \
+    | awk -F= '$1 == "" { if (id != "") print id "|" st "|" ts "|" nr; id = st = ts = nr = ""; next } { v = substr($0, length($1) + 2) }
+        $1 == "Id" { id = v } $1 == "ActiveState" { st = v } $1 == "ActiveEnterTimestamp" { ts = v } $1 == "NRestarts" { nr = v }
+        END { if (id != "") print id "|" st "|" ts "|" nr }' || true)
   for c in fail2ban js-mail-bot; do
-    if systemctl is-active --quiet "$c"; then ok=true; else ok=false; fi
-    si=$(systemctl show -p ActiveEnterTimestamp --value "$c" 2>/dev/null || true)
-    since=$(date -d "$si" +%s 2>/dev/null || echo 0)
-    rs=$(systemctl show -p NRestarts --value "$c" 2>/dev/null || echo 0)
+    ok=""; since=0; rs=0
+    IFS='|' read -r _ ok si rs < <(grep -F "$c.service|" <<<"$ins") || { ok=""; si=""; rs=0; }
+    if [[ "$ok" == active ]]; then ok=true; else ok=false; fi
+    [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
     n="Fail2ban"; [[ "$c" == js-mail-bot ]] && n="Бот MAX"
     svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
   done
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
   if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
   [[ -r "$BASE_DIR/health-problems" ]] && probs=$(head -n 15 "$BASE_DIR/health-problems" | jq -Rn '[inputs | select(length > 0)]')
-  q=$(st_count QueuedMessage)
+  q=$(cat <&"$fq"); exec {fq}<&-
+  local sysj; sysj=$(cat <&"$fsys"); exec {fsys}<&-
   dl=$(disk_days_left)
   [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
   newv=$(newer_version 2>/dev/null || true)
@@ -528,7 +543,7 @@ web_dash() {
     --arg hc "$(health_cats)" --argjson rq "$(req_count)" --argjson mun "$(mu_count)" \
     --argjson bc "$(s3_configured && echo true || echo false)" --arg bl "$last" --arg ssl "$(mail_cert_days)" \
     --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson dh "${dh:-[]}" \
-    --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "$(sys_json 2>/dev/null || echo null)" \
+    --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "${sysj:-null}" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
     --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" --arg mon "${MONITOR_URL:+1}" --arg stp "$( [[ -f "$STATUS_OFF" ]] && echo off || jq -r '.state // ""' "$STATUS_JSON" 2>/dev/null)" --argjson os "$(os_upd_json 2>/dev/null || echo null)" \

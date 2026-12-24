@@ -74,7 +74,7 @@ bot_user_box() { # UID АДРЕС
   local uid="$1" a="$2" id acc used q info fw vac w wb
   local -a L=() rows=()
   id=$(mb_resolve "$a")
-  acc=$(st_cli get account "$id" --json 2>/dev/null || echo '{}')
+  acc=$(st_acc_get "$id" || echo '{}')
   used=$(jq -r '.usedDiskQuota // 0' <<<"$acc"); q=$(jq -r '.quotas.maxDiskQuota // 0' <<<"$acc")
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"]]')" 2>/dev/null || true)
   fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)

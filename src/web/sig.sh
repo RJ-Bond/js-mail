@@ -77,7 +77,7 @@ web_sigtpl() {
       while IFS=$'\t' read -r a nm; do
         [[ -n "$a" ]] || continue
         sig_save "$a" "$(sig_tpl_for "$a" "$nm" | jq -r '.text')" "$l" >/dev/null && n=$((n + 1))
-      done < <(st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+      done < <(st_acc_list 'emailAddress,description,@type' \
         | jq -r --arg d "@$d" 'select(."@type" == "User" and ((.emailAddress // "") | ascii_downcase | endswith($d))) | [.emailAddress, (.description // "")] | @tsv')
       out="Подпись по шаблону — у $n $(plural_ru "$n" ящика ящиков ящиков)"
       jq -cn --arg m "$out" '{ok: true, message: $m}' ;;

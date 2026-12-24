@@ -150,7 +150,7 @@ addr_taken() {
   [[ -n "$(mb_resolve "$a")" ]] && return 0
   did=$(st_domain_id "${a#*@}")
   [[ -n "$did" ]] || return 1
-  st_cli query account --where text="${a%@*}" --fields aliases --json 2>/dev/null \
+  st_acc_list aliases \
     | jq -e --arg n "${a%@*}" --arg d "$did" 'select(any(.aliases // {} | .[]; .name == $n and .domainId == $d))' >/dev/null 2>&1
 }
 

@@ -13,22 +13,20 @@ mb_addr() {
 }
 
 # Адрес → id учётной записи в Stalwart (пусто, если нет)
-# Каждый поиск — два вызова CLI Stalwart (~0,6 с). Обработчик сайта (MB_RES_CACHE=1) запоминает
+# Поиск — по списку учётных записей. Обработчик сайта (MB_RES_CACHE=1) запоминает
 # найденные ящики: внутри запроса — в памяти, между запросами — на минуту в файле. Удаление и
 # переименование ящика файл сбрасывают; ненайденное не запоминается.
 MB_RES_FILE="$BASE_DIR/mb-resolve.cache"
 declare -gA MB_RES_MEMO=()
 mb_resolve() {
-  local addr="$1" did id
+  local addr="$1" id
   [[ "$addr" == ?*@?* ]] || return 0
   if [[ "${MB_RES_CACHE:-0}" == "1" ]]; then
     if [[ -n "${MB_RES_MEMO[$addr]:-}" ]]; then printf '%s\n' "${MB_RES_MEMO[$addr]}"; return 0; fi
     id=$(awk -v a="$addr" -v t=$(( $(date +%s) - 60 )) '$1 == a && $3 >= t { i = $2 } END { print i }' "$MB_RES_FILE" 2>/dev/null)
     if [[ -n "$id" ]]; then MB_RES_MEMO[$addr]="$id"; printf '%s\n' "$id"; return 0; fi
   fi
-  did=$(st_domain_id "${addr#*@}")
-  [[ -n "$did" ]] || return 0
-  id=$(st_cli query account --where name="${addr%@*}" --where domainId="$did" --fields id,emailAddress --json 2>/dev/null \
+  id=$(st_acc_list id,emailAddress \
     | jq -r --arg a "$addr" 'select((.emailAddress // "" | ascii_downcase) == $a) | .id' 2>/dev/null | head -n 1)
   if [[ -n "$id" && "${MB_RES_CACHE:-0}" == "1" && "$id" =~ ^[A-Za-z0-9]+$ ]]; then
     MB_RES_MEMO[$addr]="$id"
@@ -41,7 +39,7 @@ mb_resolve() {
 mb_alias_owner() {
   local an="${1%@*}" did
   did=$(st_domain_id "${1#*@}"); [[ -n "$did" ]] || return 0
-  st_cli query account --where text="$an" --fields emailAddress,aliases --json 2>/dev/null \
+  st_acc_list emailAddress,aliases \
     | jq -r --arg n "${an,,}" --arg d "$did" 'select(any(.aliases // {} | .[]; (.name | ascii_downcase) == $n and .domainId == $d)) | .emailAddress' 2>/dev/null | head -n 1 || true
 }
 mb_resolve_forget() { rm -f "$MB_RES_FILE"; MB_RES_MEMO=(); }
@@ -299,7 +297,52 @@ mb_quota() {
 # ----------------------------------------------------------------------------
 JMAP_USING='["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission","urn:ietf:params:jmap:vacationresponse","urn:stalwart:jmap"]'
 
-# st_jmap ЗАПРОС — сырой JMAP-запрос; curl из контейнера Stalwart, секреты только через stdin
+# Прямой адрес Stalwart. `docker exec` на каждый запрос — это 50–60 мс, хотя сам Stalwart отвечает за доли
+# миллисекунды; curl с хоста на адрес контейнера в proxy-net — около 7 мс. Адрес помним в файле
+# «id контейнера, pid, IP, время» и отдаём, только пока жив именно тот процесс именно того контейнера
+# (/proc/PID/cgroup): после пересоздания контейнера адрес мог достаться другому, а в запросе — ключ.
+# Прямой путь проверяется настоящим запросом; не вышло (сеть закрыта, ключ не принят) — «-»: через docker exec.
+ST_ADDR_FILE="$BASE_DIR/cache/st-addr"
+st_addr() { # → ST_IP; код 1 — прямого пути нет
+  local cid="" pid="" ip="" ts="" cg="" now="${EPOCHSECONDS:-$(date +%s)}"
+  ST_IP=""
+  # Только с API-ключом: пароль с адреса хоста не пробуем — за ошибки Stalwart заблокировал бы сам хост
+  [[ -n "$STALWART_API_KEY" ]] || return 1
+  [[ -r "$ST_ADDR_FILE" ]] && read -r cid pid ip ts _ <"$ST_ADDR_FILE" || true
+  if [[ "$cid" =~ ^[0-9a-f]{64}$ && "$pid" =~ ^[0-9]+$ && "$ts" =~ ^[0-9]+$ ]] && (( now - ts < 600 && now >= ts )); then
+    { IFS= read -r -d '' cg <"/proc/$pid/cgroup"; } 2>/dev/null || true
+    if [[ "$cg" == *"$cid"* ]]; then
+      [[ "$ip" != "-" ]] || return 1
+      ST_IP="$ip"; return 0
+    fi
+  fi
+  cid="" pid="" ip=""
+  read -r cid pid ip < <(docker inspect -f '{{.Id}} {{.State.Pid}} {{with index .NetworkSettings.Networks "proxy-net"}}{{.IPAddress}}{{end}}' stalwart-mail 2>/dev/null) || true
+  [[ "$cid" =~ ^[0-9a-f]{64}$ && "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  if [[ ! "$ip" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || [[ "$(printf 'header = %s\nheader = "Content-Type: application/json"\n' "$(curl_cfg_q "Authorization: Bearer $STALWART_API_KEY")" \
+      | curl -q -s -m 3 --connect-timeout 1 --noproxy '*' --connect-to "stalwart-mail:8080:$ip:8080" -o /dev/null -w '%{http_code}' -K - \
+        --data-binary '{"using":["urn:ietf:params:jmap:core"],"methodCalls":[["Core/echo",{},"0"]]}' http://stalwart-mail:8080/jmap 2>/dev/null)" != 200 ]]; then ip="-"; fi
+  ( umask 077; mkdir -p "${ST_ADDR_FILE%/*}"; printf '%s %s %s %s\n' "$cid" "$pid" "$ip" "$now" >"$ST_ADDR_FILE.$BASHPID" && mv -f "$ST_ADDR_FILE.$BASHPID" "$ST_ADDR_FILE" ) 2>/dev/null || true
+  [[ "$ip" != "-" ]] || return 1
+  ST_IP="$ip"
+}
+# curl к Stalwart: настройки (ключ, адрес, данные) — через stdin, флаги — аргументами. Напрямую, а если
+# соединиться не удалось (запрос ещё не ушёл) — из контейнера
+st_curl() {
+  local cfg rc ST_IP
+  cfg=$(cat)
+  if st_addr; then
+    rc=0
+    curl -q --connect-timeout 5 --noproxy '*' --connect-to "stalwart-mail:8080:$ST_IP:8080" "$@" -K - <<<"$cfg" 2>/dev/null || rc=$?
+    # Сообщение curl спрятано: jm читает и stderr, текст неудачной попытки попал бы в ответ запасного пути.
+    # 28 — не дождались: письмо могло уже уйти, второй раз не шлём, но адрес перепроверим
+    (( rc != 7 && rc != 28 )) || rm -f "$ST_ADDR_FILE"
+    (( rc == 7 )) || { (( rc == 0 )) || printf 'Stalwart не ответил (curl: %s)\n' "$rc" >&2; return "$rc"; }
+  fi
+  docker exec -i stalwart-mail curl "$@" -K - <<<"$cfg"
+}
+
+# st_jmap ЗАПРОС — сырой JMAP-запрос, секреты только через stdin
 st_jmap() {
   local auth
   if [[ -n "$STALWART_API_KEY" ]]; then
@@ -309,7 +352,7 @@ st_jmap() {
   fi
   # По имени, а не 127.0.0.1: с адреса loopback Stalwart ключ не принимает
   printf '%s\nheader = "Content-Type: application/json"\ndata-binary = %s\n' "$auth" "$(curl_cfg_q "$1")" \
-    | docker exec -i stalwart-mail curl -sS -m 60 -K - http://stalwart-mail:8080/jmap
+    | st_curl -sS -m 60 http://stalwart-mail:8080/jmap
 }
 
 # Stalwart принимает не больше 16 вызовов за запрос. Больше — jm делит сам: вызов со ссылкой на
@@ -349,17 +392,19 @@ st_acc_get() { # ID → JSON учётной записи
   if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
   st_cli get account "$1" --json 2>/dev/null
 }
-# Учётные записи с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli (около 0,6 с).
-# Печатает по объекту на строку, как stalwart-cli. Не получилось (или записей меньше, чем есть) — stalwart-cli.
-st_acc_list() { # ПОЛЯ
-  local f="$1" r l
-  r=$(jm '[["x:Account/query", {"calculateTotal": true}, "0"], ["x:Account/get", {"#ids": {"resultOf": "0", "name": "x:Account/query", "path": "/ids"}}, "1"]]' 2>/dev/null) || r=""
-  if jq -e '(.methodResponses[0][1].total // -1) as $t | (.methodResponses[1][1].list | length) as $n | $n > 0 and ($t < 0 or $t == $n)' >/dev/null 2>&1 <<<"$r"; then
-    l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses[1][1].list[] | with_entries(select(.key as $x | $k | index($x)))' <<<"$r" 2>/dev/null)
-    if [[ -n "$l" ]]; then printf '%s\n' "$l"; return 0; fi
+# Объекты Stalwart с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli
+# (0,3–0,6 с). Печатает по объекту на строку, как stalwart-cli. Не получилось или пришли не все — stalwart-cli.
+st_list() { # ОБЪЕКТ (Account, Domain, BlockedIp, AllowedIp, QueuedMessage) ПОЛЯ
+  local o="$1" f="$2" r l
+  r=$(jm "[[\"x:$o/query\", {\"calculateTotal\": true}, \"0\"], [\"x:$o/get\", {\"#ids\": {\"resultOf\": \"0\", \"name\": \"x:$o/query\", \"path\": \"/ids\"}}, \"1\"]]" 2>/dev/null) || r=""
+  if [[ -n "$r" ]] && l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses as $m | $m[1][1].list as $l
+      | if ($l | type) == "array" and ($m[0][1].total // -1) == ($l | length) then $l[] | with_entries(select(.key as $x | $k | index($x))) else error("не все") end' <<<"$r" 2>/dev/null); then
+    [[ -z "$l" ]] || printf '%s\n' "$l"
+    return 0
   fi
-  st_cli query account --fields "$f" --json 2>/dev/null
+  st_cli query "${o,,}" --fields "$f" --json 2>/dev/null
 }
+st_acc_list() { st_list Account "$1"; }
 # Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
 st_count() { # ОБЪЕКТ
   local r n
@@ -369,20 +414,24 @@ st_count() { # ОБЪЕКТ
   st_cli query "${1,,}" --fields id --json 2>/dev/null | grep -c . || true
 }
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
+# (разбор — двумя вызовами jq, а не пятью: страница делает таких запросов до десятка)
 jm() {
-  local out e
-  if (( $(jq 'length' <<<"$1" 2>/dev/null || echo 0) > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
-  out=$(st_jmap "$(jq -c --argjson u "$JMAP_USING" '{using: $u, methodCalls: .}' <<<"$1")" 2>&1) || {
-    printf 'JMAP: %s\n' "$out" >&2; return 1; }
-  if ! jq -e '.methodResponses | type == "array"' >/dev/null 2>&1 <<<"$out"; then
-    printf 'JMAP: %s\n' "$(jq -r '.detail // .title // .' <<<"$out" 2>/dev/null | head -c 300)" >&2
-    return 1
-  fi
-  e=$(jq -r '[.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
+  local out e q n
+  q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: .}' <<<"$1") || q=""
+  n="${q%%$'\n'*}"
+  if [[ "$n" =~ ^[0-9]+$ ]] && (( n > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
+  out=$(st_jmap "${q#*$'\n'}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+  e=$(jq -r 'if type != "object" or (.methodResponses | type) != "array" then "! " + ((.detail? // .title? // .) | tostring | .[0:300])
+    else [.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
       + [.methodResponses[] | .[1] | (.notCreated, .notUpdated, .notDestroyed) // {} | to_entries[]
          | (.value.type + ": " + (.value.description // "") + " " + ((.value.properties // []) | join(",")))]
-      | join("; ")' <<<"$out")
-  if [[ -n "$e" ]]; then printf 'JMAP: %s\n' "$e" >&2; return 1; fi
+      | join("; ") end' <<<"$out" 2>/dev/null) || e="! ${out:0:300}"
+  [[ -n "$out" ]] || e="! пустой ответ"
+  if [[ -n "$e" ]]; then
+    # Ответ не похож на Stalwart — следующий запрос определит адрес заново
+    [[ "$e" != "! "* ]] || rm -f "$ST_ADDR_FILE"
+    printf 'JMAP: %s\n' "${e#! }" >&2; return 1
+  fi
   printf '%s' "$out"
 }
 
