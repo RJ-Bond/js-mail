@@ -46,7 +46,7 @@ EOF
 st_security() {
   local net ips
   st_cli update security \
-    --field 'authBanRate={"count":15,"period":3600000}' --field authBanPeriod=86400000 \
+    --field 'authBanRate={"count":5,"period":600000}' --field authBanPeriod=1800000 \
     --field scanBanPeriod=604800000 --field abuseBanPeriod=86400000 >/dev/null 2>&1 \
     || { warn "Stalwart: не удалось настроить защиту от подбора паролей."; return 0; }
   # Локальная сеть и сети Docker никогда не банятся (иначе за роутером можно забанить всю сеть)

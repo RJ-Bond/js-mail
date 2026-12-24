@@ -138,6 +138,69 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
   return 0
 }
 
+# ---- Ступенчатые баны за подбор паролей ---------------------------------------
+# Stalwart банит IP за неверные пароли на фиксированный срок, а здесь срок растёт с повторами (за 30 дней):
+#   чужой IP:  1-й бан 30 минут, 2-й — сутки, 3-й и дальше — неделя
+#   знакомый IP (с него за 30 дней входили в ящик: телефон, почтовая программа): 15 минут, сутки — лишь с 4-го бана
+# Случайная опечатка стоит недорого, а настойчивый адрес быстро получает длинный срок.
+AUTH_BANS="$BASE_DIR/auth-bans"   # время (epoch) \t IP \t срок (сек) \t бан до (epoch) — разобранные баны
+BAN_BASE=1800                      # срок бана, который выдаёт сам Stalwart
+ban_tiers_apply() { # порог Stalwart: 5 ошибок за 10 минут → бан на 30 минут (один раз на сервер)
+  local st="$BASE_DIR/ban-tiers-v"
+  [[ "$(cat "$st" 2>/dev/null)" == 1 ]] && return 0
+  if st_cli update security --field 'authBanRate={"count":5,"period":600000}' --field authBanPeriod=$(( BAN_BASE * 1000 )) >/dev/null 2>&1; then
+    echo 1 >"$st"
+  fi
+  return 0
+}
+auth_ban_tiers() {
+  local rows id ip exp now n known dur until stamp="$BASE_DIR/ban-tiers-run" cut
+  st_has_auth || return 0
+  now=$(date +%s)
+  # Не чаще раза в две минуты: каждый запрос к Stalwart — это запуск контейнера
+  [[ -f "$stamp" && $(( now - $(stat -c %Y "$stamp" 2>/dev/null || echo 0) )) -lt 120 ]] && return 0
+  touch "$stamp"
+  ban_tiers_apply
+  rows=$(st_cli query blockedip --fields id,address,reason,expiresAt --json 2>/dev/null \
+    | jq -r 'select(.reason == "authFailure" and (.address // "" | contains("/") | not) and .expiresAt)
+        | "\(.id)\t\(.address)\t\(.expiresAt | fromdateiso8601)"' 2>/dev/null) || return 0
+  [[ -n "$rows" ]] || return 0
+  touch "$AUTH_BANS"; chmod 600 "$AUTH_BANS"
+  cut=$(date -u -d '-30 days' +%FT%TZ)
+  while IFS=$'\t' read -r id ip exp; do
+    [[ -n "$id" && -n "$ip" && "$exp" =~ ^[0-9]+$ ]] || continue
+    # Этот бан уже разобран (или мы сами его продлили)
+    awk -F'\t' -v i="$ip" -v e="$exp" '$2 == i && $4 >= e - 90 { f = 1 } END { exit !f }' "$AUTH_BANS" && continue
+    n=$(awk -F'\t' -v i="$ip" -v t="$(( now - 30 * 86400 ))" '$2 == i && $1 >= t' "$AUTH_BANS" | wc -l)
+    known=$(awk -F'\t' -v i="$ip" -v c="$cut" '$1 == i && $2 >= c { print 1; exit }' "$AUTH_IPS" 2>/dev/null)
+    if [[ -n "$known" ]]; then
+      if (( n >= 3 )); then dur=86400; else dur=900; fi
+    elif (( n == 0 )); then dur=$BAN_BASE
+    elif (( n == 1 )); then dur=86400
+    else dur=604800
+    fi
+    until=$(( exp - BAN_BASE + dur ))
+    if (( until != exp )); then
+      st_cli delete blockedip --ids "$id" >/dev/null 2>&1 || continue
+      if (( until > now )); then
+        if ! st_cli create blockedip --field address="$ip" --field reason=authFailure \
+            --field expiresAt="$(date -u -d "@$until" +%Y-%m-%dT%H:%M:%SZ)" >/dev/null 2>&1; then
+          # Не вышло — вернуть бан как был
+          st_cli create blockedip --field address="$ip" --field reason=authFailure \
+            --field expiresAt="$(date -u -d "@$exp" +%Y-%m-%dT%H:%M:%SZ)" >/dev/null 2>&1 || true
+          until=$exp
+        fi
+      fi
+      st_bl_reload
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$now" "$ip" "$dur" "$until" >>"$AUTH_BANS"
+  done <<<"$rows"
+  if (( $(wc -l <"$AUTH_BANS") > 500 )); then
+    awk -F'\t' -v t="$(( now - 30 * 86400 ))" '$1 >= t' "$AUTH_BANS" >"$AUTH_BANS.tmp" && mv -f "$AUTH_BANS.tmp" "$AUTH_BANS"
+  fi
+  return 0
+}
+
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email
   local -a alerts=()
@@ -155,6 +218,7 @@ login_scan() {
   [[ -s "$AUTH_IPS" ]] || docker logs --since 720h stalwart-mail 2>&1 | grep -F '(auth.success)' | auth_ips_merge || true
   auth_ips_merge <<<"$lines" || true
   ( scan_unban "$(grep -F '(security.scan-ban)' <<<"$lines")" ) || true
+  ( auth_ban_tiers ) || true
   lines=$(grep -F '(auth.success)' <<<"$lines" || true)
   [[ -n "$lines" ]] || return 0
   seen_merge <<<"$lines" || true
