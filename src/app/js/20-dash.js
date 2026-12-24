@@ -26,12 +26,6 @@ function healthOf(d, hl, ownDown, urgent) {
   return { p: Math.min(p, cap), cap: p > cap ? cap : 0, stop, urgent, R };
 }
 const hpC = (x) => (x.f === null ? "mute" : x.f >= 1 ? "ok" : x.k === "svc" ? "bad" : x.f >= 0.5 ? "warn" : "bad");
-function healthHtml(H) {
-  const c = H.p >= 90 ? "ok" : H.p >= 60 ? "warn" : "bad", C = 2 * Math.PI * 52, low = H.R.filter((x) => x.f !== null && x.f < 1).sort((a, b) => b.w * (1 - b.f) - a.w * (1 - a.f));
-  return '<div class="card hpc" id="hpcard" data-dk="hp">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + '<button type="button" class="hpr" id="hpwhy" title="Из чего складывается" style="--c:var(--' + c + ')"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="rg" cx="60" cy="60" r="52" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + ((C * H.p) / 100).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 60 60)"/></svg><span><b>' + H.p + "<small>%</small></b></span></button>" +
-    '<div class="hpt"><b>Сервер здоров на ' + H.p + '%</b><div class="muted">' + (low.length ? "Снижают: " + low.slice(0, 3).map((x) => x.t).join(", ") + (low.length > 3 ? " и ещё " + (low.length - 3) : "") : "Всё работает, замечаний нет") + '</div><button type="button" class="hpq" id="hpq">Из чего складывается' + ic("chev") + "</button></div>" +
-    '<div class="hpl">' + H.R.map((x) => '<button type="button" class="hpi c-' + hpC(x) + '"' + x.attr + ">" + ic(x.i) + "<span><small>" + x.t + "</small><b>" + e(x.v) + "</b></span><i></i></button>").join("") + "</div></div>";
-}
 function healthSheet(H) {
   sheet("<h2>" + ic("gauge") + " Здоровье сервера — " + H.p + "%</h2>" + '<div class="hpw">' + H.R.map((x) => '<div class="hpwr c-' + hpC(x) + '">' + ic(x.i) + '<div class="t"><b>' + x.t + '</b><div class="muted">' + e(x.v) + '</div></div><span class="hpwb"><i style="width:' + (x.f === null ? 0 : Math.round(x.f * 100)) + '%"></i></span><em>' + (x.f === null ? "—" : String(Math.round(x.w * x.f * 10) / 10).replace(".", ",") + " из " + x.w) + "</em></div>").join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">' + (H.cap ? (H.stop ? "Пока что-то остановлено, выше 59% не бывает." : H.urgent ? "Пока есть срочное в «Требует внимания», выше 84% не бывает." : "") + " " : "") + "Чего панель не знает, в счёт не идёт.</div>");
@@ -77,7 +71,6 @@ function dashDraw(s, again, wait) {
       strip + '<div class="svf"><span>неделя</span><span>' + (up === null ? "копится" : up + "%") + "</span></div></div>"; }).join("");
   const JOBL = { synccerts: ic("lock") + "Передать сертификаты", testsend: ic("send") + "Тест доставки", backup: ic("cloud") + "Бэкап сейчас", selfupdate: ic("up") + "Обновить JS Mail", update: ic("up") + "Обновить" };
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
-  const days = d.mail.days || [], last7 = days.slice(-7), today = days[days.length - 1] || { in: 0, out: 0, spam: 0 };
   let h = "", st;
   // Что остановлено: свои контейнеры JS Mail можно перезапустить отсюда, чужие — только показываем
   const down = (d.sys && d.sys.cont && d.sys.cont.down) || [], ownDown = down.filter((x) => x.own), alienDown = down.filter((x) => !x.own);
@@ -92,7 +85,6 @@ function dashDraw(s, again, wait) {
   }
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
-  const mails = today.in + today.out;
   // «Требует внимания»: остановленные службы, проблемы проверки, бэкапы, диск, система — одним списком, важное первым.
   // sev: 0 — чинить сейчас, 1 — скоро, 2 — к сведению
   const att = [], os = d.os || {};
@@ -114,13 +106,10 @@ function dashDraw(s, again, wait) {
   const nyk = String(new Date().getFullYear());
   if (festNY() === "pre" && d.people && d.people.users && sget(LS, "jsm_nygr") !== nyk) att.push({ s: 2, i: "gift", t: "Поздравить пользователей с Новым годом", h: "Сообщение в MAX в назначенное время — текст уже готов.", b: '<button data-nyg="1">Поздравить</button><button class="sec" data-nyg="0">Не нужно</button>' });
   att.sort((a, b) => a.s - b.s);
-  // Плашка у приветствия говорит то же, что и список ниже
-  const an = att.filter((x) => x.s < 2).length, sp = an && st[0] !== "none" && !d.health.stale ? [att[0].s ? "warn" : "bad", "!", "Требует внимания: " + an, "проверка " + ago(d.health.ts)] : st;
-  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><i id="dwait" class="dwait" title="Обновляю данные"' + (wait ? "" : " hidden") + ">" + ic("refresh") + '</i><button class="stp st-' + sp[0] + '" id="stp" title="' + e(sp[3]) + '"><i>' + sp[1] + "</i>" + e(sp[2]) + "<small>" + e(sp[3]) + "</small></button></div>";
-  h += passport(d);
-  // Главное число «Обзора»: здоровье сервера и из чего оно складывается
+  const an = att.filter((x) => x.s < 2).length;
+  // Обложка: здоровье сервера, одна фраза и главное действие
   const HP = healthOf(d, hl, ownDown, att.some((x) => !x.s));
-  h += healthHtml(HP);
+  h += dashCover(d, HP, { an, wait, ts: d.health.ts, t: an === 1 ? e(att[0].t) : an ? "Требуют внимания: " + an : st[0] === "ok" ? "Всё в порядке" : e(st[2]), none: st[0] === "none" || d.health.stale ? st[3] : "" });
   if (att.length) {
     const ar = (x) => '<div class="why"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
     h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Требует внимания <span class="pill ' + ["bad", "warn", ""][att[0].s] + '">' + att.length + "</span></h2>" + att.slice(0, 4).map(ar).join("") +
@@ -149,23 +138,8 @@ function dashDraw(s, again, wait) {
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Пользователи»</button></div>";
     h += "</div>";
   }
-  // Плитки: нажатие ведёт к подробностям
-  const tile = (o) => '<div class="card tile" data-to="' + o.to + '"' + (o.tr ? ' data-tr="' + o.tr + '" title="Нажмите — график за ' + (o.tr === "cpu" || o.tr === "mem" ? "сутки" : "30 дней") + '"' : "") + '><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
-    '<div class="nr"><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.dl || "") + "</div>" + (o.x || "") + "</div>";
-  // Изменение к вчерашнему дню: ▲/▼ и цвет — хорошо это или плохо
-  const yest = days[days.length - 2], dlt = (k, badUp) => {
-    if (!yest) return "";
-    const df = today[k] - yest[k];
-    if (!df) return '<span class="dlt" title="Столько же, сколько вчера">= вчера</span>';
-    return '<span class="dlt ' + ((df > 0) === !badUp ? "g" : "b") + '" title="Вчера: ' + yest[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "</span>";
-  };
-  const dlab = last7.map((x) => x.d || "");
-  h += '<div class="tiles kpis" data-dk="tiles">' +
-    '<div class="tgh">' + ic("mail") + 'Почта<span>сегодня · к вчерашнему</span></div>' +
-    tile({ to: "mailcard", tr: "in", i: "in", c: "var(--in)", l: "Принято", n: today.in, dl: dlt("in"), x: spark(last7.map((x) => x.in), "var(--in)", false, dlab) }) +
-    tile({ to: "mailcard", tr: "out", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
-    tile({ to: "mailcard", tr: "spam", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
-    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, dl: d.queue ? '<span class="dlt b">ждут</span>' : '<span class="dlt g">' + ic("check") + "норма</span>", col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="bar"><i class="' + (d.queue ? "warn" : "ok") + '" style="width:' + (d.queue ? Math.min(100, 10 + d.queue * 3) : 100) + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) + "</div>";
+  h += liveTiles(d, HP);
+  h += '<div class="card" id="mailcard" data-dk="mail">' + mailFlow(d) + "</div>";
   // Безопасность за сутки
   const sc = d.sec;
   if (sc) {
@@ -178,7 +152,7 @@ function dashDraw(s, again, wait) {
   }
   // Последние события
   if (evs && evs.events) {
-    h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 6 : 5) + "</div>";
+    h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 7 : 5) + "</div>";
   }
   // Проверка по разделам
   const hn = hl && hl.sections ? hl.sections.reduce((a, x) => a + x.items.length, 0) : (d.health.n || 0);
@@ -208,8 +182,6 @@ function dashDraw(s, again, wait) {
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
   h += '<div class="card' + (svBad ? " lb-bad" : "") + '" id="svccard" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
-  h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v mvals"><span class="mv-in">' + ic("in") + "принято " + d.mail.month.in + '</span><span class="mv-out">' + ic("send") + "отправлено " + d.mail.month.out + '</span><span class="mv-spam">' + ic("spam") + "спам " + d.mail.month.spam + "</span></span></div>" +
-    '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
   h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + (!d.diskh || d.diskh.length < 2 ? '<div class="muted dkn">' + ic("clock") + "График роста появится через пару дней.</div>" : "") + "</div>";
   const sy = d.sys;
   // Сервер: кольца загрузки, график за сутки, нагрузка по минутам, строки со значками и подсказка, если тесно
@@ -252,7 +224,7 @@ function dashDraw(s, again, wait) {
   if (d.people) setCnt("people", d.people.users);
   if (!("boxes" in CNT) || !dashBoxes.t || Date.now() - dashBoxes.t > 300000) { dashBoxes.t = Date.now(); CNT.boxes = CNT.boxes || 0; call("boxes").then((r) => { setCnt("boxes", r.boxes.length); fullBadge(r.boxes); }).catch(() => null); }
   if ($("#gp")) $("#gp").onclick = () => go("people");
-  bindChart($("#mailcard"), d.mail.days);
+  bindMail($("#mailcard"), d);
   const openSec = (id) => { const b = M.querySelector('[data-secb="' + id + '"]'); if (b) b.hidden = false; return M.querySelector('[data-sec="' + id + '"]'); };
   M.querySelectorAll("[data-bot]").forEach((b) => (b.onclick = () => botPage(b.dataset.bot, b.textContent.trim())));
   M.querySelectorAll("[data-to]").forEach((t) => (t.onclick = () => {
@@ -266,9 +238,10 @@ function dashDraw(s, again, wait) {
     b.disabled = true; b.innerHTML = ic("refresh", "spin") + "Запускаю…";
     try { const r = await call("adm_restart", { cont: n }); hap("n", "success"); toast(r.message || "Запущено"); vDash(); } catch (x) { fail(x); b.disabled = false; b.innerHTML = ic("refresh") + "Перезапустить"; }
   }));
+  M.querySelectorAll(".lvt").forEach((t) => (t.onkeydown = (ev) => { if (ev.key === "Enter") t.click(); }));
   M.querySelectorAll("[data-ip]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); copyText(b.dataset.ip, "IP скопирован"); }));
   M.querySelectorAll("[data-mon]").forEach((b) => (b.onclick = () => monSheet()));
-  M.querySelectorAll("[data-ppm]").forEach((b) => (b.onclick = () => { const o = b.parentNode.classList.toggle("all"); b.setAttribute("aria-expanded", o ? "true" : "false"); b.querySelector("span").textContent = o ? "Скрыть" : "Подробнее"; hap("s"); }));
+  M.querySelectorAll("[data-ppm]").forEach((b) => (b.onclick = () => { const o = b.parentNode.classList.toggle("all"); b.setAttribute("aria-expanded", o ? "true" : "false"); b.querySelector("span").textContent = o ? "Скрыть" : "О сервере"; hap("s"); }));
   M.querySelectorAll("[data-stp]").forEach((b) => (b.onclick = () => stpSheet()));
   M.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => go(b.dataset.goto)));
   M.querySelectorAll("[data-upd]").forEach((b) => (b.onclick = () => ($("#updcard") ? jump($("#updcard")) : go("c_upd"))));
@@ -286,7 +259,7 @@ function dashDraw(s, again, wait) {
     const x = sb ? openSec(sb.id) : null;
     if ($("#hcard")) jump(x || $("#hcard")); else dashCfg();
   };
-  if ($("#stp")) $("#stp").onclick = stGo;
+  $("#stp").onclick = an ? stGo : () => runJob("health").catch(fail);
   wintBind(M, () => vDash().catch(fail));
   M.querySelectorAll("[data-nyg]").forEach((b) => (b.onclick = async () => {
     const off = () => { sset(LS, "jsm_nygr", nyk); vDash().catch(fail); };

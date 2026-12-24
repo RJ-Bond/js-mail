@@ -1,11 +1,11 @@
 /* Меню: группы «Сервер» и «Настройки», сворачиваются по заголовку */
 .sbg{display:contents}
 .sbgh{display:none}
-.tabs button[data-t=c_more]{display:none}
+.cmp{display:none}
 .sbo{display:none}
 @media (max-width:899px){
   .sbg[data-g=cfg]{display:none}
-  .tabs button[data-t=c_more]{display:flex}
+  .cmw{display:none}.cmp{display:inline}
 }
 @media (min-width:900px){
   .tabs,body .tabs{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}

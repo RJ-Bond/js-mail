@@ -1,7 +1,7 @@
 // ---------- Меню и переходы между вкладками, обновление данных
 const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
-VIEWS.c_more = ["⚙", "Ещё", vCfgMore];
+VIEWS.c_more = ["⚙", "Настройки", vCfgMore];
 VIEWS.r_stats = ["📈", "Статистика", vStats]; VIEWS.r_trace = ["🔎", "Где письмо?", vTrace]; VIEWS.r_audit = ["📜", "Журнал действий", vAudit];
 VIEWS.dboxes = ["📮", "Ящики домена", vDboxes]; ICO.dboxes = ICO.boxes;
 function posInd(quiet) {

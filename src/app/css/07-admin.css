@@ -26,8 +26,7 @@ body.admm #ttl:after{content:"админ";display:inline-block;margin-left:8px;p
 #main[data-v=dash].dsplit>.pport{grid-column:1/-1}
 #main[data-v=dash] .dmain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;grid-auto-flow:row dense;min-width:0}
 #main[data-v=dash] .dmain>*{margin:0!important;min-width:0}
-#main[data-v=dash] .dmain>.kpis,#main[data-v=dash] .dmain>[data-dk=todo],#main[data-v=dash] .dmain>[data-dk=upd],#main[data-v=dash] .dmain>[data-dk=why],#main[data-v=dash] .dmain>.lone{grid-column:1/-1}
-#main[data-v=dash] .dmain>.kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#main[data-v=dash] .dmain>[data-dk=todo],#main[data-v=dash] .dmain>[data-dk=upd],#main[data-v=dash] .dmain>[data-dk=why],#main[data-v=dash] .dmain>.lone{grid-column:1/-1}
 #main[data-v=dash] .dside{display:flex;flex-direction:column;gap:16px;min-width:0}
 #main[data-v=dash] .dside>*{margin:0!important}
 @media (max-width:1179px){#main[data-v=dash].dsplit{grid-template-columns:repeat(2,minmax(0,1fr))!important}#main[data-v=dash] .dmain,#main[data-v=dash] .dside{display:contents}}
@@ -120,12 +119,6 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .nwdl i{display:block;height:100%}.nwdl i.ok{background:var(--ok)}.nwdl i.bad{background:var(--bad)}
 /* Телефон: строка состояния в одну линию и плотные плитки */
 @media (max-width:899px){
-  #main[data-v=dash] .kpis{gap:8px}
-  #main[data-v=dash] .kpis .tile{padding:10px 12px}
-  #main[data-v=dash] .kpis .tile .n{font-size:22px}
-  #main[data-v=dash] .kpis .tile .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #main[data-v=dash] .kpis .tile .muted{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #main[data-v=dash] .kpis .tile svg{height:20px}
   .fbar{bottom:calc(98px + env(safe-area-inset-bottom))}
 }
 /* Тёмная тема: цветные плашки и подписи графиков контрастнее */

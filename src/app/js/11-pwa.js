@@ -142,7 +142,9 @@ function botView(box, p, o) {
     // Полоска действий вместо карточки: описание и кнопки, которые уже есть в разделе (o.skip), не повторяются
     if (o.bar && cur === p) {
       const k = main.filter((b) => !(o.skip && o.skip.test(b.payload || "")));
-      box.innerHTML = '<div class="card bscr bbar">' + k.map((b) => btn(b).replace('class=""', 'class="sec"')).join("") + "</div>";
+      const row = (L) => L.map((b) => btn(b).replace('class=""', 'class="sec"')).join(""), left = new Set(k);
+      const gr = (o.grp || []).map(([t, re]) => { const L = k.filter((b) => left.has(b) && re.test(b.payload || "")); L.forEach((b) => left.delete(b)); return L.length ? '<div class="bbg"><small>' + t + "</small><div>" + row(L) + "</div></div>" : ""; }).join("");
+      box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" : "bbar") + '">' + (gr || row(k)) + "</div>";
       box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
       return;
     }

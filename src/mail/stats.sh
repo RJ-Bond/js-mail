@@ -57,7 +57,7 @@ boxes_hist_json() {
 }
 
 mail_stats_scan() {
-  local since now l mon dd from t d n ext first kind nowe doms add="" recent=""
+  local since now l mon dd from t d n ext first kind nowe doms add="" recent="" hh="" hp="" ho=""
   container_running stalwart-mail || return 0
   mkdir -p "$STATS_DIR"; chmod 700 "$STATS_DIR"
   exec 6>"$STATS_DIR/.lock"
@@ -70,8 +70,11 @@ mail_stats_scan() {
   [[ -n "$since" ]] || return 0
   doms=" $(mail_domains | tr '\n' ' ' | tr '[:upper:]' '[:lower:]') "
   while IFS= read -r l; do
-    mon="${l:0:7}"; dd="${l:8:2}"
-    [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ && "$dd" =~ ^[0-9]{2}$ ]] || { mon=$(date +%Y-%m); dd=$(date +%d); }
+    # Время в журнале — UTC, а дни и часы считаем по времени сервера; date вызываем раз на каждый новый час
+    hp="${l:0:13}"
+    if [[ "$hp" != "$ho" || -z "$hh" ]]; then
+      ho="$hp"; read -r mon dd hh < <([[ "$hp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}$ ]] && date -d "${hp/T/ }:00 UTC" '+%Y-%m %d %H' 2>/dev/null || date '+%Y-%m %d %H')
+    fi
     case "$l" in
       *"(queue.authenticated-message-queued)"*)
         from=$(log_field from "$l"); from="${from,,}"
@@ -82,16 +85,16 @@ mail_stats_scan() {
           n=$(( n + 1 )); d="${t##*@}"
           if [[ "$doms" != *" ${d,,} "* ]]; then ext=$(( ext + 1 )); [[ -n "$first" ]] || first="$t"; fi
         done < <(log_list to "$l")
-        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'
+        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'"$mon hr:$dd:$hh:out 1"$'\n'
         (( ext == 0 )) || recent+="$nowe $from $ext $first"$'\n' ;;
       *"(message-ingest.ham)"*|*"(message-ingest.spam)"*)
         kind=in; [[ "$l" == *"(message-ingest.spam)"* ]] && kind=spam
         while IFS= read -r t; do
           [[ -n "$t" ]] || continue
-          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'
+          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'"$mon hr:$dd:$hh:$kind 1"$'\n'
         done < <(log_list to "$l") ;;
       *"(security."*)
-        add+="$mon ban 1"$'\n' ;;
+        add+="$mon ban 1"$'\n'"$mon day:$dd:ban 1"$'\n' ;;
     esac
   done < <(docker logs --since "$since" stalwart-mail 2>&1 \
     | grep -E '\((queue\.authenticated-message-queued|message-ingest\.(ham|spam)|security\.[a-z-]*(ban|block)[a-z-]*)\)' || true)
@@ -99,7 +102,7 @@ mail_stats_scan() {
     while read -r mon; do
       grep "^$mon " <<<"$add" | cut -d' ' -f2- >>"$STATS_DIR/$mon"
       # Сжимаем: одна строка на ключ
-      if (( $(wc -l <"$STATS_DIR/$mon") > 3000 )); then
+      if (( $(wc -l <"$STATS_DIR/$mon") > 8000 )); then
         awk '{ s[$1] += $2 } END { for (k in s) print k, s[k] }' "$STATS_DIR/$mon" >"$STATS_DIR/$mon.tmp" && mv "$STATS_DIR/$mon.tmp" "$STATS_DIR/$mon"
       fi
     done < <(cut -d' ' -f1 <<<"$add" | sort -u | grep -E '^[0-9]{4}-[0-9]{2}$')

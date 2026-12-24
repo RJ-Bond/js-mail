@@ -110,7 +110,7 @@ let BOXQ = "", BFLT = "";
 function boxFilter() {
   const q = BOXQ.trim().toLowerCase();
   let n = 0;
-  document.querySelectorAll('#main[data-v=boxes] .swr, #main[data-v=boxes] .btab tbody tr').forEach((r) => {
+  document.querySelectorAll('#main[data-v=boxes] .swr, #main[data-v=boxes] .btab tbody tr, #main[data-v=boxes] .bxk').forEach((r) => {
     r.hidden = (!!q && !r.textContent.toLowerCase().includes(q)) || (!!BFLT && !(r.dataset.f || "").split(" ").includes(BFLT));
     if (!r.hidden) n++;
   });

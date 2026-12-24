@@ -437,7 +437,7 @@ swr_json() {
 }
 sec_json() { swr_json "$BASE_DIR/sec-cache.json" 300 sec_calc; }
 sec_calc() {
-  local f="$BASE_DIR/sec-cache.json" since lg ban fail ok ips blk nl now
+  local f="$BASE_DIR/sec-cache.json" since lg ban fail ok ips blk nl now wk i d noon
   now=$(date +%s)
   since=$(date -d '-24 hours' '+%Y-%m-%d %H:%M:%S')
   ban=$( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } | awk -v s="$since" '/ Ban / { if ($1 " " substr($2, 1, 8) >= s) n++ } END { print n + 0 }')
@@ -448,8 +448,19 @@ sec_calc() {
   blk=$(bot_blocked_ips 2>/dev/null | grep -c . || true)
   nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( now - 86400 )) '$1 > t' "$BASE_DIR/new-logins.log"; } \
     | tail -n 5 | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: (.[0] | tonumber? // 0), a: .[1], ip: .[2], org: (.[3] // "")}) | reverse')
-  jq -cn --argjson b "${ban:-0}" --argjson f "${fail:-0}" --argjson l "$(grep -c . <<<"$ok" || true)" --argjson i "${ips:-0}" --argjson k "${blk:-0}" --argjson n "${nl:-[]}" \
-    '{ban: $b, fail: $f, logins: $l, ips: $i, blocked: $k, newl: $n}' | tee "$f.tmp" && mv -f "$f.tmp" "$f"
+  # Блокировки по дням за неделю: Fail2ban и сам почтовый сервер вместе
+  noon=$(date -d 'today 12:00' +%s)
+  wk=$( {
+      for (( i = 6; i >= 0; i-- )); do printf '= %(%Y-%m-%d)T\n' "$(( noon - i * 86400 ))"; done
+      cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null | awk '/ Ban / { print $1, 1 }' || true
+      for i in 1 0; do
+        d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
+        [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^day:[0-9][0-9]:ban$/ { print m "-" substr($1, 5, 2), $2 }' "$STATS_DIR/$d" || true
+      done
+    } | awk '$1 == "=" { D[++n] = $2; next } { v[$1] += $2 }
+        END { printf "["; for (i = 1; i <= n; i++) printf "%s{\"d\":\"%s\",\"n\":%d}", (i > 1 ? "," : ""), substr(D[i], 9, 2) "." substr(D[i], 6, 2), v[D[i]]; print "]" }')
+  jq -cn --argjson b "${ban:-0}" --argjson w "${wk:-[]}" --argjson f "${fail:-0}" --argjson l "$(grep -c . <<<"$ok" || true)" --argjson i "${ips:-0}" --argjson k "${blk:-0}" --argjson n "${nl:-[]}" \
+    '{ban: $b, fail: $f, logins: $l, ips: $i, blocked: $k, newl: $n, days: $w}' | tee "$f.tmp" && mv -f "$f.tmp" "$f"
 }
 
 # Работа служб по часам для полоски «неделя» в «Службах»: ЧАС ИМЯ 1|0, хранится 8 дней
@@ -491,7 +502,7 @@ passport_calc() {
 }
 
 web_dash() {
-  local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" dl last=0 newv up mon dh
+  local c n ok svcs="" hts=0 hn="" hq="" stale=false probs="[]" q days="" hrs="" dl last=0 newv up mon dh
   local since rs si
   # Долгое (Docker, очередь) — одновременно с остальным
   local fsys fq
@@ -532,7 +543,7 @@ web_dash() {
   newv=$(newer_version 2>/dev/null || true)
   up=$(awk '{ s = int($1); d = int(s / 86400); hr = int(s % 86400 / 3600); m = int(s % 3600 / 60)
     if (d > 0) printf "%d дн. %d ч", d, hr; else if (hr > 0) printf "%d ч %d мин", hr, m; else printf "%d мин", m }' /proc/uptime)
-  days=$(web_mail_days)
+  days=$(web_mail_days); hrs=$(web_mail_hours)
   mon=$(date +%Y-%m)
   dh=$( { [[ -r "$DISK_HISTORY" ]] && cat "$DISK_HISTORY"; } | awk 'NF == 2 { printf "[%d,%d]\n", $1, $2 * 1024 }' | jq -sc .)
   jq -n --argjson s "$(jq -sc . <<<"$svcs")" \
@@ -542,7 +553,7 @@ web_dash() {
     --arg dl "$dl" --arg hts "$hts" --arg hn "$hn" --argjson st "$stale" --argjson p "$probs" --argjson q "${q:-0}" \
     --arg hc "$(health_cats)" --argjson rq "$(req_count)" --argjson mun "$(mu_count)" \
     --argjson bc "$(s3_configured && echo true || echo false)" --arg bl "$last" --arg ssl "$(mail_cert_days)" \
-    --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson dh "${dh:-[]}" \
+    --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson hrs "${hrs:-null}" --arg bt "$BACKUP_TIME" --arg bk "$BACKUP_KEEP $BACKUP_KEEP_WEEKLY $BACKUP_KEEP_MONTHLY" --arg bw "$(s3_configured && restic_repo | sed 's#^s3:https\{0,1\}://##; s#/restic$##')" --arg bch "$(cat "$BACKUP_CHECK_STATE" 2>/dev/null)" --argjson dh "${dh:-[]}" \
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "${sysj:-null}" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
     --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
@@ -550,8 +561,9 @@ web_dash() {
     '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
-      backup: {conf: $bc, last: ($bl | tonumber? // 0)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
-      mail: {days: $days, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
+      backup: {conf: $bc, last: ($bl | tonumber? // 0), time: $bt, keep: ($bk | split(" ") | map(tonumber? // 0)), place: $bw,
+        chk: ($bch | split(" ") | if length > 1 then {ts: (.[0] | tonumber? // 0), ok: (.[1] == "OK")} else null end)}, ssl: ($ssl | tonumber? // null), version: $v, newv: $nv, uptime: $up,
+      mail: {days: $days, hours: $hrs, month: {in: $mi, out: $mo, spam: $ms, ban: $mb}}, diskh: $dh, upd: $upd, job: $job, sys: $sys,
       sec: $sec, dparts: $dp, lupd: {cont: ($lu | tonumber? // 0), self: ($ls | tonumber? // 0)},
       pass: $pp, mon: ($mon == "1"), stp: $stp, os: $os, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
@@ -568,6 +580,20 @@ web_mail_days() {
     done
   } | awk '$1 == "=" { D[++n] = $2; next } { v[$1 " " $2] += $3 }
       END { printf "["; for (i = 1; i <= n; i++) { d = D[i]; printf "%s{\"d\":\"%s\",\"in\":%d,\"out\":%d,\"spam\":%d}", (i > 1 ? "," : ""), substr(d, 9, 2) "." substr(d, 6, 2), v[d " in"], v[d " out"], v[d " spam"] } print "]" }'
+}
+
+# Письма по часам за последние сутки (счётчики hr:ДД:ЧЧ:вид); null — почасового учёта ещё не было
+web_mail_hours() {
+  local i d now
+  now=$(date +%s)
+  {
+    for (( i = 23; i >= 0; i-- )); do printf '= %(%Y-%m-%d:%H)T\n' "$(( now - i * 3600 ))"; done
+    for i in 1 0; do
+      d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
+      [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^hr:/ { split($1, k, ":"); print m "-" k[2] ":" k[3], k[4], $2 }' "$STATS_DIR/$d" || true
+    done
+  } | awk '$1 == "=" { D[++n] = $2; next } { v[$1 " " $2] += $3; any = 1 }
+      END { if (!any) { print "null"; exit } printf "["; for (i = 1; i <= n; i++) { d = D[i]; printf "%s{\"d\":\"%s:00\",\"in\":%d,\"out\":%d,\"spam\":%d}", (i > 1 ? "," : ""), substr(d, 12, 2), v[d " in"], v[d " out"], v[d " spam"] } print "]" }'
 }
 
 do_web() (

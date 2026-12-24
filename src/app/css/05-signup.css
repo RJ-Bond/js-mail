@@ -89,9 +89,6 @@ button.sec>.mxi:first-child{margin-right:8px}
 }
 .bar i.ok{background:var(--ok)}
 /* Плитки «Обзора»: число сверху, полоска и подпись — внизу, на одной линии во всём ряду */
-.kpis .tile{display:flex;flex-direction:column}
-.kpis .tile>.bar,.kpis .tile>.spk:first-of-type,.kpis .tile>svg:first-of-type{margin-top:auto}
-.kpis .tile>.nr+.muted{margin-top:auto}
 @media (min-width:900px){#main[data-v=dash]>.lone{grid-column:1/-1}}
 .dkn{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:10px}.dkn .ico{width:14px;height:14px}
 /* Ссылки «Все →» в заголовках карточек — мягкая кнопка, а не синяя ссылка браузера */
@@ -189,7 +186,6 @@ button.sec>.mxi:first-child{margin-right:8px}
 @media (min-width:760px){
   .pfh::after{content:"";position:absolute;top:0;right:0;bottom:0;height:auto;border:0;border-radius:0;width:min(58%,620px);background:url(img/prof.webp) right center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%);pointer-events:none;z-index:0}
 }
-
 /* Ленты кнопок: тающий край, пока не докрутили; короткие наборы — на всю ширину */
 .seg.ovf:not(.end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 .seg.fit{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}
@@ -240,12 +236,6 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .evt .ev .i.bad{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px rgba(220,38,38,.4)}
 .evt .ev .i.warn{box-shadow:0 0 0 4px var(--card),inset 0 0 0 1.5px rgba(217,119,6,.4)}
 /* «Обзор» на ПК: число и график в одну строку — плитки ниже, без пустоты */
-@media (min-width:900px){
-  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar)){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:14px}
-  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.th{grid-column:1/-1;align-self:start}
-  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk{margin-top:0!important}
-  #main[data-v=dash]>.kpis .tile:has(>.spk):not(:has(>.bar))>.spk svg{margin-top:0!important}
-}
 /* Важное, переписка, отписка */
 .msh{display:flex;align-items:flex-start;gap:8px}
 .msh .msubj{flex:1;min-width:0}

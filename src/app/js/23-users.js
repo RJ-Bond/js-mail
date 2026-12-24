@@ -26,7 +26,7 @@ async function vPeople() {
       '<div class="rqa">' + ic(r.kind === "link" ? "link" : "mail") + "<span>" + (r.addr ? e(r.addr) : '<span class="muted">адрес выберете при создании</span>') + "</span></div>" +
       '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
   if (d.requests.length) rh += '</div><div class="muted rqh">' + ic("help") + "Создать — ящик появится сразу, человеку придёт сообщение. Отклонить — заявка удалится.";
-  h += sec("req", rh + "</div></div>");
+  h += sec("req", rh + "</div></div>" + peopleMore(d));
   let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
   ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
     '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
@@ -40,6 +40,7 @@ async function vPeople() {
   h += sec("users", uh + "</div></div>");
   $("#main").innerHTML = h;
   invQrs($("#main"));
+  $("#main").querySelectorAll("[data-ptgo]").forEach((b) => (b.onclick = () => { const t = $('#main [data-pt="' + b.dataset.ptgo + '"]'); if (t) t.click(); window.scrollTo(0, 0); }));
   $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
     PTAB = b.dataset.pt; hap("s");
     $("#main").querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b));

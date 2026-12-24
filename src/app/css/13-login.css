@@ -166,12 +166,10 @@ details.mkeys:not([open])>b{display:none}
 .pvi .tic{flex:none}
 .pvi b{display:block;font-size:14.5px}
 .pvi p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}
-
 /* Аудит вёрстки: мелочи, видные на многих экранах */
 /* Под открытой во весь экран «Почтой» остаётся прежний раздел — его прокрутка не должна быть видна */
 body:has(>.page.full){overflow:hidden}
 /* Полоса под «0 ✓ норма» не прижимается к цифре */
-.kpis .tile>.nr{margin-bottom:6px}
 .sheet .mmenu.accl button.mut .ico{margin:0 4px 0 9px}
 .ask .btns button{padding-left:8px;padding-right:8px;white-space:nowrap}
 @media (min-width:900px){
@@ -190,7 +188,6 @@ body:has(>.page.full){overflow:hidden}
 td .lnkc,td .pill{vertical-align:middle;margin-left:8px}
 /* Флаг страны текстом: в Windows вместо картинки видны буквы — без рамки и не вплотную к адресу */
 span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
-
 /* --- Меньше повторов и движения, плотность (1.36.54) --- */
 /* «Требует внимания»: один список вместо трёх карточек */
 .attn.s0{border-left:3px solid var(--bad)}.attn.s1{border-left:3px solid var(--warn)}
@@ -238,8 +235,6 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 .admd body.admm .li,.admd body.admm .why{padding-top:6px;padding-bottom:6px}
 .admd body.admm .btab td{padding-top:4px;padding-bottom:4px}
 .admd body.admm .btab .av{width:28px;height:28px;font-size:11px}
-.admd body.admm #main .kpis .tile{padding:9px 12px!important}
-.admd body.admm #main .kpis .tile .n{font-size:22px!important}
 .admd body.admm .ckp{gap:8px;margin-bottom:8px}.admd body.admm .ckt{padding:10px 12px}
 @media (min-width:900px){.admd body.admm #main[data-v=dash],.admd body.admm #main .dmain{gap:10px}}
 /* Поле и список в одной строке; цвет состояния на «Странице состояния» (1.36.55) */
@@ -340,9 +335,6 @@ body:has(.auth) #bgd{display:none}
 @media (min-width:900px){.mrc{padding:22px 30px 24px}}
 @media (max-width:899px){.mrc .msubj{font-size:21px}}
 /* «Обзор»: здоровье сервера */
-.hpc{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:center}
-.hpc:has(>.grl){padding-top:32px}
-#main[data-v=dash] .hpc{grid-column:1/-1;column-span:all}
 .hpr{position:relative;width:116px;height:116px;padding:0;margin:0;background:none;box-shadow:none;border-radius:50%;color:var(--ink)}
 .hpr svg{width:100%;height:100%;display:block}
 .hpr circle{fill:none;stroke:var(--line);stroke-width:10}
@@ -350,23 +342,11 @@ body:has(.auth) #bgd{display:none}
 .hpr span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .hpr b{font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .hpr small{font-size:16px;font-weight:700;color:var(--mute);margin-left:1px}
-.hpt>b{font-size:19px;line-height:1.25;letter-spacing:-.02em}
-.hpt .muted{margin-top:4px}
 .hpq{display:inline-flex;align-items:center;gap:3px;background:none;box-shadow:none;color:var(--acc);padding:6px 0 0;margin:0;font-size:13px;font-weight:600}
 .hpq .ico{width:13px;height:13px;margin:0}
-.hpl{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.hpi{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;margin:0;border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:none;text-align:left;font-weight:500}
-.hpi:hover{background:var(--tint)}
-.hpi>.ico{width:17px;height:17px;flex:none;color:var(--mute);margin:0}
-.hpi span{flex:1;min-width:0}
-.hpi small,.hpi b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hpi small{font-size:11.5px;color:var(--mute)}.hpi b{font-size:13.5px;font-weight:650}
-.hpi>i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c)}
 .c-ok{--c:var(--ok)}.c-warn{--c:var(--warn)}.c-bad{--c:var(--bad)}.c-mute{--c:var(--mute)}
 @media (min-width:900px){
-  .hpc{gap:18px 24px}.hpt>b{font-size:22px}
   .hpr{width:132px;height:132px}.hpr b{font-size:39px}
-  .hpl{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 }
 .hpwr{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line)}
 .hpwr:first-child{border-top:0}
@@ -431,8 +411,6 @@ body:has(.auth) #bgd{display:none}
 .winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:10px;right:10px;top:-7px;height:18px;pointer-events:none;z-index:1;background:var(--snowc) 0 0/220px 18px round;filter:drop-shadow(0 1.5px 1.5px rgba(70,110,175,.42));-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .winter[data-tone=dark] #main .card::before{opacity:.8}
 .winter .hb.pri{position:relative}
-.winter .hpc{overflow:visible}.winter .hpc .grl{border-radius:20px 20px 0 0;overflow:hidden}
-.winter #main .hpc::before{display:none}
 .hatw{position:relative;display:inline-flex;flex:none}
 .auth .hatw{display:block;width:84px;margin:0 auto 16px}.auth .hatw .authl{margin:0}
 @media (max-width:899px){.auth .hatw{width:72px}}

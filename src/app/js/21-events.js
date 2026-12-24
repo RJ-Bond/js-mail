@@ -33,6 +33,7 @@ function evDetail(x) {
     '<div class="row"><span class="k">Когда</span><span class="v">' + String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts) + "</span></div>" +
     (x.ip ? '<div class="row"><span class="k">IP</span><span class="v mono">' + e(x.ip) + "</span></div>" : "") +
     (x.org ? '<div class="row"><span class="k">Провайдер</span><span class="v">' + flag(x.org) + e(x.org) + "</span></div>" : "") +
+    (x.grp && x.grp.length > 1 ? '<div class="evgl">' + x.grp.slice(0, 30).map((y) => "<div><time>" + hhmm(new Date(y.ts * 1000)) + "</time><span>" + e(y.ip ? y.ip + (y.org ? " · " + y.org : "") : y.sub || y.title) + "</span></div>").join("") + "</div>" : "") +
     (x.nw ? '<div class="syh">' + ic("zap") + "<span>С этого места в ящик ещё не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</span></div>" : "") +
     '<div class="btns">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
     (x.ip ? '<button class="sec" data-cp="' + e(x.ip) + '">' + ic("copy") + "IP</button>" : "") +
@@ -57,7 +58,8 @@ async function vEvents() {
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
     return ts >= t0 ? "Сегодня" : ts >= t0 - 86400 ? "Вчера" : String(a.getDate()).padStart(2, "0") + "." + String(a.getMonth() + 1).padStart(2, "0"); };
   let cur = "";
-  list.forEach((x, i) => {
+  const GR = evGroup(list);
+  GR.forEach((x, i) => {
     const dn = dayName(x.ts);
     if (dn !== cur) { if (cur) f += "</div>"; f += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
     f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
@@ -70,14 +72,14 @@ async function vEvents() {
   $("#evrep").onclick = () => reportSheet("");
   M.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { EVF = b.dataset.f; hap("s"); vEvents(); }));
   const open = (i) => {
-    const x = list[i]; if (!x) return;
+    const x = GR[i]; if (!x) return;
     M.querySelectorAll("[data-ei]").forEach((r) => r.classList.toggle("sel", Number(r.dataset.ei) === i));
     if (side) { const sd = $("#evside"); sd.innerHTML = evDetail(x); bindEvd(sd); sd.classList.remove("in"); void sd.offsetWidth; sd.classList.add("in"); }
     else { const m = sheet(evDetail(x)); bindEvd(m); }
   };
   M.querySelectorAll("[data-ei]").forEach((r) => { r.onclick = () => { hap("s"); open(Number(r.dataset.ei)); }; r.onkeydown = (ev) => { if (ev.key === "Enter") open(Number(r.dataset.ei)); }; });
   // Переход из ленты «Обзора»: сразу показать нужное событие
-  if (EVSEL) { const i = list.findIndex((x) => x.ts + "|" + x.title === EVSEL); EVSEL = ""; if (i >= 0) { open(i); const r = M.querySelector('[data-ei="' + i + '"]'); if (r) r.scrollIntoView({ block: "center" }); } }
+  if (EVSEL) { const i = GR.findIndex((x) => x.grp.some((y) => y.ts + "|" + y.title === EVSEL)); EVSEL = ""; if (i >= 0) { open(i); const r = M.querySelector('[data-ei="' + i + '"]'); if (r) r.scrollIntoView({ block: "center" }); } }
   else if (side && list.length) open(0);
   // Подсказка над почасовым графиком
   const sv = M.querySelector("svg.hch"), out = M.querySelector("#hcd");

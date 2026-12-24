@@ -31,8 +31,6 @@ function usage(u, q, pre) {
   return '<div class="muted">' + (pre || "") + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
 }
 
-let RANGE = Number(sget(LS, "jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
-const RANGE_SET = !!sget(LS, "jsm_range");
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
@@ -40,62 +38,6 @@ function niceMax(v) {
   return 10 * p;
 }
 const fmtN = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
-function mailChart(all) {
-  if (!all || !all.length) return '<div class="muted">Статистика появится через сутки.</div>';
-  const days = all.slice(-RANGE); MAILDAYS = days;
-  const L = 28, W0 = 320, H = 120, n = days.length, bw = (W0 - L) / n;
-  const mx = niceMax(Math.max(1, ...days.map((d) => d.in + d.out + d.spam)));
-  let s = '<svg class="scr" viewBox="0 0 ' + W0 + " " + (H + 16) + '" role="img" aria-label="Письма по дням">';
-  for (const f of [0, 0.5, 1]) {
-    const y = (H - f * (H - 6)).toFixed(1);
-    s += '<line x1="' + L + '" x2="' + W0 + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="1"' + (f ? ' stroke-dasharray="3 3"' : "") + "/>";
-    s += '<text x="' + (L - 5) + '" y="' + (Number(y) + 3) + '" font-size="9" text-anchor="end" fill="var(--mute)">' + fmtN(Math.round(mx * f)) + "</text>";
-  }
-  const every = n <= 10 ? 1 : 7;
-  const ed = n > 10;
-  // Выходные — светлой подложкой: видно недельный ритм
-  const nw = new Date(), wd = (dd) => { const m = /^(\d{2})\.(\d{2})/.exec(dd || ""); if (!m) return -1; let y = nw.getFullYear(); if (Number(m[2]) > nw.getMonth() + 2) y--; return new Date(y, Number(m[2]) - 1, Number(m[1])).getDay(); };
-  days.forEach((d, i) => { const w = wd(d.d); if (w === 0 || w === 6) s += '<rect x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '" fill="var(--tint)" opacity=".55"/>'; });
-  days.forEach((d, i) => {
-    let y = H;
-    const x = L + i * bw;
-    if (!d.in && !d.out && !d.spam) s += '<rect x="' + (x + bw / 2 - 1.5).toFixed(1) + '" y="' + (H - 2) + '" width="3" height="2" rx="1" fill="var(--line)"/>';
-    for (const [k, c] of [["in", "var(--in)"], ["out", "var(--out)"], ["spam", "var(--spam)"]]) {
-      const h = (d[k] / mx) * (H - 6);
-      if (h > 0 && h < 2) { y -= 2; s += '<rect x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="2" rx="1" fill="' + c + '"/>'; continue; }
-      if (h > 0) { y -= h; s += '<rect x="' + (x + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + c + '"/>'; }
-    }
-    // Последняя подпись прижата к правому краю, первая — к левому: иначе дата обрезается
-    if ((n - 1 - i) % every === 0) s += '<text x="' + (ed && i === n - 1 ? x + bw : ed && i === 0 ? x : x + bw / 2).toFixed(1) + '" y="' + (H + 13) + '" font-size="9" text-anchor="' + (ed && i === n - 1 ? "end" : ed && i === 0 ? "start" : "middle") + '" fill="var(--mute)">' + e(d.d) + "</text>";
-  });
-  days.forEach((d, i) => { s += '<rect class="hit" data-i="' + i + '" x="' + (L + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + e(d.d) + ": принято " + d.in + ", отправлено " + d.out + ", спам " + d.spam + "</title></rect>"; });
-  const t = days.reduce((a, d) => ({ in: a.in + d.in, out: a.out + d.out, spam: a.spam + d.spam }), { in: 0, out: 0, spam: 0 });
-  return s + '</svg><div class="ctt" id="ctt"></div><div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span><span style="--c:var(--tint)">выходные</span></div>' +
-    '<div class="cd" id="cd">За ' + RANGE + " дн.: принято <b>" + t.in + "</b> · отправлено <b>" + t.out + "</b> · спам <b>" + t.spam + "</b> <span>· проведите по графику</span></div>";
-}
-function bindChart(box, all) {
-  if (!RANGE_SET && all && all.length) { const t = all.slice(-30).reduce((a, d) => a + d.in + d.out + d.spam, 0); RANGE = t < 60 ? 7 : 30; }
-  const draw = () => {
-    box.querySelector("#mc").innerHTML = mailChart(all);
-    box.querySelectorAll(".mini [data-r]").forEach((b) => b.classList.toggle("on", Number(b.dataset.r) === RANGE));
-    const show = (i) => {
-      box.querySelectorAll("#mc .hit").forEach((x) => x.classList.toggle("on", Number(x.dataset.i) === i));
-      const d = MAILDAYS[i];
-      box.querySelector("#cd").innerHTML = "<b>" + e(d.d) + "</b>: принято <b>" + d.in + "</b> · отправлено <b>" + d.out + "</b> · спам <b>" + d.spam + "</b>";
-      const t = box.querySelector("#ctt");
-      if (t) {
-        t.innerHTML = "<b>" + e(d.d) + '</b><span><i style="background:var(--in)"></i>' + d.in + '</span><span><i style="background:var(--out)"></i>' + d.out + '</span><span><i style="background:var(--spam)"></i>' + d.spam + "</span>";
-        t.style.left = Math.max(16, Math.min(84, ((28 + (i + 0.5) * bw) / 320) * 100)) + "%"; t.classList.add("on");
-      }
-    };
-    const bw = (320 - 28) / MAILDAYS.length;
-    const sv = box.querySelector("#mc svg");
-    if (sv) sv.addEventListener("pointerleave", () => { const t = box.querySelector("#ctt"); if (t) t.classList.remove("on"); box.querySelectorAll("#mc .hit").forEach((x) => x.classList.remove("on")); sv._i = -1; });
-    scrub(box.querySelector("#mc svg"), (x) => Math.floor((x - 28) / bw), MAILDAYS.length, show);
-  };
-  box.querySelectorAll(".mini [data-r]").forEach((b) => (b.onclick = () => { RANGE = Number(b.dataset.r); sset(LS, "jsm_range", String(RANGE)); draw(); }));
-  draw();
-}
 let DISKXY = [], DISKPTS = [];
 function diskChart(pts, total, days) {
   if (!pts || pts.length < 2) return "";
@@ -150,7 +92,7 @@ function diskFc(d) {
     (rate > 0 ? '<div class="row"><span class="k">Растёт</span><span class="v">~' + e(fmtB(rate)) + " в день</span></div>" : "");
 }
 // Карточки «Обзора»: скрыть и поменять порядок
-const DKN = { pass: "Паспорт сервера", hp: "Здоровье сервера", why: "Требует внимания", tiles: "Показатели", upd: "Обновления", rq: "Заявки", sec: "Безопасность", ev: "Последние события", sys: "Сервер", check: "Проверка", mail: "Почта по дням", svc: "Службы", disk: "Место на диске" };
+const DKN = { why: "Требует внимания", tiles: "Показатели", mail: "Письма", upd: "Обновления", rq: "Заявки", sec: "Безопасность", ev: "Последние события", sys: "Сервер", check: "Проверка", svc: "Службы", disk: "Место на диске" };
 const DKD = Object.keys(DKN);
 // Карточка, которой ещё не было в сохранённом порядке, встаёт после своей соседки по умолчанию, а не в конец
 function dashOrder() {
@@ -171,7 +113,7 @@ function applyDash(M) {
 function dashLone(M) {
   if (!wide()) return;
   const R = M.querySelector(":scope > .dmain") || M;
-  const cs = [...R.children].filter((x) => x.dataset.dk && !["pass", "hp", "why", "tiles", "todo", "upd", "rq", "svc"].includes(x.dataset.dk));
+  const cs = [...R.children].filter((x) => x.dataset.dk && !["hp", "why", "tiles", "mail", "upd", "rq"].includes(x.dataset.dk));
   cs.forEach((x) => x.classList.remove("lone"));
   for (const x of cs) { const t = x.offsetTop; if (!cs.some((y) => y !== x && Math.abs(y.offsetTop - t) < 4)) x.classList.add("lone"); }
 }

@@ -74,11 +74,11 @@ function sysChart(hs) {
   const hh = (t) => hhmm(new Date(t * 1000));
   const gr = (id, c) => '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".32"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient>';
   return '<div class="sysw"><div class="sysy"><span>100%</span><span>50%</span><span>0</span></div><div class="sysp" data-h="' + e(JSON.stringify(hs.map((x) => [x[0], Math.round(x[1]), Math.round(x[2])]))) + '">' +
-    '<svg class="sysch" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs>' + gr("sgc", "#6366f1") + gr("sgm", "#a855f7") + "</defs>" +
+    '<svg class="sysch" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><defs>' + gr("sgc", "#3b82f6") + gr("sgm", "#db2777") + "</defs>" +
     [0, 50, 100].map((p) => '<line x1="0" x2="' + W + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="var(--line)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>').join("") +
-    area(2, "sgm") + area(1, "sgc") + line(2, "var(--acc2)") + line(1, "var(--acc)") + "</svg>" +
+    area(2, "sgm") + area(1, "sgc") + line(2, "#db2777") + line(1, "#3b82f6") + "</svg>" +
     '<i class="syx"></i><i class="syd c"></i><i class="syd m"></i><div class="syt"></div></div></div>' +
-    '<div class="sysl"><span><i style="background:var(--acc)"></i>процессор</span><span><i style="background:var(--acc2)"></i>память</span><span class="muted">' + hh(t0) + " → " + hh(t1) + "</span></div>";
+    '<div class="sysl"><span><i style="background:#3b82f6"></i>процессор</span><span><i style="background:#db2777"></i>память</span><span class="muted">' + hh(t0) + " → " + hh(t1) + "</span></div>";
 }
 function bindSys(root) {
   const p = root.querySelector(".sysp"); if (!p) return;
@@ -90,7 +90,7 @@ function bindSys(root) {
     let i = 0; for (let k = 1; k < hs.length; k++) if (Math.abs(hs[k][0] - tt) < Math.abs(hs[i][0] - tt)) i = k;
     const xp = ((hs[i][0] - t0) / Math.max(1, t1 - t0)) * 100;
     x.style.left = dc.style.left = dm.style.left = xp + "%"; dc.style.top = yp(hs[i][1]) + "%"; dm.style.top = yp(hs[i][2]) + "%";
-    t.innerHTML = "<b>" + hhmm(new Date(hs[i][0] * 1000)) + '</b><span><i style="background:var(--acc)"></i>' + hs[i][1] + '%</span><span><i style="background:var(--acc2)"></i>' + hs[i][2] + "%</span>";
+    t.innerHTML = "<b>" + hhmm(new Date(hs[i][0] * 1000)) + '</b><span><i style="background:#3b82f6"></i>' + hs[i][1] + '%</span><span><i style="background:#db2777"></i>' + hs[i][2] + "%</span>";
     t.style.left = Math.max(14, Math.min(86, xp)) + "%";
     p.classList.add("on");
   };

@@ -35,7 +35,7 @@
 .sysp .sysch{height:110px;margin:0}
 .syx{position:absolute;top:0;bottom:0;width:1px;background:var(--mute);opacity:0;pointer-events:none}
 .syd{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;box-shadow:0 0 0 2.5px var(--card);opacity:0;pointer-events:none}
-.syd.c{background:var(--acc)}.syd.m{background:var(--acc2)}
+.syd.c{background:#3b82f6}.syd.m{background:#db2777}
 .syt{position:absolute;top:2px;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:9px;padding:5px 9px;font-size:11.5px;white-space:nowrap;display:flex;gap:8px;align-items:center;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
 .syt i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px}
 .sysp.on .syx{opacity:.35}.sysp.on .syd,.sysp.on .syt{opacity:1}
@@ -43,20 +43,17 @@
 .sysl+.sysr{margin-top:6px}
 .sysr .tic{width:30px;height:30px;border-radius:10px}
 .sysr .tic .ico{width:15px;height:15px}
-.sysr .k{color:var(--mute);flex:1;min-width:0}
-.sysr .v{font-weight:600;text-align:right;display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.sysr .k{color:var(--mute);flex:1 0 auto}
+.sysr .v{min-width:0;font-weight:600;text-align:right;display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .ldb{display:inline-flex;gap:5px;align-items:flex-end;height:28px}
 .ldb span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;width:16px}
 .ldb i{display:block;width:8px;border-radius:3px 3px 1px 1px;max-height:18px;min-height:2px}
 .ldb small{font-size:9px;color:var(--mute);line-height:1}
-.cdots{display:inline-flex;flex-wrap:wrap;gap:3px;max-width:180px;justify-content:flex-end}
+.cdots{display:inline-flex;flex-wrap:wrap;gap:3px;max-width:180px;justify-content:flex-end;vertical-align:middle}.sysr .v:has(.cdots){white-space:nowrap}
 .cdots i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .cdots i.off{background:var(--bad)}
 /* Почта по дням: подсказка над столбиком */
 #mc{position:relative}
-.ctt{position:absolute;background:var(--ink);color:var(--card);border-radius:9px;padding:5px 9px;font-size:11.5px;white-space:nowrap;display:flex;gap:8px;align-items:center;opacity:0;pointer-events:none;transition:opacity .12s,left .12s;z-index:2}
-.ctt.on{opacity:1}
-.ctt i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px}
 /* Диск: кольцо с долями */
 .dpr{display:flex;align-items:center;gap:16px;margin:12px 0 6px}
 .dprc{position:relative;width:118px;height:118px;flex:none}
@@ -127,7 +124,6 @@
 @keyframes lpb{0%{box-shadow:0 0 0 0 rgba(225,29,72,.6)}70%,100%{box-shadow:0 0 0 8px rgba(225,29,72,0)}}
 @media (min-width:900px){#hd .lpd{display:none}body.sbc .sbh .lpd{left:auto;right:10px}}
 @media (min-width:900px){#main[data-v=dash]>[data-dk=svc]{grid-column:1/-1}#main[data-v=dash]>[data-dk=svc] .svc2s{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
-.ctt{top:2px;transform:translateX(-50%)}
 /* --- Вход и регистрация на сайте --- */
 body:has(#tabs[hidden]){--sbw:0px}
 .authc{position:relative}

@@ -10,20 +10,19 @@ function CNM(n) {
 function passport(d) {
   const p = d.pass || {}, os = d.os || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0) + (os.n > 0 ? 1 : 0);
   const chip = (i, t, attr, c) => '<span class="ppc' + (c ? " " + c : "") + '"' + (attr || "") + ">" + ic(i) + t + "</span>";
-  // На виду — то, что требует внимания, и IP; справочное (версии, система) — под «Подробнее»
+  // На виду — только сбой страницы состояния; остальное видно в плитках или лежит под «О сервере»
   const main = [], more = [];
-  // На телефоне IP — под «Подробнее»: на виду только то, что требует действий
-  if (p.ip) (wide() ? main : more).push(chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap"));
-  (d.mon ? more : main).push(chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap"));
-  if (d.stp !== undefined) (d.stp === "ok" || d.stp === "off" ? more : main).push(chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap"));
+  if (p.ip) more.push(chip("globe", "IP <b>" + e(p.ip) + "</b>", ' data-ip="' + e(p.ip) + '" title="Внешний адрес сервера — нажмите, чтобы скопировать" role="button" tabindex="0"', "tap"));
+  more.push(chip("eye", d.mon ? "сторож" : "нет сторожа", ' data-mon="1" role="button" tabindex="0" title="Внешний сервис, который сообщит, если сервер пропадёт"', d.mon ? "ok tap" : "warn tap"));
+  if (d.stp !== undefined) (d.stp === "down" ? main : more).push(chip("globe", { ok: "страница: всё работает", down: "страница: сбой", maint: "страница: идут работы", off: "страница скрыта" }[d.stp] || "страница состояния", ' data-stp="1" role="button" tabindex="0" title="Публичная страница состояния почты"', (d.stp === "down" ? "warn " : d.stp === "ok" ? "ok " : "") + "tap"));
   // Обновления и перезагрузка — одним чипом: ведут в одно место
-  if (upd || os.reboot) main.push(chip(os.reboot ? "refresh" : "up", (upd ? "обновлений: <b>" + upd + "</b>" : "") + (upd && os.reboot ? " · " : "") + (os.reboot ? "перезагрузка" : ""), ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot ? "Нужна перезагрузка: " + os.reboot : "Что можно обновить") + '"', os.reboot ? "warn tap" : "tap"));
+  if (upd || os.reboot) more.push(chip(os.reboot ? "refresh" : "up", (upd ? "обновлений: <b>" + upd + "</b>" : "") + (upd && os.reboot ? " · " : "") + (os.reboot ? "перезагрузка" : ""), ' data-pu="1" role="button" tabindex="0" title="' + e(os.reboot ? "Нужна перезагрузка: " + os.reboot : "Что можно обновить") + '"', os.reboot ? "warn tap" : "tap"));
   if (!upd) more.push(chip("ok", "всё обновлено", "", "ok"));
   more.unshift(chip("server", "JS Mail <b>" + e(d.version) + "</b>", ' title="Версия JS Mail"'),
     ...(p.stv ? [chip("mail", "Stalwart <b>" + e(p.stv) + "</b>", ' title="Версия почтового сервера"')] : []),
     ...(p.os ? [chip("cpu", e(p.os.replace(/ GNU\/Linux/, "")), ' title="Система' + (p.kern ? ", ядро " + e(p.kern) : "") + '"')] : []));
-  return '<div class="pport" data-dk="pass">' + main.join("") + '<span class="ppx">' + more.join("") + "</span>" +
-    '<button type="button" class="ppc tap ppm" data-ppm aria-expanded="false">' + ic("more") + "<span>Подробнее</span></button></div>";
+  return '<div class="pport">' + main.join("") + '<span class="ppx">' + more.join("") + "</span>" +
+    '<button type="button" class="ppc tap ppm" data-ppm aria-expanded="false">' + ic("more") + "<span>О сервере</span></button></div>";
 }
 // Две колонки на широком экране: слева карточки, справа живая лента событий и заявки
 const dsplit = () => window.innerWidth >= 1180;
@@ -33,7 +32,7 @@ function dashSplit(M) {
   if (!side.length) return;
   const dm = document.createElement("div"), ds = document.createElement("aside");
   dm.className = "dmain"; ds.className = "dside";
-  const head = [...M.children].filter((x) => x.classList.contains("greet") || x.dataset.dk === "pass");
+  const head = [...M.children].filter((x) => x.dataset.dk === "hp");
   const rest = [...M.children].filter((x) => !head.includes(x) && !side.includes(x) && !x.classList.contains("btns"));
   const tail = [...M.children].filter((x) => x.classList.contains("btns"));
   rest.forEach((x) => dm.appendChild(x));
@@ -47,14 +46,14 @@ const EVK = (x) => (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.ki
 const EVTC = { "🔐": "var(--in)", "🛡": "var(--bad)", "💾": "var(--ok)", "📦": "var(--acc2)", "🔄": "var(--acc2)", "🧑‍💼": "#f59e0b", "🙋": "#ec4899", "✉️": "var(--in)" };
 const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad" ? "var(--bad)" : EVTC[x.icon] || "var(--" + EVK(x) + ")");
 function evLine(x, fresh) {
-  return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ts + "|" + x.title) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
+  return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ek) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
     // Детали — одной строкой ниже, «новое место» — отдельной меткой
     (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + (x.org ? flag(x.org) : "") + e(x.sub || "") + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
-  const ev = (list || []).slice(0, n), seen = old ? new Set(old) : null;
+  const ev = evGroup(list).slice(0, n), seen = old ? new Set(old) : null;
   return '<div class="chead"><h2>' + ic("list") + ' Последние события' + (dsplit() ? '<i class="live" title="Обновляется сама"></i>' : "") + '</h2><a href="#" id="evall">Все →</a></div>' +
-    (ev.length ? ev.map((x) => evLine(x, seen && !seen.has(x.ts + "|" + x.title))).join("") : empty("clock", "Тихо", "За три дня на сервере ничего не произошло.", "", "all-ok"));
+    (ev.length ? ev.map((x) => evLine(x, seen && !seen.has(x.ek))).join("") : empty("clock", "Тихо", "За три дня на сервере ничего не произошло.", "", "all-ok"));
 }
 function bindEvFeed(M) {
   const a = M.querySelector("#evall"); if (a) a.onclick = (ev) => { ev.preventDefault(); go("events"); };
@@ -70,9 +69,9 @@ function evLive() {
     try {
       const r = await call0("adm_events");
       const old = [...c.querySelectorAll(".evl")].map((x) => x.dataset.ek);
-      const nw = (r.events || []).slice(0, 12).map((x) => x.ts + "|" + x.title);
+      const nw = evGroup(r.events).slice(0, 7).map((x) => x.ek);
       if (nw.join() === old.join()) return;
-      c.innerHTML = evFeed(r.events, 12, old); bindEvFeed(c.parentNode || c);
+      c.innerHTML = evFeed(r.events, 7, old); bindEvFeed(c.parentNode || c);
     } catch (x) { /* тихо: попробуем в следующий раз */ }
   }, 30000);
 }
@@ -146,13 +145,11 @@ function fillRing(p, inf) {
 }
 // Сводка над списком ящиков: место, активность, кто не заходил, почти полные
 function boxStats(d) {
-  const L = d.boxes, now = Date.now() / 1000, used = L.reduce((a, b) => a + (b.used || 0), 0);
+  const L = d.boxes, now = Date.now() / 1000;
   const act = L.filter((b) => { const s = seenBest(b.seen); return s && now - s[0] < 7 * 86400; }).length;
   const nol = L.filter((b) => !seenBest(b.seen)).length, full = L.filter((b) => b.q > 0 && pct(b.used, b.q) >= 80).length;
-  const dk = d.disk || {}, free = dk.total ? Math.max(0, dk.total - dk.used) : 0;
   const c = (i, col, l, n, sub, f) => '<div class="card bst' + (f ? " tap" : "") + '"' + (f ? ' data-bf="' + f + '"' : "") + '><span class="tic" style="--c:var(--' + col + ')">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n">' + n + '</div><div class="muted">' + sub + "</div></div></div>";
   return '<div class="bsts">' +
-    c("disk", "acc", "Занято ящиками", e(fmtB(used)), dk.total ? "на диске свободно " + e(fmtB(free)) : "всего " + L.length + " " + plural(L.length, "ящик", "ящика", "ящиков")) +
     c("zap", "ok", "Активны за неделю", act + '<small> из ' + L.length + "</small>", L.length ? Math.round((act / L.length) * 100) + "% ящиков" : "—") +
     c("clock", nol ? "warn" : "mute", "Не заходили", String(nol), nol ? "ни одного входа" : "все хоть раз входили", nol ? "nolog" : "") +
     c("gauge", full ? "bad" : "mute", "Почти полные", String(full), full ? "заняты на 80% и больше" : "места всем хватает", full ? "full" : "") + "</div>";

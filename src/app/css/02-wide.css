@@ -68,16 +68,10 @@ h2+.up{border-top:0}
   .hb.bad{color:var(--bad);border-color:rgba(225,29,72,.35)}
   .hb i{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center}
   .hb i[hidden]{display:none}
-  #main[data-v=dash] .greet,#main[data-v=dash]>[data-dk=st],#main[data-v=dash]>.kpis{column-span:all}
+  #main[data-v=dash] .greet,#main[data-v=dash]>[data-dk=st]{column-span:all}
   body.split .fab{right:calc(min(540px,46vw) + 24px)}
   .toast{bottom:32px}
   #busy{bottom:96px}
-}
-@media (min-width:1280px){
-  #main[data-v=dash]>.kpis{gap:10px}
-  #main[data-v=dash]>.kpis .tile{padding:12px}
-  #main[data-v=dash]>.kpis .tile .n{font-size:22px}
-  #main[data-v=dash]>.kpis .tile .muted{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media (min-width:1600px){
   .lt,main{max-width:1560px}

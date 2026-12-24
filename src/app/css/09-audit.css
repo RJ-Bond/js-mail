@@ -19,8 +19,6 @@
 .rqh{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:12.5px}
 .rqh .ico{width:15px;height:15px;flex:none;margin-top:1px}
 /* 5. Плитки «Очередь» и «SSL»: метка состояния */
-.dlt.w{color:var(--warn)}
-.dlt .ico{width:12px;height:12px;margin:0 3px -2px 0;stroke-width:3}
 /* 6. Вход с нового места в ленте: оранжевый значок и метка в подстроке */
 .evl.nwp .tic::after{content:"";position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid var(--card)}
 .nwm{color:var(--warn);font-weight:700}
@@ -111,7 +109,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 /* Строки писем */
 .ml:not(.new) .mf>span:first-child{color:color-mix(in srgb,var(--ink) 78%,var(--mute))}
 .ml:not(.new) .ms{color:color-mix(in srgb,var(--ink) 72%,var(--mute))}
-
 .ml .msz,.ml .mfc{display:inline-block;vertical-align:1px;margin-left:4px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:600;line-height:17px;white-space:nowrap}
 .ml .msz{background:rgba(245,158,11,.14);color:var(--warn)}
 .ml .mfc{background:var(--tint);color:var(--acc);max-width:130px;overflow:hidden;text-overflow:ellipsis}
@@ -262,8 +259,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mkeys span{margin-left:4px}
 @media (max-width:899px){.mtool{display:none}}
 /* --- DNS-записи домена: копирование и проверка --- */
-.ddb{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:12.5px;border-radius:10px;margin-left:6px}
-.ddb .ico{width:15px;height:15px}
 .ddh .ddt{display:flex;gap:16px;align-items:center}
 .ddh h3{margin:0 0 4px;font-size:18px}
 .ddh.st-ok{background:linear-gradient(135deg,rgba(22,163,74,.14),rgba(22,163,74,.02) 70%),var(--card)}

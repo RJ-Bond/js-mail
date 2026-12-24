@@ -275,7 +275,7 @@ web_restore() {
     snaps)
       s3_configured || { werr "Бэкапы не настроены"; return; }
       if [[ ! -s "$c" || -n "$(find "$c" -mmin +10 2>/dev/null)" ]]; then
-        rs snapshots --json --tag js-mail 2>/dev/null | jq -c "$JQ_TS"'[.[] | {id: .short_id, ts: (.time | ts)}] | sort_by(-.ts) | .[0:60]' >"$c.tmp" 2>/dev/null \
+        rs snapshots --json --tag js-mail 2>/dev/null | jq -c "$JQ_TS"'[.[] | {id: .short_id, ts: (.time | ts), size: (.summary.total_bytes_processed // null), add: (.summary.data_added // null)}] | sort_by(-.ts) | .[0:60]' >"$c.tmp" 2>/dev/null \
           && mv -f "$c.tmp" "$c" || { rm -f "$c.tmp"; werr "Не удалось прочитать список бэкапов"; return; }
       fi
       jq -c '{list: .}' "$c" ;;
@@ -332,7 +332,7 @@ web_stats() {
   f="$STATS_DIR/$mon"
   jq -cn --arg m "$mon" \
     --arg s "$( [[ -r "$f" ]] && awk '{ s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$f")" \
-    --arg ps "$( [[ -r "$STATS_DIR/$pm" ]] && awk '$1 ~ /^(in|out|spam|rcpt|ban)$/ { s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$STATS_DIR/$pm")" \
+    --arg ps "$( [[ -r "$STATS_DIR/$pm" ]] && awk '$1 ~ /^(in|out|spam|rcpt|ban|day:[0-9][0-9]:(in|out))$/ { s[$1] += $2 } END { for (k in s) print k "\t" s[k] }' "$STATS_DIR/$pm")" \
     --arg b0 "$(cat "$STATS_DIR/boxes-$pm" 2>/dev/null)" --arg b1 "$(cat "$STATS_DIR/boxes-$mon" 2>/dev/null)" \
     --arg cur "$(st_acc_list emailAddress,usedDiskQuota | jq -r 'select(.emailAddress) | "\(.emailAddress)\t\(.usedDiskQuota // 0)"' 2>/dev/null)" \
     --arg ms "$(find "$STATS_DIR" -maxdepth 1 -name '20[0-9][0-9]-[0-9][0-9]' -printf '%f\n' 2>/dev/null | sort -r | head -n 12)" '
@@ -348,6 +348,10 @@ web_stats() {
        since: (if ($p | length) > 0 then "1 \($m)" else "" end),
        days: ([$k | to_entries[] | select(.key | test("^day:[0-9]{2}:(in|out|spam)$")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}]
          | group_by(.d) | map({d: .[0].d, in: (map(select(.t == "in") | .n) | add // 0), out: (map(select(.t == "out") | .n) | add // 0), spam: (map(select(.t == "spam") | .n) | add // 0)})),
+       pdays: ([$ps | kv | to_entries[] | select(.key | startswith("day:")) | {d: (.key | split(":")[1] | tonumber), n: .value}] | group_by(.d) | map({d: .[0].d, n: (map(.n) | add)})),
+       hours: ([$k | to_entries[] | select(.key | test("^hr:[0-9]{2}:[0-9]{2}:(in|out)$")) | (.key | split(":")) as $x
+           | {w: ("\($m)-\($x[1])T12:00:00Z" | fromdateiso8601 | gmtime | .[6] | (. + 6) % 7), h: ($x[2] | tonumber), n: .value}] as $H
+         | if ($H | length) == 0 then null else reduce $H[] as $x ([range(7) | [range(24) | 0]]; .[$x.w][$x.h] += $x.n) end),
        prev: (($ps | kv) as $o | if ($o | length) > 0 then {in: ($o.in // 0), out: ($o.out // 0), spam: ($o.spam // 0), rcpt: ($o.rcpt // 0), ban: ($o.ban // 0)} else null end)}'
 }
 

@@ -193,6 +193,14 @@ const SC = [
   ["my-lc", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1800)); const c = document.querySelector(".lcc"); if (c) c.scrollIntoView()'],
   ["adm-access-bot", "", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-act=bot]").click(); await new Promise((r) => setTimeout(r, 1500)); const c = document.querySelector("#cfgb"); if (c) c.scrollIntoView({ block: "center" })'],
   ["adm-dark-boxes", "theme=dark", D, A("boxes")], ["adm-dark-events", "theme=dark", D, A("events")], ["adm-dark-cfg", "theme=dark", D, A("c_server")], ["adm-server-m", "", W, A("c_server")], ["adm-dark-stats", "theme=dark", D, A("r_stats")],
+  // Новая админка: всё хорошо, бэкап настроен, сутки по часам, карточки ящиков, плитки настроек
+  ["adm-dash-good", "good=1&bk=1", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); if (!document.querySelector(".dcv.l-ok")) throw new Error("обложка не зелёная"); document.querySelector("[data-r=\'1\']").click(); if (!document.querySelector(".flwp")) throw new Error("нет графика за сутки")'],
+  ["adm-dash-nohr", "nohr=1&bk=1", W, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-r=\'1\']").click(); if (!document.querySelector(".flno")) throw new Error("нет пояснения про часы"); document.querySelector("#mailcard").scrollIntoView()'],
+  ["adm-bkp", "bk=1", D, A("c_backup") + '; await new Promise((r) => setTimeout(r, 1200)); if (document.querySelectorAll(".bkd.has").length !== 16 || !document.querySelector(".bkd.gone")) throw new Error("календарь копий"); const b = document.querySelectorAll("[data-bks]")[3]; b.click(); if (document.querySelector("#rss").value !== b.dataset.bks) throw new Error("копия не выбрана")'],
+  ["adm-bkp-m", "bk=1&theme=dark", W, A("c_backup") + '; await new Promise((r) => setTimeout(r, 1200))'],
+  ["adm-boxes-k", "", D, 'localStorage.setItem("jsm_pref", JSON.stringify({ bxv: "c" })); await __f.loadPrefs(); ' + A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); if (document.querySelectorAll(".bxk").length < 4) throw new Error("нет карточек ящиков")'],
+  ["adm-boxes-k-m", "", W, 'localStorage.setItem("jsm_pref", JSON.stringify({ bxv: "c" })); await __f.loadPrefs(); ' + A("boxes") + '; await new Promise((r) => setTimeout(r, 1200))'],
+  ["adm-tiles", "", D, A("c_more")], ["adm-people-m", "", W, A("people")], ["adm-guard-m", "", W, A("c_guard")], ["adm-dns-list-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900))'], ["adm-dark-guard", "theme=dark", D, A("c_guard")], ["adm-dark-bk", "theme=dark", D, A("c_backup")], ["adm-stats-nohr", "nohr=1", W, A("r_stats")],
   ["adm-wm", "", D, A("c_wm")], ["adm-wm-m", "", W, A("c_wm")], ["adm-access", "", D, A("c_access")], ["adm-access-m", "", W, A("c_access")], ["adm-upd-cfg", "", D, A("c_upd")], ["adm-guard", "", D, A("c_guard")], ["adm-guard-av", "av=1", D, A("c_guard")],
   ["adm-dns-ring", "twodom=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1500))'],
   ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
@@ -269,8 +277,9 @@ const I18N_RUN = '(() => { const SK = "[data-noen], .mbody, .mhtml, iframe, scri
   ' document.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => { if (el.closest(SA)) return; for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && /[а-яё]/i.test(v)) out.add(a + ": " + v); } });' +
   ' return JSON.stringify([...out]); })()';
 
-// Порт у каждого экрана свой: несколько Chrome работают одновременно
-let PORT = 9300 + Math.floor(Math.random() * 400);
+// Порт у каждого экрана свой: несколько Chrome работают одновременно; у каждой части (UI_SHARD) — своя тысяча портов,
+// иначе части на одной машине подключаются к чужому браузеру
+let PORT = 9300 + ((parseInt(process.env.UI_SHARD, 10) || 1) - 1) * 1000 + Math.floor(Math.random() * 400);
 async function shoot([name, qs, [w, h], act]) {
   const port = PORT++, prof = mkdtempSync(join(tmpdir(), "jsm-ui-"));
   const ch = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, "about:blank"], { stdio: "ignore" });
@@ -287,9 +296,9 @@ async function shoot([name, qs, [w, h], act]) {
       if (d.method === "Runtime.exceptionThrown") { const x = d.params.exceptionDetails; errs.push((x.exception && x.exception.description) || x.text); }
       if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errs.push("console.error: " + d.params.args.map((a) => a.value || a.description).join(" "));
     };
-    const cmd = (method, params) => new Promise((r) => { const i = ++id; wait[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+    const cmd = (method, params) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => j(new Error(method + ": нет ответа 60 секунд")), 60000); wait[i] = (d) => { clearTimeout(tm); r(d); }; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
     await cmd("Runtime.enable"); await cmd("Page.enable");
-    await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+    await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: Number(process.env.UI_H) || h, deviceScaleFactor: 1, mobile: w < 600 });
     if (w < 600) await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
     // Одно и то же время и часовой пояс при каждом запуске — скриншоты сравниваются с эталоном (diff.mjs)
     await cmd("Emulation.setTimezoneOverride", { timezoneId: "Europe/Moscow" });

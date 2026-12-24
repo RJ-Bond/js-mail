@@ -32,11 +32,12 @@ function csvSave(name, rows) {
 }
 
 // ---- Настройки: дополнительные карточки разделов ----
-function cfgExtra(k, el) {
+function cfgExtra(k, el, P) {
+  P = P || {};
   if (!el) return;
   if (k === "c_mail") return queueCard(el);
-  if (k === "c_guard") { const n = document.createElement("div"); el.appendChild(n); netCard(n); const a = document.createElement("div"); el.appendChild(a); avCard(a); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b); }
-  if (k === "c_backup") return restoreCard(el);
+  if (k === "c_guard") { const n = document.createElement("div"); el.appendChild(n); netCard(n, null, P.net); const a = document.createElement("div"); el.appendChild(a); avCard(a, P.av); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b, P.ips); }
+  if (k === "c_backup") return restoreCard(el, P.snaps);
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
   const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
   if (k === "c_upd") { newsCard(sub()); return newsAdmin(sub()); }
@@ -181,9 +182,9 @@ async function sendLogCard(el, h, q) {
 }
 
 // 3. Заблокированные и свои IP
-async function ipsCard(el) {
+async function ipsCard(el, p) {
   el.innerHTML = SK.card(2);
-  let r; try { r = await call("adm_ips", {}); } catch (x) { el.innerHTML = ""; return; }
+  let r; try { r = await (p || call("adm_ips", {})); } catch (x) { el.innerHTML = ""; return; }
   const WHY = { authFailure: "подбор паролей", rcptToFailure: "перебор адресов", loitering: "висел на соединении", portScanning: "сканировал порты", clientProbe: "почтовая программа подбирала настройки?", manual: "вручную", other: "другое" };
   const why = (x) => (x.why.startsWith("f2b:") ? "Fail2ban · " + x.why.slice(4) : WHY[x.why] || x.why);
   const own = r.allowed.filter((x) => !x.sys);
@@ -212,8 +213,8 @@ async function ipsCard(el) {
 // 4. Восстановление ящика из бэкапа
 // Антивирус ClamAV для вложений: включение фоном (скачать образ, загрузить базы), память, найденные вирусы
 // Сеть и спам-листы: hairpin NAT (сервер за роутером) и спам-листы со ссылками на удаление
-async function netCard(el, r) {
-  if (!r) { try { r = await call0("adm_net", {}); } catch (x) { return; } }
+async function netCard(el, r, p) {
+  if (!r) { el.innerHTML = SK.card(4); try { r = await (p || call0("adm_net", {})); } catch (x) { el.innerHTML = ""; return; } }
   if (!el.isConnected) return;
   const L = r.rbl || [], bad = L.filter((x) => x.st === "bad"), ipL = L.filter((x) => x.k === "ip"), domL = L.filter((x) => x.k === "dom");
   const st = (x) => (x.st === "ok" ? '<span class="pill ok">чисто</span>' : x.st === "bad" ? '<span class="pill bad">в списке</span>' : '<span class="pill" title="Публичный DNS не дал ответ — проверьте на сайте списка">не проверено</span>');
@@ -224,8 +225,8 @@ async function netCard(el, r) {
   const hpH = !r.nat ? "" :
     '<div class="nhp ' + (hp === "no" ? "bad" : hp === "ok" ? "ok" : "") + '">' + ic(hp === "ok" ? "check" : hp === "no" ? "x" : "globe") + "<div><b>" +
     (hp === "ok" ? "Из домашней сети всё открывается" : hp === "no" ? "Из домашней сети сайты и почта по домену не открываются" : "Hairpin NAT ещё не проверялся") + '</b><div class="muted">' +
-    (hp === "no" ? "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik вставьте в Winbox → New Terminal:" : "Сервер за роутером: внешний IP " + e(r.ip) + ", внутренний " + e(r.lip) + ".") + "</div></div></div>" +
-    (hp === "no" && r.mt ? '<pre class="nmt">' + e(r.mt) + '</pre><div class="btns"><button class="sec" id="nmtc">' + ic("copy") + "Скопировать команды</button></div>" : "");
+    (hp === "no" ? "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik есть готовые команды: вставьте их в Winbox → New Terminal." : "Сервер за роутером: внешний IP " + e(r.ip) + ", внутренний " + e(r.lip) + ".") + "</div></div></div>" +
+    (hp === "no" && r.mt ? '<details class="nmd"><summary>Показать команды для MikroTik</summary><pre class="nmt">' + e(r.mt) + '</pre><div class="btns"><button class="sec" id="nmtc">' + ic("copy") + "Скопировать команды</button></div></details>" : "");
   el.innerHTML = '<div class="card netc"><div class="avh"><h2>' + ic("globe") + " Сеть и спам-листы</h2>" + pill + "</div>" + hpH +
     (ipL.length ? '<div class="lbl">IP сервера ' + e(r.ip) + "</div>" + ipL.map(row).join("") : "") + (domL.length ? '<div class="lbl">Домены (ссылки в письмах)</div>' + domL.map(row).join("") : "") +
     (bad.length ? '<div class="muted nhow">Как выбраться: найдите причину (взломанный ящик, рассылка без отписки), подайте заявку на сайте списка. Пока адрес в списке, отправляйте через SMTP-релей (js-mail relay).</div>' : "") +
@@ -238,8 +239,9 @@ async function netCard(el, r) {
   };
 }
 
-async function avCard(el) {
-  let r; try { r = await call0("adm_av", { op: "status" }); } catch (x) { return; }
+async function avCard(el, p) {
+  el.innerHTML = SK.card(3);
+  let r; try { r = await (p || call0("adm_av", { op: "status" })); } catch (x) { el.innerHTML = ""; return; }
   let pt = 0;
   const run = () => r.st && r.st.st === "run" && Date.now() / 1000 - (r.st.upd || 0) < 900;
   const draw = () => {
@@ -288,7 +290,7 @@ async function avCard(el) {
   };
   draw(); poll();
 }
-async function restoreCard(el) {
+async function restoreCard(el, p) {
   el.innerHTML = '<div class="card" id="rsc"><h2>' + ic("cloud") + ' Вернуть письма одного ящика</h2><div class="muted">Письма ящика из выбранного бэкапа вернутся в папку «Восстановлено ДД.ММ.ГГГГ». Остальная почта и сам ящик не меняются — ничего не перезаписывается.</div><div id="rsb">' + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div></div>";
   const b = el.querySelector("#rsb");
   const status = async () => {
@@ -303,7 +305,7 @@ async function restoreCard(el) {
   };
   const form = async () => {
     let bx, sn;
-    try { [bx, sn] = await Promise.all([call("boxes"), call("adm_restore", { op: "snaps" })]); } catch (x) { b.innerHTML = '<div class="muted" style="margin-top:8px">' + e(x.message) + "</div>"; return; }
+    try { [bx, sn] = await Promise.all([call("boxes"), p || call("adm_restore", { op: "snaps" })]); } catch (x) { b.innerHTML = '<div class="muted" style="margin-top:8px">' + e(x.message) + "</div>"; return; }
     // Снимков нет — возвращать не из чего: карточку не показываем (когда был бэкап — видно выше)
     if (!sn.list.length) { el.innerHTML = ""; return; }
     b.insertAdjacentHTML("beforeend", '<div class="form rsf"><div><label>Ящик</label><input id="rsa" list="rsal" placeholder="ivan@' + e(bx.domains[0] || "") + '" autocapitalize="off" spellcheck="false"><datalist id="rsal">' + bx.boxes.map((x) => '<option value="' + e(x.a) + '">').join("") + "</datalist></div>" +
@@ -352,24 +354,13 @@ async function vStats() {
   const cmp = (n, k) => { if (!pv || !pv[k]) return ""; const df = Math.round(((n - pv[k]) / pv[k]) * 100);
     if (!df) return '<em class="stc">= как в прошлом</em>';
     return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "% к прошлому</em>"; };
-  // По дням: столбики «принято / отправлено / спам», подпись по наведению
-  const dayChart = () => {
-    const D = r.days || []; if (!D.length) return "";
-    const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), by = {}; D.forEach((x) => (by[x.d] = x));
-    const mx = Math.max(1, ...D.map((x) => x.in + x.out + x.spam)), W = 100 / nd;
-    // Дни текущего месяца, которые ещё не наступили, — бледной штриховкой, а не «нулём»
-    const td = new Date(), fut = td.getFullYear() === y && td.getMonth() + 1 === mo ? td.getDate() : 99;
-    let bars = "";
-    for (let d = 1; d <= nd; d++) { const x = by[d] || { in: 0, out: 0, spam: 0 }, hgt = (v) => (v / mx) * 100;
-      bars += '<div class="sdc' + (d > fut ? " fut" : "") + '" title="' + d + "." + String(mo).padStart(2, "0") + ": принято " + x.in + ", отправлено " + x.out + ", спам " + x.spam + '"><i style="height:' + hgt(x.spam) + '%;background:var(--spam)"></i><i style="height:' + hgt(x.out) + '%;background:var(--out)"></i><i style="height:' + hgt(x.in) + '%;background:var(--in)"></i>' + (d === 1 || d % 5 === 0 ? "<small>" + d + "</small>" : "") + "</div>"; }
-    return '<div class="sdh"><b>По дням</b><span class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></span></div><div class="sdg" style="--w:' + W + '%">' + bars + "</div>";
-  };
   let h = '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
-    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div>" + dayChart() + "</div>";
+    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div></div>" + statMonth(r);
   h += '<div class="rpg">' + top("Больше всех отправляют", r.out, "out") + top("Больше всех получают", r.in, "in") + top("Больше всего спама", r.spam, "spam") +
     top("Быстрее всех растут" + (r.since ? " (с начала месяца)" : ""), r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc", fmtB) + "</div>";
   if (r.dom.length > 1) h += '<div class="card"><h2>По доменам — принято</h2>' + r.dom.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x.d) + "</div></div><b>" + x.in + "</b></div>").join("") + "</div>";
   M.innerHTML = h;
+  bindFlow(M);
   if (M.querySelector("#stm")) M.querySelector("#stm").onchange = (ev) => { STM = ev.target.value; vStats().catch(fail); };
 }
 

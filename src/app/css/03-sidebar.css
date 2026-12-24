@@ -1,8 +1,5 @@
 /* --- Боковое меню, шапка, «Обзор» на компьютере --- */
 .sbh,.sbl,.sbf,.tc,.stp{display:none}
-.dlt{font-size:11.5px;font-weight:700;color:var(--mute);white-space:nowrap}
-.dlt.g{color:var(--ok)}.dlt.b{color:var(--bad)}
-.nr{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .spk{position:relative}
 .spk .spd{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--card);opacity:0;pointer-events:none}
 .spk .spt{position:absolute;bottom:calc(100% + 4px);transform:translateX(-50%);background:var(--ink);color:var(--card);font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
@@ -78,15 +75,8 @@
   /* Сетка «Обзора»: ряды одной высоты, срочное — на всю ширину */
   #main[data-v=dash]{column-count:auto!important;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;grid-auto-flow:row dense}
   #main[data-v=dash]>*{margin:0!important;min-width:0}
-  #main[data-v=dash]>.greet,#main[data-v=dash]>.kpis,#main[data-v=dash]>[data-dk=todo],#main[data-v=dash]>[data-dk=upd],#main[data-v=dash]>[data-dk=rq],#main[data-v=dash]>.btns,#main[data-v=dash]>.upd{grid-column:1/-1}
+  #main[data-v=dash]>.greet,#main[data-v=dash]>[data-dk=todo],#main[data-v=dash]>[data-dk=upd],#main[data-v=dash]>[data-dk=rq],#main[data-v=dash]>.btns,#main[data-v=dash]>.upd{grid-column:1/-1}
   /* Плитки-показатели крупнее */
-  #main[data-v=dash]>.kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
-  #main[data-v=dash]>.kpis .tile{padding:16px 18px!important}
-  #main[data-v=dash]>.kpis .tile .n{font-size:32px!important;letter-spacing:-.03em}
-  #main[data-v=dash]>.kpis .tile .l{font-size:13.5px!important}
-  #main[data-v=dash]>.kpis .tile svg{height:38px;margin-top:8px}
-  #main[data-v=dash]>.kpis .tile .spk svg{overflow:visible}
-  #main[data-v=dash]>.kpis .tile .muted{font-size:12px!important}
   /* «Управление сервером» — компактный список в две колонки */
   [data-dk=ctl] .agrid{grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 0}
   [data-dk=ctl] .agrid button{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 10px;font-size:13.5px;border-radius:12px;background:none;border-color:transparent}
@@ -97,11 +87,6 @@
   .btab thead th{position:sticky;top:57px;background:var(--card);z-index:2}
   .btab tbody tr{transition:background .12s}
   .btab tbody tr:hover td:nth-child(2) b{color:var(--acc)}
-}
-@media (min-width:1280px){
-  #main[data-v=dash]>.kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important}
-  #main[data-v=dash]>.kpis:has(>:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))!important}
-  #main[data-v=dash]>.kpis .tile .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media (min-width:1600px){
   #main[data-v=dash]{grid-template-columns:repeat(3,minmax(0,1fr))}
