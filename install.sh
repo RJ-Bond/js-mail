@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.50"
+JS_VERSION="1.36.51"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7460,8 +7460,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .whc .btns a.btn{gap:6px}
 /* значки ящика: «с сайта» и «ваш» */
 .lnkc.webc{background:color-mix(in srgb,var(--in,#2f7bf5) 14%,var(--card));color:var(--in,#2f7bf5)}
-.lnkc.me{background:var(--acc);color:#fff}
-.lnkc.me .ico{color:#fff}
+.lnkc.me{background:var(--acc);color:var(--card)}
+.lnkc.me .ico{color:var(--card)}
 /* Админка: группы плиток на «Обзоре» */
 .tgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--ink);margin:4px 2px -2px}
 .tgh .ico{width:16px;height:16px;color:var(--acc)}
@@ -8021,6 +8021,21 @@ const PRE = new Map();
 const preKey = (a, x) => a + " " + JSON.stringify(x || {});
 const preHas = (k) => !!(PRE.get(k) && !PRE.get(k).old && Date.now() < PRE.get(k).t);
 function prePut(a, x, p, ttl) { const k = preKey(a, x); PRE.set(k, { t: Date.now() + (ttl || 30000), p }); p.catch(() => { if (PRE.get(k) && PRE.get(k).p === p) PRE.delete(k); }); }
+// Правки писем (удалили, прочитали, перенесли, пометили): готовые ответы про ящик — главная, папки, лента ящиков — устарели.
+// Без этого «Мой ящик» ещё полминуты показывал удалённые письма и прежние счётчики из предзагрузки и сохранённого с прошлого раза
+const MAIL_MUT = ["mymailact", "mybulk", "myfolder", "mysend", "mydraft", "myclean"];
+const MAIL_VIEWS = ["my", "my_more", "myfolders", "myboxes", "mymails"];
+function mailDirty() {
+  try {
+    [...PRE.keys()].forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) PRE.delete(k); });
+    const o = BC.get();
+    if (o && o.d) {
+      Object.keys(o.d).forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) delete o.d[k]; });
+      sset(BC.st(), "jsm_boot", JSON.stringify(o));
+    }
+    if (typeof MYB !== "undefined") MYB.p = null;
+  } catch (x) { /* не важно: в худшем случае старое покажется ещё на секунды */ }
+}
 // Несколько читающих запросов одним; старый сервер без «multi» — каждый отдельно, как обычно
 function preMulti(list, quiet) {
   const ds = list.map((x) => { let ok, no; const p = new Promise((a, b) => { ok = a; no = b; }); if (!quiet) prePut(x[0], x[1], p); else p.catch(() => {}); return { ok, no, p }; });
@@ -8110,7 +8125,7 @@ async function call(action, args) {
   }
   if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
-  try { const r = await call0(action, args); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
+  try { const r = await call0(action, args); if (MAIL_MUT.includes(action)) mailDirty(); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
   catch (x) {
     // Без сети — сохранённое на устройстве
     if (x && x.message === "Нет связи с сервером") { const o = await OFF.get(action, args); if (o) { OFF.note(o.at); return Object.assign({}, o.r, { off: o.at }); } }

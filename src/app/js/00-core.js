@@ -36,6 +36,21 @@ const PRE = new Map();
 const preKey = (a, x) => a + " " + JSON.stringify(x || {});
 const preHas = (k) => !!(PRE.get(k) && !PRE.get(k).old && Date.now() < PRE.get(k).t);
 function prePut(a, x, p, ttl) { const k = preKey(a, x); PRE.set(k, { t: Date.now() + (ttl || 30000), p }); p.catch(() => { if (PRE.get(k) && PRE.get(k).p === p) PRE.delete(k); }); }
+// Правки писем (удалили, прочитали, перенесли, пометили): готовые ответы про ящик — главная, папки, лента ящиков — устарели.
+// Без этого «Мой ящик» ещё полминуты показывал удалённые письма и прежние счётчики из предзагрузки и сохранённого с прошлого раза
+const MAIL_MUT = ["mymailact", "mybulk", "myfolder", "mysend", "mydraft", "myclean"];
+const MAIL_VIEWS = ["my", "my_more", "myfolders", "myboxes", "mymails"];
+function mailDirty() {
+  try {
+    [...PRE.keys()].forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) PRE.delete(k); });
+    const o = BC.get();
+    if (o && o.d) {
+      Object.keys(o.d).forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) delete o.d[k]; });
+      sset(BC.st(), "jsm_boot", JSON.stringify(o));
+    }
+    if (typeof MYB !== "undefined") MYB.p = null;
+  } catch (x) { /* не важно: в худшем случае старое покажется ещё на секунды */ }
+}
 // Несколько читающих запросов одним; старый сервер без «multi» — каждый отдельно, как обычно
 function preMulti(list, quiet) {
   const ds = list.map((x) => { let ok, no; const p = new Promise((a, b) => { ok = a; no = b; }); if (!quiet) prePut(x[0], x[1], p); else p.catch(() => {}); return { ok, no, p }; });
@@ -125,7 +140,7 @@ async function call(action, args) {
   }
   if (PREVIEW && PV_RO.includes(action)) throw new Error(["mymail", "mymails", "mymailact"].includes(action) ? "Это просмотр: письма пользователя не открываются — это его переписка" : "Это просмотр — здесь кнопки только показывают, как всё устроено у пользователя");
   const bs = busyOn(action, args || {});
-  try { const r = await call0(action, args); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
+  try { const r = await call0(action, args); if (MAIL_MUT.includes(action)) mailDirty(); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
   catch (x) {
     // Без сети — сохранённое на устройстве
     if (x && x.message === "Нет связи с сервером") { const o = await OFF.get(action, args); if (o) { OFF.note(o.at); return Object.assign({}, o.r, { off: o.at }); } }

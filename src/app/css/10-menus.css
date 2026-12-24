@@ -243,5 +243,5 @@
 .whc .btns a.btn{gap:6px}
 /* значки ящика: «с сайта» и «ваш» */
 .lnkc.webc{background:color-mix(in srgb,var(--in,#2f7bf5) 14%,var(--card));color:var(--in,#2f7bf5)}
-.lnkc.me{background:var(--acc);color:#fff}
-.lnkc.me .ico{color:#fff}
+.lnkc.me{background:var(--acc);color:var(--card)}
+.lnkc.me .ico{color:var(--card)}
