@@ -5,35 +5,45 @@ const SKIN = {
   forest: { n: "Лес", acc: "green", l: ["#ebf4ec", "#ffffff", "rgba(16,64,36,.1)", "#51675a"], d: ["#0c1610", "#142219", "rgba(150,220,175,.1)", "#93ab9c"] },
   sunset: { n: "Закат", acc: "orange", l: ["#fdf0e8", "#fffdfb", "rgba(110,45,20,.1)", "#775d52"], d: ["#1a1013", "#27191d", "rgba(255,190,170,.1)", "#b8a0a0"] },
   graphite: { n: "Графит", acc: "graphite", l: ["#e9ebee", "#ffffff", "rgba(20,24,32,.11)", "#566070"], d: ["#131416", "#1d1f22", "rgba(255,255,255,.09)", "#9ea4ac"] },
+  ny: { n: "Новый год", acc: "xmas", l: ["#f1f5ef", "#ffffff", "rgba(20,70,45,.12)", "#54665b"], d: ["#0b1712", "#14241c", "rgba(180,230,200,.11)", "#98ada1"] },
   oled: { n: "Чёрная", d: ["#000000", "#0b0b0e", "rgba(255,255,255,.13)", "#9a9ca6"] },
 };
 // Цвет надписей и кнопок: [светлая тема, надпись в тёмной, кнопка в тёмной] — белый текст на кнопке и сама надпись читаются
 const ACCX = { blue: ["#2563eb", "#60a5fa", "#2563eb"], teal: ["#0f766e", "#2dd4bf", "#0f766e"], green: ["#047857", "#34d399", "#047857"], amber: ["#b45309", "#fbbf24", "#b45309"],
-  orange: ["#c2410c", "#fb923c", "#c2410c"], red: ["#be123c", "#fb7185", "#be123c"], pink: ["#be185d", "#f472b6", "#be185d"], indigo: ["#4338ca", "#a5b4fc", "#4338ca"], graphite: ["#334155", "#94a3b8", "#475569"] };
-const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты" };
+  orange: ["#c2410c", "#fb923c", "#c2410c"], red: ["#be123c", "#fb7185", "#be123c"], pink: ["#be185d", "#f472b6", "#be185d"], indigo: ["#4338ca", "#a5b4fc", "#4338ca"], graphite: ["#334155", "#94a3b8", "#475569"], xmas: ["#b91c36", "#fb8a8a", "#b91c36"] };
+const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты", winter: "Зимний лес" };
+// Новогодние тема, цвет и фон видны только в зимнем режиме; кончился — у человека его прежнее оформление
+const effSkin = () => (PREF.skin === "ny" && !festNY() ? PREF.skin0 || "" : PREF.skin || "");
+const effAcc = () => (PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc);
+const effBg = () => (PREF.bg === "winter" && !festNY() ? PREF.bg0 || "" : BGN[PREF.bg] ? PREF.bg || "" : "");
 function applySkin(dk) {
-  const r = document.documentElement, s = SKIN[PREF.skin], v = s && (dk ? s.d : s.l || null);
+  const r = document.documentElement, s = SKIN[effSkin()], v = s && (dk ? s.d : s.l || null);
   r.dataset.tone = dk ? "dark" : "light";
   for (const k of ["--bg", "--card", "--line", "--mute", "--glass"]) r.style.removeProperty(k);
   if (v) {
-    r.dataset.skin = PREF.skin;
+    r.dataset.skin = effSkin();
     r.style.setProperty("--bg", v[0]); r.style.setProperty("--card", v[1]); r.style.setProperty("--line", v[2]); r.style.setProperty("--mute", v[3]); r.style.setProperty("--glass", rgba(v[0], 0.8));
   } else delete r.dataset.skin;
   applyBg();
 }
 // Горы: три гряды, дальняя светлее
 const HILLS = '<svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path opacity=".35" d="M0 170L130 90l110 70L400 40l170 130 120-70 170 80 140-110 200 120v110H0z"/><path opacity=".5" d="M0 220l170-90 150 80 190-110 160 110 180-80 150 70 200-90v190H0z"/><path opacity=".8" d="M0 260c160-60 280-50 420-10s260 20 400-20 260-20 380 20v50H0z"/></svg>';
+// Зимний лес: сугробы, ёлки в снегу, домики со светом в окнах
+const fir = (x, y, s) => '<g transform="translate(' + x + " " + y + ") scale(" + s + ')"><path class="w-t" d="M0-74l17 25h-9l15 22H12l16 23h-56l16-23h-11l15-22h-9z"/><path class="w-s" d="M0-74l9 13q-5 4-9 0-4 4-9 0zM-14-32q7 7 14 1 7 6 14-1l4 6q-9 5-18 0-9 5-18 0z"/><path class="w-t" d="M-3-4h6v7h-6z"/></g>';
+const hut = (x, y, s) => '<g transform="translate(' + x + " " + y + ") scale(" + s + ')"><path class="w-h" d="M-28-30h56V0h-56z"/><path class="w-s" d="M-36-28L0-58l36 30-6 4L0-48l-30 24z"/><path class="w-h" d="M14-60h8v14h-8z"/><path class="w-w" d="M-19-22h13v12h-13zM6-22h13v12H6z"/></g>';
+const wforest = () => '<i class="sts"></i><svg viewBox="0 0 1400 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="w-1" d="M0 190q180-70 380-20t420-30 600 40v140H0z"/>' + [60, 150, 210, 330, 470, 560, 690, 810, 900, 1040, 1130, 1270, 1350].map((x, i) => fir(x, 205 + (i * 13) % 22, 0.8 + ((i * 7) % 5) / 9)).join("") + '<path class="w-2" d="M0 240q240-50 520-6t480-14 400 10v90H0z"/>' + hut(270, 252, 1) + hut(640, 262, 1.15) + hut(1190, 250, 0.95) + [110, 390, 760, 850, 1010, 1310].map((x, i) => fir(x, 268 + (i * 11) % 20, 1.1 + ((i * 3) % 4) / 8)).join("") + '<path class="w-3" d="M0 286q320-34 700-6t700-8v48H0z"/></svg>';
 // Слой фона под карточками; нажатий не ловит
 function applyBg() {
   if (!document.body) return;
-  const k = BGN[PREF.bg] && PREF.bg ? PREF.bg : "", r = document.documentElement;
+  const k = effBg(), r = document.documentElement;
+  r.classList.toggle("winter", !!festNY());
   if (k) r.dataset.bg = k; else delete r.dataset.bg;
   let el = $("#bgd");
   if (!k) { if (el) el.remove(); } else {
     if (!el) { el = document.createElement("div"); el.id = "bgd"; el.setAttribute("aria-hidden", "true"); document.body.prepend(el); }
     if (el.dataset.k !== k) {
       el.dataset.k = k; el.className = "bgd b-" + k;
-      el.innerHTML = k === "blobs" ? "<i></i><i></i><i></i>" : k === "hills" ? HILLS : k === "stars" ? "<i></i><b></b>" : "";
+      el.innerHTML = k === "blobs" ? "<i></i><i></i><i></i>" : k === "hills" ? HILLS : k === "stars" ? "<i></i><b></b>" : k === "winter" ? wforest() : "";
     }
   }
   // Снег — под Новый год
@@ -49,7 +59,7 @@ function applyBg() {
 // Зимний режим для всех задаёт администратор (файл winter на сервере): "" — сам, с 20 декабря по 10 января; on — пока не выключат; off — нет.
 // Последнее известное значение хранится на устройстве — чтобы снег не мигал при загрузке
 let WINT = sget(LS, "jsm_wint") || "";
-function setWint(v) { if (v === undefined) return; v = v === "on" || v === "off" ? v : ""; if (v === WINT) return; WINT = v; sset(LS, "jsm_wint", v); applyBg(); }
+function setWint(v) { if (v === undefined) return; v = v === "on" || v === "off" ? v : ""; if (v === WINT) return; WINT = v; sset(LS, "jsm_wint", v); applyPrefs(); }
 // "" — нет, pre/new — под Новый год и после него (с поздравлением), win — просто зима. PREF.fest «0» — человек выключил у себя
 function festNY() {
   if (PREF.fest === "0" || WINT === "off") return "";
@@ -76,30 +86,72 @@ function festBday(p) {
 // Карточка «Добрый день»: рассвет, голубое небо, закат, звёзды
 const skyNow = () => { const h = new Date().getHours(); return PREF.sky === "0" ? "" : h >= 5 && h < 12 ? "dawn" : h >= 12 && h < 17 ? "day" : h >= 17 && h < 22 ? "eve" : "night"; };
 const CLOUD = '<svg class="cld" viewBox="0 0 64 28"><path d="M14 28a11 11 0 0 1 1-22 15 15 0 0 1 27-1 12 12 0 0 1 8 23z"/></svg>';
+// Ёлка на карточке приветствия; вечером и ночью огоньки ярче
+const xtree = () => '<svg class="xtr" viewBox="0 0 90 120" aria-hidden="true"><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#14693f"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#0f5533"/><path d="M39 94h12v12H39z" fill="#6b4423"/><path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.6" opacity=".7"/><path d="M45 2l3.4 7.4 8 .9-6 5.4 1.700 7.900L45 19.600l-7.100 4 1.700-7.900-6-5.400 8-.9z" fill="#fcd34d"/>' +
+  [[33, 46], [52, 44], [44, 60], [27, 70], [58, 70], [45, 75], [22, 92], [38, 90], [54, 93], [69, 90]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="' + ["#f87171", "#fde047", "#60a5fa", "#f9a8d4"][i % 4] + '"/>').join("") + '</svg>';
 function skyHtml(k, bd) {
-  return (k ? '<span class="sky sk-' + k + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
+  return (festNY() ? xtree() : "") + (k ? '<span class="sky sk-' + k + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
     (k === "day" ? "" : '<svg class="hl1" viewBox="0 0 400 60" preserveAspectRatio="none"><path opacity=".5" d="M0 38L60 14l50 24 70-32 80 34 60-22 80 26v18H0z"/><path d="M0 50c70-22 130-16 200-4s130 4 200-10v24H0z"/></svg>') + "</span>" : "") +
     (bd ? '<span class="cftb" aria-hidden="true">' + Array.from({ length: 18 }, (_, i) => '<i style="left:' + ((i * 53) % 100) + "%;top:" + ((i * 29) % 90) + "%;--r:" + ((i * 47) % 180) + "deg;--w:-" + ((i * 7) % 5) + "s;background:" + ["#fde047", "#f9a8d4", "#86efac", "#93c5fd", "#fdba74"][i % 5] + '"></i>').join("") + "</span>" : "") +
     (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "");
 }
 // Поздравление под приветствием
-const festLine = (bd) => (bd ? "Поздравляем! Пусть сегодня приходят только хорошие письма" : { pre: "С наступающим Новым годом!", new: "С Новым годом!" }[festNY()] || "");
+const festLine = (bd) => (bd ? "Поздравляем! Пусть сегодня приходят только хорошие письма" : festNY() === "pre" ? nyLeft() : festNY() === "new" ? "С Новым годом!" : "");
+// Отсчёт: до 31 декабря — днями, в последний день — часами, минутами, под конец и секундами
+function nyLeft() {
+  const n = new Date(), ny = new Date(n.getFullYear() + 1, 0, 1);
+  if (n.getDate() < 31) { const d = Math.round((ny - new Date(n.getFullYear(), 11, n.getDate())) / 86400000); return "До Нового года " + d + " " + plural(d, "день", "дня", "дней"); }
+  const s = Math.max(0, Math.ceil((ny - n) / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return "До Нового года " + (h ? h + " ч " + m + " мин" : m ? m + " мин " + (s % 60) + " с" : s + " с");
+}
+// Салют на весь экран: шесть секунд, нажатий не ловит; анимация выключена — не запускается
+function salute() {
+  if (RMO() || document.hidden || $("#fwk")) return;
+  const c = document.createElement("canvas"), x = c.getContext("2d"); if (!x) return;
+  c.id = "fwk"; c.setAttribute("aria-hidden", "true"); c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
+  const P = [], C = ["#f43f5e", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#f97316"], t0 = performance.now(); let nx = 0, lt = t0;
+  const step = (t) => {
+    const T = t - t0, dt = Math.min(0.05, (t - lt) / 1000); lt = t;
+    if (T >= nx && T < 4600) { nx = T + 330; const X = c.width * (0.15 + Math.random() * 0.7), Y = c.height * (0.14 + Math.random() * 0.36), k = C[Math.floor(Math.random() * C.length)]; for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2, v = 90 + Math.random() * 190; P.push({ x: X, y: Y, a: Math.cos(a) * v, b: Math.sin(a) * v, l: 1.5, k }); } }
+    x.clearRect(0, 0, c.width, c.height);
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.l -= dt; if (p.l <= 0) { P.splice(i, 1); continue; } p.x += p.a * dt; p.y += p.b * dt; p.b += 90 * dt; p.a *= 0.985; x.globalAlpha = Math.min(1, p.l); x.fillStyle = p.k; x.beginPath(); x.arc(p.x, p.y, 2.6, 0, 7); x.fill(); }
+    if (T < 6400) requestAnimationFrame(step); else c.remove();
+  };
+  requestAnimationFrame(step);
+}
+// Раз в секунду: отсчёт на карточке; наступил год (или его первое открытие 1 января) — салют, один раз
+let NYP = "", SALN = false;
+setInterval(() => {
+  const f = festNY(), el = $("#nycd");
+  if (f === "pre" && el && el.dataset.f === "pre") { const t = nyLeft(); if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; } }
+  if (f === "new" && ME && ME.role !== "none") {
+    if (el && el.dataset.f === "pre") { el.dataset.f = "new"; el.textContent = "С Новым годом!"; }
+    const y = String(new Date().getFullYear());
+    if (!document.hidden && (NYP === "pre" || SALN || new Date().getDate() === 1) && sget(LS, "jsm_fwk") !== y) { SALN = false; sset(LS, "jsm_fwk", y); salute(); }
+  }
+  if (NYP === "pre" && f === "new" && document.hidden) SALN = true;
+  if (NYP !== f && NYP) applyPrefs();
+  NYP = f;
+}, 1000);
 // Система сменила тему — цвета темы пересчитываем
 if (window.matchMedia) { const q = matchMedia("(prefers-color-scheme: dark)"); if (q.addEventListener) q.addEventListener("change", () => applyPrefs()); }
 // Настройки в «Виде»
 function skinHtml() {
   const dk = isDark(), sw = (s) => { const v = s ? (dk ? s.d : s.l || s.d) : dk ? ["#0f1117", "#171a23"] : ["#f4f5fa", "#ffffff"], a = ACC[(s && s.acc) || "violet"]; return '<i class="skp" style="background:' + v[0] + '"><u style="background:' + v[1] + '"></u><u style="background:' + v[1] + '"></u><s style="background:linear-gradient(90deg,' + a[0] + "," + a[1] + ')"></s></i>'; };
-  return '<div class="lbl">Готовая тема</div><div class="skins">' + [["", "Обычная", null]].concat(Object.keys(SKIN).map((k) => [k, SKIN[k].n, SKIN[k]])).map((x) => '<button type="button" class="' + ((PREF.skin || "") === x[0] ? "on" : "") + '" data-skn="' + x[0] + '" aria-pressed="' + ((PREF.skin || "") === x[0]) + '">' + sw(x[2]) + "<span>" + x[1] + "</span></button>").join("") + "</div>";
+  return '<div class="lbl">Готовая тема</div><div class="skins">' + [["", "Обычная", null]].concat(Object.keys(SKIN).filter((k) => k !== "ny" || festNY()).map((k) => [k, SKIN[k].n, SKIN[k]])).map((x) => '<button type="button" class="' + (effSkin() === x[0] ? "on" : "") + '" data-skn="' + x[0] + '" aria-pressed="' + (effSkin() === x[0]) + '">' + sw(x[2]) + "<span>" + x[1] + "</span></button>").join("") + "</div>";
 }
 const segPref = (l, k, cur, L) => '<div class="lbl">' + l + '</div><div class="seg fit">' + L.map((x) => '<button type="button" class="' + (cur === x[0] ? "on" : "") + '" data-lkp="' + k + '" data-v="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>";
-const bgHtml = () => '<div class="lbl">Фон</div><div class="skins bgs">' + Object.keys(BGN).map((k) => '<button type="button" class="' + ((PREF.bg || "") === k ? "on" : "") + '" data-lkp="bg" data-v="' + k + '" aria-pressed="' + ((PREF.bg || "") === k) + '"><i class="skp bgp b-' + (k || "calm") + '">' + (k === "blobs" ? "<em></em><em></em><em></em>" : k === "hills" ? HILLS : "") + "</i><span>" + BGN[k] + "</span></button>").join("") + "</div>";
+const bgHtml = () => '<div class="lbl">Фон</div><div class="skins bgs">' + Object.keys(BGN).filter((k) => k !== "winter" || festNY()).map((k) => '<button type="button" class="' + (effBg() === k ? "on" : "") + '" data-lkp="bg" data-v="' + k + '" aria-pressed="' + (effBg() === k) + '"><i class="skp bgp b-' + (k || "calm") + '">' + (k === "blobs" ? "<em></em><em></em><em></em>" : k === "hills" ? HILLS : k === "winter" ? wforest() : "") + "</i><span>" + BGN[k] + "</span></button>").join("") + "</div>";
 function skinBind(M, set) {
   M.querySelectorAll("[data-skn]").forEach((b) => (b.onclick = () => {
-    const k = b.dataset.skn, s = SKIN[k], was = SKIN[PREF.skin];
+    const k = b.dataset.skn, s = SKIN[k];
+    if (k === "ny" && PREF.skin !== "ny") { PREF.skin0 = PREF.skin || ""; PREF.acc0 = PREF.acc; }
+    if (PREF.skin === "ny" && k !== "ny") { if (PREF.acc === "xmas") PREF.acc = PREF.acc0 || "violet"; PREF.skin = PREF.skin0 || ""; }
+    const was = SKIN[PREF.skin];
     // Тема приносит свой цвет; с «Обычной» он возвращается, если его не меняли
     if (s && s.acc) PREF.acc = s.acc; else if (!s && was && PREF.acc === was.acc) PREF.acc = "violet";
     if (k === "oled") PREF.theme = "dark";
     set("skin", k);
   }));
-  M.querySelectorAll("[data-lkp]").forEach((b) => (b.onclick = () => set(b.dataset.lkp, b.dataset.v)));
+  M.querySelectorAll("[data-lkp]").forEach((b) => (b.onclick = () => { if (b.dataset.v === "winter" && PREF.bg !== "winter") PREF.bg0 = PREF.bg || ""; set(b.dataset.lkp, b.dataset.v); }));
 }

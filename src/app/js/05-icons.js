@@ -96,11 +96,14 @@ ILL.cloud = '<path class="ilf" d="M56 74a16 16 0 0 1 0-32 22 22 0 0 1 42-6 18 18
 ILL.bell = '<g class="ilf"><path d="M80 18a22 22 0 0 0-22 22v16l-8 12h60l-8-12V40a22 22 0 0 0-22-22z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M72 74a8 8 0 0 0 16 0" fill="none" stroke="url(#ilg)" stroke-width="3" stroke-linecap="round"/></g><circle cx="102" cy="26" r="7" fill="var(--acc2)" opacity=".75"/>';
 ILL.folder = '<path class="ilf" d="M46 34a6 6 0 0 1 6-6h18l7 8h31a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H52a6 6 0 0 1-6-6z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M60 56h40M60 66h26" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>';
 ILL.sliders = '<rect x="46" y="20" width="68" height="64" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><path d="M58 38h44M58 52h44M58 66h44" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/><g class="ilf"><circle cx="90" cy="38" r="6" fill="url(#ilg)"/><circle cx="70" cy="52" r="6" fill="var(--acc2)"/><circle cx="84" cy="66" r="6" fill="var(--acc)" opacity=".7"/></g>';
+ILL.snowman = '<path d="M30 88c20-7 80-7 100 0z" fill="var(--line)"/><g class="ilf"><circle cx="76" cy="70" r="20" fill="#f4f8ff" stroke="#b9c9e6" stroke-width="2"/><circle cx="76" cy="40" r="14" fill="#f4f8ff" stroke="#b9c9e6" stroke-width="2"/><path d="M64 31c4-14 18-18 27-6l4 7-31 2z" fill="#dc2626"/><path d="M62 33q14-6 33-1" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="97" cy="33" r="4" fill="#fff" stroke="#b9c9e6"/><path d="M64 51q12 7 25 0l-1 6q-12 5-23 0z" fill="url(#ilg)"/><circle cx="71" cy="38" r="1.9" fill="#1e293b"/><circle cx="81" cy="38" r="1.9" fill="#1e293b"/><path d="M76 42l11 3-11 1z" fill="#f97316"/><path d="M57 64l-13-9M95 63l8-5" stroke="#8b5e3c" stroke-width="2.5" stroke-linecap="round"/><rect x="100" y="48" width="30" height="21" rx="4" fill="#fff" stroke="url(#ilg)" stroke-width="2.5"/><path d="M102 51l13 9 13-9" fill="none" stroke="url(#ilg)" stroke-width="2.5" stroke-linejoin="round"/></g><g fill="#a5b4fc"><circle cx="40" cy="26" r="2"/><circle cx="118" cy="22" r="2.4"/><circle cx="50" cy="44" r="1.6"/></g>';
 const ILK = { in: "mail", mail: "mail", lock: "lock", check: "lock", phone: "phone", user: "user", userp: "user", ticket: "ticket", news: "news", gauge: "chart", clock: "calm", globe: "chart", shield: "shield", list: "list", search: "list", cloud: "cloud", bell: "bell", folder: "folder", sliders: "sliders" };
 const illo = (k) => '<svg class="ill" viewBox="0 0 160 100" aria-hidden="true">' + ILG + '<ellipse cx="80" cy="54" rx="58" ry="40" fill="var(--tint)"/><ellipse class="ilsh" cx="80" cy="94" rx="34" ry="4" fill="var(--line)"/>' + ILL[k] + ILSP + "</svg>";
 // Картинка из img/ (assets/app на сервере); пока её нет или не загрузилась — запасной рисунок
 const pic = (k, alt) => '<span class="pic"><img src="img/' + k + '.webp" alt="" loading="lazy" data-hide>' + (alt || "") + "</span>";
-const empty = (icn, title, text, btn, pk) => '<div class="empty">' + (pk ? pic(pk, ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") : ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
+// Зимой вместо обычных рисунков — снеговик с письмом; поиск, правила и статистика — как всегда
+const ILKEEP = ["empty-search", "empty-rules", "empty-stats"];
+const empty = (icn, title, text, btn, pk) => '<div class="empty">' + (festNY() && !ILKEEP.includes(pk) && icn !== "lock" ? illo("snowman") : pk ? pic(pk, ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") : ILK[icn] ? illo(ILK[icn]) : '<div class="eic">' + ic(icn) + "</div>") + "<b>" + e(title) + '</b><div class="muted">' + text + "</div>" + (btn ? '<div class="btns">' + btn + "</div>" : "") + "</div>";
 // Ошибка загрузки с понятным объяснением
 const errBox = (msg, auth) => '<div class="card errb">' + (auth ? '<div class="eic bad">' + ic("lock") + "</div>" : pic("offline", '<div class="eic bad">' + ic("cloudoff") + "</div>")) + "<b>" + (auth ? "Сессия закончилась" : "Не получилось загрузить") + '</b><div class="muted">' + e(msg) + '</div><div class="btns"><button id="rt">' + ic("refresh") + "Повторить</button></div></div>";
 // Переключатель: подпись, пояснение (готовый HTML), значок
@@ -157,8 +160,8 @@ function bindSwipe(root) {
 // Оформление: тема и цвет; храним в браузере или в хранилище MAX на устройстве
 const ACC = { violet: ["#6366f1", "#a855f7", "#ec4899"], blue: ["#2563eb", "#06b6d4", "#0ea5e9"], teal: ["#0d9488", "#06b6d4", "#22c55e"], green: ["#059669", "#22c55e", "#84cc16"],
   amber: ["#d97706", "#f59e0b", "#ef4444"], orange: ["#f97316", "#ef4444", "#f59e0b"], red: ["#e11d48", "#f97316", "#be123c"], pink: ["#ec4899", "#8b5cf6", "#f43f5e"],
-  indigo: ["#4338ca", "#6366f1", "#0ea5e9"], graphite: ["#334155", "#64748b", "#0f172a"] };
-const ACCN = { violet: "фиолетовый", blue: "синий", teal: "бирюзовый", green: "зелёный", amber: "янтарный", orange: "оранжевый", red: "красный", pink: "розовый", indigo: "индиго", graphite: "графит" };
+  indigo: ["#4338ca", "#6366f1", "#0ea5e9"], graphite: ["#334155", "#64748b", "#0f172a"], xmas: ["#c81e3a", "#e0912f", "#15803d"] };
+const ACCN = { violet: "фиолетовый", blue: "синий", teal: "бирюзовый", green: "зелёный", amber: "янтарный", orange: "оранжевый", red: "красный", pink: "розовый", indigo: "индиго", graphite: "графит", xmas: "новогодний" };
 let PREF = { theme: "", acc: "violet", fs: "", dense: "", onb: 0 };
 const rgba = (h, o) => "rgba(" + parseInt(h.slice(1, 3), 16) + "," + parseInt(h.slice(3, 5), 16) + "," + parseInt(h.slice(5, 7), 16) + "," + o + ")";
 function applyPrefs() {
@@ -168,12 +171,12 @@ function applyPrefs() {
   r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
   for (const k of ["--acc", "--accb", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
-  const a = ACC[PREF.acc] && ACC[PREF.acc].slice();
+  const ak = effAcc(), a = ACC[ak] && ACC[ak].slice();
   const dk = th === "dark" || (!th && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
   // Сам цвет кнопок тоже из набора: в тёмной теме они оставались фиолетовыми при любом выборе
-  const at = ACCX[PREF.acc];
+  const at = ACCX[ak];
   if (a && at) { a[0] = at[dk ? 1 : 0]; r.style.setProperty("--accb", at[dk ? 2 : 0]); }
-  if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
+  if (a && ak !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
   applySkin(!!dk);
 }
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);

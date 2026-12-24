@@ -27,8 +27,16 @@ const NWTPL = [
   ["🎉 Обновление", "Новое в почте", "Мы обновили почту. Что нового:\n\n- **…** — …\n- **…** — …\n\nЗагляните в мини-приложение — всё уже там."],
   ["⚠️ Важно", "Важно: осторожно, мошенники", "Мы **никогда** не просим пароль от почты в письмах и сообщениях.\n\nЕсли пришло такое письмо — не отвечайте и нажмите «Это спам». Сомневаетесь — напишите администратору."],
 ];
-function newsEdit(r, n0, done) {
-  const DK = "jsm_nwdraft", dr = n0 ? null : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
+// Местное время для поля «когда» и обратно в секунды
+const dtLoc = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const dtTxt = (ts) => { const d = new Date(ts * 1000); return d.getDate() + " " + MONG[d.getMonth()] + " в " + hhmm(d); };
+// Поздравление с Новым годом: готовый текст и 31 декабря, 12:00 — администратор меняет что угодно и подтверждает
+function nyGreet(r, done) {
+  const at = new Date(new Date().getFullYear(), 11, 31, 12, 0);
+  newsEdit(r, null, done, { t: "С Новым годом!", b: "Дорогие коллеги и друзья!\n\nПоздравляем вас с наступающим **Новым годом**! Пусть в нём будет больше хороших новостей, а письма приходят только нужные.\n\nСпасибо, что вы с нами! 🎄", at: at > new Date() ? at : null });
+}
+function newsEdit(r, n0, done, ps) {
+  const DK = "jsm_nwdraft", dr = n0 ? null : ps ? ps : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
   const mdl = (ME && ME.mdoms) || [];
   // Как в линии сообщений бота: почтовые домены (больше двух — «+N»), точки — без ссылок
   const host = (mdl.length ? mdl.slice(0, 2).join(" · ") + (mdl.length > 2 ? " +" + (mdl.length - 2) : "") : (ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
@@ -44,7 +52,7 @@ function newsEdit(r, n0, done) {
     '<div class="nwpv" id="nwpv"' + (wd ? "" : " hidden") + '><div class="nwpl">' + ic("phone") + 'В приложении</div><div class="card nwc0" id="nwpa"></div>' +
     '<div class="nwpl">' + MXI("", "") + 'В MAX</div><div class="mxb"><div class="mxm" id="nwpm"></div><div class="mxk">📮 Мой ящик</div></div></div></div>' +
     tgl("nws", (n0 ? "Разослать ещё раз в MAX" : "Разослать в MAX"), r.bot ? r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + (n0 ? " · изменения увидят и без рассылки" : "") : "бот не подключён", !n0 && r.bot, "send") +
-    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "bell") + "</div>" +
+    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "bell") + (n0 || !r.bot ? "" : '<div class="lbl">Когда</div><div class="nwat"><input type="datetime-local" id="nwat" aria-label="Когда отправить"><button type="button" class="sec" id="nwatx">Сразу</button></div><div class="muted">Пусто — сразу. Со временем новость появится и уйдёт в MAX в назначенную минуту.</div>') + "</div>" +
     '<div class="btns nwbtn"><button id="nwo">' + ic(n0 ? "ok" : "send") + (n0 ? "Сохранить" : "Опубликовать") + "</button>" + (r.bot ? '<button class="sec" id="nwme">' + MXI("", "") + "Прислать себе</button>" : "") + '<button class="sec nwx" data-close>Отмена</button></div>');
   m.querySelector(".sheet").classList.add("nwed");
   const T = m.querySelector("#nwt"), B = m.querySelector("#nwb"), S = m.querySelector('[data-tg="nws"]'), Q = m.querySelector('[data-tg="nwq"]');
@@ -58,7 +66,7 @@ function newsEdit(r, n0, done) {
     m.querySelector("#nwtc").textContent = T.value.length + "/120"; m.querySelector("#nwbc").textContent = B.value.length + "/3000";
     m.querySelector("#nwbc").classList.toggle("warn", B.value.length > 2700);
     m.querySelector("#nwsl").hidden = !S.checked;
-    if (!n0) sset(LS, DK, T.value || B.value ? JSON.stringify({ t: T.value, b: B.value }) : "");
+    if (!n0 && !ps) sset(LS, DK, T.value || B.value ? JSON.stringify({ t: T.value, b: B.value }) : "");
   };
   // Обернуть выделение разметкой; без выделения — вставить заготовку и выделить слово внутри
   const wrap = (l, r2, ph) => {
@@ -105,7 +113,13 @@ function newsEdit(r, n0, done) {
   };
   T.oninput = draw; B.oninput = () => { draw(); grow(); }; S.onchange = draw;
   draw(); setTimeout(grow, 30);
-  if (dr && (dr.t || dr.b)) toast("Восстановлен черновик");
+  if (dr && !ps && (dr.t || dr.b)) toast("Восстановлен черновик");
+  const AT = m.querySelector("#nwat"), atSync = () => { const b = m.querySelector("#nwo"); if (AT) b.innerHTML = ic(AT.value && S.checked ? "clock" : "send") + (AT.value && S.checked ? "Запланировать" : "Опубликовать"); };
+  if (AT) {
+    AT.min = dtLoc(new Date()); if (ps && ps.at) AT.value = dtLoc(ps.at);
+    AT.oninput = atSync; m.querySelector("#nwatx").onclick = () => { AT.value = ""; atSync(); };
+    S.addEventListener("change", atSync); atSync();
+  }
   const vals = () => { const t = T.value.trim(), b = B.value.trim(); if (!t || !b) { toast("Нужны заголовок и текст", true); return null; } return { t: t, b: b }; };
   if (m.querySelector("#nwme")) m.querySelector("#nwme").onclick = async (ev) => {
     const v = vals(); if (!v) return;
@@ -116,6 +130,13 @@ function newsEdit(r, n0, done) {
   m.querySelector("#nwo").onclick = async () => {
     const v = vals(); if (!v) return;
     const send = S.checked;
+    if (send && AT && AT.value) {
+      const ts = Math.floor(new Date(AT.value).getTime() / 1000);
+      if (!(ts > Date.now() / 1000 + 60)) return toast("Это время уже прошло — выберите позже или нажмите «Сразу»", true);
+      if (!(await ask((r.later ? "Уже запланирована новость «" + r.later.t + "» — новая её заменит. " : "") + dtTxt(ts) + " сообщение в MAX получат: " + r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + ". Запланировать?"))) return;
+      try { await call("adm_news", { op: "sched", t: v.t, b: v.b, at: ts, silent: Q.checked }); if (!ps) sset(LS, DK, ""); m.close(); hap("n", "success"); toast("Запланировано: " + dtTxt(ts)); done(); } catch (x) { fail(x); }
+      return;
+    }
     if (send && !(await ask((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?"))) return;
     const bt = m.querySelector("#nwo"); bt.disabled = true;
     try {
@@ -136,9 +157,16 @@ async function newsAdmin(box, again) {
     return '<div class="nwd"><div class="nwdl"><i class="ok" style="width:' + ok + '%"></i><i class="bad" style="width:' + bad + '%"></i></div><span class="muted">' + e(st(n)) + "</span></div>";
   };
   box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
+    (r.later ? '<div class="nwlt"><span class="tic">' + ic("clock") + '</span><div class="t"><b>' + e(r.later.t) + '</b><div class="muted">Уйдёт всем ' + e(dtTxt(r.later.ts)) + '</div></div><button class="sec" id="nwlx">' + ic("x") + "Отменить</button></div>"
+      : festNY() === "pre" && r.bot ? '<div class="nwlt"><span class="tic">' + ic("gift") + '</span><div class="t"><b>Поздравить всех с Новым годом</b><div class="muted">Текст готов — поправьте и выберите время</div></div><button id="nwny">Поздравить</button></div>' : "") +
     (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
       '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
       : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.", "", "empty-news")) + "</div>";
+  if (box.querySelector("#nwny")) box.querySelector("#nwny").onclick = () => nyGreet(r, () => newsAdmin(box, 0));
+  if (box.querySelector("#nwlx")) box.querySelector("#nwlx").onclick = async () => {
+    if (!(await ask("Отменить отправку? Новость не увидит никто, текст не сохранится."))) return;
+    try { await call("adm_news", { op: "unsched" }); toast("Отправка отменена"); newsAdmin(box, 0); } catch (x) { fail(x); }
+  };
   box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
   box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
   box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {

@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events boxes box adm_slow pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -166,7 +166,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_winter) echo "переключил зимний режим" ;; adm_regquota) echo "изменил размер нового ящика" ;;
-    adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
+    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
@@ -318,7 +318,8 @@ web_api() {
       nop=$(jq -r '.op // "list"' <<<"$args")
       case "$nop" in
         list) ;;
-        add|edit|test)
+        unsched) rm -f "$NEWS_LATER" ;;
+        add|edit|test|sched)
           nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:3000]' <<<"$args")
           nt="${nt#"${nt%%[![:space:]]*}"}"
           [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
@@ -326,6 +327,13 @@ web_api() {
             max_configured || { werr "Бот MAX не подключён"; return; }
             max_send "$(news_msg "$nt" "$nb")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || { werr "MAX не принял сообщение — проверьте разметку"; return; }
             jq -cn '{ok: true, test: true}'; return
+          fi
+          if [[ "$nop" == sched ]]; then
+            max_configured || { werr "Бот MAX не подключён"; return; }
+            x=$(jq -r '.at // 0 | floor' <<<"$args" 2>/dev/null)
+            [[ "$x" =~ ^[0-9]{1,12}$ ]] && (( x > $(date +%s) + 30 && x < $(date +%s) + 60 * 86400 )) || { werr "Выберите время в ближайшие 60 дней"; return; }
+            ( umask 077; jq -cn --arg t "$nt" --arg b "$nb" --argjson ts "$x" --argjson s "$(jq '.silent == true' <<<"$args")" '{t: $t, b: $b, ts: $ts, silent: $s}' >"$NEWS_LATER.tmp" ) && mv -f "$NEWS_LATER.tmp" "$NEWS_LATER" || { werr "Не удалось сохранить"; return; }
+            jq -cn --argjson n "$(news_json 30)" --argjson l "$(news_later_json)" '{ok: true, news: $n, later: $l}'; return
           fi
           if [[ "$nop" == edit ]]; then
             nid=$(jq -r '.id // ""' <<<"$args")
@@ -341,8 +349,8 @@ web_api() {
           else max_configured || { werr "Бот MAX не подключён"; return; }; news_spawn "$nid"; fi ;;
         *) werr "Неизвестное действие"; return ;;
       esac
-      jq -cn --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
-        '{ok: true, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
+      jq -cn --argjson l "$(news_later_json)" --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
+        '{ok: true, later: $l, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
     boxes) if [[ "$role" == dadmin ]]; then web_boxes | dadm_filter; else web_boxes; fi ;;
     adm_queue) web_queue "$args" ;;
     adm_trace) web_trace "$args" ;;

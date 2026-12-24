@@ -425,9 +425,19 @@ disk_parts() {
 }
 
 # Безопасность за сутки для «Обзора». Кэш 5 минут: журналы Docker читаются небыстро.
-sec_json() {
+# Готовое — сразу, устаревшее обновляется в фоне: панель не ждёт. ФАЙЛ СРОК_СЕК ФУНКЦИЯ (печатает JSON и кладёт его в файл)
+swr_json() {
+  local f="$1" age
+  [[ -s "$f" ]] || { "$3"; return; }
+  age=$(( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ))
+  if (( age >= 86400 )); then "$3"; return; fi
+  cat "$f"
+  (( age >= $2 )) || return 0
+  ( flock -n 8 && "$3" ) 8>"$f.lock" </dev/null >/dev/null 2>&1 &
+}
+sec_json() { swr_json "$BASE_DIR/sec-cache.json" 300 sec_calc; }
+sec_calc() {
   local f="$BASE_DIR/sec-cache.json" since lg ban fail ok ips blk nl now
-  if [[ -s "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < 300 )); then cat "$f"; return; fi
   now=$(date +%s)
   since=$(date -d '-24 hours' '+%Y-%m-%d %H:%M:%S')
   ban=$( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } | awk -v s="$since" '/ Ban / { if ($1 " " substr($2, 1, 8) >= s) n++ } END { print n + 0 }')
@@ -470,9 +480,9 @@ svc_week() {
 }
 
 # Паспорт сервера для «Обзора»: версии, внешний IP, система. Запоминается на 6 часов
-srv_passport() {
+srv_passport() { swr_json "$BASE_DIR/passport.json" 21600 passport_calc; }
+passport_calc() {
   local f="$BASE_DIR/passport.json" stv ip os k
-  if [[ -s "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) < 21600 )); then cat "$f"; return; fi
   stv=$(timeout 10 docker exec stalwart-mail stalwart --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
   ip=$(public_ip 2>/dev/null); [[ "$ip" != unknown ]] || ip=""
   os=$( (. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-}") )
@@ -533,20 +543,16 @@ web_dash() {
 
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)
 web_mail_days() {
-  local i d
+  local i d noon
+  noon=$(date -d 'today 12:00' +%s)
   {
+    for (( i = 29; i >= 0; i-- )); do printf '= %(%Y-%m-%d)T\n' "$(( noon - i * 86400 ))"; done
     for i in 1 0; do
       d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
-      [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^day:/ { split($1, k, ":"); s[m "-" k[2] " " k[3]] += $2 } END { for (x in s) print x, s[x] }' "$STATS_DIR/$d"
+      [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^day:/ { split($1, k, ":"); print m "-" k[2], k[3], $2 }' "$STATS_DIR/$d"
     done
-  } | awk -v from="$(date -d '-29 day' +%Y-%m-%d)" '$1 >= from { v[$1 " " $2] = $3 }
-      END { for (x in v) print x, v[x] }' >"$BASE_DIR/.webdays.$$" 2>/dev/null
-  for i in $(seq 29 -1 0); do
-    d=$(date -d "-$i day" +%Y-%m-%d)
-    awk -v d="$d" 'BEGIN { a["in"] = 0; a["out"] = 0; a["spam"] = 0 } $1 == d { a[$2] = $3 }
-      END { printf "{\"d\":\"%s\",\"in\":%d,\"out\":%d,\"spam\":%d}\n", substr(d, 9, 2) "." substr(d, 6, 2), a["in"], a["out"], a["spam"] }' "$BASE_DIR/.webdays.$$"
-  done | jq -sc .
-  rm -f "$BASE_DIR/.webdays.$$"
+  } | awk '$1 == "=" { D[++n] = $2; next } { v[$1 " " $2] += $3 }
+      END { printf "["; for (i = 1; i <= n; i++) { d = D[i]; printf "%s{\"d\":\"%s\",\"in\":%d,\"out\":%d,\"spam\":%d}", (i > 1 ? "," : ""), substr(d, 9, 2) "." substr(d, 6, 2), v[d " in"], v[d " out"], v[d " spam"] } print "]" }'
 }
 
 do_web() (

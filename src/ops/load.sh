@@ -1,11 +1,24 @@
 # ---- Нагрузка сервера: процессор, память, swap, температура --------------------
 SYS_HISTORY="$BASE_DIR/sys-history"
 # Загрузка процессора, %: два снимка /proc/stat с паузой (по умолчанию 0,4 с)
+# Без аргумента — средняя загрузка с прошлого замера (раз в минуту его обновляет цикл бота): панель не ждёт 0,4 с на каждый «Обзор»
+CPU_SNAP="$BASE_DIR/.cpu-snap"
+cpu_snap_put() { printf '%s %s %s\n' "$EPOCHSECONDS" "$1" "$2" >"$CPU_SNAP.$BASHPID" 2>/dev/null && mv -f "$CPU_SNAP.$BASHPID" "$CPU_SNAP" 2>/dev/null; return 0; }
 cpu_pct() {
-  local a b
+  local a b ts tot idl last age p
+  if [[ -z "${1:-}" ]] && read -r ts tot idl last 2>/dev/null <"$CPU_SNAP" && [[ "$ts" =~ ^[0-9]+$ && "$last" =~ ^[0-9]+$ ]]; then
+    age=$(( EPOCHSECONDS - ts ))
+    if (( age >= 0 && age < 3 )); then printf '%s' "$last"; return 0; fi
+    if (( age >= 3 && age <= 180 )); then
+      b=$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat)
+      p=$(awk -v a="$tot $idl" -v b="$b" 'BEGIN { split(a, x, " "); split(b, y, " "); t = y[1] - x[1]; i = y[2] - x[2]; printf "%d", (t > 0 && i >= 0 ? (t - i) * 100 / t + 0.5 : 0) }')
+      cpu_snap_put "$b" "$p"; printf '%s' "$p"; return 0
+    fi
+  fi
   a=$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat); sleep "${1:-0.4}"
   b=$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat)
-  awk -v a="$a" -v b="$b" 'BEGIN { split(a, x, " "); split(b, y, " "); t = y[1] - x[1]; i = y[2] - x[2]; printf "%d", (t > 0 ? (t - i) * 100 / t + 0.5 : 0) }'
+  p=$(awk -v a="$a" -v b="$b" 'BEGIN { split(a, x, " "); split(b, y, " "); t = y[1] - x[1]; i = y[2] - x[2]; printf "%d", (t > 0 ? (t - i) * 100 / t + 0.5 : 0) }')
+  cpu_snap_put "$b" "$p"; printf '%s' "$p"
 }
 mem_pct() { awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t > 0 ? (t-a)*100/t + 0.5 : 0)}' /proc/meminfo; }
 # Самая горячая температура датчиков, °C (пусто — датчиков нет, как в большинстве виртуалок)

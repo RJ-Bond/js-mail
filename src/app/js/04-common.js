@@ -102,8 +102,9 @@ function gauge(pc, l, sub, c) {
     "<b>" + Math.round(pc) + "<small>%</small></b><span>" + l + "</span><em>" + sub + "</em></div>";
 }
 // Кольца плавно наполняются после показа
-function ringGo(root) {
+function ringGo(root, now) {
   const rs = (root || document).querySelectorAll(".rg[data-da]");
+  if (now) { rs.forEach((r) => { r.setAttribute("stroke-dasharray", r.dataset.da); r.removeAttribute("data-da"); }); return; }
   requestAnimationFrame(() => requestAnimationFrame(() => rs.forEach((r) => { r.setAttribute("stroke-dasharray", r.dataset.da); r.removeAttribute("data-da"); })));
 }
 // Линия тренда для плитки; rel — от наименьшего до наибольшего (видно даже малый рост)

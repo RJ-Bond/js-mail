@@ -96,6 +96,18 @@ r=$(web_api "$(qa me)" 2>/dev/null); check "зимний режим виден �
 r=$(web_api "$(qa adm_winter '{"mode":"лето"}')" 2>/dev/null); check "неизвестный зимний режим отклонён" '.error != null' "$r"
 r=$(web_api "$(qa adm_winter '{"mode":"auto"}')" 2>/dev/null); check "зимний режим — снова сам" '.ok == true and .wint == ""' "$r"
 [[ -z "$WS" ]] || echo "$WS" >"$BASE_DIR/winter"
+# «Обзор»: лента событий одним jq, загрузка процессора без ожидания
+r=$(web_api "$(qa adm_events)" 2>/dev/null); check "события: время, заголовок и вид" '(.events | length) > 0 and all(.events[]; (.ts | type) == "number" and .title != "" and (.kind | type) == "string")' "$r"
+r=$(web_api "$(qa dash)" 2>/dev/null); check "письма по дням: 30 дней числами" '(.mail.days | length) == 30 and all(.mail.days[]; (.in | type) == "number" and (.d | test("^[0-9]{2}\\.[0-9]{2}$")))' "$r"
+cpu_pct >/dev/null; sleep 3; x=$(cpu_pct); check "загрузка процессора — с прошлого замера" 'type == "number" and . >= 0 and . <= 100' "$x"
+# Новость по расписанию: прошедшее время не принимается; бот не подключён — понятный отказ
+if max_configured; then
+  r=$(web_api "$(qa adm_news '{"op":"sched","t":"a","b":"b","at":5}')" 2>/dev/null); check "прошедшее время новости отклонено" '.error != null' "$r"
+  [[ -s "$NEWS_LATER" ]] || { r=$(web_api "$(qa adm_news "{\"op\":\"sched\",\"t\":\"a\",\"b\":\"b\",\"at\":$(( $(date +%s) + 86400 ))}")" 2>/dev/null); check "новость запланирована" '.later.t == "a"' "$r"
+    r=$(web_api "$(qa adm_news '{"op":"unsched"}')" 2>/dev/null); check "отправка новости отменена" '.later == null' "$r"; }
+else
+  r=$(web_api "$(qa adm_news "{\"op\":\"sched\",\"t\":\"a\",\"b\":\"b\",\"at\":$(( $(date +%s) + 86400 ))}")" 2>/dev/null); check "без бота новость не планируется" '.error | test("не подключён")' "$r"
+fi
 mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
 qa adm_regquota '{"gb":2}' >"$HOOK_DIR/req/ci1.json"
 MAX_ADMINS="$U" web_handle

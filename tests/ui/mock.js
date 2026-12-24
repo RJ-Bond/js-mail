@@ -104,6 +104,7 @@
     users: [{ uid: "7", name: "Алексей", addr: "aleksey@example.com", ts: now - 86400 * 2, bday: "1990-11-22", sex: "m" }, { uid: "8", name: "Анна", addr: "anna@example.com", ts: now - 86400 * 9 }], news: [], bot: true };
   R.myspace = { list: [{ id: "f1", name: "Inbox", role: "inbox", total: 15, size: 14e6 }, { id: "f3", name: "Sent", role: "sent", total: 40, size: 4.2e6 }, { id: "f5", name: "Trash", role: "trash", total: 12, size: 1.8e6 }, { id: "f6", name: "Junk", role: "junk", total: 5, size: 0.6e6 }, { id: "f7", name: "Работа", role: "", total: 3, size: 0.4e6, est: true }] };
   R.adm_qr = { svg: '<svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg"><path fill="#111" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM9 2h2v2H9zM10 9h3v3h-3zM15 10h2v4h-2zM9 15h3v2H9zM16 16h4v3h-4z"/><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"/><path fill="#111" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z"/></svg>' }; R.adm_restart = { ok: true, message: "Контейнер запущен" };
+  if (P.get("later")) R.adm_news.later = { t: "С Новым годом!", b: "Поздравляем", ts: now + 86400 * 9, silent: false };
   R.adm_news = R.adm_news || { news: [{ id: "a1", ts: now - 86400, t: "Привет! Мы обновили почту", b: "Текст", sent: 0 }], bot: true, users: 2 };
   // 1.36.14: второй фактор, входы на сайт, общие ящики, сторож, Debian, подпись домена
   R.dash.pass = R.dash.pass || { stv: "1.3.1", ip: "203.0.113.7", os: "Debian GNU/Linux 13 (trixie)", kern: "6.12.0" };

@@ -112,9 +112,12 @@ ip_org_fill() { # IP… — узнать недостающие параллел
 web_events() {
   local since now ev="" ts l a b c d e n
   now=$(date +%s); since=$(( now - 3 * 86400 ))
-  ev_add() { local x="${7:-}"; [[ -n "$x" ]] || x='{}'
-    (( ${1:-0} >= since )) && ev+=$(jq -cn --argjson t "$1" --arg i "$2" --arg h "$3" --arg s "${4:-}" --arg g "${5:-}" --arg k "${6:-}" --argjson x "$x" \
-    '{ts: $t, icon: $i, title: $h, sub: $s, go: $g, kind: $k} + $x')$'\n'; return 0; }
+  # Строка на событие через \037, весь JSON — одним jq в конце: по jq на событие — это треть секунды
+  ev_add() {
+    (( ${1:-0} >= since )) || return 0
+    local x l; printf -v l '%s\037%s\037%s\037%s\037%s\037%s\037%s' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" "${7:-}"
+    x="${l//$'\n'/ }"; ev+="$x"$'\n'
+  }
   if [[ -r "$HEALTH_LAST" ]]; then
     IFS=$' \t' read -r ts n _ _ <"$HEALTH_LAST" || true
     if [[ "$n" == "0" ]]; then ev_add "$ts" "🩺" "Проверка: всё в порядке" "" "" ok
@@ -194,7 +197,8 @@ web_events() {
   # Перезагрузка
   ts=$(( now - $(cut -d. -f1 /proc/uptime) ))
   ev_add "$ts" "🔄" "Сервер запущен" "после перезагрузки" "" info
-  printf '%s' "$ev" | jq -sc 'sort_by(-.ts) | .[:60] | {events: .}'
+  printf '%s' "$ev" | jq -Rnc '[inputs | split("\u001f") | {ts: (.[0] | tonumber), icon: .[1], title: .[2], sub: .[3], go: .[4], kind: .[5]} + ((.[6] // "") | if . == "" then {} else (try fromjson catch {}) end)]
+    | sort_by(-.ts) | .[:60] | {events: .}'
 }
 
 # Действия с ящиком из панели: adm_mb {addr, op, …}

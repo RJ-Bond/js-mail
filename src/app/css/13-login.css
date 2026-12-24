@@ -376,3 +376,45 @@ body:has(.auth) #bgd{display:none}
 .dco label input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}
 .dco label span{flex:1;min-width:0;text-align:left}
 .wnth{margin:8px 2px 10px;font-size:12.5px}
+/* «Обзор»: показан прошлый, свежий в пути */
+.dwait{display:inline-flex;color:var(--mute);vertical-align:-2px;margin-left:6px}.dwait[hidden]{display:none}
+.dwait .ico{width:14px;height:14px;animation:dwt 1s linear infinite}
+@keyframes dwt{to{transform:rotate(360deg)}}
+@media (min-width:900px){.dwait{margin:0 0 0 -4px}}
+/* ===== Новый год: ёлка, шапки снега, колпак, лес, салют ===== */
+.xtr{position:absolute;right:6px;bottom:-4px;height:min(100%,176px);width:auto;pointer-events:none;opacity:.95}
+.winter .mcs1{background:rgba(18,24,58,.34);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.winter .mcf .orb{right:108px}
+.winter .mcf .sky .cld{right:170px}
+@media (prefers-reduced-motion:no-preference){.xl0,.xl1{animation:xlt 1.8s ease-in-out infinite alternate}.xl1{animation-delay:-1.8s}@keyframes xlt{to{opacity:.35}}}
+.s-eve .xtr circle,.s-night .xtr circle{filter:drop-shadow(0 0 3px #fde68a)}
+.winter #main[data-v=my] .card:not(.card .card),.winter #main[data-v=dash] .card:not(.card .card){position:relative}
+.winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:12px;right:12px;top:-6px;height:14px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q10 1 24 3T54 2t34 1 32 4v2q-6 4-13 1-7 5-14 0-8 3-14-1-6 7-13 1-9 4-17-1-6 5-13 1-8 4-15-1-6 5-11 1Z' fill='%23fff' stroke='%23c3d2ec' stroke-width='.9'/%3E%3C/svg%3E") 0 0/120px 14px round;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.winter[data-tone=dark] #main .card::before{opacity:.8}
+.winter .hb.pri{position:relative}
+.winter .hpc{overflow:visible}.winter .hpc .grl{border-radius:20px 20px 0 0;overflow:hidden}
+.winter #main .hpc::before{display:none}
+.hatw{position:relative;display:inline-flex;flex:none}
+.auth .hatw{display:block;width:84px;margin:0 auto 16px}.auth .hatw .authl{margin:0}
+@media (max-width:899px){.auth .hatw{width:72px}}
+.winter .hatw::after{content:"";position:absolute;right:-15%;top:-34%;width:74%;aspect-ratio:1;transform:rotate(16deg);pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M6 29C7 14 17 5 27 8c6 2 9 8 9 14-3-4-6-5-8-4 2 4 3 7 3 11z' fill='%23dc2626'/%3E%3Cpath d='M27 8c6 2 9 8 9 14-3-4-6-5-8-4-2-4-3-7-1-10z' fill='%23b91c1c'/%3E%3Crect x='3' y='26' width='31' height='8' rx='4' fill='%23fff' stroke='%23d5deee' stroke-width='.8'/%3E%3Ccircle cx='35.500' cy='23.500' r='3.900' fill='%23fff' stroke='%23d5deee' stroke-width='.8'/%3E%3C/svg%3E") center/contain no-repeat}
+@media (min-width:900px){header .hatw{display:none}}
+#fwk{position:fixed;inset:0;width:100%;height:100%;z-index:9999;pointer-events:none}
+.b-winter{background:linear-gradient(180deg,#dbe7f8,#eef3fb 60%,#f6f9fe)}
+.b-winter svg{position:absolute;left:0;bottom:0;width:100%;height:min(46vh,380px)}
+.b-winter .sts{display:none}
+.w-1{fill:#d3e0f2}.w-2{fill:#e3ecf8}.w-3{fill:#f8fbff}.w-t{fill:#7f9fb0}.w-s{fill:#fff}.w-h{fill:#a98d80}.w-w{fill:#ffd66b}
+[data-tone=dark] .b-winter{background:linear-gradient(180deg,#0a1026,#121b36 60%,#1a2544)}
+[data-tone=dark] .b-winter .sts{display:block;opacity:.6}
+[data-tone=dark] .w-1{fill:#18233f}[data-tone=dark] .w-2{fill:#202e4e}[data-tone=dark] .w-3{fill:#2b3b60}[data-tone=dark] .w-t{fill:#0f2a2b}[data-tone=dark] .w-s{fill:#8ea3c6}[data-tone=dark] .w-h{fill:#33262a}
+.bgp.b-winter svg{height:100%}
+/* Тема «Новый год»: боковое меню — тёмно-зелёное с красной кнопкой раздела */
+@media (min-width:900px){
+  :root[data-skin=ny][data-skin][data-skin][data-skin] .tabs{--card:#17462f;--bg:#123a27;--ink:#f3f7f1;--mute:#b4cbbd;--line:rgba(255,255,255,.14);--tint:rgba(255,255,255,.14);--acc:#ffd98a;background:linear-gradient(180deg,#154330,#0f3022);color:var(--ink)}
+  :root[data-skin=ny] .tabs button .cnt,:root[data-skin=ny] .tabs button .badge,:root[data-skin=ny] .tabs button .tc{color:#2b1d00}
+  :root[data-skin=ny] .tabs button.on{background:#b91c36;color:#fff}
+  :root[data-skin=ny] .tabs button.on .ico{color:#fff}
+}
+.nwat{display:flex;gap:8px;align-items:center;margin-bottom:6px}.nwat input{flex:1;min-width:0;margin:0}.nwat button{flex:none;width:auto}
+.nwlt{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:14px;background:var(--tint)}
+.nwlt .t{flex:1;min-width:0}.nwlt button{flex:none;width:auto}

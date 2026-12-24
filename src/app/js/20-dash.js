@@ -36,9 +36,34 @@ function healthSheet(H) {
   sheet("<h2>" + ic("gauge") + " Здоровье сервера — " + H.p + "%</h2>" + '<div class="hpw">' + H.R.map((x) => '<div class="hpwr c-' + hpC(x) + '">' + ic(x.i) + '<div class="t"><b>' + x.t + '</b><div class="muted">' + e(x.v) + '</div></div><span class="hpwb"><i style="width:' + (x.f === null ? 0 : Math.round(x.f * 100)) + '%"></i></span><em>' + (x.f === null ? "—" : String(Math.round(x.w * x.f * 10) / 10).replace(".", ",") + " из " + x.w) + "</em></div>").join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">' + (H.cap ? (H.stop ? "Пока что-то остановлено, выше 59% не бывает." : H.urgent ? "Пока есть срочное в «Требует внимания», выше 84% не бывает." : "") + " " : "") + "Чего панель не знает, в счёт не идёт.</div>");
 }
+// Последний «Обзор» показываем сразу (пока крутится стрелка у «Сервер работает…»), свежий — следом, на том же месте
+let DASHS = null;
 async function vDash() {
-  const [d, hl, evs] = await Promise.all([call("dash"), call("adm_health").catch(() => null), call("adm_events").catch(() => null)]);
-  const rq = d.people && d.people.requests ? await call("adm_users").catch(() => null) : null;
+  const n = go.n, live = () => TAB === "dash" && go.n === n, shown = () => !!document.querySelector("#main .greet");
+  const was = shown();
+  if (!DASHS) { const b = (BC.get() || {}).d || {}, g = (a) => b[preKey(a)] || null; if (g("dash")) DASHS = { d: g("dash"), hl: g("adm_health"), evs: g("adm_events"), rq: null }; }
+  if (DASHS && !was) dashDraw(DASHS, false, true); else if (was) { const w = $("#dwait"); if (w) w.hidden = false; }
+  const load = async () => {
+    const hp = call("adm_health").catch(() => (DASHS ? DASHS.hl : null)), ep = call("adm_events").catch(() => (DASHS ? DASHS.evs : null));
+    // Были заявки — спрашиваем их сразу, а не после сводки
+    const wasRq = DASHS && DASHS.d.people && DASHS.d.people.requests, rp = wasRq ? call("adm_users").catch(() => null) : null;
+    const d = await call("dash"), s = { d, hl: DASHS && DASHS.hl, evs: DASHS && DASHS.evs, rq: DASHS && DASHS.rq };
+    if (live() && !shown()) dashDraw(s, false, true);
+    [s.hl, s.evs, s.rq] = await Promise.all([hp, ep, d.people && d.people.requests ? rp || call("adm_users").catch(() => null) : null]);
+    DASHS = s;
+    if (live()) dashDraw(s, shown(), false);
+  };
+  if (!DASHS || was) return load();
+  load().catch((x) => {
+    if (!live()) return;
+    if (x.message === "auth") { $("#main").innerHTML = errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true); if ($("#rt")) $("#rt").onclick = () => go("dash"); return; }
+    const w = $("#dwait"); if (w) w.hidden = true;
+    fail(x);
+  });
+}
+// again — перерисовка поверх показанного: без повторных анимаций и прыжка страницы; wait — свежие данные ещё в пути
+function dashDraw(s, again, wait) {
+  const { d, hl, evs, rq } = s, Y = window.scrollY, FT = document.querySelector("#main > .upd");
   const SVCI = { NPM: ["globe", "сайты и сертификаты"], "Почта": ["mail", "приём и отправка писем"], Nextcloud: ["cloud", "облако и веб-почта"], Roundcube: ["mail", "веб-почта в браузере"], Fail2ban: ["shield", "защита от подбора паролей"], "Бот MAX": ["bell", "уведомления и панель"] };
   const now = Date.now() / 1000;
   // Службы — мини-карточки: что это, сколько работает и полоска «неделя» (доля часов в работе по дням)
@@ -85,10 +110,13 @@ async function vDash() {
   // Весна, а снег ещё идёт — напомнить выключить (март — ноябрь)
   const mon = new Date().getMonth();
   if (WINT === "on" && mon > 1 && mon < 11) att.push({ s: 2, i: "sun", t: "Зима кончилась, а зимний режим включён", h: "Снег и гирлянду видят все пользователи.", b: '<button class="sec" data-wint="off">Выключить</button>' });
+  // Под Новый год — поздравить пользователей одной кнопкой; «Не нужно» убирает до следующего года
+  const nyk = String(new Date().getFullYear());
+  if (festNY() === "pre" && d.people && d.people.users && sget(LS, "jsm_nygr") !== nyk) att.push({ s: 2, i: "gift", t: "Поздравить пользователей с Новым годом", h: "Сообщение в MAX в назначенное время — текст уже готов.", b: '<button data-nyg="1">Поздравить</button><button class="sec" data-nyg="0">Не нужно</button>' });
   att.sort((a, b) => a.s - b.s);
   // Плашка у приветствия говорит то же, что и список ниже
   const an = att.filter((x) => x.s < 2).length, sp = an && st[0] !== "none" && !d.health.stale ? [att[0].s ? "warn" : "bad", "!", "Требует внимания: " + an, "проверка " + ago(d.health.ts)] : st;
-  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + sp[0] + '" id="stp" title="' + e(sp[3]) + '"><i>' + sp[1] + "</i>" + e(sp[2]) + "<small>" + e(sp[3]) + "</small></button></div>";
+  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><i id="dwait" class="dwait" title="Обновляю данные"' + (wait ? "" : " hidden") + ">" + ic("refresh") + '</i><button class="stp st-' + sp[0] + '" id="stp" title="' + e(sp[3]) + '"><i>' + sp[1] + "</i>" + e(sp[2]) + "<small>" + e(sp[3]) + "</small></button></div>";
   h += passport(d);
   // Главное число «Обзора»: здоровье сервера и из чего оно складывается
   const HP = healthOf(d, hl, ownDown, att.some((x) => !x.s));
@@ -216,7 +244,7 @@ async function vDash() {
   dashLone(M);
   bindSpark(M);
   bindSys(M);
-  ringGo(M);
+  ringGo(M, again);
   hbell(hn, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
   setBadge(hn + ownDown.length + svDown.length, "dash");
@@ -260,6 +288,13 @@ async function vDash() {
   };
   if ($("#stp")) $("#stp").onclick = stGo;
   wintBind(M, () => vDash().catch(fail));
+  M.querySelectorAll("[data-nyg]").forEach((b) => (b.onclick = async () => {
+    const off = () => { sset(LS, "jsm_nygr", nyk); vDash().catch(fail); };
+    if (b.dataset.nyg === "0") return off();
+    b.disabled = true;
+    try { const r = await call("adm_news", { op: "list" }); if (!r.bot) toast("Бот MAX не подключён", true); else nyGreet(r, off); } catch (x) { fail(x); }
+    b.disabled = false;
+  }));
   M.querySelectorAll("[data-hst]").forEach((b) => (b.onclick = stGo));
   for (const id of ["#hpwhy", "#hpq"]) if ($(id)) $(id).onclick = () => healthSheet(HP);
   // «Скорость панели» — чипом рядом с IP: обычный ответ за сутки; медленно — жёлтый или красный, ведёт в «Сервер»
@@ -297,4 +332,5 @@ async function vDash() {
   bindJob(M);
   if (jobLive(j)) trackJob();
   countUp(M);
+  if (again) { if (FT) { const b = FT.querySelector("b"); if (b) b.textContent = "Обновлено в " + hhmm(new Date()); M.appendChild(FT); } window.scrollTo(0, Y); }
 }

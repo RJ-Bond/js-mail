@@ -281,7 +281,9 @@ bot_run() {
       ( snooze_tick ) >>"$BOT_LOG" 2>&1
       ( spam_digest_tick ) >>"$BOT_LOG" 2>&1
       ( bday_tick ) >>"$BOT_LOG" 2>&1
+      ( news_later_tick ) >>"$BOT_LOG" 2>&1
       ( svc_tick ) >>"$BOT_LOG" 2>&1
+      ( cpu_pct ) >/dev/null 2>&1
     fi
   done
 }

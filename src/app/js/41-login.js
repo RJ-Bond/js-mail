@@ -141,7 +141,7 @@ async function vLogin(tab) {
   const wb = (() => { try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); return o && /^[^@\s]+@[^@\s]+$/.test(o.a) ? o : null; } catch (x) { return null; } })();
   let c = "";
   if (tab === "in") {
-    c = (logo ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
+    c = (logo ? '<span class="hatw"><img class="authl" alt="" src="' + logo + '"></span>' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
       (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
       (inf.max && !qr ? '<div class="lgmh">Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span></div>' : "") +
       '<div class="card" id="lgc"><form id="lgf" autocomplete="on">' +
@@ -182,7 +182,7 @@ async function vLogin(tab) {
       '<div class="afoot"><span><a href="#" id="lgin">Войти</a></span></div>';
   }
   const hx = $("#hx"); if (hx) hx.innerHTML = "";
-  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + thSw() + c + "</div></div></div>";
+  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + thSw() + c + "</div></div></div>";
   // Телефон: переключатель темы — значком в шапке, а не отдельной строкой над логотипом
   if (!wide() && hx && $("#thsw")) hx.appendChild($("#thsw"));
   thBind();

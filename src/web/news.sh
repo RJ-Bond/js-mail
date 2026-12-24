@@ -30,6 +30,25 @@ news_html() {
 news_msg() { # ЗАГОЛОВОК ТЕКСТ — сообщение MAX
   mx_msg "📣" "$1" "$(news_html "$2")" "" "<i>Все новости — в мини-приложении, «Мой ящик».</i>"
 }
+# Новость к назначенному времени: одна, {t, b, ts, silent}; отправляет цикл бота
+NEWS_LATER="$BASE_DIR/news-later"
+news_later_json() { if [[ -s "$NEWS_LATER" ]]; then jq -c . "$NEWS_LATER" 2>/dev/null || echo null; else echo null; fi; }
+news_later_tick() {
+  [[ -s "$NEWS_LATER" ]] || return 0
+  local l ts id
+  l=$(cat "$NEWS_LATER"); ts=$(jq -r '.ts // 0' <<<"$l" 2>/dev/null); [[ "$ts" =~ ^[0-9]+$ ]] || ts=0
+  (( ts <= $(date +%s) )) || return 0
+  max_configured || return 0
+  # Сначала убираем: сбой посередине не должен разослать дважды
+  rm -f "$NEWS_LATER"
+  if (( $(date +%s) - ts > 43200 )); then
+    notify_info "$(mx_msg "📣" "Новость не разослана" "Сервер был выключен в назначенное время: $(h "$(jq -r '.t' <<<"$l")")" "" "Отправить её можно вручную: «Настройки» → «Обновления» → «Новости».")"
+    return 0
+  fi
+  id=$(news_add "$(jq -r '.t' <<<"$l")" "$(jq -r '.b' <<<"$l")")
+  news_spawn "$id" "$(jq -r 'if .silent then 1 else 0 end' <<<"$l")"
+  printf '%s новость по расписанию: %s\n' "$(date -Is)" "$id"
+}
 news_del() { # ID
   [[ -s "$NEWS_FILE" ]] || return 1
   jq -c --arg id "$1" 'select(.id != $id)' "$NEWS_FILE" >"$NEWS_FILE.tmp" && mv -f "$NEWS_FILE.tmp" "$NEWS_FILE" && chmod 600 "$NEWS_FILE"

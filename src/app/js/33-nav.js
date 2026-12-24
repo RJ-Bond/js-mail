@@ -67,7 +67,7 @@ async function start() {
   const bc = BC.get(), bme = bc && bc.d[preKey("me")];
   // «Мой ящик» — для ящика, выбранного на этом устройстве (иначе ответы не подойдут и всё запросится заново) и с лентой ящиков
   const ax0 = (() => { try { const b = bme && bme.box, v = b ? String(sget(LS, "jsm_myacc:" + String(b).toLowerCase()) || "") : "", i = v.indexOf("\n"), a = i > 0 ? v.slice(0, i) : ""; return a && a !== "-" ? { acc: a } : undefined; } catch (x) { return undefined; } })();
-  const bl = (t) => (t === "dash" ? [["me"], ["dash"]] : t && t !== "my" ? [["me"]] : [["me"], ["my", ax0], ["my_more", ax0], ["myfolders", ax0], ["myboxes"]]);
+  const bl = (t) => (t === "dash" ? [["me"], ["dash"], ["adm_health"], ["adm_events"]] : t && t !== "my" ? [["me"]] : [["me"], ["my", ax0], ["my_more", ax0], ["myfolders", ax0], ["myboxes"]]);
   if (bme && !START) {
     clearTimeout(slow); unsplash();
     ME = bme;
@@ -103,6 +103,8 @@ async function revalidate(list, fr, bc) {
   if (same || go.n !== n0 || document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
   list.forEach((x, i) => { if (i && rs[i].status === "fulfilled") PRE.set(preKey(x[0], x[1]), { t: Date.now() + 15000, p: Promise.resolve(rs[i].value) }); });
   MYB.p = null;
+  // «Обзор» обновляется на месте, без заглушки
+  if (TAB === "dash") return vDash().catch(fail);
   const y = window.scrollY;
   await go(TAB);
   window.scrollTo(0, y);

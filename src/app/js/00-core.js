@@ -64,7 +64,7 @@ function preMulti(list, quiet) {
 const BC = {
   st: () => (INMAX() || sget(LS, "jsm_wsid") ? LS : SS),
   who: () => { try { return WSID() ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
-  keep: ["me", "my", "my_more", "myfolders", "mymails", "dash", "myboxes"],
+  keep: ["me", "my", "my_more", "myfolders", "mymails", "dash", "adm_health", "adm_events", "myboxes"],
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
   put(a, x, r) {
     if (PREVIEW || !BC.keep.includes(a) || (x && x.pos) || (a === "mymails" && x && (x.q || x.f))) return;
