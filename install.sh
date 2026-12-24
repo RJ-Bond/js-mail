@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.45"
+JS_VERSION="1.36.46"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6404,7 +6404,8 @@ p code,.muted code,.stp code{white-space:nowrap;display:inline-block;max-width:1
 .snz{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--acc);white-space:nowrap}.snz .ico{width:13px;height:13px}
 /* выбор нескольких писем: галочка вместо аватара */
 .ml .avw{cursor:pointer}
-.ml.pick{background:var(--tint);border-radius:12px}
+.ml.pick{background:var(--tint);border-radius:14px;margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px}
+.ml.pick .md{display:none!important}
 .ml.pick .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-9'/%3E%3C/svg%3E") center/60% no-repeat}
 @media (hover:hover){.m3l .ml:not(.pick) .avw:hover::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='4'/%3E%3C/svg%3E") center/62% no-repeat;box-shadow:0 0 0 1px var(--line)}}
 .selm .ml{user-select:none}
