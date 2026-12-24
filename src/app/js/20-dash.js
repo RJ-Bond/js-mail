@@ -28,47 +28,41 @@ async function vDash() {
   else if (d.health.n === 0 && (ownDown.length || svDown.length)) {
     // Одной фразой: что именно не так
     const nm = [...svDown.map((x) => x.n), ...ownDown.map((x) => CNM(x.n))], k = nm.length;
-    // Что именно стоит — в карточке «Что не так?» ниже: здесь только число, без повтора имён
+    // Что именно стоит — в «Требует внимания» ниже: здесь только число, без повтора имён
     st = ["warn", "!", k + " " + plural(k, "проблема", "проблемы", "проблем") + " — ниже", "проверка " + ago(d.health.ts)];
   }
   else if (d.health.n === 0) st = ["ok", "✓", "Всё в порядке", "проверка " + ago(d.health.ts)];
   else st = ["bad", "!", d.health.n + " " + plural(d.health.n, "проблема", "проблемы", "проблем"), (d.health.cats || "") + " · " + ago(d.health.ts)];
   const mails = today.in + today.out;
-  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + st[0] + '" id="stp" title="' + e(st[3]) + '"><i>' + st[1] + "</i>" + e(st[2]) + "<small>" + e(st[3]) + "</small></button></div>";
-  h += passport(d);
-  // Если стоит только то, что показывает «Что не так?», карточка состояния его не повторяет
-  const whyOnly = (ownDown.length || svDown.length) && d.health.n === 0 && !d.health.stale;
-  if (!whyOnly) h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
-  // «Что не так?»: какие контейнеры и службы стоят, с кнопкой «Перезапустить» для своих
-  if (ownDown.length || svDown.length) {
-    const wr = (i, c, t, sub, btn) => '<div class="why"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + '</span><div class="t"><b>' + t + '</b><div class="muted">' + sub + "</div></div>" + (btn || "") + "</div>";
-    const wsev = "bad", wn = ownDown.length + svDown.length;
-    h += '<div class="card' + (wn ? " lb-bad" : "") + '" id="whycard" data-dk="why"><div class="whyh s-' + wsev + '"><span class="tic">' + ic(wn ? "zap" : "server") + "</span><div><b>" + (wn ? "Что не так?" : "Чужие контейнеры стоят") + "</b><span>" +
-      (wn ? "остановлено: " + wn + (ownDown.length ? " · можно перезапустить отсюда" : " · нужна консоль") : "JS Mail работает, это просто к сведению") + "</span></div></div>" +
-      ownDown.map((x) => wr("pkg", "bad", e(CNM(x.n)), "контейнер <code>" + e(x.n) + "</code> остановлен", '<button data-rs="' + e(x.n) + '">' + ic("refresh") + "Перезапустить</button>")).join("") +
-      svDown.map((x) => wr(x.n === "Fail2ban" ? "shield" : "bell", "bad", e(x.n), "служба остановлена · в консоли: <code>sudo systemctl restart " + (x.n === "Fail2ban" ? "fail2ban" : "js-mail-bot") + "</code>", "")).join("") +
-      "</div>";
-  }
-  // Что сделать сегодня: самое важное из проверки, бэкапов, диска и обновлений
-  const tH = [], todo = [];
-  if (hl && hl.sections) for (const sc of hl.sections) for (const it of sc.items) tH.push({ i: SECI[sc.id] || "more", t: it.text, f: it.fix, sec: sc.id, job: it.job, box: it.box });
-  if (!d.backup.conf) todo.push({ i: "cloud", t: "Бэкапы не настроены", f: "Если с сервером что-то случится, почту не вернуть. Настройте их в меню сервера: sudo js-mail → «Бэкапы»." });
-  else if (d.backup.last && now - d.backup.last > 3 * 86400) todo.push({ i: "cloud", t: "Бэкап не делался " + Math.floor((now - d.backup.last) / 86400) + " дн.", f: "Сделайте его сейчас — почта остановится примерно на минуту.", job: "backup" });
-  if (d.disk.days && d.disk.days < 30) todo.push({ i: "disk", t: "Место на диске закончится через ~" + d.disk.days + " дн.", f: "Удалите лишние письма и старые бэкапы или увеличьте диск." });
-  if (d.newv) todo.push({ i: "refresh", t: "Вышла JS Mail " + d.newv, f: "У вас " + d.version + ". Можно обновить отсюда — итог придёт и в MAX.", job: "selfupdate" });
-  // Проблемы проверки и прочие дела — через одно, чтобы в первые три попало разное
-  // Заявки без подробностей (список не загрузился) — первой строкой дел, а не отдельной карточкой
+  // «Требует внимания»: остановленные службы, проблемы проверки, бэкапы, диск, система — одним списком, важное первым.
+  // sev: 0 — чинить сейчас, 1 — скоро, 2 — к сведению
+  const att = [], os = d.os || {};
+  for (const x of ownDown) att.push({ s: 0, i: "pkg", t: CNM(x.n) + " — остановлен", h: "контейнер <code>" + e(x.n) + "</code>", b: '<button data-rs="' + e(x.n) + '">' + ic("refresh") + "Перезапустить</button>" });
+  for (const x of svDown) att.push({ s: 0, i: x.n === "Fail2ban" ? "shield" : "bell", t: x.n + " — служба остановлена", h: "в консоли: <code>sudo systemctl restart " + (x.n === "Fail2ban" ? "fail2ban" : "js-mail-bot") + "</code>" });
+  if (hl && hl.sections) for (const sc of hl.sections) for (const it of sc.items) att.push({ s: 0, i: SECI[sc.id] || "more", t: it.text, h: e(it.fix), b: (it.job ? '<button data-job="' + e(it.job) + '">' + (JOBL[it.job] || "Запустить") + "</button>" : "") + (it.box ? '<button data-box="' + e(it.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + '<button class="sec" data-show="' + e(sc.id) + '">Подробнее</button>' });
+  if (!d.backup.conf) att.push({ s: 0, i: "cloud", t: "Бэкапы не настроены", h: "Если с сервером что-то случится, почту не вернуть.", b: '<button class="sec" data-goto="c_backup">Настроить</button>' });
+  else if (d.backup.last && now - d.backup.last > 3 * 86400) att.push({ s: 0, i: "cloud", t: "Бэкап не делался " + Math.floor((now - d.backup.last) / 86400) + " дн.", h: "Сделайте его сейчас — почта остановится примерно на минуту.", b: '<button data-job="backup">' + JOBL.backup + "</button>" });
+  if (d.disk.days && d.disk.days < 30) att.push({ s: 0, i: "disk", t: "Место на диске закончится через ~" + d.disk.days + " дн.", h: "Удалите лишние письма и старые бэкапы или увеличьте диск." });
+  // Заявки без подробностей (список не загрузился) — строкой здесь, а не отдельной карточкой
   const rqShort = !(rq && rq.requests && rq.requests.length) && d.people && d.people.requests;
-  if (rqShort) tH.unshift({ i: "userp", t: "Ждут решения: " + d.people.requests, f: "Заявки на ящики — создайте или отклоните во вкладке «Пользователи».", gp: 1 });
-  const tO = todo.splice(0);
-  while (tH.length || tO.length) { if (tH.length) todo.push(tH.shift()); if (tO.length) todo.push(tO.shift()); }
-  if (todo.length)
-    h += '<div class="card todo" data-dk="todo"><h2>' + ic("check") + " Что сделать сегодня</h2>" + todo.slice(0, 3).map((x, k) => '<div class="td"><span class="tic" style="--c:var(--' + (k ? "warn" : "bad") + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + e(x.f) + '</div><div class="act">' +
-      (x.gp ? '<button id="gp">' + ic("userp") + "Открыть</button>" : "") + (x.job ? '<button data-job="' + e(x.job) + '">' + (JOBL[x.job] || "Запустить") + "</button>" : "") + (x.box ? '<button data-box="' + e(x.box) + '">' + ic("in") + "Открыть ящик</button>" : "") + (x.sec ? '<button class="sec" data-show="' + e(x.sec) + '">Подробнее</button>' : "") + "</div></div></div>").join("") +
-      (todo.length > 3 ? '<div class="muted" style="margin-top:4px">И ещё ' + (todo.length - 3) + " — в разделе «Проверка».</div>" : "") + "</div>";
+  if (rqShort) att.push({ s: 1, i: "userp", t: "Ждут решения: " + d.people.requests, h: "Заявки на ящики — создайте или отклоните во вкладке «Пользователи».", b: '<button class="sec" id="gp">Открыть</button>' });
+  if (os.reboot) att.push({ s: 1, i: "refresh", t: "Нужна перезагрузка сервера", h: "Обновления системы заработают после неё. Почта будет недоступна пару минут.", b: '<button class="sec" data-upd>Подробнее</button>' });
+  if (d.newv) att.push({ s: 2, i: "up", t: "Вышла JS Mail " + d.newv, h: "У вас " + e(d.version) + ". Можно обновить отсюда — итог придёт и в MAX.", b: '<button class="sec" data-job="selfupdate">' + JOBL.selfupdate + "</button>" });
+  att.sort((a, b) => a.s - b.s);
+  // Плашка у приветствия говорит то же, что и список ниже
+  const an = att.filter((x) => x.s < 2).length, sp = an && st[0] !== "none" && !d.health.stale ? [att[0].s ? "warn" : "bad", "!", "Требует внимания: " + an, "проверка " + ago(d.health.ts)] : st;
+  h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + sp[0] + '" id="stp" title="' + e(sp[3]) + '"><i>' + sp[1] + "</i>" + e(sp[2]) + "<small>" + e(sp[3]) + "</small></button></div>";
+  h += passport(d);
+  // Карточка состояния — только когда список ниже её не заменяет: всё в порядке или проверка ещё не шла
+  if (!att.length || st[0] === "none" || d.health.stale) h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
+  if (att.length) {
+    const ar = (x) => '<div class="why"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
+    h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Требует внимания <span class="pill ' + ["bad", "warn", ""][att[0].s] + '">' + att.length + "</span></h2>" + att.slice(0, 4).map(ar).join("") +
+      (att.length > 4 ? '<details class="attm"><summary>Ещё ' + (att.length - 4) + "</summary>" + att.slice(4).map(ar).join("") + "</details>" : "") + "</div>";
+  }
   // Обновления контейнеров и ход последнего задания
   const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback", "wmrc", "wmnc", "osupd"].includes(j.act)));
-  const os = d.os || {}, osOn = os.n > 0 || !!os.reboot;
+  const osOn = os.n > 0 || !!os.reboot;
   if (upd.length || jshow || osOn) {
     h += '<div class="card" id="updcard" data-dk="upd">' + (upd.length ? "<h2>" + ic("up") + " Доступны обновления</h2>" : osOn ? "<h2>" + ic("up") + " Система</h2>" : "");
     for (const u of upd) {
@@ -88,7 +82,7 @@ async function vDash() {
         '<div class="act"><button data-ok="' + e(r.id) + '" data-k="' + e(r.kind) + '" data-n="' + e(r.name || "") + '" data-a="' + e(r.addr) + '">' + ic("ok") + (r.kind === "link" ? "Привязать" : "Создать") + '</button><button class="sec" data-no="' + e(r.id) + '">' + ic("x") + "Отклонить</button></div></div></div>";
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Пользователи»</button></div>";
     h += "</div>";
-  } else if (rqShort && !todo.length) h += '<div class="card" data-dk="rq"><div class="switch" style="border:0;padding:0"><span>' + ic("userp") + " <b>Ждут решения: " + d.people.requests + '</b></span><button id="gp">Открыть</button></div></div>';
+  }
   // Плитки: нажатие ведёт к подробностям
   const tile = (o) => '<div class="card tile" data-to="' + o.to + '"' + (o.tr ? ' data-tr="' + o.tr + '" title="Нажмите — график за ' + (o.tr === "cpu" || o.tr === "mem" ? "сутки" : "30 дней") + '"' : "") + '><div class="th"><span class="tl"><span class="tic" style="--c:' + o.c + '">' + ic(o.i) + '</span><span class="l">' + o.l + "</span></span>" + ic("chev", "chev") + "</div>" +
     '<div class="nr"><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '"' + (o.s ? ' data-s="' + o.s + '"' : "") : "") + (o.col ? ' style="color:' + o.col + '"' : "") + ">" + o.n + (o.s || "") + "</div>" + (o.dl || "") + "</div>" + (o.x || "") + "</div>";
@@ -142,7 +136,7 @@ async function vDash() {
   if (hl && hl.sections) {
     for (const sc of hl.sections) {
       const n = sc.items.length, nob = !n && sc.id === "backup" && !d.backup.conf;
-      // Бэкапы выключены — это не ошибка проверки, но и не «✓»: то же, что в «Что сделать сегодня»
+      // Бэкапы выключены — это не ошибка проверки, но и не «✓»: то же, что в «Требует внимания»
       h += '<div class="hsec"><div class="sech" data-sec="' + sc.id + '"><span class="tl"><span class="tic" style="--c:var(--' + (n ? "bad" : nob ? "warn" : "acc") + ')">' + ic(SECI[sc.id] || "more") + "</span>" + e(sc.name) + '</span><span class="cnt ' + (n ? "bad" : nob ? "warn" : "ok") + '">' + (n ? n + " ▾" : nob ? "не настроены" : "✓") + "</span></div>";
       if (n) {
         h += '<div class="secb" data-secb="' + sc.id + '"' + (hl.sections.filter((x) => x.items.length)[0] === sc ? "" : " hidden") + ">";
@@ -186,7 +180,7 @@ async function vDash() {
     (sy && sy.temp !== null ? srow("sun", sy.temp >= 80 ? "var(--bad)" : sy.temp >= 65 ? "var(--warn)" : "var(--ok)", "Температура", sy.temp + " °C") : "") +
     (sy ? srow("pkg", ownDown.length ? "var(--warn)" : "var(--ok)", "Контейнеры", '<span class="cdots">' + Array.from({ length: Math.min(sy.cont.all, 24) }, (_, i) => '<i class="' + (i < sy.cont.run ? "" : "off") + '"></i>').join("") + "</span>" + sy.cont.run + " из " + sy.cont.all) : "") +
     srow("cloud", d.backup.conf ? "var(--ok)" : "var(--bad)", "Бэкап", d.backup.conf ? ago(d.backup.last) : '<span class="pill bad">не настроен</span>') +
-    srow("clock", "var(--acc)", "Работает", e(d.uptime)) +
+    srow("clock", "var(--acc)", "Без перерыва", e(d.uptime)) +
     srow("up", d.newv ? "var(--warn)" : "var(--acc)", "JS Mail", e(d.version) + (d.newv ? ' <span class="pill warn">есть ' + e(d.newv) + "</span>" : ' <span class="pill ok">последняя</span>')) + "</div>";
   // Чужие контейнеры (не JS Mail) — к сведению, серой строкой внизу, не среди тревог
   const alien = alienDown.length ? '<div class="muted dalien">' + ic("server") + "<span>Остановлены ваши контейнеры вне JS Mail: " + alienDown.slice(0, 6).map((x) => "<code>" + e(x.n) + "</code>").join(", ") + (alienDown.length > 6 ? " и ещё " + (alienDown.length - 6) : "") + " — панель их не трогает.</span></div>" : "";
@@ -225,6 +219,8 @@ async function vDash() {
   M.querySelectorAll("[data-mon]").forEach((b) => (b.onclick = () => monSheet()));
   M.querySelectorAll("[data-ppm]").forEach((b) => (b.onclick = () => { const o = b.parentNode.classList.toggle("all"); b.setAttribute("aria-expanded", o ? "true" : "false"); b.querySelector("span").textContent = o ? "Скрыть" : "Подробнее"; hap("s"); }));
   M.querySelectorAll("[data-stp]").forEach((b) => (b.onclick = () => stpSheet()));
+  M.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => go(b.dataset.goto)));
+  M.querySelectorAll("[data-upd]").forEach((b) => (b.onclick = () => ($("#updcard") ? jump($("#updcard")) : go("c_upd"))));
   if ($("#osupd")) $("#osupd").onclick = () => runJob("osupd").catch(fail);
   if ($("#osrb")) $("#osrb").onclick = () => runJob("reboot").catch(fail);
   M.querySelectorAll("[data-pu]").forEach((b) => (b.onclick = () => ($("#updcard") ? jump($("#updcard")) : botPage("e/updates", "Обновления"))));
@@ -233,7 +229,7 @@ async function vDash() {
   M.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { const x = openSec(b.dataset.show); jump(x || $("#hcard")); }));
   // Карточка состояния ведёт к проблеме: первый раздел проверки с замечаниями
   const stGo = () => {
-    if ($("#whycard") && (ownDown.length || svDown.length)) return jump($("#whycard"));
+    if ($("#whycard")) return jump($("#whycard"));
     if (st[0] === "none" || st[0] === "warn") { runJob("health").catch(fail); return; }
     const sb = hl && hl.sections ? hl.sections.find((x) => x.items.length) : null;
     const x = sb ? openSec(sb.id) : null;

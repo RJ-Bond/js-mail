@@ -119,7 +119,7 @@ function onTg(root, map) {
 // Числа в плитках: первый раз — от нуля, при обновлении — плавно от прежнего значения с короткой вспышкой ▲/▼
 const PREVN = {};
 function countUp(root) {
-  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = RMO();
   root.querySelectorAll("[data-n]").forEach((el, i) => {
     const to = Number(el.dataset.n), suf = el.dataset.s || "", key = (TAB || "") + ":" + i, from = PREVN[key];
     PREVN[key] = to;
@@ -165,7 +165,7 @@ function applyPrefs() {
   const r = document.documentElement;
   const hr = new Date().getHours(), th = PREF.theme === "time" ? (hr >= 20 || hr < 7 ? "dark" : "light") : PREF.theme;
   if (th) r.dataset.theme = th; else delete r.dataset.theme;
-  r.classList.toggle("dense", !!PREF.dense);
+  r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
   for (const k of ["--acc", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
   const a = ACC[PREF.acc] && ACC[PREF.acc].slice();
@@ -190,7 +190,8 @@ function savePrefs() {
   applyPrefs();
 }
 // Отдельный экран поверх вкладки (выезжает справа, «Назад» — системной кнопкой MAX или вверху)
-const RMO = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+// Меньше движения: просьба системы или «Анимация: выключена» в профиле
+const RMO = () => !!PREF.still || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function page(html, title, quiet) {
   if (wide()) document.querySelectorAll(".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");

@@ -150,7 +150,7 @@ async function queueCard(el) {
 // 2. «Где письмо?»
 async function vTrace() {
   const M = $("#main"), H = [[1, "час"], [6, "6 часов"], [24, "сутки"], [72, "3 дня"], [168, "неделя"]];
-  M.innerHTML = '<div class="card"><h2>' + ic("search") + ' Где письмо?</h2><div class="muted">Что сервер делал с письмами от этого адреса и на него: принял, доставил, положил в спам, отклонил или не смог отправить — и почему.</div>' +
+  M.innerHTML = '<div class="card"><div class="muted">Что сервер делал с письмами от этого адреса и на него: принял, доставил, положил в спам, отклонил или не смог отправить — и почему.</div>' +
     '<div class="trq"><input id="tq" type="email" placeholder="ivan@mail.ru" autocapitalize="off" spellcheck="false" value="' + e(TRQ) + '"><select id="th" data-t="Период">' + H.map((x) => '<option value="' + x[0] + '"' + (x[0] === 24 ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><button id="tgo">' + ic("search") + "Найти</button></div></div>" + '<div id="tres"></div><div id="tslog"></div>';
   sendLogCard(M.querySelector("#tslog"));
   const q = M.querySelector("#tq"), out = M.querySelector("#tres");
@@ -375,7 +375,7 @@ async function vStats() {
       bars += '<div class="sdc' + (d > fut ? " fut" : "") + '" title="' + d + "." + String(mo).padStart(2, "0") + ": принято " + x.in + ", отправлено " + x.out + ", спам " + x.spam + '"><i style="height:' + hgt(x.spam) + '%;background:var(--spam)"></i><i style="height:' + hgt(x.out) + '%;background:var(--out)"></i><i style="height:' + hgt(x.in) + '%;background:var(--in)"></i>' + (d === 1 || d % 5 === 0 ? "<small>" + d + "</small>" : "") + "</div>"; }
     return '<div class="sdh"><b>По дням</b><span class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span><span style="--c:var(--spam)">спам</span></span></div><div class="sdg" style="--w:' + W + '%">' + bars + "</div>";
   };
-  let h = '<div class="card"><div class="chead"><h2>' + ic("chart") + " Статистика</h2>" + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
+  let h = '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
     '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div>" + dayChart() + "</div>";
   h += '<div class="rpg">' + top("Больше всех отправляют", r.out, "out") + top("Больше всех получают", r.in, "in") + top("Больше всего спама", r.spam, "spam") +
     top("Быстрее всех растут" + (r.since ? " (с начала месяца)" : ""), r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc", fmtB) + "</div>";
@@ -385,12 +385,23 @@ async function vStats() {
 }
 
 // 9. Журнал действий
+const auKind = (act, tx) => (/^(удалил|убрал|снял|отклонил|отвязал)/.test(tx) || /:(del|off)$/.test(act) ? ["trash", "var(--bad)"]
+  : /^adm_(ips|pass|mb:pmust|dkim|dadm|sec|unban)/.test(act) || /парол|IP|блокир/.test(tx) ? ["shield", "var(--warn)"]
+  : /^(создал|одобрил|добавил|назначил|привязал|подключил|загрузил)/.test(tx) ? ["plus", "var(--ok)"]
+  : /^(обновил|перезапустил|восстановил|запустил)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
 let AUF = { who: "", q: "", d: 30 };
 async function vAudit() {
   const r = await call("adm_audit", AUF), M = $("#main");
-  M.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("list") + ' Журнал действий</h2><button class="sec" id="auc">' + ic("down") + "CSV</button></div>" +
-    '<div class="auf"><select id="auw" data-t="Кто"><option value="">Все администраторы</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"></div>' +
-    (r.list.length ? '<div class="list">' + r.list.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic("user") + '</span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + '</div><div class="muted">' + fmtTs(x.ts) + (x.det ? " · " + e(x.det) : "") + "</div></div></div>").join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
+  // Строки по дням; значок и цвет — по смыслу: создано, удалено, защита, остальное
+  let g = "";
+  const row = (x) => {
+    const k = auKind(x.act, x.tx), dn = dayGrp(new Date(x.ts * 1000).toISOString()), t = new Date(x.ts * 1000);
+    const day = /^(Сегодня|Вчера)$/.test(dn) ? dn : fmtDay(x.ts), hd = day !== g ? '<div class="mgrp">' + day + "</div>" : ""; g = day;
+    return hd + '<div class="li" style="cursor:default"><span class="tic" style="--c:' + k[1] + '">' + ic(k[0]) + '</span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (x.det ? '<div class="muted">' + e(x.det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
+  };
+  M.innerHTML = '<div class="card">' +
+    '<div class="auf"><select id="auw" data-t="Кто"><option value="">Все администраторы</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc">' + ic("down") + "CSV</button></div>" +
+    (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
   const re = () => vAudit().catch(fail);
   M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
   M.querySelector("#aud").onchange = (ev) => { AUF.d = Number(ev.target.value); re(); };

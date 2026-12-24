@@ -20,8 +20,16 @@ const css = readFileSync(join(SRC, "app.css"), "utf8").split("\n").map((l) => (l
 html = html.replace("@@include app.css", () => css).replace("@@include app.js", () => js);
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
-html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
+html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { loadPrefs, monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
 html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
+// Скрипт MAX скачиваем один раз на весь прогон: он стоит в <head>, и один зависший запрос к st.max.ru вешал весь экран
+const MAXJS = "https://st.max.ru/js/max-web-app.js";
+if (html.split(MAXJS).length !== 2) throw new Error("в index.html не найден скрипт MAX");
+let maxjs = null;
+for (let i = 0; i < 3 && maxjs === null; i++) { try { const r = await fetch(MAXJS, { signal: AbortSignal.timeout(5000) }); if (r.ok) maxjs = await r.text(); } catch (x) { /* ещё попытка */ } }
+if (maxjs === null) console.log("Скрипт MAX не скачался — экраны снимаются без него, как в обычном браузере без MAX");
+writeFileSync(join(OUT, "max-web-app.js"), maxjs || "");
+html = html.replace(MAXJS, "max-web-app.js");
 writeFileSync(join(OUT, "app.html"), html);
 // Версия в моке — текущая из src/core/constants.sh (чтобы скриншоты в docs не показывали старую)
 const JSV = (/^JS_VERSION="([^"]+)"/m.exec(readFileSync(join(HERE, "..", "..", "src", "core", "constants.sh"), "utf8")) || [, "1.0.0"])[1];
@@ -63,7 +71,7 @@ const SC = [
   ["adm-dns-cut", "dkcut=1", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dtxp").scrollIntoView({block: "center"})'],
   ["adm-dns-m", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-dns-dkim", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900)); document.querySelector(".dkc").scrollIntoView({block: "start"})'],
-  ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dsig").click()'],
+  ["adm-domsig", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#dmore").click(); await new Promise((r) => setTimeout(r, 400)); document.querySelector("#dsig").click()'],
   ["my-mt", "mt=1", D, U("my")], ["my-pmust", "pmust=1", D, ""],
   ["my-mail-grp", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const b = document.querySelector("#mlist .mgn"); if (!b) throw new Error("письма одного отправителя не сгруппированы"); if (document.querySelectorAll("#mlist .ml.gh").length !== 2) throw new Error("лишние письма не свёрнуты"); b.click(); await new Promise((r) => setTimeout(r, 300)); if (document.querySelectorAll("#mlist .ml.gk").length !== 2) throw new Error("группа не раскрылась")'],
   ["my-mail-tab", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("[data-tf=p]").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector("[data-tf=p].on") || !document.querySelector("#mlist .ml")) throw new Error("вкладка «Люди» не открылась")'],
@@ -110,6 +118,9 @@ const SC = [
   ["my-prof-mini", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); window.scrollTo(0, 900); await new Promise((r) => setTimeout(r, 500))'],
   ["my-prof-space", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pfspb").click(); await new Promise((r) => setTimeout(r, 700)); document.querySelector("#pfspace").scrollIntoView()'],
   ["my-prof-look", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pflook").scrollIntoView()'],
+  ["my-prof-sec", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-pft=sec]").click()'],
+  ["my-prof-lookd", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-pft=look]").click()'],
+  ["adm-boxes-cmp", "", D, 'localStorage.setItem("jsm_pref", JSON.stringify({ adn: "1", still: "1" })); await __f.loadPrefs(); ' + A("boxes") + '; if (!document.documentElement.classList.contains("admd")) throw new Error("плотность не включилась")'],
   ["my-setup", "", D, U("setup")],
   ["my-setup-wait", "conn=0", D, U("setup") + '; await new Promise((r) => setTimeout(r, 1200)); if (!/Ждём/.test(document.querySelector("#conn").textContent)) throw new Error("нет ожидания")'],
   ["my-setup-trouble", "ipbl=1", W, U("setup") + '; await new Promise((r) => setTimeout(r, 1200)); const d = document.querySelector("#trb details"); d.open = true; document.querySelector("#ipck").click(); await new Promise((r) => setTimeout(r, 700)); if (!document.querySelector("#ipub")) throw new Error("нет кнопки снятия"); document.querySelector("#trb").scrollIntoView()'],
@@ -119,6 +130,8 @@ const SC = [
   ["adm-access-m-end", "", W, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); window.scrollTo(0, document.body.scrollHeight); await new Promise((r) => setTimeout(r, 500))'],
   ["en-home", "lang=en", D, U("my")], ["en-mail", "lang=en", W, '__mode(""); __mp()'], ["en-prof", "lang=en", W, U("prof")], ["en-setup", "lang=en", D, U("setup")], ["en-login", "s=login&lang=en", D, ""],
   ["en-dash", "lang=en", D, A("dash")], ["en-boxes", "lang=en", D, A("boxes")], ["en-events", "lang=en", D, A("events")], ["en-guard", "lang=en", D, A("c_guard")],
+  ["en-dns", "lang=en", D, A("c_dns")], ["en-wm", "lang=en", D, A("c_wm")], ["en-stats", "lang=en", D, A("r_stats")], ["en-audit", "lang=en", D, A("r_audit")], ["en-trace", "lang=en", D, A("r_trace")], ["en-people", "lang=en", D, A("people")], ["en-access", "lang=en", D, A("c_access")], ["en-upd", "lang=en", D, A("c_upd")], ["en-server", "lang=en", D, A("c_server")], ["en-backup", "lang=en", D, A("c_backup")],
+  ["en-open", "lang=en", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mlist .ml").click(); await new Promise((r) => setTimeout(r, 1200))'], ["en-compose", "lang=en", D, '__mode(""); __c({})'],
   ["en-reg", "s=login&lang=en", W, '__f.vLogin("reg")'], ["en-home-m", "lang=en", W, U("my")],
   ["lc-page", "s=login&lc=0123456789abcdef01234567&v=no", W, ""], ["lc-page-d", "s=login&lc=0123456789abcdef01234567", D, ""],
   ["lc-page-done", "s=login&lc=0123456789abcdef01234567&v=no", W, 'await new Promise((r) => setTimeout(r, 900)); window.confirm = () => true; document.querySelector("[data-lv=no]").click(); await new Promise((r) => setTimeout(r, 400)); const y = [...document.querySelectorAll(".askm button")].pop(); if (y) y.click(); await new Promise((r) => setTimeout(r, 900))'],
@@ -133,7 +146,7 @@ const SC = [
   ["login-lnk", "s=login&lnkfail=1", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lga").value = "admin@example.org"; document.querySelector("#lgp").value = "secret-pass"; document.querySelector("#lgo").click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-create", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 700)); document.querySelector("#hnew").click(); await new Promise((r) => setTimeout(r, 400)); if (!document.querySelector(".qmenu")) throw new Error("нет меню")'],
   ["adm-search", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 700)); const q = document.querySelector("#hsq"); q.focus(); q.value = "an"; q.dispatchEvent(new Event("input")); await new Promise((r) => setTimeout(r, 700)); if (!document.querySelector(".gsd")) throw new Error("нет результатов")'],
-  ["my-logmap", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("#pflm").scrollIntoView(); if (!document.querySelector(".lmr")) throw new Error("нет карты входов")'],
+  ["my-logmap", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-pft=dev]").click(); if (!document.querySelector(".lmr")) throw new Error("нет карты входов")'],
   ["login", "s=login", W, ""], ["login-d", "s=login", D, ""],
   ["privacy", "s=login", W, 'await new Promise((r) => setTimeout(r, 900)); document.querySelector("#lgpv").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".pvl")) throw new Error("нет окна")'],
   ["login-back", "s=login&lastbox=1", W, ""], ["login-back-d", "s=login&lastbox=1", D, ""],
@@ -192,6 +205,7 @@ const LAY_RUN = `(() => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Перевод: на экранах lang=en собираем видимый текст, оставшийся по-русски. Тексты писем, поля ввода и
 // данные подставного сервера (имена, темы писем — они и не переводятся) не считаются
+const UIW = new Set(["Сервер", "Очередь", "ваш", "Блокировки", "Когда", "Почта", "Входящие", "проблемы", "Готово", "Открыть"]);
 const I18N = new Map(), MOCKTXT = readFileSync(join(HERE, "mock.js"), "utf8");
 const I18N_RUN = '(() => { const SK = "[data-noen], .mbody, .mhtml, iframe, script, style, textarea, input, select, [contenteditable]", SA = "[data-noen], .mbody, .mhtml, iframe", out = new Set();' +
   ' const vis = (el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";' +
@@ -242,7 +256,9 @@ async function shoot([name, qs, [w, h], act]) {
     if (/(^|&)lang=en(&|$)/.test(qs)) {
       const r = await cmd("Runtime.evaluate", { expression: I18N_RUN, returnByValue: true });
       const v = r.result && r.result.result && r.result.result.value;
-      for (const t of v ? JSON.parse(v) : []) { const b = t.replace(/^(placeholder|title|aria-label): /, ""); if (!MOCKTXT.includes(b)) { if (!I18N.has(t)) I18N.set(t, []); I18N.get(t).push(name); } }
+      for (const t of v ? JSON.parse(v) : []) { const b = t.replace(/^(placeholder|title|aria-label): /, ""); // Подставные имена, темы и инициалы — не перевод; слова панели, которые просто встретились в mock.js, — считаются
+        const ini = /^[А-ЯЁ]{1,2}$/.test(b) || /^(Good afternoon, Админ!?|· Отдел продаж|Дежурные|Книжный клуб, .*|Что нового в почте ✨|«С уважением.*|Reply to Анна.*)$/.test(b), kid = b.split(" · ").every((x) => !/[а-яё]/i.test(x) || MOCKTXT.includes('"' + x + '"') || /Админ Админов|С уважением/.test(x));
+        if (!ini && !(kid && !UIW.has(b))) { if (!I18N.has(t)) I18N.set(t, []); I18N.get(t).push(name); } }
     }
     const shot = await cmd("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
@@ -264,7 +280,7 @@ async function shoot([name, qs, [w, h], act]) {
 
 let bad = 0;
 // Сколько экранов снимать сразу: на машине от 16 ядер — 12, иначе четверть ядер (на слабой — по одному); задать самому — UI_JOBS=N
-const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => x[0].includes(want));
+const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => want.split(",").some((w) => x[0].includes(w)));
 await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) {
   let errs;
   try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
@@ -274,7 +290,7 @@ if (AXE) {
   writeFileSync(join(OUT, "contrast.txt"), CONTRAST.map((x) => `${x.scr}\t${x.r}:1 (нужно ${x.n})\t${x.fg} на ${x.bg}\t${x.t}\t${x.s}`).join("\n") + "\n");
   console.log(`Контраст: замечаний ${CONTRAST.length}, из них ниже 3:1 — ${CONTRAST.filter((x) => x.r && x.r < 3).length} (tests/ui/out/contrast.txt)`);
 } else if (process.env.CONTRAST !== "0") console.log("Контраст не проверялся: нет axe-core (cd tests/ui && npm i --no-save axe-core)");
-if (SC.some((x) => x[0].includes(want) && /lang=en/.test(x[1]))) {
+if (SC.some((x) => want.split(",").some((w) => x[0].includes(w)) && /lang=en/.test(x[1]))) {
   writeFileSync(join(OUT, "i18n.txt"), [...I18N].map(([t, s]) => `${t}\t${[...new Set(s)].join(", ")}`).sort().join("\n") + "\n");
   console.log(`Перевод: на английских экранах осталось по-русски фраз — ${I18N.size} (tests/ui/out/i18n.txt)`);
 }

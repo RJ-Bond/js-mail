@@ -125,10 +125,13 @@ function grow(b) { const g = b.gh || []; return g.length ? (b.used || 0) - g[g.l
 function growHtml(b) {
   const v = grow(b), pt = (b.gh || []).map((x) => x[1]).concat(b.used || 0);
   if (v === null) return '<span class="muted">нет данных</span>';
+  // Рост меньше мегабайта — ровная серая линия: иначе пара килобайт растягивалась на всю высоту
+  const flat = Math.abs(v) < 1048576;
+  if (flat) pt.fill(0);
   const mx = Math.max(...pt), mn = Math.min(...pt), W = 64, H = 20;
   const xy = pt.map((y, i) => ((i / Math.max(1, pt.length - 1)) * W).toFixed(1) + "," + (H - 2 - (mx > mn ? (y - mn) / (mx - mn) : 0.5) * (H - 4)).toFixed(1)).join(" ");
   const fast = v > 1048576 * 100 && v > (b.used || 0) * 0.2;
-  return '<span class="bgw' + (fast ? " fast" : "") + '"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + xy + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><b>' + (Math.abs(v) < 1048576 ? "без изменений" : (v > 0 ? "+" : "−") + fmtB(Math.abs(v))) + "</b></span>";
+  return '<span class="bgw' + (fast ? " fast" : flat ? " flat" : "") + '"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + xy + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><b>' + (flat ? "без изменений" : (v > 0 ? "+" : "−") + fmtB(Math.abs(v))) + "</b></span>";
 }
 function boxTable(list) {
   const key = (b) => BSORT.k === "g" ? grow(b) || 0 : BSORT.k === "u" ? (b.q > 0 ? b.used / b.q : 0) * 1e12 + b.used : BSORT.k === "s" ? ((seenBest(b.seen) || [0])[0] || 0) : b.a.toLowerCase();

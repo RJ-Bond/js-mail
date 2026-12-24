@@ -72,7 +72,7 @@
 - **Безопасность** — «Уровень защиты»: слабая, хорошая или отличная — давно ли меняли пароль, есть ли подтверждённый запасной адрес, нет ли пересылки наружу, обычные ли входы за 3 дня, нет ли паролей устройств старше года, включён ли второй фактор — с кнопками исправить. Здесь же «Новый пароль», «Выйти везде», «Это не я», устройства и входы; текущий вход на сайт отмечен «это вы».
 - **Почта и уведомления** — пересылка, автоответ, подпись, перенос почты; новые письма в MAX, сводка спама, тихие часы и отправители. Время считается по часовому поясу человека.
 - **Ящик** — место кольцом (по нажатию — по папкам, с очисткой корзины и спама) и статистика: писем пришло, ушло и в спам за полгода, рост ящика за месяц.
-- **Оформление** — предпросмотр, тема, цвет, список писем, размер текста, язык. На компьютере профиль — в две колонки; на сайте внизу — «Выйти из почты на этом устройстве».
+- **Оформление** — предпросмотр, тема, цвет, список писем, размер текста, анимация (можно выключить), язык. На компьютере разделы профиля — вкладками, на телефоне — подряд; на сайте внизу — «Выйти из почты на этом устройстве».
 
 **Запасной адрес** (Яндекс, Mail.ru, Gmail — не на этом сервере) подтверждается кодом из письма. Если пароль забыт, на сайте почты «Забыли пароль?» → адрес ящика → код с запасного адреса → новый пароль; владельцу и администратору приходит сообщение. Код действует 15 минут, 5 ошибок — и нужен новый, не больше 3 писем в час на ящик.
 
@@ -111,6 +111,6 @@
 
 ## English
 
-The mini app and the user screens of the bot speak English. In the mini app: **Profile → Appearance → Language**, or the **EN** switch on the sign-in page; the first time, the language is taken from your browser. In the bot: send `/en` (or `/ru` to switch back), or tap **🌐 English** on the main screen. Administrator screens stay in Russian.
+The mini app and the user screens of the bot speak English. In the mini app: **Profile → Appearance → Language**, or the **EN** switch on the sign-in page; the first time, the language is taken from your browser. In the bot: send `/en` (or `/ru` to switch back), or tap **🌐 English** on the main screen. Administrator screens of the mini app are in English too; those of the bot stay in Russian.
 
 <img src="img/en-home.webp" width="70%" alt="English">

@@ -139,7 +139,7 @@ function botView(box, p, o) {
     const bl = rows.map((row) => row.filter((b) => b.type !== "open_app" && !(o.home && /^(e\/)?menu$/.test(b.payload || "")))).filter((r) => r.length);
     const isNav = (b) => /^(⬅️|↩️|🏠|‹|↪️)/.test(b.text) || /^✖\s*(Закрыть|Отмена)/.test(b.text);
     const main = bl.flat().filter((b) => !isNav(b)), navb = o.home && cur === p ? [] : bl.flat().filter(isNav);
-    box.innerHTML = '<div class="card bscr">' + (crumb && !o.home ? '<div class="muted bcr">' + botHtml(crumb) + "</div>" : "") + '<div class="bsh">' + headH + '</div><div class="bsx">' + botBody(lines) + "</div>" +
+    box.innerHTML = '<div class="card bscr">' + (crumb && !o.home ? '<div class="muted bcr">' + botHtml(crumb) + "</div>" : "") + '' + (o.home && cur === p && String(o.ttl || "").toLowerCase() === head.replace(/<[^>]+>/g, "").replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase() ? "" : '<div class="bsh">' + headH + "</div>") + '<div class="bsx">' + botBody(lines) + "</div>" +
       (main.length ? '<div class="bkb2">' + main.map(btn).join("") + "</div>" : "") + (navb.length ? '<div class="bkn">' + navb.map(btn).join("") + "</div>" : "") + "</div>";
     box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
   };

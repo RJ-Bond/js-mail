@@ -752,19 +752,31 @@ async function mailsPage(fid, acc, f0) {
     rd.onopen = () => { if (PREF.mlay === "nop") m3.classList.add("rd"); };
     rd.onshut = () => m3.classList.remove("rd");
     // Пустая правая колонка: сколько непрочитанных, «Ждут ответа», клавиши
-    let WAIT = null;
+    let WAIT = null, LATT = null;
+    // Папки, куда возвращаются: черновики, отложенные, отмеченные
+    const quick = () => { const q = [["drafts", "pen", "Черновики"], ["snoozed", "clock", "Отложено"]].map((x) => { const f = ALL.find((y) => frole(y) === x[0]); return f && f.total ? [f.id, x[1], x[2], f.total] : null; }).filter(Boolean).filter((x) => x[0] !== cur);
+      return q.length ? '<div class="mhq">' + q.map((x) => '<button type="button" class="sec" data-hq="' + e(x[0]) + '">' + ic(x[1]) + x[2] + " <b>" + x[3] + "</b></button>").join("") + "</div>" : ""; };
     rd.home = () => {
       const ib = ALL.find((x) => x.role === "inbox"), un = ib ? ib.unread || 0 : 0;
       rd.innerHTML = mtBar() + '<div class="m3e mhome"><span class="mhi">' + ic(un ? "mail" : "check") + "</span><h3>" + (un ? un + " " + plural(un, "непрочитанное", "непрочитанных", "непрочитанных") + (cur === (ib || {}).id ? "" : " во «Входящих»") : "Всё прочитано") + "</h3>" +
         '<div class="muted">Выберите письмо в списке — оно откроется здесь.</div>' + (un && ib && cur !== ib.id ? '<div class="btns"><button class="sec" id="mhin">' + ic("in") + "Открыть «Входящие»</button></div>" : "") +
-        '<div id="mhw"></div>' +
+        quick() + '<div id="mhw"></div><div id="mha"></div>' +
         (TOUCH ? "" : '<details class="mkeys"><summary title="Быстрые клавиши">?</summary><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></details>') + "</div>";
+      rd.querySelectorAll("[data-hq]").forEach((b) => (b.onclick = () => { hap("s"); open(b.dataset.hq); }));
       const hi = rd.querySelector("#mhin"); if (hi) hi.onclick = () => { hap("s"); open(ib.id); };
       const wd = () => {
         const w = rd.querySelector("#mhw"); if (!w || !WAIT || !WAIT.length) return;
         w.innerHTML = '<div class="card feed mhwt"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + '</span></span></h2>' + WAIT.slice(0, 5).map((x) => mailRow(x, false)).join("") + "</div>";
         w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
       };
+      // Письма с вложениями — три последних из «Входящих»
+      const ad = () => {
+        const w = rd.querySelector("#mha"); if (!w || !LATT || !LATT.length) return;
+        w.innerHTML = '<div class="card feed mhwt"><h2><span>' + ic("clip") + " Недавно с вложениями</span></h2>" + LATT.map((x) => mailRow(x, false)).join("") + "</div>";
+        w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
+      };
+      if (LATT) ad();
+      else if (ib) { LATT = []; call0("mymails", { pos: 0, box: ib.id, f: { a: true } }).then((x) => { LATT = ((x && x.list) || []).filter((y) => y.att).slice(0, 3); if (!rd.dataset.mid) ad(); }).catch(() => null); }
       if (WAIT || acc0) wd();
       else { WAIT = []; (MORE || tcLoad()).then((x) => { WAIT = (x && x.wait) || []; if (!rd.dataset.mid) wd(); }).catch(() => null); }
     };

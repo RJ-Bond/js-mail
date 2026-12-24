@@ -190,3 +190,55 @@ body:has(>.page.full){overflow:hidden}
 td .lnkc,td .pill{vertical-align:middle;margin-left:8px}
 /* Флаг страны текстом: в Windows вместо картинки видны буквы — без рамки и не вплотную к адресу */
 span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
+
+/* --- Меньше повторов и движения, плотность (1.36.54) --- */
+/* «Требует внимания»: один список вместо трёх карточек */
+.attn.s0{border-left:3px solid var(--bad)}.attn.s1{border-left:3px solid var(--warn)}
+.attn h2 .ico{color:var(--bad)}.attn.s1 h2 .ico{color:var(--warn)}.attn.s2 h2 .ico{color:var(--acc)}
+.attn h2 .pill{margin-left:6px}
+.why .act{display:flex;flex-wrap:wrap;gap:6px;flex:none;margin:0}
+.attm summary{padding:10px 0 2px;border-top:1px solid var(--line);color:var(--acc);font-weight:600;font-size:13.5px;cursor:pointer}
+@media (max-width:640px){.why .act{margin-left:42px}.why .act button{margin-left:0}}
+/* Точка на свёрнутой группе меню: внутри есть что проверить */
+@media (min-width:900px){.sbg.cl:has(button[data-t]:not(.on) .badge:not([hidden])) .sbgh .ico{opacity:1;color:var(--bad)}}
+/* Рост ящика: не меняется — серым */
+.bgw.flat,.bgw.flat svg,.bgw.flat b{color:var(--mute);font-weight:500}
+/* Журнал действий по дням */
+.aul .mgrp:first-child{padding-top:4px}.aul .mgrp+.li{border-top:0}
+.aut{flex:none;margin-left:auto;font-variant-numeric:tabular-nums}
+.auf>button{flex:none}
+/* Вход паролем рядом с MAX: вторая по важности, но явно рабочая кнопка */
+#lgo.sec{background:var(--card);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+#lgo.sec:hover{background:var(--tint)}
+/* Профиль: вкладки на компьютере, подряд на телефоне */
+.pftabs{display:none}
+@media (min-width:900px){
+  .pftabs{display:flex;margin:4px 0 14px}
+  .pfpane:not(.on),.pfpane>.pfgl{display:none}
+  .pfpane[data-pp=look] .pfgrid{display:block}
+  #pflook{columns:2;column-gap:36px}#pflook .seg,#pflook .accs,#pflook>.muted{break-inside:avoid}#pflook .lbl{break-after:avoid}
+  body.split #pflook{columns:1}
+}
+/* Почта, письмо не выбрано */
+.mhq{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.mhq button{padding:8px 13px;font-size:13px}.mhq b{font-weight:700;margin-left:2px}
+.mhwt+.mhwt,#mha .mhwt{margin-top:12px}
+/* Письмо появляется мягко, а не скачком */
+@media (min-width:900px) and (prefers-reduced-motion:no-preference){
+  .m3r>.pgc{animation:rdin .2s cubic-bezier(.2,.8,.2,1) both}
+  .m3r>.mhome{animation:rdfade .2s both}
+}
+@keyframes rdin{from{opacity:0;transform:translateX(10px)}}
+@keyframes rdfade{from{opacity:0}}
+.still *,.still *:before,.still *:after{animation:none!important;transition:none!important}
+/* Плотность админки: компактно */
+.admd body.admm .card{padding:11px 13px;margin-bottom:8px}
+.admd body.admm .card h2{font-size:14px;margin-bottom:8px}
+.admd body.admm .chead{margin-bottom:8px}.admd body.admm .chead h2{margin:0}
+.admd body.admm .li,.admd body.admm .why{padding-top:6px;padding-bottom:6px}
+.admd body.admm .btab td{padding-top:4px;padding-bottom:4px}
+.admd body.admm .btab .av{width:28px;height:28px;font-size:11px}
+.admd body.admm #main .kpis .tile{padding:9px 12px!important}
+.admd body.admm #main .kpis .tile .n{font-size:22px!important}
+.admd body.admm .ckp{gap:8px;margin-bottom:8px}.admd body.admm .ckt{padding:10px 12px}
+@media (min-width:900px){.admd body.admm #main[data-v=dash],.admd body.admm #main .dmain{gap:10px}}
