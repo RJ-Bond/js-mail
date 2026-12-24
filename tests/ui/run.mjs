@@ -191,7 +191,14 @@ async function shoot([name, qs, [w, h], act]) {
     await cmd("Emulation.setTimezoneOverride", { timezoneId: "Europe/Moscow" });
     await cmd("Page.addScriptToEvaluateOnNewDocument", { source: FIXED_TIME });
     await cmd("Page.navigate", { url: PAGE + (qs ? "?" + qs : "") });
-    await sleep(2500);
+    // Ждём саму страницу, а не время: на занятой машине она грузится дольше (раньше падало «__mode is not defined»)
+    let ready = false;
+    for (let i = 0; i < 200 && !ready; i++) {
+      const r = await cmd("Runtime.evaluate", { expression: 'typeof window.__mode === "function" && document.readyState === "complete"', returnByValue: true });
+      ready = !!(r.result && r.result.result && r.result.result.value); if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error("страница не загрузилась за 20 секунд");
+    await sleep(2300);
     if (act) {
       const r = await cmd("Runtime.evaluate", { expression: "(async () => { " + act + " })()", awaitPromise: true });
       if (r.result && r.result.exceptionDetails) errs.push("действие: " + ((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text));

@@ -506,14 +506,16 @@ do_self_update() (
 PU_MARK="$BASE_DIR/post-update-notice"   # время \t прежняя версия \t новая \t что не обновилось
 post_update_mark() { # [ЧТО НЕ ОБНОВИЛОСЬ]
   local prev
-  prev=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH.bak" 2>/dev/null | head -n 1)
-  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${prev:-}" "$JS_VERSION" "${1:-}" >"$PU_MARK" 2>/dev/null || true
+  prev=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH.bak" 2>/dev/null | head -n 1) || true   # .bak есть не всегда
+  # «-» вместо пустого: read с IFS=табуляция склеивает пустые поля, и версия попала бы не в своё
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${prev:--}" "$JS_VERSION" "${1:-}" >"$PU_MARK" 2>/dev/null || true
 }
 post_update_notice() {
   local ts prev cur fails c n bad="" total=0 up=0 q="" msg
   local -a lines=()
   [[ -r "$PU_MARK" ]] || return 0
   IFS=$'\t' read -r ts prev cur fails <"$PU_MARK" || true
+  [[ "$prev" != "-" ]] || prev=""
   if [[ "$cur" != "$JS_VERSION" || ! "$ts" =~ ^[0-9]+$ ]]; then rm -f "$PU_MARK"; return 0; fi
   (( $(date +%s) - ts >= 90 )) || return 0
   rm -f "$PU_MARK"

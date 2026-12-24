@@ -140,6 +140,7 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
 
 # ---- Страна входа ------------------------------------------------------------------
 # Страна по IP берётся из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
+# Наружу уходит только сеть (IPv4 — /24, IPv6 — /48), а не полный адрес человека.
 # Почтовая программа (IMAP, POP3, SMTP) с нового места не тревожит, а вот с новой СТРАНЫ — да: утёкший пароль чаще всего всплывает именно так.
 # Тревога один раз на страну для ящика; общий список «доверенных стран» (VPN, поездки) — файл trusted-countries, кнопка «Доверять» в тревоге.
 IP_CC_CACHE="$BASE_DIR/ip-cc"
@@ -151,11 +152,11 @@ ip_country() { # IP → код страны (пусто, если не узна�
   if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
   if [[ "$ip" == *:* ]]; then
     command -v python3 >/dev/null 2>&1 || return 0
-    q=$(python3 -c 'import ipaddress,sys; print(".".join(reversed(ipaddress.ip_address(sys.argv[1]).exploded.replace(":",""))))' "$ip" 2>/dev/null) || return 0
+    q=$(python3 -c 'import ipaddress,sys; print(".".join(reversed(ipaddress.ip_address(sys.argv[1]).exploded.replace(":","")[:12])))' "$ip" 2>/dev/null) || return 0
     q="$q.origin6.asn.cymru.com"
   else
     [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
-    q="$(awk -F. '{ print $4 "." $3 "." $2 "." $1 }' <<<"$ip").origin.asn.cymru.com"
+    q="$(awk -F. '{ print "0." $3 "." $2 "." $1 }' <<<"$ip").origin.asn.cymru.com"
   fi
   r=$(dnsq +short TXT "$q" 2>/dev/null | head -n 1 || true)
   cc=$(awk -F'|' '{ gsub(/[" \t]/, "", $3); print $3 }' <<<"$r")
