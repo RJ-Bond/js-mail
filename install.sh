@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.58"
+JS_VERSION="1.36.59"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -8209,12 +8209,45 @@ body:has(.auth) #bgd{display:none}
 @keyframes dwt{to{transform:rotate(360deg)}}
 @media (min-width:900px){.dwait{margin:0 0 0 -4px}}
 /* ===== Новый год: ёлка, шапки снега, колпак, лес, салют ===== */
-.xtr{position:absolute;right:6px;bottom:-4px;height:min(100%,176px);width:auto;pointer-events:none;opacity:.95}
-.winter .mcs1{background:rgba(18,24,58,.34);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.winter .mcf .orb{right:108px}
+.xtr{position:absolute;right:0;bottom:-16px;height:122px;width:auto;pointer-events:none;overflow:visible}
+.winter .mcf:has(.xtr) .mct{min-height:102px;padding-right:88px}
+.xst{fill:rgba(255,255,255,.16);stroke:rgba(255,255,255,.75);stroke-width:1.2;stroke-linejoin:round}
+.lit .xst{fill:#fcd34d;stroke:#fef3c7;stroke-width:.6;filter:drop-shadow(0 0 5px #fde047)}
+.toy.new{filter:drop-shadow(0 0 3px #fff)}
+/* Морозный узор по углам */
+.fro{position:absolute;width:130px;height:130px;pointer-events:none;z-index:0}
+.fro svg{display:block;width:100%;height:100%;overflow:visible}
+.fro path{fill:none;stroke:#8db9ea;stroke-width:.9;stroke-linecap:round;opacity:.6}
+.f-tl{left:0;top:0}.f-tr{right:0;top:0;transform:scaleX(-1)}.f-bl{left:0;bottom:0;transform:scaleY(-1)}.f-br{right:0;bottom:0;transform:scale(-1)}
+.mcf .fro path,.authx .fro path,[data-tone=dark] .fro path{stroke:#fff;opacity:.3}
+.mcf .fro{width:104px;height:104px}
+.auth .authc{overflow:hidden}
+@media (min-width:900px){.authg>.authc>.f-tl,.authg>.authc>.f-bl{display:none}}
+@media (max-width:899px){.authc>.f-bl,.authc>.f-br{display:none}.authc>.fro{width:112px;height:112px}}
+.auth .authc{isolation:isolate}.authc>.fro{z-index:-1}
+/* Зимнее небо карточки: снежные холмы, ранний закат, северное сияние */
+.winter .mcf.s-dawn{background:linear-gradient(165deg,#3f4a8f,#8a5f9e 48%,#c9798c)}
+.winter .mcf.s-day{background:linear-gradient(165deg,#235f9f,#3a7db9 60%,#5b95c6)}
+.winter .mcf.s-eve{background:linear-gradient(165deg,#2a2560,#7a3473 52%,#c65b52)}
+.winter .mcf.s-night{background:linear-gradient(165deg,#070d2a,#12224f 60%,#1d3a63)}
+.whl{position:absolute;left:0;bottom:0;width:100%;height:62%}
+/* Карточка в одну строку на широком экране: холмы ниже текста, ёлка меньше */
+@container (min-width:560px){.winter .mcf:has(.xtr){grid-template-columns:minmax(0,1.1fr) minmax(0,1.35fr)}.winter .mcs1{padding:8px}.winter .mcs1 small{font-size:11px}.winter .mcf:has(.xtr) .mct{padding-right:84px}.winter .xtr{bottom:-8px;height:112px}.winter .mcf .whl{height:34px;opacity:.5}.winter .mcf .whl .w-t,.winter .mcf .whl .w-s{display:none}.winter .mcdt{white-space:nowrap}.winter .mcf .sk-night .orb{top:10px;right:18px}}
+.whl g{opacity:.38}.whl .h1{fill:#fff;opacity:.3}.whl .h2{fill:#fff;opacity:.55}.whl .w-t{fill:#24506e}.whl .w-s{fill:#fff}
+.sk-dawn .whl .h1{fill:#ffd9e2}.sk-dawn .whl .h2{fill:#ffe9ee}.sk-dawn .whl .w-t{fill:#4c3d74}
+.sk-eve .whl .h1{fill:#e8a7b4;opacity:.28}.sk-eve .whl .h2{fill:#d9a3c4;opacity:.42}.sk-eve .whl .w-t{fill:#35204f}.sk-eve .whl .w-s{fill:#f3c6cf}
+.sk-night .whl .h1{fill:#7f9fd6;opacity:.24}.sk-night .whl .h2{fill:#9bb8e6;opacity:.34}.sk-night .whl .w-t{fill:#0b1c38}.sk-night .whl .w-s{fill:#a9c1ea}
+.aur{position:absolute;left:-12%;top:2%;width:80%;height:46%;border-radius:50%;background:linear-gradient(90deg,transparent,#34d399 30%,#22d3ee 65%,transparent);filter:blur(15px);opacity:.6;transform:rotate(-9deg)}
+.aur+.aur{left:28%;top:-12%;width:84%;background:linear-gradient(90deg,transparent,#a78bfa 40%,#34d399 75%,transparent);opacity:.5;transform:rotate(7deg)}
+.aur+.aur+.aur{left:8%;top:22%;width:60%;height:20%;background:linear-gradient(90deg,transparent,#6ee7b7,transparent);opacity:.5}
+@media (prefers-reduced-motion:no-preference){.aur{animation:aur 14s ease-in-out infinite alternate}.aur+.aur{animation-duration:19s}@keyframes aur{to{translate:7% 8%;opacity:.3}}.toy.new{animation:toy 2.4s ease-in-out infinite alternate;transform-origin:0 -6px}@keyframes toy{from{transform:rotate(-9deg)}to{transform:rotate(9deg) scale(1.12)}}}
+.winter .mcs1{background:rgba(18,24,58,.5);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+.winter .mcf .orb{right:112px}
+.winter .mcf .sk-day .orb{width:58px;height:58px;top:-16px;right:98px}
+.winter .mcf .sk-night .orb{top:62px;right:122px;width:42px;height:42px}
 .winter .mcf .sky .cld{right:170px}
 @media (prefers-reduced-motion:no-preference){.xl0,.xl1{animation:xlt 1.8s ease-in-out infinite alternate}.xl1{animation-delay:-1.8s}@keyframes xlt{to{opacity:.35}}}
-.s-eve .xtr circle,.s-night .xtr circle{filter:drop-shadow(0 0 3px #fde68a)}
+.s-eve .xl0,.s-eve .xl1,.s-night .xl0,.s-night .xl1{filter:drop-shadow(0 0 3px #fde68a)}
 .winter #main[data-v=my] .card:not(.card .card),.winter #main[data-v=dash] .card:not(.card .card){position:relative}
 .winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:12px;right:12px;top:-6px;height:14px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q10 1 24 3T54 2t34 1 32 4v2q-6 4-13 1-7 5-14 0-8 3-14-1-6 7-13 1-9 4-17-1-6 5-13 1-8 4-15-1-6 5-11 1Z' fill='%23fff' stroke='%23c3d2ec' stroke-width='.9'/%3E%3C/svg%3E") 0 0/120px 14px round;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .winter[data-tone=dark] #main .card::before{opacity:.8}
@@ -10338,14 +10371,53 @@ function festBday(p) {
   return md === String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 // Карточка «Добрый день»: рассвет, голубое небо, закат, звёзды
-const skyNow = () => { const h = new Date().getHours(); return PREF.sky === "0" ? "" : h >= 5 && h < 12 ? "dawn" : h >= 12 && h < 17 ? "day" : h >= 17 && h < 22 ? "eve" : "night"; };
+// Зимой светает позже и темнеет раньше
+const skyNow = () => { const h = new Date().getHours(); if (PREF.sky === "0") return ""; if (festNY()) return h >= 7 && h < 11 ? "dawn" : h >= 11 && h < 16 ? "day" : h >= 16 && h < 20 ? "eve" : "night"; return h >= 5 && h < 12 ? "dawn" : h >= 12 && h < 17 ? "day" : h >= 17 && h < 22 ? "eve" : "night"; };
 const CLOUD = '<svg class="cld" viewBox="0 0 64 28"><path d="M14 28a11 11 0 0 1 1-22 15 15 0 0 1 27-1 12 12 0 0 1 8 23z"/></svg>';
-// Ёлка на карточке приветствия; вечером и ночью огоньки ярче
-const xtree = () => '<svg class="xtr" viewBox="0 0 90 120" aria-hidden="true"><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#14693f"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#0f5533"/><path d="M39 94h12v12H39z" fill="#6b4423"/><path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.6" opacity=".7"/><path d="M45 2l3.4 7.4 8 .9-6 5.4 1.700 7.900L45 19.600l-7.100 4 1.700-7.900-6-5.400 8-.9z" fill="#fcd34d"/>' +
-  [[33, 46], [52, 44], [44, 60], [27, 70], [58, 70], [45, 75], [22, 92], [38, 90], [54, 93], [69, 90]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="' + ["#f87171", "#fde047", "#60a5fa", "#f9a8d4"][i % 4] + '"/>').join("") + '</svg>';
+// Ёлка на карточке приветствия наряжается сама: с 20 по 31 декабря — по игрушке в день, звезда загорается в новогоднюю ночь.
+// Игрушки: [x, y, рисунок вокруг нуля]; порядок — как их вешают
+const TOY = [
+  [45, 74, '<circle r="5" fill="#ef4444"/><path d="M-4.800-1.500h9.600v3h-9.600z" fill="#fff"/>'],
+  [28, 68, '<path d="M-1.500 6V-2a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-1.500 6V-2a3 3 0 0 1 6 0" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="2 2.400"/>'],
+  [62, 91, '<path d="M-5 4q2-2 2-6a3 3 0 0 1 6 0q0 4 2 6z" fill="#fbbf24"/><circle cy="5" r="1.500" fill="#b45309"/>'],
+  [45, 47, '<circle r="4.500" fill="#60a5fa"/><path d="M0-4.500v9M-4.500 0h9" stroke="#dbeafe" stroke-width="1"/>'],
+  [24, 90, '<path d="M-5-3H5V5H-5z" fill="#a855f7"/><path d="M-5-3H5M0-3v8" stroke="#fde047" stroke-width="1.800"/><path d="M0-3l-3-2.500M0-3l3-2.500" stroke="#fde047" stroke-width="1.500"/>'],
+  [60, 68, '<circle cy="2.500" r="3.800" fill="#fff"/><circle cy="-2.800" r="2.800" fill="#fff"/><path d="M0-2.500l3 .800-3 .400z" fill="#f97316"/><path d="M-2.500 0h5" stroke="#ef4444" stroke-width="1.400"/>'],
+  [43, 95, '<path d="M0 5C-7 0-5-5-2-4.500Q0-4 0-2 0-4 2-4.500C5-5 7 0 0 5z" fill="#fb7185"/>'],
+  [36, 56, '<path d="M0-5v10M-4.300-2.500l8.600 5M4.300-2.500l-8.600 5" stroke="#e0f2fe" stroke-width="1.700" stroke-linecap="round"/>'],
+  [73, 92, '<circle r="4.500" fill="#22d3ee"/><circle cx="-1.500" cy="-1.500" r="1.300" fill="#fff"/>'],
+  [54, 57, '<path d="M-3-4h5v5l2-1.500 1 2L2 5h-5z" fill="#f43f5e"/><path d="M-3.500-5h6v2.400h-6z" fill="#fff"/>'],
+  [34, 81, '<circle r="4.500" fill="#f97316"/><path d="M-4 2Q0 5 4 2M-4-2Q0 1 4-2" fill="none" stroke="#ffedd5" stroke-width="1.100"/>'],
+  [53, 82, '<path d="M2.500-4.500a5 5 0 1 0 0 9 5.500 5.500 0 0 1 0-9z" fill="#fde047"/>'],
+];
+// Сколько игрушек уже висит; после праздника и просто зимой — все
+const toyN = () => (festNY() === "pre" ? Math.min(TOY.length, new Date().getDate() - 19) : TOY.length);
+const treeKey = () => festNY() + toyN();
+const xtree = () => {
+  const n = toyN(), pre = festNY() === "pre";
+  return '<svg class="xtr' + (pre ? "" : " lit") + '" data-k="' + treeKey() + '" viewBox="0 0 90 120" aria-hidden="true"><path d="M39 94h12v13H39z" fill="#6b4423"/><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#1a7a4b"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#13613a"/>' +
+    '<path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.300" opacity=".7"/>' + [[33, 44], [57, 42], [24, 67], [36, 70], [66, 65], [19, 91], [52, 94], [71, 89]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="1.500" fill="#fef3c7"/>').join("") +
+    '<path class="xst" d="M45 2l3.400 7.400 8 .900-6 5.400 1.700 7.900-7.100-4-7.100 4 1.700-7.900-6-5.400 8-.900z"/>' +
+    TOY.slice(0, n).map((t, i) => '<g transform="translate(' + t[0] + " " + t[1] + ')"><g class="toy' + (pre && i === n - 1 ? " new" : "") + '">' + t[2] + "</g></g>").join("") + "</svg>";
+};
+// Морозный узор: ветки из угла, на каждой — иголки, к концу короче
+const FROST = (() => {
+  let d = ""; const f = (v) => v.toFixed(1);
+  const br = (x, y, a, l, k) => {
+    const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; d += "M" + f(x) + " " + f(y) + "L" + f(X) + " " + f(Y);
+    if (k) for (let i = 2; i < 9; i++) { const t = i / 9, L = l * 0.34 * (1.05 - t); for (const s of [-1, 1]) br(x + (X - x) * t, y + (Y - y) * t, a + s * 0.95, L, k - 1); }
+  };
+  [[0.06, 118], [0.42, 92], [0.785, 112], [1.15, 84], [1.51, 104]].forEach((x) => br(0, 0, x[0], x[1], x[0] === 0.785 ? 2 : 1));
+  return '<svg viewBox="0 0 130 130"><path d="' + d + '"/></svg>';
+})();
+const frost = (...c) => (festNY() ? c.map((x) => '<i class="fro f-' + x + '" aria-hidden="true">' + FROST + "</i>").join("") : "");
+// Зимние холмы под небом карточки: снег и ёлки; ночью — северное сияние
+const WHILL = () => '<svg class="whl" viewBox="0 0 400 90" preserveAspectRatio="xMidYMax slice"><path class="h1" d="M0 52Q60 22 130 44T260 36t140 12v42H0z"/>' + [[24, 60, 0.42], [58, 56, 0.34], [150, 58, 0.4], [196, 54, 0.3], [246, 54, 0.44], [338, 58, 0.36], [378, 62, 0.46]].map((x) => fir(...x)).join("") + '<path class="h2" d="M0 70q90-20 190-6t210-8v34H0z"/></svg>';
+const AUR = '<i class="aur"></i><i class="aur"></i><i class="aur"></i>';
 function skyHtml(k, bd) {
-  return (festNY() ? xtree() : "") + (k ? '<span class="sky sk-' + k + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
-    (k === "day" ? "" : '<svg class="hl1" viewBox="0 0 400 60" preserveAspectRatio="none"><path opacity=".5" d="M0 38L60 14l50 24 70-32 80 34 60-22 80 26v18H0z"/><path d="M0 50c70-22 130-16 200-4s130 4 200-10v24H0z"/></svg>') + "</span>" : "") +
+  const w = !!festNY();
+  return (k ? '<span class="sky sk-' + k + (w ? " wsk" : "") + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' + (w ? AUR : "") : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
+    (w ? WHILL() : k === "day" ? "" : '<svg class="hl1" viewBox="0 0 400 60" preserveAspectRatio="none"><path opacity=".5" d="M0 38L60 14l50 24 70-32 80 34 60-22 80 26v18H0z"/><path d="M0 50c70-22 130-16 200-4s130 4 200-10v24H0z"/></svg>') + "</span>" : "") + frost("tr", "br") +
     (bd ? '<span class="cftb" aria-hidden="true">' + Array.from({ length: 18 }, (_, i) => '<i style="left:' + ((i * 53) % 100) + "%;top:" + ((i * 29) % 90) + "%;--r:" + ((i * 47) % 180) + "deg;--w:-" + ((i * 7) % 5) + "s;background:" + ["#fde047", "#f9a8d4", "#86efac", "#93c5fd", "#fdba74"][i % 5] + '"></i>').join("") + "</span>" : "") +
     (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "");
 }
@@ -10376,7 +10448,9 @@ function salute() {
 // Раз в секунду: отсчёт на карточке; наступил год (или его первое открытие 1 января) — салют, один раз
 let NYP = "", SALN = false;
 setInterval(() => {
-  const f = festNY(), el = $("#nycd");
+  const f = festNY(), el = $("#nycd"), tr = document.querySelector(".xtr");
+  // Новый день — новая игрушка, наступил год — звезда: ёлка меняется и на открытой странице
+  if (f && tr && tr.dataset.k !== treeKey()) tr.outerHTML = xtree();
   if (f === "pre" && el && el.dataset.f === "pre") { const t = nyLeft(); if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; } }
   if (f === "new" && ME && ME.role !== "none") {
     if (el && el.dataset.f === "pre") { el.dataset.f = "new"; el.textContent = "С Новым годом!"; }
@@ -14446,7 +14520,7 @@ async function vMy() {
   // Две колонки на широком экране: слева ящик и действия, справа новости, письма и проверка (на телефоне — подряд)
   let h = (PREVIEW ? "" : '<div id="myaccs"></div><div id="mylc"></div>') + '<div class="myl">' + mtBar() + '<div class="mcard' + (acc ? " lnk" : "") + (!PREVIEW && sget(LS, "jsm_multi") === "1" ? " multi" : "") + '" id="mcard"><div class="mci"><div class="mcf' + (sky ? " wsky s-" + sky : "") + (festNY() ? " wgrl" : "") + '">' + skyHtml(sky, bd) +
     // Без кольца: приветствие и три цифры — непрочитанные, письма за сегодня, место (с полоской, если есть лимит)
-    '<div class="mct"><div class="mcdt">' + e(todayStr()) + (acc ? "" : '<span class="mcflip" title="Ваш адрес QR-кодом">' + ic("qr") + "визитка</span>") + '</div><div class="h">' + e(bd ? "С днём рождения" + (first ? ", " + first : "") + "!" : hello(first)) + '</div>' + (fl ? '<div class="mcfl"' + (bd ? "" : ' id="nycd" data-f="' + festNY() + '"') + ">" + e(fl) + "</div>" : "") + '<div class="a">' + e(d.a) + "</div></div>" +
+    '<div class="mct">' + (festNY() ? xtree() : "") + '<div class="mcdt">' + e(todayStr()) + (acc ? "" : '<span class="mcflip" title="Ваш адрес QR-кодом">' + ic("qr") + "визитка</span>") + '</div><div class="h">' + e(bd ? "С днём рождения" + (first ? ", " + first : "") + "!" : hello(first)) + '</div>' + (fl ? '<div class="mcfl"' + (bd ? "" : ' id="nycd" data-f="' + festNY() + '"') + ">" + e(fl) + "</div>" : "") + '<div class="a">' + e(d.a) + "</div></div>" +
     // Первая цифра — новые письма от людей (рассылки не считаются): общее число новых уже у ленты ящиков и «Свежих писем»
     '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><button class="mcs1" id="mctdb"><b id="mctd">–</b><small>писем сегодня</small></button>' +
     '<button class="mcs1" id="mcsp" title="Место по папкам"><b>' + fmtB(d.used) + "</b><small>" + (d.q > 0 ? "из " + fmtB(d.q) + '</small><i class="mcbar"><i style="width:' + Math.max(3, Math.round(p * 100)) + "%;background:" + rcol + '"></i></i>' : "занято</small>") + "</button>" +
@@ -16868,7 +16942,7 @@ function thBind() {
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
-  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div><div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
     "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
     // Стопка писем: заполняет место между возможностями и QR (на низких экранах скрыта)
     '<div class="axil" aria-hidden="true">' + [0, 1, 2].map((i) => '<div class="axl l' + i + '"><span class="axav"></span><div><i></i><i></i><i></i></div>' + (i ? "" : '<em>новое</em>') + "</div>").join("") + "</div>" +
@@ -16986,7 +17060,7 @@ async function vLogin(tab) {
       '<div class="afoot"><span><a href="#" id="lgin">Войти</a></span></div>';
   }
   const hx = $("#hx"); if (hx) hx.innerHTML = "";
-  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + thSw() + c + "</div></div></div>";
+  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + frost("tl", "tr", "bl", "br") + thSw() + c + "</div></div></div>";
   // Телефон: переключатель темы — значком в шапке, а не отдельной строкой над логотипом
   if (!wide() && hx && $("#thsw")) hx.appendChild($("#thsw"));
   thBind();

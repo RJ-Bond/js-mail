@@ -64,7 +64,7 @@ function thBind() {
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
-  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div><div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
     "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
     // Стопка писем: заполняет место между возможностями и QR (на низких экранах скрыта)
     '<div class="axil" aria-hidden="true">' + [0, 1, 2].map((i) => '<div class="axl l' + i + '"><span class="axav"></span><div><i></i><i></i><i></i></div>' + (i ? "" : '<em>новое</em>') + "</div>").join("") + "</div>" +
@@ -182,7 +182,7 @@ async function vLogin(tab) {
       '<div class="afoot"><span><a href="#" id="lgin">Войти</a></span></div>';
   }
   const hx = $("#hx"); if (hx) hx.innerHTML = "";
-  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + thSw() + c + "</div></div></div>";
+  M.innerHTML = '<div class="auth">' + ABG + '<div class="authg">' + (wide() ? authShow(inf, dom0, qr) : "") + '<div class="authc">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + frost("tl", "tr", "bl", "br") + thSw() + c + "</div></div></div>";
   // Телефон: переключатель темы — значком в шапке, а не отдельной строкой над логотипом
   if (!wide() && hx && $("#thsw")) hx.appendChild($("#thsw"));
   thBind();

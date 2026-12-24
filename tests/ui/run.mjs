@@ -82,6 +82,11 @@ const SC = [
   ["my-sky-dawn", "hour=8", D, U("my")], ["my-sky-eve", "hour=19", W, U("my")], ["my-sky-night", "hour=23&theme=dark", W, U("my")], ["my-sky-mt", "hour=19&mt=1", D, U("my")],
   ["my-fest-ny", "fest=1", D, U("my")], ["my-fest-bday", "fest=1&bday=1", W, U("my")], ["adm-fest", "fest=1&theme=dark", W, A("dash")],
   ["adm-winter", "fest=1&wint=on&mon=3", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); if (!document.querySelector("#snow") || !document.querySelector("#whycard [data-wint=off]")) throw new Error("зимний режим: нет снега или напоминания"); document.querySelector("#dcfg").click(); await new Promise((r) => setTimeout(r, 500)); document.querySelector(".modal [data-wint=off]").click(); await new Promise((r) => setTimeout(r, 500)); if (document.querySelector("#snow")) throw new Error("зимний режим не выключился")'],
+  // Ёлка: 20-го — одна игрушка, 24-го — пять, в январе — все и звезда; небо и мороз — по времени суток
+  ["my-ny-toy", "fest=1&day=24&hour=9", W, U("my") + '; await new Promise((r) => setTimeout(r, 900)); if (document.querySelectorAll(".xtr .toy").length !== 5 || document.querySelector(".xtr.lit")) throw new Error("24 декабря на ёлке не пять игрушек")'],
+  ["my-ny-jan", "fest=1&mon=1&day=2&hour=22", D, U("my") + '; await new Promise((r) => setTimeout(r, 900)); if (document.querySelectorAll(".xtr .toy").length !== 12 || !document.querySelector(".xtr.lit")) throw new Error("после Нового года ёлка не наряжена")'],
+  ["my-ny-dusk", "fest=1&day=29&hour=17", D, U("my")], ["my-ny-night-m", "fest=1&day=27&hour=21", W, U("my")], ["my-ny-xl", "fest=1&day=30&hour=13", [1920, 1080], U("my")],
+  ["login-ny-dark", "s=login&fest=1&theme=dark", W, ""],
   ["my-ny-eve", "fest=1&day=31&hour=23&min=20", W, U("my")],
   // 31 декабря 23:59:54 — через несколько секунд год сменится при открытой странице
   ["my-ny-salute", "fest=1&day=31&hour=23&min=59", D, 'const mm = window.matchMedia; window.matchMedia = (q) => (/reduced-motion/.test(q) ? { matches: false } : mm.call(window, q)); ' + U("my") + '; await new Promise((r) => setTimeout(r, 4600)); if (!document.querySelector("#fwk")) throw new Error("нет салюта в полночь"); if (document.querySelector("#nycd").textContent !== "С Новым годом!") throw new Error("отсчёт не сменился поздравлением")'],

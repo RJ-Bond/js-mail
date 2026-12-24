@@ -84,14 +84,53 @@ function festBday(p) {
   return md === String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 // Карточка «Добрый день»: рассвет, голубое небо, закат, звёзды
-const skyNow = () => { const h = new Date().getHours(); return PREF.sky === "0" ? "" : h >= 5 && h < 12 ? "dawn" : h >= 12 && h < 17 ? "day" : h >= 17 && h < 22 ? "eve" : "night"; };
+// Зимой светает позже и темнеет раньше
+const skyNow = () => { const h = new Date().getHours(); if (PREF.sky === "0") return ""; if (festNY()) return h >= 7 && h < 11 ? "dawn" : h >= 11 && h < 16 ? "day" : h >= 16 && h < 20 ? "eve" : "night"; return h >= 5 && h < 12 ? "dawn" : h >= 12 && h < 17 ? "day" : h >= 17 && h < 22 ? "eve" : "night"; };
 const CLOUD = '<svg class="cld" viewBox="0 0 64 28"><path d="M14 28a11 11 0 0 1 1-22 15 15 0 0 1 27-1 12 12 0 0 1 8 23z"/></svg>';
-// Ёлка на карточке приветствия; вечером и ночью огоньки ярче
-const xtree = () => '<svg class="xtr" viewBox="0 0 90 120" aria-hidden="true"><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#14693f"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#0f5533"/><path d="M39 94h12v12H39z" fill="#6b4423"/><path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.6" opacity=".7"/><path d="M45 2l3.4 7.4 8 .9-6 5.4 1.700 7.900L45 19.600l-7.100 4 1.700-7.900-6-5.400 8-.9z" fill="#fcd34d"/>' +
-  [[33, 46], [52, 44], [44, 60], [27, 70], [58, 70], [45, 75], [22, 92], [38, 90], [54, 93], [69, 90]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="' + ["#f87171", "#fde047", "#60a5fa", "#f9a8d4"][i % 4] + '"/>').join("") + '</svg>';
+// Ёлка на карточке приветствия наряжается сама: с 20 по 31 декабря — по игрушке в день, звезда загорается в новогоднюю ночь.
+// Игрушки: [x, y, рисунок вокруг нуля]; порядок — как их вешают
+const TOY = [
+  [45, 74, '<circle r="5" fill="#ef4444"/><path d="M-4.800-1.500h9.600v3h-9.600z" fill="#fff"/>'],
+  [28, 68, '<path d="M-1.500 6V-2a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-1.500 6V-2a3 3 0 0 1 6 0" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="2 2.400"/>'],
+  [62, 91, '<path d="M-5 4q2-2 2-6a3 3 0 0 1 6 0q0 4 2 6z" fill="#fbbf24"/><circle cy="5" r="1.500" fill="#b45309"/>'],
+  [45, 47, '<circle r="4.500" fill="#60a5fa"/><path d="M0-4.500v9M-4.500 0h9" stroke="#dbeafe" stroke-width="1"/>'],
+  [24, 90, '<path d="M-5-3H5V5H-5z" fill="#a855f7"/><path d="M-5-3H5M0-3v8" stroke="#fde047" stroke-width="1.800"/><path d="M0-3l-3-2.500M0-3l3-2.500" stroke="#fde047" stroke-width="1.500"/>'],
+  [60, 68, '<circle cy="2.500" r="3.800" fill="#fff"/><circle cy="-2.800" r="2.800" fill="#fff"/><path d="M0-2.500l3 .800-3 .400z" fill="#f97316"/><path d="M-2.500 0h5" stroke="#ef4444" stroke-width="1.400"/>'],
+  [43, 95, '<path d="M0 5C-7 0-5-5-2-4.500Q0-4 0-2 0-4 2-4.500C5-5 7 0 0 5z" fill="#fb7185"/>'],
+  [36, 56, '<path d="M0-5v10M-4.300-2.500l8.600 5M4.300-2.500l-8.600 5" stroke="#e0f2fe" stroke-width="1.700" stroke-linecap="round"/>'],
+  [73, 92, '<circle r="4.500" fill="#22d3ee"/><circle cx="-1.500" cy="-1.500" r="1.300" fill="#fff"/>'],
+  [54, 57, '<path d="M-3-4h5v5l2-1.500 1 2L2 5h-5z" fill="#f43f5e"/><path d="M-3.500-5h6v2.400h-6z" fill="#fff"/>'],
+  [34, 81, '<circle r="4.500" fill="#f97316"/><path d="M-4 2Q0 5 4 2M-4-2Q0 1 4-2" fill="none" stroke="#ffedd5" stroke-width="1.100"/>'],
+  [53, 82, '<path d="M2.500-4.500a5 5 0 1 0 0 9 5.500 5.500 0 0 1 0-9z" fill="#fde047"/>'],
+];
+// Сколько игрушек уже висит; после праздника и просто зимой — все
+const toyN = () => (festNY() === "pre" ? Math.min(TOY.length, new Date().getDate() - 19) : TOY.length);
+const treeKey = () => festNY() + toyN();
+const xtree = () => {
+  const n = toyN(), pre = festNY() === "pre";
+  return '<svg class="xtr' + (pre ? "" : " lit") + '" data-k="' + treeKey() + '" viewBox="0 0 90 120" aria-hidden="true"><path d="M39 94h12v13H39z" fill="#6b4423"/><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#1a7a4b"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#13613a"/>' +
+    '<path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.300" opacity=".7"/>' + [[33, 44], [57, 42], [24, 67], [36, 70], [66, 65], [19, 91], [52, 94], [71, 89]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="1.500" fill="#fef3c7"/>').join("") +
+    '<path class="xst" d="M45 2l3.400 7.400 8 .900-6 5.400 1.700 7.900-7.100-4-7.100 4 1.700-7.900-6-5.400 8-.900z"/>' +
+    TOY.slice(0, n).map((t, i) => '<g transform="translate(' + t[0] + " " + t[1] + ')"><g class="toy' + (pre && i === n - 1 ? " new" : "") + '">' + t[2] + "</g></g>").join("") + "</svg>";
+};
+// Морозный узор: ветки из угла, на каждой — иголки, к концу короче
+const FROST = (() => {
+  let d = ""; const f = (v) => v.toFixed(1);
+  const br = (x, y, a, l, k) => {
+    const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; d += "M" + f(x) + " " + f(y) + "L" + f(X) + " " + f(Y);
+    if (k) for (let i = 2; i < 9; i++) { const t = i / 9, L = l * 0.34 * (1.05 - t); for (const s of [-1, 1]) br(x + (X - x) * t, y + (Y - y) * t, a + s * 0.95, L, k - 1); }
+  };
+  [[0.06, 118], [0.42, 92], [0.785, 112], [1.15, 84], [1.51, 104]].forEach((x) => br(0, 0, x[0], x[1], x[0] === 0.785 ? 2 : 1));
+  return '<svg viewBox="0 0 130 130"><path d="' + d + '"/></svg>';
+})();
+const frost = (...c) => (festNY() ? c.map((x) => '<i class="fro f-' + x + '" aria-hidden="true">' + FROST + "</i>").join("") : "");
+// Зимние холмы под небом карточки: снег и ёлки; ночью — северное сияние
+const WHILL = () => '<svg class="whl" viewBox="0 0 400 90" preserveAspectRatio="xMidYMax slice"><path class="h1" d="M0 52Q60 22 130 44T260 36t140 12v42H0z"/>' + [[24, 60, 0.42], [58, 56, 0.34], [150, 58, 0.4], [196, 54, 0.3], [246, 54, 0.44], [338, 58, 0.36], [378, 62, 0.46]].map((x) => fir(...x)).join("") + '<path class="h2" d="M0 70q90-20 190-6t210-8v34H0z"/></svg>';
+const AUR = '<i class="aur"></i><i class="aur"></i><i class="aur"></i>';
 function skyHtml(k, bd) {
-  return (festNY() ? xtree() : "") + (k ? '<span class="sky sk-' + k + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
-    (k === "day" ? "" : '<svg class="hl1" viewBox="0 0 400 60" preserveAspectRatio="none"><path opacity=".5" d="M0 38L60 14l50 24 70-32 80 34 60-22 80 26v18H0z"/><path d="M0 50c70-22 130-16 200-4s130 4 200-10v24H0z"/></svg>') + "</span>" : "") +
+  const w = !!festNY();
+  return (k ? '<span class="sky sk-' + k + (w ? " wsk" : "") + '" aria-hidden="true">' + (k === "night" ? '<i class="sts"></i>' + (w ? AUR : "") : "") + '<i class="orb"></i>' + (k === "day" || k === "dawn" ? CLOUD + CLOUD : "") +
+    (w ? WHILL() : k === "day" ? "" : '<svg class="hl1" viewBox="0 0 400 60" preserveAspectRatio="none"><path opacity=".5" d="M0 38L60 14l50 24 70-32 80 34 60-22 80 26v18H0z"/><path d="M0 50c70-22 130-16 200-4s130 4 200-10v24H0z"/></svg>') + "</span>" : "") + frost("tr", "br") +
     (bd ? '<span class="cftb" aria-hidden="true">' + Array.from({ length: 18 }, (_, i) => '<i style="left:' + ((i * 53) % 100) + "%;top:" + ((i * 29) % 90) + "%;--r:" + ((i * 47) % 180) + "deg;--w:-" + ((i * 7) % 5) + "s;background:" + ["#fde047", "#f9a8d4", "#86efac", "#93c5fd", "#fdba74"][i % 5] + '"></i>').join("") + "</span>" : "") +
     (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "");
 }
@@ -122,7 +161,9 @@ function salute() {
 // Раз в секунду: отсчёт на карточке; наступил год (или его первое открытие 1 января) — салют, один раз
 let NYP = "", SALN = false;
 setInterval(() => {
-  const f = festNY(), el = $("#nycd");
+  const f = festNY(), el = $("#nycd"), tr = document.querySelector(".xtr");
+  // Новый день — новая игрушка, наступил год — звезда: ёлка меняется и на открытой странице
+  if (f && tr && tr.dataset.k !== treeKey()) tr.outerHTML = xtree();
   if (f === "pre" && el && el.dataset.f === "pre") { const t = nyLeft(); if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; } }
   if (f === "new" && ME && ME.role !== "none") {
     if (el && el.dataset.f === "pre") { el.dataset.f = "new"; el.textContent = "С Новым годом!"; }

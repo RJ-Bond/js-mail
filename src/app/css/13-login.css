@@ -382,12 +382,45 @@ body:has(.auth) #bgd{display:none}
 @keyframes dwt{to{transform:rotate(360deg)}}
 @media (min-width:900px){.dwait{margin:0 0 0 -4px}}
 /* ===== Новый год: ёлка, шапки снега, колпак, лес, салют ===== */
-.xtr{position:absolute;right:6px;bottom:-4px;height:min(100%,176px);width:auto;pointer-events:none;opacity:.95}
-.winter .mcs1{background:rgba(18,24,58,.34);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.winter .mcf .orb{right:108px}
+.xtr{position:absolute;right:0;bottom:-16px;height:122px;width:auto;pointer-events:none;overflow:visible}
+.winter .mcf:has(.xtr) .mct{min-height:102px;padding-right:88px}
+.xst{fill:rgba(255,255,255,.16);stroke:rgba(255,255,255,.75);stroke-width:1.2;stroke-linejoin:round}
+.lit .xst{fill:#fcd34d;stroke:#fef3c7;stroke-width:.6;filter:drop-shadow(0 0 5px #fde047)}
+.toy.new{filter:drop-shadow(0 0 3px #fff)}
+/* Морозный узор по углам */
+.fro{position:absolute;width:130px;height:130px;pointer-events:none;z-index:0}
+.fro svg{display:block;width:100%;height:100%;overflow:visible}
+.fro path{fill:none;stroke:#8db9ea;stroke-width:.9;stroke-linecap:round;opacity:.6}
+.f-tl{left:0;top:0}.f-tr{right:0;top:0;transform:scaleX(-1)}.f-bl{left:0;bottom:0;transform:scaleY(-1)}.f-br{right:0;bottom:0;transform:scale(-1)}
+.mcf .fro path,.authx .fro path,[data-tone=dark] .fro path{stroke:#fff;opacity:.3}
+.mcf .fro{width:104px;height:104px}
+.auth .authc{overflow:hidden}
+@media (min-width:900px){.authg>.authc>.f-tl,.authg>.authc>.f-bl{display:none}}
+@media (max-width:899px){.authc>.f-bl,.authc>.f-br{display:none}.authc>.fro{width:112px;height:112px}}
+.auth .authc{isolation:isolate}.authc>.fro{z-index:-1}
+/* Зимнее небо карточки: снежные холмы, ранний закат, северное сияние */
+.winter .mcf.s-dawn{background:linear-gradient(165deg,#3f4a8f,#8a5f9e 48%,#c9798c)}
+.winter .mcf.s-day{background:linear-gradient(165deg,#235f9f,#3a7db9 60%,#5b95c6)}
+.winter .mcf.s-eve{background:linear-gradient(165deg,#2a2560,#7a3473 52%,#c65b52)}
+.winter .mcf.s-night{background:linear-gradient(165deg,#070d2a,#12224f 60%,#1d3a63)}
+.whl{position:absolute;left:0;bottom:0;width:100%;height:62%}
+/* Карточка в одну строку на широком экране: холмы ниже текста, ёлка меньше */
+@container (min-width:560px){.winter .mcf:has(.xtr){grid-template-columns:minmax(0,1.1fr) minmax(0,1.35fr)}.winter .mcs1{padding:8px}.winter .mcs1 small{font-size:11px}.winter .mcf:has(.xtr) .mct{padding-right:84px}.winter .xtr{bottom:-8px;height:112px}.winter .mcf .whl{height:34px;opacity:.5}.winter .mcf .whl .w-t,.winter .mcf .whl .w-s{display:none}.winter .mcdt{white-space:nowrap}.winter .mcf .sk-night .orb{top:10px;right:18px}}
+.whl g{opacity:.38}.whl .h1{fill:#fff;opacity:.3}.whl .h2{fill:#fff;opacity:.55}.whl .w-t{fill:#24506e}.whl .w-s{fill:#fff}
+.sk-dawn .whl .h1{fill:#ffd9e2}.sk-dawn .whl .h2{fill:#ffe9ee}.sk-dawn .whl .w-t{fill:#4c3d74}
+.sk-eve .whl .h1{fill:#e8a7b4;opacity:.28}.sk-eve .whl .h2{fill:#d9a3c4;opacity:.42}.sk-eve .whl .w-t{fill:#35204f}.sk-eve .whl .w-s{fill:#f3c6cf}
+.sk-night .whl .h1{fill:#7f9fd6;opacity:.24}.sk-night .whl .h2{fill:#9bb8e6;opacity:.34}.sk-night .whl .w-t{fill:#0b1c38}.sk-night .whl .w-s{fill:#a9c1ea}
+.aur{position:absolute;left:-12%;top:2%;width:80%;height:46%;border-radius:50%;background:linear-gradient(90deg,transparent,#34d399 30%,#22d3ee 65%,transparent);filter:blur(15px);opacity:.6;transform:rotate(-9deg)}
+.aur+.aur{left:28%;top:-12%;width:84%;background:linear-gradient(90deg,transparent,#a78bfa 40%,#34d399 75%,transparent);opacity:.5;transform:rotate(7deg)}
+.aur+.aur+.aur{left:8%;top:22%;width:60%;height:20%;background:linear-gradient(90deg,transparent,#6ee7b7,transparent);opacity:.5}
+@media (prefers-reduced-motion:no-preference){.aur{animation:aur 14s ease-in-out infinite alternate}.aur+.aur{animation-duration:19s}@keyframes aur{to{translate:7% 8%;opacity:.3}}.toy.new{animation:toy 2.4s ease-in-out infinite alternate;transform-origin:0 -6px}@keyframes toy{from{transform:rotate(-9deg)}to{transform:rotate(9deg) scale(1.12)}}}
+.winter .mcs1{background:rgba(18,24,58,.5);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+.winter .mcf .orb{right:112px}
+.winter .mcf .sk-day .orb{width:58px;height:58px;top:-16px;right:98px}
+.winter .mcf .sk-night .orb{top:62px;right:122px;width:42px;height:42px}
 .winter .mcf .sky .cld{right:170px}
 @media (prefers-reduced-motion:no-preference){.xl0,.xl1{animation:xlt 1.8s ease-in-out infinite alternate}.xl1{animation-delay:-1.8s}@keyframes xlt{to{opacity:.35}}}
-.s-eve .xtr circle,.s-night .xtr circle{filter:drop-shadow(0 0 3px #fde68a)}
+.s-eve .xl0,.s-eve .xl1,.s-night .xl0,.s-night .xl1{filter:drop-shadow(0 0 3px #fde68a)}
 .winter #main[data-v=my] .card:not(.card .card),.winter #main[data-v=dash] .card:not(.card .card){position:relative}
 .winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:12px;right:12px;top:-6px;height:14px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q10 1 24 3T54 2t34 1 32 4v2q-6 4-13 1-7 5-14 0-8 3-14-1-6 7-13 1-9 4-17-1-6 5-13 1-8 4-15-1-6 5-11 1Z' fill='%23fff' stroke='%23c3d2ec' stroke-width='.9'/%3E%3C/svg%3E") 0 0/120px 14px round;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .winter[data-tone=dark] #main .card::before{opacity:.8}
