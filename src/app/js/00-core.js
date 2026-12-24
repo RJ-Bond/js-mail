@@ -39,8 +39,9 @@ function prePut(a, x, p, ttl) { const k = preKey(a, x); PRE.set(k, { t: Date.now
 // Правки писем (удалили, прочитали, перенесли, пометили): готовые ответы про ящик — главная, папки, лента ящиков — устарели.
 // Без этого «Мой ящик» ещё полминуты показывал удалённые письма и прежние счётчики из предзагрузки и сохранённого с прошлого раза
 const MAIL_MUT = ["mymailact", "mybulk", "myfolder", "mysend", "mydraft", "myclean"];
-const MAIL_VIEWS = ["my", "my_more", "myfolders", "myboxes", "mymails"];
+const MAIL_VIEWS = ["my", "my_more", "myfolders", "myboxes", "mymails", "latt"];
 function mailDirty() {
+  mailDirty.n = (mailDirty.n || 0) + 1;
   try {
     [...PRE.keys()].forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) PRE.delete(k); });
     const o = BC.get();
@@ -64,15 +65,25 @@ function preMulti(list, quiet) {
 const BC = {
   st: () => (INMAX() || sget(LS, "jsm_wsid") ? LS : SS),
   who: () => { try { return WSID() ? "s:" + SID.slice(0, 24) : W && W.initDataUnsafe && W.initDataUnsafe.user ? "u:" + W.initDataUnsafe.user.id : ""; } catch (x) { return ""; } },
-  keep: ["me", "my", "my_more", "myfolders", "mymails", "dash", "adm_health", "adm_events", "myboxes"],
+  keep: ["me", "my", "my_more", "myfolders", "mymails", "dash", "adm_health", "adm_events", "myboxes", "myshared", "accnt", "schn", "latt"],
+  // Сохранённый ответ (или null)
+  of(a, x) { const o = PREVIEW ? null : BC.get(); return (o && o.d[preKey(a, x)]) || null; },
+  // Письмо открыли — в сохранённых списках оно больше не новое
+  seen(id) {
+    const o = BC.get(); let ch = false; if (!o) return;
+    Object.keys(o.d).filter((k) => k.startsWith("mymails ")).forEach((k) => (o.d[k].list || []).forEach((x) => { if (x.id === id && !x.seen) { x.seen = true; ch = true; } }));
+    if (ch) sset(BC.st(), "jsm_boot", JSON.stringify(o));
+  },
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
   put(a, x, r) {
     if (PREVIEW || !BC.keep.includes(a) || (x && x.pos) || (a === "mymails" && x && (x.q || x.f))) return;
     const w = BC.who(); if (!w) return;
     let o = BC.get() || { w, d: {} };
-    o.w = w; o.at = Date.now(); o.d[preKey(a, x)] = r;
-    if (a === "mymails") Object.keys(o.d).filter((k) => k.startsWith("mymails ") && k !== preKey(a, x)).forEach((k) => delete o.d[k]);
-    try { const t = JSON.stringify(o); if (t.length < 400000) sset(BC.st(), "jsm_boot", t); } catch (y) { /* место кончилось */ }
+    o.w = w; o.at = Date.now(); delete o.d[preKey(a, x)]; o.d[preKey(a, x)] = r;
+    // Первые страницы писем — четырёх последних папок; не помещаются — только последней
+    const ml = Object.keys(o.d).filter((k) => k.startsWith("mymails "));
+    ml.slice(0, -4).forEach((k) => delete o.d[k]);
+    try { let t = JSON.stringify(o); if (t.length >= 400000) { ml.slice(0, -1).forEach((k) => delete o.d[k]); t = JSON.stringify(o); } if (t.length < 400000) sset(BC.st(), "jsm_boot", t); } catch (y) { /* место кончилось */ }
   },
   clear() { sset(LS, "jsm_boot", ""); sset(SS, "jsm_boot", ""); OFF.clear(); },
 };

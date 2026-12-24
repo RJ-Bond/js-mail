@@ -120,11 +120,12 @@ async function revalidate(list, fr, bc) {
 // Письма «Входящих» заранее, пока человек смотрит «Мой ящик»: список откроется сразу
 function preMails(f) {
   if (PREVIEW || !ME || !ME.box || !f || !f.folders) return;
-  const ib = (f.folders.find((x) => x.role === "inbox") || {}).id, a = { pos: 0, box: ib };
+  const ib = (f.folders.find((x) => x.role === "inbox") || {}).id, acc = SHBOX, ax = acc ? { acc } : {}, a = Object.assign({}, ax, { pos: 0, box: ib });
   if (!ib || preHas(preKey("mymails", a))) return;
   setTimeout(() => {
-    if (preHas(preKey("mymails", a)) || document.hidden) return;
-    prePut("myfolders", null, Promise.resolve(f), 60000);
+    // Ящик успели переключить — эти письма уже не для него
+    if (preHas(preKey("mymails", a)) || document.hidden || SHBOX !== acc) return;
+    prePut("myfolders", ax, Promise.resolve(f), 60000);
     prePut("mymails", a, call0("mymails", a).then((r) => { BC.put("mymails", a, r); return r; }), 60000);
   }, 1200);
 }

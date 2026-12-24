@@ -170,6 +170,7 @@ async function mailPage(id, hk) {
   try { m = await call("mymail", { id: id }); } catch (x) { if (sk) sk.close(true); else if (into) paneHome(into); return fail(x); }
   if (sk && sk.gone()) return;
   if (into && into.dataset.mid !== id) return;
+  BC.seen(id);
   if (hk.seen) hk.seen();
   const body = m.text && /\S/.test(m.text) ? m.text : html2text(m.html);
   const ds = m.dsn;

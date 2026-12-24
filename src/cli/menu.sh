@@ -19,6 +19,14 @@ version_gt() {
   [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]
 }
 
+# CHANGELOG.md рядом со скриптом на GitHub
+fetch_changelog() { # АДРЕС_СКРИПТА
+  local tmp
+  [[ "$1" == */install.sh ]] || return 0
+  tmp=$(mktemp "$BASE_DIR/.chl.XXXXXX") || return 1
+  if curl -fsSL -m 8 "${1%/*}/CHANGELOG.md" -o "$tmp" 2>/dev/null; then mv -f "$tmp" "$LATEST_CHANGELOG"; else rm -f "$tmp"; fi
+}
+
 refresh_latest_version() {
   local v tmp url
   [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] || return 0
@@ -26,8 +34,7 @@ refresh_latest_version() {
   v=$(curl -fsSL -m 8 "$url" 2>/dev/null | sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' | head -n 1 || true)
   [[ -n "$v" ]] || return 0
   if [[ "$url" == */install.sh ]] && version_gt "$v" "$JS_VERSION"; then
-    tmp=$(mktemp "$BASE_DIR/.chl.XXXXXX") || return 0
-    if curl -fsSL -m 8 "${url%/*}/CHANGELOG.md" -o "$tmp" 2>/dev/null; then mv -f "$tmp" "$LATEST_CHANGELOG"; else rm -f "$tmp"; fi
+    fetch_changelog "$url" || return 0
   fi
   tmp=$(mktemp "$BASE_DIR/.latest.XXXXXX") || return 0
   printf '%s %s\n' "$(date +%s)" "$v" >"$tmp"

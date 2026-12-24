@@ -100,7 +100,10 @@ news_img_take() { # ВЛАДЕЛЕЦ ФАЙЛ → img/nw-….jpg; ошибка �
 }
 # Что нового по версиям — заготовка новости: последние разделы CHANGELOG не новее установленной версии
 news_changes() {
-  [[ -s "$LATEST_CHANGELOG" ]] || refresh_latest_version >/dev/null 2>&1 || true
+  # Проверка обновлений скачивает его, только когда вышла версия новее; здесь нужен и раздел установленной
+  if [[ "$GITHUB_REPO_URL" != *"<USER>"* ]] && ! grep -qsxF "## $JS_VERSION" "$LATEST_CHANGELOG"; then
+    fetch_changelog "$(script_fresh_url)" >/dev/null 2>&1 || true
+  fi
   changelog_since 0.0.0 "$LATEST_CHANGELOG" 2>/dev/null | jq -Rsc --arg c "$JS_VERSION" --arg l "$(jq -r '.ver // empty' "$NEWS_FILE" 2>/dev/null | sort -V | tail -n 1)" '
     def nv: split(".") | map(tonumber? // 0);
     {cur: $c, last: $l, vers: (("\n" + .) | split("\n## ") | map(split("\n") | {v: (.[0] // "" | sub("\\s.*$"; "")), items: [.[1:][] | select(startswith("- ")) | .[2:] | gsub("`"; "")]})

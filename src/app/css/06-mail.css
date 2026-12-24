@@ -71,3 +71,9 @@
 .mfake{display:flex;gap:12px;margin:12px 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--bad) 10%,var(--card));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
 .mfake b{color:var(--bad)}.mfake ul{margin:6px 0;padding-left:18px;font-size:13.5px}.mfake li{margin:2px 0}.mfake .muted{font-size:12.5px}
 .mfi{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--bad);color:#fff}.mfi .ico{width:18px;height:18px;margin:0}
+/* «Почта» открывается на месте: без выезда всей страницы и подпрыгивания каждой строки */
+@media (min-width:900px){.page.full.pin{animation:none}}
+#mlist .ml:not(.fresh),.mhwt .ml{animation:none}
+.skl{display:inline-block;height:12px;margin:0;vertical-align:middle}
+.m3f .seg>.sk{width:100%!important;height:40px!important;border-radius:12px!important}
+#mlist .skm .ml{border-color:transparent}
