@@ -154,6 +154,41 @@ const CONTRAST = [];
 const AXE_RUN = '(async () => { const r = await axe.run({ exclude: [[".mci"]] }, { runOnly: { type: "rule", values: ["color-contrast"] }, resultTypes: ["violations"] });' +
   ' return JSON.stringify(((r.violations[0] || {}).nodes || []).map((n) => { const d = ((n.any || [])[0] || {}).data || {};' +
   ' return { t: n.target.join(" "), r: d.contrastRatio || 0, n: d.expectedContrastRatio || "", fg: d.fgColor || "", bg: d.bgColor || "", s: (n.html || "").replace(/\\s+/g, " ").slice(0, 90) }; })); })()';
+// Вёрстка всей страницы (и ниже экрана): текст вылез за свою рамку, соседи наехали друг на друга, значок слипся с подписью,
+// ссылка осталась «браузерной» синей, страница шире окна. Итог — ["вид: где — текст"]
+const LAYOUT = [];
+const LAY_RUN = `(() => {
+  const out = new Set(), cs = (x) => getComputedStyle(x), nm = (x) => x.tagName.toLowerCase() + (x.id ? "#" + x.id : "") + [...x.classList].slice(0, 3).map((c) => "." + c).join("");
+  const vis = (x) => { const r = x.getBoundingClientRect(); return r.width > 1 && r.height > 1 && x.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
+  const add = (k, x) => out.add(k + ": " + (x.parentElement ? nm(x.parentElement) + " > " : "") + nm(x) + " — " + (x.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 50));
+  const clip = (x, r) => { for (let p = x; p && p !== document.body; p = p.parentElement) { const s = cs(p); if (s.overflowX !== "visible") { const q = p.getBoundingClientRect(); if (r.right > q.right + 1 || r.left < q.left - 1) return true; } } return false; };
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.add("страница шире окна: " + document.documentElement.scrollWidth);
+  for (const x of document.body.querySelectorAll("*")) {
+    if (x.closest("svg,script,style,iframe,.mbody,.mhtml,.mci,.blur") || !vis(x)) continue;
+    const s = cs(x), b = x.getBoundingClientRect();
+    if (x.tagName === "A" && /^rgb\\((0, 0, 238|158, 158, 255)\\)$/.test(s.color) && x.textContent.trim()) add("синяя ссылка", x);
+    const boxed = s.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(s.borderLeftWidth) > 0;
+    let prev = null;
+    for (const n of x.childNodes) {
+      if (n.nodeType === 3 && n.nodeValue.trim()) {
+        const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();
+        if (parseFloat(s.fontSize) < 1) continue;
+        if (boxed && (r.right > b.right + 1 || r.left < b.left - 1) && !clip(x, r) && s.overflowX === "visible") add("текст за рамкой", x);
+        if (!boxed && s.whiteSpace === "nowrap" && s.display !== "inline" && s.overflowX === "visible" && r.right > b.right + 2 && x.nextElementSibling && vis(x.nextElementSibling)) { const q = x.nextElementSibling.getBoundingClientRect(); if (r.right > q.left + 1 && r.left < q.right && r.bottom > q.top && r.top < q.bottom) add("текст на соседе", x); }
+        if (prev && prev.matches && prev.matches("svg.ico") && !/^\\s/.test(n.nodeValue)) { const q = prev.getBoundingClientRect(); if (q.width && r.top < q.bottom && r.bottom > q.top && r.left - q.right < 2 && r.left >= q.left) add("значок слипся", x); }
+      }
+      if (n.nodeType === 1 || (n.nodeType === 3 && n.nodeValue.trim())) prev = n;
+    }
+    const kids = [...x.children].filter((c) => !c.closest("svg") && vis(c) && !/absolute|fixed|sticky/.test(cs(c).position) && cs(c).transform === "none" && cs(c).float === "none");
+    for (let i = 1; i < kids.length; i++) {
+      const p = kids[i - 1].getBoundingClientRect(), q = kids[i].getBoundingClientRect(), m = cs(kids[i]), l = cs(kids[i - 1]);
+      if ([m.marginLeft, m.marginTop, l.marginRight, l.marginBottom].some((v) => parseFloat(v) < 0) || m.display === "inline" || l.display === "inline") continue;
+      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) add("наезжает на соседа", kids[i]);
+    }
+    if (/^(BUTTON|A)$/.test(x.tagName) && boxed && x.parentElement) { const q = x.parentElement.getBoundingClientRect(), t = cs(x.parentElement); if (t.display !== "contents" && t.overflowX === "visible" && !/absolute|fixed/.test(s.position) && b.right > q.right + 2 && !clip(x, b)) add("кнопка за краем", x); }
+  }
+  return JSON.stringify([...out]);
+})()`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Перевод: на экранах lang=en собираем видимый текст, оставшийся по-русски. Тексты писем, поля ввода и
 // данные подставного сервера (имена, темы писем — они и не переводятся) не считаются
@@ -211,6 +246,10 @@ async function shoot([name, qs, [w, h], act]) {
     }
     const shot = await cmd("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
+    {
+      const r = await cmd("Runtime.evaluate", { expression: LAY_RUN, returnByValue: true }), v = r.result && r.result.result && r.result.result.value;
+      if (v) for (const t of JSON.parse(v)) LAYOUT.push([t, name]); else errs.push("проверка вёрстки: " + JSON.stringify(r.result).slice(0, 300));
+    }
     if (AXE) {
       await cmd("Runtime.evaluate", { expression: AXE });
       const r = await cmd("Runtime.evaluate", { expression: AXE_RUN, awaitPromise: true, returnByValue: true });
@@ -224,8 +263,8 @@ async function shoot([name, qs, [w, h], act]) {
 }
 
 let bad = 0;
-// Сколько экранов снимать сразу: четверть ядер, не больше 6 (на слабой машине — по одному); задать самому — UI_JOBS=N
-const JOBS = Math.max(1, Number(process.env.UI_JOBS) || Math.min(6, Math.floor(cpus().length / 4))), queue = SC.filter((x) => x[0].includes(want));
+// Сколько экранов снимать сразу: на машине от 16 ядер — 12, иначе четверть ядер (на слабой — по одному); задать самому — UI_JOBS=N
+const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => x[0].includes(want));
 await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) {
   let errs;
   try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
@@ -238,6 +277,11 @@ if (AXE) {
 if (SC.some((x) => x[0].includes(want) && /lang=en/.test(x[1]))) {
   writeFileSync(join(OUT, "i18n.txt"), [...I18N].map(([t, s]) => `${t}\t${[...new Set(s)].join(", ")}`).sort().join("\n") + "\n");
   console.log(`Перевод: на английских экранах осталось по-русски фраз — ${I18N.size} (tests/ui/out/i18n.txt)`);
+}
+{
+  const by = new Map(); for (const [t, n] of LAYOUT) by.set(t, [...(by.get(t) || []), n]);
+  writeFileSync(join(OUT, "layout.txt"), [...by].map(([t, n]) => `${t}\t${n.join(", ")}`).sort().join("\n") + "\n");
+  console.log(`Вёрстка: замечаний — ${by.size} (tests/ui/out/layout.txt)`);
 }
 console.log(bad ? `Экранов с ошибками: ${bad}` : "Ошибок JS нет. Скриншоты: tests/ui/out");
 process.exit(bad ? 1 : 0);

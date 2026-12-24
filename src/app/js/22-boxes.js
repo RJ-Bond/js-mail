@@ -259,7 +259,7 @@ async function domSigSheet(doms, dom) {
 function domCard(d) {
   return '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824, "роздано ") : "") + "</div>" +
       '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
     '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
 }

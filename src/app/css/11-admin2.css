@@ -64,7 +64,7 @@
 .ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
 .ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
 .ckt .muted{font-size:12px}
-@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}}
+@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
 /* Кольцо DNS у домена в списке */
 .ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
 .ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}
@@ -112,7 +112,7 @@
 .acs button.on.open{background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 2px var(--warn)}.acs button.on.open .ico{color:var(--warn)}
 .acr{cursor:pointer}.acr .badge{position:static;margin-right:6px}
 /* «Статистика»: сравнение с прошлым месяцем и столбики по дням */
-.stc{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
+em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
 .stc.g{color:var(--ok)}.stc.b{color:var(--bad)}
 .sdh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;font-size:14px}
 .sdg{display:flex;align-items:flex-end;gap:3px;height:120px;padding-bottom:16px;position:relative}
@@ -130,6 +130,7 @@
 .ntn.new{background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .ntn .ntt{flex:none;font-size:11.5px;color:var(--mute);margin:2px 0 0 8px;font-variant-numeric:tabular-nums}
 #ntl{max-height:62vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.li>.ddr.sm{border-radius:50%}
 .ddr.sm{color:var(--ink);box-shadow:none;flex:none}.ddr.sm b{color:var(--ink)}
 /* Вход: подсказка для привязанного (дополнительного) ящика */
 .lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
@@ -181,10 +182,12 @@
   .m3l{height:calc(100vh - 90px)}
   .m3.fc{grid-template-columns:58px minmax(340px,500px) minmax(0,1fr)}
   .m3.fc .m3f .big{font-size:0;padding:12px 0;gap:0}.m3.fc .m3f .big .ico{width:20px;height:20px;margin:0}
+  .m3.fc .m3f{overflow-x:hidden;scrollbar-width:none}.m3.fc .accd{overflow:hidden}.m3.fc .accd>:not(.av){display:none}
+  .m3.fc .seg button .ico{margin:0}
   .m3.fc .msrch,.m3.fc .schb{display:none}
   .m3.fc .seg button{justify-content:center;padding-left:0;padding-right:0;position:relative}
   .m3.fc .seg .fn,.m3.fc .seg .fexp{display:none}
-  .m3.fc .seg .cnt{position:absolute;top:2px;right:4px;margin:0;font-size:10px;padding:0 4px}
+  .m3.fc .seg .cnt{position:absolute;top:0;right:3px;margin:0;font-size:10px;line-height:14px;min-width:0;height:14px;padding:0 3px}
   .m3.fc .seg button.fd{padding-left:0}.m3.fc .seg button.fd:before{display:none}
   .m3fcb .ico{transform:rotate(180deg);transition:transform .2s}.m3.fc .m3fcb .ico{transform:none}
 }

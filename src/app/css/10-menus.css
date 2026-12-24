@@ -38,6 +38,7 @@
 .cfgl{display:flex;align-items:center;gap:12px}
 .cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cfgl .t .muted{font-size:13px}
+@media (max-width:480px){.cfgl{flex-wrap:wrap}.cfgl .t{flex:1 1 calc(100% - 60px)}.cfgl>button.sec{flex:1 1 100%}}
 /* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
 .cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
@@ -52,7 +53,7 @@
 .lcd.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
 .lcd.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
 .lcc .dng{color:var(--bad)}
-.lcc button.dngf{background:var(--bad);color:#fff;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)}
+.lcc .btns>button.dngf{background:var(--bad);color:#fff;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)}
 .lcc.lcgo{opacity:0;transform:scale(.98);transition:opacity .35s,transform .35s}
 .lcw{max-width:520px;margin:24px auto}
 .lcp{text-align:left}
@@ -76,6 +77,8 @@
 /* Привязанный ящик: значок в списке, строка в карточке */
 .lnkc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px 1px 5px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:11.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
 .lnkc .ico{width:12px;height:12px;margin:0}
+.a>.lnkc,.a>.pill{vertical-align:middle;margin-left:8px;position:relative;top:-1px}
+.btns>a.btn{gap:7px}
 .bxl .k{display:inline-flex;align-items:center;gap:6px}
 .bxl .k .ico{width:15px;height:15px;margin:0}
 .nmine{margin-top:12px}
@@ -83,6 +86,7 @@
 /* Админка: очередь, «Где письмо?», IP, восстановление, что нового, статистика, журнал, уведомления */
 @media (max-width:899px){.sbg[data-g=rep]{display:none}}
 .qli{align-items:flex-start}.qli .ib{flex:none}
+@media (max-width:599px){.qli{flex-wrap:wrap}.qli .t{flex:1 1 calc(100% - 60px)}.qli .t+.ib{margin-left:auto}}
 .qerr{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:13px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .qerr .muted{font-size:12px}
 .trq{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.trq input{flex:1 1 220px;min-width:0}.trq select{flex:0 0 auto;width:auto}
@@ -105,10 +109,10 @@
 .rpg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media (max-width:899px){.rpg{grid-template-columns:1fr}}
 .rpl{display:flex;flex-direction:column;gap:7px}
-.rpr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
-.rpa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr b{font-variant-numeric:tabular-nums}
+.rpr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 64px;gap:10px;align-items:center;font-size:13.5px}
+.rpa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .rpb{height:8px;border-radius:5px;background:var(--bg);overflow:hidden}.rpb i{display:block;height:100%;border-radius:5px}
-.auf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf select{width:auto}.auf input{flex:1 1 200px;min-width:0}
+.auf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf select,.auf .fsel,.trq .fsel{width:auto}.auf input{flex:1 1 200px;min-width:0}
 .ntp{width:100%;background:none;box-shadow:none;text-align:left;color:inherit;padding:10px 0}
 .ntn.new .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:middle}
 .ntt{font-size:12px;margin-top:2px}

@@ -44,7 +44,7 @@
 .accb>svg{flex:none;width:18px;height:18px;opacity:.6}
 .accb .seg{margin:0;flex-wrap:nowrap}
 .accb .seg button{white-space:nowrap}
-.row2{display:flex;gap:8px;align-items:center}.row2 select{flex:1;min-width:0}
+.row2{display:flex;gap:8px;align-items:center}.row2 select,.row2>.fsel{flex:1;width:auto;min-width:0}.row2>button:not(.fsel){flex:none;white-space:nowrap}
 .sgl{display:flex;align-items:center;gap:12px;margin:10px 0 2px;flex-wrap:wrap}
 .sgi{min-height:44px;min-width:120px;display:flex;align-items:center;padding:6px 10px;border-radius:12px;background:var(--tint)}
 .sgi img{max-height:56px;max-width:200px;display:block}
@@ -235,13 +235,13 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .fbh>.chev{width:16px;height:16px;margin:0;color:var(--mute);transform:rotate(90deg);transition:transform .2s}
 .fbg.open .fbh>.chev{transform:rotate(-90deg)}
 .fbg:not(.open) .fbl{display:none}
-.wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px}
+.wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px;margin:0 5px 0 0}
 /* «Откуда входили за месяц» */
-.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px 92px;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .lmr .t{display:grid;min-width:0}.lmr b{font-size:13.5px;display:flex;align-items:center;gap:6px}.lmr b .ico{width:15px;height:15px;color:var(--acc)}
 .lmr small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lmb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.lmb i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
-.lmr .muted{font-size:12px;white-space:nowrap}
+.lmr .muted{font-size:12px;white-space:nowrap;text-align:right}
 /* Карточка ящика: приветствие слева, цифры справа; адрес не повторяем, если он уже на ленте ящиков */
 .mcdt{display:flex;align-items:center;gap:8px}
 .mcdt .mcflip{margin-left:0;font-size:12px;padding:3px 9px}

@@ -50,8 +50,10 @@ textarea{min-height:80px;resize:vertical}
 .center{text-align:center;padding:40px 10px;color:var(--mute)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:14px;z-index:10;max-width:90%}
 .switch{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.chead h2{margin:0}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+a{color:var(--acc)}
+.chead h2,.card .chead h2{margin:0;min-width:0}
+.chead>button{flex:none;white-space:nowrap}
 .chead h2{white-space:nowrap}.chead .fsel{width:auto;flex:none;min-width:170px;margin:0 0 0 12px}
 .mini{display:inline-flex;background:var(--bg)}
 .mini button{background:none;color:var(--mute);padding:5px 10px;font-size:12px}

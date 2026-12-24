@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.52"
+JS_VERSION="1.36.53"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4968,8 +4968,10 @@ textarea{min-height:80px;resize:vertical}
 .center{text-align:center;padding:40px 10px;color:var(--mute)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:14px;z-index:10;max-width:90%}
 .switch{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.chead h2{margin:0}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+a{color:var(--acc)}
+.chead h2,.card .chead h2{margin:0;min-width:0}
+.chead>button{flex:none;white-space:nowrap}
 .chead h2{white-space:nowrap}.chead .fsel{width:auto;flex:none;min-width:170px;margin:0 0 0 12px}
 .mini{display:inline-flex;background:var(--bg)}
 .mini button{background:none;color:var(--mute);padding:5px 10px;font-size:12px}
@@ -5566,7 +5568,7 @@ h2+.up{border-top:0}
   .fab span{display:inline;font-weight:700;font-size:15px}
   header{padding-left:max(22px,calc((100vw - 1164px) / 2));padding-right:max(22px,calc((100vw - 1192px) / 2))}
   .hx{display:flex;align-items:center;gap:8px}
-  .hs{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;height:38px;width:240px}
+  .hs{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;height:38px;width:272px}
   .hs .ico{width:16px;height:16px;color:var(--mute)}
   .hs input{border:0;background:none;padding:0;height:36px;margin:0;box-shadow:none;outline:none;font-size:14px;width:100%}
   .hb{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-size:13.5px;font-weight:600}
@@ -6674,7 +6676,7 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .accb>svg{flex:none;width:18px;height:18px;opacity:.6}
 .accb .seg{margin:0;flex-wrap:nowrap}
 .accb .seg button{white-space:nowrap}
-.row2{display:flex;gap:8px;align-items:center}.row2 select{flex:1;min-width:0}
+.row2{display:flex;gap:8px;align-items:center}.row2 select,.row2>.fsel{flex:1;width:auto;min-width:0}.row2>button:not(.fsel){flex:none;white-space:nowrap}
 .sgl{display:flex;align-items:center;gap:12px;margin:10px 0 2px;flex-wrap:wrap}
 .sgi{min-height:44px;min-width:120px;display:flex;align-items:center;padding:6px 10px;border-radius:12px;background:var(--tint)}
 .sgi img{max-height:56px;max-width:200px;display:block}
@@ -6865,13 +6867,13 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .fbh>.chev{width:16px;height:16px;margin:0;color:var(--mute);transform:rotate(90deg);transition:transform .2s}
 .fbg.open .fbh>.chev{transform:rotate(-90deg)}
 .fbg:not(.open) .fbl{display:none}
-.wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px}
+.wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px;margin:0 5px 0 0}
 /* «Откуда входили за месяц» */
-.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px 92px;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .lmr .t{display:grid;min-width:0}.lmr b{font-size:13.5px;display:flex;align-items:center;gap:6px}.lmr b .ico{width:15px;height:15px;color:var(--acc)}
 .lmr small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lmb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.lmb i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
-.lmr .muted{font-size:12px;white-space:nowrap}
+.lmr .muted{font-size:12px;white-space:nowrap;text-align:right}
 /* Карточка ящика: приветствие слева, цифры справа; адрес не повторяем, если он уже на ленте ящиков */
 .mcdt{display:flex;align-items:center;gap:8px}
 .mcdt .mcflip{margin-left:0;font-size:12px;padding:3px 9px}
@@ -7132,7 +7134,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 /* Редактор: подпись бледным блоком, «От кого» */
 .csgb{position:relative;margin:2px 0 8px;padding:8px 12px 8px 14px;border-left:3px solid var(--line);color:var(--mute);font-size:13.5px;opacity:.8;overflow-wrap:anywhere}
 .csgb .csgl{display:block;font-size:12px}
-.csgb .lnk{font-size:12px;margin-top:4px;padding:0}
+.csgb .lnk{background:none;box-shadow:none;color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
 #csig{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #csig select{width:auto;max-width:100%;margin:0;padding:4px 30px 4px 10px;font-size:13px;border-radius:9px}
 #csig a{margin-left:4px}
@@ -7255,6 +7257,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .cfgl{display:flex;align-items:center;gap:12px}
 .cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cfgl .t .muted{font-size:13px}
+@media (max-width:480px){.cfgl{flex-wrap:wrap}.cfgl .t{flex:1 1 calc(100% - 60px)}.cfgl>button.sec{flex:1 1 100%}}
 /* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
 .cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
@@ -7269,7 +7272,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lcd.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
 .lcd.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
 .lcc .dng{color:var(--bad)}
-.lcc button.dngf{background:var(--bad);color:#fff;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)}
+.lcc .btns>button.dngf{background:var(--bad);color:#fff;box-shadow:0 10px 22px -10px rgba(225,29,72,.6)}
 .lcc.lcgo{opacity:0;transform:scale(.98);transition:opacity .35s,transform .35s}
 .lcw{max-width:520px;margin:24px auto}
 .lcp{text-align:left}
@@ -7293,6 +7296,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 /* Привязанный ящик: значок в списке, строка в карточке */
 .lnkc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px 1px 5px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:11.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
 .lnkc .ico{width:12px;height:12px;margin:0}
+.a>.lnkc,.a>.pill{vertical-align:middle;margin-left:8px;position:relative;top:-1px}
+.btns>a.btn{gap:7px}
 .bxl .k{display:inline-flex;align-items:center;gap:6px}
 .bxl .k .ico{width:15px;height:15px;margin:0}
 .nmine{margin-top:12px}
@@ -7300,6 +7305,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 /* Админка: очередь, «Где письмо?», IP, восстановление, что нового, статистика, журнал, уведомления */
 @media (max-width:899px){.sbg[data-g=rep]{display:none}}
 .qli{align-items:flex-start}.qli .ib{flex:none}
+@media (max-width:599px){.qli{flex-wrap:wrap}.qli .t{flex:1 1 calc(100% - 60px)}.qli .t+.ib{margin-left:auto}}
 .qerr{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:13px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .qerr .muted{font-size:12px}
 .trq{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.trq input{flex:1 1 220px;min-width:0}.trq select{flex:0 0 auto;width:auto}
@@ -7322,10 +7328,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .rpg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media (max-width:899px){.rpg{grid-template-columns:1fr}}
 .rpl{display:flex;flex-direction:column;gap:7px}
-.rpr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
-.rpa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr b{font-variant-numeric:tabular-nums}
+.rpr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 64px;gap:10px;align-items:center;font-size:13.5px}
+.rpa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .rpb{height:8px;border-radius:5px;background:var(--bg);overflow:hidden}.rpb i{display:block;height:100%;border-radius:5px}
-.auf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf select{width:auto}.auf input{flex:1 1 200px;min-width:0}
+.auf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf select,.auf .fsel,.trq .fsel{width:auto}.auf input{flex:1 1 200px;min-width:0}
 .ntp{width:100%;background:none;box-shadow:none;text-align:left;color:inherit;padding:10px 0}
 .ntn.new .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:middle}
 .ntt{font-size:12px;margin-top:2px}
@@ -7528,7 +7534,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
 .ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
 .ckt .muted{font-size:12px}
-@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}}
+@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
 /* Кольцо DNS у домена в списке */
 .ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
 .ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}
@@ -7576,7 +7582,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .acs button.on.open{background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 2px var(--warn)}.acs button.on.open .ico{color:var(--warn)}
 .acr{cursor:pointer}.acr .badge{position:static;margin-right:6px}
 /* «Статистика»: сравнение с прошлым месяцем и столбики по дням */
-.stc{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
+em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:4px}
 .stc.g{color:var(--ok)}.stc.b{color:var(--bad)}
 .sdh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;font-size:14px}
 .sdg{display:flex;align-items:flex-end;gap:3px;height:120px;padding-bottom:16px;position:relative}
@@ -7594,6 +7600,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ntn.new{background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .ntn .ntt{flex:none;font-size:11.5px;color:var(--mute);margin:2px 0 0 8px;font-variant-numeric:tabular-nums}
 #ntl{max-height:62vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.li>.ddr.sm{border-radius:50%}
 .ddr.sm{color:var(--ink);box-shadow:none;flex:none}.ddr.sm b{color:var(--ink)}
 /* Вход: подсказка для привязанного (дополнительного) ящика */
 .lglnk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:13px;line-height:1.45;text-align:left;animation:pop .25s ease}
@@ -7645,10 +7652,12 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
   .m3l{height:calc(100vh - 90px)}
   .m3.fc{grid-template-columns:58px minmax(340px,500px) minmax(0,1fr)}
   .m3.fc .m3f .big{font-size:0;padding:12px 0;gap:0}.m3.fc .m3f .big .ico{width:20px;height:20px;margin:0}
+  .m3.fc .m3f{overflow-x:hidden;scrollbar-width:none}.m3.fc .accd{overflow:hidden}.m3.fc .accd>:not(.av){display:none}
+  .m3.fc .seg button .ico{margin:0}
   .m3.fc .msrch,.m3.fc .schb{display:none}
   .m3.fc .seg button{justify-content:center;padding-left:0;padding-right:0;position:relative}
   .m3.fc .seg .fn,.m3.fc .seg .fexp{display:none}
-  .m3.fc .seg .cnt{position:absolute;top:2px;right:4px;margin:0;font-size:10px;padding:0 4px}
+  .m3.fc .seg .cnt{position:absolute;top:0;right:3px;margin:0;font-size:10px;line-height:14px;min-width:0;height:14px;padding:0 3px}
   .m3.fc .seg button.fd{padding-left:0}.m3.fc .seg button.fd:before{display:none}
   .m3fcb .ico{transform:rotate(180deg);transition:transform .2s}.m3.fc .m3fcb .ico{transform:none}
 }
@@ -7970,6 +7979,30 @@ details.mkeys:not([open])>b{display:none}
 .pvi .tic{flex:none}
 .pvi b{display:block;font-size:14.5px}
 .pvi p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}
+
+/* Аудит вёрстки: мелочи, видные на многих экранах */
+/* Под открытой во весь экран «Почтой» остаётся прежний раздел — его прокрутка не должна быть видна */
+body:has(>.page.full){overflow:hidden}
+/* Полоса под «0 ✓ норма» не прижимается к цифре */
+.kpis .tile>.nr{margin-bottom:6px}
+.sheet .mmenu.accl button.mut .ico{margin:0 4px 0 9px}
+.ask .btns button{padding-left:8px;padding-right:8px;white-space:nowrap}
+@media (min-width:900px){
+  /* Меню администратора: подписи всех разделов на одной линии */
+  .tabs button[data-t]>b{width:20px;justify-content:center}
+  /* «Вход с нового места» на широком экране — в одну полосу, а не полупустой карточкой */
+  #main[data-v=my]>#mylc{display:grid;gap:12px;margin-bottom:12px}
+  body:not(.split) #main[data-v=my]>#mylc{margin-bottom:-4px}
+  #main[data-v=my]>#mylc>.lcc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0!important}
+  #main[data-v=my]>#mylc>.lcc h2{flex:1 1 100%;margin:0}
+  #main[data-v=my]>#mylc>.lcc .btns{margin:0 0 0 auto}
+}
+@media (max-width:480px){.seg.fit button{font-size:13px}.seg.fit:has(>:nth-child(3):last-child) button{font-size:12.5px;padding-left:2px;padding-right:2px;letter-spacing:-.02em}}
+@media (max-width:599px){.chead h2{white-space:normal}}
+/* Значки рядом с адресом в таблице ящиков — вровень со строкой */
+td .lnkc,td .pill{vertical-align:middle;margin-left:8px}
+/* Флаг страны текстом: в Windows вместо картинки видны буквы — без рамки и не вплотную к адресу */
+span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 </style>
 </head>
 <body>
@@ -8581,10 +8614,10 @@ document.addEventListener("click", (ev) => {
   toast(x.dataset.mxn ? "MAX · " + x.dataset.mxn : "MAX");
 }, true);
 const ago = (ts) => { if (!ts) return "никогда"; const s = Date.now() / 1000 - ts; if (s < 3600) return Math.max(1, Math.round(s / 60)) + " мин назад"; if (s < 86400) return Math.round(s / 3600) + " ч назад"; return Math.round(s / 86400) + " дн. назад"; };
-function usage(u, q) {
+function usage(u, q, pre) {
   if (!(q > 0)) return '<div class="muted">' + fmtB(u) + " · без ограничения</div>";
   const p = pct(u, q);
-  return '<div class="muted">' + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
+  return '<div class="muted">' + (pre || "") + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
 }
 
 let RANGE = Number(sget(LS, "jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
@@ -9437,7 +9470,7 @@ Object.assign(EN, { "Сеть и спам-листы": "Network and blocklists",
   "Как мы храним данные": "How we store data", "Где письма": "Where emails are", "Резервные копии": "Backups", "Что видит администратор": "What the admin sees", "Что уходит наружу": "What leaves the server", "Удаление": "Deletion", "Нашли уязвимость?": "Found a vulnerability?",
   "Этот пароль есть в базах утечек — его подбирают первым. Придумайте другой": "This password is in breach databases — it gets guessed first. Choose another one",
   "Нет связи с сервером — показано сохранённое на этом устройстве": "No connection to the server — showing what is saved on this device" });
-Object.assign(EN, { "Поиск: ящик, человек, раздел…": "Search: mailbox, person, section…", "Ничего не нашлось": "Nothing found", "раздел": "section", "ящик": "mailbox", "журнал": "log", "Запустить": "Run", "Общий ящик": "Shared mailbox", "один адрес на нескольких человек": "one address for several people", "Новость": "News", "в мини-приложении, на сайте и в MAX": "in the mini app, on the site and in MAX", "Откуда входили за месяц": "Where you signed in from this month", "Входов не было": "No sign-ins", "локальная сеть": "local network", "неизвестный провайдер": "unknown provider", "Только письма от людей": "Only emails from people", "без рассылок, магазинов и автоматических писем": "no newsletters, shops or automated emails", "адрес выберете при создании": "you choose the address when creating", "Обновления": "Updates" });
+Object.assign(EN, { "ждут": "waiting", "ждут отправки": "waiting to be sent", "Поиск: ящик, человек, раздел…": "Search: mailbox, person, section…", "Ничего не нашлось": "Nothing found", "раздел": "section", "ящик": "mailbox", "журнал": "log", "Запустить": "Run", "Общий ящик": "Shared mailbox", "один адрес на нескольких человек": "one address for several people", "Новость": "News", "в мини-приложении, на сайте и в MAX": "in the mini app, on the site and in MAX", "Откуда входили за месяц": "Where you signed in from this month", "Входов не было": "No sign-ins", "локальная сеть": "local network", "неизвестный провайдер": "unknown provider", "Только письма от людей": "Only emails from people", "без рассылок, магазинов и автоматических писем": "no newsletters, shops or automated emails", "адрес выберете при создании": "you choose the address when creating", "Обновления": "Updates" });
 const ENR = [
   [/^(\d+) мин назад$/, "$1 min ago"], [/^(\d+) ч назад$/, "$1 h ago"], [/^(\d+) дн\. назад$/, (m, n) => n + (n === "1" ? " day ago" : " days ago")], [/^только что$/, "just now"],
   [/^(\d+(?:[.,]\d+)?) ?(ГБ|МБ|КБ|Б)$/, (m, n, u) => n + " " + { "ГБ": "GB", "МБ": "MB", "КБ": "KB", "Б": "B" }[u]], [/^≈(.+)$/, (m, x) => "≈" + enTr(x)],
@@ -10837,7 +10870,7 @@ async function domSigSheet(doms, dom) {
 function domCard(d) {
   return '<div class="card"><div class="chead"><h2>Почтовые домены: ' + d.domains.length + '</h2></div><div class="list">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="li" data-dom="' + e(x) + '"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x) + '</div><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + (q.lim ? " · роздано " + fmtB(q.alloc) + " из " + q.lim + " ГБ" : "") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824) : "") + "</div>" +
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + "</div>" + (q.lim ? usage(q.alloc, q.lim * 1073741824, "роздано ") : "") + "</div>" +
       '<button class="sec ddb" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS</button>" + ic("chev", "chev") + "</div>"; }).join("") +
     '</div><div class="btns"><button class="sec" id="dadd">' + ic("plus") + 'Добавить домен</button><button class="sec" id="dsig">' + ic("pen") + 'Подпись домена</button><button class="sec" data-bot2="e/domains">' + ic("list") + "Все домены</button><button class=\"sec\" id=\"ddall\">" + ic("globe") + "DNS-записи</button></div></div>";
 }

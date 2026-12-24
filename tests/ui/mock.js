@@ -20,7 +20,7 @@
     dash: {
       services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
-      health: { ts: now - 1800, n: 0, stale: false, problems: [], cats: "" }, queue: 0, people: { requests: 1, users: 4 },
+      health: { ts: now - 1800, n: 0, stale: false, problems: [], cats: "" }, queue: 2, people: { requests: 1, users: 4 },
       backup: { conf: true, last: now - 7200 }, ssl: 62, version: "__JSV__", newv: "", uptime: "12 дн. 3 ч",
       mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: null, dparts: null,
       lupd: { cont: now - 86400 * 3, self: now - 86400 }, wm: { rc: true, label: "Roundcube", url: "https://webmail.example.com" },

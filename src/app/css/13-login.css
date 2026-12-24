@@ -166,3 +166,27 @@ details.mkeys:not([open])>b{display:none}
 .pvi .tic{flex:none}
 .pvi b{display:block;font-size:14.5px}
 .pvi p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}
+
+/* Аудит вёрстки: мелочи, видные на многих экранах */
+/* Под открытой во весь экран «Почтой» остаётся прежний раздел — его прокрутка не должна быть видна */
+body:has(>.page.full){overflow:hidden}
+/* Полоса под «0 ✓ норма» не прижимается к цифре */
+.kpis .tile>.nr{margin-bottom:6px}
+.sheet .mmenu.accl button.mut .ico{margin:0 4px 0 9px}
+.ask .btns button{padding-left:8px;padding-right:8px;white-space:nowrap}
+@media (min-width:900px){
+  /* Меню администратора: подписи всех разделов на одной линии */
+  .tabs button[data-t]>b{width:20px;justify-content:center}
+  /* «Вход с нового места» на широком экране — в одну полосу, а не полупустой карточкой */
+  #main[data-v=my]>#mylc{display:grid;gap:12px;margin-bottom:12px}
+  body:not(.split) #main[data-v=my]>#mylc{margin-bottom:-4px}
+  #main[data-v=my]>#mylc>.lcc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0!important}
+  #main[data-v=my]>#mylc>.lcc h2{flex:1 1 100%;margin:0}
+  #main[data-v=my]>#mylc>.lcc .btns{margin:0 0 0 auto}
+}
+@media (max-width:480px){.seg.fit button{font-size:13px}.seg.fit:has(>:nth-child(3):last-child) button{font-size:12.5px;padding-left:2px;padding-right:2px;letter-spacing:-.02em}}
+@media (max-width:599px){.chead h2{white-space:normal}}
+/* Значки рядом с адресом в таблице ящиков — вровень со строкой */
+td .lnkc,td .pill{vertical-align:middle;margin-left:8px}
+/* Флаг страны текстом: в Windows вместо картинки видны буквы — без рамки и не вплотную к адресу */
+span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}

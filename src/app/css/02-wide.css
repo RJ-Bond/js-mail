@@ -60,7 +60,7 @@ h2+.up{border-top:0}
   .fab span{display:inline;font-weight:700;font-size:15px}
   header{padding-left:max(22px,calc((100vw - 1164px) / 2));padding-right:max(22px,calc((100vw - 1192px) / 2))}
   .hx{display:flex;align-items:center;gap:8px}
-  .hs{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;height:38px;width:240px}
+  .hs{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;height:38px;width:272px}
   .hs .ico{width:16px;height:16px;color:var(--mute)}
   .hs input{border:0;background:none;padding:0;height:36px;margin:0;box-shadow:none;outline:none;font-size:14px;width:100%}
   .hb{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-size:13.5px;font-weight:600}

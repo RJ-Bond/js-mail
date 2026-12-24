@@ -227,7 +227,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 /* Редактор: подпись бледным блоком, «От кого» */
 .csgb{position:relative;margin:2px 0 8px;padding:8px 12px 8px 14px;border-left:3px solid var(--line);color:var(--mute);font-size:13.5px;opacity:.8;overflow-wrap:anywhere}
 .csgb .csgl{display:block;font-size:12px}
-.csgb .lnk{font-size:12px;margin-top:4px;padding:0}
+.csgb .lnk{background:none;box-shadow:none;color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
 #csig{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #csig select{width:auto;max-width:100%;margin:0;padding:4px 30px 4px 10px;font-size:13px;border-radius:9px}
 #csig a{margin-left:4px}

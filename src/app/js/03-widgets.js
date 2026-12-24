@@ -25,10 +25,10 @@ document.addEventListener("click", (ev) => {
   toast(x.dataset.mxn ? "MAX · " + x.dataset.mxn : "MAX");
 }, true);
 const ago = (ts) => { if (!ts) return "никогда"; const s = Date.now() / 1000 - ts; if (s < 3600) return Math.max(1, Math.round(s / 60)) + " мин назад"; if (s < 86400) return Math.round(s / 3600) + " ч назад"; return Math.round(s / 86400) + " дн. назад"; };
-function usage(u, q) {
+function usage(u, q, pre) {
   if (!(q > 0)) return '<div class="muted">' + fmtB(u) + " · без ограничения</div>";
   const p = pct(u, q);
-  return '<div class="muted">' + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
+  return '<div class="muted">' + (pre || "") + fmtB(u) + " из " + fmtB(q) + " (" + p + '%)</div><div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>';
 }
 
 let RANGE = Number(sget(LS, "jsm_range")) === 7 ? 7 : 30, MAILDAYS = [];
