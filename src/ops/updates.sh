@@ -500,6 +500,41 @@ do_self_update() (
 )
 
 
+# ---- Итог обновления js-mail — сообщением в MAX --------------------------------
+# post-update новой версии оставляет метку, а бот (раз в минуту) через 90 секунд, когда службы поднялись,
+# присылает короткий итог: что обновлено и всё ли работает. Не работает что-то — это уже тревога.
+PU_MARK="$BASE_DIR/post-update-notice"   # время \t прежняя версия \t новая \t что не обновилось
+post_update_mark() { # [ЧТО НЕ ОБНОВИЛОСЬ]
+  local prev
+  prev=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$SELF_PATH.bak" 2>/dev/null | head -n 1)
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${prev:-}" "$JS_VERSION" "${1:-}" >"$PU_MARK" 2>/dev/null || true
+}
+post_update_notice() {
+  local ts prev cur fails c n bad="" total=0 up=0 q="" msg
+  local -a lines=()
+  [[ -r "$PU_MARK" ]] || return 0
+  IFS=$'\t' read -r ts prev cur fails <"$PU_MARK" || true
+  if [[ "$cur" != "$JS_VERSION" || ! "$ts" =~ ^[0-9]+$ ]]; then rm -f "$PU_MARK"; return 0; fi
+  (( $(date +%s) - ts >= 90 )) || return 0
+  rm -f "$PU_MARK"
+  for c in stalwart-mail:Почта npm:NPM; do
+    n="${c#*:}"; c="${c%%:*}"; total=$((total + 1))
+    if container_running "$c"; then up=$((up + 1)); else bad+="${bad:+, }$n"; fi
+  done
+  if systemctl is-enabled --quiet fail2ban 2>/dev/null; then
+    total=$((total + 1))
+    if systemctl is-active --quiet fail2ban; then up=$((up + 1)); else bad+="${bad:+, }Fail2ban"; fi
+  fi
+  if st_has_auth 2>/dev/null; then q=$(st_count QueuedMessage 2>/dev/null || true); fi
+  lines+=("🏷️ <b>${prev:+$prev → }$cur</b>" "")
+  if [[ -z "$bad" ]]; then lines+=("✅ Службы работают: $up из $total"); else lines+=("🛑 Не работают: <b>$(h "$bad")</b>"); fi
+  [[ ! "$q" =~ ^[0-9]+$ ]] || lines+=("📬 Очередь отправки: $q")
+  [[ -z "$fails" ]] || lines+=("⚠️ Не обновилось при донастройке: $(h "$fails")")
+  lines+=("" "Полную проверку — кнопкой ниже.")
+  msg=$(mx_msg "$([[ -z "$bad" && -z "$fails" ]] && echo 🔄 || echo ⚠️)" "JS Mail обновлён" "${lines[@]}")
+  max_send "$msg" "$(kb "$(kb_row "🩺 Проверить|health" "🏠 Панель|menu")")" >/dev/null 2>&1 || true
+}
+
 # ----------------------------------------------------------------------------
 # Обновления Debian: что ждёт установки (и сколько из них — безопасность), нужна ли перезагрузка.
 # Проверка — раз в 6 часов из js-mail health (apt-get update + пробный upgrade), результат в кэше

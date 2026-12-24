@@ -275,6 +275,7 @@ bot_run() {
       ( mail_stats_scan ) >>"$BOT_LOG" 2>&1
       ( digest_flush ) >/dev/null 2>&1
       ( login_scan ) >/dev/null 2>&1
+      ( post_update_notice ) >/dev/null 2>&1
       ( mailwatch_tick ) >/dev/null 2>&1
       ( sched_tick ) >>"$BOT_LOG" 2>&1
       ( snooze_tick ) >>"$BOT_LOG" 2>&1

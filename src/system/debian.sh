@@ -241,6 +241,8 @@ do_post_update() {
   npm_hsts_all >/dev/null 2>&1 || true
   # QR-коды приглашений в панели
   command -v qrencode >/dev/null 2>&1 || timeout 300 apt-get install -y qrencode >/dev/null 2>&1 || true
+  # Итог обновления придёт в MAX сам, когда службы поднимутся (см. post_update_notice)
+  post_update_mark "$(IFS=,; printf '%s' "${pfails[*]}" | sed 's/,/, /g')"
   if (( ${#pfails[@]} )); then
     local f; for f in "${pfails[@]}"; do warn "Не обновилось: $f"; done
     return 1
