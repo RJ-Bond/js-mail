@@ -1,5 +1,5 @@
 // Свой код — в своей области: скрипт MAX объявляет глобальные e, d, f
-(() => {
+window.JSMRUN(() => {
 "use strict";
 const W = window.WebApp || null;
 const $ = (s) => document.querySelector(s);

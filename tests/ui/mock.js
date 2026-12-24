@@ -22,7 +22,7 @@
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
       health: { ts: now - 1800, n: 0, stale: false, problems: [], cats: "" }, queue: 2, people: { requests: 1, users: 4 },
       backup: { conf: true, last: now - 7200 }, ssl: 62, version: "__JSV__", newv: "", uptime: "12 дн. 3 ч",
-      mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: null, dparts: null,
+      mail: { days: days, month: { in: 312, out: 97, spam: 41, ban: 12 } }, diskh: [], upd: [], job: null, sys: null, sec: { ban: 3, fail: 17, logins: 42, ips: 9, blocked: 5, newl: [{ ts: now - 3600, a: "anna@example.com", ip: "198.51.100.23", org: "Example Telecom" }] }, dparts: null,
       lupd: { cont: now - 86400 * 3, self: now - 86400 }, wm: { rc: true, label: "Roundcube", url: "https://webmail.example.com" },
     },
     boxes: { boxes: boxes, domains: P.has("twodom") ? ["example.com", "example.org"] : ["example.com"], quota: 5, dq: { "example.com": { def: 5, lim: 100 } }, disk: { used: 18e9, total: 40e9 } },
@@ -123,9 +123,9 @@
   R.myboxes = () => Object.assign({ cnt: { "admin@example.com": { un: 3, used: 1.2e9, q: 5368709120, lm: { id: "r2", ts: iso(3600), from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", seen: false } }, "anna@example.org": { un: 2, used: 2e8, q: 0, lm: { id: "q1", ts: iso(7200), from: "Книжный клуб", fe: "news@example.org", subj: "Встреча в четверг", seen: false } } } }, R.mylinks({}));
   const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
   // Экран бота для страниц настроек: у каждой свой раздел (раньше на всех был «Бэкапы»)
-  const BOTS = { "e/sec:mail": ["📮", "Почта", "Очередь отправки пуста.\nЛимит: 300 писем в час на ящик.", [["📤 Очередь", "e/queue"], ["⚙️ Лимиты", "e/lim"]]],
+  const BOTS = { "e/sec:mail": ["📮", "Почта", "Ящики, домены, журнал, спам, тест доставки.", [["📋 Ящики", "e/boxes"], ["➕ Новый ящик", "e/wait:mbadd"], ["🌐 Домены", "e/domains"], ["📬 Очередь", "e/queue"], ["📜 Журнал", "e/log"], ["🗑️ Спам", "e/spam"], ["✉️ Тест доставки", "job:testsend"], ["✉️ Тест на адрес", "e/wait:sendto"], ["🙋 Пользователи и заявки", "e/users"], ["🎟 Приглашения", "e/inv"], ["📥 Перенос почты", "e/migrate"], ["📲 Инструкции", "u/help"]]],
     "e/sec:guard": ["🛡", "Защита", "Fail2ban следит за подбором паролей.\nСпам-листы: 3 подключено.", [["🚫 Блокировки", "e/unban"], ["📋 Спам-листы", "e/rbl"]]],
-    "e/sec:net": ["🌐", "Домены и DNS", "Почтовых доменов: 1.\nПорты 25, 465, 587, 993 открыты.", [["🔎 Проверить DNS", "e/dns"], ["🔌 Порты", "e/ports"]]],
+    "e/sec:net": ["🌐", "Домены и DNS", "Релей, DNS-записи, reg.ru, мониторинг, автонастройка программ, порты.", [["📤 Релей", "e/relay"], ["🌍 DNS-записи", "job:dns"], ["🔄 DNS reg.ru", "e/ddns"], ["🛰️ Мониторинг", "e/monitor"], ["🪄 Автонастройка", "job:clients"], ["🧰 Порты", "job:ports"], ["🚫 Спам-листы", "e/rbl"], ["🔒 MTA-STS", "e/mtasts"]]],
     "e/updates": ["🔄", "Обновления", "JS Mail и контейнеры свежие.\nDebian: есть 7 обновлений.", [["⬆️ Обновить Debian", "e/apt"]]],
     "e/ssl": ["🔒", "SSL", "Сертификат действует ещё 62 дня и продлевается сам.", [["🔁 Продлить сейчас", "e/ssl:renew"]]],
     "e/sec:notify": ["🔔", "Оповещения", "Присылаю в MAX: проблемы, бэкапы, входы с новых мест.", [["✏️ Что присылать", "e/ntf"]]],
@@ -173,7 +173,7 @@
     grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], since: "1 2026-12", prev: { in: 1620, out: 700, spam: 160, rcpt: 950, ban: 25 }, days: Array.from({ length: 21 }, (_, i) => ({ d: i + 1, in: 60 + ((i * 37) % 50), out: 20 + ((i * 13) % 25), spam: 5 + ((i * 7) % 12) })) });
   R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [
     { ts: now - 600, who: "Админ", act: "adm_boxadd", tx: "создал ящик", det: "petr@example.com" },
-    { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокировал IP", det: "unban" },
+    { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокировал IP", det: "203.0.113.77 · unban" },
     { ts: now - 90000, who: "Админ", act: "adm_mb:quota", tx: "изменил размер ящика", det: "anna@example.com · quota" }] });
   R.adm_notif = (a) => (a.op === "list" || !a.op ? { seen: now - 5000, unread: 2, list: [
     { ts: now - 1200, h: "⚠️ Вход в ящик с нового места", t: "ivan@example.com\nIP 203.0.113.45", lvl: "warn" },

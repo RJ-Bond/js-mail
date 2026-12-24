@@ -1,4 +1,4 @@
-})();
+});
 // Подсказки при наведении в стиле приложения вместо серых системных (только мышь)
 (() => {
   if (!window.matchMedia || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;

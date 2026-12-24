@@ -242,3 +242,13 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 .admd body.admm #main .kpis .tile .n{font-size:22px!important}
 .admd body.admm .ckp{gap:8px;margin-bottom:8px}.admd body.admm .ckt{padding:10px 12px}
 @media (min-width:900px){.admd body.admm #main[data-v=dash],.admd body.admm #main .dmain{gap:10px}}
+/* Поле и список в одной строке; цвет состояния на «Странице состояния» (1.36.55) */
+.row2>input{flex:3;width:auto;min-width:0}.row2>input~select,.row2>input~.fsel{flex:2}
+.status .ic.sok{background:var(--ok)}.status .ic.sbad{background:var(--bad)}.status .ic.swarn{background:var(--warn)}
+/* Полоска действий раздела, вкладки «Доступа», одинокая плитка */
+.bbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.bbar button{width:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;font-size:13.5px;white-space:nowrap}
+.bbar button .ico{width:16px;height:16px}
+@media (max-width:599px){.bbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bbar::-webkit-scrollbar{display:none}}
+.acp:not(.on),.acp .cfgst{display:none}.acp .cfgsub{margin-top:0}
+.ckt:only-child{max-width:340px}

@@ -51,7 +51,7 @@ function cfgExtra(k, el) {
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
   const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
   if (k === "c_upd") { newsCard(sub()); return newsAdmin(sub()); }
-  if (k === "c_access") { webHostCard(sub()); return dadmCard(sub()); }
+  if (k === "c_access") { webHostCard(el.querySelector("[data-ap=adr]")); return dadmCard(el.querySelector("[data-ap=dad]")); }
 }
 
 // Свой адрес панели (mail.example.ru): DNS-запись с проверкой, подключение фоновой задачей
@@ -359,10 +359,10 @@ async function vStats() {
   const months = r.months.includes(r.m) ? r.months : [r.m].concat(r.months);
   const top = (t, l, c, unit) => { const mx = Math.max(1, ...l.map((x) => x.n)); return '<div class="card"><h2>' + t + "</h2>" + (l.length ? '<div class="rpl">' + l.map((x) => '<div class="rpr"><span class="rpa">' + e(x.a) + '</span><span class="rpb"><i style="width:' + Math.max(2, Math.round((x.n / mx) * 100)) + "%;background:var(--" + c + ')"></i></span><b>' + (unit ? unit(x.n) : x.n) + "</b></div>").join("") + "</div>" : '<div class="muted">Пока нет данных.</div>') + "</div>"; };
   const t = r.tot, pv = r.prev, badUp = { spam: 1, ban: 1 };
-  // Сравнение с прошлым месяцем: ▲/▼ в процентах; рост спама и блокировок — красным
+  // Сравнение с прошлым месяцем: ▲/▼ в процентах; рост спама и блокировок — красным; меньше писем — не проблема, без цвета
   const cmp = (n, k) => { if (!pv || !pv[k]) return ""; const df = Math.round(((n - pv[k]) / pv[k]) * 100);
     if (!df) return '<em class="stc">= как в прошлом</em>';
-    return '<em class="stc ' + ((df > 0) === !badUp[k] ? "g" : "b") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "% к прошлому</em>"; };
+    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "% к прошлому</em>"; };
   // По дням: столбики «принято / отправлено / спам», подпись по наведению
   const dayChart = () => {
     const D = r.days || []; if (!D.length) return "";
@@ -395,9 +395,11 @@ async function vAudit() {
   // Строки по дням; значок и цвет — по смыслу: создано, удалено, защита, остальное
   let g = "";
   const row = (x) => {
+    // Служебное имя действия («quota», «unban») сервер пишет в подробности — в списке оно лишнее
+    const op = x.act.split(":")[1], det = String(x.det || "").split(" · ").filter((p) => p && p !== op).join(" · ");
     const k = auKind(x.act, x.tx), dn = dayGrp(new Date(x.ts * 1000).toISOString()), t = new Date(x.ts * 1000);
     const day = /^(Сегодня|Вчера)$/.test(dn) ? dn : fmtDay(x.ts), hd = day !== g ? '<div class="mgrp">' + day + "</div>" : ""; g = day;
-    return hd + '<div class="li" style="cursor:default"><span class="tic" style="--c:' + k[1] + '">' + ic(k[0]) + '</span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (x.det ? '<div class="muted">' + e(x.det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
+    return hd + '<div class="li" style="cursor:default"><span class="tic" style="--c:' + k[1] + '">' + ic(k[0]) + '</span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (det ? '<div class="muted">' + e(det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
   };
   M.innerHTML = '<div class="card">' +
     '<div class="auf"><select id="auw" data-t="Кто"><option value="">Все администраторы</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc">' + ic("down") + "CSV</button></div>" +

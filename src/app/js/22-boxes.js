@@ -274,6 +274,7 @@ function bindDom(M, d) {
   M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
   M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
   // Кольцо «готово N из M» у каждого домена — без захода внутрь; по нажатию — сразу экран DNS
+  let miss = 0;
   M.querySelectorAll("[data-dom]").forEach((li) => {
     const dom = li.dataset.dom, t = li.querySelector(".tic");
     call0("adm_domdns", { dom: dom }).then((r) => {
@@ -286,6 +287,9 @@ function bindDom(M, d) {
       rg.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(dom); };
       t.replaceWith(rg);
       const mu = li.querySelector(".muted"); if (mu && ok < req.length) mu.insertAdjacentHTML("afterbegin", '<span class="pill warn" style="margin-right:6px">DNS: не хватает ' + (req.length - ok) + "</span>");
+      // Проверка сервера смотрит не все записи: строка сверху не должна говорить «в порядке», когда у домена чего-то не хватает
+      miss += req.length - ok; const hd = M.querySelector(":scope>.cfgh");
+      if (miss && hd && !hd.classList.contains("bad")) { hd.className = "card cfgh warn"; hd.innerHTML = '<span class="tic" style="--c:var(--warn)">' + ic("clock") + '</span><div class="t">DNS: не хватает записей — ' + miss + "</div>"; }
     }).catch(() => {});
   });
   const dnsAll = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };

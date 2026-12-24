@@ -148,7 +148,7 @@ Object.assign(EN, { "Сеть и спам-листы": "Network and blocklists",
   "Из домашней сети всё открывается": "Everything opens from the home network", "Из домашней сети сайты и почта по домену не открываются": "Sites and mail by domain don't open from the home network", "Hairpin NAT ещё не проверялся": "Hairpin NAT not checked yet",
   "Домены (ссылки в письмах)": "Domains (links in emails)", "Журнал отправки": "Send log", "Фильтр: адрес или домен": "Filter: address or domain", "Писем нет": "No emails",
   "Письма, которые отправили ящики сервера: кому, когда и дошли ли. Текст писем не показывается.": "Emails sent by this server's mailboxes: to whom, when and whether they arrived. Email text is not shown.",
-  "доставлено": "delivered", "ждёт повтора": "will retry", "за сутки": "for a day", "за 3 дня": "for 3 days", "за неделю": "for a week",
+  "доставлено": "delivered", "ждёт повтора": "will retry", "за сутки": "last 24 hours", "за 3 дня": "for 3 days", "за неделю": "for a week",
   "Как мы храним данные": "How we store data", "Где письма": "Where emails are", "Резервные копии": "Backups", "Что видит администратор": "What the admin sees", "Что уходит наружу": "What leaves the server", "Удаление": "Deletion", "Нашли уязвимость?": "Found a vulnerability?",
   "Этот пароль есть в базах утечек — его подбирают первым. Придумайте другой": "This password is in breach databases — it gets guessed first. Choose another one",
   "Нет связи с сервером — показано сохранённое на этом устройстве": "No connection to the server — showing what is saved on this device" });
@@ -200,7 +200,8 @@ Object.assign(EN, {
   "только вы": "only you",
   "вы решаете": "you decide",
   "ящик сразу": "mailbox right away",
-  "Записи DNS в порядке": "DNS records are fine",
+  "Помощники": "Assistants", "Заблокировано IP": "IPs blocked", "заблокировано IP": "IPs blocked", "Неудачных входов": "Failed sign-ins", "неудачных входов": "failed sign-ins", "Входы с новых мест": "Sign-ins from new places", "Входы с нового места:": "Sign-ins from a new place:", "Бот": "Bot", "Журнал": "Log", "Релей": "Relay", "Мониторинг": "Monitoring", "Автонастройка": "Auto-setup", "DNS reg.ru": "reg.ru DNS", "Тест доставки": "Delivery test", "Тест на адрес": "Test to an address", "Перенос почты": "Mail import",
+  "Записи DNS в порядке": "DNS records are fine", "Домены и DNS": "Domains and DNS", "Оповещения": "Alerts", "Бот MAX": "MAX bot", "SPF не найден": "SPF not found", "Присылаю в MAX: проблемы, бэкапы, входы с новых мест.": "Sending to MAX: problems, backups, sign-ins from new places.",
   "Заявки": "Requests",
   "Когда:": "When:",
   "Копии почты в хранилище S3: ящики, настройки и сертификаты.": "Mail copies in S3 storage: mailboxes, settings and certificates.",
@@ -525,10 +526,11 @@ const ENMF = ["January", "February", "March", "April", "May", "June", "July", "A
 const ENT = { "дн": "d", "ч": "h", "мин": "min", "с": "s", "мс": "ms" }, ENDW = { "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" };
 const enDur = (t) => t.replace(/(\d+(?:[.,]\d+)?) (дн|ч|мин|мс|с)(?![а-яё])\.?/g, (m, n, u) => n.replace(",", ".") + " " + ENT[u]);
 const ENR = [
+  [/^вход(?:|а|ов)$/, "sign-ins"], [/^За сутки заблокировано (\d+) IP$/, "IPs blocked in 24 hours: $1"], [/^неудачных входов (\d+)$/, "failed sign-ins: $1"], [/^сейчас в блоке (\d+)(?: IP)?$/, "$1 blocked now"], [/^входов с новых мест: (\d+)$/, "sign-ins from new places: $1"],
   [/^(\d+) (?:раз|раза) · обычно (.+) · дольше всего (.+)$/, (m, n, x, y) => n + (n === "1" ? " time" : " times") + " · usually " + enDur(x) + " · longest " + enDur(y)],
   [/^(\d+) пис(?:ьмо ждёт|ьма ждут|ем ждут) в очереди · за месяц принято (\d+), отправлено (\d+)$/, (m, n, a, b) => enPl(n, "письмо") + " in the queue · received " + a + ", sent " + b + " this month"],
   [/^Очередь пуста — все письма ушли · за месяц принято (\d+), отправлено (\d+)$/, "The queue is empty — everything was sent · received $1, sent $2 this month"],
-  [/^новым (.+)$/, (m, x) => "new ones get " + enTr(x)], [/^(\d+) пак\.$/, "$1 pkg."], [/^DNS: не хватает (\d+)$/, "DNS: $1 missing"], [/^DNS: готово (\d+) из (\d+) — нажмите, что добавить$/, "DNS: $1 of $2 ready — click to see what to add"],
+  [/^Проверка: (\d+) проблем[аы]?$/, (m, n) => "Check: " + n + (n === "1" ? " problem" : " problems")], [/^Заявка: (.+ → .+)$/, "Request: $1"], [/^DNS: не хватает записей — (\d+)$/, (m, n) => "DNS: " + n + (n === "1" ? " record" : " records") + " missing"], [/^новым (.+)$/, (m, x) => "new ones get " + enTr(x)], [/^(\d+) пак\.$/, "$1 pkg."], [/^DNS: не хватает (\d+)$/, "DNS: $1 missing"], [/^DNS: готово (\d+) из (\d+) — нажмите, что добавить$/, "DNS: $1 of $2 ready — click to see what to add"],
   [/^Debian: (?:есть )?(\d+) обновлени[ейя]+(?:, из них безопасности (\d+))?\.?$/, (m, n, b) => "Debian: " + n + (n === "1" ? " update" : " updates") + (b ? ", " + b + " security" : "")],
   [/^NPM и Stalwart — к версиям до обновления от (.+)\.$/, "NPM and Stalwart — to the versions before the update of $1."], [/^(Roundcube|Nextcloud) работает$/, "$1 is running"],
   [/^(\d+\.\d+): принято (\d+), отправлено (\d+), спам (\d+)$/, "$1: received $2, sent $3, spam $4"], [/^В прошлом месяце: (.+)$/, "Last month: $1"], [/^([▲▼] \d+%) к прошлому$/, "$1 vs. last month"], [/^= как в прошлом$/, "= same as last month"],

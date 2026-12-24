@@ -103,7 +103,7 @@ function botHtml(t) {
 const BTI = { "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
   "📏": "gauge", "✍": "pen", "📝": "pen", "🔔": "bell", "🔕": "bell", "📣": "news", "➕": "plus", "🩺": "check", "📊": "chart", "📈": "chart", "🎟": "ticket", "🌐": "globe", "🌍": "globe", "⚡": "zap", "⚠": "zap", "🗑": "trash", "🧹": "trash", "🔗": "link",
   "🔎": "search", "🔍": "search", "🔀": "fwd", "📦": "pkg", "📡": "globe", "💾": "cloud", "☁": "cloud", "💽": "disk", "⚙": "sliders", "🛠": "sliders", "🧰": "sliders", "🖥": "server", "🛡": "shield", "🚫": "ban", "🚀": "up", "🧪": "check", "📅": "clock", "📁": "folder",
-  "🤖": "zap", "↩": "reply", "⬅": "reply", "🏠": "home", "✖": "x", "‹": "reply", "↪": "fwd", "👑": "star", "▶": "zap", "⏯": "zap" };
+  "🤖": "zap", "🛰": "eye", "🪄": "zap", "↩": "reply", "⬅": "reply", "🏠": "home", "✖": "x", "‹": "reply", "↪": "fwd", "👑": "star", "▶": "zap", "⏯": "zap" };
 // Текст экрана бота: «• » — пункты, эмодзи в начале строки — значок, пустая строка — отступ
 function botBody(lines) {
   while (lines.length && !lines[0].trim()) lines.shift();
@@ -139,6 +139,13 @@ function botView(box, p, o) {
     const bl = rows.map((row) => row.filter((b) => b.type !== "open_app" && !(o.home && /^(e\/)?menu$/.test(b.payload || "")))).filter((r) => r.length);
     const isNav = (b) => /^(⬅️|↩️|🏠|‹|↪️)/.test(b.text) || /^✖\s*(Закрыть|Отмена)/.test(b.text);
     const main = bl.flat().filter((b) => !isNav(b)), navb = o.home && cur === p ? [] : bl.flat().filter(isNav);
+    // Полоска действий вместо карточки: описание и кнопки, которые уже есть в разделе (o.skip), не повторяются
+    if (o.bar && cur === p) {
+      const k = main.filter((b) => !(o.skip && o.skip.test(b.payload || "")));
+      box.innerHTML = '<div class="card bscr bbar">' + k.map((b) => btn(b).replace('class=""', 'class="sec"')).join("") + "</div>";
+      box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
+      return;
+    }
     box.innerHTML = '<div class="card bscr">' + (crumb && !o.home ? '<div class="muted bcr">' + botHtml(crumb) + "</div>" : "") + '' + (o.home && cur === p && String(o.ttl || "").toLowerCase() === head.replace(/<[^>]+>/g, "").replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase() ? "" : '<div class="bsh">' + headH + "</div>") + '<div class="bsx">' + botBody(lines) + "</div>" +
       (main.length ? '<div class="bkb2">' + main.map(btn).join("") + "</div>" : "") + (navb.length ? '<div class="bkn">' + navb.map(btn).join("") + "</div>" : "") + "</div>";
     box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
