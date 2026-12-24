@@ -302,8 +302,11 @@ async function shoot([name, qs, [w, h], act]) {
 }
 
 let bad = 0;
+// Часть экранов: UI_SHARD=2/4 — вторая из четырёх (в CI части снимаются на разных машинах)
+const [SHI, SHN] = (process.env.UI_SHARD || "1/1").split("/").map(Number);
+if (!(SHN >= 1 && SHI >= 1 && SHI <= SHN)) { console.log("UI_SHARD: нужно N/M, например 2/4"); process.exit(1); }
 // Сколько экранов снимать сразу: на машине от 16 ядер — 12, иначе четверть ядер (на слабой — по одному); задать самому — UI_JOBS=N
-const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => want.split(",").some((w) => x[0].includes(w)));
+const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => want.split(",").some((w) => x[0].includes(w))).filter((x, i) => i % SHN === SHI - 1);
 await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) {
   let errs;
   try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }

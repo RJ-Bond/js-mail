@@ -182,7 +182,7 @@
     { ts: now - 90000, h: "🔄 Обновление JS Mail", t: "Версия 1.35.0", lvl: "info" }] } : { ok: true, key: "BExampleKeyOnlyForTests" });
   R.adm_dadm = () => ({ ok: true, domains: ["example.com", "example.org"], list: [{ a: "maria@example.org", doms: ["example.org"] }] });
   R.adm_tpl = () => ({ ok: true, shared: ["sales@example.com", "support@example.com"], list: [{ id: "0a1b2c3d", name: "Бухгалтерия", q: 10, sig: "С уважением,\n{name}\nБухгалтерия", sh: ["support@example.com"] }] });
-  R.adm_bulk = (a) => (a.op === "import" ? { ok: true, res: (a.rows || []).map((r, i) => (i ? { a: r.a, pass: "Test-Pass-" + i } : { a: r.a, err: "уже есть" })) } : { ok: true, n: (a.list || []).length, bad: [], message: "Готово" });
+  R.adm_bulk = (a) => ({ ok: true, n: (a.list || []).length, bad: [], message: "Готово" });
   R.adm_av = (a) => (P.get("av") === "1" || a.op === "on" ? { on: true, run: true, mem: 1180, found: 3, db: 1797836000, total: 7900, free: 3100, need: 1400, needTotal: 3000, st: null } : { on: false, run: false, mem: null, found: 0, db: null, total: 7900, free: 3100, need: 1400, needTotal: 3000, st: null });
   R.adm_dkim = (a) => ({ ok: true, dk: { keys: [], pend: a.op === "new", ready: false, age: 0, since: 0, till: 0 } });
   R.adm_domdns = (a) => ({ dom: a.dom, zone: a.dom, host: "mail.example.com", ok: 3, need: 3, ns: ["ns1.reg.ru", "ns2.reg.ru"], dns: "1.1.1.1", ex: { dnssec: "nods", bimi: "", dmarc: "quarantine", dkim: { keys: [{ sel: "v1-rsa-20251201", st: "active", alg: "rsa", day: 1764547200, dns: null }, { sel: "v1-ed25519-20251201", st: "active", alg: "ed25519", day: 1764547200, dns: null }], pend: false, ready: false, age: 385, since: 0, till: 0 } }, rows: [

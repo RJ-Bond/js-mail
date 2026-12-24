@@ -40,7 +40,6 @@
 .cfgl .t .muted{font-size:13px}
 @media (max-width:480px){.cfgl{flex-wrap:wrap}.cfgl .t{flex:1 1 calc(100% - 60px)}.cfgl>button.sec{flex:1 1 100%}}
 /* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
-.cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
 .bkr:empty{display:none}
 #cfgb .bscr{margin-top:0}
@@ -117,7 +116,6 @@
 .ntn.new .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:middle}
 .ntt{font-size:12px;margin-top:2px}
 .ntlist{overflow-y:auto}
-.cipl{margin-top:8px;max-height:180px;overflow-y:auto;font-size:13px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
 .fbar .rdz{color:var(--bad)}
 /* Мои ящики: лента над карточкой «Мой ящик», цвет домена, переключатель в шапке */
 .myaccs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 4px;scroll-snap-type:x proximity}

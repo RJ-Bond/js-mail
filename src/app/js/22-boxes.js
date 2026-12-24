@@ -39,7 +39,7 @@ async function vBoxes(d0) {
   }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   if ($("#bdomg")) $("#bdomg").onclick = () => go("c_dns");
-  boxTools($("#btools"), d);
+  boxTools($("#btools"));
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));

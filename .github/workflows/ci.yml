@@ -35,6 +35,11 @@ jobs:
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Экраны — четырьмя частями на разных машинах: по одному подряд все не укладываются в 20 минут
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -45,12 +50,12 @@ jobs:
         # axe-core — проверка контраста текста на каждом экране (отчёт: contrast.txt в артефакте)
         run: |
           (cd tests/ui && npm i --no-save --silent axe-core@4)
-          node tests/ui/run.mjs
+          UI_SHARD=${{ matrix.part }}/4 node tests/ui/run.mjs
       - name: Скриншоты
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-screens
+          name: ui-screens-${{ matrix.part }}
           path: |
             tests/ui/out/*.png
             tests/ui/out/contrast.txt
@@ -60,7 +65,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success -L 1 --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n ui-screens -D /tmp/ui-base || echo "Эталона нет"
+          [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'ui-screens*' -D /tmp/ui-dl || echo "Эталона нет"
+          # Части эталона — в один каталог: экран мог перейти в другую часть
+          if [ -d /tmp/ui-dl ]; then mkdir -p /tmp/ui-base; find /tmp/ui-dl -name '*.png' -exec cp -t /tmp/ui-base {} +; fi
       - name: Сравнение с эталоном
         # Намеренная переделка экранов: [ui-new] в сообщении коммита
         if: ${{ !contains(github.event.head_commit.message, '[ui-new]') }}
@@ -71,7 +78,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-diff
+          name: ui-diff-${{ matrix.part }}
           path: tests/ui/diff/*.png
           retention-days: 14
           if-no-files-found: ignore

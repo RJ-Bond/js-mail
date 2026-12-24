@@ -215,8 +215,7 @@ r=$(web_api "$(qa adm_notif '{"op":"vapid"}')" 2>/dev/null); check "ключ д�
 sed -i '/jsmt проверка уведомлений/d' "$NOTIF_LOG"
 r=$(web_api "$(qa adm_tpl '{"op":"save","t":{"name":"jsmt Отдел","q":2,"sig":"С уважением,\n{name}","sh":[]}}')" 2>/dev/null); check "шаблон сохранён" '[.list[] | select(.name == "jsmt Отдел" and .q == 2)] | length == 1' "$r"
 TP=$(jq -r '[.list[] | select(.name == "jsmt Отдел")][0].id' <<<"$r")
-r=$(web_api "$(qa adm_bulk "$(jq -cn --arg d "$D2" '{op: "import", rows: [{a: ("jsmt-imp1@" + $d), name: "Импорт Один", q: "1"}, {a: "bad address"}]}' | jq -c --arg t "$TP" '.tpl = $t')")" 2>/dev/null)
-check "ящики из CSV: один создан, один с ошибкой" '([.res[] | select(.pass)] | length == 1) and ([.res[] | select(.err)] | length == 1)' "$r"
+r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" --arg t "$TP" '{local: "jsmt-imp1", domain: $d, q: 1, tpl: $t}')")" 2>/dev/null); check "ящик по шаблону создан" '.ok == true' "$r"
 IMP="jsmt-imp1@$D2"
 r=$(web_api "$(qa adm_bulk "$(jq -cn --arg a "$IMP" '{op: "msg", list: [$a], subj: "jsmt тема", text: "jsmt текст"}')")" 2>/dev/null); check "письмо в выбранные ящики" '.n == 1' "$r"
 # Помощник домена: видит только свой домен, настройки сервера ему закрыты

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.57"
+JS_VERSION="1.36.58"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7275,7 +7275,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .cfgl .t .muted{font-size:13px}
 @media (max-width:480px){.cfgl{flex-wrap:wrap}.cfgl .t{flex:1 1 calc(100% - 60px)}.cfgl>button.sec{flex:1 1 100%}}
 /* Карточка с двумя кнопками: текст на всю ширину, кнопки отдельной строкой — раньше они выдавливали текст в узкую колонку */
-.cfgw{flex-wrap:wrap}.cfgw .cfgb{flex:1 1 100%;display:flex;gap:8px}.cfgw .cfgb button{flex:1 1 0;min-width:0;justify-content:center}
 .cfgr .badge.cfgn{position:static;border:0;margin-left:6px;height:20px;line-height:20px}
 .bkr:empty{display:none}
 #cfgb .bscr{margin-top:0}
@@ -7352,7 +7351,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ntn.new .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:middle}
 .ntt{font-size:12px;margin-top:2px}
 .ntlist{overflow-y:auto}
-.cipl{margin-top:8px;max-height:180px;overflow-y:auto;font-size:13px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
 .fbar .rdz{color:var(--bad)}
 /* Мои ящики: лента над карточкой «Мой ящик», цвет домена, переключатель в шапке */
 .myaccs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 4px;scroll-snap-type:x proximity}
@@ -10057,9 +10055,7 @@ Object.assign(EN, {
   "Скачать": "Download",
   "Службы": "Services",
   "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik вставьте в Winbox → New Terminal:": "It works from outside. Turn on NAT loopback (Hairpin NAT) on the router. For MikroTik, paste into Winbox → New Terminal:",
-  "Создать из CSV": "Create from CSV",
   "Создать общий ящик": "Create shared mailbox",
-  "Список ящиков в CSV": "Mailbox list as CSV",
   "Сроки": "Deadlines",
   "Так бывает, когда Thunderbird подбирает настройки. Если это вы или ваш пользователь — разблокируйте и задайте настройки вручную.": "This happens when Thunderbird guesses settings. If it is you or your user, unblock it and enter the settings by hand.",
   "Чаще всего адрес заблокирован: после нескольких неверных паролей или когда программа сама подбирала настройки. Если с этого адреса уже входили в ящик, блокировка снимается сама за минуту.": "Most often the address is blocked: after several wrong passwords or when the app was guessing settings. If this address has signed in to a mailbox before, the block is lifted automatically within a minute.",
@@ -11576,7 +11572,7 @@ async function vBoxes(d0) {
   }));
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   if ($("#bdomg")) $("#bdomg").onclick = () => go("c_dns");
-  boxTools($("#btools"), d);
+  boxTools($("#btools"));
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -12663,7 +12659,7 @@ async function vCfgMore() {
   cfgBadges();
 }
 // ---------- Админка: очередь, «Где письмо?», блокировки IP, восстановление ящика из бэкапа, «Что нового»,
-// статистика, журнал действий, уведомления, массовые действия и CSV, помощники, шаблоны ящиков
+// статистика, журнал действий, уведомления, массовые действия, помощники, шаблоны ящиков
 const fmtTs = (t) => (t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 // Отчёты в левом меню: [вкладка, значок, название]
 const REP = [["r_stats", "chart", "Статистика"], ["r_trace", "search", "Где письмо?"], ["r_audit", "list", "Журнал действий"]];
@@ -12693,17 +12689,6 @@ const csvCell = (v) => { const s = String(v == null ? "" : v); return /[",;\n]/.
 function csvSave(name, rows) {
   const b = new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), u = URL.createObjectURL(b), a = document.createElement("a");
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-}
-function csvParse(t) {
-  const rows = []; let r = [], f = "", q = false;
-  const sep = (t.split("\n")[0].match(/;/g) || []).length >= (t.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (q) { if (c === '"' && t[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; continue; }
-    if (c === '"') q = true; else if (c === sep) { r.push(f); f = ""; } else if (c === "\n") { r.push(f); rows.push(r); r = []; f = ""; } else if (c !== "\r" && c !== "\ufeff") f += c;
-  }
-  if (f || r.length) { r.push(f); rows.push(r); }
-  return rows.filter((x) => x.some((y) => y.trim()));
 }
 
 // ---- Настройки: дополнительные карточки разделов ----
@@ -13122,7 +13107,7 @@ async function notifSheet() {
 }
 if (!INMAX() && "serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data && ev.data.go && admMode()) notifSheet(); });
 
-// 8. Массовые действия и CSV
+// 8. Массовые действия
 function bulkExtra(M, sel) {
   const done = () => vBoxes();
   if (M.querySelector("#bmsg")) M.querySelector("#bmsg").onclick = () => {
@@ -13139,38 +13124,10 @@ function bulkExtra(M, sel) {
     call("adm_bulk", { op: "del", list: list, typed: ty }).then((r) => { toast(r.message + (r.bad.length ? " · пропущено: " + r.bad.join("; ") : ""), !r.n); done(); }, fail);
   };
 }
-function boxTools(el, d) {
+function boxTools(el) {
   if (!el) return;
-  el.innerHTML = '<div class="card cfgl cfgw"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><div class="cfgb"><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div></div>" +
-    '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
-  el.querySelector("#bcsv").onclick = () => csvSave("ящики.csv", [["Адрес", "Имя", "Занято, МБ", "Размер, ГБ", "Последний вход", "Отправка"]].concat(d.boxes.map((b) => { const sb = seenBest(b.seen); return [b.a, b.name || "", Math.round((b.used || 0) / 1048576), b.q > 0 ? Math.round(b.q / 1073741824) : "", sb ? new Date(sb[0] * 1000).toLocaleString("ru-RU") : "", b.send ? "да" : "нет"]; })));
-  el.querySelector("#bimp").onclick = () => csvImport(d);
+  el.innerHTML = '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
   el.querySelector("#btpl").onclick = () => tplSheet();
-}
-async function csvImport(d) {
-  let tp = []; try { tp = (await call("adm_tpl", { op: "list" })).list; } catch (x) { tp = []; }
-  const m = sheet("<h3>" + ic("up") + ' Ящики из CSV</h3><div class="muted">Столбцы: адрес; имя; размер в ГБ (необязательно). Первая строка может быть заголовком. Пароли покажутся после создания — скачайте их файлом.</div>' +
-    '<input type="file" id="cif" accept=".csv,text/csv,text/plain" style="margin-top:10px">' + (tp.length ? '<div class="lbl">Шаблон</div><select id="cit" data-t="Шаблон"><option value="">Без шаблона</option>' + tp.map((t) => '<option value="' + e(t.id) + '">' + e(t.name) + "</option>").join("") + "</select>" : "") +
-    '<div id="cip"></div><div class="btns"><button id="cigo" disabled>' + ic("plus") + "Создать</button></div>");
-  let rows = [];
-  m.querySelector("#cif").onchange = async (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    const all = csvParse(await f.text());
-    rows = all.filter((r) => /@/.test(r[0] || "")).map((r) => ({ a: (r[0] || "").trim().toLowerCase(), name: (r[1] || "").trim(), q: (r[2] || "").trim() })).slice(0, 200);
-    const bad = rows.filter((r) => !d.domains.includes(r.a.split("@")[1] || ""));
-    m.querySelector("#cip").innerHTML = '<div class="muted" style="margin-top:8px">Найдено ящиков: <b>' + rows.length + "</b>" + (bad.length ? ' · <span style="color:var(--bad)">не на ваших доменах: ' + bad.length + "</span>" : "") + "</div>" +
-      '<div class="cipl">' + rows.slice(0, 8).map((r) => "<div>" + e(r.a) + (r.name ? " · " + e(r.name) : "") + (r.q ? " · " + e(r.q) + " ГБ" : "") + "</div>").join("") + (rows.length > 8 ? '<div class="muted">и ещё ' + (rows.length - 8) + "</div>" : "") + "</div>";
-    m.querySelector("#cigo").disabled = !rows.length;
-  };
-  m.querySelector("#cigo").onclick = async () => {
-    const b = m.querySelector("#cigo"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Создаю ' + rows.length + "…";
-    let r; try { r = await call("adm_bulk", { op: "import", rows: rows, tpl: m.querySelector("#cit") ? m.querySelector("#cit").value : "" }); } catch (x) { b.disabled = false; b.innerHTML = ic("plus") + "Создать"; return fail(x); }
-    const ok = r.res.filter((x) => x.pass), bad = r.res.filter((x) => !x.pass);
-    m.querySelector(".sheet").innerHTML = "<h3>" + ic("check") + " Создано: " + ok.length + "</h3>" + (bad.length ? '<div class="muted">Не создано: ' + bad.length + "</div>" + '<div class="cipl">' + bad.map((x) => "<div>" + e(x.a) + ' — <span style="color:var(--bad)">' + e(x.err) + "</span></div>").join("") + "</div>" : "") +
-      '<div class="muted" style="margin-top:8px">Пароли показываются один раз — сохраните файл и передайте пользователям.</div><div class="btns"><button id="cid">' + ic("down") + 'Скачать пароли</button><button class="sec" id="cix">Готово</button></div>';
-    m.querySelector("#cid").onclick = () => csvSave("новые-ящики.csv", [["Адрес", "Пароль", "IMAP", "SMTP"]].concat(ok.map((x) => [x.a, x.pass, (ME.host || "") + ":993 SSL", (ME.host || "") + ":465 SSL"])));
-    m.querySelector("#cix").onclick = () => { m.close(); vBoxes(); };
-  };
 }
 
 // 12. Шаблоны ящиков
@@ -13229,9 +13186,8 @@ async function vDboxes() {
   M.innerHTML = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + '</h2><button id="dbn">' + ic("plus") + "Новый ящик</button></div>" +
     '<div class="muted">Домены: ' + d.domains.map(e).join(", ") + "</div>" +
     (d.boxes.length ? '<div class="list">' + d.boxes.map((b) => '<div class="li" data-db="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + '</div><div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : empty("in", "Ящиков пока нет", "Создайте первый — пароль покажется сразу.", "", "empty-boxes")) +
-    '</div><div class="card cfgl"><span class="tic">' + ic("list") + '</span><div class="t"><b>Много ящиков сразу</b><span class="muted">Из таблицы CSV: адрес; имя; размер</span></div><button class="sec" id="dbi">Создать из CSV</button></div>';
+    "</div>";
   M.querySelector("#dbn").onclick = () => newBox().catch(fail);
-  M.querySelector("#dbi").onclick = () => csvImport(d);
   M.querySelectorAll("[data-db]").forEach((x) => (x.onclick = () => {
     const a = x.dataset.db, b = d.boxes.find((y) => y.a === a);
     const m = sheet("<h3>" + e(a) + '</h3><div class="list">' +
@@ -22817,7 +22773,7 @@ web_stats() {
 
 # ---- 8. Действия над многими ящиками ------------------------------------------------
 web_admbulk() {
-  local op list a n=0 skp=() out id s t res='[]' p q nm l d did
+  local op list a n=0 skp=() out id s t
   op=$(jq -r '.op // ""' <<<"$1")
   case "$op" in
     del)
@@ -22845,22 +22801,6 @@ web_admbulk() {
         [[ "$(jq -r '.max // false' <<<"$1")" != true ]] || mu_tell "$a" "$(mx_msg "📮" "$s" "$(h "${t:0:900}")")" 2>/dev/null || true
       done < <(jq -r '.list // [] | .[0:500][] | ascii_downcase' <<<"$1")
       jq -cn --argjson n "$n" --arg b "$(printf '%s\n' "${skp[@]}")" '{ok: true, n: $n, bad: ($b | split("\n") | map(select(length > 0))), message: "Письмо доставлено в ящики: \($n)"}' ;;
-    import)
-      (( $(jq '.rows // [] | length' <<<"$1") <= 200 )) || { werr "Не больше 200 ящиков за раз"; return; }
-      while IFS=$'\t' read -r a nm q; do
-        a="${a,,}"; l="${a%@*}"; d="${a#*@}"
-        if ! valid_email "$a" || [[ ! "$l" =~ ^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$ ]]; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "неверный адрес"}]' <<<"$res"); continue; fi
-        if ! is_mail_domain "$d"; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "домен не подключён"}]' <<<"$res"); continue; fi
-        if [[ -n "$(mb_resolve "$a")" ]] || addr_taken "$a"; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "уже есть"}]' <<<"$res"); continue; fi
-        [[ "$q" =~ ^[0-9]{1,5}$ ]] || q=""
-        if [[ -n "$WEB_DOMS" && " $WEB_DOMS " != *" $d "* ]]; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "не ваш домен"}]' <<<"$res"); continue; fi
-        p=$(gen_password)
-        if out=$(MB_PASSWORD="$p" MB_QUOTA_GB="${q:-$(domq_def "$d" 2>/dev/null)}" ASSUME_YES=1 mb_add "$a" "$nm" </dev/null 2>&1); then
-          did=$(jq -r '.tpl // ""' <<<"$1"); [[ -z "$did" ]] || tpl_apply "$did" "$a" >/dev/null 2>&1 || true
-          res=$(jq -c --arg a "$a" --arg p "$p" '. + [{a: $a, pass: $p}]' <<<"$res")
-        else res=$(jq -c --arg a "$a" --arg e "$(bot_out 1 <<<"$out" | tr -d '\n' | sed 's/^[[:space:]]*[✖›]*[[:space:]]*//' | cut -c1-100)" '. + [{a: $a, err: $e}]' <<<"$res"); fi
-      done < <(jq -r '.rows // [] | .[] | [(.a // "" | tostring | gsub("\\s"; "")), (.name // "" | tostring | gsub("[\\t\\r\\n]"; " ") | .[0:60]), (.q // "" | tostring)] | @tsv' <<<"$1")
-      jq -cn --argjson r "$res" '{ok: true, res: $r, message: "Создано ящиков: \([$r[] | select(.pass)] | length)"}' ;;
     *) werr "Неизвестное действие" ;;
   esac
 }
@@ -22957,7 +22897,6 @@ dadm_ok() { # ДЕЙСТВИЕ АРГУМЕНТЫ
   case "$1" in
     boxes|adm_tpl) [[ "$1" == boxes || "$(jq -r '.op // "list"' <<<"$2")" == list ]]; return ;;
     adm_boxadd) d=$(jq -r '.domain // "" | ascii_downcase' <<<"$2"); [[ " $WEB_DOMS " == *" $d "* ]]; return ;;
-    adm_bulk) [[ "$(jq -r '.op // ""' <<<"$2")" == import ]]; return ;;
     box|adm_pass|adm_send) ;;
     adm_mb)
       op=$(jq -r '.op // ""' <<<"$2")

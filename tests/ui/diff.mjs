@@ -27,5 +27,5 @@ for (const f of readdirSync(OUT).filter((x) => x.endsWith(".png") && !x.endsWith
   if (pc > lim) { bad++; writeFileSync(join(DIFF, f.replace(/\.png$/, ".diff.png")), PNG.sync.write(d)); console.log(`✖ ${f}: изменилось ${pc.toFixed(1)}% пикселей`); }
 }
 console.log(`Сравнено экранов: ${n}, новых: ${fresh}, отличаются: ${bad} (порог ${lim}%)`);
-if (bad) console.log("Если экраны переделаны намеренно — добавьте [ui-new] в сообщение коммита. Различия: артефакт ui-diff.");
+if (bad) console.log("Если экраны переделаны намеренно — добавьте [ui-new] в сообщение коммита. Различия: артефакты ui-diff-N.");
 process.exit(bad ? 1 : 0);

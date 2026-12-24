@@ -353,7 +353,7 @@ web_stats() {
 
 # ---- 8. Действия над многими ящиками ------------------------------------------------
 web_admbulk() {
-  local op list a n=0 skp=() out id s t res='[]' p q nm l d did
+  local op list a n=0 skp=() out id s t
   op=$(jq -r '.op // ""' <<<"$1")
   case "$op" in
     del)
@@ -381,22 +381,6 @@ web_admbulk() {
         [[ "$(jq -r '.max // false' <<<"$1")" != true ]] || mu_tell "$a" "$(mx_msg "📮" "$s" "$(h "${t:0:900}")")" 2>/dev/null || true
       done < <(jq -r '.list // [] | .[0:500][] | ascii_downcase' <<<"$1")
       jq -cn --argjson n "$n" --arg b "$(printf '%s\n' "${skp[@]}")" '{ok: true, n: $n, bad: ($b | split("\n") | map(select(length > 0))), message: "Письмо доставлено в ящики: \($n)"}' ;;
-    import)
-      (( $(jq '.rows // [] | length' <<<"$1") <= 200 )) || { werr "Не больше 200 ящиков за раз"; return; }
-      while IFS=$'\t' read -r a nm q; do
-        a="${a,,}"; l="${a%@*}"; d="${a#*@}"
-        if ! valid_email "$a" || [[ ! "$l" =~ ^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$ ]]; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "неверный адрес"}]' <<<"$res"); continue; fi
-        if ! is_mail_domain "$d"; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "домен не подключён"}]' <<<"$res"); continue; fi
-        if [[ -n "$(mb_resolve "$a")" ]] || addr_taken "$a"; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "уже есть"}]' <<<"$res"); continue; fi
-        [[ "$q" =~ ^[0-9]{1,5}$ ]] || q=""
-        if [[ -n "$WEB_DOMS" && " $WEB_DOMS " != *" $d "* ]]; then res=$(jq -c --arg a "$a" '. + [{a: $a, err: "не ваш домен"}]' <<<"$res"); continue; fi
-        p=$(gen_password)
-        if out=$(MB_PASSWORD="$p" MB_QUOTA_GB="${q:-$(domq_def "$d" 2>/dev/null)}" ASSUME_YES=1 mb_add "$a" "$nm" </dev/null 2>&1); then
-          did=$(jq -r '.tpl // ""' <<<"$1"); [[ -z "$did" ]] || tpl_apply "$did" "$a" >/dev/null 2>&1 || true
-          res=$(jq -c --arg a "$a" --arg p "$p" '. + [{a: $a, pass: $p}]' <<<"$res")
-        else res=$(jq -c --arg a "$a" --arg e "$(bot_out 1 <<<"$out" | tr -d '\n' | sed 's/^[[:space:]]*[✖›]*[[:space:]]*//' | cut -c1-100)" '. + [{a: $a, err: $e}]' <<<"$res"); fi
-      done < <(jq -r '.rows // [] | .[] | [(.a // "" | tostring | gsub("\\s"; "")), (.name // "" | tostring | gsub("[\\t\\r\\n]"; " ") | .[0:60]), (.q // "" | tostring)] | @tsv' <<<"$1")
-      jq -cn --argjson r "$res" '{ok: true, res: $r, message: "Создано ящиков: \([$r[] | select(.pass)] | length)"}' ;;
     *) werr "Неизвестное действие" ;;
   esac
 }
@@ -493,7 +477,6 @@ dadm_ok() { # ДЕЙСТВИЕ АРГУМЕНТЫ
   case "$1" in
     boxes|adm_tpl) [[ "$1" == boxes || "$(jq -r '.op // "list"' <<<"$2")" == list ]]; return ;;
     adm_boxadd) d=$(jq -r '.domain // "" | ascii_downcase' <<<"$2"); [[ " $WEB_DOMS " == *" $d "* ]]; return ;;
-    adm_bulk) [[ "$(jq -r '.op // ""' <<<"$2")" == import ]]; return ;;
     box|adm_pass|adm_send) ;;
     adm_mb)
       op=$(jq -r '.op // ""' <<<"$2")

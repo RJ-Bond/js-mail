@@ -1,5 +1,5 @@
 // ---------- Админка: очередь, «Где письмо?», блокировки IP, восстановление ящика из бэкапа, «Что нового»,
-// статистика, журнал действий, уведомления, массовые действия и CSV, помощники, шаблоны ящиков
+// статистика, журнал действий, уведомления, массовые действия, помощники, шаблоны ящиков
 const fmtTs = (t) => (t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 // Отчёты в левом меню: [вкладка, значок, название]
 const REP = [["r_stats", "chart", "Статистика"], ["r_trace", "search", "Где письмо?"], ["r_audit", "list", "Журнал действий"]];
@@ -29,17 +29,6 @@ const csvCell = (v) => { const s = String(v == null ? "" : v); return /[",;\n]/.
 function csvSave(name, rows) {
   const b = new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), u = URL.createObjectURL(b), a = document.createElement("a");
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-}
-function csvParse(t) {
-  const rows = []; let r = [], f = "", q = false;
-  const sep = (t.split("\n")[0].match(/;/g) || []).length >= (t.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (q) { if (c === '"' && t[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; continue; }
-    if (c === '"') q = true; else if (c === sep) { r.push(f); f = ""; } else if (c === "\n") { r.push(f); rows.push(r); r = []; f = ""; } else if (c !== "\r" && c !== "\ufeff") f += c;
-  }
-  if (f || r.length) { r.push(f); rows.push(r); }
-  return rows.filter((x) => x.some((y) => y.trim()));
 }
 
 // ---- Настройки: дополнительные карточки разделов ----
@@ -458,7 +447,7 @@ async function notifSheet() {
 }
 if (!INMAX() && "serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data && ev.data.go && admMode()) notifSheet(); });
 
-// 8. Массовые действия и CSV
+// 8. Массовые действия
 function bulkExtra(M, sel) {
   const done = () => vBoxes();
   if (M.querySelector("#bmsg")) M.querySelector("#bmsg").onclick = () => {
@@ -475,38 +464,10 @@ function bulkExtra(M, sel) {
     call("adm_bulk", { op: "del", list: list, typed: ty }).then((r) => { toast(r.message + (r.bad.length ? " · пропущено: " + r.bad.join("; ") : ""), !r.n); done(); }, fail);
   };
 }
-function boxTools(el, d) {
+function boxTools(el) {
   if (!el) return;
-  el.innerHTML = '<div class="card cfgl cfgw"><span class="tic">' + ic("list") + '</span><div class="t"><b>Список ящиков в CSV</b><span class="muted">Выгрузить для Excel или создать много ящиков из таблицы</span></div><div class="cfgb"><button class="sec" id="bcsv">' + ic("down") + 'Выгрузить</button><button class="sec" id="bimp">' + ic("up") + "Создать из CSV</button></div></div>" +
-    '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
-  el.querySelector("#bcsv").onclick = () => csvSave("ящики.csv", [["Адрес", "Имя", "Занято, МБ", "Размер, ГБ", "Последний вход", "Отправка"]].concat(d.boxes.map((b) => { const sb = seenBest(b.seen); return [b.a, b.name || "", Math.round((b.used || 0) / 1048576), b.q > 0 ? Math.round(b.q / 1073741824) : "", sb ? new Date(sb[0] * 1000).toLocaleString("ru-RU") : "", b.send ? "да" : "нет"]; })));
-  el.querySelector("#bimp").onclick = () => csvImport(d);
+  el.innerHTML = '<div class="card cfgl"><span class="tic">' + ic("work") + '</span><div class="t"><b>Шаблоны ящиков</b><span class="muted">Отделы: размер, подпись и общие ящики сразу при создании</span></div><button class="sec" id="btpl">Настроить</button></div>';
   el.querySelector("#btpl").onclick = () => tplSheet();
-}
-async function csvImport(d) {
-  let tp = []; try { tp = (await call("adm_tpl", { op: "list" })).list; } catch (x) { tp = []; }
-  const m = sheet("<h3>" + ic("up") + ' Ящики из CSV</h3><div class="muted">Столбцы: адрес; имя; размер в ГБ (необязательно). Первая строка может быть заголовком. Пароли покажутся после создания — скачайте их файлом.</div>' +
-    '<input type="file" id="cif" accept=".csv,text/csv,text/plain" style="margin-top:10px">' + (tp.length ? '<div class="lbl">Шаблон</div><select id="cit" data-t="Шаблон"><option value="">Без шаблона</option>' + tp.map((t) => '<option value="' + e(t.id) + '">' + e(t.name) + "</option>").join("") + "</select>" : "") +
-    '<div id="cip"></div><div class="btns"><button id="cigo" disabled>' + ic("plus") + "Создать</button></div>");
-  let rows = [];
-  m.querySelector("#cif").onchange = async (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    const all = csvParse(await f.text());
-    rows = all.filter((r) => /@/.test(r[0] || "")).map((r) => ({ a: (r[0] || "").trim().toLowerCase(), name: (r[1] || "").trim(), q: (r[2] || "").trim() })).slice(0, 200);
-    const bad = rows.filter((r) => !d.domains.includes(r.a.split("@")[1] || ""));
-    m.querySelector("#cip").innerHTML = '<div class="muted" style="margin-top:8px">Найдено ящиков: <b>' + rows.length + "</b>" + (bad.length ? ' · <span style="color:var(--bad)">не на ваших доменах: ' + bad.length + "</span>" : "") + "</div>" +
-      '<div class="cipl">' + rows.slice(0, 8).map((r) => "<div>" + e(r.a) + (r.name ? " · " + e(r.name) : "") + (r.q ? " · " + e(r.q) + " ГБ" : "") + "</div>").join("") + (rows.length > 8 ? '<div class="muted">и ещё ' + (rows.length - 8) + "</div>" : "") + "</div>";
-    m.querySelector("#cigo").disabled = !rows.length;
-  };
-  m.querySelector("#cigo").onclick = async () => {
-    const b = m.querySelector("#cigo"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Создаю ' + rows.length + "…";
-    let r; try { r = await call("adm_bulk", { op: "import", rows: rows, tpl: m.querySelector("#cit") ? m.querySelector("#cit").value : "" }); } catch (x) { b.disabled = false; b.innerHTML = ic("plus") + "Создать"; return fail(x); }
-    const ok = r.res.filter((x) => x.pass), bad = r.res.filter((x) => !x.pass);
-    m.querySelector(".sheet").innerHTML = "<h3>" + ic("check") + " Создано: " + ok.length + "</h3>" + (bad.length ? '<div class="muted">Не создано: ' + bad.length + "</div>" + '<div class="cipl">' + bad.map((x) => "<div>" + e(x.a) + ' — <span style="color:var(--bad)">' + e(x.err) + "</span></div>").join("") + "</div>" : "") +
-      '<div class="muted" style="margin-top:8px">Пароли показываются один раз — сохраните файл и передайте пользователям.</div><div class="btns"><button id="cid">' + ic("down") + 'Скачать пароли</button><button class="sec" id="cix">Готово</button></div>';
-    m.querySelector("#cid").onclick = () => csvSave("новые-ящики.csv", [["Адрес", "Пароль", "IMAP", "SMTP"]].concat(ok.map((x) => [x.a, x.pass, (ME.host || "") + ":993 SSL", (ME.host || "") + ":465 SSL"])));
-    m.querySelector("#cix").onclick = () => { m.close(); vBoxes(); };
-  };
 }
 
 // 12. Шаблоны ящиков
@@ -565,9 +526,8 @@ async function vDboxes() {
   M.innerHTML = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + '</h2><button id="dbn">' + ic("plus") + "Новый ящик</button></div>" +
     '<div class="muted">Домены: ' + d.domains.map(e).join(", ") + "</div>" +
     (d.boxes.length ? '<div class="list">' + d.boxes.map((b) => '<div class="li" data-db="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + '</div><div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : empty("in", "Ящиков пока нет", "Создайте первый — пароль покажется сразу.", "", "empty-boxes")) +
-    '</div><div class="card cfgl"><span class="tic">' + ic("list") + '</span><div class="t"><b>Много ящиков сразу</b><span class="muted">Из таблицы CSV: адрес; имя; размер</span></div><button class="sec" id="dbi">Создать из CSV</button></div>';
+    "</div>";
   M.querySelector("#dbn").onclick = () => newBox().catch(fail);
-  M.querySelector("#dbi").onclick = () => csvImport(d);
   M.querySelectorAll("[data-db]").forEach((x) => (x.onclick = () => {
     const a = x.dataset.db, b = d.boxes.find((y) => y.a === a);
     const m = sheet("<h3>" + e(a) + '</h3><div class="list">' +
