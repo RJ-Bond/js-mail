@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.44"
+JS_VERSION="1.36.45"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -29758,18 +29758,28 @@ do_health() (
 
   section "📬 Почтовая очередь"
   if container_running stalwart-mail && st_has_auth; then
-    local q qn qold qerr
+    local q qn qold qerr qwho qdm qdmw
     q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
-    qn=$(grep -c . <<<"$q" || true)
-    qold=$(jq -r 'select((now - (.createdAt | fromdateiso8601)) > 7200) | .id' <<<"$q" 2>/dev/null | grep -c . || true)
+    # Считаем сообщения (а не строки вывода) и отделяем автоматические DMARC-отчёты: их ждёт чужой сервер, на почту это не влияет
+    qn=$(jq -s 'length' <<<"$q" 2>/dev/null || echo 0)
+    qold=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
+        | select(any(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i") | not))] | length' <<<"$q" 2>/dev/null || echo 0)
+    qwho=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200) | .recipients | keys[]
+        | select(split("@")[0] | test("dmarc|rua"; "i") | not)] | .[0:2] | join(", ")' <<<"$q" 2>/dev/null || true)
+    qdm=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
+        | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i")))] | length' <<<"$q" 2>/dev/null || echo 0)
+    qdmw=$(jq -rs '[.[] | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"))) | .recipients | keys[]] | .[0]' <<<"$q" 2>/dev/null || true)
     qerr=$(jq -r '.recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
         | "\(.key): \(.value.status.errorMessage // .value.status.reason // (.value.status | del(.["@type"]) | tostring))"' <<<"$q" 2>/dev/null | head -n 3 | cut -c1-160 || true)
     if (( ${qold:-0} > 0 )); then
-      bad queue "В очереди $qold писем ждут отправки дольше 2 часов${qerr:+: $(head -n 1 <<<"$qerr")}"
+      bad queue "В очереди $qold писем ждут отправки дольше 2 часов${qwho:+ (кому: $qwho)}${qerr:+: $(head -n 1 <<<"$qerr")}"
     elif (( ${qn:-0} > 50 )); then
       bad queue "В очереди $qn писем"
     else
       good "Очередь отправки: писем — ${qn:-0}"
+      if (( ${qdm:-0} > 0 )); then
+        warn "DMARC-отчёт для ${qdmw:-получателя} не уходит: сервер получателя не отвечает. На вашу почту это не влияет — можно удалить письмо из очереди"
+      fi
     fi
     hq="${qn:-0}"
     if [[ -n "$qerr" && "$cron_mode" != "--cron" ]]; then
