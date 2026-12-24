@@ -501,7 +501,7 @@ web_dash() {
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
   if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
   [[ -r "$BASE_DIR/health-problems" ]] && probs=$(head -n 15 "$BASE_DIR/health-problems" | jq -Rn '[inputs | select(length > 0)]')
-  q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . || true)
+  q=$(st_count QueuedMessage)
   dl=$(disk_days_left)
   [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
   newv=$(newer_version 2>/dev/null || true)

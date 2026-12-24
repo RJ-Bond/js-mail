@@ -349,6 +349,25 @@ st_acc_get() { # ID → JSON учётной записи
   if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
   st_cli get account "$1" --json 2>/dev/null
 }
+# Учётные записи с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli (около 0,6 с).
+# Печатает по объекту на строку, как stalwart-cli. Не получилось (или записей меньше, чем есть) — stalwart-cli.
+st_acc_list() { # ПОЛЯ
+  local f="$1" r l
+  r=$(jm '[["x:Account/query", {"calculateTotal": true}, "0"], ["x:Account/get", {"#ids": {"resultOf": "0", "name": "x:Account/query", "path": "/ids"}}, "1"]]' 2>/dev/null) || r=""
+  if jq -e '(.methodResponses[0][1].total // -1) as $t | (.methodResponses[1][1].list | length) as $n | $n > 0 and ($t < 0 or $t == $n)' >/dev/null 2>&1 <<<"$r"; then
+    l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses[1][1].list[] | with_entries(select(.key as $x | $k | index($x)))' <<<"$r" 2>/dev/null)
+    if [[ -n "$l" ]]; then printf '%s\n' "$l"; return 0; fi
+  fi
+  st_cli query account --fields "$f" --json 2>/dev/null
+}
+# Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
+st_count() { # ОБЪЕКТ
+  local r n
+  r=$(jm "$(jq -cn --arg o "x:$1/query" '[[$o, {calculateTotal: true}, "0"]]')" 2>/dev/null) || r=""
+  n=$(jq -r '.methodResponses[0][1] | select(type == "object" and has("ids")) | (.total // (.ids | length))' <<<"$r" 2>/dev/null)
+  if [[ "$n" =~ ^[0-9]+$ ]]; then printf '%s' "$n"; return 0; fi
+  st_cli query "${1,,}" --fields id --json 2>/dev/null | grep -c . || true
+}
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e

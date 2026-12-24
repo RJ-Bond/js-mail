@@ -138,6 +138,81 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
   return 0
 }
 
+# ---- Страна входа ------------------------------------------------------------------
+# Страна по IP берётся из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
+# Почтовая программа (IMAP, POP3, SMTP) с нового места не тревожит, а вот с новой СТРАНЫ — да: утёкший пароль чаще всего всплывает именно так.
+# Тревога один раз на страну для ящика; общий список «доверенных стран» (VPN, поездки) — файл trusted-countries, кнопка «Доверять» в тревоге.
+IP_CC_CACHE="$BASE_DIR/ip-cc"
+TRUSTED_CC="$BASE_DIR/trusted-countries"
+ip_country() { # IP → код страны (пусто, если не узнали)
+  local ip="$1" net cc q r now
+  now=$(date +%s); net=$(ip_net "$ip")
+  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null)
+  if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
+  if [[ "$ip" == *:* ]]; then
+    command -v python3 >/dev/null 2>&1 || return 0
+    q=$(python3 -c 'import ipaddress,sys; print(".".join(reversed(ipaddress.ip_address(sys.argv[1]).exploded.replace(":",""))))' "$ip" 2>/dev/null) || return 0
+    q="$q.origin6.asn.cymru.com"
+  else
+    [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+    q="$(awk -F. '{ print $4 "." $3 "." $2 "." $1 }' <<<"$ip").origin.asn.cymru.com"
+  fi
+  r=$(dnsq +short TXT "$q" 2>/dev/null | head -n 1 || true)
+  cc=$(awk -F'|' '{ gsub(/[" \t]/, "", $3); print $3 }' <<<"$r")
+  [[ "$cc" =~ ^[A-Z]{2}$ ]] || return 0
+  printf '%s\t%s\t%s\n' "$net" "$cc" "$now" >>"$IP_CC_CACHE" 2>/dev/null && chmod 600 "$IP_CC_CACHE" 2>/dev/null || true
+  if [[ -r "$IP_CC_CACHE" ]] && (( $(wc -l <"$IP_CC_CACHE") > 2000 )); then
+    awk -F'\t' -v t="$(( now - 30 * 86400 ))" '$3 >= t' "$IP_CC_CACHE" >"$IP_CC_CACHE.tmp" && mv -f "$IP_CC_CACHE.tmp" "$IP_CC_CACHE"
+  fi
+  printf '%s' "$cc"
+}
+cc_flag() { # RU → флаг-эмодзи (если локаль не позволяет — пусто)
+  local a b ha hb out
+  [[ "$1" =~ ^[A-Z]{2}$ ]] || return 0
+  a=$(printf '%d' "'${1:0:1}"); b=$(printf '%d' "'${1:1:1}")
+  printf -v ha '%08x' $(( 0x1F1E6 + a - 65 )); printf -v hb '%08x' $(( 0x1F1E6 + b - 65 ))
+  out=$(LC_ALL=C.UTF-8 printf "\\U$ha\\U$hb" 2>/dev/null) || return 0
+  [[ "$out" != *'\U'* ]] && printf '%s' "$out"
+  return 0
+}
+cc_name() { # RU → Россия
+  case "$1" in
+    RU) echo "Россия" ;; UA) echo "Украина" ;; BY) echo "Беларусь" ;; KZ) echo "Казахстан" ;; US) echo "США" ;; DE) echo "Германия" ;;
+    NL) echo "Нидерланды" ;; FR) echo "Франция" ;; GB) echo "Великобритания" ;; FI) echo "Финляндия" ;; PL) echo "Польша" ;; TR) echo "Турция" ;;
+    CN) echo "Китай" ;; HK) echo "Гонконг" ;; SG) echo "Сингапур" ;; JP) echo "Япония" ;; IN) echo "Индия" ;; BR) echo "Бразилия" ;;
+    AM) echo "Армения" ;; GE) echo "Грузия" ;; AZ) echo "Азербайджан" ;; UZ) echo "Узбекистан" ;; AE) echo "ОАЭ" ;; SE) echo "Швеция" ;;
+    CH) echo "Швейцария" ;; AT) echo "Австрия" ;; CZ) echo "Чехия" ;; LT) echo "Литва" ;; LV) echo "Латвия" ;; EE) echo "Эстония" ;;
+    IT) echo "Италия" ;; ES) echo "Испания" ;; CA) echo "Канада" ;; RO) echo "Румыния" ;; BG) echo "Болгария" ;; MD) echo "Молдова" ;;
+    *) echo "$1" ;;
+  esac
+}
+cc_trusted() { [[ -r "$TRUSTED_CC" ]] && grep -qxF -- "$1" "$TRUSTED_CC"; }
+cc_trust() { # КОД — доверять стране для всех ящиков
+  [[ "$1" =~ ^[A-Z]{2}$ ]] || return 1
+  cc_trusted "$1" && return 0
+  printf '%s\n' "$1" >>"$TRUSTED_CC"; chmod 600 "$TRUSTED_CC"
+}
+# ЯЩИК IP → код страны, если это новая страна для ящика, у которого уже есть известные; иначе пусто.
+# У ящика без списка стран сначала собирается список по сетям, откуда в него уже входили (до этого входа).
+cc_new_for() {
+  local acct="$1" ip="$2" cc n c
+  cc=$(ip_country "$ip"); [[ -n "$cc" ]] || return 0
+  grep -qxF -- "$acct cc:$cc" "$KNOWN_LOGINS" && return 0
+  _cc_has() { awk -v p="$acct cc:" 'index($0, p) == 1 { f = 1 } END { exit !f }' "$KNOWN_LOGINS"; }
+  if ! _cc_has; then
+    while read -r n; do
+      [[ "$n" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+      c=$(ip_country "$n.1") || true
+      [[ -n "$c" ]] && ! grep -qxF -- "$acct cc:$c" "$KNOWN_LOGINS" && echo "$acct cc:$c" >>"$KNOWN_LOGINS" || true
+    done < <(awk -v p="$acct net:" 'index($0, p) == 1 { print substr($0, length(p) + 1) }' "$KNOWN_LOGINS" | head -n 12)
+    grep -qxF -- "$acct cc:$cc" "$KNOWN_LOGINS" && return 0
+    if ! _cc_has; then echo "$acct cc:$cc" >>"$KNOWN_LOGINS"; return 0; fi   # начальный список не собрался — запомнить эту страну без тревоги
+  fi
+  echo "$acct cc:$cc" >>"$KNOWN_LOGINS"
+  cc_trusted "$cc" && return 0
+  printf '%s' "$cc"
+}
+
 # ---- Ступенчатые баны за подбор паролей ---------------------------------------
 # Stalwart банит IP за неверные пароли на фиксированный срок, а здесь срок растёт с повторами (за 30 дней):
 #   чужой IP:  1-й бан 30 минут, 2-й — сутки, 3-й и дальше — неделя
@@ -202,7 +277,7 @@ auth_ban_tiers() {
 }
 
 login_scan() {
-  local since now lines l acct ip lst net org first=0 key email
+  local since now lines l acct ip lst net org first=0 key email ccnew cc
   local -a alerts=()
   container_running stalwart-mail || return 0
   exec 7>"$LOGIN_STATE.lock"
@@ -232,18 +307,21 @@ login_scan() {
     net=$(ip_net "$ip")
     grep -qxF -- "$acct net:$net" "$KNOWN_LOGINS" && continue
     org=$(ip_org "$ip")
+    # Почтовая программа с НОВОЙ СТРАНЫ — тревога (по новой сети и провайдеру — нет): страна проверяется до записи сети
+    ccnew=""
+    if scan_port_client "$lst" && (( ! first )); then ccnew=$(cc_new_for "$acct" "$ip") || ccnew=""; fi
     echo "$acct net:$net" >>"$KNOWN_LOGINS"
     if [[ -n "$org" ]]; then
-      if grep -qxF -- "$acct org:$org" "$KNOWN_LOGINS"; then continue; fi
-      echo "$acct org:$org" >>"$KNOWN_LOGINS"
+      if grep -qxF -- "$acct org:$org" "$KNOWN_LOGINS"; then [[ -n "$ccnew" ]] || continue
+      else echo "$acct org:$org" >>"$KNOWN_LOGINS"; fi
     fi
     (( first )) && continue
     printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$acct" "$ip" "$org" >>"$BASE_DIR/new-logins.log"
-    # Почтовая программа (IMAP, POP3, SMTP) с верным паролем — не тревога: в журнал и панель попадает, а в бот и на почту — нет
-    scan_port_client "$lst" && continue
+    # Почтовая программа (IMAP, POP3, SMTP) с верным паролем из знакомой страны — не тревога: в журнал и панель попадает, а в бот и на почту — нет
+    if scan_port_client "$lst"; then [[ -n "$ccnew" ]] || continue; fi
     key="$acct $ip"
     [[ " ${alerts[*]} " == *"|$key|"* ]] && continue
-    alerts+=("|$key|$lst|$org")
+    alerts+=("|$key|$lst|$org|$ccnew")
   done <<<"$lines"
   if [[ -r "$BASE_DIR/new-logins.log" ]] && (( $(wc -l <"$BASE_DIR/new-logins.log") > 500 )); then
     tail -n 200 "$BASE_DIR/new-logins.log" >"$BASE_DIR/new-logins.log.tmp" && mv -f "$BASE_DIR/new-logins.log.tmp" "$BASE_DIR/new-logins.log"
@@ -252,13 +330,21 @@ login_scan() {
   local acc_map a
   acc_map=$(st_cli query account --fields name,emailAddress --json 2>/dev/null | jq -r '"\(.name)\t\(.emailAddress // "")"' 2>/dev/null || true)
   for a in "${alerts[@]:0:5}"; do
-    IFS='|' read -r _ key lst org <<<"$a"
+    IFS='|' read -r _ key lst org cc <<<"$a"
     acct="${key% *}"; ip="${key#* }"
     email=$(awk -F'\t' -v n="$acct" '$1 == n { print $2; exit }' <<<"$acc_map")
+    if [[ -n "$cc" ]]; then
+      max_send "$(mx_msg "🌍" "Вход из новой страны" "📮 <b>$(h "${email:-$acct}")</b>" \
+        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
+        "С этим ящиком из этой страны ещё не входили. Едете или сидите через VPN — нажмите «Это я», больше напоминать не буду." \
+        "Если это не вы — заблокируйте IP и смените пароль ящика.")" \
+        "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip" "🌍 Доверять стране|tcc:$cc")")" >/dev/null || true
+    else
     max_send "$(mx_msg "🔐" "Вход в ящик с нового места" "📮 <b>$(h "${email:-$acct}")</b>" \
       "🌍 IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
       "Если это не вы или ваши программы — заблокируйте IP и смените пароль ящика.")" \
       "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip")")" >/dev/null || true
+    fi
     # Владельцу — письмом во «Входящие» и копией на подтверждённый запасной адрес: работает и без MAX
     [[ -n "$email" ]] && ( lc_notify "$email" "$ip" "$org" "$lst" ) >/dev/null 2>&1
   done

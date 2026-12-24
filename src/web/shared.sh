@@ -2,7 +2,7 @@
 # Письма на адрес группы лежат в её собственном ящике; каждый участник видит его вторым ящиком:
 # в почтовой программе — папкой «Shared Folders», в мини-приложении — переключателем над письмами.
 sh_groups_json() { # → [{id, a, name, used, mem: [адреса]}]
-  st_cli query account --fields 'id,emailAddress,@type,memberGroupIds,description,usedDiskQuota' --json 2>/dev/null | jq -sc '
+  st_acc_list 'id,emailAddress,@type,memberGroupIds,description,usedDiskQuota' | jq -sc '
     [.[] | select(."@type" == "User" and .emailAddress)] as $U
     | [.[] | select(."@type" == "Group" and .emailAddress) | . as $g
         | {id, a: (.emailAddress | ascii_downcase), name: (.description // ""), used: (.usedDiskQuota // 0),
@@ -31,7 +31,7 @@ sh_del() { # АДРЕС — группа удаляется вместе с пи
   while IFS=$'\t' read -r u m; do
     [[ -n "$u" ]] || continue
     st_cli update account "$u" --json "$(jq -cn --argjson m "$m" '{memberGroupIds: $m}')" >/dev/null 2>&1 || true
-  done < <(st_cli query account --fields 'id,memberGroupIds' --json 2>/dev/null \
+  done < <(st_acc_list 'id,memberGroupIds' \
     | jq -r --arg g "$g" 'select((.memberGroupIds // {}) | has($g)) | [.id, (.memberGroupIds | del(.[$g]) | tojson)] | @tsv' 2>/dev/null)
   st_cli delete account --ids "$g" >/dev/null 2>&1 || { echo "Stalwart не удалил общий ящик"; return 1; }
 }
@@ -110,7 +110,7 @@ bl_suggest() { # ВЛАДЕЛЕЦ [admin] → [до 3 адресов]: ящик�
   (( ${#dn} >= 3 )) || dn=""
   [[ -n "$dn" || "$adm" == true ]] || { echo '[]'; return; }
   while read -r x; do [[ -n "$x" && -z "$(sh_gid "$x")" ]] && echo "$x"; done < <(
-    st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+    st_acc_list 'emailAddress,description,@type' \
       | jq -r -s --arg o "$o" --arg n "$dn" --arg l "${o%%@*}" --argjson adm "$adm" --arg sa "${STALWART_ADMIN_USER,,}" \
         --argjson have "$({ awk -F'\t' '{print $2}' "$BOX_LINKS" 2>/dev/null || true; } | jq -R . | jq -sc .)" '
         [.[] | select(."@type" == "User") | {a: (.emailAddress // "" | ascii_downcase), d: (.description // "" | ascii_downcase | gsub("^\\s+|\\s+$"; ""))}

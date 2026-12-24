@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.48"
+JS_VERSION="1.36.49"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -19298,7 +19298,7 @@ web_dash() {
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
   if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
   [[ -r "$BASE_DIR/health-problems" ]] && probs=$(head -n 15 "$BASE_DIR/health-problems" | jq -Rn '[inputs | select(length > 0)]')
-  q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . || true)
+  q=$(st_count QueuedMessage)
   dl=$(disk_days_left)
   [[ -r "$BASE_DIR/last-backup" ]] && last=$(<"$BASE_DIR/last-backup")
   newv=$(newer_version 2>/dev/null || true)
@@ -19595,7 +19595,7 @@ web_logmap() { # ЯЩИК
 # Письма на адрес группы лежат в её собственном ящике; каждый участник видит его вторым ящиком:
 # в почтовой программе — папкой «Shared Folders», в мини-приложении — переключателем над письмами.
 sh_groups_json() { # → [{id, a, name, used, mem: [адреса]}]
-  st_cli query account --fields 'id,emailAddress,@type,memberGroupIds,description,usedDiskQuota' --json 2>/dev/null | jq -sc '
+  st_acc_list 'id,emailAddress,@type,memberGroupIds,description,usedDiskQuota' | jq -sc '
     [.[] | select(."@type" == "User" and .emailAddress)] as $U
     | [.[] | select(."@type" == "Group" and .emailAddress) | . as $g
         | {id, a: (.emailAddress | ascii_downcase), name: (.description // ""), used: (.usedDiskQuota // 0),
@@ -19624,7 +19624,7 @@ sh_del() { # АДРЕС — группа удаляется вместе с пи
   while IFS=$'\t' read -r u m; do
     [[ -n "$u" ]] || continue
     st_cli update account "$u" --json "$(jq -cn --argjson m "$m" '{memberGroupIds: $m}')" >/dev/null 2>&1 || true
-  done < <(st_cli query account --fields 'id,memberGroupIds' --json 2>/dev/null \
+  done < <(st_acc_list 'id,memberGroupIds' \
     | jq -r --arg g "$g" 'select((.memberGroupIds // {}) | has($g)) | [.id, (.memberGroupIds | del(.[$g]) | tojson)] | @tsv' 2>/dev/null)
   st_cli delete account --ids "$g" >/dev/null 2>&1 || { echo "Stalwart не удалил общий ящик"; return 1; }
 }
@@ -19703,7 +19703,7 @@ bl_suggest() { # ВЛАДЕЛЕЦ [admin] → [до 3 адресов]: ящик�
   (( ${#dn} >= 3 )) || dn=""
   [[ -n "$dn" || "$adm" == true ]] || { echo '[]'; return; }
   while read -r x; do [[ -n "$x" && -z "$(sh_gid "$x")" ]] && echo "$x"; done < <(
-    st_cli query account --fields 'emailAddress,description,@type' --json 2>/dev/null \
+    st_acc_list 'emailAddress,description,@type' \
       | jq -r -s --arg o "$o" --arg n "$dn" --arg l "${o%%@*}" --argjson adm "$adm" --arg sa "${STALWART_ADMIN_USER,,}" \
         --argjson have "$({ awk -F'\t' '{print $2}' "$BOX_LINKS" 2>/dev/null || true; } | jq -R . | jq -sc .)" '
         [.[] | select(."@type" == "User") | {a: (.emailAddress // "" | ascii_downcase), d: (.description // "" | ascii_downcase | gsub("^\\s+|\\s+$"; ""))}
@@ -22078,6 +22078,81 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
   return 0
 }
 
+# ---- Страна входа ------------------------------------------------------------------
+# Страна по IP берётся из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
+# Почтовая программа (IMAP, POP3, SMTP) с нового места не тревожит, а вот с новой СТРАНЫ — да: утёкший пароль чаще всего всплывает именно так.
+# Тревога один раз на страну для ящика; общий список «доверенных стран» (VPN, поездки) — файл trusted-countries, кнопка «Доверять» в тревоге.
+IP_CC_CACHE="$BASE_DIR/ip-cc"
+TRUSTED_CC="$BASE_DIR/trusted-countries"
+ip_country() { # IP → код страны (пусто, если не узнали)
+  local ip="$1" net cc q r now
+  now=$(date +%s); net=$(ip_net "$ip")
+  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null)
+  if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
+  if [[ "$ip" == *:* ]]; then
+    command -v python3 >/dev/null 2>&1 || return 0
+    q=$(python3 -c 'import ipaddress,sys; print(".".join(reversed(ipaddress.ip_address(sys.argv[1]).exploded.replace(":",""))))' "$ip" 2>/dev/null) || return 0
+    q="$q.origin6.asn.cymru.com"
+  else
+    [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+    q="$(awk -F. '{ print $4 "." $3 "." $2 "." $1 }' <<<"$ip").origin.asn.cymru.com"
+  fi
+  r=$(dnsq +short TXT "$q" 2>/dev/null | head -n 1 || true)
+  cc=$(awk -F'|' '{ gsub(/[" \t]/, "", $3); print $3 }' <<<"$r")
+  [[ "$cc" =~ ^[A-Z]{2}$ ]] || return 0
+  printf '%s\t%s\t%s\n' "$net" "$cc" "$now" >>"$IP_CC_CACHE" 2>/dev/null && chmod 600 "$IP_CC_CACHE" 2>/dev/null || true
+  if [[ -r "$IP_CC_CACHE" ]] && (( $(wc -l <"$IP_CC_CACHE") > 2000 )); then
+    awk -F'\t' -v t="$(( now - 30 * 86400 ))" '$3 >= t' "$IP_CC_CACHE" >"$IP_CC_CACHE.tmp" && mv -f "$IP_CC_CACHE.tmp" "$IP_CC_CACHE"
+  fi
+  printf '%s' "$cc"
+}
+cc_flag() { # RU → флаг-эмодзи (если локаль не позволяет — пусто)
+  local a b ha hb out
+  [[ "$1" =~ ^[A-Z]{2}$ ]] || return 0
+  a=$(printf '%d' "'${1:0:1}"); b=$(printf '%d' "'${1:1:1}")
+  printf -v ha '%08x' $(( 0x1F1E6 + a - 65 )); printf -v hb '%08x' $(( 0x1F1E6 + b - 65 ))
+  out=$(LC_ALL=C.UTF-8 printf "\\U$ha\\U$hb" 2>/dev/null) || return 0
+  [[ "$out" != *'\U'* ]] && printf '%s' "$out"
+  return 0
+}
+cc_name() { # RU → Россия
+  case "$1" in
+    RU) echo "Россия" ;; UA) echo "Украина" ;; BY) echo "Беларусь" ;; KZ) echo "Казахстан" ;; US) echo "США" ;; DE) echo "Германия" ;;
+    NL) echo "Нидерланды" ;; FR) echo "Франция" ;; GB) echo "Великобритания" ;; FI) echo "Финляндия" ;; PL) echo "Польша" ;; TR) echo "Турция" ;;
+    CN) echo "Китай" ;; HK) echo "Гонконг" ;; SG) echo "Сингапур" ;; JP) echo "Япония" ;; IN) echo "Индия" ;; BR) echo "Бразилия" ;;
+    AM) echo "Армения" ;; GE) echo "Грузия" ;; AZ) echo "Азербайджан" ;; UZ) echo "Узбекистан" ;; AE) echo "ОАЭ" ;; SE) echo "Швеция" ;;
+    CH) echo "Швейцария" ;; AT) echo "Австрия" ;; CZ) echo "Чехия" ;; LT) echo "Литва" ;; LV) echo "Латвия" ;; EE) echo "Эстония" ;;
+    IT) echo "Италия" ;; ES) echo "Испания" ;; CA) echo "Канада" ;; RO) echo "Румыния" ;; BG) echo "Болгария" ;; MD) echo "Молдова" ;;
+    *) echo "$1" ;;
+  esac
+}
+cc_trusted() { [[ -r "$TRUSTED_CC" ]] && grep -qxF -- "$1" "$TRUSTED_CC"; }
+cc_trust() { # КОД — доверять стране для всех ящиков
+  [[ "$1" =~ ^[A-Z]{2}$ ]] || return 1
+  cc_trusted "$1" && return 0
+  printf '%s\n' "$1" >>"$TRUSTED_CC"; chmod 600 "$TRUSTED_CC"
+}
+# ЯЩИК IP → код страны, если это новая страна для ящика, у которого уже есть известные; иначе пусто.
+# У ящика без списка стран сначала собирается список по сетям, откуда в него уже входили (до этого входа).
+cc_new_for() {
+  local acct="$1" ip="$2" cc n c
+  cc=$(ip_country "$ip"); [[ -n "$cc" ]] || return 0
+  grep -qxF -- "$acct cc:$cc" "$KNOWN_LOGINS" && return 0
+  _cc_has() { awk -v p="$acct cc:" 'index($0, p) == 1 { f = 1 } END { exit !f }' "$KNOWN_LOGINS"; }
+  if ! _cc_has; then
+    while read -r n; do
+      [[ "$n" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+      c=$(ip_country "$n.1") || true
+      [[ -n "$c" ]] && ! grep -qxF -- "$acct cc:$c" "$KNOWN_LOGINS" && echo "$acct cc:$c" >>"$KNOWN_LOGINS" || true
+    done < <(awk -v p="$acct net:" 'index($0, p) == 1 { print substr($0, length(p) + 1) }' "$KNOWN_LOGINS" | head -n 12)
+    grep -qxF -- "$acct cc:$cc" "$KNOWN_LOGINS" && return 0
+    if ! _cc_has; then echo "$acct cc:$cc" >>"$KNOWN_LOGINS"; return 0; fi   # начальный список не собрался — запомнить эту страну без тревоги
+  fi
+  echo "$acct cc:$cc" >>"$KNOWN_LOGINS"
+  cc_trusted "$cc" && return 0
+  printf '%s' "$cc"
+}
+
 # ---- Ступенчатые баны за подбор паролей ---------------------------------------
 # Stalwart банит IP за неверные пароли на фиксированный срок, а здесь срок растёт с повторами (за 30 дней):
 #   чужой IP:  1-й бан 30 минут, 2-й — сутки, 3-й и дальше — неделя
@@ -22142,7 +22217,7 @@ auth_ban_tiers() {
 }
 
 login_scan() {
-  local since now lines l acct ip lst net org first=0 key email
+  local since now lines l acct ip lst net org first=0 key email ccnew cc
   local -a alerts=()
   container_running stalwart-mail || return 0
   exec 7>"$LOGIN_STATE.lock"
@@ -22172,18 +22247,21 @@ login_scan() {
     net=$(ip_net "$ip")
     grep -qxF -- "$acct net:$net" "$KNOWN_LOGINS" && continue
     org=$(ip_org "$ip")
+    # Почтовая программа с НОВОЙ СТРАНЫ — тревога (по новой сети и провайдеру — нет): страна проверяется до записи сети
+    ccnew=""
+    if scan_port_client "$lst" && (( ! first )); then ccnew=$(cc_new_for "$acct" "$ip") || ccnew=""; fi
     echo "$acct net:$net" >>"$KNOWN_LOGINS"
     if [[ -n "$org" ]]; then
-      if grep -qxF -- "$acct org:$org" "$KNOWN_LOGINS"; then continue; fi
-      echo "$acct org:$org" >>"$KNOWN_LOGINS"
+      if grep -qxF -- "$acct org:$org" "$KNOWN_LOGINS"; then [[ -n "$ccnew" ]] || continue
+      else echo "$acct org:$org" >>"$KNOWN_LOGINS"; fi
     fi
     (( first )) && continue
     printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$acct" "$ip" "$org" >>"$BASE_DIR/new-logins.log"
-    # Почтовая программа (IMAP, POP3, SMTP) с верным паролем — не тревога: в журнал и панель попадает, а в бот и на почту — нет
-    scan_port_client "$lst" && continue
+    # Почтовая программа (IMAP, POP3, SMTP) с верным паролем из знакомой страны — не тревога: в журнал и панель попадает, а в бот и на почту — нет
+    if scan_port_client "$lst"; then [[ -n "$ccnew" ]] || continue; fi
     key="$acct $ip"
     [[ " ${alerts[*]} " == *"|$key|"* ]] && continue
-    alerts+=("|$key|$lst|$org")
+    alerts+=("|$key|$lst|$org|$ccnew")
   done <<<"$lines"
   if [[ -r "$BASE_DIR/new-logins.log" ]] && (( $(wc -l <"$BASE_DIR/new-logins.log") > 500 )); then
     tail -n 200 "$BASE_DIR/new-logins.log" >"$BASE_DIR/new-logins.log.tmp" && mv -f "$BASE_DIR/new-logins.log.tmp" "$BASE_DIR/new-logins.log"
@@ -22192,13 +22270,21 @@ login_scan() {
   local acc_map a
   acc_map=$(st_cli query account --fields name,emailAddress --json 2>/dev/null | jq -r '"\(.name)\t\(.emailAddress // "")"' 2>/dev/null || true)
   for a in "${alerts[@]:0:5}"; do
-    IFS='|' read -r _ key lst org <<<"$a"
+    IFS='|' read -r _ key lst org cc <<<"$a"
     acct="${key% *}"; ip="${key#* }"
     email=$(awk -F'\t' -v n="$acct" '$1 == n { print $2; exit }' <<<"$acc_map")
+    if [[ -n "$cc" ]]; then
+      max_send "$(mx_msg "🌍" "Вход из новой страны" "📮 <b>$(h "${email:-$acct}")</b>" \
+        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
+        "С этим ящиком из этой страны ещё не входили. Едете или сидите через VPN — нажмите «Это я», больше напоминать не буду." \
+        "Если это не вы — заблокируйте IP и смените пароль ящика.")" \
+        "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip" "🌍 Доверять стране|tcc:$cc")")" >/dev/null || true
+    else
     max_send "$(mx_msg "🔐" "Вход в ящик с нового места" "📮 <b>$(h "${email:-$acct}")</b>" \
       "🌍 IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
       "Если это не вы или ваши программы — заблокируйте IP и смените пароль ящика.")" \
       "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip")")" >/dev/null || true
+    fi
     # Владельцу — письмом во «Входящие» и копией на подтверждённый запасной адрес: работает и без MAX
     [[ -n "$email" ]] && ( lc_notify "$email" "$ip" "$org" "$lst" ) >/dev/null 2>&1
   done
@@ -23654,6 +23740,15 @@ bot_action() {
       if [[ "$act" == okl && "$arg" == *@*:* ]]; then la="${arg%%:*}"; lip="${arg#*:}"; fi
       bot_answer "$cb" "$(scr "$(mx_msg "✅" "Вход подтверждён" ${la:+"📮 <b>$(h "$la")</b>"} ${lip:+"🌍 IP <code>$(h "$lip")</code>"} "" \
         "Отмечено, что это вы. С этого места напоминать больше не буду.")" "$(kb "$(kb_row "🏠 Панель|menu")")")" "👍"
+      return 0 ;;
+    tcc)
+      # «Доверять стране»: тревоги о входах почтовых программ из этой страны больше не нужны ни для одного ящика (VPN, поездки)
+      if cc_trust "$arg"; then
+        bot_answer "$cb" "$(scr "$(mx_msg "🌍" "Страна доверенная" "🏳️ $(cc_flag "$arg") $(h "$(cc_name "$arg")")" "" \
+          "Входы почтовых программ из этой страны больше не вызывают тревогу. Список: файл trusted-countries на сервере.")" "$(kb "$(kb_row "🏠 Панель|menu")")")" "👍"
+      else
+        bot_answer "$cb" "" "Неизвестная страна"
+      fi
       return 0 ;;
     mla)
       local mo="${arg%%:*}" mr="${arg#*:}"
@@ -28454,6 +28549,25 @@ st_acc_get() { # ID → JSON учётной записи
   if [[ -n "$a" ]]; then printf '%s\n' "$a"; return 0; fi
   st_cli get account "$1" --json 2>/dev/null
 }
+# Учётные записи с нужными полями (через запятую): одним JMAP-запросом вместо запуска stalwart-cli (около 0,6 с).
+# Печатает по объекту на строку, как stalwart-cli. Не получилось (или записей меньше, чем есть) — stalwart-cli.
+st_acc_list() { # ПОЛЯ
+  local f="$1" r l
+  r=$(jm '[["x:Account/query", {"calculateTotal": true}, "0"], ["x:Account/get", {"#ids": {"resultOf": "0", "name": "x:Account/query", "path": "/ids"}}, "1"]]' 2>/dev/null) || r=""
+  if jq -e '(.methodResponses[0][1].total // -1) as $t | (.methodResponses[1][1].list | length) as $n | $n > 0 and ($t < 0 or $t == $n)' >/dev/null 2>&1 <<<"$r"; then
+    l=$(jq -c --arg f "$f" '($f | split(",")) as $k | .methodResponses[1][1].list[] | with_entries(select(.key as $x | $k | index($x)))' <<<"$r" 2>/dev/null)
+    if [[ -n "$l" ]]; then printf '%s\n' "$l"; return 0; fi
+  fi
+  st_cli query account --fields "$f" --json 2>/dev/null
+}
+# Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
+st_count() { # ОБЪЕКТ
+  local r n
+  r=$(jm "$(jq -cn --arg o "x:$1/query" '[[$o, {calculateTotal: true}, "0"]]')" 2>/dev/null) || r=""
+  n=$(jq -r '.methodResponses[0][1] | select(type == "object" and has("ids")) | (.total // (.ids | length))' <<<"$r" 2>/dev/null)
+  if [[ "$n" =~ ^[0-9]+$ ]]; then printf '%s' "$n"; return 0; fi
+  st_cli query "${1,,}" --fields id --json 2>/dev/null | grep -c . || true
+}
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 jm() {
   local out e
@@ -29798,7 +29912,7 @@ do_health() (
     res=$(dnsq +short A "$d" || true)
     if grep -qxF "$ip" <<<"$res"; then good "A $d → $ip"; else bad "a-$d" "A-запись $d не указывает на $ip"; fi
   done
-  local md dk
+  local md dk dpol res_spf
   while read -r md; do
     res=$(dnsq +short MX "$md" || true)
     if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"
@@ -29807,7 +29921,7 @@ do_health() (
       # не уходят наружу — Stalwart ищет ящики у себя и отвечает «нет такого ящика»
       bad "mx-$md" "Почта $md — на $(awk '{print $NF}' <<<"$res" | sed 's/\.$//' | head -n 1), а домен подключён и здесь: письма с этого сервера на @$md не дойдут. Если домен остаётся там — js-mail domain remove $md"
     else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
-    res=$(dnsq +short TXT "$md" || true)
+    res=$(dnsq +short TXT "$md" || true); res_spf="$res"
     if ! grep -q 'v=spf1' <<<"$res"; then
       bad "spf-$md" "Нет SPF-записи для $md"
     elif [[ -n "$RELAY_SPF" ]] && ! grep -qF "include:$RELAY_SPF" <<<"$res"; then
@@ -29817,6 +29931,16 @@ do_health() (
     fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
+    # Подсказки по репутации отправки (не ошибки): Gmail и Mail.ru доверяют строгой политике больше
+    if grep -q 'v=DMARC1' <<<"$res" && [[ "$cron_mode" != "--cron" ]]; then
+      dpol=$(grep -oiE '(^|[; "])p=[a-z]+' <<<"$res" | head -n 1 | sed 's/.*[pP]=//' | tr 'A-Z' 'a-z')
+      if [[ "$dpol" == none ]]; then
+        warn "DMARC $md: политика p=none — подделку домена почтовые сервисы не отсекают. Когда DMARC-отчёты неделю-две чистые, переключите на p=quarantine (в записи _dmarc)"
+      fi
+    fi
+    if grep -qE 'v=spf1' <<<"$res_spf" 2>/dev/null && grep -qE '[[:space:]][?+]all' <<<"$res_spf" && [[ "$cron_mode" != "--cron" ]]; then
+      warn "SPF $md: заканчивается на ?all или +all — это почти не защищает. Нужно -all (или хотя бы ~all)"
+    fi
     # CAA — кому разрешено выпускать сертификаты домена (ищем и у родительского домена, как это делает центр сертификации).
     # Записи нет — предупреждение; есть, но без Let's Encrypt — выпуск и продление сломаются
     local cad="$md" caa=""

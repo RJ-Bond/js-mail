@@ -174,7 +174,7 @@ do_health() (
     res=$(dnsq +short A "$d" || true)
     if grep -qxF "$ip" <<<"$res"; then good "A $d → $ip"; else bad "a-$d" "A-запись $d не указывает на $ip"; fi
   done
-  local md dk
+  local md dk dpol res_spf
   while read -r md; do
     res=$(dnsq +short MX "$md" || true)
     if grep -qiF "$MAIL_HOSTNAME." <<<"$res"; then good "MX $md настроен"
@@ -183,7 +183,7 @@ do_health() (
       # не уходят наружу — Stalwart ищет ящики у себя и отвечает «нет такого ящика»
       bad "mx-$md" "Почта $md — на $(awk '{print $NF}' <<<"$res" | sed 's/\.$//' | head -n 1), а домен подключён и здесь: письма с этого сервера на @$md не дойдут. Если домен остаётся там — js-mail domain remove $md"
     else bad "mx-$md" "MX $md не указывает на $MAIL_HOSTNAME (js-mail dns)"; fi
-    res=$(dnsq +short TXT "$md" || true)
+    res=$(dnsq +short TXT "$md" || true); res_spf="$res"
     if ! grep -q 'v=spf1' <<<"$res"; then
       bad "spf-$md" "Нет SPF-записи для $md"
     elif [[ -n "$RELAY_SPF" ]] && ! grep -qF "include:$RELAY_SPF" <<<"$res"; then
@@ -193,6 +193,16 @@ do_health() (
     fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
+    # Подсказки по репутации отправки (не ошибки): Gmail и Mail.ru доверяют строгой политике больше
+    if grep -q 'v=DMARC1' <<<"$res" && [[ "$cron_mode" != "--cron" ]]; then
+      dpol=$(grep -oiE '(^|[; "])p=[a-z]+' <<<"$res" | head -n 1 | sed 's/.*[pP]=//' | tr 'A-Z' 'a-z')
+      if [[ "$dpol" == none ]]; then
+        warn "DMARC $md: политика p=none — подделку домена почтовые сервисы не отсекают. Когда DMARC-отчёты неделю-две чистые, переключите на p=quarantine (в записи _dmarc)"
+      fi
+    fi
+    if grep -qE 'v=spf1' <<<"$res_spf" 2>/dev/null && grep -qE '[[:space:]][?+]all' <<<"$res_spf" && [[ "$cron_mode" != "--cron" ]]; then
+      warn "SPF $md: заканчивается на ?all или +all — это почти не защищает. Нужно -all (или хотя бы ~all)"
+    fi
     # CAA — кому разрешено выпускать сертификаты домена (ищем и у родительского домена, как это делает центр сертификации).
     # Записи нет — предупреждение; есть, но без Let's Encrypt — выпуск и продление сломаются
     local cad="$md" caa=""
