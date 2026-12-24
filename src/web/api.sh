@@ -142,6 +142,20 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
   # Храним последние 2000 строк
   if (( $(wc -l <"$ADM_LOG") > 2500 )); then tail -n 2000 "$ADM_LOG" >"$ADM_LOG.t" && mv -f "$ADM_LOG.t" "$ADM_LOG"; fi
+  adm_critical_notify "$who" "$act${what:+:$what}" "$det" 2>/dev/null || true
+}
+# Критичные правки в панели — сразу сообщением в MAX: если вход в панель украден, это сигнал раньше, чем заметят последствия.
+# Не больше шести сообщений за 10 минут (импорт или удаление списком — одна тревога, а не лавина)
+ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate "
+adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
+  local f="$BASE_DIR/adm-notify" now n
+  [[ "$ADM_CRIT" == *" $2 "* ]] || return 0
+  now=$(date +%s)
+  n=$(awk -v t=$(( now - 600 )) '$1 >= t' "$f" 2>/dev/null | wc -l)
+  (( n < 6 )) || return 0
+  { awk -v t=$(( now - 600 )) '$1 >= t' "$f" 2>/dev/null; echo "$now"; } >"$f.tmp" && mv -f "$f.tmp" "$f"
+  notify "$(mx_msg "🛡" "Изменение в панели" "👤 $(h "$1")" "⚙️ $(h "$(adm_log_text "$2")")${3:+ · $(h "$3")}" "" \
+    "Если это не вы — смените пароль администратора и проверьте «Защиту».")" >/dev/null 2>&1 || true
 }
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in

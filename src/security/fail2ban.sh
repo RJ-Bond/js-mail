@@ -24,8 +24,11 @@ backend  = auto
 logpath  = $NC_LOG
 filter   = js-mail-nextcloud
 maxretry = 5
-findtime = 1h
-bantime  = 1d
+findtime = 10m
+bantime  = 30m
+bantime.increment  = true
+bantime.multipliers = 1 48 336
+bantime.maxtime = 1w
 ignoreip = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 banaction = iptables-multiport
 chain    = DOCKER-USER
@@ -33,13 +36,48 @@ port     = 80,443
 protocol = tcp
 EOF
   chmod 644 /etc/fail2ban/filter.d/js-mail-nextcloud.conf /etc/fail2ban/jail.d/js-mail-nextcloud.local
+  f2b_db_keep
   if systemctl restart fail2ban; then
-    ok "Fail2ban: защита входа в Nextcloud включена (5 ошибок за час → бан на сутки)."
+    ok "Fail2ban: защита входа в Nextcloud включена (5 ошибок за 10 минут → бан на 30 минут, повторы — сутки и неделя)."
   else
     warn "Fail2ban не перезапустился с правилом для Nextcloud — правило отключено."
     rm -f /etc/fail2ban/jail.d/js-mail-nextcloud.local
     systemctl restart fail2ban || true
   fi
+}
+
+# Ступенчатые баны Fail2ban (30 минут → сутки → неделя) считают прошлые баны по базе Fail2ban,
+# а она по умолчанию хранит только сутки — продлеваем до восьми дней
+f2b_db_keep() {
+  mkdir -p /etc/fail2ban/fail2ban.d
+  printf '# Создано js-mail: история банов нужна для ступенчатых сроков\n[Definition]\ndbpurgeage = 8d\n' >/etc/fail2ban/fail2ban.d/js-mail.local
+  chmod 644 /etc/fail2ban/fail2ban.d/js-mail.local
+}
+# Уже установленные серверы: переписать правила Nextcloud и Roundcube на ступенчатые баны (один раз)
+f2b_tiers_apply() {
+  local st="$BASE_DIR/f2b-tiers-v" f n=0
+  [[ -f "$st" ]] && return 0   # один раз: и после успеха, и после отказа (иначе перезагрузка шла бы каждую минуту)
+  command -v fail2ban-client >/dev/null 2>&1 || return 0
+  for f in /etc/fail2ban/jail.d/js-mail-nextcloud.local /etc/fail2ban/jail.d/js-mail-roundcube.local; do
+    [[ -f "$f" ]] || continue
+    n=$((n + 1))
+    grep -q '^bantime.increment' "$f" && continue
+    cp -f "$f" "$f.bak"
+    sed -i -E 's/^findtime[[:space:]]*=.*/findtime = 10m/; s/^bantime[[:space:]]*=.*/bantime  = 30m\nbantime.increment  = true\nbantime.multipliers = 1 48 336\nbantime.maxtime = 1w/' "$f"
+  done
+  if (( n == 0 )); then echo 1 >"$st"; return 0; fi
+  f2b_db_keep
+  if fail2ban-client reload >/dev/null 2>&1; then
+    rm -f /etc/fail2ban/jail.d/js-mail-*.local.bak
+    echo 1 >"$st"
+  else
+    # Не принял (старая версия Fail2ban) — вернуть как было
+    for f in /etc/fail2ban/jail.d/js-mail-*.local.bak; do [[ -f "$f" ]] && mv -f "$f" "${f%.bak}"; done
+    rm -f /etc/fail2ban/fail2ban.d/js-mail.local
+    fail2ban-client reload >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
+    echo failed >"$st"
+  fi
+  return 0
 }
 
 # Встроенная защита Stalwart: бан IP после неудачных входов в IMAP/SMTP/админку

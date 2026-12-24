@@ -128,8 +128,11 @@ backend  = auto
 logpath  = $RC_DIR/logs/userlogins.log
 filter   = js-mail-roundcube
 maxretry = 5
-findtime = 1h
-bantime  = 1d
+findtime = 10m
+bantime  = 30m
+bantime.increment  = true
+bantime.multipliers = 1 48 336
+bantime.maxtime = 1w
 ignoreip = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 banaction = iptables-multiport
 chain    = DOCKER-USER
@@ -137,8 +140,9 @@ port     = 80,443
 protocol = tcp
 EOF
   chmod 644 /etc/fail2ban/filter.d/js-mail-roundcube.conf /etc/fail2ban/jail.d/js-mail-roundcube.local
+  f2b_db_keep
   if systemctl restart fail2ban; then
-    ok "Fail2ban: защита входа в Roundcube включена (5 ошибок за час → бан на сутки)."
+    ok "Fail2ban: защита входа в Roundcube включена (5 ошибок за 10 минут → бан на 30 минут, повторы — сутки и неделя)."
   else
     warn "Fail2ban не перезапустился с правилом для Roundcube — правило отключено."
     rm -f /etc/fail2ban/jail.d/js-mail-roundcube.local

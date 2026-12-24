@@ -2,7 +2,7 @@
 # health_cat КЛЮЧ → раздел проверки (как в health_cats)
 health_cat() {
   case "$1" in
-    a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) echo dns ;;
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|caa-*|ptr|aaaa|mtasts*) echo dns ;;
     ssl-*) echo ssl ;;
     queue|relay|deltest|out|bl-*|mtu) echo mail ;;
     backup|bcheck|bdrill) echo backup ;;
@@ -34,6 +34,8 @@ health_fix() {
              rec=$(zone_rec "$d" '$2 == "TXT" && $3 ~ /^v=spf1/') ;;
     dmarc-*) d="${k#dmarc-}"; fix="Добавьте TXT-запись _dmarc для $d — без неё Gmail и Mail.ru чаще отправляют письма в спам."
              rec=$(zone_rec "$d" '$1 ~ /^_dmarc\./') ;;
+    caa-*)   d="${k#caa-}"; fix="В DNS домена есть CAA-запись, которая не пускает Let's Encrypt, — сертификаты не выпустятся и не продлятся. Добавьте запись, разрешающую Let's Encrypt (или удалите CAA совсем)."
+             rec=$(jq -cn --arg n "$d" '[{name: "@", type: "CAA", val: "0 issue \"letsencrypt.org\""}]') ;;
     dkim-*)  d="${k#dkim-}"; fix="Добавьте DKIM-запись (подпись писем) для $d. Значение длинное — скопируйте его целиком."
              rec=$(zone_rec "$d" '$1 ~ /\._domainkey\./') ;;
     mtasts*) d="${k##*-}"; fix="Обновите TXT-запись _mta-sts для $d (новый id политики)."

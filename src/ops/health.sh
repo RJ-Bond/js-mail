@@ -193,6 +193,20 @@ do_health() (
     fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
+    # CAA — кому разрешено выпускать сертификаты домена (ищем и у родительского домена, как это делает центр сертификации).
+    # Записи нет — предупреждение; есть, но без Let's Encrypt — выпуск и продление сломаются
+    local cad="$md" caa=""
+    while [[ "$cad" == *.* ]]; do
+      caa=$(dnsq +short CAA "$cad" || true); [[ -n "$caa" ]] && break
+      cad="${cad#*.}"
+    done
+    if [[ -z "$caa" ]]; then
+      [[ "$cron_mode" == "--cron" ]] || warn "CAA $md: записи нет — сертификат может выпустить любой центр. Добавьте у регистратора: CAA 0 issue \"letsencrypt.org\""
+    elif ! grep -qiw issue <<<"$caa" || grep -qiE 'issue[[:space:]]+"?[^"]*letsencrypt\.org' <<<"$caa"; then
+      good "CAA $md: Let's Encrypt разрешён"
+    else
+      bad "caa-$md" "CAA $md не разрешает Let's Encrypt — сертификаты не выпустятся и не продлятся"
+    fi
     # Каждый ключ DKIM сверяется со значением: регистраторы иногда обрезают длинную RSA-запись
     local dkn=0 dkbad="" dkv dkc
     while IFS=$'\t' read -r dk _ dkv; do
@@ -552,7 +566,7 @@ health_hint() {
   local k="$1" m="$2"
   [[ "$m" != *"js-mail "* ]] || return 0
   case "$k" in
-    a-*|mx-*|spf-*|dmarc-*|dkim-*|aaaa) echo "js-mail dns — какие записи создать у регистратора" ;;
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|caa-*|aaaa) echo "js-mail dns — какие записи создать у регистратора" ;;
     ssl-*)   echo "js-mail sync-certs; если не помогло — проверьте A-записи (js-mail dns)" ;;
     c-*|p-*) echo "js-mail update (перезапустит контейнеры)" ;;
     f2b*)    echo "systemctl restart fail2ban" ;;

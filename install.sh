@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.47"
+JS_VERSION="1.36.48"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2094,8 +2094,11 @@ backend  = auto
 logpath  = $RC_DIR/logs/userlogins.log
 filter   = js-mail-roundcube
 maxretry = 5
-findtime = 1h
-bantime  = 1d
+findtime = 10m
+bantime  = 30m
+bantime.increment  = true
+bantime.multipliers = 1 48 336
+bantime.maxtime = 1w
 ignoreip = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 banaction = iptables-multiport
 chain    = DOCKER-USER
@@ -2103,8 +2106,9 @@ port     = 80,443
 protocol = tcp
 EOF
   chmod 644 /etc/fail2ban/filter.d/js-mail-roundcube.conf /etc/fail2ban/jail.d/js-mail-roundcube.local
+  f2b_db_keep
   if systemctl restart fail2ban; then
-    ok "Fail2ban: защита входа в Roundcube включена (5 ошибок за час → бан на сутки)."
+    ok "Fail2ban: защита входа в Roundcube включена (5 ошибок за 10 минут → бан на 30 минут, повторы — сутки и неделя)."
   else
     warn "Fail2ban не перезапустился с правилом для Roundcube — правило отключено."
     rm -f /etc/fail2ban/jail.d/js-mail-roundcube.local
@@ -16947,6 +16951,20 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
   # Храним последние 2000 строк
   if (( $(wc -l <"$ADM_LOG") > 2500 )); then tail -n 2000 "$ADM_LOG" >"$ADM_LOG.t" && mv -f "$ADM_LOG.t" "$ADM_LOG"; fi
+  adm_critical_notify "$who" "$act${what:+:$what}" "$det" 2>/dev/null || true
+}
+# Критичные правки в панели — сразу сообщением в MAX: если вход в панель украден, это сигнал раньше, чем заметят последствия.
+# Не больше шести сообщений за 10 минут (импорт или удаление списком — одна тревога, а не лавина)
+ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate "
+adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
+  local f="$BASE_DIR/adm-notify" now n
+  [[ "$ADM_CRIT" == *" $2 "* ]] || return 0
+  now=$(date +%s)
+  n=$(awk -v t=$(( now - 600 )) '$1 >= t' "$f" 2>/dev/null | wc -l)
+  (( n < 6 )) || return 0
+  { awk -v t=$(( now - 600 )) '$1 >= t' "$f" 2>/dev/null; echo "$now"; } >"$f.tmp" && mv -f "$f.tmp" "$f"
+  notify "$(mx_msg "🛡" "Изменение в панели" "👤 $(h "$1")" "⚙️ $(h "$(adm_log_text "$2")")${3:+ · $(h "$3")}" "" \
+    "Если это не вы — смените пароль администратора и проверьте «Защиту».")" >/dev/null 2>&1 || true
 }
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
@@ -21040,7 +21058,7 @@ bot_screen_rbl() {
 # health_cat КЛЮЧ → раздел проверки (как в health_cats)
 health_cat() {
   case "$1" in
-    a-*|mx-*|spf-*|dmarc-*|dkim-*|ptr|aaaa|mtasts*) echo dns ;;
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|caa-*|ptr|aaaa|mtasts*) echo dns ;;
     ssl-*) echo ssl ;;
     queue|relay|deltest|out|bl-*|mtu) echo mail ;;
     backup|bcheck|bdrill) echo backup ;;
@@ -21072,6 +21090,8 @@ health_fix() {
              rec=$(zone_rec "$d" '$2 == "TXT" && $3 ~ /^v=spf1/') ;;
     dmarc-*) d="${k#dmarc-}"; fix="Добавьте TXT-запись _dmarc для $d — без неё Gmail и Mail.ru чаще отправляют письма в спам."
              rec=$(zone_rec "$d" '$1 ~ /^_dmarc\./') ;;
+    caa-*)   d="${k#caa-}"; fix="В DNS домена есть CAA-запись, которая не пускает Let's Encrypt, — сертификаты не выпустятся и не продлятся. Добавьте запись, разрешающую Let's Encrypt (или удалите CAA совсем)."
+             rec=$(jq -cn --arg n "$d" '[{name: "@", type: "CAA", val: "0 issue \"letsencrypt.org\""}]') ;;
     dkim-*)  d="${k#dkim-}"; fix="Добавьте DKIM-запись (подпись писем) для $d. Значение длинное — скопируйте его целиком."
              rec=$(zone_rec "$d" '$1 ~ /\._domainkey\./') ;;
     mtasts*) d="${k##*-}"; fix="Обновите TXT-запись _mta-sts для $d (новый id политики)."
@@ -22139,6 +22159,7 @@ login_scan() {
   auth_ips_merge <<<"$lines" || true
   ( scan_unban "$(grep -F '(security.scan-ban)' <<<"$lines")" ) || true
   ( auth_ban_tiers ) || true
+  ( f2b_tiers_apply ) || true
   lines=$(grep -F '(auth.success)' <<<"$lines" || true)
   [[ -n "$lines" ]] || return 0
   seen_merge <<<"$lines" || true
@@ -26954,8 +26975,11 @@ backend  = auto
 logpath  = $NC_LOG
 filter   = js-mail-nextcloud
 maxretry = 5
-findtime = 1h
-bantime  = 1d
+findtime = 10m
+bantime  = 30m
+bantime.increment  = true
+bantime.multipliers = 1 48 336
+bantime.maxtime = 1w
 ignoreip = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 banaction = iptables-multiport
 chain    = DOCKER-USER
@@ -26963,13 +26987,48 @@ port     = 80,443
 protocol = tcp
 EOF
   chmod 644 /etc/fail2ban/filter.d/js-mail-nextcloud.conf /etc/fail2ban/jail.d/js-mail-nextcloud.local
+  f2b_db_keep
   if systemctl restart fail2ban; then
-    ok "Fail2ban: защита входа в Nextcloud включена (5 ошибок за час → бан на сутки)."
+    ok "Fail2ban: защита входа в Nextcloud включена (5 ошибок за 10 минут → бан на 30 минут, повторы — сутки и неделя)."
   else
     warn "Fail2ban не перезапустился с правилом для Nextcloud — правило отключено."
     rm -f /etc/fail2ban/jail.d/js-mail-nextcloud.local
     systemctl restart fail2ban || true
   fi
+}
+
+# Ступенчатые баны Fail2ban (30 минут → сутки → неделя) считают прошлые баны по базе Fail2ban,
+# а она по умолчанию хранит только сутки — продлеваем до восьми дней
+f2b_db_keep() {
+  mkdir -p /etc/fail2ban/fail2ban.d
+  printf '# Создано js-mail: история банов нужна для ступенчатых сроков\n[Definition]\ndbpurgeage = 8d\n' >/etc/fail2ban/fail2ban.d/js-mail.local
+  chmod 644 /etc/fail2ban/fail2ban.d/js-mail.local
+}
+# Уже установленные серверы: переписать правила Nextcloud и Roundcube на ступенчатые баны (один раз)
+f2b_tiers_apply() {
+  local st="$BASE_DIR/f2b-tiers-v" f n=0
+  [[ -f "$st" ]] && return 0   # один раз: и после успеха, и после отказа (иначе перезагрузка шла бы каждую минуту)
+  command -v fail2ban-client >/dev/null 2>&1 || return 0
+  for f in /etc/fail2ban/jail.d/js-mail-nextcloud.local /etc/fail2ban/jail.d/js-mail-roundcube.local; do
+    [[ -f "$f" ]] || continue
+    n=$((n + 1))
+    grep -q '^bantime.increment' "$f" && continue
+    cp -f "$f" "$f.bak"
+    sed -i -E 's/^findtime[[:space:]]*=.*/findtime = 10m/; s/^bantime[[:space:]]*=.*/bantime  = 30m\nbantime.increment  = true\nbantime.multipliers = 1 48 336\nbantime.maxtime = 1w/' "$f"
+  done
+  if (( n == 0 )); then echo 1 >"$st"; return 0; fi
+  f2b_db_keep
+  if fail2ban-client reload >/dev/null 2>&1; then
+    rm -f /etc/fail2ban/jail.d/js-mail-*.local.bak
+    echo 1 >"$st"
+  else
+    # Не принял (старая версия Fail2ban) — вернуть как было
+    for f in /etc/fail2ban/jail.d/js-mail-*.local.bak; do [[ -f "$f" ]] && mv -f "$f" "${f%.bak}"; done
+    rm -f /etc/fail2ban/fail2ban.d/js-mail.local
+    fail2ban-client reload >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
+    echo failed >"$st"
+  fi
+  return 0
 }
 
 # Встроенная защита Stalwart: бан IP после неудачных входов в IMAP/SMTP/админку
@@ -29758,6 +29817,20 @@ do_health() (
     fi
     res=$(dnsq +short TXT "_dmarc.$md" || true)
     if grep -q 'v=DMARC1' <<<"$res"; then good "DMARC $md есть"; else bad "dmarc-$md" "Нет DMARC-записи для $md"; fi
+    # CAA — кому разрешено выпускать сертификаты домена (ищем и у родительского домена, как это делает центр сертификации).
+    # Записи нет — предупреждение; есть, но без Let's Encrypt — выпуск и продление сломаются
+    local cad="$md" caa=""
+    while [[ "$cad" == *.* ]]; do
+      caa=$(dnsq +short CAA "$cad" || true); [[ -n "$caa" ]] && break
+      cad="${cad#*.}"
+    done
+    if [[ -z "$caa" ]]; then
+      [[ "$cron_mode" == "--cron" ]] || warn "CAA $md: записи нет — сертификат может выпустить любой центр. Добавьте у регистратора: CAA 0 issue \"letsencrypt.org\""
+    elif ! grep -qiw issue <<<"$caa" || grep -qiE 'issue[[:space:]]+"?[^"]*letsencrypt\.org' <<<"$caa"; then
+      good "CAA $md: Let's Encrypt разрешён"
+    else
+      bad "caa-$md" "CAA $md не разрешает Let's Encrypt — сертификаты не выпустятся и не продлятся"
+    fi
     # Каждый ключ DKIM сверяется со значением: регистраторы иногда обрезают длинную RSA-запись
     local dkn=0 dkbad="" dkv dkc
     while IFS=$'\t' read -r dk _ dkv; do
@@ -30117,7 +30190,7 @@ health_hint() {
   local k="$1" m="$2"
   [[ "$m" != *"js-mail "* ]] || return 0
   case "$k" in
-    a-*|mx-*|spf-*|dmarc-*|dkim-*|aaaa) echo "js-mail dns — какие записи создать у регистратора" ;;
+    a-*|mx-*|spf-*|dmarc-*|dkim-*|caa-*|aaaa) echo "js-mail dns — какие записи создать у регистратора" ;;
     ssl-*)   echo "js-mail sync-certs; если не помогло — проверьте A-записи (js-mail dns)" ;;
     c-*|p-*) echo "js-mail update (перезапустит контейнеры)" ;;
     f2b*)    echo "systemctl restart fail2ban" ;;

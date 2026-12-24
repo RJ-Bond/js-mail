@@ -219,6 +219,7 @@ login_scan() {
   auth_ips_merge <<<"$lines" || true
   ( scan_unban "$(grep -F '(security.scan-ban)' <<<"$lines")" ) || true
   ( auth_ban_tiers ) || true
+  ( f2b_tiers_apply ) || true
   lines=$(grep -F '(auth.success)' <<<"$lines" || true)
   [[ -n "$lines" ]] || return 0
   seen_merge <<<"$lines" || true
