@@ -581,7 +581,7 @@ web_api() {
         *) werr "Неизвестный QR-код"; return ;;
       esac
       jq -cn --arg s "$(qr_svg "$t")" --arg u "$u" '{svg: $s, url: $u}' ;;
-    my_more) web_box_more "$box" ;;
+    my_more) web_box_more "$box" own ;;
     myconn) web_myconn "$box" "$args" ;;
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
@@ -936,7 +936,29 @@ web_myconn() { # АДРЕС ARGS
     *) werr "Неизвестное действие" ;;
   esac
 }
-web_box_more() { # АДРЕС
+# «Скоро» на «Моём ящике»: ближайшая неделя календаря почтового сервера, до 5 событий
+web_agenda() { # ID_ЯЩИКА
+  local JMAP_USING="${JMAP_USING%]},\"urn:ietf:params:jmap:calendars\"]" r
+  r=$(jm "$(jq -cn --arg i "$1" --arg a "$(date -u +%FT%T)" --arg b "$(date -u -d '+7 day' +%FT%T)" '[
+      ["CalendarEvent/query", {accountId: $i, filter: {after: $a, before: $b}, timeZone: "Etc/UTC", expandRecurrences: true, sort: [{property: "start", isAscending: true}], limit: 12}, "q"],
+      ["CalendarEvent/get", {accountId: $i, "#ids": {resultOf: "q", name: "CalendarEvent/query", path: "/ids"}, properties: ["title", "start", "timeZone", "showWithoutTime", "utcStart", "utcEnd", "locations", "status"]}, "g"]]')" 2>/dev/null) || r='{}'
+  # Без часового пояса (весь день, «плавающее» время) — как записано, иначе — по UTC
+  jq -c '[(.methodResponses // [])[1][1].list[]? | select((.status // "") != "cancelled")
+    | {t: (.title // "" | .[0:120]), s: (if (.timeZone // "") == "" then .start else .utcStart end), e: (if (.timeZone // "") == "" then (.utcEnd // "" | rtrimstr("Z")) else .utcEnd end),
+       ad: (.showWithoutTime // false), l: ([.locations // {} | .[] | .name // empty][0] // "" | .[0:80])}] | sort_by(.s) | .[0:5]' <<<"$r" 2>/dev/null || echo '[]'
+}
+# Последние вложения «Входящих» за месяц, до 4: без картинок из подписей, приглашений и ключей
+web_last_att() { # ID_ЯЩИКА ID_ВХОДЯЩИХ
+  local r
+  r=$(jm "$(jq -cn --arg i "$1" --arg in "$2" --arg a "$(date -u -d '-30 day' +%FT%TZ)" '[
+      ["Email/query", {accountId: $i, filter: {inMailbox: $in, hasAttachment: true, after: $a}, sort: [{property: "receivedAt", isAscending: false}], limit: 12}, "q"],
+      ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["from", "receivedAt", "attachments"]}, "g"]]')" 2>/dev/null) || r='{}'
+  jq -c '[[(.methodResponses // [])[1][1].list[]?] | sort_by(.receivedAt) | reverse | .[] | . as $m | .attachments[]?
+    | (.name // "") as $n | (.size // 0) as $z
+    | select($n != "" and (.disposition // "attachment") == "attachment" and ($n | test("\\.(ics|asc|sig|p7s|p7m)$"; "i") | not) and (((.type // "") | startswith("image/")) and $z < 20480 | not))
+    | {id: $m.id, n: ($n | .[0:120]), z: $z, ts: ($m.receivedAt // ""), from: (($m.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)}] | .[0:4]' <<<"$r" 2>/dev/null || echo '[]'
+}
+web_box_more() { # АДРЕС [own — сам пользователь: ещё календарь и вложения]
   local a="$1" id r inb snt days="" i t0 lg apps
   id=$(mb_resolve "$a")
   [[ -n "$id" ]] || { werr "Ящика нет"; return; }
@@ -952,6 +974,12 @@ web_box_more() { # АДРЕС
     days+=$(date -d "@$t0" +%d.%m)$'\t'$(date -u -d "@$t0" +%FT%TZ)$'\t'$(date -u -d "@$(( t0 + 86400 ))" +%FT%TZ)$'\n'
   done
   days=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))' <<<"$days")
+  # Календарь и вложения — одновременно с остальным; администратору в чужом ящике их не показываем
+  local xd='' cal='[]' atts='[]' p1='' p2=''
+  if [[ "${2:-}" == own && -n "$inb" ]]; then
+    xd=$(mktemp -d); web_agenda "$id" >"$xd/c" & p1=$!
+    web_last_att "$id" "$inb" >"$xd/a" & p2=$!
+  fi
   # «Ждут ответа»: письма людям во «Входящих» за 2–14 дней, на которые не ответили (без рассылок и автописем)
   local wa wb w
   wa=$(date -u -d '-14 day' +%FT%TZ); wb=$(date -u -d '-2 day' +%FT%TZ)
@@ -975,7 +1003,8 @@ web_box_more() { # АДРЕС
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
   lg=$(box_logins "$a")
-  jq -cn --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" "$JQ_BULK"'
+  if [[ -n "$xd" ]]; then wait "$p1" "$p2"; cal=$(<"$xd/c"); atts=$(<"$xd/a"); rm -rf "$xd"; fi
+  jq -cn --argjson cal "${cal:-[]}" --argjson atts "${atts:-[]}" --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" "$JQ_BULK"'
     ($r.methodResponses // []) as $m
     | {days: [$d | to_entries[] | .key as $k | {d: .value[0],
          in: ([$m[] | select(.[2] == "i\($k)")][0][1].total // 0), out: ([$m[] | select(.[2] == "o\($k)")][0][1].total // 0)}],
@@ -992,6 +1021,6 @@ web_box_more() { # АДРЕС
          | select(((.["header:Auto-Submitted:asText"] // "no") | ascii_downcase | ltrimstr(" ")) == "no")
          | select((.["header:Precedence:asText"] // "" | ascii_downcase | test("bulk|list|junk|auto")) | not)
          | {id: .id, from: (if ($f.name // "") != "" then $f.name else $fe end), fe: $fe, subj: (.subject // ""), ts: (.receivedAt // ""), seen: ((.keywords // {})["$seen"] // false)}] | .[:5]),
-       logins: $l, apps: $ap}'
+       logins: $l, apps: $ap, cal: $cal, atts: $atts}'
 }
 

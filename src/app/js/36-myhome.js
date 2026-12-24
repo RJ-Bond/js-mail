@@ -52,7 +52,27 @@ function rowActs(root, f, reload, gone) {
 // Ждут ответа: письма людей за 2–14 дней без вашего ответа
 function waitHtml(list) {
   if (!list || !list.length) return "";
-  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false)).join("") + "</div>";
+  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false, { tm: true })).join("") + "</div>";
+}
+// «Скоро»: события календаря почтового сервера на неделю. Время без пояса и «весь день» — как записано
+function soonHtml(list) {
+  const n = new Date(), day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const L = (list || []).filter((x) => x.s && !(x.e && new Date(x.e) <= n));
+  if (!L.length) return "";
+  return '<div class="card feed soon"><h2><span>' + ic("cal") + " Скоро</span></h2>" + L.map((x) => {
+    const d = new Date(x.s), k = Math.round((day(d) - day(n)) / 86400000), now = d <= n;
+    const w = k <= 0 ? "Сегодня" : k === 1 ? "Завтра" : WDN[d.getDay()][0].toUpperCase() + WDN[d.getDay()].slice(1);
+    return '<div class="snr"><span class="sdt"><b>' + d.getDate() + "</b><small>" + MOS[d.getMonth()] + '</small></span><div class="t"><b>' + e(x.t || "Без названия") + '</b><small class="muted"><span>' + w + "</span> · <span>" + (x.ad ? "весь день" : now ? "идёт сейчас" : hhmm(d)) + "</span>" + (x.l ? ' · <span data-noen>' + e(x.l) + "</span>" : "") + "</small></div></div>";
+  }).join("") + "</div>";
+}
+// Последние вложения; нажатие открывает письмо
+const attTone = (n) => { const x = (/\.([a-z0-9]{1,5})$/i.exec(n) || ["", ""])[1].toLowerCase(); return [x || "файл", /^pdf$/.test(x) ? "#c2333c" : /^(docx?|odt|rtf|txt)$/.test(x) ? "#2563eb" : /^(xlsx?|ods|csv)$/.test(x) ? "#15803d" : /^(pptx?|odp)$/.test(x) ? "#c2410c" : /^(png|jpe?g|gif|webp|heic|svg)$/.test(x) ? "#7c3aed" : "#526077"]; };
+function attsHtml(list) {
+  if (!list || !list.length) return "";
+  return '<div class="card feed atl"><h2><span>' + ic("clip") + " Последние вложения</span></h2>" + list.map((x) => {
+    const t = attTone(x.n);
+    return '<button class="atr" data-am="' + e(x.id) + '" title="Открыть письмо"><i style="background:' + t[1] + '">' + e(t[0]) + '</i><span class="t"><b>' + e(x.n) + '</b><small class="muted">' + e(x.from || "") + '</small></span><small class="muted">' + fmtB(x.z) + "</small></button>";
+  }).join("") + "</div>";
 }
 // Место по папкам: полоса из долей и подписи; корзину и спам можно очистить одной кнопкой
 const SPC = ["var(--in)", "var(--out)", "var(--acc2)", "var(--spam)", "var(--acc)", "#ec4899"];
@@ -120,7 +140,7 @@ function myBoxes() {
   if (ph) PRE.delete(pk);
   MYB.p = (ph && Date.now() < ph.t ? ph.p : call0("myboxes")).catch(() => call0("myboxes")).catch(() => call0("mylinks")).then(async (r) => {
     const L = [{ a: "", name: ME.name || "" }].concat(r.list || []);
-    if (r.cnt) L.forEach((x) => { const c = r.cnt[(x.a || ME.box || "").toLowerCase()] || {}; x.un = c.un || 0; x.used = c.used || 0; x.q = c.q || 0; x.lm = c.lm || null; });
+    if (r.cnt) L.forEach((x) => { const c = r.cnt[(x.a || ME.box || "").toLowerCase()] || {}; x.un = c.un || 0; x.used = c.used || 0; x.q = c.q || 0; x.lm = c.lm || null; x.lms = c.lms || null; });
     else await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
     MYMAIN = r.main || "";
     if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
@@ -173,7 +193,8 @@ function accStrip(host, L) {
   };
   st.addEventListener("scroll", () => requestAnimationFrame(dsync), { passive: true });
   dots.querySelectorAll("[data-di]").forEach((d) => (d.onclick = () => { const c = cards[+d.dataset.di]; if (c) st.scrollTo({ left: c.offsetLeft - 12, behavior: "smooth" }); }));
-  setTimeout(dsync, 50);
+  // Сразу, до показа: точки, спрятанные позже, сдвигали страницу
+  dsync();
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = (ev) => {
     if (ev.target.closest("[data-main]")) return;
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); vMy().catch(() => null); });

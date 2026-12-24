@@ -88,6 +88,9 @@ const SC = [
   ["my-ny-toy", "fest=1&day=24&hour=9", W, U("my") + '; await new Promise((r) => setTimeout(r, 900)); if (document.querySelectorAll(".xtr .toy").length !== 5 || document.querySelector(".xtr.lit")) throw new Error("24 декабря на ёлке не пять игрушек")'],
   ["my-ny-jan", "fest=1&mon=1&day=2&hour=22", D, U("my") + '; await new Promise((r) => setTimeout(r, 900)); if (document.querySelectorAll(".xtr .toy").length !== 12 || !document.querySelector(".xtr.lit")) throw new Error("после Нового года ёлка не наряжена")'],
   ["my-ny-dusk", "fest=1&day=29&hour=17", D, U("my")], ["my-ny-night-m", "fest=1&day=27&hour=21", W, U("my")], ["my-ny-xl", "fest=1&day=30&hour=13", [1920, 1080], U("my")],
+  // Второй свой ящик, новых от людей нет: галочка вместо нуля, точное время, полезное — в короткой колонке
+  ["my-ny-acc", "fest=1&day=24&hour=13&ppl0=1", [1920, 1000], U("my") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-acc=\\"anna@example.org\\"]").click(); await new Promise((r) => setTimeout(r, 1200)); if (!document.querySelector("#mcpp .ico") || !document.querySelector(".mtm") || !document.querySelector(".atr") || !document.querySelector(".snr") || document.querySelectorAll("#myoth .obl").length < 1) throw new Error("«Мой ящик»: нет галочки, времени, событий, вложений или другого ящика")'],
+  ["my-oth-open", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1000)); document.querySelector("[data-om=q1]").click(); await new Promise((r) => setTimeout(r, 1800)); if (!document.querySelector(".myac.on[data-acc=\\"anna@example.org\\"]") || !document.querySelector(".page")) throw new Error("письмо другого ящика не открылось")'],
   ["login-ny-dark", "s=login&fest=1&theme=dark", W, ""],
   ["my-ny-eve", "fest=1&day=31&hour=23&min=20", W, U("my")],
   // 31 декабря 23:59:54 — через несколько секунд год сменится при открытой странице

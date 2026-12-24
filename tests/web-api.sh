@@ -94,6 +94,11 @@ r=$(api mycontacts); check "адресная книга — первой в по
 api mybook '{"op": "del", "e": "friend@example.org"}' >/dev/null
 r=$(api mysubs); check "мои рассылки" '.list | type == "array"' "$r"
 r=$(api my_more); check "свежие письма и «Ждут ответа»" '(.recent | length > 0) and (.wait | type == "array")' "$r"
+check "«Скоро» и вложения — списками" '(.cal | type == "array") and (.atts | type == "array")' "$r"
+check "другие ящики: до трёх последних писем" '[.cnt[] | (.lms | type == "array" and length <= 3) and .lm == .lms[0]] | all' "$(api myboxes)"
+b6() { printf '%s' "$1" | base64 -w0; }
+r=$(jq -cn --arg r " \"=?utf-8?B?$(b6 'Отдел профессионал')?="$'\r\n'" =?utf-8?B?$(b6 'ьного обучения')?=\" <a@example.org>" '{methodResponses: [["Email/get", {list: [{from: [{name: "Отдел профессионал ьного обучения"}], "header:From:asRaw": $r}, {from: [{name: "Анна Петрова"}], "header:From:asRaw": "\"Анна Петрова\" <a@example.org>"}]}, "0"]]}' | jq -c "$JQ_FROMFIX")
+check "имя отправителя по частям — без лишних пробелов" '[.methodResponses[0][1].list[].from[0].name] == ["Отдел профессионального обучения", "Анна Петрова"]' "$r"
 r=$(api myspace); check "место по папкам" '(.list | length > 0) and (.list[0].size > 0)' "$r"
 
 # Администратор: отчёт за месяц и журнал действий

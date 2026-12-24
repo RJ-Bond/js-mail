@@ -51,7 +51,7 @@ function applyBg() {
   if (festNY()) {
     if (!sn) {
       sn = document.createElement("div"); sn.id = "snow"; sn.setAttribute("aria-hidden", "true");
-      sn.innerHTML = Array.from({ length: wide() ? 36 : 20 }, (_, i) => { const q = (a, m) => (i * a) % m; return '<i style="left:' + q(37, 100) + "%;width:" + (4 + q(7, 5)) + "px;--t:" + q(61, 100) + "vh;--d:" + (14 + q(5, 13)) + "s;--w:-" + q(11, 27) + "s;--x:" + (q(23, 60) - 30) + 'px"></i>'; }).join("");
+      sn.innerHTML = Array.from({ length: wide() ? 36 : 20 }, (_, i) => { const q = (a, m) => (i * a) % m; const f = i % 3 === 0; return '<i class="' + (f ? "fl" : "") + '" style="left:' + q(37, 100) + "%;width:" + (f ? 13 + q(7, 9) : 4 + q(7, 6)) + "px;--t:" + q(61, 100) + "vh;--d:" + (14 + q(5, 13)) + "s;--w:-" + q(11, 27) + "s;--x:" + (q(23, 60) - 30) + 'px"></i>'; }).join("");
       document.body.prepend(sn);
     }
   } else if (sn) sn.remove();
@@ -108,9 +108,10 @@ const toyN = () => (festNY() === "pre" ? Math.min(TOY.length, new Date().getDate
 const treeKey = () => festNY() + toyN();
 const xtree = () => {
   const n = toyN(), pre = festNY() === "pre";
-  return '<svg class="xtr' + (pre ? "" : " lit") + '" data-k="' + treeKey() + '" viewBox="0 0 90 120" aria-hidden="true"><path d="M39 94h12v13H39z" fill="#6b4423"/><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#1a7a4b"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#13613a"/>' +
+  return '<svg class="xtr' + (pre ? "" : " lit") + '" data-k="' + treeKey() + '" viewBox="0 0 90 120" aria-hidden="true"><path d="M39 94h12v16H39z" fill="#6b4423"/><path d="M45 14l19 27H55l17 24H61l20 29H9l20-29H18l17-24h-9z" fill="#1a7a4b"/><path d="M45 14l19 27H55l17 24H61l20 29H45z" fill="#13613a"/>' +
     '<path d="M27 42q18 11 35-3M20 66q25 13 50-3M14 90q31 11 62-2" fill="none" stroke="#fde68a" stroke-width="1.300" opacity=".7"/>' + [[33, 44], [57, 42], [24, 67], [36, 70], [66, 65], [19, 91], [52, 94], [71, 89]].map((p, i) => '<circle class="xl' + (i % 2) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="1.500" fill="#fef3c7"/>').join("") +
     '<path class="xst" d="M45 2l3.400 7.400 8 .900-6 5.400 1.700 7.900-7.100-4-7.100 4 1.700-7.900-6-5.400 8-.900z"/>' +
+    '<path class="xsd" d="M-16 120q4-13 24-14 16-7 37-4 22-4 36 4 20 1 25 14z"/><path class="xsn" d="M-16 120q4-10 24-11 16-6 37-3 22-4 36 3 20 1 25 11z"/>' +
     TOY.slice(0, n).map((t, i) => '<g transform="translate(' + t[0] + " " + t[1] + ')"><g class="toy' + (pre && i === n - 1 ? " new" : "") + '">' + t[2] + "</g></g>").join("") + "</svg>";
 };
 // Морозный узор: ветки из угла, на каждой — иголки, к концу короче
@@ -125,7 +126,7 @@ const FROST = (() => {
 })();
 const frost = (...c) => (festNY() ? c.map((x) => '<i class="fro f-' + x + '" aria-hidden="true">' + FROST + "</i>").join("") : "");
 // Зимние холмы под небом карточки: снег и ёлки; ночью — северное сияние
-const WHILL = () => '<svg class="whl" viewBox="0 0 400 90" preserveAspectRatio="xMidYMax slice"><path class="h1" d="M0 52Q60 22 130 44T260 36t140 12v42H0z"/>' + [[24, 60, 0.42], [58, 56, 0.34], [150, 58, 0.4], [196, 54, 0.3], [246, 54, 0.44], [338, 58, 0.36], [378, 62, 0.46]].map((x) => fir(...x)).join("") + '<path class="h2" d="M0 70q90-20 190-6t210-8v34H0z"/></svg>';
+const WHILL = () => '<svg class="whl" viewBox="0 0 400 90" preserveAspectRatio="xMidYMax slice"><path class="h1" d="M0 52Q60 22 130 44T260 36t140 12v42H0z"/>' + [[24, 60, 0.42], [58, 56, 0.34], [150, 58, 0.4], [196, 54, 0.3], [246, 54, 0.44], [338, 58, 0.36], [378, 62, 0.46]].map((x) => fir(...x)).join("") + '<path class="h2" d="M0 70q90-20 190-6t210-8v34H0z"/></svg><svg class="whs" viewBox="0 0 400 42" preserveAspectRatio="none"><path class="a" d="M0 22q40-14 90-6t110-2 90-4 110 6v26H0z"/><path class="b" d="M0 30q60-12 130-5t130-3 140-1v21H0z"/></svg>';
 const AUR = '<i class="aur"></i><i class="aur"></i><i class="aur"></i>';
 function skyHtml(k, bd) {
   const w = !!festNY();

@@ -279,8 +279,11 @@ body:has(.auth) #bgd{display:none}
 .bgd.b-env::before{opacity:.13}
 [data-tone=dark] .bgd.b-env::before{opacity:.16}
 /* Снег — под карточками, поверх фона */
-#snow i{position:absolute;top:0;aspect-ratio:1;border-radius:50%;background:color-mix(in srgb,var(--acc) 50%,#fff);opacity:.8;transform:translateY(var(--t))}
-[data-tone=dark] #snow i{background:#fff;opacity:.4}
+#snow i{position:absolute;top:0;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#b5caea,rgba(181,202,234,.55) 45%,transparent 72%);opacity:.75;transform:translateY(var(--t))}
+#snow i.fl{border-radius:0;background:#a9c1e6;opacity:.6;-webkit-mask:var(--flk) center/contain no-repeat;mask:var(--flk) center/contain no-repeat}
+#snow{--flk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500M3.200 10.500l3.400-.900-.900-3.400M20.800 13.500l-3.400 .900 .900 3.400M20.800 10.500l-3.400-.900 .900-3.400M3.200 13.500l3.400 .900-.900 3.400'/%3E%3C/svg%3E")}
+[data-tone=dark] #snow i{background:radial-gradient(circle,#fff,rgba(255,255,255,.5) 45%,transparent 72%);opacity:.4}
+[data-tone=dark] #snow i.fl{background:#dbe6fa;opacity:.32}
 @media (prefers-reduced-motion:no-preference){#snow i{animation:snw var(--d) linear var(--w) infinite}@keyframes snw{from{transform:translate(0,-4vh)}50%{transform:translate(var(--x),50vh)}to{transform:translate(0,104vh)}}}
 /* Гирлянда: провод и лампочки двух очередей */
 .grl{position:absolute;left:0;right:0;top:0;height:24px;z-index:2;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24'%3E%3Cpath d='M0 2q30 12 60 0t60 0' fill='none' stroke='%23166534' stroke-width='1.6'/%3E%3C/svg%3E") 0 0/120px 24px repeat-x}
@@ -382,9 +385,11 @@ body:has(.auth) #bgd{display:none}
 @keyframes dwt{to{transform:rotate(360deg)}}
 @media (min-width:900px){.dwait{margin:0 0 0 -4px}}
 /* ===== Новый год: ёлка, шапки снега, колпак, лес, салют ===== */
-.xtr{position:absolute;right:0;bottom:-16px;height:122px;width:auto;pointer-events:none;overflow:visible}
+.xtr{position:absolute;right:0;bottom:-19px;height:122px;width:auto;pointer-events:none;overflow:visible}
 .winter .mcf:has(.xtr) .mct{min-height:102px;padding-right:88px}
-.xst{fill:rgba(255,255,255,.16);stroke:rgba(255,255,255,.75);stroke-width:1.2;stroke-linejoin:round}
+.xst{fill:#f7c948;stroke:#fff1c2;stroke-width:.8;stroke-linejoin:round}
+.xsn{fill:#fff}.xsd{fill:#a9c6e8}
+.s-eve .xsn{fill:#f3dbe6}.s-eve .xsd{fill:#a8749a}.s-night .xsn{fill:#c9d9f2}.s-night .xsd{fill:#6f8cbd}
 .lit .xst{fill:#fcd34d;stroke:#fef3c7;stroke-width:.6;filter:drop-shadow(0 0 5px #fde047)}
 .toy.new{filter:drop-shadow(0 0 3px #fff)}
 /* Морозный узор по углам */
@@ -422,7 +427,7 @@ body:has(.auth) #bgd{display:none}
 @media (prefers-reduced-motion:no-preference){.xl0,.xl1{animation:xlt 1.8s ease-in-out infinite alternate}.xl1{animation-delay:-1.8s}@keyframes xlt{to{opacity:.35}}}
 .s-eve .xl0,.s-eve .xl1,.s-night .xl0,.s-night .xl1{filter:drop-shadow(0 0 3px #fde68a)}
 .winter #main[data-v=my] .card:not(.card .card),.winter #main[data-v=dash] .card:not(.card .card){position:relative}
-.winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:12px;right:12px;top:-6px;height:14px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q10 1 24 3T54 2t34 1 32 4v2q-6 4-13 1-7 5-14 0-8 3-14-1-6 7-13 1-9 4-17-1-6 5-13 1-8 4-15-1-6 5-11 1Z' fill='%23fff' stroke='%23c3d2ec' stroke-width='.9'/%3E%3C/svg%3E") 0 0/120px 14px round;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:10px;right:10px;top:-7px;height:18px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.25' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfdff5'/%3E%3C/linearGradient%3E%3Cpath d='M0 5C16 1 28 2 44 4s32 2 48-1 30 0 46 1 26 2 42 0 24-2 40 1V11C213 11 212 15 206 15s-7-4-14-4-9 6-16 6-8-6-15-6-7 3-13 3-8-3-15-3-9 7-17 7-8-7-15-7-7 4-14 4-7-4-13-4-9 5-16 5-8-5-14-5-10 4-18 4-8-4-16-4H0Z' fill='url(%23g)'/%3E%3C/svg%3E") 0 0/220px 18px round;filter:drop-shadow(0 1.5px 1.5px rgba(70,110,175,.42));-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .winter[data-tone=dark] #main .card::before{opacity:.8}
 .winter .hb.pri{position:relative}
 .winter .hpc{overflow:visible}.winter .hpc .grl{border-radius:20px 20px 0 0;overflow:hidden}
@@ -451,3 +456,43 @@ body:has(.auth) #bgd{display:none}
 .nwat{display:flex;gap:8px;align-items:center;margin-bottom:6px}.nwat input{flex:1;min-width:0;margin:0}.nwat button{flex:none;width:auto}
 .nwlt{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:14px;background:var(--tint)}
 .nwlt .t{flex:1;min-width:0}.nwlt button{flex:none;width:auto}
+/* Днём на широкой карточке солнце — между приветствием и плитками, а не под числами */
+@container (min-width:560px){.mcf .sk-day .orb{right:auto;left:34%;top:-46px}.mcf .sk-day .cld{right:auto;left:5%;top:-4px}.mcf .sk-day .cld+.cld{display:none}}
+/* Сугробы вдоль нижнего края — на широкой карточке */
+.whs{display:none;position:absolute;left:0;bottom:0;width:100%;height:42px}
+.whs .a{fill:#a9c6e8;opacity:.75}.whs .b{fill:#f4f8fe}
+.sk-dawn .whs .a{fill:#c9a3c4}.sk-eve .whs .a{fill:#a8749a}.sk-eve .whs .b{fill:#e6c3d4}.sk-night .whs .a{fill:#4d6aa3}.sk-night .whs .b{fill:#b4c8e8}
+.winter .nwc1{padding-top:12px}
+/* Карточка приветствия зимой: солнце за ёлкой, плитки — матовое стекло, внизу настоящий снег */
+.winter .mcf.s-day .mcs1,.winter .mcf.s-dawn .mcs1{background:rgba(255,255,255,.84);color:#1b3355;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.winter .mcf.s-day button.mcs1:hover,.winter .mcf.s-dawn button.mcs1:hover{background:#fff}
+.winter .mcf.s-day .mcs1 small,.winter .mcf.s-dawn .mcs1 small{opacity:1;color:#40587a}
+.winter .mcf.s-day .mcbar,.winter .mcf.s-dawn .mcbar{background:rgba(27,51,85,.16)}
+.winter .mcf.s-day .mcbar i,.winter .mcf.s-dawn .mcbar i{filter:saturate(1.6) brightness(.72)}
+.mcs1 b .ico{width:21px;height:21px;margin:0;vertical-align:-3px;stroke-width:3}
+@container (min-width:560px){
+  .winter .mcf:has(.xtr){padding-bottom:30px}
+  .winter .mcf:has(.xtr) .mct{padding-right:104px}
+  .winter .xtr{height:136px;bottom:-26px}
+  .winter .mcf .whl{display:none}.winter .mcf .whs{display:block}
+  .winter .mcf .sk-day .orb{left:28%;right:auto;top:-24px;width:62px;height:62px}
+  .winter .mcf .sky .cld{right:auto;left:37%;top:34px;width:70px}.winter .mcf .sky .cld+.cld{display:none}
+}
+/* «Написать» — по правому краю карточек, а не окна */
+@media (min-width:900px){body:not(.split) header{padding-right:max(32px,calc(100% - var(--sbw) - 1608px))!important}}
+#main.still>*,#main.still .ract>button{animation:none!important}
+/* «Мой ящик»: ждут ответа, события, вложения */
+.muse:not(:has(.card)){display:none}
+.muse>div:empty{display:none}
+@media (min-width:1200px){#main[data-v=my] .muse:has(.card){display:flex;flex-direction:column;gap:12px}#main[data-v=my] .muse>div>.card{margin:0!important}}
+.soon h2 .ico,.atl h2 .ico{width:16px;height:16px;vertical-align:-2px;color:var(--acc)}
+.snr,.atr{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:8px 6px;border-top:1px solid var(--line)}
+.snr .t,.atr .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.snr .t b,.atr .t b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snr small,.atr small{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdt{flex:none;width:42px;padding:4px 0 5px;border-radius:11px;background:var(--tint);color:var(--acc);text-align:center;line-height:1.1}
+.sdt b{display:block;font-size:17px;font-weight:800}.sdt small{font-size:11px;font-weight:600}
+.atr{border-width:1px 0 0;border-style:solid;border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;font-weight:400}
+.atr:hover{background:var(--tint)}.atr>small{flex:none}
+.atr>i{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:11px;font-weight:700;overflow:hidden}
+.mtm{font-variant-numeric:tabular-nums}

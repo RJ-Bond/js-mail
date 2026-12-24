@@ -135,13 +135,14 @@ box_lite() {
   [[ -n "$acc" ]] || acc=$(st_acc_get "$id") || acc=""
   [[ -n "$acc" ]] || acc='{}'
   inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
-  # Последнее письмо «Входящих» — для строки «Другие ящики» на «Моём ящике»
+  # Последние письма «Входящих» — для карточки «Другие ящики» на «Моём ящике»
   r='{}'
-  [[ "$inb" == "{}" ]] || r=$(jm "$(jq -cn --arg i "$id" --argjson b "$inb" '[["Email/query", {accountId: $i, filter: {inMailbox: $b.id}, sort: [{property: "receivedAt", isAscending: false}], limit: 1}, "q"],
+  [[ "$inb" == "{}" ]] || r=$(jm "$(jq -cn --arg i "$id" --argjson b "$inb" '[["Email/query", {accountId: $i, filter: {inMailbox: $b.id}, sort: [{property: "receivedAt", isAscending: false}], limit: 3}, "q"],
       ["Email/get", {accountId: $i, "#ids": {resultOf: "q", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "from", "subject", "keywords"]}, "g"]]')" 2>/dev/null) || r='{}'
   jq -cn --argjson acc "$acc" --argjson b "$inb" --argjson r "${r:-{\}}" '{un: ($b.unreadEmails // 0), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
-    lm: (($r.methodResponses // [])[1][1].list[0]? // null | if . == null then null else {id: .id, ts: (.receivedAt // ""), subj: (.subject // ""), seen: ((.keywords // {})["$seen"] // false),
-      fe: ((.from // [])[0].email // "" | ascii_downcase), from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)} end)}' 2>/dev/null || echo '{}'
+    lms: ([($r.methodResponses // [])[1][1].list[]? | {id: .id, ts: (.receivedAt // ""), subj: (.subject // ""), seen: ((.keywords // {})["$seen"] // false),
+      fe: ((.from // [])[0].email // "" | ascii_downcase), from: ((.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)}] | sort_by(.ts) | reverse)}
+    | .lm = (.lms[0] // null)' 2>/dev/null || echo '{}'
 }
 # Лента ящиков одним запросом (только чтение, идёт параллельно с другими): привязанные, основной,
 # подсказки и числа по каждому ящику (считаются одновременно)

@@ -478,7 +478,15 @@ function fakeWarn(m) {
 }
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 // o.fn — имя папки по id (поиск во всех папках, «Отмеченные»): у строки появляется значок папки
-const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : '<span class="muted">' + ago(isoTs(x.ts)) + "</span>") + "</div>" +
+// Точное время письма: сегодня и вчера — часы, на неделе — день и часы, раньше — дата
+const WDS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"], MOS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+function mtime(iso) {
+  const t = isoTs(iso); if (!t) return "";
+  const d = new Date(t * 1000), n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
+  return t >= t0 - 86400 ? hhmm(d) : t >= t0 - 6 * 86400 ? WDS[d.getDay()] + ", " + hhmm(d) : d.getFullYear() === n.getFullYear() ? d.getDate() + " " + MOS[d.getMonth()] : fmtD(t);
+}
+// o.tm — точное время вместо «2 ч назад»
+const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : (o && o.tm ? '<span class="muted mtm" title="' + ago(isoTs(x.ts)) + '">' + mtime(x.ts) : '<span class="muted">' + ago(isoTs(x.ts))) + "</span>") + "</div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.fl ? '<span class="mfl" title="Важное">' + ic("star") + "</span>" : "") + (x.att ? '<span title="Есть вложения">' + ic("clip", "att") + "</span>" : "") + e(x.subj || "(без темы)") + (x.tn > 1 ? ' <span class="tnb" title="Писем в переписке">' + x.tn + "</span>" : "") +
   (x.sz >= 2097152 ? ' <span class="msz" title="Большое вложение">' + fmtB(x.sz) + "</span>" : "") + (o && o.fn && x.mb && o.fn(x.mb) ? ' <span class="mfc">' + e(o.fn(x.mb)) + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
@@ -1193,17 +1201,22 @@ function mtBar() {
   const when = x.b ? whenTxt(+d1) + " — " + (sd ? hhmm(d2) : whenTxt(+d2)) : "";
   return '<div class="card mtbar' + (on ? " on" : "") + '">' + ic("sliders") + "<div><b>" + (on ? "Идут работы на сервере" : "Плановые работы") + "</b>" + (when ? '<span class="mtw">' + e(when) + "</span>" : "") + '<div class="muted">' + e(x.t || "") + "</div></div></div>";
 }
-// Последнее письмо других своих ящиков: видно, не переключаясь
+// Последние письма других своих ящиков: видно, не переключаясь; один ящик — три письма, несколько — по два
 function othBoxes(host, L) {
   if (!host) return;
   const O = L.filter((x) => x.a !== MYACC);
   if (!O.length) { host.innerHTML = ""; return; }
   host.innerHTML = '<div class="card feed obx"><h2><span>' + (O.length > 1 ? "Другие ящики" : "Другой ящик") + "</span></h2>" + O.map((x) => {
-    const a = accAddr(x), l = x.lm;
-    return '<button class="obr" data-acc="' + e(x.a) + '" style="' + toneCss(accTone(L, x.a)) + '"><span class="oba"><i></i>' + e(a) + (x.un ? '<span class="cnt">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") + "</span>" +
-      (l ? '<span class="obl' + (l.seen ? "" : " new") + '"><b>' + e(l.from || "без отправителя") + "</b><span>" + e(l.subj || "(без темы)") + '</span><small class="muted">' + ago(isoTs(l.ts)) + "</small></span>" : '<span class="obl"><span class="muted">писем пока нет</span></span>') + "</button>";
+    const M = (x.lms || (x.lm ? [x.lm] : [])).slice(0, O.length > 1 ? 2 : 3);
+    return '<div class="obr" style="' + toneCss(accTone(L, x.a)) + '"><button class="oba" data-acc="' + e(x.a) + '" title="Открыть этот ящик"><i></i><span>' + e(accAddr(x)) + "</span>" + (x.un ? '<b class="cnt" title="Непрочитанные">' + (x.un > 99 ? "99+" : x.un) + "</b>" : "") + ic("chev") + "</button>" +
+      (M.length ? M.map((l) => '<button class="obl' + (l.seen ? "" : " new") + '" data-om="' + e(l.id) + '" data-oa="' + e(x.a) + '"><b>' + e(l.from || "без отправителя") + "</b><span>" + e(l.subj || "(без темы)") + '</span><small class="muted">' + mtime(l.ts) + "</small></button>").join("") : '<div class="obl"><span class="muted">писем пока нет</span></div>') + "</div>";
   }).join("") + "</div>";
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accPick(b.dataset.acc)));
+  // Письмо другого ящика: переключаемся на него и открываем
+  host.querySelectorAll("[data-om]").forEach((b) => (b.onclick = async () => {
+    hap("s"); accSet(b.dataset.oa); hdrAcc();
+    try { await vMy(); const r = document.querySelector('#myfeed [data-mid="' + CSS.escape(b.dataset.om) + '"]'); if (r) r.click(); else mailPage(b.dataset.om); } catch (x) { fail(x); }
+  }));
 }
 function spaceHtml(d, f) {
   if (!f || !f.folders) return "";
@@ -1245,8 +1258,8 @@ async function vMy() {
     // Без кольца: приветствие и три цифры — непрочитанные, письма за сегодня, место (с полоской, если есть лимит)
     '<div class="mct">' + (festNY() ? xtree() : "") + '<div class="mcdt">' + e(todayStr()) + (acc ? "" : '<span class="mcflip" title="Ваш адрес QR-кодом">' + ic("qr") + "визитка</span>") + '</div><div class="h">' + e(bd ? "С днём рождения" + (first ? ", " + first : "") + "!" : hello(first)) + '</div>' + (fl ? '<div class="mcfl"' + (bd ? "" : ' id="nycd" data-f="' + festNY() + '"') + ">" + e(fl) + "</div>" : "") + '<div class="a">' + e(d.a) + "</div></div>" +
     // Первая цифра — новые письма от людей (рассылки не считаются): общее число новых уже у ленты ящиков и «Свежих писем»
-    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><button class="mcs1" id="mctdb"><b id="mctd">–</b><small>писем сегодня</small></button>' +
-    '<button class="mcs1" id="mcsp" title="Место по папкам"><b>' + fmtB(d.used) + "</b><small>" + (d.q > 0 ? "из " + fmtB(d.q) + '</small><i class="mcbar"><i style="width:' + Math.max(3, Math.round(p * 100)) + "%;background:" + rcol + '"></i></i>' : "занято</small>") + "</button>" +
+    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><button class="mcs1" id="mctdb" title="Показать сегодняшние письма"><b id="mctd">–</b><small>писем сегодня</small></button>' +
+    '<button class="mcs1" id="mcsp" title="Место по папкам: что сколько занимает"><b>' + fmtB(d.used) + "</b><small>" + (d.q > 0 ? "из " + fmtB(d.q) + '</small><i class="mcbar"><i style="width:' + Math.max(3, Math.round(p * 100)) + "%;background:" + rcol + '"></i></i>' : "занято</small>") + "</button>" +
     '<button class="mcgo" id="mcgo">' + ic("mail") + "Открыть почту" + ic("chev") + "</button></div></div>" +
     '<div class="mcb"><div class="mcqr" id="mcqr"><div class="sk" style="width:116px;height:116px;margin:0 auto"></div></div><div class="mcba">' + e(d.a) + "</div>" +
     '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
@@ -1258,11 +1271,13 @@ async function vMy() {
         : '<div class="card tile emp" style="text-align:center;cursor:default"><div class="n">' + ic("gift") + '</div><div class="l">писем пока нет</div>' + (acc ? "" : '<button class="sec wel" id="mwel">Прислать приветствие</button>') + "</div></div>");
   if (d.ask && d.ask.n) h += '<div class="card st-ok" id="myans" style="cursor:pointer"><div class="status"><span class="ic">' + ic("bell") + '</span><div><b>Ответ администратора</b><div class="muted">' + e(String(d.ask.t || "").slice(0, 140)) + '</div></div></div></div>';
   let hr = "", nwH = "";
+  // «Ждут ответа», события недели и последние вложения; пустых карточек нет
+  const USE = '<div id="myuse" class="muse"><div id="mywaitb"></div><div id="mysoon"></div><div id="myatts"></div></div>';
   // Широкий экран — две ровные колонки: слева ящик, новости, проверка и место; справа письма
   const TWO = wide() && window.innerWidth >= 1200;
   // Новость — одной строкой: заголовок и «→»; крестик прячет её до следующей новости
-  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) nwH = '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><small>Новости" + (sget(LS, "jm_news_seen") !== d.news.id ? ' <span class="pill">новое</span>' : "") + " · " + fmtD(d.news.ts) + "</small><b>" + e(newsT(d.news.t)) + '</b></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
-  hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? '<div id="mywaitb"></div>' : "");
+  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) nwH = '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><b>" + e(newsT(d.news.t)) + "</b>" + (sget(LS, "jm_news_seen") !== d.news.id ? '<span class="pill">новое</span>' : "") + '<small>' + mtime(new Date(d.news.ts * 1000).toISOString()) + '</small></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
+  hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6"], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
   // На компьютере «Написать» и «Почта» уже в шапке, «Профиль» — в меню, визитка — на карточке: здесь контакты и правила
@@ -1270,11 +1285,13 @@ async function vMy() {
   const AG = acc ? [AG0[1], AG0[0], ["mbk", "userp", "Основной ящик", "#8b5cf6"]]
     : wide() && $("#hcw") ? [AG0[2], ["mbo", "userp", "Контакты", "#8b5cf6"], ["mru", "list", "Правила", "#10b981"], AG0[3]] : AG0;
   if (!(acc && wide() && $("#hcw"))) h += '<div class="ract">' + AG.map((x) => '<button id="' + x[0] + '"' + (x[3] ? ' style="--c:var(--acc)"' : ' class="pri"') + "><b>" + ic(x[1]) + (x[4] ? "<i>" + (x[4] > 99 ? "99+" : x[4]) + "</i>" : "") + "</b><span>" + x[2] + "</span></button>").join("") + "</div>";
-  h += (TWO ? nwH : "") + (PREVIEW ? "" : '<div id="myoth"></div>') + (!TWO && acc ? '<div id="mywaitb"></div>' : "") + '<div id="mycheck">' + SK.card(2) + "</div>" + (TWO ? '<div id="myrest">' + SK.card(3) + "</div>" : "") + "</div>";
+  h += (TWO ? nwH : "") + (PREVIEW ? "" : '<div id="myoth"></div><div id="myuseL" class="muse"></div>') + (!TWO && acc ? USE : "") + '<div id="mycheck">' + SK.card(2) + "</div>" + (TWO ? '<div id="myrest">' + SK.card(3) + "</div>" : "") + "</div>";
   h += '<div class="myr">' + hr + (TWO ? "" : '<div id="myrest">' + SK.card(3) + "</div>") + "</div>";
 
   $("#main").innerHTML = h;
   const M = $("#main");
+  // Тихое обновление: карточка «Это вы?» остаётся той же
+  if (vMy.lc) { $("#mylc").replaceWith(vMy.lc); vMy.lc = null; }
   const mc = $("#mcard");
   let qrOk = false;
   const flip = async () => {
@@ -1317,7 +1334,7 @@ async function vMy() {
   if (ckc) ckc.querySelector(".mckh").onclick = () => { ckc.classList.toggle("open"); hap("s"); };
   if (!PREVIEW && !acc) { lcCards($("#mylc")); linkSug($("#mycheck")); }
   // Новые от людей; старый сервер без этого числа — все новые
-  if ($("#mcpp")) { if (x && x.ppl !== null && x.ppl !== undefined) { $("#mcpp").textContent = x.ppl; $("#mcppl").textContent = plural(x.ppl, "новое", "новых", "новых") + (wide() ? " от людей" : " · люди"); } else { $("#mcpp").textContent = d.unread || 0; $("#mcppl").textContent = plural(d.unread || 0, "новое", "новых", "новых"); } }
+  if ($("#mcpp")) { if (x && x.ppl !== null && x.ppl !== undefined) { if (x.ppl) $("#mcpp").textContent = x.ppl; else $("#mcpp").innerHTML = ic("check"); $("#mcppl").textContent = x.ppl ? plural(x.ppl, "новое", "новых", "новых") + (wide() ? " от людей" : " · люди") : d.unread > 0 ? "люди: прочитано" : "всё прочитано"; $("#mcun").title = x.ppl ? "Непрочитанные письма от людей" : "Письма от людей прочитаны"; } else { $("#mcpp").textContent = d.unread || 0; $("#mcppl").textContent = plural(d.unread || 0, "новое", "новых", "новых"); } }
   // «Писем сегодня» — из счёта по дням (последний день — сегодня)
   if ($("#mctd")) { const dd = x && x.days && x.days.length ? x.days[x.days.length - 1] : null; $("#mctd").textContent = dd ? dd.in : "–"; }
   // Последнее письмо: тема и аватар — из свежих; нажатие открывает само письмо
@@ -1336,7 +1353,7 @@ async function vMy() {
     const all = xx && xx.recent ? xx.recent.slice(0, wide() ? 25 : 12) : [];
     const ppl = all.filter((y) => !y.bulk).slice(0, wide() ? 8 : 5), blk = all.filter((y) => y.bulk).slice(0, 10), grp = blk.length >= 2;
     const rn = all.filter((y) => ppl.includes(y) || blk.includes(y));
-    const sig = JSON.stringify(rn.map((y) => [y.id, y.seen])) + JSON.stringify(((xx && xx.wait) || []).map((y) => y.id));
+    const sig = JSON.stringify(rn.map((y) => [y.id, y.seen])) + JSON.stringify([((xx && xx.wait) || []).map((y) => y.id), (xx && xx.cal) || 0, ((xx && xx.atts) || []).map((y) => y.id + y.n)]);
     if (old && fd.dataset.sig === sig) return;
     const was = new Set([...fd.querySelectorAll("[data-mid]")].map((r) => r.dataset.mid));
     fd.dataset.sig = sig;
@@ -1346,8 +1363,8 @@ async function vMy() {
     const who = [...new Set(blk.map((y) => y.from || y.fe))].slice(0, 3).join(", ") + (new Set(blk.map((y) => y.from || y.fe)).size > 3 ? "…" : "");
     fd.innerHTML = rn.length ? '<div class="card feed"><h2><span>Свежие письма</span>' +
       (un && !PREVIEW ? '<button class="lnk mlrd" id="mlrd" title="Отметить прочитанными все письма во «Входящих»">' + ic("check") + "Прочитать все</button>" : "") + '<a href="#" id="ml2">Все →</a></h2>' +
-      (grp ? mailRows(ppl, false) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false) + "</div></div>"
-        : mailRows(rn, false)) + "</div>" : "";
+      (grp ? mailRows(ppl, false, null, { tm: true }) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false, null, { tm: true }) + "</div></div>"
+        : mailRows(rn, false, null, { tm: true })) + "</div>" : "";
     const fb = fd.querySelector(".fbh");
     if (fb) fb.onclick = () => { const g = fb.parentNode, o = g.classList.toggle("open"); fb.setAttribute("aria-expanded", String(o)); hap("s"); };
     const rd = fd.querySelector("#mlrd");
@@ -1358,8 +1375,18 @@ async function vMy() {
       rd.disabled = true;
       try { const r = await call("myfolder", { op: "read", id: ib }); hap("s"); toast(r.message || "Всё прочитано"); setUnread(0); MYB.p = null; vMy().catch(() => null); } catch (y) { fail(y); rd.disabled = false; }
     };
-    if (old) fd.querySelectorAll("[data-mid]").forEach((r) => { if (!was.has(r.dataset.mid)) r.classList.add("fresh"); });
+    // Уже показанные письма не «въезжают» заново — анимация только у новых
+    const still = M.classList.contains("still");
+    fd.querySelectorAll("[data-mid]").forEach((r) => { if (still || (old && was.has(r.dataset.mid))) r.style.animation = "none"; else if (old) r.classList.add("fresh"); });
     $("#mywaitb").innerHTML = waitHtml(xx && xx.wait);
+    $("#mysoon").innerHTML = soonHtml(xx && xx.cal); $("#myatts").innerHTML = attsHtml(xx && xx.atts);
+    if (still || old) $("#mywaitb").querySelectorAll(".ml").forEach((r) => (r.style.animation = "none"));
+    $("#myatts").querySelectorAll("[data-am]").forEach((b) => (b.onclick = () => { hap("s"); mailPage(b.dataset.am); }));
+    // Две колонки: каждую карточку — туда, где сейчас короче (решаем один раз, чтобы не прыгало)
+    if (TWO && !old && $("#myuseL")) {
+      const L = M.querySelector(".myl"), R = M.querySelector(".myr");
+      for (const id of ["#mywaitb", "#mysoon", "#myatts"]) if ($(id).firstChild) $(L.offsetHeight < R.offsetHeight ? "#myuseL" : "#myuse").appendChild($(id));
+    }
     for (const b of [fd, $("#mywaitb")]) { bindMails(b, () => null, acc ? "" : "inbox", { reload: () => vMy() }); rowActs(b, f, () => vMy()); }
     if ($("#ml2")) $("#ml2").onclick = (ev) => { ev.preventDefault(); mailsPage(); };
   };

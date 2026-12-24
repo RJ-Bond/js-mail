@@ -415,9 +415,25 @@ st_count() { # ОБЪЕКТ
 }
 # jm 'ВЫЗОВЫ' — methodCalls в JSON; печатает ответ, при ошибке любого вызова — код 1
 # (разбор — двумя вызовами jq, а не пятью: страница делает таких запросов до десятка)
+# Имя отправителя по частям в кавычках ("=?utf-8?B?…?=" "=?utf-8?B?…?=" внутри одних кавычек): Stalwart
+# раскодирует его, но оставляет пробелы от переноса строк — «профессионал ьного». Длина каждой части
+# известна из исходного заголовка: по ней находим эти пробелы и убираем; что-то не сошлось — имя не трогаем
+JQ_FROMFIX='def wlen: .captures as $c | ($c[0].string | ascii_downcase | test("^utf-?8")) as $u | $c[2].string as $t
+    | if ($c[1].string | ascii_downcase) == "b" then (if $u then ($t | try (@base64d | length) catch -1) else ($t | gsub("="; "") | length * 3 / 4 | floor) end)
+      else ($t | (if $u then gsub("=[89ABab][0-9A-Fa-f]"; "") else . end) | gsub("=[0-9A-Fa-f]{2}"; "x") | length) end;
+  def fixname($raw): . as $n | [$raw | match("=\\?([^?\\s]+)\\?([BbQq])\\?([^?]*)\\?=(\\s*)"; "g")] as $w
+    | if ($w | length) < 2 then $n else
+      (reduce range(0; ($w | length) - 1) as $i ({n: $n, p: ($raw | .[0:$w[0].offset] | ltrimstr(" ") | ltrimstr("\"") | length), ok: true};
+        ($w[$i] | wlen) as $l | if $l < 0 then .ok = false else .p += $l
+        | if $w[$i].captures[3].length > 0 and $w[$i].offset + $w[$i].length == $w[$i + 1].offset
+          then (if .n[.p:.p + 1] == " " then .p as $p | .n = .n[0:$p] + .n[$p + 1:] else .ok = false end) else . end end))
+      | if .ok then .n else $n end end;
+  .methodResponses |= map(if .[0] == "Email/get" then .[1].list |= map(
+    (.["header:From:asRaw"] // "") as $r
+    | if ($r | test("^\\s*\"\\s*=\\?")) and ((.from // [])[0].name // "") != "" then .from[0].name |= fixname($r) else . end) else . end)'
 jm() {
-  local out e q n
-  q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: .}' <<<"$1") || q=""
+  local out e q n x
+  q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: map(if .[0] == "Email/get" and ((.[1].properties // []) | index("from")) != null then .[1].properties += ["header:From:asRaw"] else . end)}' <<<"$1") || q=""
   n="${q%%$'\n'*}"
   if [[ "$n" =~ ^[0-9]+$ ]] && (( n > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
   out=$(st_jmap "${q#*$'\n'}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
@@ -432,6 +448,7 @@ jm() {
     [[ "$e" != "! "* ]] || rm -f "$ST_ADDR_FILE"
     printf 'JMAP: %s\n' "${e#! }" >&2; return 1
   fi
+  if [[ "$out" =~ \"header:From:asRaw\":\"[^=\<]*=\? ]]; then x=$(jq -c "$JQ_FROMFIX" <<<"$out" 2>/dev/null) && [[ -z "$x" ]] || out="$x"; fi
   printf '%s' "$out"
 }
 

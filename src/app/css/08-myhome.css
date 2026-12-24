@@ -203,13 +203,13 @@ button.mcs1{cursor:pointer;transition:background .15s}button.mcs1:hover{backgrou
 .mcgo:hover{transform:translateY(-1px)}
 @media (max-width:560px){.mcs1{padding:8px 10px}.mcs1 b{font-size:17px}}
 /* Новость — одной строкой с крестиком */
-.nwc1{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;transition:opacity .2s,transform .2s}
+.nwc1{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 12px;cursor:pointer;transition:opacity .2s,transform .2s}
 .nwc1.out{opacity:0;transform:translateY(-6px)}
 .nwc1:hover .nwgo{transform:translateX(2px);color:var(--acc)}
-.nwi1{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc)}.nwi1 .ico{width:19px;height:19px;margin:0}
-.nwc1 .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.nwc1 .t small{color:var(--mute);font-size:12px}.nwc1 .t small .pill{font-size:10.5px;padding:1px 7px;vertical-align:1px}
-.nwc1 .t b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nwi1{flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc)}.nwi1 .ico{width:16px;height:16px;margin:0}
+.nwc1 .t{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.nwc1 .t small{flex:none;margin-left:auto;color:var(--mute);font-size:12px}.nwc1 .t .pill{flex:none;font-size:10.5px;padding:1px 7px}
+.nwc1 .t b{min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nwgo{flex:none;color:var(--mute);transition:transform .15s,color .15s}.nwgo .ico{width:16px;height:16px;margin:0}
 .nwx{flex:none;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:none;box-shadow:none;color:var(--mute)}
 .nwx:hover{background:var(--tint);color:var(--ink)}.nwx .ico{width:15px;height:15px;margin:0}
@@ -255,15 +255,17 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
   .mcgo{padding:9px 14px}
 }
 /* Другие свои ящики: последнее письмо каждого */
-.obr{display:block;width:100%;margin:0;padding:9px 6px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;font-weight:400}
-.obr:hover{background:var(--tint)}
-.oba{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--mute)}
+.obr{padding:4px 0;border-top:1px solid var(--line)}
+.oba,.obl{width:100%;margin:0;border:0;border-radius:10px;background:none;box-shadow:none;text-align:left;font-weight:400}
+.oba{display:flex;align-items:center;gap:7px;padding:6px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .oba i{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
 .oba .cnt{background:var(--accb,var(--acc));color:#fff;min-width:20px;height:18px;font-size:11px;padding:0 6px}
-.obl{display:flex;align-items:baseline;gap:8px;margin-top:3px;font-size:14px;min-width:0}
-.obl b{font-weight:600;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;flex:none}
+.oba .ico{width:14px;height:14px;margin:0 0 0 auto;opacity:.6}
+.obl{display:flex;align-items:baseline;gap:8px;padding:6px;font-size:14px;color:var(--ink);min-width:0}
+button.oba:hover,button.obl:hover{background:var(--tint)}
+.obl b{font-weight:500;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;flex:none}
 .obl>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
-.obl small{flex:none;font-size:12px}
+.obl small{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
 .obl.new b{font-weight:750}.obl.new>span{color:var(--ink)}
 /* Плановые работы */
 .mtbar{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-left:4px solid var(--warn)}

@@ -33,7 +33,7 @@ async function go(t) {
   syncBack();
   markTab(t, first);
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
-  const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; mn.classList.add("anim", dir);
+  const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; if (!go.still) mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
   const swap = () => { mn.innerHTML = (SKEL[t] || (/^c_/.test(t) ? SKEL.cfg : SKEL.setup))(); };
   let vt = null;
@@ -45,7 +45,7 @@ async function go(t) {
     await VIEWS[t][2]();
     if (go.n !== n) { if (go.ok === go.n) go(TAB); return; }
     go.ok = n;
-    if (TAB === t) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "sr", "sl"), 900); }
+    if (TAB === t && !go.still) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "sr", "sl"), 900); }
     if (TAB === t && t !== "setup" && "ontouchstart" in window && !wide()) $("#main").insertAdjacentHTML("beforeend", '<div class="upd"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b><span>" + (("ontouchstart" in window) ? "Потяните экран вниз или нажмите здесь" : "Нажмите, чтобы обновить") + "</span></div></div>");
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
@@ -73,7 +73,9 @@ async function start() {
     ME = bme;
     const list = bl(bc.tab), fr = preMulti(list, true);
     Object.keys(bc.d).forEach((k) => { if (!k.startsWith("me ")) PRE.set(k, { t: Date.now() + 15000, p: Promise.resolve(bc.d[k]), old: 1 }); });
-    await boot(prefsP);
+    // Сохранённая страница встаёт на место сразу, без «въезда» карточек
+    go.still = true; $("#main").classList.add("still");
+    try { await boot(prefsP); } finally { go.still = false; $("#main").classList.remove("still"); }
     return revalidate(list, fr, bc);
   }
   try { ME = await preMulti(bl(bc && bc.tab))[0].catch(() => call("me")); PRE.delete(preKey("me")); }
@@ -106,6 +108,12 @@ async function revalidate(list, fr, bc) {
   // «Обзор» обновляется на месте, без заглушки
   if (TAB === "dash") return vDash().catch(fail);
   const y = window.scrollY;
+  // «Мой ящик» — тоже на месте: все ответы уже здесь, замена проходит между кадрами
+  if (TAB === "my" && rs.every((x) => x.status === "fulfilled")) {
+    const mn = $("#main"), lc = $("#mylc"); mn.classList.add("still"); vMy.lc = lc && lc.firstChild ? lc : null;
+    try { await vMy(); } catch (x) { fail(x); } finally { vMy.lc = null; mn.classList.remove("still"); }
+    window.scrollTo(0, y); return;
+  }
   await go(TAB);
   window.scrollTo(0, y);
 }

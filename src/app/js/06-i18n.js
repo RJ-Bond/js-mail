@@ -590,6 +590,7 @@ const ENR = [
   [/^из (.+) · свободно (.+)$/, (m, a, b) => "of " + enTr(a) + " · " + enTr(b) + " free"], [/^Цвет: (.+)$/, (m, x) => "Color: " + enTr(x)],
   [/^Откройте приложение-аутентификатор \(.+\) и введите 6 цифр для (.+)\.$/, "Open your authenticator app and enter the 6 digits for $1."],
   [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
+  [/^(пн|вт|ср|чт|пт|сб|вс), (\d\d:\d\d)$/, (m, w, t) => ENDW[w] + " " + t], [/^(\d{1,2}) (янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)$/, (m, d, x) => d + " " + ENM[x].slice(0, 3)],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d+\.\d+) в (\d+:\d+)$/, (m, w, d, t) => ({ "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" }[w]) + ", " + d + " at " + t],
   [/^Ответить: (.+)…$/, "Reply to $1…"], [/^Ответ: (.+)$/, "Reply: $1"], [/^Найдено во всех папках: (\d+)$/, "Found in all folders: $1"], [/^Найдено в «(.+)»: (\d+)$/, (m, f, n) => "Found in “" + enTr(f) + "”: " + n],
   [/^(\d+) непрочитанн(ое|ых)( во «Входящих»)?$/, (m, n, x, i) => n + " unread" + (i ? " in Inbox" : "")], [/^Скачать все · (.+)$/, (m, x) => "Download all · " + enTr(x)], [/^Скачано файлов: (\d+)$/, "Files downloaded: $1"],
@@ -645,6 +646,8 @@ const FLAG = {
 };
 const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit lgseg" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + FLAG[k] + t + "</button>").join("") + "</div>";
 const langBind = (M) => M.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
+Object.assign(EN, { "Скоро": "Coming up", "весь день": "all day", "идёт сейчас": "happening now", "Без названия": "Untitled", "Последние вложения": "Recent attachments", "Открыть письмо": "Open the message", "Открыть этот ящик": "Open this mailbox", "люди: прочитано": "people: all read", "Завтра": "Tomorrow", "Понедельник": "Monday", "Вторник": "Tuesday", "Среда": "Wednesday", "Четверг": "Thursday", "Пятница": "Friday", "Суббота": "Saturday", "Воскресенье": "Sunday",
+  "Непрочитанные письма от людей": "Unread mail from people", "Письма от людей прочитаны": "All mail from people is read", "Показать сегодняшние письма": "Show today's mail", "Место по папкам: что сколько занимает": "Space by folder", "Непрочитанные": "Unread" });
 Object.assign(EN, { "Люди": "People", "Рассылки": "Newsletters", "свернуть": "collapse", "Всё прочитано": "All read", "Писем от людей нет": "No mail from people", "Рассылок нет": "No newsletters", "Остальные письма — на вкладке «Все».": "Other mail is on the “All” tab.",
   "Сегодня": "Today", "занято": "used", "Другой ящик": "Other mailbox", "Другие ящики": "Other mailboxes", "писем пока нет": "no mail yet", "Плановые работы": "Scheduled maintenance", "Идут работы на сервере": "Maintenance in progress",
   "Придумайте новый пароль": "Choose a new password", "Место по папкам": "Space by folder", "Потяните, чтобы изменить ширину; двойное нажатие — как было": "Drag to resize; double-click to reset",
