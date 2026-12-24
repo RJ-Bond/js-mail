@@ -167,11 +167,14 @@ function applyPrefs() {
   if (th) r.dataset.theme = th; else delete r.dataset.theme;
   r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
-  for (const k of ["--acc", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
+  for (const k of ["--acc", "--accb", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
   const a = ACC[PREF.acc] && ACC[PREF.acc].slice();
   const dk = th === "dark" || (!th && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  if (a && PREF.acc === "graphite" && dk) a[0] = "#94a3b8";
+  // Сам цвет кнопок тоже из набора: в тёмной теме они оставались фиолетовыми при любом выборе
+  const at = ACCX[PREF.acc];
+  if (a && at) { a[0] = at[dk ? 1 : 0]; r.style.setProperty("--accb", at[dk ? 2 : 0]); }
   if (a && PREF.acc !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
+  applySkin(!!dk);
 }
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
 const isDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (!t && !!window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); };
@@ -263,7 +266,7 @@ function moreHtml(d, full, extra) {
     h += '<div class="card"><h2>Письма за неделю</h2>' + weekChart(d.days) + '<div class="legend"><span style="--c:var(--in)">принято</span><span style="--c:var(--out)">отправлено</span></div>' +
       '<div class="cd" data-wk>За 7 дней: принято <b>' + tin + "</b> · отправлено <b>" + tout + "</b> <span>· проведите по графику</span></div></div>";
   }
-  h += '<div class="card"><h2>Последние письма</h2>' + (d.recent.length ? d.recent.map((x) => '<div class="ml' + (x.seen ? "" : " new") + '"><span class="md"></span><div class="t"><div class="mf"><span>' + e(x.from || "без отправителя") + '</span><span class="muted">' + ago(isoTs(x.ts)) + '</span></div><div class="ms">' + e(x.subj || "(без темы)") + "</div></div></div>").join("") : empty("in", "Писем пока нет", "Во «Входящих» пусто — новые письма появятся здесь.")) + (extra || "") + "</div>";
+  h += '<div class="card"><h2>Последние письма</h2>' + (d.recent.length ? d.recent.map((x) => '<div class="ml' + (x.seen ? "" : " new") + '"><span class="md"></span><div class="t"><div class="mf"><span>' + e(x.from || "без отправителя") + '</span><span class="muted">' + ago(isoTs(x.ts)) + '</span></div><div class="ms">' + e(x.subj || "(без темы)") + "</div></div></div>").join("") : empty("in", "Писем пока нет", "Во «Входящих» пусто — новые письма появятся здесь.", "", "empty-inbox")) + (extra || "") + "</div>";
   if (full) {
     h += '<div class="card"><h2>Входы за 3 дня</h2>' + (d.logins.length ? d.logins.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic(/sub/.test(x.via) ? "send" : /http/.test(x.via) ? "globe" : /sieve/.test(x.via) ? "sliders" : "mail") + '</span><div class="t"><div class="a">' + e(VIA[x.via] || x.via) + '</div><div class="muted">' + (innerIp(x.ip) ? "внутренний адрес " : "IP ") + e(x.ip) + " · " + ago(isoTs(x.ts)) + (x.n > 1 ? " · ×" + x.n : "") + "</div></div></div>").join("") : empty("lock", "Входов не было", "За 3 дня в ящик никто не входил.")) + "</div>";
     h += '<div class="card"><h2>Устройства</h2>' + (d.apps.length ? d.apps.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic("phone") + '</span><div class="t"><div class="a">' + e(x.desc || "без названия") + '</div><div class="muted">пароль приложения' + (x.ts ? " · с " + fmtD(isoTs(x.ts)) : "") + "</div></div></div>").join("") : empty("phone", "Отдельных паролей нет", "Все устройства входят основным паролем. Свой пароль у телефона пригодится, если он потеряется.")) + "</div>";

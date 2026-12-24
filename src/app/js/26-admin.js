@@ -181,7 +181,7 @@ async function sendLogCard(el, h, q) {
   let r; try { r = await call0("adm_sendlog", { h: h, q: q }); } catch (x) { B.innerHTML = '<div class="muted">' + e(x.message || x) + "</div>"; return; }
   if (!el.isConnected) return;
   const ST = { ok: ["ok", "check", "доставлено"], wait: ["warn", "clock", "ждёт повтора"], fail: ["bad", "x", "не доставлено"] };
-  B.innerHTML = !r.list.length ? empty("send", "Писем нет", q ? "За этот период нет писем, где встречается «" + e(q) + "»." : "За этот период ящики сервера ничего не отправляли.") :
+  B.innerHTML = !r.list.length ? empty("send", "Писем нет", q ? "За этот период нет писем, где встречается «" + e(q) + "»." : "За этот период ящики сервера ничего не отправляли.", "", q ? "empty-search" : "empty-inbox") :
     '<div class="slsum"><span class="pill ok">' + r.n.ok + " доставлено</span>" + (r.n.wait ? '<span class="pill warn">' + r.n.wait + " ждут повтора</span>" : "") + (r.n.fail ? '<span class="pill bad">' + r.n.fail + " не доставлено</span>" : "") + "</div>" +
     '<div class="list">' + r.list.map((x) => { const s = ST[x.st] || ST.wait;
       return '<div class="li sli" style="cursor:default"><span class="tic" style="--c:var(--' + s[0] + ')">' + ic(s[1]) + '</span><div class="t"><div class="a">' + e(x.r) + '</div><div class="muted">от ' + e(x.f) + " · " + fmtTs(x.t) + " · " + s[2] + (x.d ? (x.st === "ok" ? " на " : ": ") + e(x.d) : "") + "</div>" +
@@ -564,7 +564,7 @@ async function vDboxes() {
   const d = await call("boxes"), M = $("#main");
   M.innerHTML = '<div class="card"><div class="chead"><h2>Ящики: ' + d.boxes.length + '</h2><button id="dbn">' + ic("plus") + "Новый ящик</button></div>" +
     '<div class="muted">Домены: ' + d.domains.map(e).join(", ") + "</div>" +
-    (d.boxes.length ? '<div class="list">' + d.boxes.map((b) => '<div class="li" data-db="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + '</div><div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : empty("in", "Ящиков пока нет", "Создайте первый — пароль покажется сразу.")) +
+    (d.boxes.length ? '<div class="list">' + d.boxes.map((b) => '<div class="li" data-db="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + '</div><div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : "") + (b.name ? " · " + e(b.name) : "") + "</div></div>" + ic("chev", "chev") + "</div>").join("") + "</div>" : empty("in", "Ящиков пока нет", "Создайте первый — пароль покажется сразу.", "", "empty-boxes")) +
     '</div><div class="card cfgl"><span class="tic">' + ic("list") + '</span><div class="t"><b>Много ящиков сразу</b><span class="muted">Из таблицы CSV: адрес; имя; размер</span></div><button class="sec" id="dbi">Создать из CSV</button></div>';
   M.querySelector("#dbn").onclick = () => newBox().catch(fail);
   M.querySelector("#dbi").onclick = () => csvImport(d);

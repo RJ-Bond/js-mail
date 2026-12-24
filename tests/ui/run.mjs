@@ -6,7 +6,7 @@
 // проверяется правило color-contrast; отчёт — tests/ui/out/contrast.txt. Ошибка теста — текст
 // с контрастом ниже 3:1 (читается с трудом); от 3 до 4.5 — только в отчёте. CONTRAST=0 — не проверять.
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, cpSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -31,6 +31,8 @@ if (maxjs === null) console.log("Скрипт MAX не скачался — эк
 writeFileSync(join(OUT, "max-web-app.js"), maxjs || "");
 html = html.replace(MAXJS, "max-web-app.js");
 writeFileSync(join(OUT, "app.html"), html);
+// Рисунки пустых экранов — как на сервере, в img/
+cpSync(join(HERE, "..", "..", "assets", "app"), join(OUT, "img"), { recursive: true });
 // Версия в моке — текущая из src/core/constants.sh (чтобы скриншоты в docs не показывали старую)
 const JSV = (/^JS_VERSION="([^"]+)"/m.exec(readFileSync(join(HERE, "..", "..", "src", "core", "constants.sh"), "utf8")) || [, "1.0.0"])[1];
 writeFileSync(join(OUT, "mock.js"), readFileSync(join(HERE, "mock.js"), "utf8").replace(/__JSV__/g, JSV));
@@ -77,6 +79,14 @@ const SC = [
   ["my-mail-tab", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("[data-tf=p]").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector("[data-tf=p].on") || !document.querySelector("#mlist .ml")) throw new Error("вкладка «Люди» не открылась")'],
   ["my-space", "", D, U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("#mcsp").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".modal .spb")) throw new Error("нет места по папкам")'],
   ["adm-stp", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 800)); document.querySelector("[data-stp]").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector("#stpo")) throw new Error("нельзя запланировать работы")'],
+  ["my-sky-dawn", "hour=8", D, U("my")], ["my-sky-eve", "hour=19", W, U("my")], ["my-sky-night", "hour=23&theme=dark", W, U("my")], ["my-sky-mt", "hour=19&mt=1", D, U("my")],
+  ["my-fest-ny", "fest=1", D, U("my")], ["my-fest-bday", "fest=1&bday=1", W, U("my")], ["adm-fest", "fest=1&theme=dark", W, A("dash")],
+  ["adm-winter", "fest=1&wint=on&mon=3", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); if (!document.querySelector("#snow") || !document.querySelector("#whycard [data-wint=off]")) throw new Error("зимний режим: нет снега или напоминания"); document.querySelector("#dcfg").click(); await new Promise((r) => setTimeout(r, 500)); document.querySelector(".modal [data-wint=off]").click(); await new Promise((r) => setTimeout(r, 500)); if (document.querySelector("#snow")) throw new Error("зимний режим не выключился")'],
+  ["my-winter-off", "fest=1&wint=off", W, U("my") + '; if (document.querySelector("#snow, .grl")) throw new Error("снег при выключенном зимнем режиме")'],
+  ["my-bg-blobs", "bg=blobs", D, U("my")], ["my-bg-hills", "bg=hills", D, U("my")], ["my-bg-stars", "bg=stars", D, U("my")], ["my-bg-stars-dark", "bg=stars&theme=dark", D, U("my")], ["my-bg-env", "bg=env&theme=dark", W, U("my")], ["my-bg-hills-dark", "bg=hills&theme=dark", W, U("my")],
+  ["adm-skin-ocean", "skin=ocean&acc=blue", D, A("dash")], ["my-skin-forest", "skin=forest&acc=green&theme=dark", D, U("my")], ["my-skin-sunset", "skin=sunset&acc=orange", D, U("my")], ["my-skin-graph", "skin=graphite&acc=graphite", W, U("my")], ["my-skin-oled", "skin=oled&theme=dark", W, U("my")], ["adm-skin-sunset-dark", "skin=sunset&acc=orange&theme=dark", D, A("boxes")],
+  ["adm-health", "", D, A("dash") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("#hpq").click(); await new Promise((r) => setTimeout(r, 500)); if (document.querySelectorAll(".hpwr").length < 7) throw new Error("нет расклада здоровья")'],
+  ["my-look-m", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("[data-pft=look]").click(); await new Promise((r) => setTimeout(r, 500)); if (document.querySelectorAll("[data-skn]").length !== 6) throw new Error("нет готовых тем")'],
   ["my-home", "", D, U("my")], ["my-home-m", "", W, U("my")], ["my-home-dark", "theme=dark", W, U("my")],
   ["my-lasso", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const rs = document.querySelectorAll("#mlist .ml[data-mid]"), a = rs[0].querySelector(".avw").getBoundingClientRect(), z = rs[3].getBoundingClientRect(); rs[0].querySelector(".avw").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: a.left + 5, clientY: a.top + 5 })); document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: a.left + 260, clientY: z.top + 10 })); await new Promise((r) => setTimeout(r, 400))'],
   ["my-home-xl", "", [1920, 1080], U("my")], ["my-acc-xl", "", [1920, 1080], U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelectorAll("#myaccs .myac")[1].click(); await new Promise((r) => setTimeout(r, 1500))'],
@@ -159,8 +169,8 @@ const SC = [
 const want = process.argv[2] || "";
 const chrome = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
 if (!chrome) throw new Error("Chrome не найден — укажите CHROME=путь");
-// Часы страницы: 21.12.2026 12:00 МСК, дальше идут как обычно
-const FIXED_TIME = "(() => { const R = Date, base = R.UTC(2026, 11, 21, 9, 0, 0), t0 = R.now(), now = () => base + (R.now() - t0);" +
+// Часы страницы: 21.12.2026 12:00 МСК (hour=N, mon=N в адресе — другой час и месяц), дальше идут как обычно
+const FIXED_TIME = "(() => { const R = Date, q = /[?&]hour=(\\d+)/.exec(location.search), mo = /[?&]mon=(\\d+)/.exec(location.search), base = R.UTC(2026, mo ? mo[1] - 1 : 11, 21, q ? q[1] - 3 : 9, 0, 0), t0 = R.now(), now = () => base + (R.now() - t0);" +
   " class D extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } window.Date = D; })();";
 let AXE = "";
 if (process.env.CONTRAST !== "0") { const f = join(HERE, "node_modules", "axe-core", "axe.min.js"); if (existsSync(f)) AXE = readFileSync(f, "utf8"); }

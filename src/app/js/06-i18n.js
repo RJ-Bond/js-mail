@@ -99,7 +99,7 @@ const EN = {
   "Дата рождения — бот поздравит вас в этот день. Видите вы и администратор.": "Date of birth — the bot will congratulate you. Visible to you and the administrator.",
   "Дата рождения — и бот поздравит вас в этот день.": "Date of birth — and the bot will congratulate you on the day.",
   "1. Установите приложение-аутентификатор: Яндекс Ключ, Google Authenticator, Microsoft Authenticator или 1Password.": "1. Install an authenticator app: Google Authenticator, Microsoft Authenticator, 1Password or Yandex Key.",
-  "MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. Оформление запоминается на этом устройстве.": "MAX doesn't report its theme, so “Auto” follows your phone settings. “By time” is dark from 20:00 to 7:00. Appearance is saved on this device.",
+  "MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. «Чёрная» — для экранов OLED, бережёт заряд. Праздничное — снег и гирлянда с 20 декабря по 10 января и поздравление в день рождения. Оформление запоминается на этом устройстве.": "Black is for OLED screens and saves battery. Festive: snow and lights from December 20 to January 10, plus a birthday greeting. MAX doesn't report its theme, so “Auto” follows your phone settings. “By time” is dark from 20:00 to 7:00. Appearance is saved on this device.",
   "Thunderbird: «Календарь» → «Новый календарь» → «В сети» → адрес и пароль — календари найдутся сами. Контакты: «Адресная книга» → «Новая» → «CardDAV». Логин — ваш адрес, пароль — от ящика (или отдельный пароль устройства из «Мой профиль»).": "Thunderbird: Calendar → New calendar → On the network → address and password — calendars are found automatically. Contacts: Address book → New → CardDAV. Login is your address, password is your mailbox password (or a device password from Profile).",
   "Если забудете пароль, на сайте почты нажмите «Забыли пароль?» — сюда придёт код для нового. Укажите адрес на другом сервисе: Яндекс, Mail.ru, Gmail.": "If you forget your password, click “Forgot password?” on the mail site — a code will come here. Use an address on another service: Gmail, Yandex, Mail.ru.",
   "Запасного адреса нет? Войдите через MAX — там пароль не нужен, а новый задаётся в «Профиле». Или напишите администратору.": "No recovery email? Sign in with MAX — no password needed there, and you can set a new one in Profile. Or contact the administrator.",
@@ -160,7 +160,7 @@ Object.assign(EN, {
   ": без /js-mail-app/ в конце.": ": without /js-mail-app/ at the end.",
   "контейнеры свежие": "containers are up to date",
   "JS Mail и контейнеры свежие.": "JS Mail and containers are up to date.",
-  "нужна перезагрузка": "restart needed",
+  "перезагрузка": "restart",
   "JS Mail создаст сайт в NPM, выпустит сертификат и переведёт на новый адрес все ссылки: в письмах, приглашениях и в боте. После перехода войти нужно будет один раз заново.": "JS Mail will create a site in NPM, issue a certificate and switch all links to the new address: in emails, invites and the bot. You will need to sign in once more afterwards.",
   "QR-код": "QR code",
   "QR-код крупно": "Large QR code",
@@ -352,7 +352,7 @@ Object.assign(EN, {
   "Размер ящика": "Mailbox size",
   "События": "Events",
   "«connection closed», «не удаётся связаться с сервером»": "“connection closed”, “cannot reach the server”",
-  "перезагрузка": "restart",
+ 
   "спам": "spam",
   "отправлено": "sent",
   "принято": "received",
@@ -598,6 +598,8 @@ const ENR = [
   [/^Картинки от (.+) будут показываться сразу$/, "Images from $1 will show right away"], [/^От: (.+)$/, (m, x) => "From: " + enTr(x)], [/^ещё (\d+)$/, "$1 more"], [/^и ещё (\d+)$/, "and $1 more"], [/^(.+) и ещё (\d+)$/, (m, a, n) => enTr(a) + " and " + n + " more"],
   [/^Готово (\d+) из (\d+) записей$/, "$1 of $2 records ready"], [/^Подключаю (.+)$/, "Connecting $1"], [/^Не хватает записей: (\d+)$/, "Records missing: $1"], [/^Проверено (.+)$/, (m, x) => "Checked " + (x === "только что" ? "just now" : x.replace(/ с назад/, " s ago").replace(/ мин назад/, " min ago")) ],
   [/^DNS-серверы зоны: (.+)$/, "Zone name servers: $1"], [/^По желанию: автонастройка программ и защита доставки · (\d+) из (\d+)$/, "Optional: app auto-setup and delivery security · $1 of $2"],
+  [/^Сервер здоров на (\d+)%$/, "Server is $1% healthy"], [/^Здоровье сервера — (\d+)%$/, "Server health — $1%"], [/^стоит: (\d+)$/, "stopped: $1"], [/^(\d+%) · на (\d+) дн\.$/, "$1 · $2 days left"], [/^есть: (\d+)$/, "available: $1"], [/^(\d+) замечани[ея]й?$/, "issues: $1"],
+  [/^(\d+) файл(?:а|ов)? · (.+)$/, (m, n, z) => n + " file" + (n === "1" ? "" : "s") + " · " + enTr(z)], [/^Снижают:(.+?)(?: и ещё (\d+))?$/, (m, l, n) => "Lowered by: " + l.split(", ").map(enTr).join(", ") + (n ? " and " + n + " more" : "")], [/^С днём рождения(, .+)?!$/, "Happy birthday$1!"],
   [/^Общий ящик (.+)$/, "Shared mailbox $1"],
 
 ];
@@ -650,3 +652,4 @@ Object.assign(EN, { "Люди": "People", "Рассылки": "Newsletters", "с
   "Придумайте новый пароль": "Choose a new password", "Место по папкам": "Space by folder", "Потяните, чтобы изменить ширину; двойное нажатие — как было": "Drag to resize; double-click to reset",
   "Сменить пароль при входе": "Require password change", "на сайте попросим придумать новый": "the site will ask for a new one", "ждём: на сайте откроется только смена пароля": "waiting: only password change is available on the site",
   "Рост за месяц": "Growth this month", "без изменений": "no change", "нет данных": "no data", "сейчас": "now", "Запланировать": "Schedule", "Отменить план": "Cancel plan", "Идут работы сейчас": "Maintenance now", "Сообщить всем в MAX и в новостях": "Notify everyone in MAX and news" });
+Object.assign(EN, {"Зимний режим для всех": "Winter mode for everyone", "Сам, под Новый год": "Auto, around New Year", "Включён": "On", "Выключен": "Off", "Снег и гирлянда у всех пользователей. «Сам» — с 20 декабря по 10 января, «Включён» — пока не выключите.": "Snow and lights for all users. Auto: December 20 to January 10. On: until you turn it off.", "Зимний режим включён для всех": "Winter mode is on for everyone", "Зимний режим выключен для всех": "Winter mode is off for everyone", "Зимний режим включится сам под Новый год": "Winter mode will turn on by itself around New Year", "Зима кончилась, а зимний режим включён": "Winter is over, but winter mode is still on", "Снег и гирлянду видят все пользователи.": "All users see the snow and lights.", "переключил зимний режим": "changed winter mode", "Океан": "Ocean", "Лес": "Forest", "Закат": "Sunset", "Графит": "Graphite", "Чёрная": "Black", "Обычная": "Standard", "Готовая тема": "Theme preset", "Фон": "Background", "Спокойный": "Calm", "Цветные пятна": "Colour glow", "Горы": "Mountains", "Ночное небо": "Night sky", "Конверты": "Envelopes", "Карточка приветствия": "Greeting card", "По времени суток": "By time of day", "В цвет темы": "Theme colour", "Праздничное оформление": "Festive decorations", "С наступающим Новым годом!": "Happy holidays!", "С Новым годом!": "Happy New Year!", "Поздравляем! Пусть сегодня приходят только хорошие письма": "Congratulations! May only good mail arrive today", "Здоровье сервера": "Server health", "Из чего складывается": "What makes it up", "Всё работает, замечаний нет": "Everything works, no issues", "Чего панель не знает, в счёт не идёт.": "What the panel does not know is not counted.", "Пока что-то остановлено, выше 59% не бывает. Чего панель не знает, в счёт не идёт.": "While something is stopped, it cannot go above 59%. What the panel does not know is not counted.", "Пока есть срочное в «Требует внимания», выше 84% не бывает. Чего панель не знает, в счёт не идёт.": "While “Needs attention” has something urgent, it cannot go above 84%. What the panel does not know is not counted.", "все работают": "all running", "ещё не шла": "not run yet", "без замечаний": "no issues", "ещё не было": "none yet", "давно не было": "long overdue", "всё свежее": "up to date", "Включено": "On", "Выключено": "Off", "Проверка": "Check", "нужна перезагрузка": "restart needed"});

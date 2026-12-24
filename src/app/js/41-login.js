@@ -130,6 +130,7 @@ async function vLogin(tab) {
   M.innerHTML = SK.auth();
   let inf;
   try { inf = await pre("winfo", INV ? { inv: INV } : {}); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
+  setWint(inf.wint);
   $("#sub").textContent = domsTxt(inf.mdoms);
   const iv = inf.inv, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
   // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
@@ -363,6 +364,7 @@ function mustPass() {
   return true;
 }
 async function boot(prefsP) {
+  setWint(ME.wint);
   if (mustPass()) return;
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? "Почта" : "JS Mail";
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;

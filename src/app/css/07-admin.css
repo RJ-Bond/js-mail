@@ -14,8 +14,6 @@ body.admm #ttl:after{content:"админ";display:inline-block;margin-left:8px;p
 .ppc.tap{cursor:pointer}.ppc.tap:hover{border-color:var(--acc);color:var(--acc)}
 .ppc.warn{color:var(--warn);border-color:rgba(245,158,11,.35)}.ppc.warn b{color:var(--warn)}
 .ppc.ok{color:var(--ok);border-color:rgba(34,197,94,.3)}
-#stcard .status .stx{flex:1;min-width:0}
-#stcard .status>.chev{width:16px;height:16px;opacity:.45;flex:none}
 /* Что не так? */
 .why{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .why:first-of-type{border-top:0}
@@ -131,11 +129,6 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .nwdl i{display:block;height:100%}.nwdl i.ok{background:var(--ok)}.nwdl i.bad{background:var(--bad)}
 /* Телефон: строка состояния в одну линию и плотные плитки */
 @media (max-width:899px){
-  #stcard{padding:10px 14px}
-  #stcard .status{gap:10px}
-  #stcard .status .ic{width:32px;height:32px;border-radius:11px;font-size:15px}
-  #stcard .status b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #stcard .status .muted{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #main[data-v=dash] .kpis{gap:8px}
   #main[data-v=dash] .kpis .tile{padding:10px 12px}
   #main[data-v=dash] .kpis .tile .n{font-size:22px}
@@ -147,7 +140,6 @@ body.fbon .fab{opacity:0;pointer-events:none}
 /* Тёмная тема: цветные плашки и подписи графиков контрастнее */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pill.bad{background:rgba(244,63,94,.2)}:root:not([data-theme=light]) .pill.warn{background:rgba(245,158,11,.2)}:root:not([data-theme=light]) .pill.ok{background:rgba(34,197,94,.18)}:root:not([data-theme=light]) svg text[fill="var(--mute)"]{fill:#a8b3c4}:root:not([data-theme=light]) .iqr{border-color:transparent}}
 :root[data-theme=dark] .pill.bad{background:rgba(244,63,94,.2)}:root[data-theme=dark] .pill.warn{background:rgba(245,158,11,.2)}:root[data-theme=dark] .pill.ok{background:rgba(34,197,94,.18)}:root[data-theme=dark] svg text[fill="var(--mute)"]{fill:#a8b3c4}:root[data-theme=dark] .iqr{border-color:transparent}
-@media (min-width:900px){#main[data-v=dash] .dmain>[data-dk=st]{display:none}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root:not([data-theme=light]) .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}}
 :root[data-theme=dark] .card.lb-bad{box-shadow:inset 4px 0 0 var(--bad),0 0 0 1px rgba(255,255,255,.05)}:root[data-theme=dark] .card.lb-warn{box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px rgba(255,255,255,.05)}
 @media (max-width:640px){.why{flex-wrap:wrap}}

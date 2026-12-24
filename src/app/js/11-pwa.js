@@ -61,7 +61,7 @@ const segAll = () => { segRaf = 0; document.querySelectorAll(".seg:not(.fit), .t
 new MutationObserver(() => { if (!segRaf) segRaf = requestAnimationFrame(segAll); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.classList && (t.classList.contains("seg") || t.classList.contains("tabsx") || t.classList.contains("pport"))) segFade(t); }, true);
 // Клавиатура: строки-кнопки получают фокус, Enter и пробел — как нажатие
-const KBSEL = ".li[data-pe], .ml[data-mid], .tg.lnk, .ev[data-ei], .tile[data-to], .spl .spi[data-fid], .li.swc, #stcard, .pfmb";
+const KBSEL = ".li[data-pe], .ml[data-mid], .tg.lnk, .ev[data-ei], .tile[data-to], .spl .spi[data-fid], .li.swc, .pfmb";
 let kbRaf = 0;
 const kbAll = () => { kbRaf = 0; document.querySelectorAll(KBSEL).forEach((el) => { if (!el.hasAttribute("tabindex")) { el.tabIndex = 0; if (!el.getAttribute("role")) el.setAttribute("role", "button"); } }); };
 new MutationObserver(() => { if (!kbRaf) kbRaf = requestAnimationFrame(kbAll); }).observe(document.body, { childList: true, subtree: true });

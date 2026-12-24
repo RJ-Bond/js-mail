@@ -83,19 +83,22 @@ function looksPv() {
 }
 function looksHtml() {
   const acc = ACC[PREF.acc] ? PREF.acc : "violet";
-  return '<div class="card" id="pflook"><h2>' + ic("sun") + " Оформление</h2>" + looksPv() + '<div class="seg fit thseg">' + [["", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"], ["time", "По времени", "clock"]].map(([k, t, i]) => '<button class="' + ((PREF.theme || "") === k ? "on" : "") + '" data-th="' + k + '">' + ic(i) + "<span>" + t + "</span></button>").join("") + "</div>" +
+  return '<div class="card" id="pflook"><h2>' + ic("sun") + " Оформление</h2>" + looksPv() + '<div class="seg fit thseg">' + [["", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"], ["time", "По времени", "clock"]].map(([k, t, i]) => '<button class="' + ((PREF.theme || "") === k ? "on" : "") + '" data-th="' + k + '">' + ic(i) + "<span>" + t + "</span></button>").join("") + "</div>" + skinHtml() +
     '<div class="lbl">Цвет · <b class="acn">' + ACCN[acc] + '</b></div><div class="accs">' + Object.keys(ACC).map((k) => '<button class="' + (acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')">' + (acc === k ? ic("check") : "") + "</button>").join("") + "</div>" +
+    bgHtml() + segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) +
     '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Картинки в письмах</div><div class="seg fit">' + [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]].map(([k, t]) => '<button class="' + ((PREF.mimg === "0" ? "0" : "") === k ? "on" : "") + '" data-mi="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Анимация</div><div class="seg fit">' + [["", "Включена"], ["1", "Выключена"]].map(([k, t]) => '<button class="' + ((PREF.still || "") === k ? "on" : "") + '" data-an="' + k + '">' + t + "</button>").join("") + "</div>" +
-    (ME.role === "admin" ? admDens() : "") + langSeg() +
-    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. Оформление запоминается на этом устройстве.</div></div>';
+    segPref("Праздничное оформление", "fest", PREF.fest || "", [["", "Включено"], ["0", "Выключено"]]) +
+    (ME.role === "admin" ? wintSeg() + admDens() : "") + langSeg() +
+    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. «Чёрная» — для экранов OLED, бережёт заряд. Праздничное — снег и гирлянда с 20 декабря по 10 января и поздравление в день рождения. Оформление запоминается на этом устройстве.</div></div>';
 }
 function looksBind(M, again) {
   const set = (k, v) => { PREF[k] = v; savePrefs(); hap("s"); again(); };
-  M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => set("theme", b.dataset.th)));
+  M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { if (PREF.skin === "oled" && b.dataset.th !== "dark") PREF.skin = ""; set("theme", b.dataset.th); }));
+  skinBind(M, set);
   M.querySelectorAll("[data-ac]").forEach((b) => {
     b.onclick = () => set("acc", b.dataset.ac);
     // Наведение — название цвета в подписи
@@ -109,6 +112,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-mi]").forEach((b) => (b.onclick = () => set("mimg", b.dataset.mi)));
   M.querySelectorAll("#pflook button[data-an]").forEach((b) => (b.onclick = () => set("still", b.dataset.an)));
   admDensBind(M);
+  wintBind(M);
   langBind(M);
 }
 // Строка профиля: своя цветная иконка; пустое значение — метка «Добавить»
@@ -291,7 +295,7 @@ async function vProf() {
     D.dataset.on = "1"; D.innerHTML = '<div class="sk" style="height:12px;border-radius:6px;margin:10px 0"></div>';
     call("myspace").then((sp) => {
       const Ls = (sp && sp.list) || [], tot = Ls.reduce((a, y) => a + y.size, 0);
-      if (!tot) { D.innerHTML = '<div class="esm">' + empty("folder", "Папки пока пустые", "Место появится, когда придут письма.") + "</div>"; return; }
+      if (!tot) { D.innerHTML = '<div class="esm">' + empty("folder", "Папки пока пустые", "Место появится, когда придут письма.", "", "empty-inbox") + "</div>"; return; }
       const col = (y, i) => (frole(y) === "trash" ? "var(--mute)" : frole(y) === "junk" ? "var(--bad)" : SPC[i % SPC.length]);
       const segs = Ls.slice(0, 5).map((y, i) => ({ s: y.size, c: col(y, i) })), rest = Ls.slice(5).reduce((a, y) => a + y.size, 0);
       if (rest) segs.push({ s: rest, c: "var(--line)" });

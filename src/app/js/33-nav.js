@@ -92,6 +92,7 @@ async function revalidate(list, fr, bc) {
   if (rs[0].status !== "fulfilled") {
     try { ME = await call("me"); } catch (x) { if (x.message === "auth") { BC.clear(); location.reload(); } return; }
   } else ME = rs[0].value;
+  setWint(ME.wint);
   if (mustPass()) return;
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   const old = bc.d[preKey("me")] || {};

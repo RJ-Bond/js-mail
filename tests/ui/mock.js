@@ -3,7 +3,7 @@
   const P = new URLSearchParams(location.search);
   const scn = P.get("s") || "admin";
   const theme = P.get("theme") || "";
-  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: "violet", onb: 1 })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
+  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: P.get("acc") || "violet", onb: 1, bg: P.get("bg") || "", skin: P.get("skin") || "", fest: P.has("fest") ? "" : "0" })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
   if (scn !== "login") { try { sessionStorage.setItem("jsm_sid", "test"); } catch (x) {} }
   const now = Math.floor(Date.now() / 1000);
   const iso = (s) => new Date((now - s) * 1000).toISOString();
@@ -16,7 +16,7 @@
     ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
   ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
   const R = {
-    me: { role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], mdoms: ["example.com", "example.org"], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
+    me: { wint: P.get("wint") || "", role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], mdoms: ["example.com", "example.org"], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
     dash: {
       services: [{ n: "NPM", ok: true, since: now - 90000, rs: 0 }, { n: "Почта", ok: true, since: now - 90000, rs: 0 }, { n: "Roundcube", ok: true, since: now - 90000, rs: 0 }, { n: "Fail2ban", ok: true }, { n: "Бот MAX", ok: true }],
       mem: { used: 1.6e9, total: 3.9e9 }, disk: { used: 21e9, total: 60e9, days: 240 },
@@ -73,7 +73,7 @@
   R.myconn = (a) => (a.op === "poll" ? { logins: P.get("conn") === "0" ? [] : [{ ts: new Date((now - 240) * 1000).toISOString(), ip: "198.51.100.23", via: "imaps", n: 2 }] }
     : a.op === "unblock" ? { ip: "198.51.100.40", blocked: false, ok: true, message: "Блокировка снята — попробуйте подключиться ещё раз" }
     : { ip: "198.51.100.40", blocked: P.has("ipbl") });
-  R.me.prof = { bday: "", sex: "", tz: "Europe/Moscow", rec: "", recok: false, photo: "", asked: false, since: now - 86400 * 200, dn: "Админ Админов" };
+  R.me.prof = { bday: P.has("bday") ? "1990-12-21" : "", sex: "", tz: "Europe/Moscow", rec: "", recok: false, photo: "", asked: false, since: now - 86400 * 200, dn: "Админ Админов" };
   R.myprof = { prof: Object.assign({}, R.me.prof, P.get("full") ? { bday: "1990-03-12", sex: "m", rec: "admin.home@yandex.ru", recok: true, asked: true } : {}) };
   R.mystats = { started: now - 86400 * 200, months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({ m: m, in: [120, 98, 143, 160, 151, 87][i], out: [34, 22, 41, 52, 47, 19][i], spam: [12, 9, 15, 20, 18, 6][i], size: 1.0e9 + i * 3e7 })) };
   R.my_more = { recent: [{ id: "r1", from: "Книжный клуб", fe: "news@example.org", subj: "Подборка книг на зимние каникулы", ts: iso(600), seen: false, bulk: true }, { id: "r2", from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", ts: iso(3600 * 5), seen: false }, { id: "r3", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 3), seen: true, bulk: true }, { id: "r4", from: "Спортзал", fe: "club@example.org", subj: "Расписание тренировок на январь", ts: iso(86400 * 8), seen: true, bulk: true }], wait: [{ id: "w1", from: "Иван Петров", fe: "ivan@example.com", subj: "Когда сможешь посмотреть смету?", ts: iso(86400 * 3), seen: true }, { id: "w2", from: "Ольга", fe: "olga@example.net", subj: "Фото с выходных", ts: iso(86400 * 6), seen: false }], apps: [{ id: "a1", desc: "iPhone Ивана", ts: iso(86400 * 400) }, { id: "a2", desc: "Ноутбук", ts: iso(86400 * 30) }], logins: [{ ts: iso(600), ip: "198.51.100.23", via: "imaps", n: 4 }, { ts: iso(7200), ip: "192.168.1.5", via: "https", n: 1 }] };

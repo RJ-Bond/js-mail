@@ -2,6 +2,40 @@
 let DASHD = null;
 document.addEventListener("click", (ev) => { if (ev.target.closest("#wmsw") && DASHD && DASHD.wm) wmSwitch(DASHD); });
 function greet() { const hr = new Date().getHours(), first = (ME.name || "").split(" ")[0]; return (hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : "Добрый вечер") + (first ? ", " + first : ""); }
+// Здоровье сервера одним числом: каждая часть весит своё, неизвестное не считается.
+// Остановленная служба — не выше 59 %, другая срочная проблема — не выше 84 %, любое замечание — не выше 99 %
+function healthOf(d, hl, ownDown, urgent) {
+  const now = Date.now() / 1000, R = [], add = (k, i, t, w, f, v, attr) => R.push({ k, i, t, w, f, v, attr });
+  const okS = d.services.filter((x) => x.ok).length, nS = d.services.length, stop = nS - okS + ownDown.length;
+  add("svc", "pkg", "Службы", 25, nS ? Math.max(0, okS - ownDown.length) / nS : null, stop ? "стоит: " + stop : "все работают", ' data-to="svccard"');
+  const S = (hl && hl.sections) || [], hn = S.length ? S.reduce((a, x) => a + x.items.length, 0) : d.health.n, seen = d.health.n !== null && !d.health.stale;
+  add("chk", "shield", "Проверка", 25, !seen ? null : S.length ? S.filter((x) => !x.items.length).length / S.length : hn ? Math.max(0, 1 - hn * 0.2) : 1,
+    !seen ? "ещё не шла" : hn ? hn + " " + plural(hn, "замечание", "замечания", "замечаний") : "норма", ' data-hst="1"');
+  const bd = d.backup.last ? (now - d.backup.last) / 86400 : 1e9;
+  add("bkp", "cloud", "Бэкап", 20, !d.backup.conf ? 0 : bd < 1.5 ? 1 : bd < 3 ? 0.6 : 0.2, !d.backup.conf ? "не настроен" : d.backup.last ? ago(d.backup.last) : "ещё не было", ' data-goto="c_backup"');
+  const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total), soon = d.disk.days && d.disk.days < 30;
+  add("disk", "disk", "Диск", 10, dp >= 90 ? 0 : dp >= 80 || soon ? 0.5 : 1, dp + "%" + (soon ? " · на " + d.disk.days + " дн." : ""), ' data-to="diskcard" data-tr="disk"');
+  add("ssl", "lock", "SSL", 10, d.ssl === null ? null : d.ssl >= 20 ? 1 : d.ssl >= 7 ? 0.5 : 0, d.ssl === null ? "нет данных" : "ещё " + d.ssl + " дн.", ' data-to="sec:ssl"');
+  if (d.sys) add("cpu", "cpu", "Процессор", 3, d.sys.cpu >= 90 ? 0.4 : 1, d.sys.cpu + "%", ' data-to="syscard" data-tr="cpu"');
+  add("mem", "gauge", "Память", 3, mp >= 90 ? 0.4 : 1, mp + "%", d.sys ? ' data-to="syscard" data-tr="mem"' : ' data-to="syscard"');
+  const un = (d.upd || []).length + (d.newv ? 1 : 0), rb = !!(d.os && d.os.reboot), cd = d.lupd && d.lupd.cont ? (now - d.lupd.cont) / 86400 : 0;
+  add("upd", "up", "Обновления", 4, un || rb ? 0.5 : cd > 120 ? 0.7 : 1, rb ? "перезагрузка" : un ? "есть: " + un : cd > 120 ? "давно не было" : "всё свежее", ' data-upd="1"');
+  const K = R.filter((x) => x.f !== null), W = K.reduce((a, x) => a + x.w, 0);
+  let p = W ? Math.round((K.reduce((a, x) => a + x.w * x.f, 0) * 100) / W) : 0;
+  const cap = stop ? 59 : urgent ? 84 : K.some((x) => x.f < 1) ? 99 : 100;
+  return { p: Math.min(p, cap), cap: p > cap ? cap : 0, stop, urgent, R };
+}
+const hpC = (x) => (x.f === null ? "mute" : x.f >= 1 ? "ok" : x.k === "svc" ? "bad" : x.f >= 0.5 ? "warn" : "bad");
+function healthHtml(H) {
+  const c = H.p >= 90 ? "ok" : H.p >= 60 ? "warn" : "bad", C = 2 * Math.PI * 52, low = H.R.filter((x) => x.f !== null && x.f < 1).sort((a, b) => b.w * (1 - b.f) - a.w * (1 - a.f));
+  return '<div class="card hpc" id="hpcard" data-dk="hp">' + (festNY() ? '<i class="grl" aria-hidden="true"></i>' : "") + '<button type="button" class="hpr" id="hpwhy" title="Из чего складывается" style="--c:var(--' + c + ')"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="rg" cx="60" cy="60" r="52" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + ((C * H.p) / 100).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 60 60)"/></svg><span><b>' + H.p + "<small>%</small></b></span></button>" +
+    '<div class="hpt"><b>Сервер здоров на ' + H.p + '%</b><div class="muted">' + (low.length ? "Снижают: " + low.slice(0, 3).map((x) => x.t).join(", ") + (low.length > 3 ? " и ещё " + (low.length - 3) : "") : "Всё работает, замечаний нет") + '</div><button type="button" class="hpq" id="hpq">Из чего складывается' + ic("chev") + "</button></div>" +
+    '<div class="hpl">' + H.R.map((x) => '<button type="button" class="hpi c-' + hpC(x) + '"' + x.attr + ">" + ic(x.i) + "<span><small>" + x.t + "</small><b>" + e(x.v) + "</b></span><i></i></button>").join("") + "</div></div>";
+}
+function healthSheet(H) {
+  sheet("<h2>" + ic("gauge") + " Здоровье сервера — " + H.p + "%</h2>" + '<div class="hpw">' + H.R.map((x) => '<div class="hpwr c-' + hpC(x) + '">' + ic(x.i) + '<div class="t"><b>' + x.t + '</b><div class="muted">' + e(x.v) + '</div></div><span class="hpwb"><i style="width:' + (x.f === null ? 0 : Math.round(x.f * 100)) + '%"></i></span><em>' + (x.f === null ? "—" : String(Math.round(x.w * x.f * 10) / 10).replace(".", ",") + " из " + x.w) + "</em></div>").join("") + "</div>" +
+    '<div class="muted" style="margin-top:10px">' + (H.cap ? (H.stop ? "Пока что-то остановлено, выше 59% не бывает." : H.urgent ? "Пока есть срочное в «Требует внимания», выше 84% не бывает." : "") + " " : "") + "Чего панель не знает, в счёт не идёт.</div>");
+}
 async function vDash() {
   const [d, hl, evs] = await Promise.all([call("dash"), call("adm_health").catch(() => null), call("adm_events").catch(() => null)]);
   const rq = d.people && d.people.requests ? await call("adm_users").catch(() => null) : null;
@@ -48,13 +82,17 @@ async function vDash() {
   if (rqShort) att.push({ s: 1, i: "userp", t: "Ждут решения: " + d.people.requests, h: "Заявки на ящики — создайте или отклоните во вкладке «Пользователи».", b: '<button class="sec" id="gp">Открыть</button>' });
   if (os.reboot) att.push({ s: 1, i: "refresh", t: "Нужна перезагрузка сервера", h: "Обновления системы заработают после неё. Почта будет недоступна пару минут.", b: '<button class="sec" data-upd>Подробнее</button>' });
   if (d.newv) att.push({ s: 2, i: "up", t: "Вышла JS Mail " + d.newv, h: "У вас " + e(d.version) + ". Можно обновить отсюда — итог придёт и в MAX.", b: '<button class="sec" data-job="selfupdate">' + JOBL.selfupdate + "</button>" });
+  // Весна, а снег ещё идёт — напомнить выключить (март — ноябрь)
+  const mon = new Date().getMonth();
+  if (WINT === "on" && mon > 1 && mon < 11) att.push({ s: 2, i: "sun", t: "Зима кончилась, а зимний режим включён", h: "Снег и гирлянду видят все пользователи.", b: '<button class="sec" data-wint="off">Выключить</button>' });
   att.sort((a, b) => a.s - b.s);
   // Плашка у приветствия говорит то же, что и список ниже
   const an = att.filter((x) => x.s < 2).length, sp = an && st[0] !== "none" && !d.health.stale ? [att[0].s ? "warn" : "bad", "!", "Требует внимания: " + an, "проверка " + ago(d.health.ts)] : st;
   h += '<div class="greet"><span class="gtx">Сервер работает ' + e(d.uptime) + " · сегодня " + mails + " " + plural(mails, "письмо", "письма", "писем") + '</span><button class="stp st-' + sp[0] + '" id="stp" title="' + e(sp[3]) + '"><i>' + sp[1] + "</i>" + e(sp[2]) + "<small>" + e(sp[3]) + "</small></button></div>";
   h += passport(d);
-  // Карточка состояния — только когда список ниже её не заменяет: всё в порядке или проверка ещё не шла
-  if (!att.length || st[0] === "none" || d.health.stale) h += '<div class="card st-' + st[0] + '" id="stcard" data-dk="st" style="cursor:pointer"><div class="status"><span class="ic">' + st[1] + '</span><div class="stx"><b>' + e(st[2]) + '</b><div class="muted">' + e(st[3]) + "</div></div>" + ic("chev", "chev") + "</div></div>";
+  // Главное число «Обзора»: здоровье сервера и из чего оно складывается
+  const HP = healthOf(d, hl, ownDown, att.some((x) => !x.s));
+  h += healthHtml(HP);
   if (att.length) {
     const ar = (x) => '<div class="why"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
     h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Требует внимания <span class="pill ' + ["bad", "warn", ""][att[0].s] + '">' + att.length + "</span></h2>" + att.slice(0, 4).map(ar).join("") +
@@ -93,18 +131,13 @@ async function vDash() {
     if (!df) return '<span class="dlt" title="Столько же, сколько вчера">= вчера</span>';
     return '<span class="dlt ' + ((df > 0) === !badUp ? "g" : "b") + '" title="Вчера: ' + yest[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "</span>";
   };
-  const dlab = last7.map((x) => x.d || ""), hlab = (hs) => hs.map((x) => hhmm(new Date(x[0] * 1000)));
+  const dlab = last7.map((x) => x.d || "");
   h += '<div class="tiles kpis" data-dk="tiles">' +
     '<div class="tgh">' + ic("mail") + 'Почта<span>сегодня · к вчерашнему</span></div>' +
     tile({ to: "mailcard", tr: "in", i: "in", c: "var(--in)", l: "Принято", n: today.in, dl: dlt("in"), x: spark(last7.map((x) => x.in), "var(--in)", false, dlab) }) +
     tile({ to: "mailcard", tr: "out", i: "send", c: "var(--out)", l: "Отправлено", n: today.out, dl: dlt("out"), x: spark(last7.map((x) => x.out), "var(--out)", false, dlab) }) +
     tile({ to: "mailcard", tr: "spam", i: "spam", c: "var(--spam)", l: "Спам", n: today.spam, dl: dlt("spam", true), x: spark(last7.map((x) => x.spam), "var(--spam)", false, dlab) }) +
-    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, dl: d.queue ? '<span class="dlt b">ждут</span>' : '<span class="dlt g">' + ic("check") + "норма</span>", col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="bar"><i class="' + (d.queue ? "warn" : "ok") + '" style="width:' + (d.queue ? Math.min(100, 10 + d.queue * 3) : 100) + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) +
-    '<div class="tgh">' + ic("server") + 'Сервер<span>сейчас</span></div>' +
-    tile({ to: "diskcard", tr: "disk", i: "disk", c: "var(--acc)", l: "Диск", n: dp, s: "%", x: spark((d.diskh || []).slice(-14).map((x) => Math.round((x[1] / Math.max(1, d.disk.total)) * 100)), "var(--acc)", true, (d.diskh || []).slice(-14).map((x) => fmtD(x[0])), "%") + '<div class="bar"><i class="' + barCls(dp) + '" style="width:' + dp + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used) + " из " + fmtB(d.disk.total)) + "</div>" }) +
-    tile({ to: "sec:ssl", i: "lock", c: "var(--acc2)", l: "SSL", n: d.ssl === null ? "—" : d.ssl, dl: d.ssl === null ? "" : d.ssl < 7 ? '<span class="dlt b">срочно</span>' : d.ssl < 20 ? '<span class="dlt w">скоро</span>' : '<span class="dlt g">' + ic("check") + "норма</span>", x: d.ssl === null ? '<div class="muted">нет данных</div>' : '<div class="bar"><i class="' + (d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "") + '" style="width:' + Math.max(3, Math.min(100, Math.round((d.ssl / 90) * 100))) + '%"></i></div><div class="muted" style="margin-top:4px">дней до продления · ' + fmtD(now + d.ssl * 86400) + "</div>" }) +
-    (d.sys ? tile({ to: "syscard", tr: "cpu", i: "cpu", c: cpuCol(d.sys.cpu), l: "Процессор", n: d.sys.cpu, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[1]), cpuCol(d.sys.cpu), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(d.sys.cpu) + '" style="width:' + d.sys.cpu + '%"></i></div><div class="muted" style="margin-top:4px">нагрузка ' + d.sys.load[0].toFixed(2) + " · ядер " + d.sys.cores + "</div>" }) +
-      tile({ to: "syscard", tr: "mem", i: "gauge", c: cpuCol(mp), l: "Память", n: mp, s: "%", x: spark(d.sys.hist.slice(-36).map((x) => x[2]), cpuCol(mp), false, hlab(d.sys.hist.slice(-36)), "%") + '<div class="bar"><i class="' + barCls(mp) + '" style="width:' + mp + '%"></i></div><div class="muted" style="margin-top:4px">' + fmtB(d.mem.used) + " из " + fmtB(d.mem.total) + "</div>" }) : "") + "</div>";
+    tile({ to: "sec:mail", i: "clock", c: d.queue ? "var(--warn)" : "var(--ok)", l: "Очередь", n: d.queue, dl: d.queue ? '<span class="dlt b">ждут</span>' : '<span class="dlt g">' + ic("check") + "норма</span>", col: "var(--" + (d.queue ? "warn" : "ok") + ")", x: '<div class="bar"><i class="' + (d.queue ? "warn" : "ok") + '" style="width:' + (d.queue ? Math.min(100, 10 + d.queue * 3) : 100) + '%"></i></div><div class="muted" style="margin-top:4px">' + (d.queue ? "ждут отправки" : "все письма ушли") + "</div>" }) + "</div>";
   // Безопасность за сутки
   const sc = d.sec;
   if (sc) {
@@ -115,16 +148,6 @@ async function vDash() {
         : '<div class="muted" style="margin-top:8px">Входов с новых мест не было' + (sc.blocked ? " · сейчас в блоке " + sc.blocked + " IP" : "") + ".</div>") +
       '<div class="btns"><button class="sec" data-bot="e/unban">' + ic("shield") + 'Блокировки</button><button class="sec" data-bot="e/logins">' + ic("lock") + "Входы за сутки</button></div></div>";
   }
-  // Сроки: SSL, бэкап, обновления — зелёный, жёлтый, красный
-  const DLC = [];
-  const dlr = (c, i, k, v) => (DLC.push(c), "") + '<div class="dlr"><span class="dot" style="background:var(--' + c + ')"></span>' + ic(i) + '<span class="k">' + k + '</span><span class="v" style="color:var(--' + (c === "ok" ? "ink" : c) + ')">' + v + "</span></div>";
-  const ldays = (t) => (t ? (now - t) / 86400 : 1e9);
-  let dlh = dlr(d.ssl === null ? "mute" : d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "ok", "lock", "SSL-сертификат", d.ssl === null ? "нет данных" : "ещё " + d.ssl + " дн.") +
-    dlr(!d.backup.conf ? "bad" : ldays(d.backup.last) < 1.5 ? "ok" : ldays(d.backup.last) < 3 ? "warn" : "bad", "cloud", "Последний бэкап", d.backup.conf ? (d.backup.last ? ago(d.backup.last) : "ещё не было") : "не настроен") +
-    dlr((d.upd || []).length ? "warn" : !d.lupd || !d.lupd.cont ? "mute" : ldays(d.lupd.cont) < 45 ? "ok" : ldays(d.lupd.cont) < 120 ? "warn" : "bad", "up", "Обновление контейнеров",
-      (d.lupd && d.lupd.cont ? ago(d.lupd.cont) : "не обновлялись отсюда") + ((d.upd || []).length ? " · есть новые" : "")) +
-    dlr(d.newv ? "warn" : "ok", "server", "JS Mail " + e(d.version), d.newv ? "есть " + e(d.newv) : d.lupd && d.lupd.self ? "последняя · " + ago(d.lupd.self) : "последняя");
-  h += '<div class="card' + (DLC.includes("bad") ? " lb-bad" : DLC.includes("warn") ? " lb-warn" : "") + '" id="dlcard" data-dk="dl"><h2>' + ic("clock") + " Сроки</h2>" + dlh + "</div>";
   // Последние события
   if (evs && evs.events) {
     h += '<div class="card" id="evcard" data-dk="ev">' + evFeed(evs.events, dsplit() ? 6 : 5) + "</div>";
@@ -156,7 +179,7 @@ async function vDash() {
   if (hcOn) h += '<div class="btns"><button data-job="health">' + ic("refresh") + "Проверить снова</button></div></div>";
   const svBad = d.services.some((x) => !x.ok);
   DASHD = d;
-  h += '<div class="card' + (svBad ? " lb-bad" : "") + '" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
+  h += '<div class="card' + (svBad ? " lb-bad" : "") + '" id="svccard" data-dk="svc"><h2>Службы</h2><div class="svc2s">' + svc + "</div></div>";
   h += '<div class="card" id="mailcard" data-dk="mail"><div class="chead"><h2>Почта по дням</h2><div class="mini"><button data-r="7">7 дней</button><button data-r="30">30 дней</button></div></div><div id="mc"></div><div class="row"><span class="k">В этом месяце</span><span class="v mvals"><span class="mv-in">' + ic("in") + "принято " + d.mail.month.in + '</span><span class="mv-out">' + ic("send") + "отправлено " + d.mail.month.out + '</span><span class="mv-spam">' + ic("spam") + "спам " + d.mail.month.spam + "</span></span></div>" +
     '<div class="row"><span class="k">Блокировок атак</span><span class="v">' + d.mail.month.ban + "</span></div></div>";
   h += '<div class="card' + (d.disk.days && d.disk.days < 30 ? " lb-bad" : d.disk.days && d.disk.days < 90 ? " lb-warn" : "") + '" id="diskcard" data-dk="disk"><h2>Место на диске</h2>' + diskChart(d.diskh, d.disk.total, d.disk.days) + diskParts(d) + diskFc(d) + (!d.diskh || d.diskh.length < 2 ? '<div class="muted dkn">' + ic("clock") + "График роста появится через пару дней.</div>" : "") + "</div>";
@@ -235,7 +258,10 @@ async function vDash() {
     const x = sb ? openSec(sb.id) : null;
     if ($("#hcard")) jump(x || $("#hcard")); else dashCfg();
   };
-  for (const id of ["#stcard", "#stp"]) if ($(id)) $(id).onclick = stGo;
+  if ($("#stp")) $("#stp").onclick = stGo;
+  wintBind(M, () => vDash().catch(fail));
+  M.querySelectorAll("[data-hst]").forEach((b) => (b.onclick = stGo));
+  for (const id of ["#hpwhy", "#hpq"]) if ($(id)) $(id).onclick = () => healthSheet(HP);
   // «Скорость панели» — чипом рядом с IP: обычный ответ за сутки; медленно — жёлтый или красный, ведёт в «Сервер»
   call0("adm_slow").then((r) => {
     const pp = $("#main .pport"); if (!pp || !r || !r.n || pp.querySelector(".ppsl")) return;

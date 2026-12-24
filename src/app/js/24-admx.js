@@ -54,7 +54,7 @@ function evLine(x, fresh) {
 function evFeed(list, n, old) {
   const ev = (list || []).slice(0, n), seen = old ? new Set(old) : null;
   return '<div class="chead"><h2>' + ic("list") + ' Последние события' + (dsplit() ? '<i class="live" title="Обновляется сама"></i>' : "") + '</h2><a href="#" id="evall">Все →</a></div>' +
-    (ev.length ? ev.map((x) => evLine(x, seen && !seen.has(x.ts + "|" + x.title))).join("") : empty("clock", "Тихо", "За три дня на сервере ничего не произошло."));
+    (ev.length ? ev.map((x) => evLine(x, seen && !seen.has(x.ts + "|" + x.title))).join("") : empty("clock", "Тихо", "За три дня на сервере ничего не произошло.", "", "all-ok"));
 }
 function bindEvFeed(M) {
   const a = M.querySelector("#evall"); if (a) a.onclick = (ev) => { ev.preventDefault(); go("events"); };
@@ -122,7 +122,7 @@ function trendSheet(d, k, more) {
   const avg = vals.length ? sum / vals.length : 0, per = k === "cpu" || k === "mem" ? "сутки" : pts.length + " " + plural(pts.length, "день", "дня", "дней");
   const st = (l, v) => '<div class="tile"><div class="l">' + l + '</div><div class="n">' + e(v) + "</div></div>";
   const m = sheet("<h3>" + ic(T[0]) + " " + T[1] + ' <span class="muted" style="font-weight:400">· ' + per + "</span></h3>" +
-    (pts.length < 2 ? empty("gauge", "Данных пока мало", "График появится, когда накопится хотя бы два дня.") :
+    (pts.length < 2 ? empty("gauge", "Данных пока мало", "График появится, когда накопится хотя бы два дня.", "", "empty-stats") :
       '<div class="tiles st3">' + (k === "disk" ? st("сейчас", fmtB(vals[vals.length - 1])) + st("было", fmtB(vals[0])) + st("рост", fmtB(Math.max(0, vals[vals.length - 1] - vals[0])))
         : k === "cpu" || k === "mem" ? st("сейчас", T[4](vals[vals.length - 1])) + st("в среднем", T[4](avg)) + st("пик", T[4](mx))
           : st("всего", String(sum)) + st("в день", String(Math.round(avg * 10) / 10)) + st("максимум", String(mx))) + "</div>" +

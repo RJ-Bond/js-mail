@@ -89,6 +89,13 @@ qa() { jq -cn --arg u "$U" --arg a "$1" --argjson x "${2:-{\}}" '{uid: $u, name:
 r=$(web_api "$(qa adm_report)" 2>/dev/null); check "отчёт за месяц" '.text | test("Отчёт за")' "$r"
 printf '%s\tme\t150\n%s\tmymails\t2400\n%s\tmymails\t900\n%s\tdash\t100\n' "$EPOCHSECONDS" "$EPOCHSECONDS" "$EPOCHSECONDS" "$(( EPOCHSECONDS - 90000 ))" >>"$WEB_TIMES"
 r=$(web_api "$(qa adm_slow)" 2>/dev/null); check "скорость панели: сутки и самое долгое" '.n >= 3 and .p95 >= .p50 and ([.top[] | select(.a == "mymails")][0].max >= 2400) and ([.top[] | select(.a == "dash" and .n == 1 and .max == 100)] | length == 0)' "$r"
+# Зимний режим: общий для всех, виден и до входа; чужое значение не принимается
+WS=$(winter_get)
+r=$(web_api "$(qa adm_winter '{"mode":"on"}')" 2>/dev/null); check "зимний режим включён" '.ok == true and .wint == "on"' "$r"
+r=$(web_api "$(qa me)" 2>/dev/null); check "зимний режим виден приложению" '.wint == "on"' "$r"
+r=$(web_api "$(qa adm_winter '{"mode":"лето"}')" 2>/dev/null); check "неизвестный зимний режим отклонён" '.error != null' "$r"
+r=$(web_api "$(qa adm_winter '{"mode":"auto"}')" 2>/dev/null); check "зимний режим — снова сам" '.ok == true and .wint == ""' "$r"
+[[ -z "$WS" ]] || echo "$WS" >"$BASE_DIR/winter"
 mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
 qa adm_regquota '{"gb":2}' >"$HOOK_DIR/req/ci1.json"
 MAX_ADMINS="$U" web_handle
