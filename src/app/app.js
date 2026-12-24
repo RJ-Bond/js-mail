@@ -23,6 +23,7 @@
 @@include js/33-nav.js
 @@include js/35-mailx.js
 @@include js/36-myhome.js
+@@include js/37-newsed.js
 @@include js/40-site.js
 @@include js/41-login.js
 @@include js/42-signup.js

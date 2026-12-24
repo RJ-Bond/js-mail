@@ -118,22 +118,6 @@
 .ntlist{overflow-y:auto}
 .fbar .rdz{color:var(--bad)}
 /* Мои ящики: лента над карточкой «Мой ящик», цвет домена, переключатель в шапке */
-.myaccs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 4px;scroll-snap-type:x proximity}
-.myac{position:relative;flex:0 0 auto;min-width:200px;max-width:260px;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-align:left;box-shadow:none;font-weight:400;scroll-snap-align:start;transition:border-color .2s,box-shadow .2s,transform .12s}
-.myac:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
-.myac.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),0 10px 24px -16px var(--acc)}
-/* Тёмная тема: выбранный ящик — ярче обводка и мягкое свечение */
-:root[data-theme=dark] .myac.on{border-color:color-mix(in srgb,var(--acc) 80%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 0 22px -4px color-mix(in srgb,var(--acc) 60%,transparent)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .myac.on{border-color:color-mix(in srgb,var(--acc) 80%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 0 22px -4px color-mix(in srgb,var(--acc) 60%,transparent)}}
-.myac::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(var(--acc),var(--acc2))}
-.myac .av{width:30px;height:30px;border-radius:10px;font-size:12.5px}
-.myac .t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
-.myac .t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.myac .t small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.myac .cnt{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--accb,var(--acc));color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.myac.add{min-width:150px;border-style:dashed;color:var(--mute)}
-.myac.add::before{display:none}
-.myac.add>.ico{width:30px;height:30px;padding:7px;border-radius:10px;background:var(--tint);color:var(--acc);flex:none}
 .myacd{display:inline-block;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex:none;margin-right:5px;vertical-align:0}
 .hacc{max-width:280px}
 .hacc>span:not(.myacd){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -154,7 +138,7 @@
 @media (max-width:899px){.tlh .av{width:30px;height:30px}.tls{font-size:12.5px}}
 #main[data-v=my]>#myaccs,#main[data-v=my]>#mylc{grid-column:1/-1;min-width:0}
 #main[data-v=my]>#myaccs:empty,#main[data-v=my]>#mylc:empty{display:none}
-.hacc .ico.dn,.myac .ico.dn{transform:rotate(90deg)}
+.hacc .ico.dn{transform:rotate(90deg)}
 .mcard.lnk{cursor:default}
 /* Меню папки: карточка папки, пункты с подписями, удаление — отдельным блоком */
 .fmh{display:flex;align-items:center;gap:12px;padding:0 4px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
@@ -223,14 +207,6 @@
 .fempty .empty .btns{justify-content:center}
 .fempty.clean .empty b{color:var(--ok,#10b981)}
 /* Основной ящик: закрашенная звёздочка на карточке */
-.myst{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mute);opacity:0;transition:opacity .15s,color .15s,background .15s;cursor:pointer}
-.myst .ico{width:14px;height:14px}
-.myac:hover .myst,.myac:focus-within .myst,.myst.on{opacity:1}
-.myst:hover{background:var(--tint);color:#f59e0b}
-.myst.on{color:#f59e0b}
-.myst.on .ico{fill:#f59e0b}
-@media (hover:none){.myst{opacity:.7}}
-.myac .cnt{margin-right:16px}
 /* Свой адрес панели */
 .whin{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)}
 .whin input{border:0;background:none;box-shadow:none;padding:12px 0;flex:1;min-width:0;font-weight:600}

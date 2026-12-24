@@ -126,6 +126,28 @@ if max_configured; then
 else
   r=$(web_api "$(qa adm_news "{\"op\":\"sched\",\"t\":\"a\",\"b\":\"b\",\"at\":$(( $(date +%s) + 86400 ))}")" 2>/dev/null); check "без бота новость не планируется" '.error | test("не подключён")' "$r"
 fi
+# Новости: виды, «кому», закрепление, реакции, картинка, история версий. Файлы новостей сервера не трогаем — свои на время
+NB=$(mktemp -d); N0=("$NEWS_FILE" "$NEWS_ST" "$NEWS_EV" "$NEWS_LATER"); NEWS_FILE="$NB/n" NEWS_ST="$NB/s" NEWS_EV="$NB/e" NEWS_LATER="$NB/l"
+D="${A#*@}"; far=$(( EPOCHSECONDS + 86400 ))
+r=$(web_api "$(qa adm_news '{"op":"add","t":"Всем","b":"текст"}')" 2>/dev/null); check "новость опубликована" '.ok and .news[0].t == "Всем" and .news[0].st == {v: 0, c: 0} and (.mx | type == "array")' "$r"
+r=$(web_api "$(qa adm_news "{\"op\":\"add\",\"t\":\"Домену\",\"b\":\"## Р\\n[[Почта|mail]]\",\"k\":\"work\",\"cv\":\"🎄\",\"pin\":$far,\"aud\":{\"d\":[\"$D\"]}}")" 2>/dev/null); check "новость домену: вид, обложка, закрепление" ".news[0].k == \"work\" and .news[0].cv == \"🎄\" and .news[0].pin == $far and .news[0].aud.d == [\"$D\"]" "$r"
+r=$(web_api "$(qa adm_news '{"op":"add","t":"Чужая","b":"секрет","cv":"img/../../x","k":"bad","aud":{"u":["nobody@example.invalid"]}}')" 2>/dev/null); NX=$(jq -r '.news[0].id' <<<"$r"); check "чужие вид и обложка отброшены" '.news[0] | has("k") or has("cv") | not' "$r"
+r=$(web_api "$(qa adm_news '{"op":"add","t":"x","b":"x","aud":{"d":["evil.example"],"u":[]}}')" 2>/dev/null); check "пустое «кому» — отказ, а не «всем»" '.error != null' "$r"
+r=$(api news); check "лента: своя и общая, чужой нет" '[.news[].t] == ["Домену", "Всем"] and ([.news[] | has("aud") or has("sent") or has("st")] | any | not)' "$r"; NI=$(jq -r '.news[0].id' <<<"$r")
+r=$(api my); check "«Мой ящик»: закреплённая новость и число новых" '.box.news.t == "Домену" and .box.newsun == 2' "$r"
+r=$(api newsact "{\"id\":\"$NI\",\"op\":\"r\",\"v\":\"up\"}"); check "реакция" '.rx.up == 1 and .my == "up"' "$r"
+r=$(api newsact "{\"id\":\"$NI\",\"op\":\"r\",\"v\":\"heart\"}"); check "реакция одна на человека" '.rx == {heart: 1}' "$r"
+r=$(api newsact "{\"id\":\"$NX\",\"op\":\"v\"}"); check "чужую новость не отметить" '.error != null' "$r"
+r=$(api newsact "{\"id\":\"$NI\",\"op\":\"c\"}"); r=$(web_api "$(qa adm_news '{"op":"list"}')" 2>/dev/null); check "открыли и нажали кнопку — по одному" ".news[] | select(.id == \"$NI\") | .st == {v: 1, c: 1}" "$r"
+r=$(api adm_news '{"op":"list"}'); check "пользователю список новостей администратора закрыт" '.error != null' "$r"
+r=$(web_api "$(qa adm_news '{"op":"log"}')" 2>/dev/null); check "история версий для новости" '(.vers | length) > 0 and (.vers[0].items | length) > 0' "$r"
+f=$(openssl rand -hex 16); mkdir -p "$HOOK_DIR/up"; { printf '\xff\xd8\xff\xe0'; head -c 500 /dev/zero; } >"$HOOK_DIR/up/$f"; echo "{\"o\":\"$U\"}" >"$HOOK_DIR/up/$f.meta"
+r=$(web_api "$(qa adm_news "{\"op\":\"img\",\"f\":\"$f\"}")" 2>/dev/null); check "картинка новости" '.img | test("^img/nw-[0-9a-f]{24}[.]jpg$")' "$r"; x=$(jq -r '.img // "нет"' <<<"$r"); [[ ! -s "$HOOK_DIR/app/$x" ]] || rm -f "$HOOK_DIR/app/$x"
+f=$(openssl rand -hex 16); echo '<svg onload=x>' >"$HOOK_DIR/up/$f"; echo "{\"o\":\"$U\"}" >"$HOOK_DIR/up/$f.meta"
+r=$(web_api "$(qa adm_news "{\"op\":\"img\",\"f\":\"$f\"}")" 2>/dev/null); check "не картинка — отказ" '.error != null' "$r"
+r=$(jq -cn --arg m "$(news_msg "Т" $'## Раздел\n- **а** <b>\n[[Сайт|https://example.com/]]' upd)" --argjson k "$(news_kb $'[[Сайт|https://example.com/]]')" '{m: $m, k: $k}'); check "сообщение в MAX: раздел, список, кнопка ссылкой" '(.m | contains("<b>Раздел</b>") and contains("• <b>а</b> &lt;b&gt;") and (contains("[[") | not)) and .k[0].payload.buttons[0][0].url == "https://example.com/"' "$r"
+r=$(web_api "$(qa adm_news "{\"op\":\"del\",\"id\":\"$NI\"}")" 2>/dev/null); check "удалённая новость уносит отметки" '.news | length == 2' "$r"; check "отметок не осталось" '.n == 0' "{\"n\":$(grep -c "$NI" "$NEWS_EV")}"
+NEWS_FILE="${N0[0]}" NEWS_ST="${N0[1]}" NEWS_EV="${N0[2]}" NEWS_LATER="${N0[3]}"; rm -rf "$NB"
 mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
 qa adm_regquota '{"gb":2}' >"$HOOK_DIR/req/ci1.json"
 MAX_ADMINS="$U" web_handle

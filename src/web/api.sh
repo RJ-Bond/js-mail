@@ -146,7 +146,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
-  [[ "$act" != adm_news || -n "$what" ]] || return 0
+  [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
   [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
@@ -177,7 +177,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_winter) echo "переключил зимний режим" ;; adm_regquota) echo "изменил размер нового ящика" ;;
-    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
+    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
@@ -248,6 +248,8 @@ web_api() {
   # Помощник администратора: ящики своих доменов
   local WEB_DOMS=""
   if [[ "$role" == user ]]; then WEB_DOMS=$(dadm_doms "$box"); [[ -z "$WEB_DOMS" ]] || role=dadmin; fi
+  # Чьи новости и отметки в них — всегда основного ящика, даже если открыт привязанный
+  local own="$box" nwho; nwho="${box:-$uid}"; nwho="${nwho,,}"
   # Общий ящик (info@, sales@): письма читает и разбирает любой участник
   x="${H[7]:-}"
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
@@ -261,7 +263,7 @@ web_api() {
   # Администратор потребовал новый пароль: вошедший на сайт может только сменить его
   if [[ -n "$wbox" && "$role" != admin && ! "$act" =~ ^(me|mypass|mywebout)$ ]] && pass_must "$wbox"; then werr "Сначала смените пароль"; return; fi
   # Изменяющее действие — кэш этого ящика (и ящика входа) больше не верен
-  if [[ "$WEB_RO" != *" $act "* ]]; then
+  if [[ "$WEB_RO" != *" $act "* && "$act" != newsact ]]; then
     wc_drop "$box"; [[ -z "$wbox" ]] || wc_drop "$wbox"
     # Администратор меняет чужие ящики и общие ящики — весь кэш
     [[ "$act" != adm_* ]] || rm -rf "${WCACHE:?}" 2>/dev/null || true
@@ -321,50 +323,14 @@ web_api() {
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
-    news) ;;
+    news|newsact) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   case "$act" in
     dash) web_dash ;;
-    news) jq -cn --argjson n "$(news_json 30)" '{news: $n}' ;;
-    adm_news)
-      local nop nt nb nid
-      nop=$(jq -r '.op // "list"' <<<"$args")
-      case "$nop" in
-        list) ;;
-        unsched) rm -f "$NEWS_LATER" ;;
-        add|edit|test|sched)
-          nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:3000]' <<<"$args")
-          nt="${nt#"${nt%%[![:space:]]*}"}"
-          [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
-          if [[ "$nop" == test ]]; then
-            max_configured || { werr "Бот MAX не подключён"; return; }
-            max_send "$(news_msg "$nt" "$nb")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || { werr "MAX не принял сообщение — проверьте разметку"; return; }
-            jq -cn '{ok: true, test: true}'; return
-          fi
-          if [[ "$nop" == sched ]]; then
-            max_configured || { werr "Бот MAX не подключён"; return; }
-            x=$(jq -r '.at // 0 | floor' <<<"$args" 2>/dev/null)
-            [[ "$x" =~ ^[0-9]{1,12}$ ]] && (( x > $(date +%s) + 30 && x < $(date +%s) + 60 * 86400 )) || { werr "Выберите время в ближайшие 60 дней"; return; }
-            ( umask 077; jq -cn --arg t "$nt" --arg b "$nb" --argjson ts "$x" --argjson s "$(jq '.silent == true' <<<"$args")" '{t: $t, b: $b, ts: $ts, silent: $s}' >"$NEWS_LATER.tmp" ) && mv -f "$NEWS_LATER.tmp" "$NEWS_LATER" || { werr "Не удалось сохранить"; return; }
-            jq -cn --argjson n "$(news_json 30)" --argjson l "$(news_later_json)" '{ok: true, news: $n, later: $l}'; return
-          fi
-          if [[ "$nop" == edit ]]; then
-            nid=$(jq -r '.id // ""' <<<"$args")
-            [[ "$nid" =~ ^[0-9a-f]{12}$ ]] && news_edit "$nid" "$nt" "$nb" || { werr "Новость не найдена"; return; }
-          else nid=$(news_add "$nt" "$nb"); fi
-          if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then
-            news_spawn "$nid" "$( [[ "$(jq -r '.silent // false' <<<"$args")" == "true" ]] && echo 1 || echo 0)"
-          fi ;;
-        del|send)
-          nid=$(jq -r '.id // ""' <<<"$args")
-          [[ "$nid" =~ ^[0-9a-f]{12}$ ]] || { werr "Новость не найдена"; return; }
-          if [[ "$nop" == del ]]; then news_del "$nid"
-          else max_configured || { werr "Бот MAX не подключён"; return; }; news_spawn "$nid"; fi ;;
-        *) werr "Неизвестное действие"; return ;;
-      esac
-      jq -cn --argjson l "$(news_later_json)" --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
-        '{ok: true, later: $l, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
+    news) news_feed "$nwho" "$own" | jq -c '{news: .}' ;;
+    newsact) web_newsact "$nwho" "$own" "$args" ;;
+    adm_news) web_news "$args" "$(if [[ -n "$wbox" ]]; then echo "b:$wbox"; else echo "$uid"; fi)" ;;
     boxes) if [[ "$role" == dadmin ]]; then web_boxes | dadm_filter; else web_boxes; fi ;;
     adm_queue) web_queue "$args" ;;
     adm_trace) web_trace "$args" ;;
@@ -384,7 +350,7 @@ web_api() {
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
       jq -cn --argjson b "$(web_box "$a" full)" '{box: $b}' ;;
-    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_json 1)" '{box: ($b + {wp: $wp, ask: $ask, news: ($nw[0] // null)})}' ;;
+    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_feed "$nwho" "$own" top)" '{box: ($b + {wp: $wp, ask: $ask, news: $nw.n, newsun: $nw.un})}' ;;
     mymails)
       a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
       web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" "$(jq -r '.q // "" | tostring | gsub("[[:cntrl:]]"; " ") | .[0:100]' <<<"$args")" "$(jq -c '.f // {} | if type == "object" then . else {} end' <<<"$args")" ;;

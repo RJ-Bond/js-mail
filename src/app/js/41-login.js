@@ -381,6 +381,9 @@ async function boot(prefsP) {
   fab(admMode());
   const om = /^m_([A-Za-z0-9_-]{1,64})$/.exec(START);
   if (om && ME.box) { await go("my"); mailPage(om[1]); return; }
+  // Кнопки новости в MAX: n_<новость> — открыть её, g_<новость>_<раздел> — сразу в раздел
+  const nm = /^(?:n_([0-9a-f]{12})|g_(0|[0-9a-f]{12})_([a-z]{2,12}))$/.exec(START);
+  if (nm && ME.box) { await go("my"); if (nm[1]) newsPage(nm[1]); else nwGo(nm[3], nm[2] === "0" ? "" : nm[2]); return; }
   if (START === "f_junk" && ME.box) {
     await go("my");
     const fj = await call("myfolders").then((r) => (r.folders.find((x) => x.role === "junk") || {}).id || "").catch(() => "");

@@ -3,7 +3,7 @@
   const P = new URLSearchParams(location.search);
   const scn = P.get("s") || "admin";
   const theme = P.get("theme") || "";
-  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: P.get("acc") || "violet", onb: 1, bg: P.get("bg") || "", skin: P.get("skin") || "", fest: P.has("fest") ? "" : "0" })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
+  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: P.get("acc") || "violet", onb: 1, bg: P.get("bg") || "", mbv: P.get("mbv") || "", skin: P.get("skin") || "", fest: P.has("fest") ? "" : "0" })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
   if (scn !== "login") { try { sessionStorage.setItem("jsm_sid", "test"); } catch (x) {} }
   const now = Math.floor(Date.now() / 1000);
   const iso = (s) => new Date((now - s) * 1000).toISOString();
@@ -87,7 +87,21 @@
   if (P.get("pmust")) { R.me.pmust = true; R.me.web = true; R.me.role = "user"; }
   R.my_more.days = [{ d: "20.12", in: 4, out: 1 }, { d: "21.12", in: 7, out: 2 }];
   R.my.box.pts = now - 86400 * 250; R.my.box.doms = ["example.com"];
-  R.adm_news = { ok: true, bot: true, users: 4, news: [{ id: "a1a1a1a1a1a1", ts: now - 86400 * 2, t: "Плановые работы", b: "**Когда:** суббота", sent: { ok: 4, bad: 0, tot: 4, done: true } }] };
+  // Новости: закреплённая с картинкой, обновление со списком, работы, старые простые (как из бота)
+  const NIMG = "img/nw-0123456789abcdef01234567.jpg";
+  const NEWS = [
+    { id: "a1a1a1a1a1a1", ts: now - 7200, t: "Почта переезжает на новый сервер", k: "work", cv: P.get("nopic") ? "" : NIMG, pin: now + 86400 * 5, b: "Переносим почту на сервер побыстрее. Письма не потеряются.\n\n## Когда\n- **суббота**, 27 декабря, 23:00–23:30\n- почта может быть недоступна до 30 минут\n\n> Пароли и настройки остаются прежними — делать ничего не нужно.\n\n[[Настроить телефон|setup]]", rx: { up: 7, heart: 2 }, my: "up", seen: false },
+    { id: "a2a2a2a2a2a2", ts: now - 86400 * 2, t: "Что нового в почте", k: "upd", ver: "1.36.60", b: "Мы обновили почту — всё уже работает.\n\n## Что нового\n- **Лента ящиков** — четыре вида на выбор\n- письма открываются быстрее\n\n[[Выбрать вид|look]]", rx: { party: 3 }, my: "", seen: false },
+    { id: "a3a3a3a3a3a3", ts: now - 86400 * 9, t: "Осторожно: письма якобы от администратора", k: "warn", b: "Мы никогда не просим пароль.", rx: {}, my: "", seen: true, aud: { d: ["example.com"], u: [] } },
+    { id: "a4a4a4a4a4a4", ts: now - 86400 * 40, t: "**Привет!** Мы обновили почту", b: "Несколько ящиков — **один вход**.\n- раз\n- два", rx: {}, my: "", seen: true },
+  ];
+  R.news = { news: NEWS };
+  R.newsact = (a) => { const n = NEWS.find((x) => x.id === a.id), rx = Object.assign({}, n.rx); if (a.op === "r") { if (n.my) rx[n.my] = Math.max(0, (rx[n.my] || 1) - 1); if (a.v) rx[a.v] = (rx[a.v] || 0) + 1; n.my = a.v; n.rx = rx; } return { ok: true, rx: n.rx, my: n.my }; };
+  if (P.get("pin")) { R.my.box.news = NEWS[0]; R.my.box.newsun = 2; }
+  const ADMN = { ok: true, bot: true, users: 4, mx: [["admin@example.com", "sales@example.org"], ["anna@example.com"], ["ivan@example.com"], ["olga@example.org"]],
+    news: NEWS.map((n, i) => Object.assign({}, n, { st: { v: [9, 14, 11, 3][i], c: [4, 6, 0, 0][i] }, sent: [{ ok: 2, bad: 0, tot: 4, done: false }, { ok: 4, bad: 0, tot: 4, done: true }, { ok: 2, bad: 1, tot: 3, done: true }, null][i] })) };
+  R.adm_news = (a) => a.op === "log" ? { cur: "1.36.62", last: "1.36.60", vers: [{ v: "1.36.62", items: ["Лента ящиков — четыре вида на выбор", "Порядок ящиков меняется перетаскиванием"] }, { v: "1.36.61", items: ["«Мой ящик» наряднее: плотный снег на карточках и настоящие снежинки на фоне. Ёлка крупнее, с золотой звездой и на сугробе, а солнце больше не лежит под числами и не мешает их читать", "Обновление страницы больше не дёргает «Мой ящик»"] }, { v: "1.36.60", items: ["Приложение отвечает быстрее"] }] }
+    : a.op === "img" ? { ok: true, img: NIMG } : ADMN;
   R.dash.sys = { cpu: 2, load: [0.03, 0.13, 0.14], cores: 2, temp: null, swap: { used: 1.1e9, total: 2e9 }, cont: { run: 12, all: 14, down: [{ n: "js-mail-roundcube", own: true }, { n: "vrising-server", own: false }] }, hist: Array.from({ length: 98 }, (_, i) => [now - (97 - i) * 600, i % 23 === 0 ? 18 : 3 + (i % 5), 56 + Math.round(Math.sin(i / 9) * 3)]) };
   R.dash.mem = { used: 1.1e9, total: 1.9e9 }; R.dash.backup = { conf: false, last: 0 }; R.dash.uptime = "20 ч 8 мин";
   if (P.get("tight")) { R.dash.mem = { used: 1.75e9, total: 1.9e9 }; R.dash.sys.load = [2.6, 1.9, 1.2]; }
@@ -107,8 +121,7 @@
     users: [{ uid: "7", name: "Алексей", addr: "aleksey@example.com", ts: now - 86400 * 2, bday: "1990-11-22", sex: "m" }, { uid: "8", name: "Анна", addr: "anna@example.com", ts: now - 86400 * 9 }], news: [], bot: true };
   R.myspace = { list: [{ id: "f1", name: "Inbox", role: "inbox", total: 15, size: 14e6 }, { id: "f3", name: "Sent", role: "sent", total: 40, size: 4.2e6 }, { id: "f5", name: "Trash", role: "trash", total: 12, size: 1.8e6 }, { id: "f6", name: "Junk", role: "junk", total: 5, size: 0.6e6 }, { id: "f7", name: "Работа", role: "", total: 3, size: 0.4e6, est: true }] };
   R.adm_qr = { svg: '<svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg"><path fill="#111" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM9 2h2v2H9zM10 9h3v3h-3zM15 10h2v4h-2zM9 15h3v2H9zM16 16h4v3h-4z"/><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"/><path fill="#111" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z"/></svg>' }; R.adm_restart = { ok: true, message: "Контейнер запущен" };
-  if (P.get("later")) R.adm_news.later = { t: "С Новым годом!", b: "Поздравляем", ts: now + 86400 * 9, silent: false };
-  R.adm_news = R.adm_news || { news: [{ id: "a1", ts: now - 86400, t: "Привет! Мы обновили почту", b: "Текст", sent: 0 }], bot: true, users: 2 };
+  if (P.get("later")) ADMN.later = { t: "С Новым годом!", b: "Поздравляем", ts: now + 86400 * 9, silent: false };
   // 1.36.14: второй фактор, входы на сайт, общие ящики, сторож, Debian, подпись домена
   R.dash.pass = R.dash.pass || { stv: "1.3.1", ip: "203.0.113.7", os: "Debian GNU/Linux 13 (trixie)", kern: "6.12.0" };
   R.dash.mon = false; R.dash.stp = "ok";
@@ -123,7 +136,7 @@
   R.mylc = (a) => (a.op && a.op !== "list" ? R.wlc({ v: a.op }) : { list: [LCX] });
   let MAINB = P.get("mainb") || "";
   R.mylinks = (a) => { if (a.op === "main") { MAINB = a.addr === "admin@example.com" ? "" : a.addr; return { ok: true, main: MAINB, message: "Основной ящик — " + a.addr }; }
-    return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }], sug: ["ivan.p@example.org"], main: MAINB }; };
+    return { ok: true, message: "Готово", list: [{ a: "anna@example.org", name: "", own: true }].concat(P.get("accs3") ? [{ a: "sales@example.net", name: "Отдел продаж", own: true }] : []), sug: ["ivan.p@example.org"], main: MAINB }; };
   R.myboxes = () => Object.assign({ cnt: { "admin@example.com": { un: 3, used: 1.2e9, q: 5368709120, lm: { id: "r2", ts: iso(3600), from: "Анна Смирнова", fe: "anna@example.com", subj: "Договор на январь", seen: false } }, "anna@example.org": { un: 2, used: 2e8, q: 0, lm: { id: "q1", ts: iso(7200), from: "Книжный клуб", fe: "news@example.org", subj: "Встреча в четверг", seen: false }, lms: [{ id: "q1", ts: iso(7200), from: "Книжный клуб", fe: "news@example.org", subj: "Встреча в четверг", seen: false }, { id: "q2", ts: iso(86400 * 2), from: "Иван Петров", fe: "ivan@example.com", subj: "Фото с дачи", seen: false }, { id: "q3", ts: iso(86400 * 12), from: "Библиотека", fe: "lib@example.org", subj: "Книга ждёт вас", seen: true }] } } }, R.mylinks({}));
   const PEOPLE = { scr: { text: "<i>Панель ›</i>\n👥 <b>Доступ к боту</b>\n━━ <i>mail.example.com</i> ━━\n👑 Админ Админов · <code>1234567</code>\n\n🔔 Получают оповещения:\n• основной чат <code>7654321</code>\n• Дежурные · <code>7654322</code>\n\nДобавить человека: пусть он найдёт бота в MAX и нажмёт «Начать» — вам придёт запрос с кнопками.\nГруппа: добавьте бота в чат администратором и нажмите в нём «Присылать сюда».", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "✖ Не присылать: Дежурные", payload: "e/rm:7654322" }], [{ type: "callback", text: "⬅️ Назад", payload: "e/people" }, { type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
   // Экран бота для страниц настроек: у каждой свой раздел (раньше на всех был «Бэкапы»)

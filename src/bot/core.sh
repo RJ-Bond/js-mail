@@ -125,8 +125,17 @@ bot_loader_stop() {
 # дальше к сообщению прикрепляется код картинки (токен). Нет картинки — экран без шапки.
 BOT_IMG_DIR="$BASE_DIR/bot-img"
 BOT_IMGS="panel status check mail guard net backup updates server notify access my boxes users domains webmail"
+# Загрузить картинку в MAX → код (токен) для вложения
+max_img_token() { # ФАЙЛ .jpg|.png
+  local url ty=image/jpeg
+  [[ "$1" != *.png ]] || ty=image/png
+  url=$(bot_api POST "/uploads?type=image" | jq -r '.url // empty' 2>/dev/null)
+  [[ "$url" == https://* ]] || return 0
+  printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - -sS -m 60 -F "data=@$1;type=$ty" "$url" 2>/dev/null \
+    | jq -r '[.photos // {} | to_entries[] | .value.token // empty][0] // .token // empty' 2>/dev/null
+}
 bot_img_sync() {
-  local base="${GITHUB_REPO_URL%/*}/assets/bot" n f url tok
+  local base="${GITHUB_REPO_URL%/*}/assets/bot" n f tok
   [[ "$base" == https://* ]] || return 0
   mkdir -p "$BOT_IMG_DIR" && chmod 700 "$BOT_IMG_DIR"
   for n in $BOT_IMGS; do
@@ -139,10 +148,7 @@ bot_img_sync() {
       fi
     fi
     [[ -s "$f" && ! -s "$BOT_IMG_DIR/$n.token" ]] || continue
-    url=$(bot_api POST "/uploads?type=image" | jq -r '.url // empty' 2>/dev/null)
-    [[ "$url" == https://* ]] || continue
-    tok=$(printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - -sS -m 60 -F "data=@$f;type=image/jpeg" "$url" 2>/dev/null \
-      | jq -r '[.photos // {} | to_entries[] | .value.token // empty][0] // .token // empty' 2>/dev/null)
+    tok=$(max_img_token "$f")
     [[ -n "$tok" ]] && printf '%s\n' "$tok" >"$BOT_IMG_DIR/$n.token"
   done
 }

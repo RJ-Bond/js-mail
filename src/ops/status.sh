@@ -99,7 +99,7 @@ web_status() {
       printf '%s\t%s\t%s\n' "$pa" "$pb" "$note" >"$MAINT_PLAN"; msg="Работы запланированы"
       if [[ "$(jq -r '.max // false' <<<"$1")" == true ]]; then
         max_configured || { werr "Работы запланированы, но бот MAX не подключён — сообщение не ушло"; return; }
-        news_spawn "$(news_add "Плановые работы" "**Когда:** $(date -d "@$pa" '+%d.%m, %H:%M') — $(date -d "@$pb" "+$( [[ "$(date -d "@$pa" +%F)" == "$(date -d "@$pb" +%F)" ]] || printf '%%d.%%m, ')%H:%M")"$'\n\n'"$note"$'\n\n'"Письма не потеряются: они придут, когда всё заработает.")"
+        news_spawn "$(news_add "Плановые работы" "**Когда:** $(date -d "@$pa" '+%d.%m, %H:%M') — $(date -d "@$pb" "+$( [[ "$(date -d "@$pa" +%F)" == "$(date -d "@$pb" +%F)" ]] || printf '%%d.%%m, ')%H:%M")"$'\n\n'"$note"$'\n\n'"Письма не потеряются: они придут, когда всё заработает." "$(jq -cn --argjson p "$pb" '{k: "work", pin: $p}')")"
         msg="Работы запланированы, сообщение в MAX отправляется"
       fi ;;
     planoff) rm -f "$MAINT_PLAN"; msg="План отменён" ;;

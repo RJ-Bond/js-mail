@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.61"
+JS_VERSION="1.36.62"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -5177,8 +5177,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box
 .dlr{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.dlr:first-of-type{border-top:0}
 .dlr .dot{width:9px;height:9px;border-radius:50%;flex:none}.dlr .ico{width:17px;height:17px;opacity:.7}.dlr .k{flex:1}.dlr .v{font-weight:600;text-align:right}
 .dco{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}.dco label{flex:1;display:flex;gap:10px;align-items:center}.dco.off span{opacity:.5}
-.dco button{padding:6px 10px;min-width:0}.nwi+.nwi{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
-.nwb{white-space:pre-wrap;word-break:break-word;margin-top:4px}.nwb.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.dco button{padding:6px 10px;min-width:0}
 .chat{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;margin:4px 0 10px}.chat:empty{display:none}
 .chat .bu,.chat .ba{max-width:86%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;word-break:break-word}
 .chat .bu{align-self:flex-end;background:var(--accb,var(--acc));color:#fff;border-bottom-right-radius:5px}
@@ -5767,51 +5766,26 @@ input[type=date]{min-height:44px}
 [hidden]{display:none!important}
 #rgs,#pas,#psx{flex-wrap:wrap;overflow:visible}
 /* Редактор новостей */
-.nwtp{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-.nwtp button{padding:7px 12px;font-size:13px;border-radius:99px}
-.nwf{position:relative}
-.nwf small{position:absolute;right:10px;bottom:7px;font-size:11px;color:var(--mute);pointer-events:none;font-variant-numeric:tabular-nums}
-.nwf small.warn{color:var(--warn);font-weight:700}
-#nwt{font-weight:700;font-size:16px;padding-right:62px;margin-bottom:8px}
-#nwb{min-height:160px;padding-bottom:24px;line-height:1.5;resize:none}
 .nwbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px}
 .nwbar>button{background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:none;width:36px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:14px;border-radius:10px}
 .nwbar>button:hover{background:var(--tint);color:var(--acc)}
 .nwbar>button .ico{width:16px;height:16px;margin:0}
 .nwbar code{background:none;padding:0;font-size:12px}
-.nwmode{margin:0 0 0 auto!important;padding:0}
-.nwmode button{padding:6px 11px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px}
-.nwmode .ico{width:14px;height:14px;margin:0}
 .nwem{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:6px}
 .nwem button{background:none;box-shadow:none;padding:6px 0;font-size:20px;border-radius:10px}
 .nwem button:hover{background:var(--tint)}
-.nwhint{font-size:12px;margin:4px 2px 6px}
-.nwpl{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:10px 2px 6px}
-.nwpl .ico{width:14px;height:14px;margin:0}
-.nwpv .card{margin:0;box-shadow:none;background:var(--bg)}
 .mxb{max-width:340px}
 .mxm{background:var(--bg);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:10px 13px;font-size:14px;line-height:1.45;word-break:break-word}
-.mxm a,.nwb a{color:var(--acc)}
-.mxm code,.nwb code{font-size:12.5px}
+.mxm a{color:var(--acc)}
+.mxm code{font-size:12.5px}
 .mxr{color:var(--mute);font-size:12px;white-space:nowrap}
 .mxk{margin-top:6px;text-align:center;border-radius:12px;background:var(--tint);color:var(--acc);font-weight:600;font-size:13px;padding:8px}
-.nwed .tg{padding:10px 0}
-.nwbtn{flex-wrap:wrap}
-.nwbtn .mxi{margin-right:6px}
 .li .ib{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .li .ib+.ib{margin-left:6px}
 .li .ib .ico{margin:0}
-@media (max-width:899px){.nwedc.pvon>*:not(.nwbar){display:none}.nwedc.pvon>.nwbar>button{display:none}}
 @media (min-width:900px){
-  .sheet.nwed{max-width:1040px;width:calc(100vw - 80px)}
-  .nwg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
-  .nwmode{display:none!important}
-  .nwpv{position:sticky;top:0;background:linear-gradient(var(--tint),var(--tint)),var(--card);border-radius:18px;padding:4px 14px 14px}
-  .nwpv .card{background:var(--card)}
   .mxm{background:var(--card)}
 }
-.nwed>.btns:last-child{display:none}
-.nwbtn .nwx{margin-left:auto;background:none;color:var(--mute)}
 /* Настройки, отчёты и «Пользователи» на широком экране — ширина для чтения: карточки не растягиваются
    на весь экран с содержимым у левого края */
 @media (min-width:1300px){#main:is([data-v=people],[data-v^=c_],[data-v=r_trace],[data-v=r_audit]){max-width:1120px}}
@@ -6604,16 +6578,7 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .ivl{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:10px;padding:4px 4px 4px 10px}
 .ivl .mono{flex:1;min-width:0;background:none;padding:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ivl .ib{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.nwi{padding:12px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:start}
-.nwi:first-of-type{border-top:0}
-.nwi .bub{grid-column:1;max-width:520px}
-.nwi .act{grid-column:2;grid-row:1;display:flex;gap:6px}
-.nwi .nwd{grid-column:1/-1}
-.bubh{font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:5px;margin-bottom:4px}
-.bubh .ico{width:12px;height:12px}
-.nwd{display:flex;align-items:center;gap:10px;font-size:12.5px}
-.nwd .ico{width:13px;height:13px;vertical-align:-2px}
-.nwdl{flex:0 0 120px;height:6px;border-radius:3px;background:var(--line);display:flex;overflow:hidden}
+.nwdl{height:6px;border-radius:3px;background:var(--line);display:flex;overflow:hidden}
 .nwdl i{display:block;height:100%}.nwdl i.ok{background:var(--ok)}.nwdl i.bad{background:var(--bad)}
 /* Телефон: строка состояния в одну линию и плотные плитки */
 @media (max-width:899px){
@@ -7355,22 +7320,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .ntlist{overflow-y:auto}
 .fbar .rdz{color:var(--bad)}
 /* Мои ящики: лента над карточкой «Мой ящик», цвет домена, переключатель в шапке */
-.myaccs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 4px;scroll-snap-type:x proximity}
-.myac{position:relative;flex:0 0 auto;min-width:200px;max-width:260px;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-align:left;box-shadow:none;font-weight:400;scroll-snap-align:start;transition:border-color .2s,box-shadow .2s,transform .12s}
-.myac:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
-.myac.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),0 10px 24px -16px var(--acc)}
-/* Тёмная тема: выбранный ящик — ярче обводка и мягкое свечение */
-:root[data-theme=dark] .myac.on{border-color:color-mix(in srgb,var(--acc) 80%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 0 22px -4px color-mix(in srgb,var(--acc) 60%,transparent)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .myac.on{border-color:color-mix(in srgb,var(--acc) 80%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 0 22px -4px color-mix(in srgb,var(--acc) 60%,transparent)}}
-.myac::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(var(--acc),var(--acc2))}
-.myac .av{width:30px;height:30px;border-radius:10px;font-size:12.5px}
-.myac .t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
-.myac .t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.myac .t small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.myac .cnt{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--accb,var(--acc));color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.myac.add{min-width:150px;border-style:dashed;color:var(--mute)}
-.myac.add::before{display:none}
-.myac.add>.ico{width:30px;height:30px;padding:7px;border-radius:10px;background:var(--tint);color:var(--acc);flex:none}
 .myacd{display:inline-block;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex:none;margin-right:5px;vertical-align:0}
 .hacc{max-width:280px}
 .hacc>span:not(.myacd){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -7391,7 +7340,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 @media (max-width:899px){.tlh .av{width:30px;height:30px}.tls{font-size:12.5px}}
 #main[data-v=my]>#myaccs,#main[data-v=my]>#mylc{grid-column:1/-1;min-width:0}
 #main[data-v=my]>#myaccs:empty,#main[data-v=my]>#mylc:empty{display:none}
-.hacc .ico.dn,.myac .ico.dn{transform:rotate(90deg)}
+.hacc .ico.dn{transform:rotate(90deg)}
 .mcard.lnk{cursor:default}
 /* Меню папки: карточка папки, пункты с подписями, удаление — отдельным блоком */
 .fmh{display:flex;align-items:center;gap:12px;padding:0 4px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
@@ -7460,14 +7409,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .fempty .empty .btns{justify-content:center}
 .fempty.clean .empty b{color:var(--ok,#10b981)}
 /* Основной ящик: закрашенная звёздочка на карточке */
-.myst{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mute);opacity:0;transition:opacity .15s,color .15s,background .15s;cursor:pointer}
-.myst .ico{width:14px;height:14px}
-.myac:hover .myst,.myac:focus-within .myst,.myst.on{opacity:1}
-.myst:hover{background:var(--tint);color:#f59e0b}
-.myst.on{color:#f59e0b}
-.myst.on .ico{fill:#f59e0b}
-@media (hover:none){.myst{opacity:.7}}
-.myac .cnt{margin-right:16px}
 /* Свой адрес панели */
 .whin{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)}
 .whin input{border:0;background:none;box-shadow:none;padding:12px 0;flex:1;min-width:0;font-weight:600}
@@ -7690,12 +7631,6 @@ em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;fo
 .tiles.tun1{grid-template-columns:1fr}
 .tunb{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:13px;color:var(--acc);background:var(--tint);border-radius:99px;padding:3px 10px;cursor:pointer;font-weight:600}
 .tunb b{font-size:15px}.tunb .ico{width:14px;height:14px}
-/* 9. Лента ящиков: без полосы прокрутки, точки-индикатор; на телефоне виден край следующей карточки */
-.myaccs{scrollbar-width:none;padding-bottom:4px}.myaccs::-webkit-scrollbar{display:none}
-.myacdots[hidden]{display:none}.myacdots{display:flex;justify-content:center;gap:6px;margin:2px 0 10px}
-.myacdots i{width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--mute) 35%,transparent);transition:width .2s,background .2s;cursor:pointer}
-.myacdots i.on{width:18px;background:var(--acc)}
-@media (max-width:899px){.myac{min-width:0;flex-basis:85%;max-width:none;scroll-snap-align:start}}
 /* 10. Профиль: цифры и «нет запасного адреса» — на сплошном фоне, контраст не ниже 4.5:1 */
 .pfk>div{background:var(--card);border-color:transparent;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 16px -10px rgba(15,23,42,.35)}
 .pfk>div span{color:var(--mute);font-size:12px;opacity:1}
@@ -8255,8 +8190,9 @@ body:has(.auth) #bgd{display:none}
 .winter .mcf .sky .cld{right:170px}
 @media (prefers-reduced-motion:no-preference){.xl0,.xl1{animation:xlt 1.8s ease-in-out infinite alternate}.xl1{animation-delay:-1.8s}@keyframes xlt{to{opacity:.35}}}
 .s-eve .xl0,.s-eve .xl1,.s-night .xl0,.s-night .xl1{filter:drop-shadow(0 0 3px #fde68a)}
+.winter{--snowc:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.25' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfdff5'/%3E%3C/linearGradient%3E%3Cpath d='M0 5C16 1 28 2 44 4s32 2 48-1 30 0 46 1 26 2 42 0 24-2 40 1V11C213 11 212 15 206 15s-7-4-14-4-9 6-16 6-8-6-15-6-7 3-13 3-8-3-15-3-9 7-17 7-8-7-15-7-7 4-14 4-7-4-13-4-9 5-16 5-8-5-14-5-10 4-18 4-8-4-16-4H0Z' fill='url(%23g)'/%3E%3C/svg%3E")}
 .winter #main[data-v=my] .card:not(.card .card),.winter #main[data-v=dash] .card:not(.card .card){position:relative}
-.winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:10px;right:10px;top:-7px;height:18px;pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.25' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfdff5'/%3E%3C/linearGradient%3E%3Cpath d='M0 5C16 1 28 2 44 4s32 2 48-1 30 0 46 1 26 2 42 0 24-2 40 1V11C213 11 212 15 206 15s-7-4-14-4-9 6-16 6-8-6-15-6-7 3-13 3-8-3-15-3-9 7-17 7-8-7-15-7-7 4-14 4-7-4-13-4-9 5-16 5-8-5-14-5-10 4-18 4-8-4-16-4H0Z' fill='url(%23g)'/%3E%3C/svg%3E") 0 0/220px 18px round;filter:drop-shadow(0 1.5px 1.5px rgba(70,110,175,.42));-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.winter #main[data-v=my] .card:not(.card .card)::before,.winter #main[data-v=dash] .card:not(.card .card)::before,.winter .hb.pri::before{content:"";position:absolute;left:10px;right:10px;top:-7px;height:18px;pointer-events:none;z-index:1;background:var(--snowc) 0 0/220px 18px round;filter:drop-shadow(0 1.5px 1.5px rgba(70,110,175,.42));-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .winter[data-tone=dark] #main .card::before{opacity:.8}
 .winter .hb.pri{position:relative}
 .winter .hpc{overflow:visible}.winter .hpc .grl{border-radius:20px 20px 0 0;overflow:hidden}
@@ -8325,6 +8261,251 @@ body:has(.auth) #bgd{display:none}
 .atr:hover{background:var(--tint)}.atr>small{flex:none}
 .atr>i{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:11px;font-weight:700;overflow:hidden}
 .mtm{font-variant-numeric:tabular-nums}
+/* ===== Лента «Мои ящики»: переключатель, карточки, вкладки, кружки (PREF.mbv) ===== */
+.myaccs{position:relative;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:6px 3px;margin:0 -3px 6px}
+.myaccs::-webkit-scrollbar{display:none}
+.myac{--tone:color-mix(in srgb,var(--acc) 84%,#000);position:relative;z-index:1;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:6px 14px 6px 7px;border:1px solid transparent;border-radius:13px;background:none;color:var(--ink);box-shadow:none;font-weight:400;text-align:left;touch-action:pan-x;-webkit-user-select:none;user-select:none;transition:background .2s,color .2s,border-color .2s}
+.myac:active{transform:none}
+.mav{position:relative;flex:none;display:block}
+.mav .av{width:30px;height:30px;border-radius:10px;font-size:12px;background:linear-gradient(135deg,var(--tone),color-mix(in srgb,var(--acc2) 80%,#000))!important}
+.mav .cnt,.mav .mok{position:absolute;right:-7px;top:-6px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border-radius:99px;border:2px solid var(--card);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;line-height:1}
+.mav .cnt{background:var(--tone);color:#fff}
+.mav .mok{min-width:15px;width:15px;height:15px;padding:0;right:-5px;top:auto;bottom:-4px;background:#15803d;color:#fff}
+.mav .mok svg{width:8px;height:8px;display:block}
+.myac .t{min-width:0;display:block;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.myac .t b{font-weight:700}
+.myac .t small{font-size:inherit;color:var(--mute)}
+.myst{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin-right:-5px;border-radius:7px;color:var(--mute);cursor:pointer}
+.myst .ico{width:14px;height:14px;margin:0}
+.myst.on{color:#d97706}.myst.on .ico{fill:#f59e0b;stroke:#f59e0b}
+.myst:not(.on){position:absolute;right:9px;top:50%;margin:-12px 0 0;width:24px;height:24px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 3px 8px -3px rgba(15,23,42,.35);opacity:0;pointer-events:none;transition:opacity .15s}
+.myst:not(.on):hover{color:#f59e0b}
+@media (hover:hover){.myac:hover .myst,.myac:focus-within .myst{opacity:1;pointer-events:auto}}
+.myac.add{justify-content:center;width:32px;height:32px;padding:0;border-radius:50%;color:var(--mute);border:1px dashed color-mix(in srgb,var(--mute) 45%,transparent)}
+.myac.add:hover{color:var(--acc);border-color:var(--acc)}
+.myac.add .ico{width:15px;height:15px;margin:0}
+.mysl{display:none}
+/* Перетаскивание: карточка идёт за пальцем, соседи расступаются */
+.drgn .myac{transition:transform .18s}
+.drgn .myac.drg{z-index:3;transition:none;cursor:grabbing;box-shadow:0 10px 24px -10px rgba(15,23,42,.45);background:var(--card);opacity:.95}
+.drgn .mysl{opacity:0}
+/* 1. Переключатель: общая плашка, «таблетка» переезжает */
+.v-seg{width:fit-content;max-width:100%;gap:2px;margin:0 0 8px;padding:5px;border-radius:18px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));box-shadow:inset 0 0 0 1px var(--line)}
+.v-seg .mysl{display:block;position:absolute;left:0;top:5px;bottom:5px;width:0;border-radius:13px;background:var(--card);box-shadow:0 1px 2px rgba(15,23,42,.1),0 6px 16px -8px rgba(15,23,42,.35),0 0 0 1px color-mix(in srgb,var(--slc,var(--acc)) 45%,transparent)}
+.v-seg .myac:not(.on):not(.add):hover{background:color-mix(in srgb,var(--card) 55%,transparent)}
+.v-seg .myac:not(.on) .t b{font-weight:600}
+.v-seg .myac.add{margin:0 5px}
+/* 2. Цветные карточки */
+.v-card .myac:not(.add){padding:9px 16px 9px 10px;border-radius:16px;border-color:var(--line);background:var(--card)}
+.v-card .myac:not(.add):not(.on):hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.v-card .myac.on:not(.add){border-color:transparent;color:#fff;background:linear-gradient(120deg,var(--tone),color-mix(in srgb,var(--acc2) 74%,#000));box-shadow:0 10px 20px -14px var(--tone)}
+.v-card .myac.on .t small{color:#fff;opacity:.92}
+.v-card .myac.on .av{background:rgba(255,255,255,.2)!important}
+.v-card .myac.on .cnt{background:#fff;color:var(--tone);border-color:var(--tone)}.v-card .myac.on .mok{border-color:var(--tone)}
+.v-card .myac.on .myst.on{color:#fde68a}.v-card .myac.on .myst.on .ico{fill:#fde68a;stroke:#fde68a}
+.v-card .myac.on .av{color:#fff}
+/* 3. Вкладки: выбранная срастается с карточкой приветствия */
+.v-tab{align-items:flex-end;gap:4px;margin:0;padding:6px 26px 0}
+.v-tab .myac:not(.add){padding:8px 16px 9px 10px;border-radius:15px 15px 0 0;border-bottom:0}
+.v-tab .myac:not(.on):not(.add){margin-bottom:4px;border-radius:13px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.v-tab .myac.on:not(.add){--tab:var(--acc);background:var(--tab);color:#fff}
+.v-tab .myac.on .t small{color:#fff;opacity:.9}
+.v-tab .myac.on .av{background:rgba(255,255,255,.2)!important}
+.v-tab .myac.on .cnt,.v-tab .myac.on .mok{border-color:var(--tab)}.v-tab .myac.on .cnt{background:#fff;color:#1e293b}
+.v-tab .myac.on .myst.on{color:#fde68a}.v-tab .myac.on .myst.on .ico{fill:#fde68a;stroke:#fde68a}
+.v-tab .myac.add{margin:0 6px 7px}
+/* 4. Кружки: аватар с кольцом, подпись снизу */
+.v-dot{align-items:flex-start;gap:14px;padding:8px 4px 4px}
+.v-dot .myac:not(.add){flex-direction:column;gap:7px;padding:0 2px;border:0;border-radius:14px}
+.v-dot .mav{padding:3px;border-radius:50%;box-shadow:0 0 0 2px var(--line)}
+.v-dot .on .mav{box-shadow:0 0 0 3px var(--acc)}
+.v-dot .mav .av{width:50px;height:50px;border-radius:50%;font-size:17px}
+.v-dot .mav .cnt{right:-3px;top:-2px;min-width:21px;height:21px;font-size:11.5px;border-color:var(--bg)}
+.v-dot .mav .mok{right:1px;bottom:1px;width:18px;height:18px;border-color:var(--bg)}.v-dot .mok svg{width:9px;height:9px}
+.v-dot .t{max-width:130px;font-size:12.5px;text-align:center;line-height:1.25}
+.v-dot .t b,.v-dot .t small{display:block;overflow:hidden;text-overflow:ellipsis}.v-dot .t small{font-size:11.5px}
+.v-dot .myst.on{position:absolute;left:50%;top:-3px;margin:0 0 0 -34px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 0 0 1px var(--line)}.v-dot .myst.on .ico{width:11px;height:11px}
+.v-dot .myst:not(.on){right:auto;left:50%;top:0;margin:0 0 0 -36px;border-radius:50%}
+.v-dot .myac.add{width:50px;height:50px;margin:6px 2px 0}
+/* Зимой — снег на выбранном ящике */
+.winter .v-seg .mysl::before,.winter .v-card .myac.on::before,.winter .v-tab .myac.on::before,.winter .v-dot .on .mav::before{content:"";position:absolute;left:9px;right:9px;top:-5px;height:11px;pointer-events:none;background:var(--snowc) 0 0/134px 11px round;filter:drop-shadow(0 1px 1px rgba(70,110,175,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
+.winter .v-dot .on .mav::before{left:12px;right:12px;top:-4px;z-index:1}
+[data-tone=dark].winter .mysl::before{opacity:.8}
+/* Пока грузится другой ящик — прежний чуть бледнее, без заглушек */
+#main>.myl,#main>.myr{transition:opacity .15s}
+#main.swt>.myl,#main.swt>.myr{opacity:.55;pointer-events:none}
+@media (max-width:899px){.v-seg .myac:not(.on) .t small{display:none}.v-seg .myac{gap:9px}}
+/* Между лентой и карточкой приветствия ничего нет — вкладка стоит прямо на карточке */
+@media (min-width:1200px){body:not(.split) #main[data-v=my]>#myaccs:has(.v-tab):has(+#mylc:empty){margin-bottom:-18px}}
+#main[data-v=my]>#myaccs:has(.v-tab):has(+#mylc:empty) .v-tab{margin-bottom:0}
+/* Картинки видов в «Оформлении» */
+.mbp{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 7px;background:var(--bg)}
+.mbp em{flex:1;height:15px;border-radius:5px;background:color-mix(in srgb,var(--mute) 24%,var(--card))}
+.mbp em:first-child{background:var(--acc)}
+.p-seg::before{content:"";position:absolute;left:5px;right:5px;top:14px;height:24px;border-radius:9px;background:color-mix(in srgb,var(--ink) 11%,var(--bg))}
+.p-seg em{position:relative;background:none}.p-seg em:first-child{background:var(--card);box-shadow:0 0 0 1px var(--acc)}
+.p-seg em::after{content:"";position:absolute;left:4px;right:4px;top:6px;height:3px;border-radius:2px;background:var(--mute);opacity:.6}
+.p-tab{align-items:flex-start;padding-top:12px}.p-tab em{border-radius:5px 5px 0 0;height:13px}.p-tab em:first-child{height:18px}
+.p-tab::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;background:var(--acc)}
+.p-dot em{flex:none;width:19px;height:19px;border-radius:50%}.p-dot em:first-child{box-shadow:0 0 0 2px var(--bg),0 0 0 3.500px var(--acc)}
+@media (max-width:480px){.mbs{grid-template-columns:1fr 1fr}}
+/* ===== Новости: статья, лента, закреплённая карточка, редактор (классы nz…) ===== */
+.nzk-any{--kc:#4f46e5;--kc2:#7c3aed}.nzk-upd{--kc:#0369a1;--kc2:#4338ca}.nzk-work{--kc:#b45309;--kc2:#92400e}.nzk-warn{--kc:#be123c;--kc2:#9f1239}.nzk-fest{--kc:#15803d;--kc2:#0f766e}
+.nzl{display:flex;flex-direction:column;gap:10px}
+.nzl>.card{margin:0}
+.nza{padding:0;overflow:hidden}
+.nza.in{animation:nzin .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes nzin{from{opacity:.3;transform:translateY(-6px)}}
+/* Обложка: картинка или рисунок на цвете вида */
+.nzcv{position:relative;height:148px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 160% at 85% 0,rgba(255,255,255,.22),transparent 55%),linear-gradient(125deg,var(--kc),var(--kc2))}
+.nzcv.cvp{height:auto;aspect-ratio:16/8;max-height:300px;width:100%}
+.nzcv img{width:100%;height:100%;object-fit:cover;display:block}
+.nzcv>span[aria-hidden]{font-size:70px;line-height:1;filter:drop-shadow(0 12px 16px rgba(0,0,0,.28))}
+.nzcv>i{position:absolute;font-style:normal;font-size:96px;line-height:1;opacity:.13;left:-14px;bottom:-26px;transform:rotate(-16deg)}
+.nzcv>i+i{left:auto;right:-10px;bottom:auto;top:-24px;font-size:112px;transform:rotate(14deg)}
+.nzkb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;line-height:1;padding:6px 10px;border-radius:99px;color:#fff;background:var(--kc)}
+.nzkb .ico{width:13px;height:13px;margin:0}
+.nzcv .nzkb{position:absolute;left:14px;top:14px;background:rgba(15,23,42,.55)}
+.nzin{padding:18px 22px 16px;color:var(--ink)}
+.nza h1{margin:0;font-size:25px;line-height:1.2;letter-spacing:-.015em;font-weight:800;text-wrap:balance;overflow-wrap:anywhere}
+.nzmt{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;color:var(--mute);font-size:13px}
+.nzmt span{display:inline-flex;align-items:center;gap:4px}.nzmt .ico{width:13px;height:13px;margin:0}
+/* Текст: удобная ширина строки, ровные разделы и списки */
+.nzt{max-width:62ch;margin-top:16px;font-size:15.5px;line-height:1.6;overflow-wrap:anywhere}
+.nzt>:first-child{margin-top:0}.nzt>:last-child{margin-bottom:0}
+.nzt p{margin:0 0 12px}
+.nzt h3{margin:24px 0 8px;font-size:18px;line-height:1.3;font-weight:750;letter-spacing:-.01em}
+.nzt ul{list-style:none;margin:0 0 14px;padding:0}
+.nzt li{position:relative;padding-left:22px;margin:0 0 7px}
+.nzt li::before{content:"";position:absolute;left:5px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--kc,var(--acc))}
+.nzt blockquote{margin:16px 0;padding:12px 16px;border:0;border-radius:14px;color:var(--ink);background:color-mix(in srgb,var(--kc,var(--acc)) 11%,var(--card));box-shadow:inset 3px 0 0 var(--kc,var(--acc))}
+.nzt hr{height:1px;border:0;background:var(--line);margin:22px 0}
+.nzt figure{position:relative;margin:16px 0;border-radius:14px;overflow:hidden;background:var(--bg)}
+.nzt figure img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
+.nzt a{color:var(--acc);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.nzt code{font-size:13.5px}
+.nzbw{margin:16px 0}
+.nzb{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:11px 18px;border:0;border-radius:13px;font-size:14.5px;font-weight:700;color:#fff;background:var(--kc,var(--acc));box-shadow:0 10px 20px -12px var(--kc,var(--acc))}
+.nzb .ico{width:14px;height:14px;margin:0}
+.nzf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.nzr{display:flex;gap:6px}
+.nzr button{display:inline-flex;align-items:center;gap:6px;min-width:44px;height:36px;justify-content:center;padding:0 11px;border-radius:99px;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);box-shadow:none}
+.nzr button b{font-size:13px;font-variant-numeric:tabular-nums}
+.nzr button.on{background:color-mix(in srgb,var(--kc) 14%,var(--card));border-color:var(--kc)}
+.nzr button.pop span{animation:nzpop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes nzpop{40%{transform:scale(1.45) rotate(-8deg)}}
+.nzup{padding:8px 13px;font-size:13px}.nzup .ico{width:14px;height:14px;transform:rotate(-90deg)}
+/* Старые новости — строкой */
+.nzi{flex:none;width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:23px;line-height:1;background:linear-gradient(135deg,color-mix(in srgb,var(--kc) 22%,var(--card)),color-mix(in srgb,var(--kc2) 12%,var(--card)))}
+.nzi img{width:100%;height:100%;object-fit:cover;display:block}
+.nzrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px 11px 11px;text-align:left;color:var(--ink);font-weight:400;border:0}
+.nzrow:hover{background:color-mix(in srgb,var(--kc) 5%,var(--card))}
+.nzrow .t{flex:1;min-width:0}.nzrow .t b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nzrow.new .t b{font-weight:800}
+.nzrow small{display:block;margin-top:1px;font-size:12.5px;color:var(--mute)}
+.nzrow>.ico{flex:none;width:16px;height:16px;margin:0;color:var(--mute);transform:rotate(90deg)}
+.nzdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--kc);box-shadow:0 0 0 3px color-mix(in srgb,var(--kc) 20%,transparent)}
+/* «Мой ящик»: обычная новость — строкой, закреплённая — карточкой вверху */
+.nwc1 .nwi1{color:var(--kc);background:color-mix(in srgb,var(--kc) 13%,transparent)}
+#main[data-v=my]>#mypin{grid-column:1/-1;min-width:0}
+.nzpin{position:relative;display:flex;align-items:center;gap:16px;margin:0 0 10px;padding:16px 46px 16px 18px;overflow:hidden;cursor:pointer;background:linear-gradient(100deg,color-mix(in srgb,var(--kc) 13%,var(--card)),var(--card) 70%);box-shadow:inset 4px 0 0 var(--kc),var(--sh)}
+.nzpin .nzi{width:66px;height:66px;border-radius:18px;font-size:35px;background:linear-gradient(135deg,var(--kc),var(--kc2))}
+.nzpin .t{flex:1;min-width:0}
+.nzph{display:flex;align-items:center;gap:8px;margin-bottom:6px}.nzph small{color:var(--mute);font-size:12.5px}
+.nzpin .t>b{display:block;font-size:17px;line-height:1.3;font-weight:750}
+.nzpin p{margin:3px 0 0;color:var(--mute);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nzpa{flex:none}
+.nzb.gh{color:var(--ink);background:color-mix(in srgb,var(--kc) 12%,var(--card));box-shadow:none}
+.nzpin .nwx{position:absolute;right:8px;top:8px}
+.nzpin.out{opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .2s}
+@media (min-width:1200px){body:not(.split) .nzpin{margin:0}}
+@media (max-width:700px){
+  .nzpin{flex-wrap:wrap;gap:12px;padding:14px}.nzpin .nzi{width:48px;height:48px;border-radius:14px;font-size:26px}.nzpin .t{flex-basis:calc(100% - 62px);padding-right:26px}
+  .nzpa{width:100%}.nzpa .nzb{width:100%;justify-content:center}
+  .nzin{padding:16px 16px 14px}.nza h1{font-size:22px}.nzcv{height:128px}
+}
+html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;--kc2:#7c3aed}
+/* Редактор на весь экран: слева новость и настройки, справа — как её увидят */
+.nzm.modal{padding:0;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+.nzm>.sheet{display:block;width:100%;max-width:none;height:calc(100dvh - var(--kb,0px));max-height:none;padding:0;border-radius:0;background:var(--bg);animation:fade .2s ease}
+.nzm>.sheet>.shx,.nzm>.sheet>.shcl,.nzm>.sheet::before{display:none!important}
+.nztop{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.nztop>b{color:var(--ink);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nztop .sp{flex:1}
+.nztop>button{flex:none;width:auto;padding:10px 15px;font-size:14px}
+.nztop>button:not(.nzx) .ico,.nzcf button .ico{margin:0 6px 0 0}
+.nztop>.nzx{width:38px;height:38px;padding:0;background:none;box-shadow:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center}.nzx .ico{width:18px;height:18px;margin:0}
+.nzsw{margin:0;padding:0;gap:4px;flex:none}.nzsw button{padding:7px 11px;font-size:13px}
+.nzg{max-width:760px;margin:0 auto;padding:14px}
+.nzR{display:none}.nzm.pvon .nzL{display:none}.nzm.pvon .nzR{display:block}
+.nztp,.nzgo{display:flex;flex-wrap:wrap;gap:6px}
+.nztp{margin:0 0 12px}.nzgo{margin:0 0 10px}
+.nztp .chip,.nzgo .chip{display:inline-flex;align-items:center;gap:5px;padding:8px 13px;color:var(--ink);background:var(--card);border:1px solid var(--line);box-shadow:none}
+.nzgo .chip{background:var(--bg)}
+.nztp .chip:hover,.nzgo .chip:hover{border-color:var(--acc);color:var(--acc)}
+.nztp .chip .ico,.nzgo .chip .ico{width:13px;height:13px;margin:0}
+.nzgo .chip.on{color:#fff;background:var(--accb,var(--acc));border-color:var(--acc)}
+.nzks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.nzks button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;font-size:12.5px;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.nzks .ico{width:18px;height:18px;margin:0;color:var(--kc)}
+.nzks button.on{border-color:var(--kc);box-shadow:inset 0 0 0 1px var(--kc);background:color-mix(in srgb,var(--kc) 9%,var(--card))}
+.nzed{position:relative;padding:0;margin:0 0 12px}
+.nzed.drop{outline:2px dashed var(--acc);outline-offset:3px}
+#nzcb{border-radius:var(--r) var(--r) 0 0;overflow:hidden}#nzcb.load{opacity:.5}
+.nzcf{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.nzcf button{width:auto;padding:7px 11px;font-size:12.5px;color:#fff;background:rgba(15,23,42,.6);border:0;box-shadow:none}.nzcf .ico{width:13px;height:13px}
+#nwcm{margin:10px 16px 0}
+#nwt{display:block;width:100%;margin:0 0 12px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:0;resize:none;overflow:hidden;min-height:0;font-weight:800;font-size:25px;line-height:1.2;font-family:inherit;letter-spacing:-.015em;color:var(--ink)}
+#nwt::placeholder{color:var(--mute);opacity:.75}
+.nzed .nwbar{position:sticky;top:60px;z-index:3;margin:0 0 12px;padding:5px;gap:2px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.nzed .nwbar>i{width:1px;height:20px;margin:0 4px;background:var(--line)}
+.nzed .nwbar>button{width:auto;min-width:34px;padding:0 9px;border:0;background:none;gap:5px;font-size:14px}
+.nzed .nwbar>button span{font-size:13px;font-weight:600}
+.nzed .nwbar>button.on{background:var(--card);color:var(--acc);box-shadow:0 0 0 1px var(--line)}
+#nwb{min-height:220px;max-width:none;margin:0;padding:2px 0 8px;outline:0;cursor:text}
+#nwb.emp::before{content:attr(data-ph);color:var(--mute);float:left;height:0;pointer-events:none}
+#nwbc{display:block;min-height:18px;font-size:12px}#nwbc.warn{color:var(--bad);font-weight:700}
+#nwb figure,#nwb .nzbw{user-select:none}#nwb .nzbw{position:relative;width:fit-content}
+#nwb figure.load img{opacity:.45}#nwb figure.load span{position:absolute;left:12px;bottom:12px;padding:5px 10px;border-radius:99px;font-size:12.5px;color:#fff;background:rgba(15,23,42,.7)}
+.nzdel{position:absolute;right:8px;top:8px;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;background:rgba(15,23,42,.7);box-shadow:none}
+.nzbw .nzdel{right:-34px;top:7px;width:26px;height:26px}.nzdel .ico{width:13px;height:13px;margin:0}
+.nzst{margin:0 0 12px}.nzst .seg{margin:0 0 10px}
+.nzst h2 .ico{margin-right:7px}.nzst .tg{padding:10px 0}.nzst .nwat{margin:2px 0 8px}#nzaq{margin:0 0 8px}
+.nzpv{margin:0 0 12px;justify-content:center}
+.pv-tel{display:flex;justify-content:center}
+.nzph1{width:min(360px,100%);border:9px solid #111827;border-radius:40px;overflow:hidden;background:var(--bg);box-shadow:0 30px 60px -30px rgba(15,23,42,.5)}
+.nzps{height:30px;display:flex;align-items:center;padding:0 22px;font-size:12px;font-weight:700}
+.nzpc{max-height:min(640px,calc(100dvh - 230px));overflow:auto;padding:4px 10px 16px;scrollbar-width:none}
+.nzpc .nzin{padding:15px 15px 13px}.nzpc .nza h1{font-size:21px}.nzpc .nzcv{height:120px}.nzpc .nzcv.cvp{height:auto}
+.pv-max .mxb{margin:0 auto}
+.mxi1{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:18px 18px 6px 6px;margin-bottom:4px}
+.mxk2{display:flex;gap:6px}.mxk2 .mxk{flex:1}
+@media (max-width:899px){.nztop #nwme>span:last-child{display:none}.nztop{gap:6px;padding:8px}.nztop>b{display:none}.nztop>button{padding:10px 12px}.nzks{grid-template-columns:repeat(5,minmax(90px,1fr));overflow-x:auto;scrollbar-width:none}.nzed .nwbar{top:56px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nzed .nwbar>*{flex:none}#nwt{font-size:22px}}
+@media (min-width:900px){
+  .nzm>.sheet{display:flex;flex-direction:column;overflow:hidden}
+  .nztop{padding:12px 20px;flex:none}.nztop .nzsw{display:none}
+  .nzg{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;max-width:none;width:100%;margin:0;padding:0}
+  .nzL,.nzm.pvon .nzL{display:block;overflow:auto;padding:20px max(24px,calc((56vw - 820px)/2)) 40px}
+  .nzR{display:block;overflow:auto;padding:20px 28px 40px;border-left:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--bg))}
+  .nzR .nza{max-width:680px;margin:0 auto}.nzed .nwbar{top:-8px}
+}
+/* «Что нового» из истории версий */
+.nzlog{max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px}
+.nzlv{border-bottom:1px solid var(--line)}
+.nzlh{display:flex;align-items:center;gap:10px;width:100%;padding:12px 2px;color:var(--ink);background:none;box-shadow:none;text-align:left;border-radius:0}
+.nzlh .muted{margin-left:auto;font-weight:400;font-size:13px}.nzlh .ico{width:14px;height:14px;margin:0;color:var(--mute);transition:transform .2s}.nzlv.open .nzlh .ico{transform:rotate(90deg)}
+.nzli{display:none;padding:0 0 10px}.nzlv.open .nzli{display:block}
+.nzli label{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;font-size:14px;line-height:1.45;cursor:pointer}
+.nzli input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc)}
+/* Список у администратора */
+.nzar{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.chead+.nzar{border-top:0}
+.nzar .t>b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}.nzar .muted{font-size:13px}
+.nzar .act{display:flex;gap:6px}
+.nzs{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:7px;font-size:13px;color:var(--mute)}
+.nzs span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}.nzs .ico{width:14px;height:14px;margin:0}.nzs .bad{color:var(--bad)}
+.nzar .nwdl{margin-top:8px;max-width:220px;flex:none}
+@media (max-width:560px){.nzar{grid-template-columns:44px minmax(0,1fr)}.nzar .act{grid-column:2}}
 </style>
 </head>
 <body>
@@ -8760,182 +8941,137 @@ function openLink(u) {
 const fmtB = (b) => { b = Number(b) || 0; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? String(+b.toFixed(b < 10 ? 1 : 0)) : b) + " " + u[i]; };
 const pct = (u, q) => (q > 0 ? Math.min(100, Math.round((u * 100) / q)) : 0);
 const barCls = (p) => (p >= 95 ? "bad" : p >= 80 ? "warn" : "");
-// Новости. Разметка как в боте: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…), «- » — пункт списка
+// Новости. Разметка внутри строки — как в боте: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…)
 function nmd(t) {
   return e(t).replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
-    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<i>$1</i>").replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/`([^`\n]+)`/g, "<code>$1</code>")
-    .replace(/^[-*] /gm, "• ");
+    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<i>$1</i>").replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/`([^`\n]+)`/g, "<code>$1</code>");
 }
-// Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения
-document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest(".nwb a, .mxm a"); if (a) { ev.preventDefault(); openLink(a.href); } });
+// Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения; в редакторе ссылка — просто текст
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest ? ev.target : null; if (!t) return;
+  const a = t.closest(".mxm a, .nzt a"); if (a) { ev.preventDefault(); if (!a.closest("[contenteditable]")) openLink(a.href); return; }
+  const b = t.closest(".nzb[data-ng]"); if (b && !b.closest("[data-nopv], [contenteditable]")) { ev.preventDefault(); ev.stopPropagation(); const n = b.closest("[data-nw]"); nwGo(b.dataset.ng, n ? n.dataset.nw : ""); }
+});
 // Заголовок новости — простым текстом: разметка (**жирный**, _курсив_) в нём не нужна
 const newsT = (t) => String(t || "").replace(/\*\*|__|~~|`/g, "").replace(/(^|\s)[*_](\S[^*_]*\S|\S)[*_](?=\s|$)/g, "$1$2").trim();
-function newsItem(n, full) {
-  return '<div class="nwi"><b>' + e(newsT(n.t)) + '</b><div class="muted">' + fmtD(n.ts) + (n.ed ? " · изменено" : "") + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + nmd(n.b) + "</div></div>";
+// Вид новости: [название, значок, рисунок обложки, значок в MAX]; цвет — классом nzk-…
+const NWK = { "": ["Новость", "news", "📣", "📣"], upd: ["Обновление", "refresh", "🚀", "🆕"], work: ["Работы", "sliders", "🛠️", "🛠"], warn: ["Важно", "shield", "⚠️", "⚠️"], fest: ["Праздник", "gift", "🎉", "🎉"] };
+const nwk = (n) => NWK[n.k || ""] || NWK[""];
+// Куда ведёт кнопка новости: ключ → [название раздела, переход]
+const NWGO = {
+  mail: ["Почта", () => mailsPage()], compose: ["Новое письмо", () => compose({})], prof: ["Профиль", () => nwTab("prof", "me")], sec: ["Безопасность", () => nwTab("prof", "sec")],
+  notif: ["Уведомления и автоответ", () => nwTab("prof", "ntf")], look: ["Вид и темы", () => nwTab("prof", "look")], setup: ["Настройка на устройстве", () => nwTab("setup")],
+  rules: ["Правила для писем", () => rulesSheet()], book: ["Контакты", () => bookSheet()], subs: ["Мои рассылки", () => subsPage()], help: ["Помощь", () => askAdmin()],
+};
+async function nwTab(t, pane) { if (pane) PFTAB = pane; if (admMode()) setMode(""); await go(t); }
+function nwGo(to, id) {
+  hap("s");
+  if (id) nwAct(id, "c");
+  if (/^https:\/\//.test(to)) return openLink(to);
+  if (!NWGO[to]) return;
+  document.querySelectorAll(".page, .modal").forEach((p) => p.close && p.close(true));
+  Promise.resolve().then(NWGO[to][1]).catch(fail);
 }
-async function newsPage() {
-  const m = page('<div class="card"><h2>' + ic("news") + ' Новости</h2><div id="nwl"><div class="sk" style="height:80px"></div></div></div>', "Новости");
-  try {
-    const r = await call("news"), l = r.news || [];
-    if (l.length) sset(LS, "jm_news_seen", l[0].id);
-    m.querySelector("#nwl").innerHTML = l.length ? l.map((n) => newsItem(n, true)).join("") : empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.", "", "empty-news");
-  } catch (x) { fail(x); }
+// Отметки: v — открыл, c — нажал кнопку, r — реакция. Просмотр глазами пользователя ничего не отмечает
+const nwAct = (id, op, v) => (PREVIEW || !id ? Promise.resolve(null) : call("newsact", { id: id, op: op, v: v || "" }).catch((x) => { if (op === "r") throw x; return null; }));
+
+// Текст новости по блокам: «## » — раздел, «- » — список, «> » — плашка, «---» — черта, ![](картинка), [[Кнопка|куда]]
+const NWIMG = /^!\[[^\]]*\]\((img\/nw-[0-9a-f]{24}\.(?:jpg|png))\)\s*$/, NWBTN = /^\[\[([^\]|]+)\|([^\]|\s]+)\]\]\s*$/;
+function nwBlocks(t) {
+  const out = []; let gap = true;
+  String(t || "").replace(/\r/g, "").split("\n").forEach((l) => {
+    let m; const last = gap ? null : out[out.length - 1];
+    const add = (b) => { out.push(b); gap = false; };
+    if (!l.trim()) { gap = true; return; }
+    if ((m = /^#{2,3} (.+)/.exec(l))) add({ k: "h", t: m[1].replace(/\*\*/g, "") });
+    else if ((m = NWIMG.exec(l))) add({ k: "img", u: m[1] });
+    else if ((m = NWBTN.exec(l))) add({ k: "btn", t: m[1], g: m[2] });
+    else if (/^-{3,}\s*$/.test(l)) add({ k: "hr" });
+    else if ((m = /^> ?(.*)/.exec(l))) { if (last && last.k === "q") last.l.push(m[1]); else add({ k: "q", l: [m[1]] }); }
+    else if ((m = /^[-*•] (.*)/.exec(l))) { if (last && last.k === "ul") last.l.push(m[1]); else add({ k: "ul", l: [m[1]] }); }
+    else if (last && last.k === "p") last.l.push(l);
+    else add({ k: "p", l: [l] });
+  });
+  return out;
 }
-// Редактор новости: панель разметки, эмодзи, шаблоны, черновик, предпросмотр «в приложении» и «в MAX»
-const NWEM = ["📣", "🎉", "✅", "⚠️", "🛠", "🔒", "📮", "📱", "💡", "🗓", "⏰", "🚀", "❤️", "🙏", "👋", "🔥"];
-const NWTPL = [
-  ["🛠 Плановые работы", "Плановые работы", "**Когда:** 20 декабря, 23:00–23:30 (мск)\n\nПочта может быть недоступна до 30 минут. Письма не потеряются — они придут, как только всё заработает.\n\nСпасибо за терпение 🙏"],
-  ["🎉 Обновление", "Новое в почте", "Мы обновили почту. Что нового:\n\n- **…** — …\n- **…** — …\n\nЗагляните в мини-приложение — всё уже там."],
-  ["⚠️ Важно", "Важно: осторожно, мошенники", "Мы **никогда** не просим пароль от почты в письмах и сообщениях.\n\nЕсли пришло такое письмо — не отвечайте и нажмите «Это спам». Сомневаетесь — напишите администратору."],
-];
-// Местное время для поля «когда» и обратно в секунды
-const dtLoc = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const dtTxt = (ts) => { const d = new Date(ts * 1000); return d.getDate() + " " + MONG[d.getMonth()] + " в " + hhmm(d); };
-// Поздравление с Новым годом: готовый текст и 31 декабря, 12:00 — администратор меняет что угодно и подтверждает
-function nyGreet(r, done) {
-  const at = new Date(new Date().getFullYear(), 11, 31, 12, 0);
-  newsEdit(r, null, done, { t: "С Новым годом!", b: "Дорогие коллеги и друзья!\n\nПоздравляем вас с наступающим **Новым годом**! Пусть в нём будет больше хороших новостей, а письма приходят только нужные.\n\nСпасибо, что вы с нами! 🎄", at: at > new Date() ? at : null });
+const nwBtnOk = (g) => /^https:\/\/\S+$/.test(g) || !!NWGO[g];
+// ed — для редактора: картинки и кнопки цельные, с крестиком
+function nwBody(t, ed) {
+  const x = ed ? '<button type="button" class="nzdel" aria-label="Убрать" title="Убрать">' + ic("x") + "</button>" : "";
+  return nwBlocks(t).map((b) => b.k === "h" ? "<h3>" + nmd(b.t) + "</h3>"
+    : b.k === "img" ? '<figure data-img="' + b.u + '"' + (ed ? ' contenteditable="false"' : "") + '><img src="' + b.u + '" alt="" loading="lazy">' + x + "</figure>"
+      : b.k === "btn" ? (nwBtnOk(b.g) || ed ? '<div class="nzbw" data-t="' + e(b.t) + '" data-g="' + e(b.g) + '"' + (ed ? ' contenteditable="false"' : "") + '><button type="button" class="nzb" data-ng="' + e(b.g) + '">' + e(b.t) + ic("chev") + "</button>" + x + "</div>" : "")
+        : b.k === "hr" ? "<hr>" : b.k === "q" ? "<blockquote>" + b.l.map(nmd).join("<br>") + "</blockquote>"
+          : b.k === "ul" ? "<ul>" + b.l.map((l) => "<li>" + nmd(l) + "</li>").join("") + "</ul>" : "<p>" + b.l.map(nmd).join("<br>") + "</p>").join("");
 }
-function newsEdit(r, n0, done, ps) {
-  const DK = "jsm_nwdraft", dr = n0 ? null : ps ? ps : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
-  const mdl = (ME && ME.mdoms) || [];
-  // Как в линии сообщений бота: почтовые домены (больше двух — «+N»), точки — без ссылок
-  const host = (mdl.length ? mdl.slice(0, 2).join(" · ") + (mdl.length > 2 ? " +" + (mdl.length - 2) : "") : (ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
-  const tb = [["b", "Жирный (Ctrl+B)", "<b>Ж</b>"], ["i", "Курсив (Ctrl+I)", "<i>К</i>"], ["s", "Зачёркнутый", "<s>З</s>"], ["c", "Код", "<code>{}</code>"], ["a", "Ссылка (Ctrl+K)", ic("link")], ["l", "Список", ic("list")], ["e", "Эмодзи", "🙂"]];
-  const m = sheet("<h3>" + ic("news") + " " + (n0 ? "Изменить новость" : "Новость") + "</h3>" +
-    (n0 ? "" : '<div class="nwtp">' + NWTPL.map((x, i) => '<button class="sec" data-tp="' + i + '">' + e(x[0]) + "</button>").join("") + "</div>") +
-    '<div class="nwg"><div class="nwedc">' +
-    '<div class="nwf"><input id="nwt" maxlength="120" placeholder="Заголовок" autocomplete="off"><small id="nwtc"></small></div>' +
-    '<div class="nwbar">' + tb.map((x) => '<button type="button" data-md="' + x[0] + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + x[2] + "</button>").join("") + '<span class="seg nwmode" id="nwmd"><button class="on" data-pm="0">Текст</button><button data-pm="1">' + ic("eye") + "Как увидят</button></span></div>" +
-    '<div class="nwem" id="nwem" hidden>' + NWEM.map((x) => "<button type=\"button\" data-em=\"" + x + "\">" + x + "</button>").join("") + "</div>" +
-    '<div class="nwf"><textarea id="nwb" rows="9" maxlength="3000" placeholder="Текст новости. Выделите слово и нажмите Ж, чтобы сделать его жирным."></textarea><small id="nwbc"></small></div>' +
-    '<div class="muted nwhint">**жирный** · __курсив__ · ~~зачёркнутый~~ · [текст](https://…) · «- » — пункт списка</div></div>' +
-    '<div class="nwpv" id="nwpv"' + (wd ? "" : " hidden") + '><div class="nwpl">' + ic("phone") + 'В приложении</div><div class="card nwc0" id="nwpa"></div>' +
-    '<div class="nwpl">' + MXI("", "") + 'В MAX</div><div class="mxb"><div class="mxm" id="nwpm"></div><div class="mxk">📮 Мой ящик</div></div></div></div>' +
-    tgl("nws", (n0 ? "Разослать ещё раз в MAX" : "Разослать в MAX"), r.bot ? r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + (n0 ? " · изменения увидят и без рассылки" : "") : "бот не подключён", !n0 && r.bot, "send") +
-    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "bell") + (n0 || !r.bot ? "" : '<div class="lbl">Когда</div><div class="nwat"><input type="datetime-local" id="nwat" aria-label="Когда отправить"><button type="button" class="sec" id="nwatx">Сразу</button></div><div class="muted">Пусто — сразу. Со временем новость появится и уйдёт в MAX в назначенную минуту.</div>') + "</div>" +
-    '<div class="btns nwbtn"><button id="nwo">' + ic(n0 ? "ok" : "send") + (n0 ? "Сохранить" : "Опубликовать") + "</button>" + (r.bot ? '<button class="sec" id="nwme">' + MXI("", "") + "Прислать себе</button>" : "") + '<button class="sec nwx" data-close>Отмена</button></div>');
-  m.querySelector(".sheet").classList.add("nwed");
-  const T = m.querySelector("#nwt"), B = m.querySelector("#nwb"), S = m.querySelector('[data-tg="nws"]'), Q = m.querySelector('[data-tg="nwq"]');
-  if (!r.bot) S.disabled = true;
-  T.value = n0 ? n0.t : dr ? dr.t || "" : ""; B.value = n0 ? n0.b : dr ? dr.b || "" : "";
-  const grow = () => { B.style.height = "auto"; B.style.height = Math.min(wd ? 420 : 320, Math.max(160, B.scrollHeight + 2)) + "px"; };
-  const draw = () => {
-    const t = T.value.trim() || "Заголовок", b = B.value.trim() || "Текст новости";
-    m.querySelector("#nwpa").innerHTML = newsItem({ t: t, b: b, ts: n0 ? n0.ts : Date.now() / 1000 }, true);
-    m.querySelector("#nwpm").innerHTML = "📣 <b>" + e(t) + "</b><br><span class=\"mxr\">━━━ <i>" + e(host) + "</i> ━━━</span><br>" + nmd(b).replace(/\n/g, "<br>") + "<br><br><i>Все новости — в мини-приложении, «Мой ящик».</i>";
-    m.querySelector("#nwtc").textContent = T.value.length + "/120"; m.querySelector("#nwbc").textContent = B.value.length + "/3000";
-    m.querySelector("#nwbc").classList.toggle("warn", B.value.length > 2700);
-    m.querySelector("#nwsl").hidden = !S.checked;
-    if (!n0 && !ps) sset(LS, DK, T.value || B.value ? JSON.stringify({ t: T.value, b: B.value }) : "");
+// Первые слова новости простым текстом — для строки ленты и закреплённой карточки
+const nwLead = (t) => { const l = nwBlocks(t), p = l.filter((b) => b.k === "p"); return (p.length ? p : l.filter((b) => b.k === "ul" || b.k === "q")).map((b) => b.l.join(b.k === "ul" ? "; " : " ")).join(" ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|__|~~|`/g, "").slice(0, 220); };
+const nwImg = (cv) => (/^img\/nw-[0-9a-f]{24}\.(jpg|png)$/.test(cv || "") ? cv : "");
+const nwEmo = (n) => (n.cv && !nwImg(n.cv) ? n.cv : nwk(n)[2]);
+const nwCls = (n) => "nzk-" + (NWK[n.k || ""] && n.k ? n.k : "any");
+const nwBadge = (n) => '<span class="nzkb">' + ic(nwk(n)[1]) + nwk(n)[0] + "</span>";
+const nwCover = (n) => { const u = nwImg(n.cv), em = e(nwEmo(n)); return '<div class="nzcv' + (u ? " cvp" : "") + '">' + (u ? '<img src="' + u + '" alt="">' : '<i aria-hidden="true">' + em + '</i><i aria-hidden="true">' + em + '</i><span aria-hidden="true">' + em + "</span>") + nwBadge(n) + "</div>"; };
+const NWRX = [["up", "👍", "Полезно"], ["heart", "❤️", "Нравится"], ["party", "🎉", "Ура"]];
+const nwRx = (n) => '<div class="nzr">' + NWRX.map((x) => '<button type="button" data-rx="' + x[0] + '" class="' + (n.my === x[0] ? "on" : "") + '" aria-pressed="' + (n.my === x[0]) + '" aria-label="' + x[2] + '" title="' + x[2] + '"><span>' + x[1] + "</span>" + ((n.rx || {})[x[0]] ? "<b>" + n.rx[x[0]] + "</b>" : "") + "</button>").join("") + "</div>";
+const nwDate = (ts) => { const d = new Date(ts * 1000), y = d.getFullYear(); return d.getDate() + " " + MONG[d.getMonth()] + (y === new Date().getFullYear() ? "" : " " + y); };
+// Новость целиком: обложка, заголовок, текст блоками, реакции. o.fold — кнопка «Свернуть», o.pv — просмотр в редакторе
+function newsItem(n, o) {
+  o = o || {};
+  return '<article class="nza card ' + nwCls(n) + '" data-nw="' + e(n.id || "") + '"' + (o.pv ? " data-nopv" : "") + ">" + nwCover(n) + '<div class="nzin"><h1 data-noen>' + e(newsT(n.t)) + '</h1><div class="nzmt"><span>' + nwDate(n.ts) + "</span>" + (n.ed ? "<span>изменено</span>" : "") + (n.pin ? "<span>" + ic("star") + "закреплено</span>" : "") + "</div>" +
+    '<div class="nzt" data-noen>' + nwBody(n.b) + '</div><div class="nzf">' + nwRx(n) + (o.fold ? '<button type="button" class="sec nzup">' + ic("chev") + "Свернуть</button>" : "") + "</div></div></article>";
+}
+const newsRow = (n, nu) => '<button type="button" class="card nzrow ' + nwCls(n) + (nu ? " new" : "") + '" data-nwo="' + e(n.id) + '" aria-expanded="false"><span class="nzi">' + (nwImg(n.cv) ? '<img src="' + nwImg(n.cv) + '" alt="" loading="lazy">' : e(nwEmo(n))) + '</span><span class="t"><b data-noen>' + e(newsT(n.t)) + "</b><small>" + nwk(n)[0] + " · " + nwDate(n.ts) + (n.pin ? " · закреплено" : "") + "</small></span>" + (nu ? '<i class="nzdot" title="Не прочитано"></i>' : "") + ic("chev") + "</button>";
+// Лента: свежая (или открытая по ссылке) — целиком, остальные — строками с датой; непрочитанные — с точкой
+async function newsPage(id) {
+  const pg = page('<div id="nwl" class="nzl"><div class="sk" style="height:220px"></div><div class="sk" style="height:60px"></div></div>', "Новости"), L = pg.querySelector("#nwl");
+  let l;
+  try { l = (await call("news")).news || []; } catch (x) { L.innerHTML = errBox(x.message); L.querySelector("#rt").onclick = () => { pg.close(true); newsPage(id); }; return; }
+  if (!l.length) { L.innerHTML = '<div class="card">' + empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.", "", "empty-news") + "</div>"; return; }
+  // Прочитанное до появления отметок на сервере помнит это устройство: та новость и всё, что старше
+  const newest = l[0], li = l.findIndex((n) => n.id === sget(LS, "jm_news_seen")), old = Date.now() / 1000 - 30 * 86400;
+  l.forEach((n, i) => { n.nu = !n.seen && !(li >= 0 && i >= li) && n.ts > old; });
+  l = l.filter((n) => n.pin).concat(l.filter((n) => !n.pin));
+  const seen = (n) => {
+    if (!n.seen) nwAct(n.id, "v");
+    n.seen = true; n.nu = false;
+    if (n.id === newest.id) sset(LS, "jm_news_seen", n.id);
+    if (!l.some((x) => x.nu)) { const p = document.querySelector("#mynews .pill"); if (p) p.remove(); }
   };
-  // Обернуть выделение разметкой; без выделения — вставить заготовку и выделить слово внутри
-  const wrap = (l, r2, ph) => {
-    const a = B.selectionStart, z = B.selectionEnd, sel = B.value.slice(a, z) || ph;
-    B.setRangeText(l + sel + r2, a, z, "end");
-    B.setSelectionRange(a + l.length, a + l.length + sel.length); B.focus(); draw(); grow();
+  const find = (el) => l.find((n) => n.id === el);
+  const draw = (el, n, open) => {
+    const t = document.createElement("template"); t.innerHTML = open ? newsItem(n, { fold: l.length > 1 }) : newsRow(n, n.nu);
+    const x = t.content.firstChild; el.replaceWith(x); return x;
   };
-  const md = (k) => {
-    if (k === "b") wrap("**", "**", "жирный");
-    else if (k === "i") wrap("__", "__", "курсив");
-    else if (k === "s") wrap("~~", "~~", "текст");
-    else if (k === "c") wrap("`", "`", "код");
-    else if (k === "a") {
-      // Выделение запоминаем: окно ввода забирает фокус у текста
-      const s0 = B.selectionStart, e0 = B.selectionEnd;
-      askText("Ссылка", "Куда ведёт ссылка — адрес, начинающийся с https://", "https://", "Вставить").then((u) => {
-        if (!u) return;
-        if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
-        B.focus(); B.setSelectionRange(s0, e0);
-        wrap("[", "](" + u.trim() + ")", "текст ссылки");
-      });
-    } else if (k === "l") {
-      const a = B.value.lastIndexOf("\n", B.selectionStart - 1) + 1, z0 = B.value.indexOf("\n", B.selectionEnd), z = z0 < 0 ? B.value.length : z0;
-      const blk = B.value.slice(a, z).split("\n").map((x) => (/^[-*] /.test(x) ? x.slice(2) : "- " + x)).join("\n");
-      B.setRangeText(blk, a, z, "end"); B.focus(); draw(); grow();
-    } else if (k === "e") m.querySelector("#nwem").hidden = !m.querySelector("#nwem").hidden;
-  };
-  m.querySelectorAll("[data-md]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => md(b.dataset.md)));
-  m.querySelectorAll("[data-em]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => { B.setRangeText(b.dataset.em, B.selectionStart, B.selectionEnd, "end"); B.focus(); draw(); }));
-  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = async () => {
-    const x = NWTPL[+b.dataset.tp];
-    if ((T.value.trim() || B.value.trim()) && !(await ask("Заменить написанное шаблоном?"))) return;
-    T.value = x[1]; B.value = x[2]; hap("s"); draw(); grow(); B.focus();
-  }));
-  m.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => {
-    const pv = b.dataset.pm === "1";
-    m.querySelectorAll("[data-pm]").forEach((x) => x.classList.toggle("on", x === b));
-    m.querySelector("#nwpv").hidden = !pv && !wd; m.querySelector(".nwedc").classList.toggle("pvon", pv);
-  }));
-  B.onkeydown = (ev) => {
-    if (!(ev.ctrlKey || ev.metaKey)) return;
-    const k = { b: "b", i: "i", k: "a" }[ev.key.toLowerCase()] || { KeyB: "b", KeyI: "i", KeyK: "a" }[ev.code];
-    if (k) { ev.preventDefault(); md(k); }
-  };
-  T.oninput = draw; B.oninput = () => { draw(); grow(); }; S.onchange = draw;
-  draw(); setTimeout(grow, 30);
-  if (dr && !ps && (dr.t || dr.b)) toast("Восстановлен черновик");
-  const AT = m.querySelector("#nwat"), atSync = () => { const b = m.querySelector("#nwo"); if (AT) b.innerHTML = ic(AT.value && S.checked ? "clock" : "send") + (AT.value && S.checked ? "Запланировать" : "Опубликовать"); };
-  if (AT) {
-    AT.min = dtLoc(new Date()); if (ps && ps.at) AT.value = dtLoc(ps.at);
-    AT.oninput = atSync; m.querySelector("#nwatx").onclick = () => { AT.value = ""; atSync(); };
-    S.addEventListener("change", atSync); atSync();
-  }
-  const vals = () => { const t = T.value.trim(), b = B.value.trim(); if (!t || !b) { toast("Нужны заголовок и текст", true); return null; } return { t: t, b: b }; };
-  if (m.querySelector("#nwme")) m.querySelector("#nwme").onclick = async (ev) => {
-    const v = vals(); if (!v) return;
-    const bt = ev.currentTarget; bt.disabled = true;
-    try { await call("adm_news", { op: "test", t: v.t, b: v.b }); toast("Отправил вам в MAX — посмотрите, как выглядит"); } catch (x) { fail(x); }
-    bt.disabled = false;
-  };
-  m.querySelector("#nwo").onclick = async () => {
-    const v = vals(); if (!v) return;
-    const send = S.checked;
-    if (send && AT && AT.value) {
-      const ts = Math.floor(new Date(AT.value).getTime() / 1000);
-      if (!(ts > Date.now() / 1000 + 60)) return toast("Это время уже прошло — выберите позже или нажмите «Сразу»", true);
-      if (!(await ask((r.later ? "Уже запланирована новость «" + r.later.t + "» — новая её заменит. " : "") + dtTxt(ts) + " сообщение в MAX получат: " + r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + ". Запланировать?"))) return;
-      try { await call("adm_news", { op: "sched", t: v.t, b: v.b, at: ts, silent: Q.checked }); if (!ps) sset(LS, DK, ""); m.close(); hap("n", "success"); toast("Запланировано: " + dtTxt(ts)); done(); } catch (x) { fail(x); }
-      return;
+  const first = l.find((n) => n.id === id) || l[0];
+  L.innerHTML = l.map((n) => (n === first ? newsItem(n, { fold: l.length > 1 }) : newsRow(n, n.nu))).join("");
+  seen(first);
+  if (first !== l[0]) L.querySelector(".nza").scrollIntoView({ block: "start" });
+  L.addEventListener("click", async (ev) => {
+    const o = ev.target.closest("[data-nwo]"), up = ev.target.closest(".nzup"), rb = ev.target.closest("[data-rx]");
+    if (o) { const n = find(o.dataset.nwo); hap("s"); seen(n); const a = draw(o, n, true); a.classList.add("in"); return; }
+    if (up) { const a = up.closest(".nza"); hap("s"); const r = draw(a, find(a.dataset.nw), false); r.scrollIntoView({ block: "nearest" }); r.focus({ preventScroll: true }); return; }
+    if (rb) {
+      if (PREVIEW) return toast(NOPV, true);
+      const a = rb.closest(".nza"), n = find(a.dataset.nw), v = n.my === rb.dataset.rx ? "" : rb.dataset.rx, was = { my: n.my, rx: n.rx };
+      const show = () => { a.querySelector(".nzr").outerHTML = nwRx(n); };
+      // Сразу на экране, потом — ответ сервера
+      n.rx = Object.assign({}, n.rx); if (n.my) n.rx[n.my] = Math.max(0, (n.rx[n.my] || 1) - 1); if (v) n.rx[v] = (n.rx[v] || 0) + 1;
+      n.my = v; hap("i", "light"); show();
+      if (v) { const b = a.querySelector('[data-rx="' + v + '"]'); if (b) { b.classList.add("pop"); b.focus({ preventScroll: true }); } }
+      try { const r = await nwAct(n.id, "r", v); if (r && r.rx) { n.rx = r.rx; n.my = r.my; } } catch (x) { Object.assign(n, was); show(); fail(x); }
     }
-    if (send && !(await ask((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?"))) return;
-    const bt = m.querySelector("#nwo"); bt.disabled = true;
-    try {
-      await call("adm_news", Object.assign({ op: n0 ? "edit" : "add", t: v.t, b: v.b, send: send, silent: Q.checked }, n0 ? { id: n0.id } : {}));
-      if (!n0) sset(LS, DK, "");
-      m.close(); hap("n", "success"); toast(n0 ? "Новость изменена" : send ? "Опубликовано — рассылка пошла" : "Новость опубликована"); done();
-    } catch (x) { fail(x); bt.disabled = false; }
-  };
+  });
 }
-async function newsAdmin(box, again) {
-  let r;
-  try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
-  const st = (n) => !n.sent ? "не рассылалась" : n.sent.done ? "доставлено " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
-  // Каждая новость — как её увидят в боте: пузырь сообщения, под ним — полоса доставки
-  const dlv = (n) => {
-    if (!n.sent) return '<div class="nwd"><span class="muted">' + ic("bell") + " в MAX не рассылалась — видна в приложении и на сайте</span></div>";
-    const t = Math.max(1, n.sent.tot), ok = Math.round((n.sent.ok / t) * 100), bad = Math.round((n.sent.bad / t) * 100);
-    return '<div class="nwd"><div class="nwdl"><i class="ok" style="width:' + ok + '%"></i><i class="bad" style="width:' + bad + '%"></i></div><span class="muted">' + e(st(n)) + "</span></div>";
-  };
-  box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
-    (r.later ? '<div class="nwlt"><span class="tic">' + ic("clock") + '</span><div class="t"><b>' + e(r.later.t) + '</b><div class="muted">Уйдёт всем ' + e(dtTxt(r.later.ts)) + '</div></div><button class="sec" id="nwlx">' + ic("x") + "Отменить</button></div>"
-      : festNY() === "pre" && r.bot ? '<div class="nwlt"><span class="tic">' + ic("gift") + '</span><div class="t"><b>Поздравить всех с Новым годом</b><div class="muted">Текст готов — поправьте и выберите время</div></div><button id="nwny">Поздравить</button></div>' : "") +
-    (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
-      '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
-      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.", "", "empty-news")) + "</div>";
-  if (box.querySelector("#nwny")) box.querySelector("#nwny").onclick = () => nyGreet(r, () => newsAdmin(box, 0));
-  if (box.querySelector("#nwlx")) box.querySelector("#nwlx").onclick = async () => {
-    if (!(await ask("Отменить отправку? Новость не увидит никто, текст не сохранится."))) return;
-    try { await call("adm_news", { op: "unsched" }); toast("Отправка отменена"); newsAdmin(box, 0); } catch (x) { fail(x); }
-  };
-  box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
-  box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
-  box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
-    if (!(await ask("Удалить новость? Сообщения в MAX останутся у людей."))) return;
-    try { await call("adm_news", { op: "del", id: b.dataset.nwd }); toast("Удалено"); newsAdmin(box, 0); } catch (x) { fail(x); }
-  }));
-  if ((again || 0) < 40 && r.news.some((n) => n.sent && !n.sent.done)) setTimeout(() => { if (box.isConnected) newsAdmin(box, (again || 0) + 1); }, 4000);
+// Новость на «Моём ящике»: закреплённая — карточкой над лентой ящиков, обычная — одной строкой
+function nwHome(n, un) {
+  if (!n || sget(LS, "jm_news_hide") === String(n.id)) return "";
+  const nu = !n.seen && sget(LS, "jm_news_seen") !== n.id, x = '<button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button>";
+  const pill = nu ? '<span class="pill">' + (un > 1 ? un + " " + plural(un, "новая", "новые", "новых") : "новое") + "</span>" : "";
+  const when = "<small>" + mtime(new Date(n.ts * 1000).toISOString()) + "</small>", u = nwImg(n.cv);
+  if (!n.pin) return '<div class="card nwc1 ' + nwCls(n) + '" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic(nwk(n)[1]) + '</span><span class="t"><b data-noen>' + e(newsT(n.t)) + "</b>" + pill + when + '</span><span class="nwgo">' + ic("chev") + "</span>" + x + "</div>";
+  const bt = nwBlocks(n.b).find((b) => b.k === "btn" && nwBtnOk(b.g));
+  return '<div class="card nzpin ' + nwCls(n) + '" id="mynews" role="link" tabindex="0" data-nw="' + e(n.id) + '"><span class="nzi">' + (u ? '<img src="' + u + '" alt="">' : e(nwEmo(n))) + '</span><div class="t"><div class="nzph">' + nwBadge(n) + when + pill + "</div><b data-noen>" + e(newsT(n.t)) + "</b><p data-noen>" + e(nwLead(n.b)) + '</p></div><div class="nzpa">' + (bt ? '<button type="button" class="nzb" data-noen data-ng="' + e(bt.g) + '">' + e(bt.t) + ic("chev") + "</button>" : '<span class="nzb gh">Подробнее' + ic("chev") + "</span>") + "</div>" + x + "</div>";
 }
 // Последний вход: [время, откуда] или null
 function seenBest(s) {
@@ -9599,7 +9735,7 @@ async function qrSheet(link) {
 }
 const dur = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor((sec % 86400) / 3600), mm = Math.floor((sec % 3600) / 60); return d ? d + " дн." + (hh ? " " + hh + " ч" : "") : hh ? hh + " ч " + mm + " мин" : mm + " мин"; };
 // Полоска хода для действий, которые идут дольше секунды
-const QUIET = ["adm_users", "myqr", "myconn", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
+const QUIET = ["newsact", "adm_users", "myqr", "myconn", "reglinkchk", "regmeta", "regcheck", "regsug", "me", "dash", "adm_health", "adm_events", "boxes", "adm_users", "my", "box", "adm_jobst", "my_more", "box_more", "myfolders", "mymails"];
 const BUSYTXT = { adm_regok: "Создаю ящик…", adm_pass: "Меняю пароль…", mypass: "Меняю пароль…", myapp: "Создаю пароль для телефона…", adm_invadd: "Создаю приглашение…", adm_send: "Сохраняю…", profile: "Готовлю профиль…", adm_boxadd: "Создаю ящик…", mysig: "Сохраняю подпись…", adm_regmode: "Сохраняю…", mymail: "Открываю письмо…", mymailact: "Секунду…", regdo: "Создаю ящик…", reglink: "Проверяю…", myclean: "Удаляю письма…", myappdel: "Отключаю устройство…", mynotme: "Меняю пароль…", myask: "Отправляю…", myqr: "Готовлю QR-код…", mywprefs: "Сохраняю…", myschedx: "Секунду…" };
 const JOBTXT = { health: "Запускаю проверку…", testsend: "Проверяю Яндекс, Mail.ru и Gmail…", testru: "Проверяю Яндекс, Mail.ru и Gmail…", backup: "Запускаю бэкап…", synccerts: "Передаю сертификаты…", sslrenew: "Продлеваю сертификат…", update: "Запускаю обновление…", selfupdate: "Запускаю обновление JS Mail…" };
 let BUSYN = 0;
@@ -10284,6 +10420,10 @@ const ENR = [
   [/^Общий ящик (.+)$/, "Shared mailbox $1"],
 
 ];
+// Новости и редактор новостей
+Object.assign(EN, { "Вид новости": "News type", "Жирный (Ctrl+B)": "Bold (Ctrl+B)", "Курсив (Ctrl+I)": "Italic (Ctrl+I)", "Ссылка (Ctrl+K)": "Link (Ctrl+K)", "Зачёркнутый": "Strikethrough", "Заголовок": "Title", "Заголовок раздела": "Section heading", "Закрепить до": "Pin until", "Картинка": "Image", "Кнопка": "Button", "Нравится": "Like", "Полезно": "Useful", "Ура": "Hooray", "Плашка «Важно»": "Highlighted note", "Разделитель": "Divider", "Текст новости": "News text", "Эмодзи": "Emoji", "🙂 Эмодзи": "🙂 Emoji", "Текст новости. Картинку можно вставить или перетащить сюда.": "News text. Paste an image or drop it here.", "Найти ящик: имя или адрес": "Find a mailbox: name or address", "Не прочитано": "Unread", "Придёт только вам в MAX": "Only you will get it in MAX", "Рассылка в MAX": "Sent to MAX", "Сколько пользователей нажали кнопку в новости": "How many users pressed the button in the news", "Сколько пользователей открыли новость": "How many users opened the news", "Без звука": "Silent", "Важно": "Important", "Обновление": "Update", "Работы": "Maintenance", "Праздник": "Holiday", "Вид и темы": "Look and themes", "Всем": "Everyone", "Домену": "A domain", "Выбранным": "Selected", "Вставить": "Insert", "Выберите хотя бы один ящик.": "Pick at least one mailbox.", "Выберите домен.": "Pick a domain.", "Новость увидят все пользователи.": "All users will see the news.", "Остальные новость не увидят — ни в приложении, ни в MAX.": "Nobody else will see it, neither in the app nor in MAX.", "Закрепить вверху «Моего ящика»": "Pin at the top of “My mailbox”", "крупной карточкой до выбранного дня": "as a large card until the chosen day", "Из истории версий": "From the version history", "Кнопка в новости": "Button in the news", "Кому показать": "Who sees it", "Куда ведёт": "Where it leads", "Надпись": "Label", "Настройка на устройстве": "Device setup", "Новая новость": "New post", "Изменить новость": "Edit post", "Опубликовать": "Publish", "Показ и рассылка": "Display and sending", "Правила для писем": "Mail rules", "Приложение": "App", "Прислать себе": "Send to me", "Разослать в MAX": "Send to MAX", "Разослать ещё раз в MAX": "Send to MAX again", "Ссылка на сайт": "Website link", "Телефон": "Phone", "Уведомления и автоответ": "Notifications and auto-reply", "закреплено": "pinned", "изменено": "edited", "придёт тихо, не разбудит": "arrives quietly", "только в приложении": "app only", "⚠️ Важно": "⚠️ Important", "🎉 Обновление": "🎉 Update", "🛠 Плановые работы": "🛠 Maintenance", "Загружается…": "Uploading…", "бот не подключён": "bot not connected", "Восстановлен черновик": "Draft restored", "Нужны заголовок и текст": "A title and text are needed", "Новость изменена": "Post updated", "Новость опубликована": "Post published", "Опубликовано — рассылка пошла": "Published, sending started", "Выберите, кому показать новость": "Choose who sees the news", "Картинка ещё загружается — секунду": "The image is still uploading", "Что нового — из истории версий": "What’s new, from the version history", "Собрать новость": "Create the post", "Отмечена последняя версия. Уберите лишнее — текст потом можно править.": "The latest version is selected. Remove what you don’t need; the text can be edited later.", "Нужна ссылка, начинающаяся с https://": "The link must start with https://", "Напишите, что будет на кнопке": "Enter the button label" });
+ENR.push([/^(\d{1,2}) (января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)( \d{4})?$/, (m, d, x, y) => d + " " + ENM[x] + (y || "")], [/^закреплена до (.+)$/, (m, x) => "pinned until " + enTr(x)], [/^открыли (\d+)$/, "opened by $1"], [/^нажали кнопку (\d+)$/, "button pressed by $1"],
+  [/^в MAX: (\d+) из (\d+)(?:, не дошло (\d+))?$/, (m, a, b, c) => "in MAX: " + a + " of " + b + (c ? ", failed " + c : "")], [/^рассылается… (\d+) из (\d+)$/, "sending… $1 of $2"], [/^(\d+) пользовател(?:ь|я|ей)( · изменения увидят и без рассылки)?$/, (m, n, x) => n + (n === "1" ? " user" : " users") + (x ? " · edits show without sending" : "")], [/^(\d+) нов(?:ая|ые|ых)$/, "$1 new"], [/^выбрано: (\d+)$/, "selected: $1"], [/^(\d+) пункт(?:а|ов)?$/, (m, n) => n + (n === "1" ? " item" : " items")], [/^Показать все: (\d+)$/, "Show all: $1"]);
 // Перевод строки: словарь, правила, «метка: значение», части через « · »
 function enTr(s) {
   if (!s || !/[а-яё]/i.test(s)) return s;
@@ -10328,7 +10468,7 @@ const FLAG = {
 };
 const langSeg = () => '<div class="lbl" data-noen>Язык · Language</div><div class="seg fit lgseg" data-noen>' + [["ru", "Русский"], ["en", "English"]].map(([k, t]) => '<button class="' + (LANG === k ? "on" : "") + '" data-lang="' + k + '">' + FLAG[k] + t + "</button>").join("") + "</div>";
 const langBind = (M) => M.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
-Object.assign(EN, { "Скоро": "Coming up", "весь день": "all day", "идёт сейчас": "happening now", "Без названия": "Untitled", "Последние вложения": "Recent attachments", "Открыть письмо": "Open the message", "Открыть этот ящик": "Open this mailbox", "люди: прочитано": "people: all read", "Завтра": "Tomorrow", "Понедельник": "Monday", "Вторник": "Tuesday", "Среда": "Wednesday", "Четверг": "Thursday", "Пятница": "Friday", "Суббота": "Saturday", "Воскресенье": "Sunday",
+Object.assign(EN, { "Лента ящиков": "Mailbox bar", "Переключатель": "Switcher", "Цветные карточки": "Color cards", "Вкладки": "Tabs", "Кружки": "Circles", "Добавить свой ящик на другом домене": "Add your mailbox on another domain", "Скоро": "Coming up", "весь день": "all day", "идёт сейчас": "happening now", "Без названия": "Untitled", "Последние вложения": "Recent attachments", "Открыть письмо": "Open the message", "Открыть этот ящик": "Open this mailbox", "люди: прочитано": "people: all read", "Завтра": "Tomorrow", "Понедельник": "Monday", "Вторник": "Tuesday", "Среда": "Wednesday", "Четверг": "Thursday", "Пятница": "Friday", "Суббота": "Saturday", "Воскресенье": "Sunday",
   "Непрочитанные письма от людей": "Unread mail from people", "Письма от людей прочитаны": "All mail from people is read", "Показать сегодняшние письма": "Show today's mail", "Место по папкам: что сколько занимает": "Space by folder", "Непрочитанные": "Unread" });
 Object.assign(EN, { "Люди": "People", "Рассылки": "Newsletters", "свернуть": "collapse", "Всё прочитано": "All read", "Писем от людей нет": "No mail from people", "Рассылок нет": "No newsletters", "Остальные письма — на вкладке «Все».": "Other mail is on the “All” tab.",
   "Сегодня": "Today", "занято": "used", "Другой ящик": "Other mailbox", "Другие ящики": "Other mailboxes", "писем пока нет": "no mail yet", "Плановые работы": "Scheduled maintenance", "Идут работы на сервере": "Maintenance in progress",
@@ -14605,7 +14745,8 @@ async function vMy() {
   // Широкий экран — две ровные колонки: слева ящик, новости, проверка и место; справа письма
   const TWO = wide() && window.innerWidth >= 1200;
   // Новость — одной строкой: заголовок и «→»; крестик прячет её до следующей новости
-  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) nwH = '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><b>" + e(newsT(d.news.t)) + "</b>" + (sget(LS, "jm_news_seen") !== d.news.id ? '<span class="pill">новое</span>' : "") + '<small>' + mtime(new Date(d.news.ts * 1000).toISOString()) + '</small></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
+  const nwN = nwHome(d.news, d.newsun);
+  if (nwN && d.news.pin) h = '<div id="mypin">' + nwN + "</div>" + h; else nwH = nwN;
   hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6"], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
@@ -14649,11 +14790,11 @@ async function vMy() {
       if (acc !== r.main && !$("#mmain")) bk.insertAdjacentHTML("afterend", '<button id="mmain" style="--c:#f59e0b"><b>' + ic("star") + "</b><span>Сделать основным</span></button>");
       if ($("#mmain")) $("#mmain").onclick = () => accMain(acc);
     }
-    accStrip($("#myaccs"), r.list);
     // Адрес уже на ленте ящиков — на карточке его не повторяем
     sset(LS, "jsm_multi", r.list.length > 1 ? "1" : ""); $("#mcard").classList.toggle("multi", r.list.length > 1);
     othBoxes($("#myoth"), r.list);
     const f0 = $("#mcard .mcf"); if (f0) f0.style.cssText = r.list.length > 1 ? toneCss(accTone(r.list, acc)) : "";
+    accStrip($("#myaccs"), r.list);
   }).catch(() => null);
   const [x, f] = await Promise.all([pMore, pFold]);
   if (!$("#myfeed") || M !== $("#main")) return;
@@ -14760,8 +14901,8 @@ async function vMy() {
   if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   if ($("#myans")) $("#myans").onclick = () => askAdmin();
   if ($("#mynews")) {
-    $("#mynews").onclick = (ev) => { ev.preventDefault(); if (ev.target.closest("#nwx")) { sset(LS, "jm_news_hide", String(d.news.id)); const c = $("#mynews"); c.classList.add("out"); setTimeout(() => c.remove(), 220); return; } newsPage(); };
-    $("#mynews").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) newsPage(); };
+    $("#mynews").onclick = (ev) => { ev.preventDefault(); if (ev.target.closest("#nwx")) { sset(LS, "jm_news_hide", String(d.news.id)); const c = $("#mynews"); c.classList.add("out"); setTimeout(() => c.remove(), 220); return; } newsPage(d.news.id); };
+    $("#mynews").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) newsPage(d.news.id); };
   }
   if ($("#mcgo")) $("#mcgo").onclick = (ev) => { ev.stopPropagation(); mailsPage(); };
   if ($("#mcun")) $("#mcun").onclick = (ev) => { ev.stopPropagation(); mailsPage("", undefined, { p: true }); };
@@ -14857,6 +14998,7 @@ function looksHtml() {
   return '<div class="card" id="pflook"><h2>' + ic("sun") + " Оформление</h2>" + looksPv() + '<div class="seg fit thseg">' + [["", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"], ["time", "По времени", "clock"]].map(([k, t, i]) => '<button class="' + ((PREF.theme || "") === k ? "on" : "") + '" data-th="' + k + '">' + ic(i) + "<span>" + t + "</span></button>").join("") + "</div>" + skinHtml() +
     '<div class="lbl">Цвет · <b class="acn">' + ACCN[acc] + '</b></div><div class="accs">' + Object.keys(ACC).filter((k) => k !== "xmas" || acc === k).map((k) => '<button class="' + (acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')">' + (acc === k ? ic("check") : "") + "</button>").join("") + "</div>" +
     bgHtml() + segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) +
+    mbvHtml() +
     '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Картинки в письмах</div><div class="seg fit">' + [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]].map(([k, t]) => '<button class="' + ((PREF.mimg === "0" ? "0" : "") === k ? "on" : "") + '" data-mi="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
@@ -16777,8 +16919,7 @@ function myBoxes() {
     else await Promise.all(L.map((x) => call0("my", x.a ? { acc: x.a } : undefined).then((y) => { const b = y.box || {}; x.un = b.unread || 0; x.used = b.used || 0; x.q = b.q || 0; }).catch(() => null)));
     MYMAIN = r.main || "";
     if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
-    // Основной — первым в ленте и списках
-    L.sort((x, y) => (y.a === MYMAIN) - (x.a === MYMAIN));
+    accSort(L);
     return { list: L, sug: r.sug || [], adm: !!r.adm, main: MYMAIN };
   }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false, fail: true }; });
   return MYB.p;
@@ -16794,42 +16935,95 @@ function accTone(L, a) {
 }
 function toneCss(t) { if (!t) return ""; const c = t.split(","); return "--acc:" + c[0] + ";--acc2:" + c[1] + ";--acc3:" + c[2] + ";--glow:" + c[0] + "66"; }
 const accAddr = (x) => x.a || myBox();
-function accPick(a) {
+async function accPick(a) {
   hap("s");
   if (a === MYACC && TAB === "my") return;
   accSet(a); hdrAcc();
-  if (TAB === "my") vMy().catch(fail); else go("my");
+  if (TAB !== "my") return go("my");
+  // Выбор в ленте меняется сразу, прежний ящик виден, пока не пришёл новый: замена — одним кадром
+  const st = document.querySelector("#myaccs .myaccs"), mn = $("#main"), ax = a ? { acc: a } : undefined;
+  if (st) accSel(st, a, true);
+  mn.classList.add("swt");
+  await Promise.allSettled(preMulti([["my", ax], ["my_more", ax], ["myfolders", ax]]));
+  if (TAB !== "my" || MYACC !== a) return;
+  mn.classList.add("still");
+  try { await vMy(); } catch (x) { fail(x); } finally { mn.classList.remove("still", "swt"); }
 }
-// Лента «Мои ящики» над карточкой: адрес, непрочитанные, место; нажатие — переключить страницу
+// Порядок ящиков: свой (перетащили) или основной первым
+function accSort(L) {
+  const o = Array.isArray(PREF.mbo) ? PREF.mbo : [], ix = (x) => { const i = o.indexOf(accAddr(x).toLowerCase()); return i < 0 ? 99 : i; };
+  return L.sort((x, y) => ix(x) - ix(y) || (y.a === MYMAIN) - (x.a === MYMAIN));
+}
+// Выбранный ящик в ленте; «таблетка» переезжает к нему, а если лента тем временем перерисована — продолжает путь
+function accSel(st, a, move) {
+  const old = st.querySelector(".myac.on"), nw = [...st.querySelectorAll(".myac:not(.add)")].find((b) => b.dataset.acc === a), p = st.querySelector(".mysl");
+  if (move && old && nw && old !== nw) accSel.m = { x: old.offsetLeft, w: old.offsetWidth, t: performance.now() };
+  st.querySelectorAll(".myac:not(.add)").forEach((b) => { b.classList.toggle("on", b === nw); if (b === nw) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+  if (!nw || !p) return;
+  const to = { transform: "translateX(" + nw.offsetLeft + "px)", width: nw.offsetWidth + "px" }, m = accSel.m, dt = m ? performance.now() - m.t : 999;
+  p.style.setProperty("--slc", nw.style.getPropertyValue("--acc") || "var(--acc)"); Object.assign(p.style, to);
+  if (dt < 280 && !RMO() && p.animate) p.animate([{ transform: "translateX(" + m.x + "px)", width: m.w + "px" }, to], { duration: 280, easing: "cubic-bezier(.3,.8,.3,1)" }).currentTime = dt;
+}
+// Перетащить ящик на другое место: мышью — сразу, пальцем — после удержания. Порядок помнит устройство
+function accDrag(st, L) {
+  const C = [...st.querySelectorAll(".myac:not(.add)")];
+  C.forEach((b, i) => {
+    let on = false, sx = 0, sy = 0, tm = 0, k = i, pid = null;
+    const step = b.offsetWidth + (parseFloat(getComputedStyle(st).columnGap) || 0);
+    const start = () => { on = true; st.classList.add("drgn"); b.classList.add("drg"); hap("i", "light"); };
+    const stop = (save) => {
+      clearTimeout(tm); pid = null; document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel);
+      if (!on) return;
+      on = false; st.classList.remove("drgn"); b.classList.remove("drg"); C.forEach((c) => (c.style.transform = ""));
+      b.dataset.drag = "1"; setTimeout(() => delete b.dataset.drag, 60);
+      if (!save || k === i) return;
+      const o = C.map((c) => c.dataset.acc); o.splice(k, 0, o.splice(i, 1)[0]);
+      PREF.mbo = o.map((a) => (a || myBox()).toLowerCase()); savePrefs(); hap("s"); accSort(L); accStrip(st.parentNode, L);
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== pid) return;
+      const dx = ev.clientX - sx;
+      if (!on) { if (ev.pointerType === "mouse" ? Math.abs(dx) > 6 : false) start(); else { if (Math.hypot(dx, ev.clientY - sy) > 8) stop(false); return; } }
+      b.style.transform = "translateX(" + dx + "px)";
+      const mid = b.offsetLeft + b.offsetWidth / 2 + dx;
+      k = C.filter((c, j) => j !== i && c.offsetLeft + c.offsetWidth / 2 < mid).length;
+      C.forEach((c, j) => { if (j !== i) c.style.transform = j > i && j <= k ? "translateX(-" + step + "px)" : j < i && j >= k ? "translateX(" + step + "px)" : ""; });
+    };
+    const up = (ev) => { if (ev.pointerId === pid) stop(true); }, cancel = (ev) => { if (ev.pointerId === pid) stop(false); };
+    b.addEventListener("pointerdown", (ev) => {
+      if (ev.button || ev.target.closest("[data-main]") || pid !== null) return;
+      pid = ev.pointerId; sx = ev.clientX; sy = ev.clientY; k = i;
+      if (ev.pointerType !== "mouse") tm = setTimeout(start, 380);
+      document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", cancel);
+    });
+    b.addEventListener("touchmove", (ev) => { if (on) ev.preventDefault(); }, { passive: false });
+    b.addEventListener("contextmenu", (ev) => { if (on) ev.preventDefault(); });
+    b.addEventListener("dragstart", (ev) => ev.preventDefault());
+  });
+}
+// Лента «Мои ящики»: вид — из «Оформления» (PREF.mbv); нажатие — переключить страницу
+const MBV = { "": "Переключатель", card: "Цветные карточки", tab: "Вкладки", dot: "Кружки" };
+// Выбор вида в «Оформлении» — картинками; виден, когда ящиков больше одного
+const mbvHtml = () => (sget(LS, "jsm_multi") !== "1" ? "" : '<div class="lbl">Лента ящиков</div><div class="skins mbs">' + Object.keys(MBV).map((k) => { const on = (MBV[PREF.mbv] ? PREF.mbv : "") === k; return '<button type="button" class="' + (on ? "on" : "") + '" data-lkp="mbv" data-v="' + k + '" aria-pressed="' + on + '"><i class="skp mbp p-' + (k || "seg") + '"><em></em><em></em><em></em></i><span>' + MBV[k] + "</span></button>"; }).join("") + "</div>");
 function accStrip(host, L) {
   if (!host) return;
   if (L.length < 2) { host.innerHTML = ""; return; }
-  host.innerHTML = '<div class="myaccs">' + L.map((x) => {
-    const a = accAddr(x);
-    // Компактно: домен, адрес, счётчик; основной — закрашенная звёздочка (место — на карточке ящика ниже)
-    return '<button class="myac' + (x.a === MYACC ? " on" : "") + '" data-acc="' + e(x.a) + '" style="' + toneCss(accTone(L, x.a)) + '"' + (x.a === MYACC ? ' aria-current="true"' : "") + ">" +
-      avatar(x.a ? x.name || a : ME.name || a, a) + '<span class="t"><b>' + e(a.split("@")[1]) + "</b><small>" + e(a) + "</small></span>" +
-      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : "") +
-      '<span class="myst' + (x.a === MYMAIN ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (x.a === MYMAIN ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (x.a === MYMAIN ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
-  }).join("") + '<button class="myac add" data-acc="@add">' + ic("plus") + '<span class="t"><b>Добавить</b><small>свой ящик на другом домене</small></span></button></div>' +
-    // Точки вместо полосы прокрутки: видно, сколько карточек и где вы; нажатие — к карточке
-    '<div class="myacdots" aria-hidden="true">' + L.concat([0]).map((_, i) => '<i data-di="' + i + '"></i>').join("") + "</div>";
-  const on = host.querySelector(".myac.on"), st = host.firstChild;
+  const v = MBV[PREF.mbv] ? PREF.mbv : "", ok = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.300l2 2L8 3"/></svg>';
+  host.innerHTML = '<div class="myaccs v-' + (v || "seg") + '"><i class="mysl"></i>' + L.map((x) => {
+    const a = accAddr(x), i = a.indexOf("@"), main = x.a === MYMAIN;
+    return '<button class="myac" data-acc="' + e(x.a) + '" title="' + e(a) + '" style="' + toneCss(accTone(L, x.a)) + '"><span class="mav">' + avatar(x.a ? x.name || a : ME.name || a, a) +
+      (x.un ? '<span class="cnt" title="Непрочитанные во «Входящих»">' + (x.un > 99 ? "99+" : x.un) + "</span>" : '<span class="mok" title="Всё прочитано">' + ok + "</span>") + '</span><span class="t"><b>' + e(a.slice(0, i)) + "</b><small>" + e(a.slice(i)) + "</small></span>" +
+      '<span class="myst' + (main ? " on" : "") + '" role="button" tabindex="0" data-main="' + e(x.a) + '" title="' + (main ? "Основной ящик — открывается первым" : "Сделать основным") + '" aria-label="' + (main ? "Основной ящик" : "Сделать основным") + '">' + ic("star") + "</span></button>";
+  }).join("") + '<button class="myac add" data-acc="@add" title="Добавить свой ящик на другом домене" aria-label="Добавить свой ящик на другом домене">' + ic("plus") + "</button></div>";
+  const st = host.firstChild;
+  accSel(st, MYACC, false);
+  const on = st.querySelector(".myac.on");
   if (on && on.offsetLeft + on.offsetWidth > st.clientWidth) st.scrollLeft = on.offsetLeft - 12;
-  const dots = host.querySelector(".myacdots"), cards = [...st.querySelectorAll(".myac")];
-  const dsync = () => {
-    const over = st.scrollWidth > st.clientWidth + 4; dots.hidden = !over; if (!over) return;
-    const x = st.scrollLeft + st.clientWidth / 2;
-    let k = 0; cards.forEach((c, i) => { if (c.offsetLeft <= x) k = i; });
-    if (st.scrollLeft + st.clientWidth >= st.scrollWidth - 4) k = cards.length - 1;
-    dots.querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i === k));
-  };
-  st.addEventListener("scroll", () => requestAnimationFrame(dsync), { passive: true });
-  dots.querySelectorAll("[data-di]").forEach((d) => (d.onclick = () => { const c = cards[+d.dataset.di]; if (c) st.scrollTo({ left: c.offsetLeft - 12, behavior: "smooth" }); }));
-  // Сразу, до показа: точки, спрятанные позже, сдвигали страницу
-  dsync();
+  // «Вкладка» — цвета карточки приветствия под ней
+  const mf = document.querySelector("#mcard .mcf");
+  if (v === "tab" && on && mf) { const c = /rgba?\([^)]*\)/.exec(getComputedStyle(mf).backgroundImage); if (c) on.style.setProperty("--tab", c[0]); }
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = (ev) => {
-    if (ev.target.closest("[data-main]")) return;
+    if (b.dataset.drag || ev.target.closest("[data-main]")) return;
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); vMy().catch(() => null); });
     accPick(b.dataset.acc);
   }));
@@ -16838,6 +17032,7 @@ function accStrip(host, L) {
     s.onclick = go1;
     s.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") go1(ev); };
   });
+  accDrag(st, L);
 }
 // Сделать ящик основным: открывается первым на новом устройстве и стоит первым в списках
 async function accMain(a) {
@@ -16874,6 +17069,431 @@ function accSheet(L) {
     if (b.dataset.acc === "@add") return linkSheet(() => { MYB.p = null; hdrAcc(); if (TAB === "my") vMy().catch(() => null); });
     accPick(b.dataset.acc);
   }));
+}
+// ---------- Редактор новостей: пишется сразу в готовом виде, рядом — живой просмотр (приложение, телефон, MAX).
+// Хранится по-прежнему текстом с простой разметкой (02-news.js): её понимают бот, старые новости и поиск
+const NWEM = ["📣", "🎉", "✅", "⚠️", "🛠", "🔒", "📮", "📱", "💡", "🗓", "⏰", "🚀", "❤️", "🙏", "👋", "🔥", "🎄", "🎁", "☀️", "🌙", "📎", "🧹", "🩺", "⭐"];
+const NWTPL = [
+  ["🛠 Плановые работы", "Плановые работы", "**Когда:** 20 декабря, 23:00–23:30 (мск)\n\nПочта может быть недоступна до 30 минут.\n\n> Письма не потеряются — они придут, как только всё заработает.\n\nСпасибо за терпение 🙏", "work"],
+  ["🎉 Обновление", "Новое в почте", "Мы обновили почту.\n\n## Что нового\n- **…** — …\n- **…** — …\n\n[[Открыть почту|mail]]", "upd"],
+  ["⚠️ Важно", "Важно: осторожно, мошенники", "Мы **никогда** не просим пароль от почты в письмах и сообщениях.\n\n## Если пришло такое письмо\n- не отвечайте и не открывайте ссылки\n- нажмите «Это спам»\n- сомневаетесь — напишите администратору\n\n[[Написать администратору|help]]", "warn"],
+];
+// Местное время для поля «когда» и обратно в секунды
+const dtLoc = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const dtTxt = (ts) => { const d = new Date(ts * 1000); return d.getDate() + " " + MONG[d.getMonth()] + " в " + hhmm(d); };
+// Поздравление с Новым годом: готовый текст и 31 декабря, 12:00 — администратор меняет что угодно и подтверждает
+function nyGreet(r, done) {
+  const at = new Date(new Date().getFullYear(), 11, 31, 12, 0);
+  newsEdit(r, null, done, { t: "С Новым годом!", k: "fest", cv: "🎄", b: "Дорогие коллеги и друзья!\n\nПоздравляем вас с наступающим **Новым годом**! Пусть в нём будет больше хороших новостей, а письма приходят только нужные.\n\nСпасибо, что вы с нами! 🎄", at: at > new Date() ? at : null });
+}
+// Содержимое редактора → текст с разметкой
+function nwMd(root) {
+  const BL = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|HR|FIGURE|PRE|SECTION|ARTICLE|TABLE|TBODY|TR|TD)$/, out = [];
+  // Знаки разметки — вокруг слова без крайних пробелов и отдельно на каждой строке
+  const mark = (x, m) => x.split("\n").map((l) => { const k = /^(\s*)(.*?)(\s*)$/.exec(l); const v = k[2].split(m).join(""); return v ? k[1] + m + v + m + k[3] : l; }).join("\n");
+  const inl = (n) => {
+    let s = "";
+    n.childNodes.forEach((c) => {
+      if (c.nodeType === 3) { s += c.data.replace(/\u00a0/g, " ").replace(/[\u200b\ufeff]/g, "").replace(/\s*\n\s*/g, " "); return; }
+      if (c.nodeType !== 1) return;
+      const g = c.tagName;
+      if (g === "BR") { s += "\n"; return; }
+      let x = inl(c);
+      if (BL.test(g)) { s += (s && !s.endsWith("\n") ? "\n" : "") + x + "\n"; return; }
+      if (!x.trim()) { s += x; return; }
+      const cs = c.style || {}, w = cs.fontWeight;
+      if (g === "CODE") { s += mark(x, "`"); return; }
+      if (g === "A" && /^https:\/\//.test(c.getAttribute("href") || "")) {
+        const h = c.getAttribute("href").replace(/\s/g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/"/g, "%22");
+        s += x.trim() === h ? x : "[" + x.replace(/[[\]\n]/g, " ").trim() + "](" + h + ")"; return;
+      }
+      if (/^(S|STRIKE|DEL)$/.test(g) || /line-through/.test(cs.textDecoration || "")) x = mark(x, "~~");
+      if (/^(I|EM)$/.test(g) || cs.fontStyle === "italic") x = mark(x, "__");
+      if (/^(B|STRONG)$/.test(g) || w === "bold" || +w >= 600) x = mark(x, "**");
+      s += x;
+    });
+    return s;
+  };
+  // Соседние куски одного оформления — одним: «**а****б**» → «**аб**»
+  const txt = (n) => inl(n).replace(/\*\*\*\*|____|~~~~/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
+  const one = (n) => txt(n).replace(/\s*\n\s*/g, " ");
+  const put = (k, s) => { if (s) out.push({ k: k, s: s }); };
+  const walk = (n) => {
+    let run = null;
+    const flush = () => { if (run) { put("p", txt(run)); run = null; } };
+    n.childNodes.forEach((c) => {
+      const g = c.nodeType === 1 ? c.tagName : "";
+      if (!g || !BL.test(g)) { run = run || document.createElement("p"); run.appendChild(c.cloneNode(true)); return; }
+      flush();
+      if (c.dataset.img) put("img", "![](" + c.dataset.img + ")");
+      else if (c.dataset.g) put("btn", "[[" + c.dataset.t + "|" + c.dataset.g + "]]");
+      else if (g === "HR") put("hr", "---");
+      else if (/^H\d$/.test(g)) put("h", one(c).replace(/\*\*/g, "") && "## " + one(c).replace(/\*\*/g, ""));
+      else if (g === "UL" || g === "OL") c.querySelectorAll("li").forEach((l) => { const y = l.cloneNode(true); y.querySelectorAll("ul,ol").forEach((z) => z.remove()); const v = one(y); if (v) put("li", "- " + v); });
+      else if (g === "BLOCKQUOTE") put("q", txt(c).split("\n").filter((l) => l.trim()).map((l) => "> " + l).join("\n"));
+      else if ([...c.children].some((y) => BL.test(y.tagName))) walk(c);
+      else put("p", txt(c));
+    });
+    flush();
+  };
+  walk(root);
+  return out.reduce((a, b, i) => a + (i ? (out[i - 1].k === "h" || (b.k === "li" && out[i - 1].k === "li") ? "\n" : "\n\n") : "") + b.s, "");
+}
+// Сообщение в MAX — как его соберёт сервер (news_html, news_kb)
+function nwMax(v, host) {
+  const L = v.b.split("\n"), bt = L.map((l) => NWBTN.exec(l)).filter((m) => m && nwBtnOk(m[2])).slice(0, 3);
+  const u = nwImg(v.cv) || (nwBlocks(v.b).find((b) => b.k === "img") || {}).u;
+  const b = L.filter((l) => !NWIMG.test(l) && !NWBTN.test(l)).map((l) => (/^## /.test(l) ? "<b>" + nmd(l.slice(3).replace(/\*\*/g, "")) + "</b>" : /^-{3,}\s*$/.test(l) ? "———" : /^> ?/.test(l) ? "▎ " + nmd(l.replace(/^> ?/, "")) : nmd(l).replace(/^[-*] /, "• "))).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return '<div class="mxb" data-noen>' + (u ? '<img class="mxi1" src="' + u + '" alt="">' : "") + '<div class="mxm">' + nwk(v)[3] + " <b>" + e(v.t) + '</b><br><span class="mxr">━━━ <i>' + e(host) + "</i> ━━━</span><br>" + b.replace(/\n/g, "<br>") + "<br><br><i>Все новости — в мини-приложении, «Мой ящик».</i></div>" +
+    bt.map((m) => '<div class="mxk">' + e(m[1]) + "</div>").join("") + '<div class="mxk2"><div class="mxk">📣 Открыть</div><div class="mxk">📮 Мой ящик</div></div></div>';
+}
+// Картинка: уменьшаем до 1600 точек, грузим на сервер → img/nw-….jpg
+async function nwUpload(f) {
+  if (!/^image\/(jpeg|png|webp|gif|bmp)$/.test(f.type)) throw new Error("Подойдёт картинка: JPEG, PNG или WebP");
+  const src = URL.createObjectURL(f);
+  try {
+    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Картинка не открылась — выберите другую")); i.src = src; });
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    const bl = await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Картинка не открылась — выберите другую"))), "image/jpeg", 0.86));
+    const it = { name: "news.jpg" };
+    await new Promise((ok, no) => upFile(bl, it, () => { if (it.st === "ok") ok(); else if (it.st === "err") no(new Error("Картинка: " + it.err)); }));
+    return (await call("adm_news", { op: "img", f: it.f })).img;
+  } finally { URL.revokeObjectURL(src); }
+}
+// Кнопка новости: надпись и куда ведёт — раздел приложения или ссылка → {t, g}
+function nwBtnAsk() {
+  return new Promise((res) => {
+    const m = sheet("<h3>" + ic("plus") + ' Кнопка в новости</h3><div class="lbl">Надпись</div><input id="nzbt" maxlength="40" autocomplete="off" value="Открыть почту"><div class="lbl">Куда ведёт</div><div class="nzgo">' +
+      Object.keys(NWGO).map((k, i) => '<button type="button" class="chip' + (i ? "" : " on") + '" data-gk="' + k + '">' + e(NWGO[k][0]) + "</button>").join("") + '<button type="button" class="chip" data-gk="">Ссылка на сайт</button></div>' +
+      '<input id="nzbu" type="url" inputmode="url" placeholder="https://" autocapitalize="off" spellcheck="false" hidden><div class="btns"><button id="nzbo">' + ic("ok") + "Вставить</button></div>");
+    const T = m.querySelector("#nzbt"), U = m.querySelector("#nzbu"), c0 = m.close; let k = "mail", typed = false, r = null;
+    m.close = () => { c0(); res(r); };
+    new MutationObserver((l, o) => { if (!m.isConnected) { o.disconnect(); res(r); } }).observe(document.body, { childList: true });
+    T.oninput = () => { typed = true; };
+    m.querySelectorAll("[data-gk]").forEach((b) => (b.onclick = () => {
+      k = b.dataset.gk; hap("s"); m.querySelectorAll("[data-gk]").forEach((x) => x.classList.toggle("on", x === b));
+      U.hidden = !!k; if (!typed) T.value = k ? "Открыть: " + NWGO[k][0].toLowerCase() : "Подробнее"; if (!k) U.focus();
+    }));
+    m.querySelector("#nzbo").onclick = () => {
+      const t = T.value.replace(/[[\]|]/g, " ").trim(), g = k || U.value.trim();
+      if (!t) return toast("Напишите, что будет на кнопке", true);
+      if (!nwBtnOk(g) || /[\]|]/.test(g)) return toast("Нужна ссылка, начинающаяся с https://", true);
+      r = { t: t, g: g }; m.close();
+    };
+  });
+}
+// «Что нового» из истории версий: отмечаем пункты — получается готовая новость
+async function nwFromLog() {
+  const r = await call("adm_news", { op: "log" }), V = r.vers || [];
+  if (!V.length) throw new Error("История версий пока не загрузилась — попробуйте через час");
+  const num = (v) => v.split(".").reduce((a, x) => a * 1000 + (+x || 0), 0), last = r.last ? num(r.last) : 0;
+  const pre = (v, i) => (last ? num(v.v) > last : i === 0);
+  // Длинный пункт — до первой законченной мысли
+  const cut = (s) => { s = s.replace(/\*\*/g, "").trim(); if (s.length <= 170) return s; const k = s.slice(0, 170).search(/[.;](?=[^.;]*$)/); return k > 60 ? s.slice(0, k) : s.slice(0, 170).replace(/\s+\S*$/, "") + "…"; };
+  return new Promise((res) => {
+    const m = sheet("<h3>" + ic("refresh") + ' Что нового — из истории версий</h3><p class="muted">' + (last ? "Отмечено то, что вышло после прошлой такой новости (" + e(r.last) + ")." : "Отмечена последняя версия.") + " Уберите лишнее — текст потом можно править.</p>" +
+      '<div class="nzlog">' + V.map((v, i) => '<div class="nzlv' + (pre(v, i) ? " open" : "") + '"><button type="button" class="nzlh" data-lv="' + i + '" aria-expanded="' + pre(v, i) + '"><b>' + e(v.v) + '</b><span class="muted" data-lc="' + i + '"></span>' + ic("chev") + '</button><div class="nzli">' +
+        v.items.map((x, j) => '<label><input type="checkbox" data-li="' + i + ":" + j + '"' + (pre(v, i) ? " checked" : "") + "><span>" + e(cut(x)) + "</span></label>").join("") + "</div></div>").join("") + "</div>" +
+      '<div class="btns"><button id="nzlo">' + ic("pen") + "Собрать новость</button></div>");
+    const cnt = () => { let n = 0; V.forEach((v, i) => { const c = m.querySelectorAll('[data-li^="' + i + ':"]:checked').length; n += c; m.querySelector('[data-lc="' + i + '"]').textContent = c ? "выбрано: " + c : v.items.length + " " + plural(v.items.length, "пункт", "пункта", "пунктов"); }); m.querySelector("#nzlo").disabled = !n; };
+    m.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = () => { const o = b.parentNode.classList.toggle("open"); b.setAttribute("aria-expanded", String(o)); hap("s"); }));
+    m.querySelectorAll("[data-li]").forEach((c) => (c.onchange = cnt)); cnt();
+    m.querySelector("#nzlo").onclick = () => {
+      const it = [...m.querySelectorAll("[data-li]:checked")].map((c) => { const [i, j] = c.dataset.li.split(":"); return "- " + cut(V[i].items[j]); });
+      m.close(); res({ t: "Что нового в почте", k: "upd", cv: "", ver: r.cur, b: "Мы обновили почту — всё уже работает, делать ничего не нужно.\n\n## Что нового\n" + it.join("\n") + "\n\n[[Открыть почту|mail]]" });
+    };
+  });
+}
+// Кто видит новость: адреса человека против выбора {d, u}
+const nwAud = (a, l) => !a || l.some((x) => (a.u || []).includes(x) || (a.d || []).includes(x.split("@")[1]));
+const nwAudT = (a) => !a ? "всем" : (a.d || []).map((d) => "@" + d).concat((a.u || []).length ? [(a.d || []).length || a.u.length > 1 ? a.u.length + " " + plural(a.u.length, "адрес", "адреса", "адресов") : a.u[0]] : []).join(", ");
+
+function newsEdit(r, n0, done, ps) {
+  const DK = "jsm_nwdraft", dr = n0 || ps || (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })() || {};
+  const mdl = (ME && ME.mdoms) || [], wd = wide();
+  // Как в линии сообщений бота: почтовые домены (больше двух — «+N»), точки — без ссылок
+  const host = (mdl.length ? mdl.slice(0, 2).join(" · ") + (mdl.length > 2 ? " +" + (mdl.length - 2) : "") : (ME && ME.host) || "").replace(/\./g, "․");
+  let K = NWK[dr.k || ""] ? dr.k || "" : "", CV = dr.cv || "", VER = dr.ver || "", AUD = dr.aud ? { d: (dr.aud.d || []).slice(), u: (dr.aud.u || []).slice() } : null;
+  let AM = !AUD ? "all" : AUD.u.length ? "sel" : "dom", PV = "app";
+  const tb = [["b", "Жирный (Ctrl+B)", "<b>Ж</b>"], ["i", "Курсив (Ctrl+I)", "<i>К</i>"], ["s", "Зачёркнутый", "<s>З</s>"], ["a", "Ссылка (Ctrl+K)", ic("link")], 0, ["h", "Заголовок раздела", "<b>H</b>"], ["l", "Список", ic("ul")], ["q", "Плашка «Важно»", ic("quote")], ["r", "Разделитель", "—"], 0, ["p", "Картинка", ic("img")], ["g", "Кнопка", ic("plus") + "<span>Кнопка</span>"], ["e", "Эмодзи", "🙂"]];
+  const pin0 = dr.pin && dr.pin > Date.now() / 1000 ? new Date(dr.pin * 1000) : null;
+  const m = sheet('<div class="nztop"><button type="button" class="ib nzx" data-close aria-label="Закрыть" title="Закрыть">' + ic("x") + "</button><b>" + (n0 ? "Изменить новость" : "Новая новость") + '</b><span class="seg nzsw"><button type="button" class="on" data-pm="0">Текст</button><button type="button" data-pm="1">' + ic("eye") + 'Вид</button></span><span class="sp"></span>' +
+    (r.bot ? '<button type="button" class="sec" id="nwme" title="Придёт только вам в MAX">' + MXI("", "") + "<span>Прислать себе</span></button>" : "") + '<button type="button" id="nwo"></button></div>' +
+    '<div class="nzg"><div class="nzL">' +
+    (n0 ? "" : '<div class="nztp"><button type="button" class="chip" id="nwlog">' + ic("refresh") + "Из истории версий</button>" + NWTPL.map((x, i) => '<button type="button" class="chip" data-tp="' + i + '">' + e(x[0]) + "</button>").join("") + "</div>") +
+    '<div class="nzks" role="radiogroup" aria-label="Вид новости">' + Object.keys(NWK).map((k) => '<button type="button" role="radio" data-nk="' + k + '" class="' + nwCls({ k: k }) + '">' + ic(NWK[k][1]) + NWK[k][0] + "</button>").join("") + "</div>" +
+    '<div class="nzed card" id="nzed"><div id="nzcb"></div><div class="nzcf"><button type="button" class="sec" id="nzcp">' + ic("img") + 'Картинка</button><button type="button" class="sec" id="nzce">🙂 Эмодзи</button><button type="button" class="sec" id="nzcx" hidden>' + ic("x") + "Убрать</button></div>" +
+    '<div class="nwem" id="nwcm" hidden>' + NWEM.map((x) => '<button type="button" data-ce="' + x + '">' + x + "</button>").join("") + "</div>" +
+    '<div class="nzin"><textarea id="nwt" rows="1" maxlength="120" placeholder="Заголовок" aria-label="Заголовок"></textarea>' +
+    '<div class="nwbar" role="toolbar" aria-label="Оформление">' + tb.map((x) => (x ? '<button type="button" data-md="' + x[0] + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + x[2] + "</button>" : "<i></i>")).join("") + "</div>" +
+    '<div class="nwem" id="nwem" hidden>' + NWEM.map((x) => '<button type="button" data-em="' + x + '">' + x + "</button>").join("") + "</div>" +
+    '<div id="nwb" class="nzt" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст новости" data-ph="Текст новости. Картинку можно вставить или перетащить сюда."></div><small id="nwbc" class="muted"></small></div></div>' +
+    '<div class="card nzst"><h2>' + ic("userp") + 'Кому показать</h2><div class="seg nzau"><button type="button" data-am="all">Всем</button>' + (mdl.length > 1 || AM === "dom" ? '<button type="button" data-am="dom">Домену</button>' : "") + '<button type="button" data-am="sel">Выбранным</button></div><div id="nzaub"></div><div class="muted" id="nzaut"></div></div>' +
+    '<div class="card nzst"><h2>' + ic("bell") + "Показ и рассылка</h2>" +
+    tgl("nwp", "Закрепить вверху «Моего ящика»", "крупной карточкой до выбранного дня", !!pin0, "star") + '<div id="nzpw" class="nwat"><input type="date" id="nzpd" aria-label="Закрепить до"></div>' +
+    tgl("nws", n0 ? "Разослать ещё раз в MAX" : "Разослать в MAX", '<span id="nwsn"></span>', !n0 && r.bot, "send") +
+    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "clock") + (n0 || !r.bot ? "" : '<div class="lbl">Когда</div><div class="nwat"><input type="datetime-local" id="nwat" aria-label="Когда отправить"><button type="button" class="sec" id="nwatx">Сразу</button></div><div class="muted">Пусто — сразу. Со временем новость появится и уйдёт в MAX в назначенную минуту.</div>') + "</div></div>" +
+    '</div><div class="nzR"><div class="seg nzpv">' + [["app", "laptop", "Приложение"], ["tel", "phone", "Телефон"], ["max", "send", "MAX"]].map((x) => '<button type="button" data-pv="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") + '</div><div id="nwpv" data-nopv></div></div></div><input type="file" id="nzfi" accept="image/*" hidden>');
+  m.classList.add("nzm");
+  const q = (s) => m.querySelector(s), T = q("#nwt"), B = q("#nwb"), S = q('[data-tg="nws"]'), Q = q('[data-tg="nwq"]'), P = q('[data-tg="nwp"]'), PD = q("#nzpd"), AT = q("#nwat"), FI = q("#nzfi");
+  if (!r.bot) S.disabled = true;
+  const day = (d) => dtLoc(d).slice(0, 10), plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  PD.min = day(new Date()); PD.max = day(plus(365)); PD.value = day(pin0 || plus(7));
+  T.value = dr.t || "";
+  const setB = (b) => { B.innerHTML = nwBody(b, true); };
+  setB(dr.b);
+  let busy = 0, tmr = null;
+  const vals = () => {
+    const v = { t: T.value.replace(/\s+/g, " ").trim(), b: nwMd(B), k: K, cv: CV, ver: VER };
+    if (P.checked && PD.value) v.pin = Math.floor(new Date(PD.value + "T23:59:00").getTime() / 1000);
+    if (AM !== "all") v.aud = AM === "dom" ? { d: AUD ? AUD.d : [], u: [] } : { d: [], u: AUD ? AUD.u : [] };
+    return v;
+  };
+  const mxN = (a) => (r.mx || []).filter((l) => nwAud(a, l)).length || 0;
+  const ppl = (n) => n + " " + plural(n, "пользователь", "пользователя", "пользователей");
+  const btnT = () => { const b = q("#nwo"), at = AT && AT.value && S.checked; b.innerHTML = ic(at ? "clock" : n0 ? "ok" : "send") + (at ? "Запланировать" : n0 ? "Сохранить" : "Опубликовать"); };
+  // Просмотр: та же разметка, что увидят люди
+  const prev = () => {
+    const v = vals(), n = Object.assign({}, v, { t: v.t || (LANG === "en" ? "Title" : "Заголовок"), b: v.b || (LANG === "en" ? "News text" : "Текст новости"), ts: n0 ? n0.ts : AT && AT.value ? new Date(AT.value).getTime() / 1000 : Date.now() / 1000, rx: (n0 && n0.rx) || {} });
+    m.querySelectorAll("[data-pv]").forEach((b) => b.classList.toggle("on", b.dataset.pv === PV));
+    const art = newsItem(n, { pv: true });
+    q("#nwpv").className = "pv-" + PV;
+    q("#nwpv").innerHTML = PV === "max" ? nwMax(n, host) : PV === "tel" ? '<div class="nzph1"><div class="nzps"><span>9:41</span></div><div class="nzpc">' + art + "</div></div>" : art;
+  };
+  const draw = (now) => {
+    const v = vals(), len = v.b.length;
+    q("#nzcb").innerHTML = nwCover(v); q("#nzed").className = "nzed card " + nwCls(v);
+    q("#nzcx").hidden = !CV;
+    m.querySelectorAll("[data-nk]").forEach((b) => { const o = b.dataset.nk === K; b.classList.toggle("on", o); b.setAttribute("aria-checked", String(o)); });
+    T.style.height = "auto"; T.style.height = T.scrollHeight + "px";
+    B.classList.toggle("emp", !v.b);
+    q("#nwbc").textContent = len > 4500 ? len + " из 6000 знаков" + (len > 3000 ? " · в MAX уйдёт начало" : "") : len > 3000 ? "В MAX уйдёт начало, целиком — в приложении" : "";
+    q("#nwbc").classList.toggle("warn", len > 6000);
+    q("#nwsl").hidden = !S.checked; q("#nzpw").hidden = !P.checked;
+    q("#nwsn").textContent = r.bot ? ppl(mxN(v.aud)) + (n0 ? " · изменения увидят и без рассылки" : "") : "бот не подключён";
+    btnT();
+    if (!n0 && !ps) sset(LS, DK, v.t || v.b ? JSON.stringify(v) : "");
+    clearTimeout(tmr); if (now) prev(); else tmr = setTimeout(prev, 160);
+  };
+  // Кому: домены — кнопками, адреса — поиском по ящикам
+  let BX = null;
+  const audDraw = () => {
+    m.querySelectorAll("[data-am]").forEach((b) => b.classList.toggle("on", b.dataset.am === AM));
+    const H = q("#nzaub");
+    if (AM === "all") H.innerHTML = "";
+    else if (AM === "dom") {
+      H.innerHTML = '<div class="nzgo">' + mdl.map((d) => '<button type="button" class="chip' + (AUD.d.includes(d) ? " on" : "") + '" data-ad="' + e(d) + '">@' + e(d) + "</button>").join("") + "</div>";
+      H.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => { const d = b.dataset.ad; AUD.d = AUD.d.includes(d) ? AUD.d.filter((x) => x !== d) : AUD.d.concat(d); hap("s"); audDraw(); draw(); }));
+    } else {
+      H.innerHTML = '<div class="nzgo" id="nzsel">' + AUD.u.map((a) => '<button type="button" class="chip on" data-au="' + e(a) + '" title="Убрать">' + e(a) + ic("x") + "</button>").join("") + '</div><input id="nzaq" placeholder="Найти ящик: имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="nzgo" id="nzfnd"></div>';
+      const I = H.querySelector("#nzaq"), F = H.querySelector("#nzfnd");
+      const find = () => {
+        if (!BX) { F.innerHTML = ""; call("boxes").then((d) => { BX = (d.boxes || []).map((x) => ({ a: String(x.a || "").toLowerCase(), n: x.name || "" })).filter((x) => x.a); if (F.isConnected) find(); }).catch(fail); return; }
+        const s = I.value.trim().toLowerCase(), l = BX.filter((x) => !AUD.u.includes(x.a) && (!s || x.a.includes(s) || x.n.toLowerCase().includes(s))).slice(0, 12);
+        F.innerHTML = l.map((x) => '<button type="button" class="chip" data-aa="' + e(x.a) + '" title="' + e(x.n) + '">' + ic("plus") + e(x.a) + "</button>").join("") || '<span class="muted">Ящик не найден</span>';
+        F.querySelectorAll("[data-aa]").forEach((b) => (b.onclick = () => { AUD.u.push(b.dataset.aa); hap("s"); const v = I.value; audDraw(); q("#nzaq").value = v && ""; draw(); }));
+      };
+      I.oninput = find; find();
+      H.querySelectorAll("[data-au]").forEach((b) => (b.onclick = () => { AUD.u = AUD.u.filter((x) => x !== b.dataset.au); hap("s"); audDraw(); draw(); }));
+    }
+    q("#nzaut").textContent = AM === "all" ? "Новость увидят все пользователи." : (AM === "dom" ? AUD.d : AUD.u).length ? "Остальные новость не увидят — ни в приложении, ни в MAX." : AM === "dom" ? "Выберите домен." : "Выберите хотя бы один ящик.";
+  };
+  m.querySelectorAll("[data-am]").forEach((b) => (b.onclick = () => { AM = b.dataset.am; AUD = AUD || { d: [], u: [] }; hap("s"); audDraw(); draw(); }));
+  // Вставка цельного блока (картинка, кнопка, черта) после строки с курсором; дальше — пустая строка для текста
+  const top = () => { const s = window.getSelection(); let n = s && s.rangeCount ? s.anchorNode : null; if (!n || !B.contains(n) || n === B) return null; while (n.parentNode !== B) n = n.parentNode; return n; };
+  const caret = (el) => { const g = document.createRange(), s = window.getSelection(); g.selectNodeContents(el); g.collapse(false); s.removeAllRanges(); s.addRange(g); };
+  let RNG = null;
+  const keep = () => { const s = window.getSelection(); RNG = s.rangeCount && B.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null; };
+  const back = () => { const s0 = window.getSelection(); if (document.activeElement === B && s0.rangeCount && B.contains(s0.anchorNode)) return; B.focus(); if (RNG && B.contains(RNG.startContainer)) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(RNG); } else if (B.lastChild) caret(B.lastElementChild && !/FIGURE|HR/.test(B.lastElementChild.tagName) && !B.lastElementChild.dataset.g ? B.lastElementChild : B); };
+  const block = (html) => {
+    back();
+    const t = document.createElement("template"); t.innerHTML = html; const el = t.content.firstElementChild, c = top(), p = document.createElement("p"); p.innerHTML = "<br>";
+    if (!c) B.appendChild(el); else if (c.nodeType === 1 && !c.textContent.trim() && !c.dataset.img && !c.dataset.g && c.tagName !== "HR") c.replaceWith(el); else c.after(el);
+    if (!el.nextElementSibling || el.nextElementSibling.dataset.img || el.nextElementSibling.dataset.g) el.after(p);
+    caret(el.nextElementSibling); draw(); el.scrollIntoView({ block: "nearest" });
+    return el;
+  };
+  const addPic = async (f) => {
+    const url = URL.createObjectURL(f), el = block('<figure class="load" contenteditable="false"><img src="' + url + '" alt=""><span>Загружается…</span></figure>');
+    busy++;
+    try { const u = await nwUpload(f); const t = document.createElement("template"); t.innerHTML = nwBody("![](" + u + ")", true); el.replaceWith(t.content.firstElementChild); hap("s"); } catch (x) { el.remove(); fail(x); }
+    busy--; URL.revokeObjectURL(url); if (m.isConnected) draw();
+  };
+  const setCv = async (f) => {
+    q("#nzcb").classList.add("load"); busy++;
+    try { CV = await nwUpload(f); hap("s"); } catch (x) { fail(x); }
+    busy--; q("#nzcb").classList.remove("load"); if (m.isConnected) draw();
+  };
+  const inTag = (tag) => { const c = top(); if (!c) return false; const s = window.getSelection().anchorNode; return !!(s.nodeType === 1 ? s : s.parentNode).closest(tag) && B.contains((s.nodeType === 1 ? s : s.parentNode).closest(tag)); };
+  try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (x) { /* старый браузер */ }
+  const cmd = (c, v) => { back(); document.execCommand(c, false, v); keep(); draw(); state(); };
+  const md = (k) => {
+    if (k === "b") cmd("bold"); else if (k === "i") cmd("italic"); else if (k === "s") cmd("strikeThrough");
+    else if (k === "l") cmd("insertUnorderedList");
+    else if (k === "h") cmd("formatBlock", inTag("h3") ? "p" : "h3");
+    else if (k === "q") { back(); const c = top(), was = c && c.tagName === "BLOCKQUOTE"; if (was) { const p = document.createElement("p"); p.append(...c.childNodes); c.replaceWith(p); caret(p); } else { const b = document.createElement("blockquote"); if (c && c.nodeType === 1 && !c.dataset.img && !c.dataset.g && /^(P|DIV|H3)$/.test(c.tagName)) { b.append(...c.childNodes); c.replaceWith(b); } else if (c) c.after(b); else B.appendChild(b); if (!b.firstChild) b.innerHTML = "<br>"; if (!b.nextElementSibling) { const p = document.createElement("p"); p.innerHTML = "<br>"; b.after(p); } caret(b); } keep(); draw(); state(); }
+    else if (k === "r") block("<hr>");
+    else if (k === "p") { keep(); FI.dataset.to = "txt"; FI.click(); }
+    else if (k === "g") { keep(); nwBtnAsk().then((x) => { if (x) block(nwBody("[[" + x.t + "|" + x.g + "]]", true)); }); }
+    else if (k === "e") q("#nwem").hidden = !q("#nwem").hidden;
+    else if (k === "a") {
+      // Выделение запоминаем: окно ввода забирает фокус у текста
+      keep(); const g = RNG, sel = g && !g.collapsed;
+      askText("Ссылка", "Куда ведёт ссылка — адрес, начинающийся с https://", "https://", "Вставить").then((u) => {
+        if (!u) return;
+        if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
+        RNG = g; back();
+        document.execCommand(sel ? "createLink" : "insertHTML", false, sel ? u.trim() : '<a href="' + e(u.trim()) + '">' + e(u.trim().replace(/^https:\/\//, "")) + "</a>&nbsp;");
+        keep(); draw();
+      });
+    }
+  };
+  // Подсветка кнопок: где сейчас курсор
+  const state = () => {
+    if (!m.isConnected) { document.removeEventListener("selectionchange", state); return; }
+    const s = window.getSelection(); if (!s.rangeCount || !B.contains(s.anchorNode)) return;
+    const on = { b: document.queryCommandState("bold") && !inTag("h3"), i: document.queryCommandState("italic"), s: document.queryCommandState("strikeThrough"), l: inTag("ul"), h: inTag("h3"), q: inTag("blockquote"), a: inTag("a") };
+    m.querySelectorAll("[data-md]").forEach((b) => b.classList.toggle("on", !!on[b.dataset.md]));
+  };
+  document.addEventListener("selectionchange", state);
+  m.querySelectorAll("[data-md], [data-em]").forEach((b) => { b.onmousedown = (ev) => ev.preventDefault(); });
+  m.querySelectorAll("[data-md]").forEach((b) => (b.onclick = () => md(b.dataset.md)));
+  m.querySelectorAll("[data-em]").forEach((b) => (b.onclick = () => { back(); document.execCommand("insertText", false, b.dataset.em); keep(); draw(); }));
+  m.querySelectorAll("[data-ce]").forEach((b) => (b.onclick = () => { CV = b.dataset.ce; q("#nwcm").hidden = true; hap("s"); draw(); }));
+  m.querySelectorAll("[data-nk]").forEach((b) => (b.onclick = () => { K = b.dataset.nk; hap("s"); draw(); }));
+  q("#nzcp").onclick = () => { FI.dataset.to = "cv"; FI.click(); };
+  q("#nzce").onclick = () => { q("#nwcm").hidden = !q("#nwcm").hidden; };
+  q("#nzcx").onclick = () => { CV = ""; hap("s"); draw(); };
+  FI.onchange = () => { const f = FI.files && FI.files[0]; FI.value = ""; if (f) (FI.dataset.to === "cv" ? setCv : addPic)(f); };
+  // Шаблон или история версий поверх написанного — только с согласия
+  const fill = async (get) => {
+    if ((T.value.trim() || nwMd(B)) && !(await ask("Заменить написанное?"))) return;
+    try { const x = await get(); if (!x || !m.isConnected) return; T.value = x.t; K = x.k || ""; CV = x.cv || ""; VER = x.ver || ""; setB(x.b); hap("s"); draw(true); } catch (x) { fail(x); }
+  };
+  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => { const x = NWTPL[+b.dataset.tp]; fill(() => ({ t: x[1], b: x[2], k: x[3] })); }));
+  if (q("#nwlog")) q("#nwlog").onclick = () => fill(nwFromLog);
+  m.querySelectorAll("[data-pv]").forEach((b) => (b.onclick = () => { PV = b.dataset.pv; hap("s"); prev(); }));
+  m.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => { const on = b.dataset.pm === "1"; m.querySelectorAll("[data-pm]").forEach((x) => x.classList.toggle("on", x === b)); m.classList.toggle("pvon", on); if (on) prev(); m.querySelector(".sheet").scrollTop = 0; }));
+  B.addEventListener("click", (ev) => { const x = ev.target.closest(".nzdel"); if (x) { ev.preventDefault(); x.parentNode.remove(); hap("s"); draw(); } });
+  B.addEventListener("keydown", (ev) => {
+    // Enter в пустой строке плашки или после заголовка — обычный абзац
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      const c = top();
+      if (c && c.tagName === "BLOCKQUOTE") {
+        ev.preventDefault();
+        const s = window.getSelection(), g = s.getRangeAt(0).cloneRange(); g.setStart(c, 0);
+        const t = document.createElement("div"); t.appendChild(g.cloneContents());
+        if (!c.textContent.trim() || /<br>\s*$/.test(t.innerHTML)) {
+          const lb = [...c.querySelectorAll("br")].pop(); if (lb && c.textContent.trim()) lb.remove();
+          const p = document.createElement("p"); p.innerHTML = "<br>"; if (c.textContent.trim()) c.after(p); else c.replaceWith(p); caret(p);
+        } else document.execCommand("insertLineBreak");
+        draw(); return;
+      }
+    }
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    const k = { b: "b", i: "i", k: "a" }[ev.key.toLowerCase()] || { KeyB: "b", KeyI: "i", KeyK: "a" }[ev.code];
+    if (k) { ev.preventDefault(); md(k); }
+  });
+  // Вставка: картинка — картинкой, текст — только с нашей разметкой
+  B.addEventListener("paste", (ev) => {
+    const cd = ev.clipboardData; if (!cd) return;
+    ev.preventDefault();
+    const f = [...(cd.files || [])].find((x) => /^image\//.test(x.type)), h = cd.getData("text/html"), t = cd.getData("text/plain");
+    if (f && !(t && h)) { keep(); addPic(f); return; }
+    const d = document.createElement("div"); if (h) d.innerHTML = edClean(h);
+    const x = h ? nwMd(d) : t;
+    if (!/\n/.test(x.trim())) document.execCommand("insertHTML", false, nmd(x.trim()) + (/\s$/.test(x) ? " " : "")); else document.execCommand("insertHTML", false, nwBody(x, true));
+    draw();
+  });
+  const E = q("#nzed");
+  E.addEventListener("dragover", (ev) => { if ([...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); E.classList.add("drop"); } });
+  E.addEventListener("dragleave", (ev) => { if (!E.contains(ev.relatedTarget)) E.classList.remove("drop"); });
+  E.addEventListener("drop", (ev) => {
+    E.classList.remove("drop"); const f = ev.dataTransfer.files && ev.dataTransfer.files[0]; if (!f) return;
+    ev.preventDefault();
+    if (ev.target.closest && ev.target.closest("#nzcb")) return setCv(f);
+    const g = document.caretRangeFromPoint && document.caretRangeFromPoint(ev.clientX, ev.clientY); RNG = g && B.contains(g.startContainer) ? g : null; addPic(f);
+  });
+  B.addEventListener("blur", keep); B.oninput = () => draw();
+  T.oninput = () => { if (/\n/.test(T.value)) T.value = T.value.replace(/\n+/g, " "); draw(); };
+  T.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); if (!B.firstChild) B.innerHTML = "<p><br></p>"; B.focus(); caret(B.firstElementChild || B); } };
+  S.onchange = P.onchange = PD.onchange = () => draw();
+  if (AT) {
+    AT.min = dtLoc(new Date()); if (ps && ps.at) AT.value = dtLoc(ps.at);
+    AT.oninput = () => draw(); q("#nwatx").onclick = () => { AT.value = ""; draw(); };
+  }
+  audDraw(); draw(true); setTimeout(() => { if (m.isConnected) draw(); }, 60);
+  if (!n0 && !ps && (dr.t || dr.b)) toast("Восстановлен черновик");
+  const ready = () => {
+    if (busy) { toast("Картинка ещё загружается — секунду", true); return null; }
+    const v = vals();
+    if (!v.t || !v.b) { toast("Нужны заголовок и текст", true); return null; }
+    if (v.b.length > 6000) { toast("Текст длиннее 6000 знаков — сократите его", true); return null; }
+    if (v.aud && !v.aud.d.length && !v.aud.u.length) { toast("Выберите, кому показать новость", true); q(".nzau").scrollIntoView({ block: "center" }); return null; }
+    return v;
+  };
+  if (q("#nwme")) q("#nwme").onclick = async (ev) => {
+    const v = ready(); if (!v) return;
+    const bt = ev.currentTarget; bt.disabled = true;
+    try { await call("adm_news", Object.assign({ op: "test" }, v)); toast("Отправил вам в MAX — посмотрите, как выглядит"); } catch (x) { fail(x); }
+    bt.disabled = false;
+  };
+  q("#nwo").onclick = async () => {
+    const v = ready(); if (!v) return;
+    const send = S.checked, n = mxN(v.aud);
+    if (send && AT && AT.value) {
+      const ts = Math.floor(new Date(AT.value).getTime() / 1000);
+      if (!(ts > Date.now() / 1000 + 60)) return toast("Это время уже прошло — выберите позже или нажмите «Сразу»", true);
+      if (!(await ask((r.later ? "Уже запланирована новость «" + r.later.t + "» — новая её заменит. " : "") + dtTxt(ts) + " сообщение в MAX получат: " + ppl(n) + ". Запланировать?"))) return;
+      try { await call("adm_news", Object.assign({ op: "sched", at: ts, silent: Q.checked }, v)); if (!ps) sset(LS, DK, ""); m.close(); hap("n", "success"); toast("Запланировано: " + dtTxt(ts)); done(); } catch (x) { fail(x); }
+      return;
+    }
+    if (send && !(await ask((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + n + " " + plural(n, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?"))) return;
+    const bt = q("#nwo"); bt.disabled = true;
+    try {
+      await call("adm_news", Object.assign({ op: n0 ? "edit" : "add", send: send, silent: Q.checked }, v, n0 ? { id: n0.id } : {}));
+      if (!n0) sset(LS, DK, "");
+      m.close(); hap("n", "success"); toast(n0 ? "Новость изменена" : send ? "Опубликовано — рассылка пошла" : "Новость опубликована"); done();
+    } catch (x) { fail(x); bt.disabled = false; }
+  };
+  if (wd && !dr.t) setTimeout(() => T.focus(), 80);
+}
+// Карточка «Новости» у администратора: что опубликовано, кому, сколько открыли и как прошла рассылка
+async function newsAdmin(box, again) {
+  let r;
+  try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
+  const now = Date.now() / 1000, rn = (n) => NWRX.filter((x) => (n.rx || {})[x[0]]).map((x) => x[1] + " " + n.rx[x[0]]).join("  ");
+  const sent = (n) => !n.sent ? "только в приложении" : n.sent.done ? "в MAX: " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
+  const st = (icn, t, tip, cl) => '<span class="' + (cl || "") + '" title="' + e(tip) + '">' + ic(icn) + e(t) + "</span>";
+  const row = (n) => {
+    const s = n.st || {}, hb = nwBlocks(n.b).some((b) => b.k === "btn");
+    return '<div class="nzar ' + nwCls(n) + '"><span class="nzi">' + (nwImg(n.cv) ? '<img src="' + nwImg(n.cv) + '" alt="" loading="lazy">' : e(nwEmo(n))) + '</span><div class="t"><b data-noen>' + e(newsT(n.t)) + '</b><div class="muted">' + nwk(n)[0] + " · " + nwDate(n.ts) + (n.aud ? " · " + e(nwAudT(n.aud)) : "") + (n.pin > now ? " · закреплена до " + nwDate(n.pin) : "") + '</div><div class="nzs">' +
+      st("eye", "открыли " + (s.v || 0), "Сколько пользователей открыли новость") + (hb ? st("ok", "нажали кнопку " + (s.c || 0), "Сколько пользователей нажали кнопку в новости") : "") +
+      st("send", sent(n), "Рассылка в MAX", n.sent && n.sent.done && n.sent.bad ? "bad" : "") + (rn(n) ? "<span>" + rn(n) + "</span>" : "") + "</div>" + (n.sent && !n.sent.done ? '<div class="nwdl"><i class="ok" style="width:' + Math.round((n.sent.ok / Math.max(1, n.sent.tot)) * 100) + '%"></i></div>' : "") +
+      '</div><div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>";
+  };
+  const all = newsAdmin.all, L = all ? r.news : r.news.slice(0, 6);
+  box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
+    (r.later ? '<div class="nwlt"><span class="tic">' + ic("clock") + '</span><div class="t"><b>' + e(r.later.t) + '</b><div class="muted">Уйдёт ' + e(nwAudT(r.later.aud)) + " " + e(dtTxt(r.later.ts)) + '</div></div><button class="sec" id="nwlx">' + ic("x") + "Отменить</button></div>"
+      : festNY() === "pre" && r.bot ? '<div class="nwlt"><span class="tic">' + ic("gift") + '</span><div class="t"><b>Поздравить всех с Новым годом</b><div class="muted">Текст готов — поправьте и выберите время</div></div><button id="nwny">Поздравить</button></div>' : "") +
+    (L.length ? L.map(row).join("") + (L.length < r.news.length ? '<div class="btns"><button class="sec" id="nwall">Показать все: ' + r.news.length + "</button></div>" : "")
+      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.", "", "empty-news")) + "</div>";
+  const re = () => newsAdmin(box, 0);
+  if (box.querySelector("#nwny")) box.querySelector("#nwny").onclick = () => nyGreet(r, re);
+  if (box.querySelector("#nwall")) box.querySelector("#nwall").onclick = () => { newsAdmin.all = true; re(); };
+  if (box.querySelector("#nwlx")) box.querySelector("#nwlx").onclick = async () => {
+    if (!(await ask("Отменить отправку? Новость не увидит никто, текст не сохранится."))) return;
+    try { await call("adm_news", { op: "unsched" }); toast("Отправка отменена"); re(); } catch (x) { fail(x); }
+  };
+  box.querySelector("#nwa").onclick = () => newsEdit(r, null, re);
+  box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), re)));
+  box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
+    if (!(await ask("Удалить новость? Сообщения в MAX останутся у людей."))) return;
+    try { await call("adm_news", { op: "del", id: b.dataset.nwd }); toast("Удалено"); re(); } catch (x) { fail(x); }
+  }));
+  if ((again || 0) < 40 && r.news.some((n) => n.sent && !n.sent.done)) setTimeout(() => { if (box.isConnected) newsAdmin(box, (again || 0) + 1); }, 4000);
 }
 // ---------- Сайт без MAX: вход паролем ящика, через MAX, регистрация
 async function pre(action, args) {
@@ -17367,6 +17987,9 @@ async function boot(prefsP) {
   fab(admMode());
   const om = /^m_([A-Za-z0-9_-]{1,64})$/.exec(START);
   if (om && ME.box) { await go("my"); mailPage(om[1]); return; }
+  // Кнопки новости в MAX: n_<новость> — открыть её, g_<новость>_<раздел> — сразу в раздел
+  const nm = /^(?:n_([0-9a-f]{12})|g_(0|[0-9a-f]{12})_([a-z]{2,12}))$/.exec(START);
+  if (nm && ME.box) { await go("my"); if (nm[1]) newsPage(nm[1]); else nwGo(nm[3], nm[2] === "0" ? "" : nm[2]); return; }
   if (START === "f_junk" && ME.box) {
     await go("my");
     const fj = await call("myfolders").then((r) => (r.folders.find((x) => x.role === "junk") || {}).id || "").catch(() => "");
@@ -18142,7 +18765,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
-  [[ "$act" != adm_news || -n "$what" ]] || return 0
+  [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
   [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
@@ -18173,7 +18796,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
     adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
     adm_regweb) echo "переключил регистрацию на сайте" ;; adm_winter) echo "переключил зимний режим" ;; adm_regquota) echo "изменил размер нового ящика" ;;
-    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
+    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
@@ -18244,6 +18867,8 @@ web_api() {
   # Помощник администратора: ящики своих доменов
   local WEB_DOMS=""
   if [[ "$role" == user ]]; then WEB_DOMS=$(dadm_doms "$box"); [[ -z "$WEB_DOMS" ]] || role=dadmin; fi
+  # Чьи новости и отметки в них — всегда основного ящика, даже если открыт привязанный
+  local own="$box" nwho; nwho="${box:-$uid}"; nwho="${nwho,,}"
   # Общий ящик (info@, sales@): письма читает и разбирает любой участник
   x="${H[7]:-}"
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
@@ -18257,7 +18882,7 @@ web_api() {
   # Администратор потребовал новый пароль: вошедший на сайт может только сменить его
   if [[ -n "$wbox" && "$role" != admin && ! "$act" =~ ^(me|mypass|mywebout)$ ]] && pass_must "$wbox"; then werr "Сначала смените пароль"; return; fi
   # Изменяющее действие — кэш этого ящика (и ящика входа) больше не верен
-  if [[ "$WEB_RO" != *" $act "* ]]; then
+  if [[ "$WEB_RO" != *" $act "* && "$act" != newsact ]]; then
     wc_drop "$box"; [[ -z "$wbox" ]] || wc_drop "$wbox"
     # Администратор меняет чужие ящики и общие ящики — весь кэш
     [[ "$act" != adm_* ]] || rm -rf "${WCACHE:?}" 2>/dev/null || true
@@ -18317,50 +18942,14 @@ web_api() {
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
-    news) ;;
+    news|newsact) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
   case "$act" in
     dash) web_dash ;;
-    news) jq -cn --argjson n "$(news_json 30)" '{news: $n}' ;;
-    adm_news)
-      local nop nt nb nid
-      nop=$(jq -r '.op // "list"' <<<"$args")
-      case "$nop" in
-        list) ;;
-        unsched) rm -f "$NEWS_LATER" ;;
-        add|edit|test|sched)
-          nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:3000]' <<<"$args")
-          nt="${nt#"${nt%%[![:space:]]*}"}"
-          [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
-          if [[ "$nop" == test ]]; then
-            max_configured || { werr "Бот MAX не подключён"; return; }
-            max_send "$(news_msg "$nt" "$nb")" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1 || { werr "MAX не принял сообщение — проверьте разметку"; return; }
-            jq -cn '{ok: true, test: true}'; return
-          fi
-          if [[ "$nop" == sched ]]; then
-            max_configured || { werr "Бот MAX не подключён"; return; }
-            x=$(jq -r '.at // 0 | floor' <<<"$args" 2>/dev/null)
-            [[ "$x" =~ ^[0-9]{1,12}$ ]] && (( x > $(date +%s) + 30 && x < $(date +%s) + 60 * 86400 )) || { werr "Выберите время в ближайшие 60 дней"; return; }
-            ( umask 077; jq -cn --arg t "$nt" --arg b "$nb" --argjson ts "$x" --argjson s "$(jq '.silent == true' <<<"$args")" '{t: $t, b: $b, ts: $ts, silent: $s}' >"$NEWS_LATER.tmp" ) && mv -f "$NEWS_LATER.tmp" "$NEWS_LATER" || { werr "Не удалось сохранить"; return; }
-            jq -cn --argjson n "$(news_json 30)" --argjson l "$(news_later_json)" '{ok: true, news: $n, later: $l}'; return
-          fi
-          if [[ "$nop" == edit ]]; then
-            nid=$(jq -r '.id // ""' <<<"$args")
-            [[ "$nid" =~ ^[0-9a-f]{12}$ ]] && news_edit "$nid" "$nt" "$nb" || { werr "Новость не найдена"; return; }
-          else nid=$(news_add "$nt" "$nb"); fi
-          if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then
-            news_spawn "$nid" "$( [[ "$(jq -r '.silent // false' <<<"$args")" == "true" ]] && echo 1 || echo 0)"
-          fi ;;
-        del|send)
-          nid=$(jq -r '.id // ""' <<<"$args")
-          [[ "$nid" =~ ^[0-9a-f]{12}$ ]] || { werr "Новость не найдена"; return; }
-          if [[ "$nop" == del ]]; then news_del "$nid"
-          else max_configured || { werr "Бот MAX не подключён"; return; }; news_spawn "$nid"; fi ;;
-        *) werr "Неизвестное действие"; return ;;
-      esac
-      jq -cn --argjson l "$(news_later_json)" --argjson n "$(news_json 30)" --arg b "$(max_configured && echo 1)" --arg u "$(awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/' "$MU_FILE" 2>/dev/null | wc -l)" \
-        '{ok: true, later: $l, news: $n, bot: ($b == "1"), users: ($u | tonumber? // 0)}' ;;
+    news) news_feed "$nwho" "$own" | jq -c '{news: .}' ;;
+    newsact) web_newsact "$nwho" "$own" "$args" ;;
+    adm_news) web_news "$args" "$(if [[ -n "$wbox" ]]; then echo "b:$wbox"; else echo "$uid"; fi)" ;;
     boxes) if [[ "$role" == dadmin ]]; then web_boxes | dadm_filter; else web_boxes; fi ;;
     adm_queue) web_queue "$args" ;;
     adm_trace) web_trace "$args" ;;
@@ -18380,7 +18969,7 @@ web_api() {
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
       jq -cn --argjson b "$(web_box "$a" full)" '{box: $b}' ;;
-    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_json 1)" '{box: ($b + {wp: $wp, ask: $ask, news: ($nw[0] // null)})}' ;;
+    my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_feed "$nwho" "$own" top)" '{box: ($b + {wp: $wp, ask: $ask, news: $nw.n, newsun: $nw.un})}' ;;
     mymails)
       a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
       web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" "$(jq -r '.q // "" | tostring | gsub("[[:cntrl:]]"; " ") | .[0:100]' <<<"$args")" "$(jq -c '.f // {} | if type == "object" then . else {} end' <<<"$args")" ;;
@@ -19963,39 +20552,167 @@ mb_welcome() { # АДРЕС ИМЯ
        from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
-# Новости: строки JSON {id, ts, t — заголовок, b — текст}; итог рассылки — NEWS_ST: id, доставлено, ошибок, всего, готово
+# Новости: строки JSON {id, ts, t — заголовок, b — текст} и, если заданы: k — вид (upd, work, warn, fest), cv — обложка
+# (эмодзи или картинка img/nw-…), pin — закреплена до (время), aud — кому: {d: [домены], u: [адреса]}, ver — версия
+# для «Что нового». Нет aud — видят все. Итог рассылки — NEWS_ST: id, доставлено, ошибок, всего, готово.
+# Кто открыл, нажал кнопку и какая реакция — NEWS_EV: id, v|c|r, ящик, значение, время (администратор видит только числа).
 NEWS_FILE="$BASE_DIR/news"
 NEWS_ST="$BASE_DIR/news-sent"
-news_json() { # [N] — последние новости, новые первыми, с итогом рассылки
+NEWS_EV="$BASE_DIR/news-ev"
+# Общее для jq: события новостей и «видит ли новость человек с адресами $ad»
+NEWS_JQ='def evs: split("\n") | map(split("\t") | select(length >= 4));
+  def seen_by($ad): (.aud // null) as $a | $a == null or any($ad[]; . as $x | (($a.u // []) | index($x)) != null or (($a.d // []) | index($x | sub("^.*@"; ""))) != null);
+  def rx: [.[] | select(.[1] == "r")[3]] | group_by(.) | map({key: .[0], value: length}) | from_entries;'
+news_json() { # [N] — последние новости для администратора, новые первыми: итог рассылки, просмотры, реакции
   local st='{}'
   [[ -s "$NEWS_FILE" ]] || { echo '[]'; return; }
   [[ -r "$NEWS_ST" ]] && st=$(jq -Rn '[inputs | split("\t") | {(.[0]): {ok: (.[1] | tonumber? // 0), bad: (.[2] | tonumber? // 0), tot: (.[3] | tonumber? // 0), done: (.[4] == "1")}}] | add // {}' "$NEWS_ST" 2>/dev/null || echo '{}')
-  tail -n "${1:-20}" "$NEWS_FILE" | jq -sc --argjson st "$st" 'reverse | map(. + {sent: ($st[.id] // null)})' 2>/dev/null || echo '[]'
+  tail -n "${1:-20}" "$NEWS_FILE" | jq -sc --argjson st "$st" --rawfile ev <(cat "$NEWS_EV" 2>/dev/null) "$NEWS_JQ"'
+    ($ev | evs) as $e | reverse | map(.id as $i | [$e[] | select(.[0] == $i)] as $x
+      | . + {sent: ($st[$i] // null), st: {v: ([$x[] | select(.[1] == "v")] | length), c: ([$x[] | select(.[1] == "c")] | length)}, rx: ($x | rx)})' 2>/dev/null || echo '[]'
 }
-news_add() { # ЗАГОЛОВОК ТЕКСТ → id
-  local id
+# Адреса человека: свой ящик и привязанные к нему
+news_addrs() { # ЯЩИК → JSON-список
+  { [[ -z "$1" ]] || printf '%s\n' "${1,,}"; [[ -z "$1" || ! -r "${BOX_LINKS:-}" ]] || awk -F'\t' -v o="${1,,}" '$1 == o {print $2}' "$BOX_LINKS"; } | jq -Rnc '[inputs | select(. != "")]'
+}
+# Лента человека: только то, что ему показывают; чужая новость не уходит с сервера.
+# top — одна для «Моего ящика»: закреплённая (пока срок не вышел) или последняя, и сколько не открыто за месяц
+news_feed() { # КТО ЯЩИК [N|top]
+  local top=false n="${3:-30}"
+  [[ "$n" != top ]] || { top=true; n=30; }
+  if [[ ! -s "$NEWS_FILE" ]]; then if [[ $top == true ]]; then echo '{"n":null,"un":0}'; else echo '[]'; fi; return; fi
+  jq -sc --arg w "$1" --argjson n "$n" --argjson top "$top" --argjson ad "$(news_addrs "$2")" --argjson now "$(date +%s)" --rawfile ev <(cat "$NEWS_EV" 2>/dev/null) "$NEWS_JQ"'
+    ($ev | evs) as $e | map(select(seen_by($ad))) | reverse | .[0:$n]
+    | map(.id as $i | [$e[] | select(.[0] == $i)] as $x | del(.aud, .ver)
+      | . + {rx: ($x | rx), my: ([$x[] | select(.[1] == "r" and .[2] == $w)[3]][0] // ""), seen: any($x[]; .[1] == "v" and .[2] == $w)}
+      | if (.pin // 0) > $now then . else del(.pin) end)
+    | if $top then {n: ((map(select(.pin))[0]) // .[0] // null), un: (map(select((.seen | not) and .ts > $now - 2592000)) | length)} else . end' "$NEWS_FILE" 2>/dev/null \
+    || { if [[ $top == true ]]; then echo '{"n":null,"un":0}'; else echo '[]'; fi; }
+}
+news_ev() { # ID v|c|r КТО ЗНАЧЕНИЕ — одна отметка каждого вида на человека; r без значения — убрать реакцию
+  touch "$NEWS_EV"; chmod 600 "$NEWS_EV"
+  # Просмотр и нажатие помним первое: время не сдвигается от повторов
+  if [[ "$2" != r ]] && awk -F'\t' -v i="$1" -v k="$2" -v w="$3" '$1 == i && $2 == k && $3 == w {f = 1} END {exit !f}' "$NEWS_EV"; then return 0; fi
+  { awk -F'\t' -v i="$1" -v k="$2" -v w="$3" '!($1 == i && $2 == k && $3 == w)' "$NEWS_EV"
+    [[ "$2" == r && -z "$4" ]] || printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-1}" "$(date +%s)"; } >"$NEWS_EV.ev" && mv -f "$NEWS_EV.ev" "$NEWS_EV" && chmod 600 "$NEWS_EV"
+}
+# Отметки удалённых новостей и ничьи картинки старше двух недель (они могли остаться в черновике)
+news_prune() {
+  local f
+  if [[ -s "$NEWS_EV" ]]; then
+    { jq -r '"+" + .id' "$NEWS_FILE" 2>/dev/null; cat "$NEWS_EV"; } | awk -F'\t' 'substr($0, 1, 1) == "+" {k[substr($0, 2)] = 1; next} $1 in k' >"$NEWS_EV.pr" && mv -f "$NEWS_EV.pr" "$NEWS_EV" && chmod 600 "$NEWS_EV"
+  fi
+  while read -r f; do
+    grep -qsF -- "${f##*/}" "$NEWS_FILE" "$NEWS_LATER" || rm -f "$f"
+  done < <(find "$HOOK_DIR/app/img" -maxdepth 1 -name 'nw-*' -mtime +14 2>/dev/null)
+  return 0
+}
+# Поля новости из запроса: только известные значения. Пустой выбор «кому» — ошибка, а не «всем»
+news_extra() { # ARGS → JSON
+  jq -c --arg d "$(mail_domains | tr '\n' ' ')" --argjson now "$(date +%s)" '
+    ($d | ascii_downcase | split(" ") | map(select(. != ""))) as $dm | (.aud // null) as $a
+    | {k: (.k // "" | if IN("upd", "work", "warn", "fest") then . else "" end),
+       cv: (.cv // "" | tostring | if test("^img/nw-[0-9a-f]{24}\\.(jpg|png)$") or (length <= 8 and (explode | all(. > 127))) then . else "" end),
+       pin: (.pin // 0 | tonumber? // 0 | floor | if . > $now and . < $now + 31622400 then . else 0 end),
+       ver: (.ver // "" | tostring | if test("^[0-9]+\\.[0-9]+\\.[0-9]+$") then . else "" end),
+       aud: (if $a == null then null else
+         {d: [$a.d // [] | .[]? | tostring | ascii_downcase | select(. as $x | $dm | index($x))] | unique,
+          u: [$a.u // [] | .[]? | tostring | ascii_downcase | select(test("^[^@\\s]{1,64}@[^@\\s]{1,190}$"))] | unique | .[0:300]} end)}
+    | if .aud != null and (.aud.d + .aud.u | length) == 0 then error("aud") else . end
+    | with_entries(select(.value != "" and .value != 0 and .value != null))' <<<"$1" 2>/dev/null
+}
+news_add() { # ЗАГОЛОВОК ТЕКСТ [ПОЛЯ] → id
+  local id x="${3:-}"
+  [[ -n "$x" ]] || x='{}'
   id=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')
   touch "$NEWS_FILE"; chmod 600 "$NEWS_FILE"
-  { tail -n 99 "$NEWS_FILE"; jq -cn --arg id "$id" --arg t "$1" --arg b "$2" --argjson ts "$(date +%s)" '{id: $id, ts: $ts, t: $t, b: $b}'; } >"$NEWS_FILE.tmp" \
+  { tail -n 99 "$NEWS_FILE"; jq -cn --arg id "$id" --arg t "$1" --arg b "$2" --argjson x "$x" --argjson ts "$(date +%s)" '$x + {id: $id, ts: $ts, t: $t, b: $b}'; } >"$NEWS_FILE.tmp" \
     && mv -f "$NEWS_FILE.tmp" "$NEWS_FILE" && chmod 600 "$NEWS_FILE"
+  news_prune
   echo "$id"
 }
-news_edit() { # ID ЗАГОЛОВОК ТЕКСТ — дата и итог рассылки остаются
-  [[ -s "$NEWS_FILE" ]] || return 1
-  jq -c --arg id "$1" --arg t "$2" --arg b "$3" 'if .id == $id then .t = $t | .b = $b | .ed = (now | floor) else . end' "$NEWS_FILE" >"$NEWS_FILE.tmp" \
+news_edit() { # ID ЗАГОЛОВОК ТЕКСТ [ПОЛЯ] — дата, версия, отметки и итог рассылки остаются
+  local x="${4:-}"
+  [[ -n "$x" ]] || x='{}'
+  [[ -s "$NEWS_FILE" ]] && grep -qF "\"id\":\"$1\"" "$NEWS_FILE" || return 1
+  jq -c --arg id "$1" --arg t "$2" --arg b "$3" --argjson x "$x" 'if .id == $id then (if .ver then {ver: .ver} else {} end) + $x + {id: .id, ts: .ts, t: $t, b: $b, ed: (now | floor)} else . end' "$NEWS_FILE" >"$NEWS_FILE.tmp" \
     && mv -f "$NEWS_FILE.tmp" "$NEWS_FILE" && chmod 600 "$NEWS_FILE"
 }
-# Разметка новости → HTML MAX: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…), «- » в начале строки — пункт списка.
+# Картинка новости: загружена как вложение письма (hook/up), здесь проверяется и переезжает к картинкам приложения.
+# Имя случайное — без ссылки из новости её не найти
+news_img_take() { # ВЛАДЕЛЕЦ ФАЙЛ → img/nw-….jpg; ошибка — текстом и код 1
+  local f="$HOOK_DIR/up/$2" sz ext n
+  [[ "$2" =~ ^[a-f0-9]{32}$ && -s "$f" && -r "$f.meta" && "$(jq -r '.o // ""' "$f.meta" 2>/dev/null)" == "$1" ]] || { echo "Картинка не найдена — выберите её ещё раз"; return 1; }
+  sz=$(stat -c %s "$f")
+  case "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" in ffd8ff*) ext=jpg ;; 89504e47) ext=png ;; *) ext="" ;; esac
+  if [[ -z "$ext" ]] || (( sz > 4194304 )); then rm -f "$f" "$f.meta"; echo "Подойдёт JPEG или PNG до 4 МБ"; return 1; fi
+  n="nw-$(openssl rand -hex 12).$ext"
+  mkdir -p "$HOOK_DIR/app/img"
+  mv -f "$f" "$HOOK_DIR/app/img/$n" && chmod 644 "$HOOK_DIR/app/img/$n" && touch "$HOOK_DIR/app/img/$n" || { echo "Не удалось сохранить картинку"; return 1; }
+  rm -f "$f.meta"
+  echo "img/$n"
+}
+# Что нового по версиям — заготовка новости: последние разделы CHANGELOG не новее установленной версии
+news_changes() {
+  [[ -s "$LATEST_CHANGELOG" ]] || refresh_latest_version >/dev/null 2>&1 || true
+  changelog_since 0.0.0 "$LATEST_CHANGELOG" 2>/dev/null | jq -Rsc --arg c "$JS_VERSION" --arg l "$(jq -r '.ver // empty' "$NEWS_FILE" 2>/dev/null | sort -V | tail -n 1)" '
+    def nv: split(".") | map(tonumber? // 0);
+    {cur: $c, last: $l, vers: (("\n" + .) | split("\n## ") | map(split("\n") | {v: (.[0] // "" | sub("\\s.*$"; "")), items: [.[1:][] | select(startswith("- ")) | .[2:] | gsub("`"; "")]})
+      | map(select(.items != [] and (.v | nv) <= ($c | nv))) | .[0:12])}'
+}
+# Разметка новости → HTML MAX: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…), «- » в начале строки — пункт списка,
+# «## » — заголовок раздела, «> » — плашка, «---» — черта; картинки и кнопки [[Текст|куда]] уходят вложениями.
 # Сначала экранируем, потом расставляем только свои теги — чужой HTML из текста не пройдёт
 news_html() {
-  h "$1" | sed -E -e 's#\[([^]]+)\]\((https://[^) "]+)\)#<a href="\2">\1</a>#g' \
+  h "$1" | sed -E -e '/^!\[[^]]*\]\([^)]*\)[[:space:]]*$/d' -e '/^\[\[[^]]*\]\][[:space:]]*$/d' -e '/^## /{s/\*\*//g;s/^## (.*)$/**\1**/}' -e 's/^-{3,}[[:space:]]*$/———/' -e 's/^&gt; ?/▎ /' \
+    -e 's#\[([^]]+)\]\((https://[^) "]+)\)#<a href="\2">\1</a>#g' \
     -e 's#\*\*([^*]+)\*\*#<b>\1</b>#g' -e 's#__([^_]+)__#<i>\1</i>#g' -e 's#~~([^~]+)~~#<s>\1</s>#g' -e 's#`([^`]+)`#<code>\1</code>#g' \
-    -e 's#^[-*] #• #'
+    -e 's#^[-*] #• #' | cat -s | sed -e '/./,$!d'
 }
-news_msg() { # ЗАГОЛОВОК ТЕКСТ — сообщение MAX
-  mx_msg "📣" "$1" "$(news_html "$2")" "" "<i>Все новости — в мини-приложении, «Мой ящик».</i>"
+news_msg() { # ЗАГОЛОВОК ТЕКСТ [ВИД] — сообщение MAX
+  local ic="📣" l out="" cut=""
+  case "${3:-}" in upd) ic="🆕" ;; work) ic="🛠" ;; warn) ic="⚠️" ;; fest) ic="🎉" ;; esac
+  # MAX принимает до 4000 знаков: длинную новость обрезаем по строке, чтобы не разорвать разметку
+  while IFS= read -r l; do
+    if (( ${#out} + ${#l} > 3300 )); then cut=1; break; fi
+    out+="${out:+$'\n'}$l"
+  done < <(news_html "$2")
+  if [[ -n "$cut" ]]; then mx_msg "$ic" "$1" "$out" "" "<i>Продолжение — в мини-приложении, «Мой ящик» → «Новости».</i>"
+  else mx_msg "$ic" "$1" "$out" "" "<i>Все новости — в мини-приложении, «Мой ящик».</i>"; fi
 }
-# Новость к назначенному времени: одна, {t, b, ts, silent}; отправляет цикл бота
+# Кнопки под сообщением: кнопки новости (ссылка или раздел приложения), «Открыть» и «Мой ящик»
+news_kb() { # ТЕКСТ [ID]
+  local bu="" l t g re='^\[\[([^]|]+)\|([^]|[:space:]]+)\]\][[:space:]]*$'
+  local -a R=() L=()
+  if [[ "${WEB_MAXAPP:-0}" == "1" ]] && web_on; then bu=$(bot_username 2>/dev/null); fi
+  while IFS= read -r l; do
+    [[ "$l" =~ $re ]] || continue
+    t="${BASH_REMATCH[1]:0:40}"; g="${BASH_REMATCH[2]:0:300}"
+    if [[ "$g" == https://* ]]; then R+=("$(kb_row "$t|$g")")
+    elif [[ -n "$bu" && "$g" =~ ^[a-z]{2,12}$ ]]; then R+=("$(kb_row "$t|https://max.ru/$bu?startapp=g_${2:-0}_$g")"); fi
+    (( ${#R[@]} < 3 )) || break
+  done <<<"$1"
+  [[ -z "$bu" || -z "${2:-}" ]] || L+=("📣 Открыть|https://max.ru/$bu?startapp=n_$2")
+  kb "${R[@]}" "$(kb_row "${L[@]}" "📮 Мой ящик|u/home")"
+}
+# Обложка-картинка или первая картинка из текста — к сообщению. КНОПКИ JSON_НОВОСТИ → вложения
+news_att() {
+  local f tok=""
+  f=$(jq -r '((.cv // "" | select(startswith("img/"))), (.b | split("\n")[] | capture("^!\\[[^\\]]*\\]\\((?<u>img/nw-[0-9a-f]{24}\\.(jpg|png))\\)\\s*$").u))' <<<"$2" 2>/dev/null | head -n 1)
+  [[ "$f" =~ ^img/nw-[0-9a-f]{24}\.(jpg|png)$ && -s "$HOOK_DIR/app/$f" ]] && tok=$(max_img_token "$HOOK_DIR/app/$f")
+  if [[ -n "$tok" ]]; then jq -cn --arg t "$tok" --argjson k "$1" '[{type: "image", payload: {token: $t}}] + $k'; else printf '%s' "$1"; fi
+}
+# Чаты пользователей MAX, которым адресована новость (пусто — всем): AUD_JSON
+news_chats() {
+  local a="${1:-}"
+  [[ -n "$a" ]] || a=null
+  jq -rn --argjson a "$a" --rawfile m <(cat "$MU_FILE" 2>/dev/null) --rawfile l <(cat "${BOX_LINKS:-/dev/null}" 2>/dev/null) "$NEWS_JQ"'
+    ($l | split("\n") | map(split("\t") | select(length >= 2))) as $L
+    | $m | split("\n")[] | split("\t") | select(length >= 3 and (.[1] | test("^(-?[0-9]+|u[0-9]+)$"))) | . as $r
+    | select({aud: $a} | seen_by([$r[2]] + [$L[] | select(.[0] == $r[2])[1]])) | $r[1]' 2>/dev/null | sort -u
+}
+news_get() { jq -c --arg id "$1" 'select(.id == $id)' "$NEWS_FILE" 2>/dev/null | tail -n 1; }
+# Новость к назначенному времени: одна, {t, b, ts, silent} и поля новости; отправляет цикл бота
 NEWS_LATER="$BASE_DIR/news-later"
 news_later_json() { if [[ -s "$NEWS_LATER" ]]; then jq -c . "$NEWS_LATER" 2>/dev/null || echo null; else echo null; fi; }
 news_later_tick() {
@@ -20010,7 +20727,7 @@ news_later_tick() {
     notify_info "$(mx_msg "📣" "Новость не разослана" "Сервер был выключен в назначенное время: $(h "$(jq -r '.t' <<<"$l")")" "" "Отправить её можно вручную: «Настройки» → «Обновления» → «Новости».")"
     return 0
   fi
-  id=$(news_add "$(jq -r '.t' <<<"$l")" "$(jq -r '.b' <<<"$l")")
+  id=$(news_add "$(jq -r '.t' <<<"$l")" "$(jq -r '.b' <<<"$l")" "$(jq -c 'del(.t, .b, .ts, .silent)' <<<"$l")")
   news_spawn "$id" "$(jq -r 'if .silent then 1 else 0 end' <<<"$l")"
   printf '%s новость по расписанию: %s\n' "$(date -Is)" "$id"
 }
@@ -20018,33 +20735,95 @@ news_del() { # ID
   [[ -s "$NEWS_FILE" ]] || return 1
   jq -c --arg id "$1" 'select(.id != $id)' "$NEWS_FILE" >"$NEWS_FILE.tmp" && mv -f "$NEWS_FILE.tmp" "$NEWS_FILE" && chmod 600 "$NEWS_FILE"
   [[ -r "$NEWS_ST" ]] && tsv_del "$NEWS_ST" 1 "$1"
+  news_prune
   return 0
 }
 news_spawn() { # ID [1 — без звука] — рассылка в фоне, не мешает другим операциям бота
-  tsv_set "$NEWS_ST" "$1"$'\t'0$'\t'0$'\t'"$( { [[ -r "$MU_FILE" ]] && awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/ { print $2 }' "$MU_FILE"; } | sort -u | wc -l)"$'\t'0
+  tsv_set "$NEWS_ST" "$1"$'\t'0$'\t'0$'\t'"$(news_chats "$(news_get "$1" | jq -c '.aud // null')" | wc -l)"$'\t'0
   if command -v systemd-run >/dev/null 2>&1; then
     systemd-run --quiet --collect --unit "js-mail-news-$(date +%s%N)" ${JS_MAX_API:+--setenv=JS_MAX_API="$JS_MAX_API"} \
       --setenv=MAX_SILENT="${2:-0}" "$LINK_PATH" bot news "$1" >/dev/null 2>&1 && return 0
   fi
   MAX_SILENT="${2:-0}" setsid "$LINK_PATH" bot news "$1" >>"$BOT_LOG" 2>&1 </dev/null &
 }
-news_send() { # ID — разослать новость всем, у кого ящик привязан к MAX
-  local id="$1" l t b msg chat ok=0 bad=0 tot
-  [[ -s "$NEWS_FILE" ]] || return 1
-  l=$(jq -c --arg id "$id" 'select(.id == $id)' "$NEWS_FILE" 2>/dev/null | tail -n 1); [[ -n "$l" ]] || return 1
-  t=$(jq -r '.t' <<<"$l"); b=$(jq -r '.b' <<<"$l")
-  msg=$(news_msg "$t" "$b")
+news_send() { # ID — разослать новость тем, у кого ящик привязан к MAX (и кому она адресована)
+  local id="$1" l b msg att chat ok=0 bad=0 tot
+  l=$(news_get "$id"); [[ -n "$l" ]] || return 1
+  b=$(jq -r '.b' <<<"$l")
+  msg=$(news_msg "$(jq -r '.t' <<<"$l")" "$b" "$(jq -r '.k // ""' <<<"$l")")
+  att=$(news_att "$(news_kb "$b" "$id")" "$l")
   local -a chats=()
-  mapfile -t chats < <( { [[ -r "$MU_FILE" ]] && awk -F'\t' '$2 ~ /^(-?[0-9]+|u[0-9]+)$/ { print $2 }' "$MU_FILE"; } | sort -u)
+  mapfile -t chats < <(news_chats "$(jq -c '.aud // null' <<<"$l")")
   tot=${#chats[@]}
   tsv_set "$NEWS_ST" "$id"$'\t'0$'\t'0$'\t'"$tot"$'\t'0
   for chat in "${chats[@]}"; do
-    if max_send_to "$chat" "$msg" "$(kb "$(kb_row "📮 Мой ящик|u/home")")" >/dev/null 2>&1; then ok=$(( ok + 1 )); else bad=$(( bad + 1 )); fi
+    if max_send_to "$chat" "$msg" "$att" >/dev/null 2>&1; then ok=$(( ok + 1 )); else bad=$(( bad + 1 )); fi
     (( (ok + bad) % 10 )) || tsv_set "$NEWS_ST" "$id"$'\t'"$ok"$'\t'"$bad"$'\t'"$tot"$'\t'0
     sleep 0.3
   done
   tsv_set "$NEWS_ST" "$id"$'\t'"$ok"$'\t'"$bad"$'\t'"$tot"$'\t'1
   printf '%s новость %s разослана: %s из %s, ошибок %s\n' "$(date -Is)" "$id" "$ok" "$tot" "$bad"
+}
+# Действия с новостями в панели
+web_news() { # ARGS ВЛАДЕЛЕЦ_ЗАГРУЗОК
+  local args="$1" op nt nb nid x out at
+  op=$(jq -r '.op // "list"' <<<"$args")
+  case "$op" in
+    list) ;;
+    log) news_changes || werr "Список изменений не загрузился"; return ;;
+    img)
+      if out=$(news_img_take "$2" "$(jq -r '.f // ""' <<<"$args")"); then jq -cn --arg i "$out" '{ok: true, img: $i}'; else werr "$out"; fi
+      return ;;
+    unsched) rm -f "$NEWS_LATER"; news_prune ;;
+    add|edit|test|sched)
+      nt=$(jq -r '.t // "" | .[0:120]' <<<"$args"); nb=$(jq -r '.b // "" | .[0:6000]' <<<"$args")
+      nt="${nt#"${nt%%[![:space:]]*}"}"
+      [[ -n "$nt" && -n "${nb//[[:space:]]/}" ]] || { werr "Нужны заголовок и текст"; return; }
+      x=$(news_extra "$args") && [[ -n "$x" ]] || { werr "Выберите, кому показать новость"; return; }
+      if [[ "$op" == test ]]; then
+        max_configured || { werr "Бот MAX не подключён"; return; }
+        max_send "$(news_msg "$nt" "$nb" "$(jq -r '.k // ""' <<<"$x")")" "$(news_att "$(news_kb "$nb")" "$(jq -c --arg b "$nb" '. + {b: $b}' <<<"$x")")" >/dev/null 2>&1 || { werr "MAX не принял сообщение — проверьте разметку"; return; }
+        jq -cn '{ok: true, test: true}'; return
+      fi
+      if [[ "$op" == sched ]]; then
+        max_configured || { werr "Бот MAX не подключён"; return; }
+        at=$(jq -r '.at // 0 | floor' <<<"$args" 2>/dev/null)
+        [[ "$at" =~ ^[0-9]{1,12}$ ]] && (( at > $(date +%s) + 30 && at < $(date +%s) + 60 * 86400 )) || { werr "Выберите время в ближайшие 60 дней"; return; }
+        ( umask 077; jq -cn --arg t "$nt" --arg b "$nb" --argjson x "$x" --argjson ts "$at" --argjson s "$(jq '.silent == true' <<<"$args")" '$x + {t: $t, b: $b, ts: $ts, silent: $s}' >"$NEWS_LATER.tmp" ) && mv -f "$NEWS_LATER.tmp" "$NEWS_LATER" || { werr "Не удалось сохранить"; return; }
+      else
+        if [[ "$op" == edit ]]; then
+          nid=$(jq -r '.id // ""' <<<"$args")
+          [[ "$nid" =~ ^[0-9a-f]{12}$ ]] && news_edit "$nid" "$nt" "$nb" "$x" || { werr "Новость не найдена"; return; }
+        else nid=$(news_add "$nt" "$nb" "$x"); fi
+        if [[ "$(jq -r '.send // false' <<<"$args")" == "true" ]] && max_configured; then
+          news_spawn "$nid" "$( [[ "$(jq -r '.silent // false' <<<"$args")" == "true" ]] && echo 1 || echo 0)"
+        fi
+      fi ;;
+    del|send)
+      nid=$(jq -r '.id // ""' <<<"$args")
+      [[ "$nid" =~ ^[0-9a-f]{12}$ && -n "$(news_get "$nid")" ]] || { werr "Новость не найдена"; return; }
+      if [[ "$op" == del ]]; then news_del "$nid"
+      else max_configured || { werr "Бот MAX не подключён"; return; }; news_spawn "$nid"; fi ;;
+    *) werr "Неизвестное действие"; return ;;
+  esac
+  # mx — пользователи MAX с адресами: сколько получат сообщение при выбранном «кому»
+  jq -cn --argjson l "$(news_later_json)" --slurpfile n <(news_json 30) --arg b "$(max_configured && echo 1)" \
+    --rawfile m <(cat "$MU_FILE" 2>/dev/null) --rawfile lk <(cat "${BOX_LINKS:-/dev/null}" 2>/dev/null) '
+    ($lk | split("\n") | map(split("\t") | select(length >= 2))) as $L
+    | [$m | split("\n")[] | split("\t") | select(length >= 3 and (.[1] | test("^(-?[0-9]+|u[0-9]+)$"))) | . as $r | {c: $r[1], a: ([$r[2]] + [$L[] | select(.[0] == $r[2])[1]])}] as $mx
+    | {ok: true, later: $l, news: $n[0], bot: ($b == "1"), users: ($mx | map(.c) | unique | length), mx: ($mx | map(.a))}'
+}
+# Открыл новость, нажал кнопку, поставил реакцию: КТО ЯЩИК ARGS
+web_newsact() {
+  local id op v
+  id=$(jq -r '.id // ""' <<<"$3"); op=$(jq -r '.op // ""' <<<"$3"); v=$(jq -r '.v // ""' <<<"$3")
+  [[ "$id" =~ ^[0-9a-f]{12}$ && "$op" =~ ^[vcr]$ && "$v" =~ ^(up|heart|party)?$ ]] || { werr "Неизвестное действие"; return; }
+  # Отметить можно только новость, которую человек видит
+  jq -e --arg i "$id" 'any(.[]; .id == $i)' >/dev/null 2>&1 <<<"$(news_feed "$1" "$2" 100)" || { werr "Новость не найдена"; return; }
+  [[ "$op" == r ]] || v=1
+  news_ev "$id" "$op" "$1" "$v"
+  news_ev "$id" v "$1" 1
+  jq -c --arg i "$id" '[.[] | select(.id == $i)][0] | {ok: true, rx: .rx, my: .my}' <<<"$(news_feed "$1" "$2" 100)"
 }
 
 # Переписка пользователя с администратором: строки JSON {ts, f: u — пользователь | a — админ, t}
@@ -24068,8 +24847,17 @@ bot_loader_stop() {
 # дальше к сообщению прикрепляется код картинки (токен). Нет картинки — экран без шапки.
 BOT_IMG_DIR="$BASE_DIR/bot-img"
 BOT_IMGS="panel status check mail guard net backup updates server notify access my boxes users domains webmail"
+# Загрузить картинку в MAX → код (токен) для вложения
+max_img_token() { # ФАЙЛ .jpg|.png
+  local url ty=image/jpeg
+  [[ "$1" != *.png ]] || ty=image/png
+  url=$(bot_api POST "/uploads?type=image" | jq -r '.url // empty' 2>/dev/null)
+  [[ "$url" == https://* ]] || return 0
+  printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - -sS -m 60 -F "data=@$1;type=$ty" "$url" 2>/dev/null \
+    | jq -r '[.photos // {} | to_entries[] | .value.token // empty][0] // .token // empty' 2>/dev/null
+}
 bot_img_sync() {
-  local base="${GITHUB_REPO_URL%/*}/assets/bot" n f url tok
+  local base="${GITHUB_REPO_URL%/*}/assets/bot" n f tok
   [[ "$base" == https://* ]] || return 0
   mkdir -p "$BOT_IMG_DIR" && chmod 700 "$BOT_IMG_DIR"
   for n in $BOT_IMGS; do
@@ -24082,10 +24870,7 @@ bot_img_sync() {
       fi
     fi
     [[ -s "$f" && ! -s "$BOT_IMG_DIR/$n.token" ]] || continue
-    url=$(bot_api POST "/uploads?type=image" | jq -r '.url // empty' 2>/dev/null)
-    [[ "$url" == https://* ]] || continue
-    tok=$(printf 'header = "Authorization: %s"\n' "$MAX_BOT_TOKEN" | curl -K - -sS -m 60 -F "data=@$f;type=image/jpeg" "$url" 2>/dev/null \
-      | jq -r '[.photos // {} | to_entries[] | .value.token // empty][0] // .token // empty' 2>/dev/null)
+    tok=$(max_img_token "$f")
     [[ -n "$tok" ]] && printf '%s\n' "$tok" >"$BOT_IMG_DIR/$n.token"
   done
 }
@@ -25801,7 +26586,7 @@ function api(req, res) {
   const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
   const f0 = fails.get(ip) || { n: 0, t: 0 };
   if (f0.n >= 20 && Date.now() - f0.t < 600e3) return json(res, 429, { error: 'Слишком много попыток, подождите 10 минут' });
-  body(req, 65536, (b) => {
+  body(req, 524288, (b) => {
     let q;
     try { q = JSON.parse(b); } catch (e) { return json(res, 400, { error: 'bad request' }); }
     let u = null, sid = q.sid, viaCk = false;
@@ -26212,6 +26997,7 @@ hook_container() {
 # X-Real-IP обязателен: без него приёмник видит адрес контейнера NPM, и счётчик неудачных
 # входов становится общим на всех — пять ошибок одного закрывают вход всем на час.
 NPM_CUSTOM="$NPM_DIR/data/nginx/custom/server_proxy.conf"
+# Вложения и картинки (/js-mail-app/up) — до 25 МБ, остальные запросы — до 512 КБ (письмо с оформлением, фото профиля).
 npm_hook_block() {
   printf '%s\n' "# js-mail-hook begin" \
     "location = /js-mail-max/$HOOK_PATH {" \
@@ -26220,8 +27006,12 @@ npm_hook_block() {
     "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location ^~ /js-mail-app/ {" \
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
-    "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 64k;" \
+    "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 512k;" \
     "    proxy_read_timeout 70s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "location = /js-mail-app/up {" \
+    "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
+    "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 26m;" \
+    "    proxy_read_timeout 300s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location = /.well-known/security.txt {" \
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    proxy_pass http://\$jsmail_hook:8099/js-mail-app/security.txt;" "}" \
@@ -27339,7 +28129,7 @@ web_status() {
       printf '%s\t%s\t%s\n' "$pa" "$pb" "$note" >"$MAINT_PLAN"; msg="Работы запланированы"
       if [[ "$(jq -r '.max // false' <<<"$1")" == true ]]; then
         max_configured || { werr "Работы запланированы, но бот MAX не подключён — сообщение не ушло"; return; }
-        news_spawn "$(news_add "Плановые работы" "**Когда:** $(date -d "@$pa" '+%d.%m, %H:%M') — $(date -d "@$pb" "+$( [[ "$(date -d "@$pa" +%F)" == "$(date -d "@$pb" +%F)" ]] || printf '%%d.%%m, ')%H:%M")"$'\n\n'"$note"$'\n\n'"Письма не потеряются: они придут, когда всё заработает.")"
+        news_spawn "$(news_add "Плановые работы" "**Когда:** $(date -d "@$pa" '+%d.%m, %H:%M') — $(date -d "@$pb" "+$( [[ "$(date -d "@$pa" +%F)" == "$(date -d "@$pb" +%F)" ]] || printf '%%d.%%m, ')%H:%M")"$'\n\n'"$note"$'\n\n'"Письма не потеряются: они придут, когда всё заработает." "$(jq -cn --argjson p "$pb" '{k: "work", pin: $p}')")"
         msg="Работы запланированы, сообщение в MAX отправляется"
       fi ;;
     planoff) rm -f "$MAINT_PLAN"; msg="План отменён" ;;

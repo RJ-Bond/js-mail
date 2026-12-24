@@ -235,51 +235,26 @@ input[type=date]{min-height:44px}
 [hidden]{display:none!important}
 #rgs,#pas,#psx{flex-wrap:wrap;overflow:visible}
 /* Редактор новостей */
-.nwtp{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-.nwtp button{padding:7px 12px;font-size:13px;border-radius:99px}
-.nwf{position:relative}
-.nwf small{position:absolute;right:10px;bottom:7px;font-size:11px;color:var(--mute);pointer-events:none;font-variant-numeric:tabular-nums}
-.nwf small.warn{color:var(--warn);font-weight:700}
-#nwt{font-weight:700;font-size:16px;padding-right:62px;margin-bottom:8px}
-#nwb{min-height:160px;padding-bottom:24px;line-height:1.5;resize:none}
 .nwbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px}
 .nwbar>button{background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:none;width:36px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:14px;border-radius:10px}
 .nwbar>button:hover{background:var(--tint);color:var(--acc)}
 .nwbar>button .ico{width:16px;height:16px;margin:0}
 .nwbar code{background:none;padding:0;font-size:12px}
-.nwmode{margin:0 0 0 auto!important;padding:0}
-.nwmode button{padding:6px 11px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px}
-.nwmode .ico{width:14px;height:14px;margin:0}
 .nwem{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:6px}
 .nwem button{background:none;box-shadow:none;padding:6px 0;font-size:20px;border-radius:10px}
 .nwem button:hover{background:var(--tint)}
-.nwhint{font-size:12px;margin:4px 2px 6px}
-.nwpl{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:10px 2px 6px}
-.nwpl .ico{width:14px;height:14px;margin:0}
-.nwpv .card{margin:0;box-shadow:none;background:var(--bg)}
 .mxb{max-width:340px}
 .mxm{background:var(--bg);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:10px 13px;font-size:14px;line-height:1.45;word-break:break-word}
-.mxm a,.nwb a{color:var(--acc)}
-.mxm code,.nwb code{font-size:12.5px}
+.mxm a{color:var(--acc)}
+.mxm code{font-size:12.5px}
 .mxr{color:var(--mute);font-size:12px;white-space:nowrap}
 .mxk{margin-top:6px;text-align:center;border-radius:12px;background:var(--tint);color:var(--acc);font-weight:600;font-size:13px;padding:8px}
-.nwed .tg{padding:10px 0}
-.nwbtn{flex-wrap:wrap}
-.nwbtn .mxi{margin-right:6px}
 .li .ib{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .li .ib+.ib{margin-left:6px}
 .li .ib .ico{margin:0}
-@media (max-width:899px){.nwedc.pvon>*:not(.nwbar){display:none}.nwedc.pvon>.nwbar>button{display:none}}
 @media (min-width:900px){
-  .sheet.nwed{max-width:1040px;width:calc(100vw - 80px)}
-  .nwg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
-  .nwmode{display:none!important}
-  .nwpv{position:sticky;top:0;background:linear-gradient(var(--tint),var(--tint)),var(--card);border-radius:18px;padding:4px 14px 14px}
-  .nwpv .card{background:var(--card)}
   .mxm{background:var(--card)}
 }
-.nwed>.btns:last-child{display:none}
-.nwbtn .nwx{margin-left:auto;background:none;color:var(--mute)}
 /* Настройки, отчёты и «Пользователи» на широком экране — ширина для чтения: карточки не растягиваются
    на весь экран с содержимым у левого края */
 @media (min-width:1300px){#main:is([data-v=people],[data-v^=c_],[data-v=r_trace],[data-v=r_audit]){max-width:1120px}}

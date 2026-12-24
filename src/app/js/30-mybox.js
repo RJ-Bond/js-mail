@@ -1276,7 +1276,8 @@ async function vMy() {
   // Широкий экран — две ровные колонки: слева ящик, новости, проверка и место; справа письма
   const TWO = wide() && window.innerWidth >= 1200;
   // Новость — одной строкой: заголовок и «→»; крестик прячет её до следующей новости
-  if (d.news && sget(LS, "jm_news_hide") !== String(d.news.id)) nwH = '<div class="card nwc1" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic("news") + "</span><span class=\"t\"><b>" + e(newsT(d.news.t)) + "</b>" + (sget(LS, "jm_news_seen") !== d.news.id ? '<span class="pill">новое</span>' : "") + '<small>' + mtime(new Date(d.news.ts * 1000).toISOString()) + '</small></span><span class="nwgo">' + ic("chev") + '</span><button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button></div>";
+  const nwN = nwHome(d.news, d.newsun);
+  if (nwN && d.news.pin) h = '<div id="mypin">' + nwN + "</div>" + h; else nwH = nwN;
   hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6"], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
@@ -1320,11 +1321,11 @@ async function vMy() {
       if (acc !== r.main && !$("#mmain")) bk.insertAdjacentHTML("afterend", '<button id="mmain" style="--c:#f59e0b"><b>' + ic("star") + "</b><span>Сделать основным</span></button>");
       if ($("#mmain")) $("#mmain").onclick = () => accMain(acc);
     }
-    accStrip($("#myaccs"), r.list);
     // Адрес уже на ленте ящиков — на карточке его не повторяем
     sset(LS, "jsm_multi", r.list.length > 1 ? "1" : ""); $("#mcard").classList.toggle("multi", r.list.length > 1);
     othBoxes($("#myoth"), r.list);
     const f0 = $("#mcard .mcf"); if (f0) f0.style.cssText = r.list.length > 1 ? toneCss(accTone(r.list, acc)) : "";
+    accStrip($("#myaccs"), r.list);
   }).catch(() => null);
   const [x, f] = await Promise.all([pMore, pFold]);
   if (!$("#myfeed") || M !== $("#main")) return;
@@ -1431,8 +1432,8 @@ async function vMy() {
   if ($("#mqr")) $("#mqr").onclick = () => { const c = $("#mcard"); if (c) { c.click(); c.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   if ($("#myans")) $("#myans").onclick = () => askAdmin();
   if ($("#mynews")) {
-    $("#mynews").onclick = (ev) => { ev.preventDefault(); if (ev.target.closest("#nwx")) { sset(LS, "jm_news_hide", String(d.news.id)); const c = $("#mynews"); c.classList.add("out"); setTimeout(() => c.remove(), 220); return; } newsPage(); };
-    $("#mynews").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) newsPage(); };
+    $("#mynews").onclick = (ev) => { ev.preventDefault(); if (ev.target.closest("#nwx")) { sset(LS, "jm_news_hide", String(d.news.id)); const c = $("#mynews"); c.classList.add("out"); setTimeout(() => c.remove(), 220); return; } newsPage(d.news.id); };
+    $("#mynews").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) newsPage(d.news.id); };
   }
   if ($("#mcgo")) $("#mcgo").onclick = (ev) => { ev.stopPropagation(); mailsPage(); };
   if ($("#mcun")) $("#mcun").onclick = (ev) => { ev.stopPropagation(); mailsPage("", undefined, { p: true }); };

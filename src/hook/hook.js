@@ -103,7 +103,7 @@ function api(req, res) {
   const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
   const f0 = fails.get(ip) || { n: 0, t: 0 };
   if (f0.n >= 20 && Date.now() - f0.t < 600e3) return json(res, 429, { error: 'Слишком много попыток, подождите 10 минут' });
-  body(req, 65536, (b) => {
+  body(req, 524288, (b) => {
     let q;
     try { q = JSON.parse(b); } catch (e) { return json(res, 400, { error: 'bad request' }); }
     let u = null, sid = q.sid, viaCk = false;

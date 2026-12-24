@@ -1,0 +1,88 @@
+/* ===== Лента «Мои ящики»: переключатель, карточки, вкладки, кружки (PREF.mbv) ===== */
+.myaccs{position:relative;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:6px 3px;margin:0 -3px 6px}
+.myaccs::-webkit-scrollbar{display:none}
+.myac{--tone:color-mix(in srgb,var(--acc) 84%,#000);position:relative;z-index:1;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:6px 14px 6px 7px;border:1px solid transparent;border-radius:13px;background:none;color:var(--ink);box-shadow:none;font-weight:400;text-align:left;touch-action:pan-x;-webkit-user-select:none;user-select:none;transition:background .2s,color .2s,border-color .2s}
+.myac:active{transform:none}
+.mav{position:relative;flex:none;display:block}
+.mav .av{width:30px;height:30px;border-radius:10px;font-size:12px;background:linear-gradient(135deg,var(--tone),color-mix(in srgb,var(--acc2) 80%,#000))!important}
+.mav .cnt,.mav .mok{position:absolute;right:-7px;top:-6px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border-radius:99px;border:2px solid var(--card);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;line-height:1}
+.mav .cnt{background:var(--tone);color:#fff}
+.mav .mok{min-width:15px;width:15px;height:15px;padding:0;right:-5px;top:auto;bottom:-4px;background:#15803d;color:#fff}
+.mav .mok svg{width:8px;height:8px;display:block}
+.myac .t{min-width:0;display:block;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.myac .t b{font-weight:700}
+.myac .t small{font-size:inherit;color:var(--mute)}
+.myst{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin-right:-5px;border-radius:7px;color:var(--mute);cursor:pointer}
+.myst .ico{width:14px;height:14px;margin:0}
+.myst.on{color:#d97706}.myst.on .ico{fill:#f59e0b;stroke:#f59e0b}
+.myst:not(.on){position:absolute;right:9px;top:50%;margin:-12px 0 0;width:24px;height:24px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 3px 8px -3px rgba(15,23,42,.35);opacity:0;pointer-events:none;transition:opacity .15s}
+.myst:not(.on):hover{color:#f59e0b}
+@media (hover:hover){.myac:hover .myst,.myac:focus-within .myst{opacity:1;pointer-events:auto}}
+.myac.add{justify-content:center;width:32px;height:32px;padding:0;border-radius:50%;color:var(--mute);border:1px dashed color-mix(in srgb,var(--mute) 45%,transparent)}
+.myac.add:hover{color:var(--acc);border-color:var(--acc)}
+.myac.add .ico{width:15px;height:15px;margin:0}
+.mysl{display:none}
+/* Перетаскивание: карточка идёт за пальцем, соседи расступаются */
+.drgn .myac{transition:transform .18s}
+.drgn .myac.drg{z-index:3;transition:none;cursor:grabbing;box-shadow:0 10px 24px -10px rgba(15,23,42,.45);background:var(--card);opacity:.95}
+.drgn .mysl{opacity:0}
+/* 1. Переключатель: общая плашка, «таблетка» переезжает */
+.v-seg{width:fit-content;max-width:100%;gap:2px;margin:0 0 8px;padding:5px;border-radius:18px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));box-shadow:inset 0 0 0 1px var(--line)}
+.v-seg .mysl{display:block;position:absolute;left:0;top:5px;bottom:5px;width:0;border-radius:13px;background:var(--card);box-shadow:0 1px 2px rgba(15,23,42,.1),0 6px 16px -8px rgba(15,23,42,.35),0 0 0 1px color-mix(in srgb,var(--slc,var(--acc)) 45%,transparent)}
+.v-seg .myac:not(.on):not(.add):hover{background:color-mix(in srgb,var(--card) 55%,transparent)}
+.v-seg .myac:not(.on) .t b{font-weight:600}
+.v-seg .myac.add{margin:0 5px}
+/* 2. Цветные карточки */
+.v-card .myac:not(.add){padding:9px 16px 9px 10px;border-radius:16px;border-color:var(--line);background:var(--card)}
+.v-card .myac:not(.add):not(.on):hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.v-card .myac.on:not(.add){border-color:transparent;color:#fff;background:linear-gradient(120deg,var(--tone),color-mix(in srgb,var(--acc2) 74%,#000));box-shadow:0 10px 20px -14px var(--tone)}
+.v-card .myac.on .t small{color:#fff;opacity:.92}
+.v-card .myac.on .av{background:rgba(255,255,255,.2)!important}
+.v-card .myac.on .cnt{background:#fff;color:var(--tone);border-color:var(--tone)}.v-card .myac.on .mok{border-color:var(--tone)}
+.v-card .myac.on .myst.on{color:#fde68a}.v-card .myac.on .myst.on .ico{fill:#fde68a;stroke:#fde68a}
+.v-card .myac.on .av{color:#fff}
+/* 3. Вкладки: выбранная срастается с карточкой приветствия */
+.v-tab{align-items:flex-end;gap:4px;margin:0;padding:6px 26px 0}
+.v-tab .myac:not(.add){padding:8px 16px 9px 10px;border-radius:15px 15px 0 0;border-bottom:0}
+.v-tab .myac:not(.on):not(.add){margin-bottom:4px;border-radius:13px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.v-tab .myac.on:not(.add){--tab:var(--acc);background:var(--tab);color:#fff}
+.v-tab .myac.on .t small{color:#fff;opacity:.9}
+.v-tab .myac.on .av{background:rgba(255,255,255,.2)!important}
+.v-tab .myac.on .cnt,.v-tab .myac.on .mok{border-color:var(--tab)}.v-tab .myac.on .cnt{background:#fff;color:#1e293b}
+.v-tab .myac.on .myst.on{color:#fde68a}.v-tab .myac.on .myst.on .ico{fill:#fde68a;stroke:#fde68a}
+.v-tab .myac.add{margin:0 6px 7px}
+/* 4. Кружки: аватар с кольцом, подпись снизу */
+.v-dot{align-items:flex-start;gap:14px;padding:8px 4px 4px}
+.v-dot .myac:not(.add){flex-direction:column;gap:7px;padding:0 2px;border:0;border-radius:14px}
+.v-dot .mav{padding:3px;border-radius:50%;box-shadow:0 0 0 2px var(--line)}
+.v-dot .on .mav{box-shadow:0 0 0 3px var(--acc)}
+.v-dot .mav .av{width:50px;height:50px;border-radius:50%;font-size:17px}
+.v-dot .mav .cnt{right:-3px;top:-2px;min-width:21px;height:21px;font-size:11.5px;border-color:var(--bg)}
+.v-dot .mav .mok{right:1px;bottom:1px;width:18px;height:18px;border-color:var(--bg)}.v-dot .mok svg{width:9px;height:9px}
+.v-dot .t{max-width:130px;font-size:12.5px;text-align:center;line-height:1.25}
+.v-dot .t b,.v-dot .t small{display:block;overflow:hidden;text-overflow:ellipsis}.v-dot .t small{font-size:11.5px}
+.v-dot .myst.on{position:absolute;left:50%;top:-3px;margin:0 0 0 -34px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 0 0 1px var(--line)}.v-dot .myst.on .ico{width:11px;height:11px}
+.v-dot .myst:not(.on){right:auto;left:50%;top:0;margin:0 0 0 -36px;border-radius:50%}
+.v-dot .myac.add{width:50px;height:50px;margin:6px 2px 0}
+/* Зимой — снег на выбранном ящике */
+.winter .v-seg .mysl::before,.winter .v-card .myac.on::before,.winter .v-tab .myac.on::before,.winter .v-dot .on .mav::before{content:"";position:absolute;left:9px;right:9px;top:-5px;height:11px;pointer-events:none;background:var(--snowc) 0 0/134px 11px round;filter:drop-shadow(0 1px 1px rgba(70,110,175,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
+.winter .v-dot .on .mav::before{left:12px;right:12px;top:-4px;z-index:1}
+[data-tone=dark].winter .mysl::before{opacity:.8}
+/* Пока грузится другой ящик — прежний чуть бледнее, без заглушек */
+#main>.myl,#main>.myr{transition:opacity .15s}
+#main.swt>.myl,#main.swt>.myr{opacity:.55;pointer-events:none}
+@media (max-width:899px){.v-seg .myac:not(.on) .t small{display:none}.v-seg .myac{gap:9px}}
+/* Между лентой и карточкой приветствия ничего нет — вкладка стоит прямо на карточке */
+@media (min-width:1200px){body:not(.split) #main[data-v=my]>#myaccs:has(.v-tab):has(+#mylc:empty){margin-bottom:-18px}}
+#main[data-v=my]>#myaccs:has(.v-tab):has(+#mylc:empty) .v-tab{margin-bottom:0}
+/* Картинки видов в «Оформлении» */
+.mbp{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 7px;background:var(--bg)}
+.mbp em{flex:1;height:15px;border-radius:5px;background:color-mix(in srgb,var(--mute) 24%,var(--card))}
+.mbp em:first-child{background:var(--acc)}
+.p-seg::before{content:"";position:absolute;left:5px;right:5px;top:14px;height:24px;border-radius:9px;background:color-mix(in srgb,var(--ink) 11%,var(--bg))}
+.p-seg em{position:relative;background:none}.p-seg em:first-child{background:var(--card);box-shadow:0 0 0 1px var(--acc)}
+.p-seg em::after{content:"";position:absolute;left:4px;right:4px;top:6px;height:3px;border-radius:2px;background:var(--mute);opacity:.6}
+.p-tab{align-items:flex-start;padding-top:12px}.p-tab em{border-radius:5px 5px 0 0;height:13px}.p-tab em:first-child{height:18px}
+.p-tab::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;background:var(--acc)}
+.p-dot em{flex:none;width:19px;height:19px;border-radius:50%}.p-dot em:first-child{box-shadow:0 0 0 2px var(--bg),0 0 0 3.500px var(--acc)}
+@media (max-width:480px){.mbs{grid-template-columns:1fr 1fr}}

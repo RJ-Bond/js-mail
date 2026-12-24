@@ -1,177 +1,132 @@
-// Новости. Разметка как в боте: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…), «- » — пункт списка
+// Новости. Разметка внутри строки — как в боте: **жирный**, __курсив__, ~~зачёркнутый~~, `код`, [текст](https://…)
 function nmd(t) {
   return e(t).replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
-    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<i>$1</i>").replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/`([^`\n]+)`/g, "<code>$1</code>")
-    .replace(/^[-*] /gm, "• ");
+    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<i>$1</i>").replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/`([^`\n]+)`/g, "<code>$1</code>");
 }
-// Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения
-document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest(".nwb a, .mxm a"); if (a) { ev.preventDefault(); openLink(a.href); } });
+// Ссылки в новостях — через MAX, чтобы открывались и внутри мини-приложения; в редакторе ссылка — просто текст
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest ? ev.target : null; if (!t) return;
+  const a = t.closest(".mxm a, .nzt a"); if (a) { ev.preventDefault(); if (!a.closest("[contenteditable]")) openLink(a.href); return; }
+  const b = t.closest(".nzb[data-ng]"); if (b && !b.closest("[data-nopv], [contenteditable]")) { ev.preventDefault(); ev.stopPropagation(); const n = b.closest("[data-nw]"); nwGo(b.dataset.ng, n ? n.dataset.nw : ""); }
+});
 // Заголовок новости — простым текстом: разметка (**жирный**, _курсив_) в нём не нужна
 const newsT = (t) => String(t || "").replace(/\*\*|__|~~|`/g, "").replace(/(^|\s)[*_](\S[^*_]*\S|\S)[*_](?=\s|$)/g, "$1$2").trim();
-function newsItem(n, full) {
-  return '<div class="nwi"><b>' + e(newsT(n.t)) + '</b><div class="muted">' + fmtD(n.ts) + (n.ed ? " · изменено" : "") + "</div><div class=\"nwb" + (full ? "" : " clamp") + '">' + nmd(n.b) + "</div></div>";
+// Вид новости: [название, значок, рисунок обложки, значок в MAX]; цвет — классом nzk-…
+const NWK = { "": ["Новость", "news", "📣", "📣"], upd: ["Обновление", "refresh", "🚀", "🆕"], work: ["Работы", "sliders", "🛠️", "🛠"], warn: ["Важно", "shield", "⚠️", "⚠️"], fest: ["Праздник", "gift", "🎉", "🎉"] };
+const nwk = (n) => NWK[n.k || ""] || NWK[""];
+// Куда ведёт кнопка новости: ключ → [название раздела, переход]
+const NWGO = {
+  mail: ["Почта", () => mailsPage()], compose: ["Новое письмо", () => compose({})], prof: ["Профиль", () => nwTab("prof", "me")], sec: ["Безопасность", () => nwTab("prof", "sec")],
+  notif: ["Уведомления и автоответ", () => nwTab("prof", "ntf")], look: ["Вид и темы", () => nwTab("prof", "look")], setup: ["Настройка на устройстве", () => nwTab("setup")],
+  rules: ["Правила для писем", () => rulesSheet()], book: ["Контакты", () => bookSheet()], subs: ["Мои рассылки", () => subsPage()], help: ["Помощь", () => askAdmin()],
+};
+async function nwTab(t, pane) { if (pane) PFTAB = pane; if (admMode()) setMode(""); await go(t); }
+function nwGo(to, id) {
+  hap("s");
+  if (id) nwAct(id, "c");
+  if (/^https:\/\//.test(to)) return openLink(to);
+  if (!NWGO[to]) return;
+  document.querySelectorAll(".page, .modal").forEach((p) => p.close && p.close(true));
+  Promise.resolve().then(NWGO[to][1]).catch(fail);
 }
-async function newsPage() {
-  const m = page('<div class="card"><h2>' + ic("news") + ' Новости</h2><div id="nwl"><div class="sk" style="height:80px"></div></div></div>', "Новости");
-  try {
-    const r = await call("news"), l = r.news || [];
-    if (l.length) sset(LS, "jm_news_seen", l[0].id);
-    m.querySelector("#nwl").innerHTML = l.length ? l.map((n) => newsItem(n, true)).join("") : empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.", "", "empty-news");
-  } catch (x) { fail(x); }
+// Отметки: v — открыл, c — нажал кнопку, r — реакция. Просмотр глазами пользователя ничего не отмечает
+const nwAct = (id, op, v) => (PREVIEW || !id ? Promise.resolve(null) : call("newsact", { id: id, op: op, v: v || "" }).catch((x) => { if (op === "r") throw x; return null; }));
+
+// Текст новости по блокам: «## » — раздел, «- » — список, «> » — плашка, «---» — черта, ![](картинка), [[Кнопка|куда]]
+const NWIMG = /^!\[[^\]]*\]\((img\/nw-[0-9a-f]{24}\.(?:jpg|png))\)\s*$/, NWBTN = /^\[\[([^\]|]+)\|([^\]|\s]+)\]\]\s*$/;
+function nwBlocks(t) {
+  const out = []; let gap = true;
+  String(t || "").replace(/\r/g, "").split("\n").forEach((l) => {
+    let m; const last = gap ? null : out[out.length - 1];
+    const add = (b) => { out.push(b); gap = false; };
+    if (!l.trim()) { gap = true; return; }
+    if ((m = /^#{2,3} (.+)/.exec(l))) add({ k: "h", t: m[1].replace(/\*\*/g, "") });
+    else if ((m = NWIMG.exec(l))) add({ k: "img", u: m[1] });
+    else if ((m = NWBTN.exec(l))) add({ k: "btn", t: m[1], g: m[2] });
+    else if (/^-{3,}\s*$/.test(l)) add({ k: "hr" });
+    else if ((m = /^> ?(.*)/.exec(l))) { if (last && last.k === "q") last.l.push(m[1]); else add({ k: "q", l: [m[1]] }); }
+    else if ((m = /^[-*•] (.*)/.exec(l))) { if (last && last.k === "ul") last.l.push(m[1]); else add({ k: "ul", l: [m[1]] }); }
+    else if (last && last.k === "p") last.l.push(l);
+    else add({ k: "p", l: [l] });
+  });
+  return out;
 }
-// Редактор новости: панель разметки, эмодзи, шаблоны, черновик, предпросмотр «в приложении» и «в MAX»
-const NWEM = ["📣", "🎉", "✅", "⚠️", "🛠", "🔒", "📮", "📱", "💡", "🗓", "⏰", "🚀", "❤️", "🙏", "👋", "🔥"];
-const NWTPL = [
-  ["🛠 Плановые работы", "Плановые работы", "**Когда:** 20 декабря, 23:00–23:30 (мск)\n\nПочта может быть недоступна до 30 минут. Письма не потеряются — они придут, как только всё заработает.\n\nСпасибо за терпение 🙏"],
-  ["🎉 Обновление", "Новое в почте", "Мы обновили почту. Что нового:\n\n- **…** — …\n- **…** — …\n\nЗагляните в мини-приложение — всё уже там."],
-  ["⚠️ Важно", "Важно: осторожно, мошенники", "Мы **никогда** не просим пароль от почты в письмах и сообщениях.\n\nЕсли пришло такое письмо — не отвечайте и нажмите «Это спам». Сомневаетесь — напишите администратору."],
-];
-// Местное время для поля «когда» и обратно в секунды
-const dtLoc = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const dtTxt = (ts) => { const d = new Date(ts * 1000); return d.getDate() + " " + MONG[d.getMonth()] + " в " + hhmm(d); };
-// Поздравление с Новым годом: готовый текст и 31 декабря, 12:00 — администратор меняет что угодно и подтверждает
-function nyGreet(r, done) {
-  const at = new Date(new Date().getFullYear(), 11, 31, 12, 0);
-  newsEdit(r, null, done, { t: "С Новым годом!", b: "Дорогие коллеги и друзья!\n\nПоздравляем вас с наступающим **Новым годом**! Пусть в нём будет больше хороших новостей, а письма приходят только нужные.\n\nСпасибо, что вы с нами! 🎄", at: at > new Date() ? at : null });
+const nwBtnOk = (g) => /^https:\/\/\S+$/.test(g) || !!NWGO[g];
+// ed — для редактора: картинки и кнопки цельные, с крестиком
+function nwBody(t, ed) {
+  const x = ed ? '<button type="button" class="nzdel" aria-label="Убрать" title="Убрать">' + ic("x") + "</button>" : "";
+  return nwBlocks(t).map((b) => b.k === "h" ? "<h3>" + nmd(b.t) + "</h3>"
+    : b.k === "img" ? '<figure data-img="' + b.u + '"' + (ed ? ' contenteditable="false"' : "") + '><img src="' + b.u + '" alt="" loading="lazy">' + x + "</figure>"
+      : b.k === "btn" ? (nwBtnOk(b.g) || ed ? '<div class="nzbw" data-t="' + e(b.t) + '" data-g="' + e(b.g) + '"' + (ed ? ' contenteditable="false"' : "") + '><button type="button" class="nzb" data-ng="' + e(b.g) + '">' + e(b.t) + ic("chev") + "</button>" + x + "</div>" : "")
+        : b.k === "hr" ? "<hr>" : b.k === "q" ? "<blockquote>" + b.l.map(nmd).join("<br>") + "</blockquote>"
+          : b.k === "ul" ? "<ul>" + b.l.map((l) => "<li>" + nmd(l) + "</li>").join("") + "</ul>" : "<p>" + b.l.map(nmd).join("<br>") + "</p>").join("");
 }
-function newsEdit(r, n0, done, ps) {
-  const DK = "jsm_nwdraft", dr = n0 ? null : ps ? ps : (() => { try { return JSON.parse(sget(LS, DK) || "null"); } catch (x) { return null; } })();
-  const mdl = (ME && ME.mdoms) || [];
-  // Как в линии сообщений бота: почтовые домены (больше двух — «+N»), точки — без ссылок
-  const host = (mdl.length ? mdl.slice(0, 2).join(" · ") + (mdl.length > 2 ? " +" + (mdl.length - 2) : "") : (ME && ME.host) || "").replace(/\./g, "․"), wd = wide();
-  const tb = [["b", "Жирный (Ctrl+B)", "<b>Ж</b>"], ["i", "Курсив (Ctrl+I)", "<i>К</i>"], ["s", "Зачёркнутый", "<s>З</s>"], ["c", "Код", "<code>{}</code>"], ["a", "Ссылка (Ctrl+K)", ic("link")], ["l", "Список", ic("list")], ["e", "Эмодзи", "🙂"]];
-  const m = sheet("<h3>" + ic("news") + " " + (n0 ? "Изменить новость" : "Новость") + "</h3>" +
-    (n0 ? "" : '<div class="nwtp">' + NWTPL.map((x, i) => '<button class="sec" data-tp="' + i + '">' + e(x[0]) + "</button>").join("") + "</div>") +
-    '<div class="nwg"><div class="nwedc">' +
-    '<div class="nwf"><input id="nwt" maxlength="120" placeholder="Заголовок" autocomplete="off"><small id="nwtc"></small></div>' +
-    '<div class="nwbar">' + tb.map((x) => '<button type="button" data-md="' + x[0] + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + x[2] + "</button>").join("") + '<span class="seg nwmode" id="nwmd"><button class="on" data-pm="0">Текст</button><button data-pm="1">' + ic("eye") + "Как увидят</button></span></div>" +
-    '<div class="nwem" id="nwem" hidden>' + NWEM.map((x) => "<button type=\"button\" data-em=\"" + x + "\">" + x + "</button>").join("") + "</div>" +
-    '<div class="nwf"><textarea id="nwb" rows="9" maxlength="3000" placeholder="Текст новости. Выделите слово и нажмите Ж, чтобы сделать его жирным."></textarea><small id="nwbc"></small></div>' +
-    '<div class="muted nwhint">**жирный** · __курсив__ · ~~зачёркнутый~~ · [текст](https://…) · «- » — пункт списка</div></div>' +
-    '<div class="nwpv" id="nwpv"' + (wd ? "" : " hidden") + '><div class="nwpl">' + ic("phone") + 'В приложении</div><div class="card nwc0" id="nwpa"></div>' +
-    '<div class="nwpl">' + MXI("", "") + 'В MAX</div><div class="mxb"><div class="mxm" id="nwpm"></div><div class="mxk">📮 Мой ящик</div></div></div></div>' +
-    tgl("nws", (n0 ? "Разослать ещё раз в MAX" : "Разослать в MAX"), r.bot ? r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + (n0 ? " · изменения увидят и без рассылки" : "") : "бот не подключён", !n0 && r.bot, "send") +
-    '<div id="nwsl">' + tgl("nwq", "Без звука", "придёт тихо, не разбудит", false, "bell") + (n0 || !r.bot ? "" : '<div class="lbl">Когда</div><div class="nwat"><input type="datetime-local" id="nwat" aria-label="Когда отправить"><button type="button" class="sec" id="nwatx">Сразу</button></div><div class="muted">Пусто — сразу. Со временем новость появится и уйдёт в MAX в назначенную минуту.</div>') + "</div>" +
-    '<div class="btns nwbtn"><button id="nwo">' + ic(n0 ? "ok" : "send") + (n0 ? "Сохранить" : "Опубликовать") + "</button>" + (r.bot ? '<button class="sec" id="nwme">' + MXI("", "") + "Прислать себе</button>" : "") + '<button class="sec nwx" data-close>Отмена</button></div>');
-  m.querySelector(".sheet").classList.add("nwed");
-  const T = m.querySelector("#nwt"), B = m.querySelector("#nwb"), S = m.querySelector('[data-tg="nws"]'), Q = m.querySelector('[data-tg="nwq"]');
-  if (!r.bot) S.disabled = true;
-  T.value = n0 ? n0.t : dr ? dr.t || "" : ""; B.value = n0 ? n0.b : dr ? dr.b || "" : "";
-  const grow = () => { B.style.height = "auto"; B.style.height = Math.min(wd ? 420 : 320, Math.max(160, B.scrollHeight + 2)) + "px"; };
-  const draw = () => {
-    const t = T.value.trim() || "Заголовок", b = B.value.trim() || "Текст новости";
-    m.querySelector("#nwpa").innerHTML = newsItem({ t: t, b: b, ts: n0 ? n0.ts : Date.now() / 1000 }, true);
-    m.querySelector("#nwpm").innerHTML = "📣 <b>" + e(t) + "</b><br><span class=\"mxr\">━━━ <i>" + e(host) + "</i> ━━━</span><br>" + nmd(b).replace(/\n/g, "<br>") + "<br><br><i>Все новости — в мини-приложении, «Мой ящик».</i>";
-    m.querySelector("#nwtc").textContent = T.value.length + "/120"; m.querySelector("#nwbc").textContent = B.value.length + "/3000";
-    m.querySelector("#nwbc").classList.toggle("warn", B.value.length > 2700);
-    m.querySelector("#nwsl").hidden = !S.checked;
-    if (!n0 && !ps) sset(LS, DK, T.value || B.value ? JSON.stringify({ t: T.value, b: B.value }) : "");
+// Первые слова новости простым текстом — для строки ленты и закреплённой карточки
+const nwLead = (t) => { const l = nwBlocks(t), p = l.filter((b) => b.k === "p"); return (p.length ? p : l.filter((b) => b.k === "ul" || b.k === "q")).map((b) => b.l.join(b.k === "ul" ? "; " : " ")).join(" ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|__|~~|`/g, "").slice(0, 220); };
+const nwImg = (cv) => (/^img\/nw-[0-9a-f]{24}\.(jpg|png)$/.test(cv || "") ? cv : "");
+const nwEmo = (n) => (n.cv && !nwImg(n.cv) ? n.cv : nwk(n)[2]);
+const nwCls = (n) => "nzk-" + (NWK[n.k || ""] && n.k ? n.k : "any");
+const nwBadge = (n) => '<span class="nzkb">' + ic(nwk(n)[1]) + nwk(n)[0] + "</span>";
+const nwCover = (n) => { const u = nwImg(n.cv), em = e(nwEmo(n)); return '<div class="nzcv' + (u ? " cvp" : "") + '">' + (u ? '<img src="' + u + '" alt="">' : '<i aria-hidden="true">' + em + '</i><i aria-hidden="true">' + em + '</i><span aria-hidden="true">' + em + "</span>") + nwBadge(n) + "</div>"; };
+const NWRX = [["up", "👍", "Полезно"], ["heart", "❤️", "Нравится"], ["party", "🎉", "Ура"]];
+const nwRx = (n) => '<div class="nzr">' + NWRX.map((x) => '<button type="button" data-rx="' + x[0] + '" class="' + (n.my === x[0] ? "on" : "") + '" aria-pressed="' + (n.my === x[0]) + '" aria-label="' + x[2] + '" title="' + x[2] + '"><span>' + x[1] + "</span>" + ((n.rx || {})[x[0]] ? "<b>" + n.rx[x[0]] + "</b>" : "") + "</button>").join("") + "</div>";
+const nwDate = (ts) => { const d = new Date(ts * 1000), y = d.getFullYear(); return d.getDate() + " " + MONG[d.getMonth()] + (y === new Date().getFullYear() ? "" : " " + y); };
+// Новость целиком: обложка, заголовок, текст блоками, реакции. o.fold — кнопка «Свернуть», o.pv — просмотр в редакторе
+function newsItem(n, o) {
+  o = o || {};
+  return '<article class="nza card ' + nwCls(n) + '" data-nw="' + e(n.id || "") + '"' + (o.pv ? " data-nopv" : "") + ">" + nwCover(n) + '<div class="nzin"><h1 data-noen>' + e(newsT(n.t)) + '</h1><div class="nzmt"><span>' + nwDate(n.ts) + "</span>" + (n.ed ? "<span>изменено</span>" : "") + (n.pin ? "<span>" + ic("star") + "закреплено</span>" : "") + "</div>" +
+    '<div class="nzt" data-noen>' + nwBody(n.b) + '</div><div class="nzf">' + nwRx(n) + (o.fold ? '<button type="button" class="sec nzup">' + ic("chev") + "Свернуть</button>" : "") + "</div></div></article>";
+}
+const newsRow = (n, nu) => '<button type="button" class="card nzrow ' + nwCls(n) + (nu ? " new" : "") + '" data-nwo="' + e(n.id) + '" aria-expanded="false"><span class="nzi">' + (nwImg(n.cv) ? '<img src="' + nwImg(n.cv) + '" alt="" loading="lazy">' : e(nwEmo(n))) + '</span><span class="t"><b data-noen>' + e(newsT(n.t)) + "</b><small>" + nwk(n)[0] + " · " + nwDate(n.ts) + (n.pin ? " · закреплено" : "") + "</small></span>" + (nu ? '<i class="nzdot" title="Не прочитано"></i>' : "") + ic("chev") + "</button>";
+// Лента: свежая (или открытая по ссылке) — целиком, остальные — строками с датой; непрочитанные — с точкой
+async function newsPage(id) {
+  const pg = page('<div id="nwl" class="nzl"><div class="sk" style="height:220px"></div><div class="sk" style="height:60px"></div></div>', "Новости"), L = pg.querySelector("#nwl");
+  let l;
+  try { l = (await call("news")).news || []; } catch (x) { L.innerHTML = errBox(x.message); L.querySelector("#rt").onclick = () => { pg.close(true); newsPage(id); }; return; }
+  if (!l.length) { L.innerHTML = '<div class="card">' + empty("news", "Новостей пока нет", "Здесь появятся объявления администратора.", "", "empty-news") + "</div>"; return; }
+  // Прочитанное до появления отметок на сервере помнит это устройство: та новость и всё, что старше
+  const newest = l[0], li = l.findIndex((n) => n.id === sget(LS, "jm_news_seen")), old = Date.now() / 1000 - 30 * 86400;
+  l.forEach((n, i) => { n.nu = !n.seen && !(li >= 0 && i >= li) && n.ts > old; });
+  l = l.filter((n) => n.pin).concat(l.filter((n) => !n.pin));
+  const seen = (n) => {
+    if (!n.seen) nwAct(n.id, "v");
+    n.seen = true; n.nu = false;
+    if (n.id === newest.id) sset(LS, "jm_news_seen", n.id);
+    if (!l.some((x) => x.nu)) { const p = document.querySelector("#mynews .pill"); if (p) p.remove(); }
   };
-  // Обернуть выделение разметкой; без выделения — вставить заготовку и выделить слово внутри
-  const wrap = (l, r2, ph) => {
-    const a = B.selectionStart, z = B.selectionEnd, sel = B.value.slice(a, z) || ph;
-    B.setRangeText(l + sel + r2, a, z, "end");
-    B.setSelectionRange(a + l.length, a + l.length + sel.length); B.focus(); draw(); grow();
+  const find = (el) => l.find((n) => n.id === el);
+  const draw = (el, n, open) => {
+    const t = document.createElement("template"); t.innerHTML = open ? newsItem(n, { fold: l.length > 1 }) : newsRow(n, n.nu);
+    const x = t.content.firstChild; el.replaceWith(x); return x;
   };
-  const md = (k) => {
-    if (k === "b") wrap("**", "**", "жирный");
-    else if (k === "i") wrap("__", "__", "курсив");
-    else if (k === "s") wrap("~~", "~~", "текст");
-    else if (k === "c") wrap("`", "`", "код");
-    else if (k === "a") {
-      // Выделение запоминаем: окно ввода забирает фокус у текста
-      const s0 = B.selectionStart, e0 = B.selectionEnd;
-      askText("Ссылка", "Куда ведёт ссылка — адрес, начинающийся с https://", "https://", "Вставить").then((u) => {
-        if (!u) return;
-        if (!/^https:\/\/\S+$/.test(u.trim())) return toast("Нужна ссылка, начинающаяся с https://", true);
-        B.focus(); B.setSelectionRange(s0, e0);
-        wrap("[", "](" + u.trim() + ")", "текст ссылки");
-      });
-    } else if (k === "l") {
-      const a = B.value.lastIndexOf("\n", B.selectionStart - 1) + 1, z0 = B.value.indexOf("\n", B.selectionEnd), z = z0 < 0 ? B.value.length : z0;
-      const blk = B.value.slice(a, z).split("\n").map((x) => (/^[-*] /.test(x) ? x.slice(2) : "- " + x)).join("\n");
-      B.setRangeText(blk, a, z, "end"); B.focus(); draw(); grow();
-    } else if (k === "e") m.querySelector("#nwem").hidden = !m.querySelector("#nwem").hidden;
-  };
-  m.querySelectorAll("[data-md]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => md(b.dataset.md)));
-  m.querySelectorAll("[data-em]").forEach((b) => (b.onmousedown = (ev) => ev.preventDefault(), b.onclick = () => { B.setRangeText(b.dataset.em, B.selectionStart, B.selectionEnd, "end"); B.focus(); draw(); }));
-  m.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = async () => {
-    const x = NWTPL[+b.dataset.tp];
-    if ((T.value.trim() || B.value.trim()) && !(await ask("Заменить написанное шаблоном?"))) return;
-    T.value = x[1]; B.value = x[2]; hap("s"); draw(); grow(); B.focus();
-  }));
-  m.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = () => {
-    const pv = b.dataset.pm === "1";
-    m.querySelectorAll("[data-pm]").forEach((x) => x.classList.toggle("on", x === b));
-    m.querySelector("#nwpv").hidden = !pv && !wd; m.querySelector(".nwedc").classList.toggle("pvon", pv);
-  }));
-  B.onkeydown = (ev) => {
-    if (!(ev.ctrlKey || ev.metaKey)) return;
-    const k = { b: "b", i: "i", k: "a" }[ev.key.toLowerCase()] || { KeyB: "b", KeyI: "i", KeyK: "a" }[ev.code];
-    if (k) { ev.preventDefault(); md(k); }
-  };
-  T.oninput = draw; B.oninput = () => { draw(); grow(); }; S.onchange = draw;
-  draw(); setTimeout(grow, 30);
-  if (dr && !ps && (dr.t || dr.b)) toast("Восстановлен черновик");
-  const AT = m.querySelector("#nwat"), atSync = () => { const b = m.querySelector("#nwo"); if (AT) b.innerHTML = ic(AT.value && S.checked ? "clock" : "send") + (AT.value && S.checked ? "Запланировать" : "Опубликовать"); };
-  if (AT) {
-    AT.min = dtLoc(new Date()); if (ps && ps.at) AT.value = dtLoc(ps.at);
-    AT.oninput = atSync; m.querySelector("#nwatx").onclick = () => { AT.value = ""; atSync(); };
-    S.addEventListener("change", atSync); atSync();
-  }
-  const vals = () => { const t = T.value.trim(), b = B.value.trim(); if (!t || !b) { toast("Нужны заголовок и текст", true); return null; } return { t: t, b: b }; };
-  if (m.querySelector("#nwme")) m.querySelector("#nwme").onclick = async (ev) => {
-    const v = vals(); if (!v) return;
-    const bt = ev.currentTarget; bt.disabled = true;
-    try { await call("adm_news", { op: "test", t: v.t, b: v.b }); toast("Отправил вам в MAX — посмотрите, как выглядит"); } catch (x) { fail(x); }
-    bt.disabled = false;
-  };
-  m.querySelector("#nwo").onclick = async () => {
-    const v = vals(); if (!v) return;
-    const send = S.checked;
-    if (send && AT && AT.value) {
-      const ts = Math.floor(new Date(AT.value).getTime() / 1000);
-      if (!(ts > Date.now() / 1000 + 60)) return toast("Это время уже прошло — выберите позже или нажмите «Сразу»", true);
-      if (!(await ask((r.later ? "Уже запланирована новость «" + r.later.t + "» — новая её заменит. " : "") + dtTxt(ts) + " сообщение в MAX получат: " + r.users + " " + plural(r.users, "пользователь", "пользователя", "пользователей") + ". Запланировать?"))) return;
-      try { await call("adm_news", { op: "sched", t: v.t, b: v.b, at: ts, silent: Q.checked }); if (!ps) sset(LS, DK, ""); m.close(); hap("n", "success"); toast("Запланировано: " + dtTxt(ts)); done(); } catch (x) { fail(x); }
-      return;
+  const first = l.find((n) => n.id === id) || l[0];
+  L.innerHTML = l.map((n) => (n === first ? newsItem(n, { fold: l.length > 1 }) : newsRow(n, n.nu))).join("");
+  seen(first);
+  if (first !== l[0]) L.querySelector(".nza").scrollIntoView({ block: "start" });
+  L.addEventListener("click", async (ev) => {
+    const o = ev.target.closest("[data-nwo]"), up = ev.target.closest(".nzup"), rb = ev.target.closest("[data-rx]");
+    if (o) { const n = find(o.dataset.nwo); hap("s"); seen(n); const a = draw(o, n, true); a.classList.add("in"); return; }
+    if (up) { const a = up.closest(".nza"); hap("s"); const r = draw(a, find(a.dataset.nw), false); r.scrollIntoView({ block: "nearest" }); r.focus({ preventScroll: true }); return; }
+    if (rb) {
+      if (PREVIEW) return toast(NOPV, true);
+      const a = rb.closest(".nza"), n = find(a.dataset.nw), v = n.my === rb.dataset.rx ? "" : rb.dataset.rx, was = { my: n.my, rx: n.rx };
+      const show = () => { a.querySelector(".nzr").outerHTML = nwRx(n); };
+      // Сразу на экране, потом — ответ сервера
+      n.rx = Object.assign({}, n.rx); if (n.my) n.rx[n.my] = Math.max(0, (n.rx[n.my] || 1) - 1); if (v) n.rx[v] = (n.rx[v] || 0) + 1;
+      n.my = v; hap("i", "light"); show();
+      if (v) { const b = a.querySelector('[data-rx="' + v + '"]'); if (b) { b.classList.add("pop"); b.focus({ preventScroll: true }); } }
+      try { const r = await nwAct(n.id, "r", v); if (r && r.rx) { n.rx = r.rx; n.my = r.my; } } catch (x) { Object.assign(n, was); show(); fail(x); }
     }
-    if (send && !(await ask((n0 ? "Разослать новость ещё раз: " : "Разослать новость: ") + r.users + " " + plural(r.users, "пользователь получит", "пользователя получат", "пользователей получат") + " сообщение в MAX. Продолжить?"))) return;
-    const bt = m.querySelector("#nwo"); bt.disabled = true;
-    try {
-      await call("adm_news", Object.assign({ op: n0 ? "edit" : "add", t: v.t, b: v.b, send: send, silent: Q.checked }, n0 ? { id: n0.id } : {}));
-      if (!n0) sset(LS, DK, "");
-      m.close(); hap("n", "success"); toast(n0 ? "Новость изменена" : send ? "Опубликовано — рассылка пошла" : "Новость опубликована"); done();
-    } catch (x) { fail(x); bt.disabled = false; }
-  };
+  });
 }
-async function newsAdmin(box, again) {
-  let r;
-  try { r = await call("adm_news", { op: "list" }); } catch (x) { box.innerHTML = ""; return; }
-  const st = (n) => !n.sent ? "не рассылалась" : n.sent.done ? "доставлено " + n.sent.ok + " из " + n.sent.tot + (n.sent.bad ? ", не дошло " + n.sent.bad : "") : "рассылается… " + (n.sent.ok + n.sent.bad) + " из " + n.sent.tot;
-  // Каждая новость — как её увидят в боте: пузырь сообщения, под ним — полоса доставки
-  const dlv = (n) => {
-    if (!n.sent) return '<div class="nwd"><span class="muted">' + ic("bell") + " в MAX не рассылалась — видна в приложении и на сайте</span></div>";
-    const t = Math.max(1, n.sent.tot), ok = Math.round((n.sent.ok / t) * 100), bad = Math.round((n.sent.bad / t) * 100);
-    return '<div class="nwd"><div class="nwdl"><i class="ok" style="width:' + ok + '%"></i><i class="bad" style="width:' + bad + '%"></i></div><span class="muted">' + e(st(n)) + "</span></div>";
-  };
-  box.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("news") + ' Новости</h2><button id="nwa">' + ic("pen") + "Написать</button></div>" +
-    (r.later ? '<div class="nwlt"><span class="tic">' + ic("clock") + '</span><div class="t"><b>' + e(r.later.t) + '</b><div class="muted">Уйдёт всем ' + e(dtTxt(r.later.ts)) + '</div></div><button class="sec" id="nwlx">' + ic("x") + "Отменить</button></div>"
-      : festNY() === "pre" && r.bot ? '<div class="nwlt"><span class="tic">' + ic("gift") + '</span><div class="t"><b>Поздравить всех с Новым годом</b><div class="muted">Текст готов — поправьте и выберите время</div></div><button id="nwny">Поздравить</button></div>' : "") +
-    (r.news.length ? r.news.slice(0, 6).map((n) => '<div class="nwi"><div class="bub mxm"><div class="bubh">' + ic("bell") + " JS Mail · " + fmtD(n.ts) + "</div><b>" + e(n.t) + '</b><div class="bubt nwb clamp">' + nmd(n.b || "") + "</div></div>" + dlv(n) +
-      '<div class="act"><button class="sec ib" data-nwe="' + e(n.id) + '" aria-label="Изменить" title="Изменить">' + ic("pen") + '</button><button class="sec ib" data-nwd="' + e(n.id) + '" aria-label="Удалить" title="Удалить">' + ic("trash") + "</button></div></div>").join("")
-      : empty("news", "Новостей пока нет", "Новость увидят все пользователи на «Мой ящик» в мини-приложении и на сайте, а бот пришлёт её в MAX.", "", "empty-news")) + "</div>";
-  if (box.querySelector("#nwny")) box.querySelector("#nwny").onclick = () => nyGreet(r, () => newsAdmin(box, 0));
-  if (box.querySelector("#nwlx")) box.querySelector("#nwlx").onclick = async () => {
-    if (!(await ask("Отменить отправку? Новость не увидит никто, текст не сохранится."))) return;
-    try { await call("adm_news", { op: "unsched" }); toast("Отправка отменена"); newsAdmin(box, 0); } catch (x) { fail(x); }
-  };
-  box.querySelector("#nwa").onclick = () => newsEdit(r, null, () => newsAdmin(box, 0));
-  box.querySelectorAll("[data-nwe]").forEach((b) => (b.onclick = () => newsEdit(r, r.news.find((n) => n.id === b.dataset.nwe), () => newsAdmin(box, 0))));
-  box.querySelectorAll("[data-nwd]").forEach((b) => (b.onclick = async () => {
-    if (!(await ask("Удалить новость? Сообщения в MAX останутся у людей."))) return;
-    try { await call("adm_news", { op: "del", id: b.dataset.nwd }); toast("Удалено"); newsAdmin(box, 0); } catch (x) { fail(x); }
-  }));
-  if ((again || 0) < 40 && r.news.some((n) => n.sent && !n.sent.done)) setTimeout(() => { if (box.isConnected) newsAdmin(box, (again || 0) + 1); }, 4000);
+// Новость на «Моём ящике»: закреплённая — карточкой над лентой ящиков, обычная — одной строкой
+function nwHome(n, un) {
+  if (!n || sget(LS, "jm_news_hide") === String(n.id)) return "";
+  const nu = !n.seen && sget(LS, "jm_news_seen") !== n.id, x = '<button class="ib nwx" id="nwx" title="Скрыть до следующей новости" aria-label="Скрыть новость">' + ic("x") + "</button>";
+  const pill = nu ? '<span class="pill">' + (un > 1 ? un + " " + plural(un, "новая", "новые", "новых") : "новое") + "</span>" : "";
+  const when = "<small>" + mtime(new Date(n.ts * 1000).toISOString()) + "</small>", u = nwImg(n.cv);
+  if (!n.pin) return '<div class="card nwc1 ' + nwCls(n) + '" id="mynews" role="link" tabindex="0"><span class="nwi1">' + ic(nwk(n)[1]) + '</span><span class="t"><b data-noen>' + e(newsT(n.t)) + "</b>" + pill + when + '</span><span class="nwgo">' + ic("chev") + "</span>" + x + "</div>";
+  const bt = nwBlocks(n.b).find((b) => b.k === "btn" && nwBtnOk(b.g));
+  return '<div class="card nzpin ' + nwCls(n) + '" id="mynews" role="link" tabindex="0" data-nw="' + e(n.id) + '"><span class="nzi">' + (u ? '<img src="' + u + '" alt="">' : e(nwEmo(n))) + '</span><div class="t"><div class="nzph">' + nwBadge(n) + when + pill + "</div><b data-noen>" + e(newsT(n.t)) + "</b><p data-noen>" + e(nwLead(n.b)) + '</p></div><div class="nzpa">' + (bt ? '<button type="button" class="nzb" data-noen data-ng="' + e(bt.g) + '">' + e(bt.t) + ic("chev") + "</button>" : '<span class="nzb gh">Подробнее' + ic("chev") + "</span>") + "</div>" + x + "</div>";
 }
