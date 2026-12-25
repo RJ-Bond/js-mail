@@ -338,7 +338,7 @@ web_api() {
     adm_ips) web_ips "$args" ;;
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
-    adm_logins) web_logins ;;
+    adm_logins) web_logins "$args" ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
@@ -857,26 +857,45 @@ web_box() {
 
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
 # Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
-auth72_load() { # журнал удачных входов за 3 дня, не старше минуты
-  local lf="$BASE_DIR/auth72.cache"
-  [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
-  ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+auth72_load() { # журнал входов за 3 дня, не старше минуты: удачные — auth72.cache, неудачные — auth72f.cache
+  local lf="$BASE_DIR/auth72.cache" ff="$BASE_DIR/auth72f.cache"
+  [[ ! -s "$lf" || ! -e "$ff" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
+  # Вид события — до первой кавычки: дальше идёт имя, которое мог придумать подбирающий пароль
+  ( umask 077; : >"$lf.$$"; : >"$ff.$$"
+    docker logs --since 72h stalwart-mail 2>&1 | grep -F -e '(auth.success)' -e '(auth.failed)' | grep -vF 'API key' \
+      | awk -v a="$lf.$$" -v b="$ff.$$" '{ q = index($0, "\""); h = q ? substr($0, 1, q) : $0
+          if (index(h, "(auth.success)")) print > a; else if (index(h, "(auth.failed)")) print > b }'
+    mv -f "$ff.$$" "$ff"; mv -f "$lf.$$" "$lf" ) || true
 }
-# «Входы за сутки»: последний вход каждого ящика с каждого адреса и способа — со страной, провайдером и отметкой «новое место».
-# inn — вход изнутри сервера (веб-почта, сама панель), me — адрес, с которого сейчас открыта панель
-web_logins() {
-  local rows nl ip cc o info="" k
+# «Входы»: последний вход каждого ящика с каждого адреса и способа — со страной, провайдером и отметкой «новое место»;
+# fails — неудачные попытки по адресам: сколько, чем и какие имена пробовали (real — такой ящик есть).
+# inn — изнутри сервера (веб-почта, сама панель), me — адрес, с которого сейчас открыта панель, bl — адрес уже заблокирован
+web_logins() { # {"d": 1|3}
+  local rows fr nl ip cc o info="" k d since bl ac
   local -a ips=() pids=()
+  d=$(jq -r '.d // 1 | tonumber? // 1' <<<"${1:-{\}}" 2>/dev/null) || d=1
+  [[ "$d" == 3 ]] || d=1
+  since=$(date -u -d "-$(( d * 24 )) hours" +%Y-%m-%dT%H:%M:%S)
   auth72_load
-  rows=$(awk -v s="$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%S)" '$1 >= s {
+  rows=$(awk -v s="$since" '$1 >= s {
         a = ""; ip = ""; l = ""
         if (match($0, /accountName = "[^"]*"/)) a = tolower(substr($0, RSTART + 15, RLENGTH - 16))
         if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
         if (a == "") next
         k = a "\t" ip "\t" l; if ($1 > T[k]) T[k] = $1; n[k]++
-      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200)
-  mapfile -t ips < <(cut -f3 <<<"$rows" | sort -u | while read -r ip; do [[ -z "$ip" ]] || ip_private "$ip" || echo "$ip"; done | head -n 40)
+      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200) || true
+  # Строка: время \t IP \t протокол \t попыток \t разных имён \t до пяти имён через \x1f (чаще всего — первыми не упорядочиваем: по появлению)
+  fr=$(awk -v s="$since" '$1 >= s {
+        a = ""; ip = ""; l = ""
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (ip == "") next
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        if (match($0, /(accountName|login|username) = "[^"]*"/)) { a = substr($0, RSTART, RLENGTH); sub(/^[a-zA-Z]+ = "/, "", a); sub(/"$/, "", a); gsub(/[[:cntrl:]]/, " ", a); a = tolower(substr(a, 1, 64)) }
+        if ($1 > T[ip]) { T[ip] = $1; L[ip] = l } n[ip]++
+        if (a != "" && !((ip, a) in S)) { S[ip, a] = 1; if (++c[ip] <= 5) A[ip] = A[ip] (A[ip] == "" ? "" : "\037") a }
+      } END { for (ip in T) print substr(T[ip], 1, 19) "Z\t" ip "\t" L[ip] "\t" n[ip] "\t" (c[ip] + 0) "\t" A[ip] }' "$BASE_DIR/auth72f.cache" 2>/dev/null | sort -r | head -n 60) || true
+  mapfile -t ips < <( { cut -f3 <<<"$rows"; cut -f2 <<<"$fr" | head -n 30; } | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 60)
   if (( ${#ips[@]} )); then
     ip_org_fill "${ips[@]}" || true
     for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
@@ -887,13 +906,25 @@ web_logins() {
       info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\n'
     done
   fi
-  nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
-  jq -cn --arg r "$rows" --arg i "$info" --arg nl "$nl" --arg me "${WEB_RIP:-}" '
+  nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - d * 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
+  bl=$( { st_list BlockedIp address | jq -r '.address // empty'; for k in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+      fail2ban-client status "$k" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p' | tr ' ' '\n'; done; } 2>/dev/null || true)
+  ac=""; [[ -z "$fr" ]] || ac=$(st_acc_list emailAddress 2>/dev/null | jq -r '.emailAddress // empty | ascii_downcase' 2>/dev/null || true)
+  # Списки — через файлы дескрипторов: длинный журнал не поместится в аргументы
+  jq -n --argjson d "$d" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
+    --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c '
     def tab: split("\n") | map(select(length > 0) | split("\t"));
+    def set: split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries;
     ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
-    | ($nl | split("\n")) as $N
-    | {list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
-        + ($I[.[2]] // {inn: true}) + ("\(.[1]) \(.[2])" as $k | if ($N | index($k)) then {nw: true} else {} end) + (if $me != "" and .[2] == $me then {me: true} else {} end)))}'
+    | ($nl | set) as $N | ($bl | set) as $B | ($ac | set) as $M
+    | ($M | keys | map({key: split("@")[0], value: true}) | from_entries) as $U
+    | def where($ip): ($I[$ip] // (if ($ip | test("^(10|127)\\.|^192\\.168\\.|^172\\.(1[6-9]|2[0-9]|3[01])\\.|^::1$|^f[cd]"; "i")) then {inn: true} else {} end))
+        + (if $B[$ip] then {bl: true} else {} end) + (if $me != "" and $ip == $me then {me: true} else {} end);
+    {d: $d,
+     list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
+        + where(.[2]) + (if $N["\(.[1]) \(.[2])"] then {nw: true} else {} end))),
+     fails: ($fr | tab | map({ts: (.[0] | fromdateiso8601? // 0), ip: .[1], via: .[2], n: (.[3] | tonumber? // 1), an: (.[4] | tonumber? // 0),
+        who: ((.[5] // "") | split("\u001f") | map(select(length > 0) | {a: ., real: (($M[.] // $U[.]) == true)}))} + where(.[1])))}'
 }
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src

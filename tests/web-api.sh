@@ -246,7 +246,7 @@ r=$(web_api "$(qa adm_ips '{"op":"block","ip":"192.168.1.5"}')" 2>/dev/null); ch
 r=$(web_api "$(qa adm_stats)" 2>/dev/null); check "статистика месяца" '(.tot.in | type == "number") and (.out | type == "array")' "$r"
 check "статистика: по дням и прошлый месяц" '(.days | type == "array") and (has("prev"))' "$r"
 r=$(web_api "$(qa adm_audit '{"d":30}')" 2>/dev/null); check "журнал действий" '(.list | length) > 0 and (.who | length) > 0' "$r"
-r=$(web_api "$(qa adm_logins)" 2>/dev/null); check "входы за сутки: список" '(.list | type) == "array" and all(.list[]; (.ts | type) == "number" and (.a | length) > 0)' "$r"
+r=$(web_api "$(qa adm_logins)" 2>/dev/null); check "входы за сутки: список" '(.d == 1) and (.fails | type) == "array" and (.list | type) == "array" and all(.list[]; (.ts | type) == "number" and (.a | length) > 0)' "$r"
 r=$(web_api "$(qa adm_whatsnew)" 2>/dev/null); check "что нового: текущая версия" ".cur == \"$JS_VERSION\"" "$r"
 r=$(web_api "$(qa adm_restore '{"op":"start","addr":"nobody@example.invalid","snap":"abcdef12"}')" 2>/dev/null); check "восстановление: нет ящика — отказ" '.error | test("Ящика нет")' "$r"
 notif_add "$(mx_msg "🧪" "jsmt проверка уведомлений" "строка")"

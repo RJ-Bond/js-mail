@@ -149,6 +149,7 @@ web_ips() {
       [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}(/[0-9]{1,3})?$ ]] || { werr "Это не похоже на IP"; return; }
       ! ip_private "${ip%/*}" || { werr "Это адрес локальной сети — его блокировать нельзя"; return; }
       [[ "${ip%/*}" != "$(public_ip)" ]] || { werr "Это IP самого сервера"; return; }
+      [[ -z "${WEB_RIP:-}" || "${ip%/*}" != "$WEB_RIP" ]] || { werr "Это ваш текущий адрес — вы бы закрыли почту самому себе"; return; }
       days=$(jq -r '.days // 30 | tonumber? // 30 | floor' <<<"$1"); (( days >= 1 && days <= 3650 )) || days=30
       out=$(st_cli create blockedip --field address="$ip" --field reason=manual --field expiresAt="$(date -u -d "+$days days" +%Y-%m-%dT%H:%M:%SZ)" 2>&1) \
         || { werr "Stalwart не заблокировал адрес: $(tail -n 1 <<<"$out" | cut -c1-160)"; return; }

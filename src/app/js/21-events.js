@@ -92,43 +92,79 @@ async function vEvents() {
 // ---------- Входы за сутки: по ящикам — чем входил, откуда и когда; входы самого сервера свёрнуты
 const lgVia = (v) => (/^(submission|smtp)/.test(v) ? ["send", "Отправка писем"] : /^(http|jmap)/.test(v) ? ["cloud", "Веб-почта и облако"] : /^sieve/.test(v) ? ["sliders", "Фильтры и автоответ"] : ["phone", "Почтовая программа"]);
 const lgProto = (v) => (/^imap/.test(v) ? "IMAP" : /^pop3/.test(v) ? "POP3" : /^(submission|smtp)/.test(v) ? "SMTP" : "");
+// Кнопка в строке: заблокировать адрес или снять блокировку; свой и внутренний не трогаем
+const lgBtn = (x, a) => (x.inn || x.me ? "" : x.bl ? '<button type="button" class="sec lgq1" data-lub="' + e(x.ip) + '">' + ic("lock") + "Разблокировать</button>" : '<button type="button" class="sec dng lgq1" data-lbl="' + e(x.ip) + '" data-la="' + e(a || "") + '">' + ic("ban") + "Заблокировать IP</button>");
+const lgPlace = (x) => [x.cn, x.org].filter(Boolean).map(e).join(" · ");
+const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (k <= 0 ? "сегодня" : k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"; };
+const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
+// Неудачная попытка: адрес, откуда, какие имена пробовали
+function lgFail(x) {
+  const pr = lgProto(x.via), pl = x.inn ? "через сам сервер" : lgPlace(x), rest = x.an - x.who.length;
+  return '<div class="lgd fl"><span class="tic">' + ic("key") + '</span><div class="t"><div class="a">' + e(x.ip) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
+    (pl ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + pl + "</span></div>" : "") +
+    '<div class="lgw1">' + (x.who.length ? x.who.map((w) => '<span class="' + (w.real ? "rl" : "") + '" title="' + (w.real ? "Такой ящик есть" : "Такого ящика нет") + '">' + (w.real ? ic("in") : "") + e(w.a) + "</span>").join("") + (rest > 0 ? "<span>ещё " + rest + "</span>" : "") : "<span>имя не указано</span>") + "</div>" +
+    (x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
+    '</div><div class="lgx">' + lgWhen(x) + '<span class="lgn bad" title="Неудачных попыток">' + ic("x") + x.n + "</span></div></div>";
+}
 function loginsHtml(d, f) {
   const all = d.list || [], sys = all.filter((x) => x.inn && !x.a.includes("@")), L = all.filter((x) => !sys.includes(x));
   const sum = (l) => l.reduce((a, x) => a + x.n, 0), out = L.filter((x) => !x.inn), nw = L.filter((x) => x.nw);
   const row = (x) => {
-    const v = lgVia(x.via), pr = lgProto(x.via), dt = new Date(x.ts * 1000), yd = dt.toDateString() !== new Date().toDateString();
-    const place = x.inn ? "через сам сервер" : [x.cn, x.org].filter(Boolean).map(e).join(" · ");
+    const v = lgVia(x.via), pr = lgProto(x.via);
+    const place = x.inn ? "через сам сервер" : lgPlace(x);
     return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + v[1] + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
       (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
       (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
-      (x.nw || x.me ? '<div class="lgt">' + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
-      '</div><div class="lgx"><b>' + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (yd ? "вчера" : "сегодня") + "</small>" + (x.n > 1 ? '<span class="lgn" title="Входов за сутки">' + ic("refresh") + x.n + "</span>" : "") + "</div></div>";
+      (x.nw || x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
+      (x.nw || x.bl ? lgBtn(x, x.a) : "") + '</div><div class="lgx">' + lgWhen(x) + (x.n > 1 ? '<span class="lgn" title="Сколько раз входили">' + ic("refresh") + x.n + "</span>" : "") + (x.nw || x.bl || x.inn || x.me ? "" : '<button type="button" class="sec dng ib lgq2" data-lbl="' + e(x.ip) + '" data-la="' + e(x.a) + '" title="Заблокировать IP" aria-label="Заблокировать IP">' + ic("ban") + "</button>") + "</div></div>";
   };
+  const F = d.fails || [], fn = F.reduce((a, x) => a + x.n, 0);
+  const fl = f && f !== "bad" || !F.length ? "" : '<div class="card lgb lgfl"><h2>' + ic("key") + ' Неудачные попытки <span class="muted" style="font-weight:400">· ' + fn + "</span></h2>" +
+    '<div class="muted">Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.</div>' + (f ? F : F.slice(0, 3)).map(lgFail).join("") +
+    (!f && F.length > 3 ? '<button type="button" class="sec lgall" data-lf="bad">Показать все · ' + F.length + "</button>" : "") + "</div>";
   const G = new Map();
   L.filter((x) => (f === "out" ? !x.inn : f === "nw" ? x.nw : true)).forEach((x) => { if (!G.has(x.a)) G.set(x.a, []); G.get(x.a).push(x); });
   const chip = (k, t, n) => '<button type="button" class="' + (f === k ? "on" : "") + '" data-lf="' + k + '" aria-pressed="' + (f === k) + '">' + t + ' <span class="cnt">' + n + "</span></button>";
   const kt = (i, n, l, c) => '<div class="ksn">' + '<span class="lgk"' + (c ? ' style="color:var(--' + c + ')"' : "") + ">" + ic(i) + "</span><b>" + n + "</b><span>" + l + "</span></div>";
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
-  return '<div class="card"><h2>' + ic("lock") + ' Входы в ящики <span class="muted" style="font-weight:400">· сутки</span></h2><div class="ksns">' +
+  return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="ksns">' +
     kt("in", nb, plural(nb, "ящик", "ящика", "ящиков")) + kt("globe", na, plural(na, "адрес", "адреса", "адресов")) + kt(nw.length ? "pin" : "shield", nw.length, plural(nw.length, "новое место", "новых места", "новых мест"), nw.length ? "warn" : "ok") + "</div>" +
-    (L.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + "</div>" : "") + "</div>" +
-    ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small></div></div>" + l.map(row).join("") + "</div>").join("") ||
-      '<div class="card">' + empty("lock", "Входов не было", "За сутки в ящики никто не входил.") + "</div>") +
+    (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
+    (f === "bad" ? "" : [...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small></div></div>" + l.map(row).join("") + "</div>").join("") ||
+      '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }
+// Подтверждение блокировки: срок и предупреждение, если с адреса уже входили с верным паролем
+function lgBlock(ip, a, done) {
+  const m = sheet("<h3>" + ic("ban") + " Заблокировать " + e(ip) + '?</h3><div class="muted">С этого адреса нельзя будет ни входить в почту, ни отправлять письма. Если это мобильный интернет или VPN, адрес могут делить несколько людей.</div>' +
+    (a ? '<div class="wrn lgwn">' + ic("key") + "<span>В <b>" + e(a) + "</b> отсюда вошли с верным паролем. Если это чужой — смените и пароль ящика: блокировка адреса его не меняет.</span></div>" : "") +
+    '<div class="lbl">На сколько</div><select id="lbd" data-t="Срок"><option value="1">1 день</option><option value="7">неделю</option><option value="30" selected>месяц</option><option value="365">год</option></select>' +
+    '<div class="btns"><button class="dng" id="lbg">' + ic("ban") + "Заблокировать</button></div>");
+  m.querySelector("#lbg").onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    try { const r = await call("adm_ips", { op: "block", ip: ip, days: Number(m.querySelector("#lbd").value) }); m.close(); hap("n", "success"); toast(r.message); done().catch(fail); }
+    catch (x) { b.disabled = false; fail(x); }
+  };
+}
 // Рисует экран в box; ok() — экран ещё открыт. Возвращает функцию обновления
 function loginsInto(box, ok) {
-  let d = null, f = "";
+  let d = null, f = "", days = 1;
   const draw = () => {
     box.innerHTML = loginsHtml(d, f);
+    // Фильтры прокручиваются вбок: выбранный держим на виду
+    const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
+    if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
+    box.querySelectorAll("[data-ld]").forEach((b) => (b.onclick = () => { if (Number(b.dataset.ld) === d.d) return; hap("s"); days = Number(b.dataset.ld); box.querySelectorAll("[data-ld]").forEach((y) => y.classList.toggle("on", y === b)); load().catch(fail); }));
+    box.querySelectorAll("[data-lbl]").forEach((b) => (b.onclick = () => lgBlock(b.dataset.lbl, b.dataset.la, load)));
+    box.querySelectorAll("[data-lub]").forEach((b) => (b.onclick = () => { b.disabled = true; call("adm_ips", { op: "unban", ip: b.dataset.lub }).then((r) => { toast(r.message); return load(); }, (x) => { b.disabled = false; fail(x); }); }));
     box.querySelector("#lgr").onclick = (ev) => { ev.currentTarget.disabled = true; load(); };
     box.querySelector("#lgu").onclick = () => botPage("e/unban", "Блокировки");
   };
   const load = async () => {
-    try { const r = await call("adm_logins"); if (ok()) { d = r; draw(); } }
+    try { const r = await call("adm_logins", { d: days }); if (ok()) { d = r; if (f === "bad" && !(d.fails || []).length) f = ""; draw(); } }
     catch (x) { if (!ok()) return; if (d) { fail(x); draw(); } else throw x; }
   };
   return load;
