@@ -553,7 +553,7 @@ web_api() {
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
-      web_box_more "$a" ;;
+      web_box_more "$a" | jq -c --argjson m "$(mua_load "$a" 2>/dev/null || echo '{}')" --arg a "${a,,}" 'if type == "object" and (has("error") | not) then .mua = ($m[$a] // []) else . end' ;;
     adm_qr)
       a=$(jq -r '.text // ""' <<<"$args")
       [[ "$a" =~ ^https://max\.ru/[A-Za-z0-9_]+\?start=[A-Za-z0-9]+$ ]] || { werr "QR-код делается только для ссылок-приглашений"; return; }
@@ -910,9 +910,12 @@ web_logins() { # {"d": 1|3}
   bl=$( { st_list BlockedIp address | jq -r '.address // empty'; for k in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
       fail2ban-client status "$k" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p' | tr ' ' '\n'; done; } 2>/dev/null || true)
   ac=""; [[ -z "$fr" ]] || ac=$(st_acc_list emailAddress 2>/dev/null | jq -r '.emailAddress // empty | ascii_downcase' 2>/dev/null || true)
+  local -a ad=(); local mu
+  mapfile -t ad < <(cut -f2 <<<"$rows" | awk '/@/ && !s[$0]++' | head -n 60)
+  mu='{}'; (( ${#ad[@]} == 0 )) || mu=$(mua_load "${ad[@]}" 2>/dev/null) || mu='{}'
   # Списки — через файлы дескрипторов: длинный журнал не поместится в аргументы
   jq -n --argjson d "$d" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
-    --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c '
+    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c '
     def tab: split("\n") | map(select(length > 0) | split("\t"));
     def set: split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries;
     ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
@@ -920,11 +923,61 @@ web_logins() { # {"d": 1|3}
     | ($M | keys | map({key: split("@")[0], value: true}) | from_entries) as $U
     | def where($ip): ($I[$ip] // (if ($ip | test("^(10|127)\\.|^192\\.168\\.|^172\\.(1[6-9]|2[0-9]|3[01])\\.|^::1$|^f[cd]"; "i")) then {inn: true} else {} end))
         + (if $B[$ip] then {bl: true} else {} end) + (if $me != "" and $ip == $me then {me: true} else {} end);
-    {d: $d,
+    {d: $d, mua: $mu,
      list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
         + where(.[2]) + (if $N["\(.[1]) \(.[2])"] then {nw: true} else {} end))),
      fails: ($fr | tab | map({ts: (.[0] | fromdateiso8601? // 0), ip: .[1], via: .[2], n: (.[3] | tonumber? // 1), an: (.[4] | tonumber? // 0),
         who: ((.[5] // "") | split("\u001f") | map(select(length > 0) | {a: ., real: (($M[.] // $U[.]) == true)}))} + where(.[1])))}'
+}
+# Чем пишут: почтовая программа по служебной строке (X-Mailer, User-Agent) последних писем в «Отправленных».
+# Из писем берём только её и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
+# (название из IMAP ID он принимает, но не выводит). Строку мог вписать кто угодно: незнакомую чистим и укорачиваем.
+# Хранится только итог: название, система, дата; обновляется раз в 6 часов
+JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "");
+  def os: if test("iphone|ipad|\\bios\\b"; "i") then (if test("ipad"; "i") then "iPad" else "iPhone" end) elif test("android"; "i") then "Android"
+    elif test("windows|win32|win64"; "i") then "Windows" elif test("macintosh|mac ?os|macoutlook"; "i") then "Mac" elif test("linux|x11"; "i") then "Linux" else "" end;
+  def mua: . as $s | (first(
+      ["iphone mail|ipad mail|apple mail", "Apple Mail", ""], ["k-9", "K-9 Mail", "phone"], ["thunderbird for android", "Thunderbird", "phone"], ["thunderbird", "Thunderbird", "pc"], ["betterbird", "Betterbird", "pc"],
+      ["macoutlook|outlook", "Outlook", ""], ["windows ?mail|windowslivemail|live mail", "Почта Windows", "pc"], ["em_?client|em client", "eM Client", "pc"], ["the bat", "The Bat!", "pc"],
+      ["fairemail", "FairEmail", "phone"], ["aqua ?_?mail", "Aqua Mail", "phone"], ["bluemail|blue mail", "BlueMail", "phone"], ["mymail|my\\.com", "myMail", "phone"], ["samsung", "Samsung Email", "phone"], ["\\bspark\\b|readdle", "Spark", ""],
+      ["airmail", "Airmail", ""], ["mailbird", "Mailbird", "pc"], ["mailspring", "Mailspring", "pc"], ["postbox", "Postbox", "pc"], ["evolution", "Evolution", "pc"], ["kmail|kontact", "KMail", "pc"], ["geary", "Geary", "pc"], ["claws|sylpheed", "Claws Mail", "pc"], ["\\bmutt", "Mutt", "pc"],
+      ["roundcube", "Roundcube", "web"], ["nextcloud", "Nextcloud", "web"], ["snappymail|rainloop", "SnappyMail", "web"]
+      | . as $p | select($s | test($p[0]; "i"))) // null) as $k
+    | ($s | os) as $o0
+    | (if $k == null then {n: ($s | sub("^\\s+"; "") | sub("[/(\\[].*$"; "") | clean), k: ""} else {n: $k[1], k: $k[2]} end) as $r
+    # Apple Mail без «iPhone» и Outlook для Mac — компьютер
+    | (if $o0 != "" then $o0 elif $r.n == "Apple Mail" then "Mac" elif $r.n == "Почта Windows" or $r.n == "The Bat!" then "Windows" elif $r.k == "phone" and ($r.n == "K-9 Mail" or $r.n == "FairEmail" or $r.n == "Aqua Mail") then "Android" else "" end) as $o
+    | {n: $r.n, os: (if $r.k == "web" then "" else $o end), k: (if $r.k != "" then $r.k elif ($o | test("iPhone|iPad|Android")) then "phone" elif $o != "" then "pc" else "" end)};'
+mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}]}
+  local f="$BASE_DIR/cache/mua.json" now cur ids a id s r l new='{}'
+  now=$(date +%s)
+  cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
+  [[ -n "$cur" ]] || cur='{}'
+  # Устаревшие — не больше 12 ящиков за раз, остальные дойдут в следующий раз
+  local -a todo=()
+  mapfile -t todo < <(printf '%s\n' "$@" | jq -Rr --argjson c "$cur" --argjson n "$now" 'ascii_downcase | select(test("^[^@\\s]+@[^@\\s]+$")) | select((($c[.].t // 0) + 21600) < $n)' | awk '!s[$0]++' | head -n 12)
+  if (( ${#todo[@]} )); then
+    ids=$(st_acc_list id,emailAddress 2>/dev/null | jq -r '[(.emailAddress // "" | ascii_downcase), .id] | @tsv' 2>/dev/null) || ids=""
+    for a in "${todo[@]}"; do
+      id=$(awk -F'\t' -v a="$a" '$1 == a { print $2; exit }' <<<"$ids")
+      [[ -n "$id" ]] || continue
+      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null | jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' 2>/dev/null) || continue
+      l='[]'
+      if [[ -n "$s" ]]; then
+        r=$(jm "$(jq -cn --arg i "$id" --arg s "$s" '[["Email/query", {accountId: $i, filter: {inMailbox: $s}, sort: [{property: "receivedAt", isAscending: false}], limit: 40}, "0"],
+            ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "header:X-Mailer:asText", "header:User-Agent:asText"]}, "1"]]')" 2>/dev/null) || continue
+        l=$(jq -c "$JQ_MUA"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x else (.["header:User-Agent:asText"] // "") end | .[:200]) as $h
+              | select($h | test("\\S")) | (.receivedAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0) as $t | ($h | mua) + {ts: $t} | select(.n != "")]
+            | group_by([.n, .os]) | map(max_by(.ts)) | sort_by(-.ts) | .[:3]' <<<"$r" 2>/dev/null) || continue
+      fi
+      new=$(jq -c --arg a "$a" --argjson t "$now" --argjson l "${l:-[]}" '.[$a] = {t: $t, l: $l}' <<<"$new")
+    done
+    if [[ "$new" != '{}' ]]; then
+      cur=$(jq -cn --argjson c "$cur" --argjson n "$new" --argjson t "$now" '$c + $n | with_entries(select(.value.t > $t - 2592000))')
+      ( umask 077; mkdir -p "$BASE_DIR/cache"; printf '%s\n' "$cur" >"$f.$BASHPID" && mv -f "$f.$BASHPID" "$f" ) 2>/dev/null || true
+    fi
+  fi
+  printf '%s\n' "$@" | jq -Rnc --argjson c "$cur" '[inputs | ascii_downcase | select(length > 0) | {key: ., value: ($c[.].l // [])} | select(.value | length > 0)] | from_entries'
 }
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src

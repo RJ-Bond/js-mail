@@ -184,6 +184,12 @@ cc_name() { # RU → Россия
     AM) echo "Армения" ;; GE) echo "Грузия" ;; AZ) echo "Азербайджан" ;; UZ) echo "Узбекистан" ;; AE) echo "ОАЭ" ;; SE) echo "Швеция" ;;
     CH) echo "Швейцария" ;; AT) echo "Австрия" ;; CZ) echo "Чехия" ;; LT) echo "Литва" ;; LV) echo "Латвия" ;; EE) echo "Эстония" ;;
     IT) echo "Италия" ;; ES) echo "Испания" ;; CA) echo "Канада" ;; RO) echo "Румыния" ;; BG) echo "Болгария" ;; MD) echo "Молдова" ;;
+    SA) echo "Саудовская Аравия" ;; IL) echo "Израиль" ;; EG) echo "Египет" ;; TH) echo "Таиланд" ;; VN) echo "Вьетнам" ;; ID) echo "Индонезия" ;;
+    KR) echo "Южная Корея" ;; TW) echo "Тайвань" ;; IR) echo "Иран" ;; KG) echo "Киргизия" ;; TJ) echo "Таджикистан" ;; TM) echo "Туркмения" ;;
+    RS) echo "Сербия" ;; ME) echo "Черногория" ;; CY) echo "Кипр" ;; GR) echo "Греция" ;; PT) echo "Португалия" ;; BE) echo "Бельгия" ;;
+    LU) echo "Люксембург" ;; IE) echo "Ирландия" ;; DK) echo "Дания" ;; NO) echo "Норвегия" ;; IS) echo "Исландия" ;; HU) echo "Венгрия" ;;
+    SK) echo "Словакия" ;; SI) echo "Словения" ;; HR) echo "Хорватия" ;; MX) echo "Мексика" ;; AR) echo "Аргентина" ;; AU) echo "Австралия" ;;
+    NZ) echo "Новая Зеландия" ;; ZA) echo "ЮАР" ;; MN) echo "Монголия" ;; MY) echo "Малайзия" ;; PH) echo "Филиппины" ;; PK) echo "Пакистан" ;;
     *) echo "$1" ;;
   esac
 }

@@ -122,7 +122,7 @@ async function boxSheet(a, quiet) {
   const m = page('<div class="card"><div style="display:flex;gap:12px;align-items:center">' + avatar(b.name, b.a) + '<div style="min-width:0"><h3 style="margin:0;word-break:break-all">' + e(b.a) + '</h3><div class="muted">' + e(b.name || "") + (b.user ? " " + MXI(b.user) : "") + "</div></div></div>" +
     (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
     '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · " + b.unread + " непрочитанных" : "") + "</div>" +
-    '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + "</div>" +
+    '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + '<div id="bmua"></div></div>' +
     ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
     '<div class="agrid">' +
     '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
@@ -142,7 +142,7 @@ async function boxSheet(a, quiet) {
       : ME.box && ME.box.toLowerCase() !== a.toLowerCase() ? '<div class="btns"><button class="sec" id="blnk">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
-  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } },
+  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } const mu = m.querySelector("#bmua"); if (mu) mu.innerHTML = muaChips(d.mua); },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
   if (m.querySelector("#blnk")) m.querySelector("#blnk").onclick = async () => { try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
