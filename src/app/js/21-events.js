@@ -22,7 +22,7 @@ function wmSwitch(d) {
     try { await runJob(job); s.close(); } catch (x) { fail(x); b.disabled = false; }
   };
 }
-let EVSEL = "";
+let EVSEL = "", EVH = 0;
 const EVKN = { bad: "Проблема", warn: "Внимание", ok: "Успешно", info: "Сведения", adm: "Действие администратора" };
 // Подробности события: на компьютере — панелью справа, на телефоне — листом снизу
 function evDetail(x) {
@@ -49,10 +49,14 @@ async function vEvents() {
   const d = await call("adm_events");
   const flt = { all: () => true, bad: (x) => x.kind === "bad" || x.kind === "warn", login: (x) => x.icon === "🔐", adm: (x) => x.kind === "adm", upd: (x) => ["📦", "🔄", "💾"].includes(x.icon) };
   if (!flt[EVF]) EVF = "all";
-  const list = d.events.filter(flt[EVF]), side = wide() && window.innerWidth >= 1100;
-  const hc = hourChart(list);
+  if (EVSEL) EVH = 0;
+  // Столбики по три часа; нажатый оставляет в списке только своё время
+  const all = d.events.filter(flt[EVF]), side = wide() && window.innerWidth >= 1100, A = slotAxis(3), n24 = Array(24).fill(0), b24 = Array(24).fill(0);
+  all.forEach((x) => { const i = A.at(x.ts); if (i >= 0) { n24[i]++; if (x.kind === "bad" || x.kind === "warn") b24[i]++; } });
+  const hs = A.S.findIndex((x) => x.ts === EVH), list = hs < 0 ? all : all.filter((x) => A.at(x.ts) === hs);
+  if (hs < 0) EVH = 0;
   let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["adm", "Действия админа"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
-  h += '<div class="card evch"><div class="chead"><h2>' + ic("chart") + ' По часам <span class="muted" style="font-weight:400">· 3 дня</span></h2><span class="legend"><span style="--c:var(--acc)">события</span><span style="--c:var(--bad)">проблемы</span></span></div>' + hc.html + '<div class="cd" id="hcd">' + list.length + " " + plural(list.length, "событие", "события", "событий") + " · проведите по графику</div></div>";
+  h += '<div class="card evch"><div class="chead"><h2>' + ic("chart") + ' По часам <span class="muted" style="font-weight:400">· 3 дня</span></h2><span class="legend"><span style="--c:var(--acc)">события</span><span style="--c:var(--bad)">проблемы</span></span></div>' + slotBars(A.S, [{ c: "var(--acc)", v: n24, b: b24 }], { sel: hs }) + '<div class="cd tbn">' + (hs < 0 ? all.length + " " + plural(all.length, "событие", "события", "событий") + " · нажмите на столбик, чтобы оставить это время" : '<button type="button" class="sec evhx" id="evhx">' + A.S[hs].day + ", " + A.S[hs].t + " · " + list.length + ic("x") + "</button>") + "</div></div>";
   let f = "";
   if (!list.length) f += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За сутки в ящики никто не входил.") : EVF === "adm" ? empty("shield", "Действий не было", "Здесь появится, кто и что менял в панели.") : empty("clock", "Тихо", "За три дня ничего не произошло.", "", "all-ok")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
@@ -70,7 +74,9 @@ async function vEvents() {
   $("#main").innerHTML = h;
   const M = $("#main");
   $("#evrep").onclick = () => reportSheet("");
-  M.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { EVF = b.dataset.f; hap("s"); vEvents(); }));
+  M.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { EVF = b.dataset.f; EVH = 0; hap("s"); vEvents(); }));
+  M.querySelectorAll(".evch [data-ti]").forEach((b) => (b.onclick = () => { const i = Number(b.dataset.ti); if (!n24[i]) return; hap("s"); EVH = i === hs ? 0 : A.S[i].ts; vEvents().catch(fail); }));
+  if ($("#evhx")) $("#evhx").onclick = () => { EVH = 0; hap("s"); vEvents().catch(fail); };
   const open = (i) => {
     const x = GR[i]; if (!x) return;
     M.querySelectorAll("[data-ei]").forEach((r) => r.classList.toggle("sel", Number(r.dataset.ei) === i));
@@ -81,13 +87,6 @@ async function vEvents() {
   // Переход из ленты «Обзора»: сразу показать нужное событие
   if (EVSEL) { const i = GR.findIndex((x) => x.grp.some((y) => y.ts + "|" + y.title === EVSEL)); EVSEL = ""; if (i >= 0) { open(i); const r = M.querySelector('[data-ei="' + i + '"]'); if (r) r.scrollIntoView({ block: "center" }); } }
   else if (side && list.length) open(0);
-  // Подсказка над почасовым графиком
-  const sv = M.querySelector("svg.hch"), out = M.querySelector("#hcd");
-  scrub(sv, (x) => Math.floor(x / (760 / 72)), 72, (i) => {
-    sv.querySelectorAll(".hl").forEach((r) => r.classList.toggle("on", Number(r.dataset.i) === i));
-    const t = new Date((hc.h0 + i * 3600) * 1000);
-    out.innerHTML = "<b>" + dayName(hc.h0 + i * 3600) + ", " + String(t.getHours()).padStart(2, "0") + ":00–" + String((t.getHours() + 1) % 24).padStart(2, "0") + ":00</b>: " + hc.all[i] + " " + plural(hc.all[i], "событие", "события", "событий") + (hc.bad[i] ? ', <span style="color:var(--bad)">проблем ' + hc.bad[i] + "</span>" : "");
-  });
 }
 // ---------- Входы за сутки: по ящикам — чем входил, откуда и когда; входы самого сервера свёрнуты
 const lgVia = (v) => (/^(submission|smtp)/.test(v) ? ["send", "Отправка писем"] : /^(http|jmap)/.test(v) ? ["cloud", "Веб-почта и облако"] : /^sieve/.test(v) ? ["sliders", "Фильтры и автоответ"] : ["phone", "Почтовая программа"]);
@@ -131,13 +130,11 @@ function loginsHtml(d, f) {
   const G = new Map();
   L.filter((x) => (f === "out" ? !x.inn : f === "nw" ? x.nw : true)).forEach((x) => { if (!G.has(x.a)) G.set(x.a, []); G.get(x.a).push(x); });
   const chip = (k, t, n) => '<button type="button" class="' + (f === k ? "on" : "") + '" data-lf="' + k + '" aria-pressed="' + (f === k) + '">' + t + ' <span class="cnt">' + n + "</span></button>";
-  const kt = (i, n, l, c) => '<div class="ksn">' + '<span class="lgk"' + (c ? ' style="color:var(--' + c + ')"' : "") + ">" + ic(i) + "</span><b>" + n + "</b><span>" + l + "</span></div>";
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
-  return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="ksns">' +
-    kt("in", nb, plural(nb, "ящик", "ящика", "ящиков")) + kt("globe", na, plural(na, "адрес", "адреса", "адресов")) + kt(nw.length ? "pin" : "shield", nw.length, plural(nw.length, "новое место", "новых места", "новых мест"), nw.length ? "warn" : "ok") + "</div>" +
+  return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lgsm">' + nb + " " + plural(nb, "ящик", "ящика", "ящиков") + " · " + na + " " + plural(na, "адрес", "адреса", "адресов") + (nw.length ? ' · <b>' + nw.length + " " + plural(nw.length, "новое место", "новых места", "новых мест") + "</b>" : " · новых мест нет") + "</div>" + lgChart(d) +
     (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
-    (f === "bad" ? "" : [...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + muaChips((d.mua || {})[a]) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
-      '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + fl +
+    (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + muaChips((d.mua || {})[a]) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
+      '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
     (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !((d.mua || {})[x.a] || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.</span></div>" : "") +
@@ -160,7 +157,7 @@ function lgBlock(ip, a, done) {
 function loginsInto(box, ok) {
   let d = null, f = "", days = 1;
   const draw = () => {
-    box.innerHTML = loginsHtml(d, f);
+    box.innerHTML = loginsHtml(d, f); lgChartBind(box);
     // Фильтры прокручиваются вбок: выбранный держим на виду
     const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;

@@ -39,7 +39,7 @@ body.admm #ttl:after{content:"админ";display:inline-block;margin-left:8px;p
 .flg{font-size:13px}
 /* Графики по нажатию на плитку */
 .tch{margin-top:12px}
-svg.bch,svg.hch{width:100%;height:auto;display:block;touch-action:none}
+svg.bch{width:100%;height:auto;display:block;touch-action:none}
 .spk{touch-action:pan-y}
 /* События: график по часам, лента и подробности */
 .evch{padding-bottom:10px}

@@ -871,7 +871,7 @@ auth72_load() { # журнал входов за 3 дня, не старше м�
 # fails — неудачные попытки по адресам: сколько, чем и какие имена пробовали (real — такой ящик есть).
 # inn — изнутри сервера (веб-почта, сама панель), me — адрес, с которого сейчас открыта панель, bl — адрес уже заблокирован
 web_logins() { # {"d": 1|3}
-  local rows fr nl ip cc o info="" k d since bl ac
+  local rows fr nl ip cc o info="" k d since bl ac hr
   local -a ips=() pids=()
   d=$(jq -r '.d // 1 | tonumber? // 1' <<<"${1:-{\}}" 2>/dev/null) || d=1
   [[ "$d" == 3 ]] || d=1
@@ -900,6 +900,13 @@ web_logins() { # {"d": 1|3}
         if ($1 > T[ip]) { T[ip] = $1; L[ip] = l } n[ip]++
         if (a != "" && !((ip, a) in S)) { S[ip, a] = 1; if (++c[ip] <= 5) A[ip] = A[ip] (A[ip] == "" ? "" : "\037") a }
       } END { for (ip in T) print substr(T[ip], 1, 19) "Z\t" ip "\t" L[ip] "\t" n[ip] "\t" (c[ip] + 0) "\t" A[ip] }' "$BASE_DIR/auth72f.cache" 2>/dev/null | sort -r | head -n 60) || true
+  # По часам: удачные и неудачные входы снаружи (внутренние обращения самого сервера не считаем)
+  hr=$(awk -v s="$since" -v b="$BASE_DIR/auth72f.cache" '$1 >= s {
+        ip = ""; q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
+        if (ip == "" || ip ~ /^(10|127)\.|^192\.168\.|^172\.(1[6-9]|2[0-9]|3[01])\.|^::1$|^[fF][cCdD]/) next
+        h = substr($1, 1, 13); H[h] = 1; if (FILENAME == b) f[h]++; else o[h]++
+      } END { for (h in H) print h ":00:00Z\t" (o[h] + 0) "\t" (f[h] + 0) }' "$BASE_DIR/auth72.cache" "$BASE_DIR/auth72f.cache" 2>/dev/null | sort) || true
   mapfile -t ips < <( { cut -f3 <<<"$rows"; cut -f2 <<<"$fr" | head -n 30; } | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 60)
   if (( ${#ips[@]} )); then
     local geo; geo=$(geo_lookup "${ips[@]}")
@@ -941,7 +948,7 @@ web_logins() { # {"d": 1|3}
   mu='{}'; (( ${#ad[@]} == 0 )) || mu=$(mua_load "${ad[@]}" 2>/dev/null) || mu='{}'
   # Списки — через файлы дескрипторов: длинный журнал не поместится в аргументы
   jq -n --argjson d "$d" --argjson gd "$gd" --argjson ap "$ap" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
-    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c "$JQ_STID"'
+    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" --arg hr "$hr" -c "$JQ_STID"'
     def tab: split("\n") | map(select(length > 0) | split("\t"));
     def set: split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries;
     ($i | tab | map({key: .[0], value: ({cc: .[1], cn: .[2], org: .[3]} + (if (.[4] // "") != "" then {k: .[4]} else {} end))}) | from_entries) as $I | ($ap | from_entries) as $P
@@ -949,7 +956,7 @@ web_logins() { # {"d": 1|3}
     | ($M | keys | map({key: split("@")[0], value: true}) | from_entries) as $U
     | def where($ip): ($I[$ip] // (if ($ip | test("^(10|127)\\.|^192\\.168\\.|^172\\.(1[6-9]|2[0-9]|3[01])\\.|^::1$|^f[cd]"; "i")) then {inn: true} else {} end))
         + (if $B[$ip] then {bl: true} else {} end) + (if $me != "" and $ip == $me then {me: true} else {} end);
-    {d: $d, geo: $gd, mua: $mu,
+    {d: $d, geo: $gd, mua: $mu, hrs: ($hr | tab | map([(.[0] | fromdateiso8601? // 0), (.[1] | tonumber? // 0), (.[2] | tonumber? // 0)])),
      list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[6] | tonumber? // 1)} + (if .[5] != "-" then {pw: ($P["\(.[4] | tonumber | stid) \(.[5] | tonumber | stid)"] // "")} else {} end)
         + where(.[2]) + (if $N["\(.[1]) \(.[2])"] then {nw: true} else {} end))),
      fails: ($fr | tab | map({ts: (.[0] | fromdateiso8601? // 0), ip: .[1], via: .[2], n: (.[3] | tonumber? // 1), an: (.[4] | tonumber? // 0),

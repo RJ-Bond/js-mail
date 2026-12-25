@@ -1,0 +1,76 @@
+
+// ---------- Админка: столбики по времени, шапка на телефоне, путь бэкапа, лента версий, страны атак
+const T2 = (n) => String(n).padStart(2, "0");
+// Ось времени: 1 — сутки по часу, 3 — три дня по три часа; всегда 24 столбика, границы — по часам устройства
+function slotAxis(days) {
+  const w = days === 3 ? 3 : 1, d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - (d.getHours() % w) + w - 24 * w);
+  const S = Array.from({ length: 24 }, (_, i) => { const a = new Date(d); a.setHours(a.getHours() + i * w); const b = new Date(a); b.setHours(b.getHours() + w);
+    return { ts: a.getTime() / 1000, day: T2(a.getDate()) + "." + T2(a.getMonth() + 1), t: T2(a.getHours()) + ":00–" + T2(b.getHours()) + ":00", l: w === 3 ? (a.getHours() < 3 ? T2(a.getDate()) + "." + T2(a.getMonth() + 1) : "") : a.getHours() % 6 ? "" : T2(a.getHours()) + ":00" }; });
+  return { S, at: (ts) => { let i = S.length - 1; while (i >= 0 && S[i].ts > ts) i--; return i; } };
+}
+// Ряды столбиков над общей осью: R — [{n: название, c: цвет, v: числа, b: из них проблемы}]; у каждого ряда своя высота и свой максимум
+function slotBars(S, R, o) {
+  o = o || {};
+  const tt = (i) => S[i].day + ", " + S[i].t;
+  return '<div class="tbs">' + R.map((r) => { const mx = Math.max(1, ...r.v), sum = r.v.reduce((a, x) => a + x, 0);
+    return '<div class="tbr" style="--c:' + r.c + '">' + (r.n ? '<div class="tbrh"><span>' + r.n + "</span><b>" + NUMB(sum) + "</b></div>" : "") + '<div class="tbrb">' + r.v.map((n, i) => { const b = r.b ? r.b[i] : 0, t = tt(i) + ": " + n;
+      return '<button type="button" data-ti="' + i + '" class="' + (n ? "" : "z") + (o.sel === i ? " on" : "") + '" title="' + t + '" aria-label="' + t + '"><i style="height:' + (n ? Math.max(8, (n / mx) * 100).toFixed(1) : 0) + '%">' + (b ? '<u style="height:' + ((b / n) * 100).toFixed(1) + '%"></u>' : "") + "</i></button>"; }).join("") + "</div></div>"; }).join("") +
+    '<div class="tbx" aria-hidden="true">' + S.map((x, i) => (x.l && i < 21 ? '<span style="left:' + ((i / S.length) * 100).toFixed(2) + '%">' + x.l + "</span>" : "")).join("") + '<span class="z">сейчас</span></div></div>';
+}
+
+// Телефон: название раздела — сразу в шапке, рядом «назад» к настройкам; отдельной крупной строки нет
+function admHead(t) {
+  const a = admMode(), sub = a && !["dash", "boxes", "people", "c_more"].includes(t);
+  let b = $("#hbk");
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "hbk"; b.setAttribute("aria-label", "Назад к настройкам"); b.innerHTML = ic("chev"); b.onclick = () => { hap("s"); go("c_more"); }; $("#hd").prepend(b); }
+  b.hidden = !sub; document.body.classList.toggle("adsub", sub);
+  if (a) $("#ttl").textContent = VIEWS[t][1];
+}
+
+// «Входы»: лента по часам — удачные и подборы пароля отдельными рядами
+let LGAX = null;
+function lgChart(d) {
+  if (!d.hrs) return "";
+  const A = LGAX = slotAxis(d.d), ok = Array(24).fill(0), bad = Array(24).fill(0);
+  for (const x of d.hrs) { const i = A.at(x[0]); if (i >= 0) { ok[i] += x[1]; bad[i] += x[2]; } }
+  A.ok = ok; A.bad = bad;
+  return slotBars(A.S, [{ n: "Удачные входы", c: "var(--acc)", v: ok }, { n: "Неудачные попытки", c: "var(--bad)", v: bad }]) + '<div class="cd tbn" id="lgn">Нажмите на столбик — покажу, сколько было за это время</div>';
+}
+function lgChartBind(box) {
+  box.querySelectorAll(".tbs [data-ti]").forEach((b) => (b.onclick = () => {
+    const i = Number(b.dataset.ti); hap("s");
+    box.querySelectorAll(".tbs [data-ti]").forEach((x) => x.classList.toggle("on", Number(x.dataset.ti) === i));
+    box.querySelector("#lgn").innerHTML = "<b>" + LGAX.S[i].day + ", " + LGAX.S[i].t + "</b>: удачных " + LGAX.ok[i] + ", неудачных " + LGAX.bad[i];
+  }));
+}
+
+// «Бэкапы»: путь письма — сервер, шифрование, хранилище; у каждого шага своё состояние
+function bkPath(b) {
+  const old = b.last && Date.now() / 1000 - b.last > 1.5 * 86400, ck = b.chk && b.chk.ts ? b.chk : null;
+  const st = b.conf ? [["server", "Сервер", b.last ? "копия снята " + ago(b.last) : "первая копия — ночью", b.last ? (old ? "warn" : "ok") : "mute"],
+    ["lock", "Шифрование", "открыть можно только вашим ключом", "ok"],
+    ["cloud", "Хранилище", ck ? (ck.ok ? "копии читаются · " + ago(ck.ts) : "есть ошибки в копиях") : "проверка копий ещё не шла", ck ? (ck.ok ? "ok" : "bad") : "mute"]]
+    : [["server", "Сервер", "вся почта — только здесь", "warn"], ["lock", "Шифрование", "ключ появится при настройке", "mute"], ["cloud", "Хранилище", "ещё не выбрано", "mute"]];
+  return '<div class="card pth' + (b.conf ? "" : " off") + '">' + st.map((x) => '<div class="pths ' + x[3] + '"><span class="pthi">' + ic(x[0]) + '<i class="pthd">' + ic({ ok: "check", warn: "clock", bad: "x", mute: "more" }[x[3]]) + "</i></span><div><b>" + x[1] + "</b><small>" + x[2] + "</small></div></div>").join('<i class="pthl" aria-hidden="true"></i>') + "</div>";
+}
+
+// «Обновления»: лента версий — что вышло, где вы сейчас, куда можно вернуться
+function verLine(r) {
+  const it = (c, i, t, sub, body, btn) => '<div class="vti ' + c + '"><span class="vtd">' + ic(i) + '</span><div class="vtt"><b>' + t + "</b>" + (sub ? '<div class="muted">' + sub + "</div>" : "") + (body || "") + "</div>" + (btn || "") + "</div>";
+  const L = [];
+  if (r.newv) L.push(it("new", "up", "JS Mail " + e(r.newv), "вышла новая версия", r.notes.length ? r.notes.slice(0, 6).map((n) => '<div class="wnv">' + (r.notes.length > 1 ? "<b>" + e(n.v) + "</b>" : "") + "<ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : '<div class="muted">Список изменений появится чуть позже.</div>', '<button type="button" id="wnup">' + ic("up") + "Обновить</button>"));
+  L.push(it("cur", "check", "JS Mail " + e(r.cur), r.newv ? "стоит сейчас" : "стоит сейчас — это последняя"));
+  if (r.bak) L.push(it("old", "down", "JS Mail " + e(r.bak), "прошлая версия. Почта и настройки при возврате не меняются", "", '<button type="button" class="sec" id="wnrb">Вернуть</button>'));
+  if (r.rts) L.push(it("old", "pkg", "Контейнеры до " + fmtTs(r.rts), "NPM и Stalwart — какими были до обновления", "", '<button type="button" class="sec" id="wnrc">Откатить</button>'));
+  return '<div class="card"><h2>' + ic("up") + ' Версии</h2><div class="vtl">' + L.join("") + "</div></div>";
+}
+
+// «Защита»: откуда атаки — полосы по странам и доля VPN; страна — из своей базы, без неё — по домену провайдера
+function atkFrom(ips) {
+  const L = (ips && ips.blocked) || [], cn = {}; let unk = 0;
+  for (const x of L) { const m = x.cc ? [0, x.cc] : /title="([A-Z]{2})"/.exec(flag(x.org)); if (m) cn[m[1]] = (cn[m[1]] || 0) + 1; else unk++; }
+  const A = Object.entries(cn).sort((a, b) => b[1] - a[1]), top = A.slice(0, 5), rest = A.slice(5).reduce((a, x) => a + x[1], 0), mx = Math.max(1, rest, unk, ...top.map((x) => x[1])), vp = L.filter((x) => x.k).length;
+  const row = (t, n, mu) => '<div class="crw' + (mu ? " mu" : "") + '"><span>' + t + "</span><b>" + n + '</b><i><u style="width:' + ((n / mx) * 100).toFixed(1) + '%"></u></i></div>';
+  return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flag("a." + x[0].toLowerCase()) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
+    (vp ? '<div class="crv">' + ic("shield") + "<span>VPN и дата-центры: <b>" + vp + " из " + L.length + "</b></span></div>" : "") : '<div class="muted">Никто не заблокирован.</div>') + "</div>";
+}

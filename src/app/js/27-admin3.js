@@ -80,7 +80,9 @@ function dashCover(d, H, x) {
 function liveTiles(d, H) {
   const sy = d.sys, hs = (sy && sy.hist) || [], hl = hs.map((x) => hhmm(new Date(x[0] * 1000))), by = {}; H.R.forEach((x) => (by[x.k] = x));
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total), st = (k) => (by[k] ? hpC(by[k]) : "ok"), dh = (d.diskh || []).slice(-30);
-  const T = (o) => '<div class="card tile lvt c-' + o.c + '"' + o.at + ' role="button" tabindex="0"><div class="lvh">' + ic(o.i) + "<span>" + o.l + '</span></div><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '" data-s="' + (o.s || "") + '"' : "") + ">" + o.n + (o.s || "") + '</div><div class="lvs">' + (o.sub || "") + "</div>" + (o.x || '<div class="lve"></div>') + "</div>";
+  // Проблемные — крупными плитками и первыми; исправные — ячейками одной строки
+  const T = (o) => o, big = (o) => '<div class="card tile lvt c-' + o.c + '"' + o.at + ' role="button" tabindex="0"><div class="lvh">' + ic(o.i) + "<span>" + o.l + '</span></div><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '" data-s="' + (o.s || "") + '"' : "") + ">" + o.n + (o.s || "") + '</div><div class="lvs">' + (o.sub || "") + "</div>" + (o.x || '<div class="lve"></div>') + "</div>";
+  const cell = (o) => '<div class="okc c-' + o.c + '"' + o.at + ' role="button" tabindex="0" title="' + e(o.sub || "") + '"><span>' + ic(o.i) + o.l + "</span><b>" + o.n + (o.s || "") + "</b>" + (o.x || '<div class="lve"></div>') + "</div>";
   const bar = (p) => '<div class="lvb"><i style="width:' + Math.max(2, Math.min(100, p)) + '%"></i></div>';
   // Неделя служб: худшая доля часов в работе за каждый день
   const wk = Array.from({ length: 7 }, (_, i) => { const v = d.services.map((x) => (x.wk || [])[i]).filter((y) => y !== null && y !== undefined); return v.length ? Math.min(...v) : null; });
@@ -94,7 +96,9 @@ function liveTiles(d, H) {
   L.push(T({ c: st("svc"), at: ' data-to="svccard"', i: "pkg", l: "Службы", n: H.stop ? "Стоит " + H.stop : okS + " из " + d.services.length, sub: H.stop ? "нужно запустить" : "все работают", x: '<div class="svw" title="Работа по дням за неделю">' + wk.map((v) => '<i class="' + (v === null ? "" : v >= 0.99 ? "ok" : v >= 0.9 ? "warn" : "bad") + '"></i>').join("") + "</div>" }));
   L.push(T({ c: d.queue > 20 ? "bad" : d.queue ? "warn" : "ok", at: ' data-goto="c_mail"', i: "clock", l: "Очередь", n: d.queue, sub: d.queue ? plural(d.queue, "письмо ждёт", "письма ждут", "писем ждут") + " отправки" : "все письма ушли" }));
   L.push(T({ c: os.reboot || os.sec ? "warn" : un ? "info" : "ok", at: ' data-upd="1"', i: "up", l: "Обновления", n: un + (os.n > 0 ? 1 : 0) || "Свежее", sub: os.reboot ? "нужна перезагрузка" : un || os.n > 0 ? "можно поставить" : "ставить нечего" }));
-  return '<div class="lvts" data-dk="tiles">' + L.join("") + "</div>";
+  const P = L.filter((o) => o.c === "bad").concat(L.filter((o) => o.c === "warn")), G = L.filter((o) => !P.includes(o));
+  return '<div class="lvw" data-dk="tiles">' + (P.length ? '<div class="lvts">' + P.map(big).join("") + "</div>" : "") +
+    (G.length ? '<div class="card oks"><div class="okh">' + ic("check") + (P.length ? "Остальное в порядке" : "Всё в порядке") + '</div><div class="okg">' + G.map(cell).join("") + "</div></div>" : "") + "</div>";
 }
 
 // ---------- События: одинаковые подряд — одной строкой
@@ -123,7 +127,7 @@ function cfgAct(k, d) {
   switch (k) {
     case "c_mail": return J("Тест доставки", "send", "testsend");
     case "c_guard": return ["Заблокировать IP", "ban", tap("#ipb")];
-    case "c_dns": return ["Добавить домен", "plus", tap("#dadd")];
+    case "c_dns": return ["Проверить записи", "refresh", () => { const b = $("#main .ddr.low") || $("#main .ddr:not(.done)") || $("#main .ddr"), x = b ? b.closest("[data-dom]") : $("#main [data-dom]"); if (x) domDnsPage(x.dataset.dom); }];
     case "c_backup": return d.backup.conf ? J("Бэкап сейчас", "cloud", "backup") : ["Как настроить", "chev", () => jump($("#bkc"))];
     case "c_upd": return d.newv ? J("Обновить JS Mail", "up", "selfupdate") : (d.upd || []).length ? J("Обновить контейнеры", "up", "update") : null;
     case "c_access": return ["Пригласить", "ticket", () => { PTAB = "inv"; go("people"); }];
@@ -162,7 +166,7 @@ function bkpCard(el, d, sp) {
   const b = d.backup;
   if (!b.conf) {
     const cmd = "sudo js-mail backup-setup";
-    el.innerHTML = '<div class="card bks3"><h2>' + ic("cloud") + ' Настроить за три шага</h2><p class="muted">Копия почты каждую ночь уходит в хранилище вне этого сервера, зашифрованная. Сломается сервер — письма останутся.</p><div class="steps">' +
+    el.innerHTML = bkPath(b) + '<div class="card bks3"><h2>' + ic("cloud") + ' Настроить за три шага</h2><p class="muted">Копия почты каждую ночь уходит в хранилище вне этого сервера, зашифрованная. Сломается сервер — письма останутся.</p><div class="steps">' +
       [["Заведите хранилище S3", "Подойдёт любое: Yandex Object Storage, Selectel, VK Cloud, Backblaze. Создайте в нём бакет — это папка для копий. Доступ — закрытый."],
         ["Получите ключ доступа", "В кабинете хранилища создайте ключ с правом чтения, записи и удаления. Понадобятся Access Key и Secret Key."],
         ["Запустите настройку на сервере", 'Мастер спросит адрес хранилища, бакет и ключ, а затем сам проверит доступ:<div class="bkcm"><code>' + cmd + '</code><button type="button" class="sec ib" id="bkcp" title="Скопировать команду" aria-label="Скопировать команду">' + ic("copy") + "</button></div>В конце он покажет ключ шифрования. Сохраните его не на этом сервере: без него копии не открыть."]]
@@ -185,7 +189,7 @@ function bkpCard(el, d, sp) {
     }
     const l0 = L && L[0], row = (i, k, v, sub) => '<div class="bkr1"><span class="tic">' + ic(i) + '</span><div><small>' + k + "</small><b>" + v + "</b>" + (sub ? '<div class="muted">' + sub + "</div>" : "") + "</div></div>", kp = b.keep || [];
     const old = b.last && Date.now() / 1000 - b.last > 1.5 * 86400;
-    el.innerHTML = '<div class="card bkw"><div class="bkcal"><div class="chead"><h2>' + ic("cal") + " Копии по дням</h2></div>" + '<div class="bkg">' + ["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => "<i>" + x + "</i>").join("") + c + '</div><div class="muted bkh">' + (L ? (L.length ? "Нажмите на день с копией, чтобы вернуть из неё письма." : "Копий в хранилище пока нет.") : "Список копий не загрузился.") + "</div></div>" +
+    el.innerHTML = bkPath(b) + '<div class="card bkw"><div class="bkcal"><div class="chead"><h2>' + ic("cal") + " Копии по дням</h2></div>" + '<div class="bkg">' + ["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => "<i>" + x + "</i>").join("") + c + '</div><div class="muted bkh">' + (L ? (L.length ? "Нажмите на день с копией, чтобы вернуть из неё письма." : "Копий в хранилище пока нет.") : "Список копий не загрузился.") + "</div></div>" +
       '<div class="bkinf">' + row("check", "Последняя копия", b.last ? ago(b.last) : "ещё не было", (old ? '<span style="color:var(--warn)">давно — запустите бэкап</span>' : l0 && l0.size ? fmtB(l0.size) + (l0.add !== null && l0.add !== undefined ? ", новых данных " + fmtB(l0.add) : "") : "")) +
       (hasT ? row("clock", "Следующая копия", (key(nx) === key(now) ? "сегодня" : "завтра") + " в " + e(b.time), "каждый день; почта прервётся примерно на минуту") : "") +
       (b.place ? row("cloud", "Где лежат", '<span class="bkpl">' + e(b.place) + "</span>", "зашифрованы, открываются только вашим ключом") : "") +
@@ -216,14 +220,10 @@ function guardCard(el, d, P) {
     if (d.sec) C.push([d.sec.fail <= 50, "Неудачных входов немного", "Много неудачных входов за сутки: " + d.sec.fail]);
     const ok = C.filter((x) => x[0]).length, p = C.length ? Math.round((ok / C.length) * 100) : 0, lv = p >= 100 ? "ok" : p >= 60 ? "warn" : "bad";
     const W7 = (d.sec && d.sec.days) || [], mx = Math.max(1, ...W7.map((x) => x.n)), sum = W7.reduce((a, x) => a + x.n, 0);
-    // Страна — по домену провайдера, без внешних служб; .com и .net её не выдают
-    const cn = {}; let unk = 0; for (const x of (ips && ips.blocked) || []) { const f = flag(x.org), m = /title="([A-Z]{2})"/.exec(f); if (m) cn[m[1]] = (cn[m[1]] || 0) + 1; else unk++; }
-    let nm = null; try { nm = new Intl.DisplayNames([document.documentElement.lang || "ru"], { type: "region" }); } catch (x) { /* старый браузер */ }
-    const cl = Object.entries(cn).sort((a, b) => b[1] - a[1]).slice(0, 5);
     el.innerHTML = '<div class="card gsc"><div class="gss c-' + lv + '"><svg viewBox="0 0 120 136" aria-hidden="true"><defs><clipPath id="gsk"><path d="M60 6l48 18v38c0 34-20 56-48 68C32 118 12 96 12 62V24z"/></clipPath></defs><g clip-path="url(#gsk)"><rect width="120" height="136" class="gsb"/><rect width="120" height="136" class="gsf" style="--y:' + (130 - (124 * p) / 100).toFixed(1) + 'px"/></g><path d="M60 6l48 18v38c0 34-20 56-48 68C32 118 12 96 12 62V24z" class="gso"/></svg><b><span data-n="' + p + '">' + p + "</span><small>%</small></b></div>" +
       '<div class="gsl"><h2>' + (p >= 100 ? "Защита в порядке" : "Можно усилить: " + (C.length - ok)) + "</h2>" + C.sort((a, b) => a[0] - b[0]).map((x) => '<div class="gsit ' + (x[0] ? "ok" : "bad") + '">' + ic(x[0] ? "check" : "x") + "<span>" + e(x[0] ? x[1] : x[2]) + "</span></div>").join("") + "</div>" +
       '<div class="gsw"><div class="gsh"><b>Атаки за неделю</b><span>' + (W7.length ? "отбито " + sum : "") + "</span></div>" + (W7.length ? '<div class="gsg">' + W7.map((x) => '<div title="' + e(x.d) + ": " + x.n + '"><em>' + (x.n || "") + '</em><i style="height:' + (x.n ? Math.max(6, (x.n / mx) * 100) : 0) + '%"></i><small>' + e(x.d.slice(0, 2)) + "</small></div>").join("") + "</div>" : '<div class="muted">График появится через несколько минут.</div>') + "</div>" +
-      '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + (((ips && ips.blocked) || []).length) + "</span></div>" + (cl.length || unk ? cl.map((x) => { let t = x[0]; try { if (nm) t = nm.of(x[0]); } catch (y) { /* код страны как есть */ } return '<div class="gsc1"><span>' + flag("a." + x[0].toLowerCase()) + e(t) + "</span><b>" + x[1] + "</b></div>"; }).join("") + (unk ? '<div class="gsc1 mu"><span>Страна неизвестна</span><b>' + unk + "</b></div>" : "") : '<div class="muted">Никто не заблокирован.</div>') + "</div></div>";
+      atkFrom(ips) + "</div>";
     countUp(el);
   });
 }
@@ -242,7 +242,7 @@ function domBadges(li, rows) {
 function boxUsage(d) {
   const L = d.boxes.filter((b) => b.used > 0).sort((a, b) => b.used - a.used), sum = L.reduce((a, b) => a + b.used, 0), dk = d.disk || {}; if (!sum) return "";
   const top = L.slice(0, 5).map((b) => [b.a, b.used]), rest = L.slice(5).reduce((a, b) => a + b.used, 0); if (rest) top.push(["остальные", rest]);
-  return '<div class="card bxu"><div class="chead"><h2>' + ic("disk") + " Кто сколько занимает</h2><span class=\"muted\">всего <b>" + fmtB(sum) + "</b>" + (dk.total ? " · на диске свободно " + fmtB(Math.max(0, dk.total - dk.used)) : "") + '</span></div><div class="bxub">' + top.map((x, i) => '<i style="flex:' + Math.max(0.012, x[1] / sum) + ";--k:" + (100 - i * 15) + '%" title="' + e(x[0]) + ": " + fmtB(x[1]) + '"></i>').join("") + '</div><div class="bxul">' +
+  return '<div class="card bxu"><div class="chead"><h2>' + ic("disk") + " Кто сколько занимает</h2><span class=\"muted\">всего <b>" + fmtB(sum) + "</b>" + (dk.total ? " · на диске свободно " + fmtB(Math.max(0, dk.total - dk.used)) : "") + '</span><button type="button" class="lnkb bxut" id="bxut" aria-expanded="false">Подробнее' + ic("chev") + '</button></div><div class="bxub">' + top.map((x, i) => '<i style="flex:' + Math.max(0.012, x[1] / sum) + ";--k:" + (100 - i * 15) + '%" title="' + e(x[0]) + ": " + fmtB(x[1]) + '"></i>').join("") + '</div><div class="bxul">' +
     top.map((x, i) => "<" + (x[0].includes("@") ? 'button type="button" data-a="' + e(x[0]) + '"' : "span") + ' style="--k:' + (100 - i * 15) + '%"><i></i><span>' + e(x[0]) + "</span><b>" + fmtB(x[1]) + "</b></" + (x[0].includes("@") ? "button" : "span") + ">").join("") + "</div></div>";
 }
 function boxCards(list) {
@@ -263,11 +263,15 @@ function bindBoxCards(M) {
 
 // ---------- «Пользователи», вкладка «Заявки»: недавно принятые и приглашение с QR
 function peopleMore(d) {
-  const U = d.users.slice().sort((a, b) => b.ts - a.ts).slice(0, 5), iv = d.invites.filter((x) => x.link || x.web).sort((a, b) => b.exp - a.exp)[0], ln = iv && (iv.link || iv.web);
-  return '<div class="pmr"><div class="card"><div class="chead"><h2>' + ic("check") + " Недавно приняты</h2>" + (d.users.length > 5 ? '<button type="button" class="lnkb" data-ptgo="users">Все ' + d.users.length + ic("chev") + "</button>" : "") + '</div><div class="list">' +
-    (U.length ? U.map((u) => '<div class="li" data-ptgo="users">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + '</div><div class="muted">' + e(u.addr) + "</div></div><time class=\"muted\">" + ago(u.ts) + "</time></div>").join("") : '<div class="muted">Когда вы примете первую заявку, человек появится здесь.</div>') + "</div></div>" +
-    '<div class="card pmi"><h2>' + ic("ticket") + " Пригласить без заявки</h2>" + (ln ? '<div class="pmq"><button type="button" class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + '</span></button><div><b>@' + e(iv.domain) + '</b><div class="muted">осталось мест: ' + iv.left + " · до " + fmtD(iv.exp) + '</div><div class="muted">Человек наводит камеру или открывает ссылку — ящик создаётся сразу.</div></div></div><div class="btns"><button data-cp="' + e(ln) + '">' + ic("copy") + 'Скопировать ссылку</button><button class="sec" data-sh="' + e(ln) + '">' + ic("share") + "Поделиться</button></div>"
-      : '<p class="muted">По ссылке или QR-коду ящик создаётся сразу, без вашего подтверждения. Действующей ссылки сейчас нет.</p><div class="btns"><button data-ptgo="inv">' + ic("plus") + "Создать приглашение</button></div>") + "</div></div>";
+  const U = d.users.slice().sort((a, b) => b.ts - a.ts).slice(0, 5);
+  return '<div class="card pmr"><div class="chead"><h2>' + ic("check") + " Недавно приняты</h2>" + (d.users.length > 5 ? '<button type="button" class="lnkb" data-ptgo="users">Все ' + d.users.length + ic("chev") + "</button>" : "") + '</div><div class="list">' +
+    (U.length ? U.map((u) => '<div class="li" data-ptgo="users">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + '</div><div class="muted">' + e(u.addr) + "</div></div><time class=\"muted\">" + ago(u.ts) + "</time></div>").join("") : '<div class="muted">Когда вы примете первую заявку, человек появится здесь.</div>') + "</div></div>";
+}
+// Приглашение с QR: на компьютере всегда справа
+function peopleInv(d) {
+  const iv = d.invites.filter((x) => x.link || x.web).sort((a, b) => b.exp - a.exp)[0], ln = iv && (iv.link || iv.web);
+  return '<div class="card pmi"><h2>' + ic("ticket") + " Пригласить без заявки</h2>" + (ln ? '<div class="pmq"><button type="button" class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + '</span></button><div><b>@' + e(iv.domain) + '</b><div class="muted">осталось мест: ' + iv.left + " · до " + fmtD(iv.exp) + '</div><div class="muted">Человек наводит камеру или открывает ссылку — ящик создаётся сразу.</div></div></div><div class="btns"><button data-cp="' + e(ln) + '">' + ic("copy") + 'Скопировать ссылку</button><button class="sec" data-sh="' + e(ln) + '">' + ic("share") + "Поделиться</button></div>"
+      : '<p class="muted">По ссылке или QR-коду ящик создаётся сразу, без вашего подтверждения. Действующей ссылки сейчас нет.</p><div class="btns"><button data-ptgo="inv">' + ic("plus") + "Создать приглашение</button></div>") + "</div>";
 }
 
 // ---------- «Статистика»: рекорды, часы и сравнение с прошлым месяцем

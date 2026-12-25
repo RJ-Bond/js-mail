@@ -26,15 +26,12 @@
   .sbo .ico{width:18px;height:18px;margin:0}
   body.sbc .sbu{flex-direction:column;gap:6px}
   body.sbc .sbo{margin:0}
-  .cfgbk{display:none!important}
 }
 /* Страница настроек: строка состояния сверху */
 .cfgh{display:flex;align-items:center;gap:12px;padding:14px 16px;font-size:14px;line-height:1.45}
 .cfgh .t{flex:1;min-width:0}
 .cfgh.bad{background:linear-gradient(color-mix(in srgb,var(--bad) 7%,transparent),color-mix(in srgb,var(--bad) 7%,transparent)),var(--card)}
 .cfgh.warn{background:linear-gradient(color-mix(in srgb,var(--warn) 8%,transparent),color-mix(in srgb,var(--warn) 8%,transparent)),var(--card)}
-.cfgbk{display:inline-flex;align-items:center;gap:4px;background:none;box-shadow:none;color:var(--acc);padding:2px 4px 8px;font-weight:600}
-.cfgbk .ico{transform:rotate(180deg);width:16px;height:16px;margin:0}
 .cfgl{display:flex;align-items:center;gap:12px}
 .cfgl .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cfgl .t .muted{font-size:13px}
@@ -242,7 +239,6 @@
 .lgw{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(127,127,127,.12);color:var(--ink);white-space:nowrap}
 .lgw.on{background:color-mix(in srgb,var(--ok) 15%,var(--card))}.lgw.old{background:color-mix(in srgb,var(--warn) 15%,var(--card))}
 /* «Входы за сутки»: карточка на ящик, строка на место входа */
-.lgk{display:block;color:var(--acc);margin-bottom:2px}.lgk .ico{width:18px;height:18px;margin:0}
 .lgf{margin-top:12px}
 .lgh{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lgh .t,.lgs0 .t{flex:1;min-width:0}.lgh .t b,.lgs0 .t b{display:block;overflow-wrap:anywhere}.lgh small,.lgs0 small{color:var(--mute);font-size:12.5px}

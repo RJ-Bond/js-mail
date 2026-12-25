@@ -24,7 +24,7 @@ const SK = {
 };
 const SKEL = {
   dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
-  logins: () => SK.tiles() + SK.list(4),
+  logins: () => SK.chart() + SK.list(4),
   events: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.chart() + SK.list(6),
   // Страницы настроек: строка состояния и список пунктов
   cfg: () => SK.card(1) + SK.rows(5), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),

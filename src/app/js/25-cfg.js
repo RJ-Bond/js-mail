@@ -77,15 +77,16 @@ function cfgInfo(k, d) {
 function cfgBadges() {
   const d = DASHD;
   if (!d) { if (admMode() && !cfgBadges.ld) { cfgBadges.ld = 1; call("dash").then((x) => { if (!DASHD) DASHD = x; cfgBadges(); }).catch(() => null); } return; }
-  let sum = 0, bad = false, warn = false;
+  let sum = 0, err = 0, bad = false, warn = false;
   for (const c of CFGM) {
     // Сбой во вложенном разделе — точка у родителя
     const [, , n0, cls0] = cfgInfo(c[0], d), kb = cfgKids(c[0]).map((x) => cfgInfo(x[0], d)).find((x) => x[2] && !x[3]);
     const n = n0 && !cls0 ? n0 : kb ? kb[2] : n0, cls = n0 && !cls0 ? cls0 : kb ? kb[3] : cls0;
-    // В меню — только сбои, точкой без числа: подробности и предупреждения — в самом разделе
-    setBadge(n && !cls ? 1 : 0, c[0], "dotb");
+    // В меню — только сбои: число у раздела и сумма у заголовка группы; предупреждения — в самом разделе
+    setBadge(n && !cls ? n : 0, c[0], ""); if (n && !cls) err += typeof n === "number" ? n : 1;
     if (n && cls !== "info") { sum += typeof n === "number" ? n : 1; if (!cls) bad = true; else warn = true; }
   }
+  const gh = document.querySelector('.tabs [data-sg="cfg"] .sgn'); if (gh) { gh.hidden = !err; gh.textContent = err; gh.title = "Проблем: " + err; }
   // «Ещё»: красный — только если где-то сбой; информационные значки (обновления) в сумму не входят
   setBadge(sum, "c_more", bad ? "" : warn ? "warn" : "info");
 }
@@ -148,7 +149,8 @@ const CFGGRP = { c_dns: [["Записи", /^(job:dns|e\/ddns|e\/mtasts)/], ["Д�
 let ACTB = "reg";
 const ACT = [["reg", "userp", "Регистрация"], ["adr", "globe", "Адрес панели"], ["dad", "shield", "Помощники"], ["bot", "zap", "Бот"], ["ntf", "bell", "Оповещения"]];
 const acPane = (k, x) => '<div class="acp' + (ACTB === k ? " on" : "") + '" data-ap="' + k + '">' + x + "</div>";
-const cfgBack = () => '<button class="cfgbk" id="cfgbk">' + ic("chev") + "Настройки</button>";
+// Что делает кнопка раздела «Домены и DNS» — пояснение под названием
+const CFGROW = { c_dns: [[/^job:dns/, "что вписать у регистратора"], [/ddns/, "IP сменился — запись обновится сама"], [/mtasts/, "письма к вам — только по шифрованному каналу"], [/relay/, "отправлять через чужой SMTP-сервер"], [/rbl/, "не попал ли сервер в чёрные списки"], [/monitor/, "напишет, если сервер пропал"], [/clients/, "почтовые программы сами находят настройки"], [/ports/, "открыты ли порты снаружи"]] };
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
@@ -159,7 +161,7 @@ async function vCfg(k) {
   if (hl) HLD = hl;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgBack() + cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
@@ -172,7 +174,6 @@ async function vCfg(k) {
   for (const x of kids) h += (ac ? '<div class="acp' + (ACTB === "ntf" ? " on" : "") + '" data-ap="ntf">' : "") + '<div class="cfgsub" id="cfgs-' + x[0] + '"><h2 class="cfgst">' + ic(x[1]) + " " + x[2] + "</h2>" + cfgHead(x[0], d) + (x[0] === "c_wm" ? wmCard(d) : "") + (x[3] ? '<div id="cfgb-' + x[0] + '">' + SK.card(3) + "</div>" : "") + "</div>" + (ac ? "</div>" : "");
   const M = $("#main");
   M.innerHTML = h;
-  M.querySelector("#cfgbk").onclick = () => go("c_more");
   // На телефоне вкладки шире экрана: выбранная — на виду
   const acSee = () => { const b = M.querySelector("[data-act].on"), r = b && b.parentNode; if (r) r.scrollLeft = b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; };
   acSee();
@@ -194,7 +195,7 @@ async function vCfg(k) {
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
   if (k === "c_server") slowCard(M.querySelector("#slw"));
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
-  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true, ttl: x[2] });
   if (CFGJ) { const t = M.querySelector("#cfgs-" + CFGJ); CFGJ = ""; if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 300); }
   cfgBadges();

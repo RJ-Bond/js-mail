@@ -6,8 +6,8 @@ async function vBoxes(d0) {
   const cards = PREF.bxv === "c" && d.boxes.length > 0, touch = "ontouchstart" in window && !cards, tab = wide() && d.boxes.length > 0 && !cards;
   let h = d.boxes.length ? boxUsage(d) + boxStats(d) : "";
   // Число ящиков уже на чипе «Все N» — заголовок нужен, только когда чипов нет
-  const hint = touch && d.boxes.length && !tab ? '<span class="muted">← смахните строку</span>' : "";
-  h += '<div class="card">' + (d.boxes.length <= 1 || hint ? '<div class="chead">' + (d.boxes.length <= 1 ? "<h2>Ящики: " + d.boxes.length + "</h2>" : "<span></span>") + hint + "</div>" : "") +
+  const hint = touch && d.boxes.length && !tab ? '<div class="muted bxsw">Смахните строку влево — пароль и запрет отправки</div>' : "";
+  h += '<div class="card">' + (d.boxes.length <= 1 ? '<div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2></div>" : "") +
     (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bmsg">' + ic("mail") + 'Написать</button><button class="sec rdz" id="bdelm">' + ic("trash") + 'Удалить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
   if (d.boxes.length > 1) {
     const fc = (f) => d.boxes.filter((b) => boxFlags(b).split(" ").includes(f)).length;
@@ -27,7 +27,7 @@ async function vBoxes(d0) {
       seenChips(b.seen) + "</div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
-  h += "</div></div>";
+  h += "</div>" + hint + "</div>";
   h += '<div class="card" id="shc"><div class="chead"><h2>' + ic("userp") + " Общие ящики</h2></div>" + SK.rows(1).replace(/^<div class="card">|<\/div>$/g, "") + "</div>";
   h += '<div id="btools"></div>';
   h += '<div class="card cfgl" id="bdoml"><span class="tic">' + ic("globe") + '</span><div class="t"><b>Почтовые домены: ' + d.domains.length + '</b><span class="muted">' + e(d.domains.join(", ")) + ' · DNS-записи, размеры, подпись — в «Настройках»</span></div><button class="sec" id="bdomg">Открыть</button></div>';
@@ -42,6 +42,7 @@ async function vBoxes(d0) {
   for (const id of ["#nb0", "#nb1"]) if ($(id)) $(id).onclick = () => newBox().catch(fail);
   if ($("#bdomg")) $("#bdomg").onclick = () => go("c_dns");
   boxTools($("#btools"));
+  if ($("#bxut")) $("#bxut").onclick = () => { hap("s"); const on = $("#main .bxu").classList.toggle("open"); $("#bxut").setAttribute("aria-expanded", on); $("#bxut").firstChild.textContent = on ? "Свернуть" : "Подробнее"; };
   const cur = document.querySelector(".page[data-box]");
   if (cur) M.querySelectorAll("[data-a]").forEach((x) => x.classList.toggle("sel", x.dataset.a === cur.dataset.box));
   M.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { if (x.dataset.open) return swClose(x); boxSheet(x.dataset.a); }));
@@ -294,7 +295,7 @@ function bindDom(M, d) {
       const mu = li.querySelector(".dmf .muted"); if (mu) mu.innerHTML = ok < req.length ? '<b style="color:var(--warn)">Не хватает записей: ' + (req.length - ok) + "</b>" : "Все записи на месте";
       // Проверка сервера смотрит не все записи: строка сверху не должна говорить «в порядке», когда у домена чего-то не хватает
       miss += req.length - ok; const hd = M.querySelector(":scope>.cfgh");
-      if (miss && hd && !hd.classList.contains("bad")) cvrSet(hd, "warn", "Не хватает записей DNS: " + miss, "Откройте домен — покажу, что вписать у регистратора");
+      if (miss && hd && !hd.classList.contains("bad")) { cvrSet(hd, "warn", "Не хватает записей DNS: " + miss, "Покажу, что именно вписать у регистратора"); const a = hd.querySelector("#cva"); if (a) a.innerHTML = ic("pen") + "Исправить записи"; }
     }).catch(() => li.querySelectorAll(".dmb.wait").forEach((x) => x.remove()));
   });
   const dnsAll = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };

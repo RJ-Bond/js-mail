@@ -13,6 +13,7 @@ async function vPeople() {
   if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
   let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
   const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
+  h += '<div class="ppg" data-p="' + PTAB + '"><div class="ppm1">';
   h += sec("reg", '<div class="card"><h2>Регистрация через бота</h2><div class="seg" style="margin-bottom:8px">' + ["open", "req", "off"].map((k) => '<button class="' + (k === mode ? "on" : "") + '" data-rm="' + k + '">' + RM[k][0] + "</button>").join("") + "</div>" +
     regSteps(mode, d) +
     '<div class="muted"' + (mode === "open" ? ' style="color:var(--warn)"' : "") + ">" + e(RM[mode][1]) + "</div>" +
@@ -37,12 +38,12 @@ async function vPeople() {
   for (const u of d.users)
     uh += '<div class="swr"><div class="swa"><button class="sa1" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + 'Отвязать</button><button class="sa2 sdel" data-ud="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + ic("trash") + "Удалить</button></div>" +
       '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
-  h += sec("users", uh + "</div></div>");
+  h += sec("users", uh + "</div></div>") + '</div><aside class="ppa">' + peopleInv(d) + "</aside></div>";
   $("#main").innerHTML = h;
   invQrs($("#main"));
   $("#main").querySelectorAll("[data-ptgo]").forEach((b) => (b.onclick = () => { const t = $('#main [data-pt="' + b.dataset.ptgo + '"]'); if (t) t.click(); window.scrollTo(0, 0); }));
   $("#main").querySelectorAll("[data-pt]").forEach((b) => (b.onclick = () => {
-    PTAB = b.dataset.pt; hap("s");
+    PTAB = b.dataset.pt; hap("s"); $("#main .ppg").dataset.p = PTAB;
     $("#main").querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b));
     $("#main").querySelectorAll("[data-pp]").forEach((x) => (x.hidden = x.dataset.pp !== PTAB));
   }));

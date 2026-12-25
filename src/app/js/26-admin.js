@@ -325,18 +325,8 @@ async function restoreCard(el, p) {
 // 5. Что нового и откат
 async function newsCard(el) {
   let r; try { r = await call("adm_whatsnew"); } catch (x) { return; }
-  let h = "";
-  if (r.newv) {
-    h += '<div class="card wnc"><div class="chead"><h2>' + ic("up") + " Что нового в " + e(r.newv) + '</h2><span class="pill">у вас ' + e(r.cur) + "</span></div>" +
-      (r.notes.length ? r.notes.slice(0, 6).map((n) => '<div class="wnv"><b>' + e(n.v) + "</b><ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : '<div class="muted">Список изменений появится чуть позже.</div>') +
-      '<div class="btns"><button id="wnup">' + ic("up") + "Обновить JS Mail</button></div></div>";
-  }
-  if (r.bak || r.rts) {
-    h += '<div class="card"><h2>' + ic("refresh") + ' Если после обновления что-то сломалось</h2><div class="list">' +
-      (r.bak ? '<div class="li" style="cursor:default"><span class="tic">' + ic("down") + '</span><div class="t"><div class="a">Вернуть JS Mail ' + e(r.bak) + '</div><div class="muted">Сейчас ' + e(r.cur) + ". Почта и настройки не меняются, только сам JS Mail.</div></div><button class=\"sec\" id=\"wnrb\">Вернуть</button></div>" : "") +
-      (r.rts ? '<div class="li" style="cursor:default"><span class="tic">' + ic("pkg") + '</span><div class="t"><div class="a">Откатить контейнеры</div><div class="muted">NPM и Stalwart — к версиям до обновления от ' + fmtTs(r.rts) + '.</div></div><button class="sec" id="wnrc">Откатить</button></div>' : "") + "</div></div>";
-  }
-  el.innerHTML = h;
+  if (!r.newv && !r.bak && !r.rts) return;
+  el.innerHTML = verLine(r);
   if (el.querySelector("#wnup")) el.querySelector("#wnup").onclick = () => runJob("selfupdate").catch(fail);
   if (el.querySelector("#wnrb")) el.querySelector("#wnrb").onclick = () => runJob("selfrollback").catch(fail);
   if (el.querySelector("#wnrc")) el.querySelector("#wnrc").onclick = () => runJob("rollback").catch(fail);

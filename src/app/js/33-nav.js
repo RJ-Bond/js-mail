@@ -19,7 +19,7 @@ function markTab(t, quiet) {
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
   bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт
-  if (/^(c_|events$|logins$)/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
+  if (/^(c_|r_|events$|logins$)/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
   posInd(quiet);
 }
 async function go(t) {
@@ -35,6 +35,7 @@ async function go(t) {
   syncBack();
   markTab(t, first);
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
+  admHead(t);
   const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; if (!go.still) mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
   const swap = () => { mn.innerHTML = (SKEL[t] || (/^c_/.test(t) ? SKEL.cfg : SKEL.setup))(); };

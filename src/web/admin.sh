@@ -114,7 +114,8 @@ f2b_allow_write() {
   systemctl reload fail2ban >/dev/null 2>&1 || true
 }
 web_ips() {
-  local op ip bl al f2b jail id rs out days
+  local op ip bl al f2b jail id rs out days geo
+  local -a gip=()
   op=$(jq -r '.op // "list"' <<<"$1"); ip=$(jq -r '.ip // "" | gsub("\\s"; "")' <<<"$1")
   case "$op" in
     list)
@@ -138,9 +139,13 @@ web_ips() {
         [[ -n "$id" ]] || continue
         rs+="$id"$'\t'"$(ip_org_get "$id")"$'\n'
       done < <(jq -r '.[].ip | sub("/.*"; "")' <<<"$bl" | sort -u)
-      jq -cn --argjson b "$bl" --argjson a "$al" --arg o "${rs:-}" \
+      # Страна и «VPN или дата-центр» — по своей базе IP; базы ещё нет — полей не будет
+      mapfile -t gip < <(jq -r '.[].ip | sub("/.*"; "")' <<<"$bl" | sort -u | head -n 300)
+      geo=""; (( ${#gip[@]} == 0 )) || geo=$(geo_lookup "${gip[@]}" | cut -f1,2,4)
+      jq -cn --argjson b "$bl" --argjson a "$al" --arg o "${rs:-}" --arg g "$geo" \
         '($o | split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add // {}) as $org
-         | {blocked: ($b | map(. + {org: ($org[.ip | sub("/.*"; "")] // "")}) | sort_by(-.ts)), allowed: $a}' ;;
+         | ($g | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: ((if (.[1] // "-") != "-" then {cc: .[1]} else {} end) + (if (.[2] // "-") != "-" then {k: .[2]} else {} end))}) | from_entries) as $geo
+         | {blocked: ($b | map((.ip | sub("/.*"; "")) as $i | . + {org: ($org[$i] // "")} + ($geo[$i] // {})) | sort_by(-.ts)), allowed: $a}' ;;
     unban)
       [[ "$ip" =~ ^[0-9A-Fa-f:.]{2,45}(/[0-9]{1,3})?$ ]] || { werr "Это не похоже на IP"; return; }
       do_unban "$ip" >/dev/null 2>&1 || true

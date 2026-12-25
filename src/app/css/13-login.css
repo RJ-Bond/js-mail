@@ -190,14 +190,11 @@ td .lnkc,td .pill{vertical-align:middle;margin-left:8px}
 span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 /* --- Меньше повторов и движения, плотность (1.36.54) --- */
 /* «Требует внимания»: один список вместо трёх карточек */
-.attn.s0{border-left:3px solid var(--bad)}.attn.s1{border-left:3px solid var(--warn)}
 .attn h2 .ico{color:var(--bad)}.attn.s1 h2 .ico{color:var(--warn)}.attn.s2 h2 .ico{color:var(--acc)}
-.attn h2 .pill{margin-left:6px}
 .why .act{display:flex;flex-wrap:wrap;gap:6px;flex:none;margin:0}
 .attm summary{padding:10px 0 2px;border-top:1px solid var(--line);color:var(--acc);font-weight:600;font-size:13.5px;cursor:pointer}
 @media (max-width:640px){.why .act{margin-left:42px}.why .act button{margin-left:0}}
 /* Точка на свёрнутой группе меню: внутри есть что проверить */
-@media (min-width:900px){.sbg.cl:has(button[data-t]:not(.on) .badge:not([hidden])) .sbgh .ico{opacity:1;color:var(--bad)}}
 /* Рост ящика: не меняется — серым */
 .bgw.flat,.bgw.flat svg,.bgw.flat b{color:var(--mute);font-weight:500}
 /* Журнал действий по дням */
