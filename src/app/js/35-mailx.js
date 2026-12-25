@@ -217,7 +217,7 @@ async function mailsPage(fid, acc, f0) {
   const srch = '<div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск" aria-label="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search">' + (W3 && !TOUCH ? '<kbd title="Нажмите «/», чтобы искать">/</kbd>' : "") + '</div><div class="mflt" id="mflt" hidden></div>';
   const m = W3
     ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(8) + '</div></div><div class="card m3l" id="mlist">' + SK.mlist(8) + '</div><i class="m3s" role="separator" aria-orientation="vertical" tabindex="0" title="Потяните, чтобы изменить ширину; двойное нажатие — как было"></i><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
-    : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mlist(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
+    : page('<div class="seg" id="fseg" hidden></div><nav class="mfs" id="mfs" aria-label="Папки"></nav><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mlist(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
@@ -661,6 +661,7 @@ async function mailsPage(fid, acc, f0) {
     cur = id; pos = 0; gen++; busy = false;
     if (IO) IO.disconnect();
     seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
+    phead();
     const c = Q || fAct() || TF ? null : BC.of("mymails", a0());
     if (c && c.list) { put(c, fo(), true); box.scrollTop = 0; fresh(c); return; }
     // Тот же список после действия — прежние строки стоят, пока не придут новые; иначе — заготовка под заголовком и вкладками
@@ -722,8 +723,21 @@ async function mailsPage(fid, acc, f0) {
     const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
     seg.onscroll = fend; fend();
     const ib = ALL.find((x) => x.role === "inbox"); if (ib && !acc0) setUnread(ib.unread);
-    if (mft) { const f = fo(); mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (f.unread && f.role !== "trash" ? ' <span class="cnt">' + f.unread + "</span>" : ""); }
+    phead();
     if (rd && !rd.dataset.mid) paneHome(rd);
+  };
+  // Телефон: название папки в шапке и ряд главных папок над письмами. Последняя кнопка — полный список;
+  // открыта другая папка — она показана на этой кнопке
+  const phead = () => {
+    if (!mft) return;
+    const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
+    mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
+    const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
+    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : b("@all", false, "folder", "Ещё", 0));
+    if (el.dataset.h === h) return;
+    el.innerHTML = h; el.dataset.h = h;
+    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
   };
   // Счётчики папок — тихо, без перерисовки списка
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); if (box.querySelector("h2")) mtabs(); }).catch(() => null);

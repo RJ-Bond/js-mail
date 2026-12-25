@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.70"
+JS_VERSION="1.36.71"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7179,6 +7179,13 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .pwq{font-size:12.5px;min-height:17px;margin:4px 2px 0;color:var(--mute)}
 .pwq.ok{color:var(--ok)}.pwq.bad{color:var(--bad)}
 #np2w{margin-top:10px}
+/* Телефон: ряд главных папок над списком писем — все сразу, без прокрутки */
+.mfs{display:flex;gap:2px;margin:0 0 10px;padding:4px;border-radius:18px;background:var(--card);border:1px solid var(--line)}.mfs:empty{display:none}
+.mfs button{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;padding:7px 4px;min-width:0;min-height:48px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:11px;font-weight:600}
+.mfs button span{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfs b{position:relative;display:flex}.mfs .ico{width:18px;height:18px;margin:0}
+.mfs button.on{background:color-mix(in srgb,var(--accb,var(--acc)) 94%,#000);color:#fff}
+.mfs i{position:absolute;left:12px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font-style:normal;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 /* Меню: группы «Сервер» и «Настройки», сворачиваются по заголовку */
 .sbg{display:contents}
 .sbgh{display:none}
@@ -16677,7 +16684,7 @@ async function mailsPage(fid, acc, f0) {
   const srch = '<div class="msrch">' + ic("search") + '<input id="msq" type="search" placeholder="Поиск" aria-label="Поиск: тема, текст, адрес" maxlength="100" enterkeyhint="search">' + (W3 && !TOUCH ? '<kbd title="Нажмите «/», чтобы искать">/</kbd>' : "") + '</div><div class="mflt" id="mflt" hidden></div>';
   const m = W3
     ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(8) + '</div></div><div class="card m3l" id="mlist">' + SK.mlist(8) + '</div><i class="m3s" role="separator" aria-orientation="vertical" tabindex="0" title="Потяните, чтобы изменить ширину; двойное нажатие — как было"></i><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
-    : page('<div class="seg" id="fseg" hidden></div><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mlist(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
+    : page('<div class="seg" id="fseg" hidden></div><nav class="mfs" id="mfs" aria-label="Папки"></nav><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mlist(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
   if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
@@ -17121,6 +17128,7 @@ async function mailsPage(fid, acc, f0) {
     cur = id; pos = 0; gen++; busy = false;
     if (IO) IO.disconnect();
     seg.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === cur));
+    phead();
     const c = Q || fAct() || TF ? null : BC.of("mymails", a0());
     if (c && c.list) { put(c, fo(), true); box.scrollTop = 0; fresh(c); return; }
     // Тот же список после действия — прежние строки стоят, пока не придут новые; иначе — заготовка под заголовком и вкладками
@@ -17182,8 +17190,21 @@ async function mailsPage(fid, acc, f0) {
     const fend = () => seg.classList.toggle("end", seg.scrollLeft + seg.clientWidth >= seg.scrollWidth - 4);
     seg.onscroll = fend; fend();
     const ib = ALL.find((x) => x.role === "inbox"); if (ib && !acc0) setUnread(ib.unread);
-    if (mft) { const f = fo(); mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (f.unread && f.role !== "trash" ? ' <span class="cnt">' + f.unread + "</span>" : ""); }
+    phead();
     if (rd && !rd.dataset.mid) paneHome(rd);
+  };
+  // Телефон: название папки в шапке и ряд главных папок над письмами. Последняя кнопка — полный список;
+  // открыта другая папка — она показана на этой кнопке
+  const phead = () => {
+    if (!mft) return;
+    const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
+    mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
+    const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
+    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : b("@all", false, "folder", "Ещё", 0));
+    if (el.dataset.h === h) return;
+    el.innerHTML = h; el.dataset.h = h;
+    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
   };
   // Счётчики папок — тихо, без перерисовки списка
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); if (box.querySelector("h2")) mtabs(); }).catch(() => null);
