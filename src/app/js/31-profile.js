@@ -55,8 +55,9 @@ function secHtml(it) {
   const lv = all ? ["ok", "Отличная"] : pc >= 60 ? ["mid", "Хорошая"] : ["low", "Слабая"];
   return '<div class="card sprog' + (all ? " fold" : "") + '" id="pfsec"><div class="sph"' + (all ? ' role="button" tabindex="0" aria-expanded="false"' : "") + '><div class="spn lv-' + lv[0] + '">' + ic("shield") + "<span>" + n + "/" + it.length + "</span></div><div><div class=\"splv\">Уровень защиты</div><b>" + lv[1] + "</b>" +
     '<div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Есть что проверить: " + (it.length - n) + " · исправить можно прямо здесь") + '</div></div>' + (all ? ic("chev", "chev") : "") + '</div><div class="spbar lv-' + lv[0] + '"><i style="width:0" data-w="' + pc + '%"></i></div>' +
-    it.map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
+    it.slice().sort((a, b) => a[0] - b[0]).map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
       (i[0] ? "" : '<button class="sec" data-fix="' + i[4] + '">' + i[5] + "</button>") + "</div>").join("") +
+    (!all && n ? '<button type="button" class="spmore" aria-expanded="false">' + ic("check") + "<span>Ещё " + n + " в порядке</span>" + ic("chev", "chev") + "</button>" : "") +
     // Действия — строками с пояснением: понятно, что произойдёт, до нажатия
     '<div class="list spa">' + [["mp", "key", "Новый пароль", "старый перестанет работать в почтовых программах", ""], ["lo", "logout", "Выйти везде", "новый пароль, пароли всех устройств удаляются", "dng"], ["nm", "x", "Это не я", "кто-то вошёл без вас: новый пароль сразу и сигнал администратору", "dng"]]
       .map((a) => '<button class="li ' + a[4] + '" id="' + a[0] + '"><span class="tic">' + ic(a[1]) + '</span><div class="t"><div class="a">' + a[2] + '</div><div class="muted">' + a[3] + "</div></div>" + ic("chev", "chev") + "</button>").join("") + "</div></div>";
@@ -117,8 +118,11 @@ function looksBind(M, again) {
   langBind(M);
 }
 // Строка профиля: своя цветная иконка; пустое значение — метка «Добавить»
-const pfRow = (k, icn, t, v, col, hint) => '<div class="li" data-pe="' + k + '"><span class="tic" style="--c:' + col + '">' + ic(icn) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' +
-  (v === null ? '<span class="pfadd">' + ic("plus") + "Добавить</span>" + (hint ? " " + hint : "") : v) + "</div></div>" + ic("chev", "chev") + "</div>";
+const pfRow = (k, icn, t, v, col, hint) => {
+  const sm = v === null ? String(hint || "").replace(/^· /, "") : v;
+  return '<div class="li" data-pe="' + k + '"><span class="tic" style="--c:' + col + '">' + ic(icn) + '</span><div class="t"><div class="a">' + t + "</div>" + (sm ? '<div class="muted">' + sm.charAt(0).toUpperCase() + sm.slice(1) + "</div>" : "") + "</div>" +
+    (v === null ? '<span class="pfadd">' + ic("plus") + "Добавить</span>" : ic("chev", "chev")) + "</div>";
+};
 // Что заполнено в профиле: [ключ, название, есть?]
 const pfDone = (p, name) => { const it = [["name", "Имя", !!name], ["photo", "Фото", !!p.photo], ["bday", "День рождения", !!p.bday], ["tz", "Часовой пояс", !!p.tz], ["rec", "Запасной адрес", !!p.recok]]; return { it: it, n: it.filter((x) => x[2]).length }; };
 // Кольцо заполненности вокруг аватара
@@ -200,11 +204,12 @@ async function vProf() {
     (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + '</button><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
     '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +
     '<button class="sec ib" data-pe="name" aria-label="Изменить имя">' + ic("pen") + "</button>" +
-    '<div class="pfk"><div><b>' + (mc ? (mc.in || 0) + (mc.out || 0) : "—") + "</b><span>писем за месяц</span></div><div><b>" + fmtB(d.used) + "</b><span>" + (d.q > 0 ? "из " + fmtB(d.q) : "занято") + "</span></div><div><b>" + (days || "—") + "</b><span>" + (days ? plural(days, "день", "дня", "дней") + " с нами" : "с нами") + "</span></div></div></div>";
+    '<div class="pfk"><div><b>' + (mc ? (mc.in || 0) + (mc.out || 0) : "—") + "</b><span>писем/мес</span></div><div><b>" + fmtB(d.used) + "</b><span>" + (d.q > 0 ? "из " + fmtB(d.q) : "занято") + "</span></div><div><b>" + (days || "—") + "</b><span>" + (days ? plural(days, "день", "дня", "дней") + " с нами" : "с нами") + "</span></div></div></div>";
   // Заполнить профиль: полоса и чего не хватает; можно скрыть на месяц
   const banOff = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
+  let ban = "";
   if (!PREVIEW && dn.n < dn.it.length && !banOff)
-    h += '<div class="card pfban" id="pfban"><div class="pbh"><span class="tic" style="--c:#ec4899">' + ic("gift") + '</span><div class="t"><b>Заполните профиль — ' + dn.n + " из " + dn.it.length + '</b><div class="pbar"><i style="width:' + Math.round(fr * 100) + '%"></i></div></div><button class="ib pbx" id="pbx" aria-label="Скрыть" title="Скрыть на месяц">' + ic("x") + "</button></div>" +
+    ban = '<div class="card pfban" id="pfban"><div class="pbh"><span class="tic" style="--c:#ec4899">' + ic("gift") + '</span><div class="t"><b>Заполните профиль — ' + dn.n + " из " + dn.it.length + '</b><div class="pbar"><i style="width:' + Math.round(fr * 100) + '%"></i></div></div><button class="ib pbx" id="pbx" aria-label="Скрыть" title="Скрыть на месяц">' + ic("x") + "</button></div>" +
       '<div class="pbc">' + dn.it.filter((x) => !x[2]).map((x) => '<button class="sec" ' + (x[0] === "bday" ? 'id="pbb"' : 'data-pe="' + x[0] + '"') + ">" + ic("plus") + x[1] + "</button>").join("") + "</div>" +
       (p.bday ? "" : '<div class="pbf" id="pbf" hidden><div class="muted">Бот поздравит вас в этот день. Дату видите вы и администратор; год можно не указывать.</div><div class="lbl">День рождения</div>' + bdayIn("pab", "") + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "pas") +
         '<div class="btns"><button id="pasv">' + ic("check") + "Сохранить</button></div></div>") + "</div>";
@@ -212,7 +217,7 @@ async function vProf() {
   const PT = [["me", "user", "Личное", "Личное"], ["sec", "shield", "Безопасность", "Защита"], ["dev", "phone", "Устройства и входы", "Входы"], ["ntf", "bell", "Почта и уведомления", "Почта"]].concat(PREVIEW ? [] : [["look", "sun", "Вид", "Вид"]]);
   const pane = (k, a, b) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + "</div></div>"; };
   if (!PT.some((y) => y[0] === PFTAB)) PFTAB = "me";
-  const Lme =
+  const Lme = ban +
     '<div class="card pfli"><div class="list">' +
     pfRow("name", "user", "Имя", name ? e(name) + " · так видят ваши письма" : null, "#6366f1", "· так видят ваши письма") +
     pfRow("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "своё фото" : "из MAX") : p.phs === "none" ? "инициалы" : null, "#8b5cf6") +
@@ -221,7 +226,8 @@ async function vProf() {
     '<div class="card pfli"><h2>' + ic("mail") + ' Связь</h2><div class="list">' +
     pfRow("rec", "mail", "Запасной адрес", p.rec ? e(p.rec) + (p.recok ? " · подтверждён" : " · не подтверждён") : null, p.recok ? "#10b981" : "var(--warn)", "· нужен, если забудете пароль") +
     pfRow("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) + " · для уведомлений и поздравлений" : null, "#0ea5e9", "· сейчас " + e(tzName(""))) + "</div></div>";
-  const Rsec = secHtml(secItems(d, x, p, !PREVIEW));
+  const si = secItems(d, x, p, !PREVIEW), nbad = si.filter((i) => !i[0]).length;
+  const Rsec = secHtml(si);
   const Rweb = PREVIEW ? "" : '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
   const Rlm = PREVIEW ? "" : '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
   let Rdev = "", Rlog = "";
@@ -247,7 +253,7 @@ async function vProf() {
       tgl("sd", "Сводка спама", "раз в день в 9:00, если что-то попало в «Спам»", wp.sd !== false, "spam") +
       '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
       '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>') + "</div>";
-  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span></button>").join("") + "</div>" +
+  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt bad">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
     pane("me", Lme, pfSpace(d) + statsHtml(st, d)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
   if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
@@ -320,6 +326,8 @@ async function vProf() {
     sf.onclick = () => { hap("s"); sf.setAttribute("aria-expanded", String(sf.parentNode.classList.toggle("open"))); };
     sf.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sf.click(); } };
   }
+  const more = M.querySelector("#pfsec .spmore");
+  if (more) more.onclick = () => { hap("s"); more.setAttribute("aria-expanded", String(more.parentNode.classList.toggle("showok"))); };
   M.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => Promise.resolve().then(fix[b.dataset.fix]).catch(fail)));
   $("#mp").onclick = async () => { if (PREVIEW) return call("mypass").catch(fail); passSheet(d.a, true, again); };
   $("#lo").onclick = async () => {

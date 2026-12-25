@@ -157,3 +157,14 @@ body:has(#tabs[hidden]){--sbw:0px}
 .sprog.fold .sph{cursor:pointer}.sprog.fold .sph>div:nth-child(2){flex:1;min-width:0}
 .sprog.fold .sph>.chev{transition:transform .2s}.sprog.fold.open .sph>.chev{transform:rotate(90deg)}
 .sprog.fold:not(.open) .spi,.sprog.fold:not(.open) .spbar{display:none}
+/* Есть проблемы — они первыми, пройденные проверки за строкой «Ещё N в порядке» */
+.sprog:not(.fold):not(.showok) .spi.ok{display:none}
+.sprog .spmore{display:flex;align-items:center;gap:8px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:13.5px;text-align:left}
+.sprog .spmore span{flex:1}.sprog .spmore .ico{margin:0}.sprog .spmore .chev{transition:transform .2s}.sprog.showok .spmore .chev{transform:rotate(90deg)}
+.pftabs button{position:relative}.pftabs .cnt{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-style:normal;font-weight:700}
+.li>.pfadd{flex:none;margin-left:auto}
+/* «Откуда входили»: провайдер и давность — сверху, адрес и полоска — снизу, ничего не обрезается */
+#pflm .lmr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n a" "s b";row-gap:4px}
+#pflm .lmr .t{display:contents}#pflm .lmr b{grid-area:n;min-width:0}#pflm .lmr small{grid-area:s;min-width:0}
+#pflm .lmr .muted{grid-area:a}#pflm .lmb{grid-area:b;width:90px;justify-self:end}
+.pftabs button.on .cnt.bad{background:var(--bad)}

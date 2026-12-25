@@ -349,7 +349,7 @@ function invCreated(r) {
   if (r.link) { m.querySelector("#q1").onclick = () => { m.close(); qrSheet(r.link); }; m.querySelector("#c1").onclick = () => copyText(r.link, "Ссылка скопирована"); m.querySelector("#s1").onclick = () => share("Почтовый ящик: откройте ссылку в MAX, бот создаст ящик.", r.link); }
 }
 // Подпись к письмам
-const sigRow = (sig) => '<div class="tg lnk" data-sig><span class="tl"><span class="tic">' + ic("pen") + '</span><span class="tt">Подпись<small>' + (sig ? "«" + e(sig.split("\n").filter(Boolean).slice(0, 2).join(" · ").slice(0, 48)) + "»" : "не задана") + "</small></span></span>" + ic("chev", "chev") + "</div>";
+const sigRow = (sig) => '<div class="tg lnk" data-sig><span class="tl"><span class="tic">' + ic("pen") + '</span><span class="tt">Подпись<small>' + (sig ? "«" + e(sig.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 2).reduce((a, l) => (a ? a + (/[,.:;!?—-]$/.test(a) ? " " : " · ") + l : l), "").slice(0, 48)) + "»" : "не задана") + "</small></span></span>" + ic("chev", "chev") + "</div>";
 // Подпись: текст, логотип (PNG, уменьшается на устройстве) и шаблон домена. save(текст, логотип):
 // логотип "keep" — не менять, "" — убрать, data:… — новый
 function sigSheet(cur, name, addr, save, o) {
