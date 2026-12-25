@@ -32,4 +32,14 @@ for (const [k, list] of Object.entries(by)) {
     if (vs.length > 1) { bad++; console.log("  " + k.split("|")[0] + (list[0].media ? " в " + list[0].media : "") + ": " + p + " = " + vs.join(" / ") + " (строки " + list.map((r) => r.line).join(", ") + ")"); }
   }
 }
+// Голое «.x{display:none}» прячет всё с этим классом. Если тот же класс оформлен в другом файле, это, скорее всего,
+// чужой блок: так «.cmp» из меню админки спрятал форму письма и компактный список. Осознанные случаи — в HIDE_OK
+const HIDE_OK = new Set(["hx", "upd", "sbh", "stp", "fab", "authx", "sbgh", "tc"]);
+const parts = readFileSync(new URL("app.css", APP), "utf8").split("\n").filter((l) => l.startsWith("@@include ")).map((l) => l.slice(10).trim()), all = [];
+for (const f of parts) for (const m of readFileSync(new URL(f, APP), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const s of m[1].split(",")) all.push({ f, s: s.trim(), b: m[2] });
+for (const r of all) {
+  const m = /^\.([a-z][\w-]*)$/i.exec(r.s); if (!m || HIDE_OK.has(m[1]) || val(r.b, "display") !== "none") continue;
+  const re = new RegExp("\\." + m[1] + "(?![\\w-])"), o = [...new Set(all.filter((x) => x.f !== r.f && re.test(x.s)).map((x) => x.f))];
+  if (o.length) { bad++; console.log("  ." + m[1] + ": " + r.f + " прячет его целиком (display:none), а оформлен он в " + o.join(", ")); }
+}
 process.exit(bad ? 1 : 0);

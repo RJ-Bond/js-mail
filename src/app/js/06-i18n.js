@@ -562,6 +562,13 @@ Object.assign(EN, {
   "Этот месяц и прошлый": "This month and the last", "этот месяц": "this month", "прошлый": "last", "принято и отправлено": "received and sent", "В какие часы пишут": "When people write", "Больше всего": "Most mail",
   "В среднем за день": "Average per day", "Рекорд приёма": "Most received", "Рекорд отправки": "Most sent", "больше": "more", "меньше": "less", "Нарастающим итогом": "Running total",
   "Письма по дням месяца": "Mail by day of the month", "по дням": "by day", "по часам": "by hour" });
+// Письмо окном, адреса плашками, папки и настройка (1.36.76)
+Object.assign(EN, { "От": "From", "+ подпись": "+ signature", "имя или адрес": "name or address", "Все папки": "All folders",
+  "Входящая": "Incoming", "Исходящая": "Outgoing", "Входящая (IMAP)": "Incoming (IMAP)", "Исходящая (SMTP)": "Outgoing (SMTP)", "Способ входа": "Authentication", "Обычный пароль": "Normal password",
+  "Сервер — для входящей и исходящей": "Server — incoming and outgoing", "Скопировать всё": "Copy all", "С сайта Mozilla, бесплатно.": "From the Mozilla website, free.",
+  "Из App Store, бесплатно.": "From the App Store, free.", "Из App Store.": "From the App Store.", "Google Play или": "Google Play or", "С сайта разработчика — бесплатен для двух ящиков.": "From the developer’s website — free for two mailboxes.",
+  "Из Google Play, а без него — из": "From Google Play, or without it from",
+  "Из App Store, бесплатно. Самая простая настройка — у встроенной «Почты»: она загружает профиль из этого приложения одним нажатием.": "From the App Store, free. The built-in Mail app is the easiest to set up: it loads a profile from this app in one tap." });
 // Профиль: обложка, плитки, щит, визитка, достижения
 Object.assign(EN, {
   "QR-код контакта": "Contact QR code", "Есть что настроить": "Something to set up", "Профиль — у ящика, с которым вы вошли": "The profile belongs to the mailbox you signed in with", "Вся защита": "All security",
@@ -669,7 +676,7 @@ const ENR = [
   [/^Есть что проверить: (\d+) · исправить можно прямо здесь$/, "To check: $1 · you can fix it right here"], [/^(\d+) пап(ка|ки|ок)$/, (m, n) => n + (n === "1" ? " folder" : " folders")],
   [/^из (.+) · свободно (.+)$/, (m, a, b) => "of " + enTr(a) + " · " + enTr(b) + " free"], [/^Цвет: (.+)$/, (m, x) => "Color: " + enTr(x)],
   [/^Откройте приложение-аутентификатор \(.+\) и введите 6 цифр для (.+)\.$/, "Open your authenticator app and enter the 6 digits for $1."],
-  [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
+  [/^Проверьте адрес: (.+)$/, "Check the address: $1"], [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d\d:\d\d)$/, (m, w, t) => ENDW[w] + " " + t], [/^(\d{1,2}) (янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)$/, (m, d, x) => d + " " + ENM[x].slice(0, 3)],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d+\.\d+) в (\d+:\d+)$/, (m, w, d, t) => ({ "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" }[w]) + ", " + d + " at " + t],
   [/^Ответить: (.+)…$/, "Reply to $1…"], [/^Ответ: (.+)$/, "Reply: $1"], [/^Найдено во всех папках: (\d+)$/, "Found in all folders: $1"], [/^Найдено в «(.+)»: (\d+)$/, (m, f, n) => "Found in “" + enTr(f) + "”: " + n],

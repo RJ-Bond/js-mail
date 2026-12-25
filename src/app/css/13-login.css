@@ -304,7 +304,6 @@ body:has(.auth) #bgd{display:none}
 .sk-eve .orb{top:auto;bottom:-26px;right:34%;width:112px;height:112px;background:#ff9a62;opacity:.6}
 .sk-night .orb{top:16px;right:30px;width:50px;height:50px;background:none;box-shadow:inset -13px -5px 0 0 #fdf3c4;transform:rotate(-22deg);opacity:.9}
 .sky .cld{position:absolute;fill:#fff;opacity:.2;width:92px;right:76px;top:24px}
-.sky .cld+.cld{width:84px;right:38%;top:auto;bottom:14px;opacity:.14}
 .sk-dawn .cld{opacity:.13}
 .sky .sts{opacity:.75}
 .sky .hl1{position:absolute;left:0;bottom:0;width:100%;height:44%;fill:#160f38;opacity:.3}

@@ -24,6 +24,7 @@
 @@include js/32-profile2.js
 @@include js/32-setup.js
 @@include js/33-nav.js
+@@include js/34-compose2.js
 @@include js/35-mailx.js
 @@include js/36-myhome.js
 @@include js/37-newsed.js

@@ -225,18 +225,12 @@ async function mailsPage(fid, acc, f0) {
   let SHL = [], SHC = {};
   accBar(m, acc0, (L, c) => { SHL = L; SHC = c; });
   m.querySelector("#mnew").onclick = () => compose({ acc: acc0 });
-  const schedDraw = (n) => {
-    const old = m.querySelector("#msch"); if (old && n) { old.querySelector(".pill").textContent = n; return; }
-    if (old) old.remove();
-    if (!n) return;
-    const b = document.createElement("button"); b.className = "sec schb"; b.id = "msch";
-    b.innerHTML = ic("clock") + "Запланированные" + '<span class="pill info">' + n + "</span>";
-    b.onclick = () => schedSheet(schedBtn);
-    (W3 ? m.querySelector(".m3f") : m.querySelector("#mlist")).insertAdjacentElement(W3 ? "beforeend" : "beforebegin", b);
-  };
+  // Телефон: листаем вниз — «Написать» сжимается до кружка и не закрывает письма, вверх — снова с подписью
+  if (!W3) { let y0 = 0; m.addEventListener("scroll", () => { const y = m.scrollTop, end = y + m.clientHeight > m.scrollHeight - 40; if (Math.abs(y - y0) < 8 && !end) return; m.querySelector("#mnew").classList.toggle("mini", y > 24 && (y > y0 || end)); y0 = y; }, { passive: true }); }
+  // Запланированные письма — строкой среди папок (компьютер), значком в ряду папок и в их списке (телефон)
+  let SCHN = 0;
+  const schedDraw = (n) => { if (n === SCHN) return; SCHN = n; if (FL.length) chips(); };
   const schedBtn = () => call0("mysched").then((r) => { const n = (r.list || []).length; BC.put("schn", null, { n }); schedDraw(n); }).catch(() => null);
-  schedDraw((BC.of("schn") || {}).n || 0);
-  schedBtn();
   const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread"), m3 = m.querySelector(".m3");
   // Телефон: папки — списком под названием папки в шапке, поиск — за значком
   const hdb = m.querySelector(".pghd b");
@@ -260,7 +254,7 @@ async function mailsPage(fid, acc, f0) {
     if (!inb() || Q) { if (old) old.remove(); return; }
     const un = (ALL.find((x) => x.role === "inbox") || {}).unread || 0, c = TC === null ? {} : { p: TC, n: Math.max(0, un - TC) };
     const d = document.createElement("div"); d.className = "mtabs"; d.setAttribute("role", "tablist");
-    d.innerHTML = [["", "Все"], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
+    d.innerHTML = [["", "Все", W3 ? 0 : TF ? fo().total || 0 : total], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
     // Числа не изменились — вкладки не трогаем
     if (old && old.innerHTML === d.innerHTML) return;
     const sl = old ? old.scrollLeft : 0; if (old) old.replaceWith(d); else box.querySelector("h2").insertAdjacentElement("afterend", d);
@@ -674,6 +668,8 @@ async function mailsPage(fid, acc, f0) {
     const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
     // Подпапки сворачиваются стрелкой у родителя (запоминается); свёрнутая ветка — с суммой непрочитанных
     const stack = [];
+    const schAt = SCHN ? Math.max(FL.findIndex((x) => x.role === "drafts"), FL.findIndex((x) => x.role === "sent")) : -2;
+    const schB = '<button data-sch="1" title="Запланированные">' + ic("cal") + '<span class="fn">Запланированные</span> <span class="cnt">' + SCHN + "</span></button>";
     seg.innerHTML = FL.map((x, i) => {
       const c = fColor(x, FP), d = x.depth || 0, kids = (FL[i + 1] && (FL[i + 1].depth || 0) > d);
       while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
@@ -684,11 +680,13 @@ async function mailsPage(fid, acc, f0) {
       if (cl) for (let k = i + 1; k < FL.length && (FL[k].depth || 0) > d; k++) un += FL[k].role !== "trash" ? FL[k].unread || 0 : 0;
       return '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + (d ? " fd fd" + Math.min(d, 3) : "") + (x.hid ? " fhid" : "") + (hide ? " fsub-h" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ' title="' + e(fnm(x)) + '">' +
         ic(fIcon(x, FP), c ? "fcol" : "") + '<span class="fn">' + e(fnm(x)) + "</span>" + (un ? ' <span class="cnt">' + un + "</span>" : "") +
-        (kids ? '<i class="fexp' + (cl ? "" : " on") + '" data-fx="' + e(x.id) + '" role="button" aria-label="' + (cl ? "Показать" : "Скрыть") + ' подпапки">' + ic("chev") + "</i>" : "") + "</button>";
+        (kids ? '<i class="fexp' + (cl ? "" : " on") + '" data-fx="' + e(x.id) + '" role="button" aria-label="' + (cl ? "Показать" : "Скрыть") + ' подпапки">' + ic("chev") + "</i>" : "") + "</button>" + (i === schAt ? schB : "");
     }).join("") +
+      (SCHN && schAt < 0 ? schB : "") +
       (nh ? '<button data-hd="1" class="mut" title="Скрытые папки">' + ic("eye") + '<span class="fn">' + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</span></button>" : "") +
-      '<button data-nf="1" class="mut" title="Новая папка">' + ic("plus") + '<span class="fn">Папка</span></button>' +
-      (W3 ? '<button data-fc="1" class="mut m3fcb" title="' + (m3.classList.contains("fc") ? "Развернуть папки" : "Свернуть папки") + '">' + ic("chev") + '<span class="fn">Свернуть</span></button>' : "");
+      '<div class="m3ft"><button data-nf="1" class="mut" title="Новая папка">' + ic("plus") + '<span class="fn">Папка</span></button>' +
+      (W3 ? '<button data-fc="1" class="mut m3fcb" title="' + (m3.classList.contains("fc") ? "Развернуть папки" : "Свернуть папки") + '">' + ic("chev") + '<span class="fn">Свернуть</span></button>' : "") + "</div>";
+    seg.querySelectorAll("[data-sch]").forEach((b) => (b.onclick = () => { hap("s"); schedSheet(schedBtn); }));
     seg.querySelectorAll("[data-fx]").forEach((t) => (t.onclick = (ev) => {
       ev.stopPropagation(); const id = t.dataset.fx;
       FCLD = FCLD.includes(id) ? FCLD.filter((z) => z !== id) : FCLD.concat(id); sset(LS, "jsm_fcld", JSON.stringify(FCLD.slice(-60))); hap("s"); chips();
@@ -733,13 +731,16 @@ async function mailsPage(fid, acc, f0) {
     const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
     mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
     const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
-    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
-    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : b("@all", false, "folder", "Ещё", 0));
+    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
+    // Подпись — только у открытой папки, остальные значками: ряд в одну строку
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN) : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0));
     if (el.dataset.h === h) return;
     el.innerHTML = h; el.dataset.h = h;
-    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
+    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id === "@sch") { hap("s"); return schedSheet(schedBtn); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
   };
   // Счётчики папок — тихо, без перерисовки списка
+  SCHN = (BC.of("schn") || {}).n || 0;
+  schedBtn();
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); if (box.querySelector("h2")) mtabs(); }).catch(() => null);
   if (FL.length) chips(); else if (W3) seg.style.display = "none";
   if (swrF) counts();
@@ -782,7 +783,7 @@ async function mailsPage(fid, acc, f0) {
         const c = fColor(x, FP);
         return '<button data-sf="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" + ic(fIcon(x, FP), c ? "fcol" : "") + "<span>" + e(fnm(x)) + "</span>" +
           (x.unread && x.role !== "trash" ? '<span class="cnt">' + x.unread + "</span>" : "") + "</button>";
-      }).join("") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
+      }).join("") + (SCHN ? '<button data-sf="@sch">' + ic("cal") + "<span>Запланированные</span>" + '<span class="cnt">' + SCHN + "</span></button>" : "") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
       '<div class="muted fshh">Долгое нажатие на папку — переименовать, цвет, порядок</div>');
     s.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.sa === "@add") return linkSheet(() => { m.close(true); mailsPage("", acc0); }); if (b.dataset.sa === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.sa); }));
     s.querySelectorAll("[data-sf]").forEach((b) => {
@@ -791,6 +792,7 @@ async function mailsPage(fid, acc, f0) {
       b.onclick = () => {
         if (lp) { lp = false; return; }
         s.close();
+        if (id === "@sch") return schedSheet(schedBtn);
         if (id === "@new") return folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
         if (id === "@hid") { showHid = !showHid; FL = folderTree(ALL, FP, showHid); chips(); return fsheet(); }
         if (id !== cur || Q || fAct()) { hap("s"); open(id); }

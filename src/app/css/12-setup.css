@@ -15,14 +15,6 @@
 .clic .ico{width:17px;height:17px;margin:0}
 .clis button .t{display:flex;flex-direction:column;gap:1px;min-width:0}
 .clis button .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Шапка выбранной программы: значок, название, «рекомендуем», «Скачать» и QR */
-.clhd{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--bg);margin:0 0 12px;flex-wrap:wrap}
-.clhd>.clic{width:44px;height:44px;border-radius:13px;font-size:19px}.clhd>.clic .ico{width:22px;height:22px}
-.clhd .t{flex:1;min-width:140px;display:flex;flex-direction:column;gap:2px}
-.clhd .t b{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.clhd .clhb{display:flex;gap:8px;flex-wrap:wrap}
-.clhd .clhb .btn,.clhd .clhb button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px;min-height:var(--bh-m,40px)}
-.clhd .clhb .ico{width:16px;height:16px;margin:0}
 /* «Ждём подключения программы» → «Программа подключилась» */
 .conn{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--tint)}
 .conn b{display:block;font-size:14.5px}.conn .muted{font-size:12.5px}
@@ -30,12 +22,7 @@
 .conn.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.conn.ok .cnd{background:var(--ok);animation:none}
 @keyframes cnp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 50%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 @media (prefers-reduced-motion:reduce){.conn .cnd{animation:none}}
-/* Данные для подключения: входящая и исходящая рядом */
-.cdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
-.cdb{border:1px solid var(--line);border-radius:16px;padding:10px}
-.cdb .cp{margin-bottom:8px;background:var(--card)}
-.cdh{display:flex;align-items:center;gap:7px;margin:0 2px 8px;font-size:14px}.cdh .ico{width:16px;height:16px;color:var(--acc)}
-.cdp{display:flex;gap:6px}.cdp span{flex:1;background:var(--bg);border-radius:10px;padding:7px 9px;font-size:12px;color:var(--mute)}.cdp b{display:block;font-size:14px;color:var(--ink)}
+/* Данные для подключения */
 .cdalt{font-size:12px;margin:7px 2px 0}
 .cdpw{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;margin-top:2px}.cdpw .ico{width:15px;height:15px;flex:none;margin-top:1px}
 /* «Не подключается?» */

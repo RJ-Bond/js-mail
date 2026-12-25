@@ -171,7 +171,7 @@ em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;fo
   .m3.fc .m3f .big{font-size:0;padding:12px 0;gap:0}.m3.fc .m3f .big .ico{width:20px;height:20px;margin:0}
   .m3.fc .m3f{overflow-x:hidden;scrollbar-width:none}.m3.fc .accd{overflow:hidden}.m3.fc .accd>:not(.av){display:none}
   .m3.fc .seg button .ico{margin:0}
-  .m3.fc .msrch,.m3.fc .schb{display:none}
+  .m3.fc .msrch{display:none}
   .m3.fc .seg button{justify-content:center;padding-left:0;padding-right:0;position:relative}
   .m3.fc .seg .fn,.m3.fc .seg .fexp{display:none}
   .m3.fc .seg .cnt{position:absolute;top:0;right:3px;margin:0;font-size:10px;line-height:14px;min-width:0;height:14px;padding:0 3px}

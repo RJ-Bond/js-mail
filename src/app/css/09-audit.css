@@ -33,14 +33,6 @@
 .segw .segm{display:none;position:absolute;right:0;top:0;bottom:12px;width:36px;padding:0;align-items:center;justify-content:center;border-radius:99px;background:var(--card);color:var(--acc);border:1px solid var(--line);box-shadow:-10px 0 14px -4px var(--bg);z-index:2}
 .segw .segm .ico{margin:0;width:16px;height:16px}
 .segw:has(#fseg.ovf:not(.end)) .segm{display:flex}
-/* 9. «Запланированные» на телефоне — компактной пилюлей */
-@media (max-width:899px){
-  .schb{width:auto;display:inline-flex;padding:7px 12px;font-size:13px;border-radius:99px;margin:-2px 0 12px}
-  .schb .pill{margin-left:6px}
-  .schb .ico{width:15px;height:15px}
-}
-/* 10. Новое письмо панелью справа: поле текста на всю высоту */
-@media (min-width:900px){.page .cmp .ced{min-height:max(220px,calc(100vh - 420px))}}
 /* 11. Вход: подсказка к MAX и строка внизу */
 .lgmh{text-align:center;font-size:12.5px;color:var(--mute);margin:8px 0 6px}
 .lgft{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;margin:18px 0 6px;font-size:12px;color:var(--mute)}
@@ -170,11 +162,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mimb{display:flex;gap:6px;flex-wrap:wrap}
 .mimb button{padding:5px 10px;font-size:12.5px;border-radius:9px}
 /* Вложения карточками */
-.matt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 14px}
-.mac{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;text-align:left;font-weight:500}
+.mac{overflow:hidden;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;text-align:left;font-weight:500}
 .mac:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .mac.busy{opacity:.55;pointer-events:none}
-.mth{height:84px;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);overflow:hidden}
+.mth{display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);overflow:hidden}
 .mth .ico{width:26px;height:26px;opacity:.7}
 .mth img{width:100%;height:100%;object-fit:cover;animation:fin .3s ease both}
 .mth b{font-size:13px;letter-spacing:.06em;padding:5px 8px;border-radius:7px;background:currentColor}
@@ -187,7 +178,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mat{display:flex;flex-direction:column;padding:7px 9px 8px;min-width:0}
 .mat b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mat small{color:var(--mute);font-size:11.5px}
-.mall{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12.5px;border-radius:10px}
+.mall{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12.5px;border-radius:10px}
 /* Недоставленное письмо */
 .mdsn .mdsh{display:flex;gap:12px;align-items:flex-start}
 .mdsi{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--bad);color:#fff;box-shadow:0 8px 18px -8px rgba(225,29,72,.6)}
@@ -226,8 +217,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .csgb .csgl{display:block;font-size:12px}
 .csgb .lnk{background:none;box-shadow:none;color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
 #csig{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#csig select{width:auto;max-width:100%;margin:0;padding:4px 30px 4px 10px;font-size:13px;border-radius:9px}
-#csig a{margin-left:4px}
 /* Компьютер: вид почты */
 .m3.cmp .m3l .ml{padding:6px 0;align-items:center}
 .m3.cmp .m3l .ml .mp{display:none}
@@ -307,8 +296,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 #np2w{margin-top:10px}
 /* Телефон: ряд главных папок над списком писем — все сразу, без прокрутки */
 .mfs{display:flex;gap:2px;margin:0 0 10px;padding:4px;border-radius:18px;background:var(--card);border:1px solid var(--line)}.mfs:empty{display:none}
-.mfs button{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;padding:7px 4px;min-width:0;min-height:48px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:11px;font-weight:600}
-.mfs button span{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfs b{position:relative;display:flex}.mfs .ico{width:18px;height:18px;margin:0}
 .mfs button.on{background:color-mix(in srgb,var(--accb,var(--acc)) 94%,#000);color:#fff}
 .mfs i{position:absolute;left:12px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font-style:normal;font-size:10px;font-weight:700;line-height:16px;text-align:center}

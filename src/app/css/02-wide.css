@@ -182,8 +182,6 @@ button,.btn,.li,.card{transition:transform .14s ease,box-shadow .2s ease,backgro
 .cmp .cmf a{color:var(--acc);font-weight:600;text-decoration:none}
 .cmp .btns.snd{display:flex;gap:8px}.cmp .btns.snd .big{flex:1}
 .cmp .btns.snd .lat{flex:0 0 auto;padding:0 16px}
-.schb{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 12px;justify-content:flex-start}
-.schb .pill{margin-left:auto}
 .sli .t .a{display:flex;gap:6px;align-items:center}
 .whn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .whn button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}

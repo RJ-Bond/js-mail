@@ -250,12 +250,7 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .oba i{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
 .oba .cnt{background:var(--accb,var(--acc));color:#fff;min-width:20px;height:18px;font-size:11px;padding:0 6px}
 .oba .ico{width:14px;height:14px;margin:0 0 0 auto;opacity:.6}
-.obl{display:flex;align-items:baseline;gap:8px;padding:6px;font-size:14px;color:var(--ink);min-width:0}
 button.oba:hover,button.obl:hover{background:var(--tint)}
-.obl b{font-weight:500;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;flex:none}
-.obl>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
-.obl small{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
-.obl.new b{font-weight:750}.obl.new>span{color:var(--ink)}
 /* Плановые работы */
 .mtbar{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-left:4px solid var(--warn)}
 .mtbar>.ico{width:20px;height:20px;color:var(--warn);flex:none;margin-top:1px}

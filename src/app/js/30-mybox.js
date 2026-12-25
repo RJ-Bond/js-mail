@@ -204,9 +204,11 @@ async function mailPage(id, hk) {
       '<div><span class="k">Дата</span> ' + e(fmtFull(m.ts)) + "</div></div>" : "") + "</div>";
   // Вложения — карточками под текстом, над ним — одна строка, ведущая к ним: у картинок миниатюры, у документов — цветной значок типа
   const A = m.att || [], isIm = (a) => /^image\/(png|jpeg|gif|webp)$/i.test(a.type || "");
-  const attH = A.length ? '<div class="matt" id="matt">' + A.map((a, i) => '<button class="mac" data-att="' + i + '" title="' + e(a.name) + " · " + fmtB(a.size) + '">' +
+  // Документы — строками в ряд, крупно — только картинки
+  const attC = (big) => { const h = A.map((a, i) => (isIm(a) !== big ? "" : '<button class="mac' + (big ? " im" : "") + '" data-att="' + i + '" title="' + e(a.name) + " · " + fmtB(a.size) + '">' +
       '<span class="mth' + (isIm(a) ? "" : " k" + (extK(a.name) || "x")) + '"' + (isIm(a) && a.size <= 5242880 ? ' data-th="' + i + '"' : "") + ">" + (isIm(a) ? ic("img") : "<b>" + e((extOf(a.name) || "файл").slice(0, 4).toUpperCase()) + "</b>") + "</span>" +
-      '<span class="mat"><b>' + e(a.name) + "</b><small>" + fmtB(a.size) + "</small></span></button>").join("") +
+      '<span class="mat"><b>' + e(a.name) + "</b><small>" + fmtB(a.size) + "</small></span></button>")).join(""); return h ? '<div class="matg' + (big ? " big" : "") + '">' + h + "</div>" : ""; };
+  const attH = A.length ? '<div class="matt" id="matt">' + attC(false) + attC(true) +
     (A.length > 1 && !INMAX() ? '<button class="sec mall" id="mall">' + ic("down") + "Скачать все · " + fmtB(A.reduce((s, a) => s + (a.size || 0), 0)) + "</button>" : "") + "</div>" : "";
   const attS = A.length ? '<button class="mats" id="mats">' + ic("clip") + "<span>" + (A.length > 1 ? A.length + " " + plural(A.length, "файл", "файла", "файлов") : e(A[0].name)) + " · " + fmtB(A.reduce((s, a) => s + (a.size || 0), 0)) + "</span>" + ic("chev", "dn") + "</button>" : "";
   // Возможная подделка — красная полоса над письмом
@@ -366,6 +368,8 @@ async function mailPage(id, hk) {
     try { const u = await attUrl(Number(r.dataset.att)); if (canView(a)) attView(u, a); else await saveFile(u, a ? a.name : ""); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
   }));
   const ms = pg.querySelector("#mats");
+  // Вложения и так видны на экране — строка над письмом не нужна
+  if (ms) { const r = pg.querySelector("#matt").getBoundingClientRect(), vb = (into || document.documentElement).getBoundingClientRect(); ms.hidden = !m.html && r.height > 0 && r.top + 60 < Math.min(into ? vb.bottom : innerHeight - 70, innerHeight); }
   if (ms) ms.onclick = () => { pg.querySelector("#matt").scrollIntoView({ behavior: RMO() ? "auto" : "smooth", block: "center" }); hap("s"); };
   const ma = pg.querySelector("#mall");
   if (ma) ma.onclick = async () => {
@@ -707,23 +711,26 @@ function compose(o) {
   if (plain && !o.did && !o.keep) try { dr = JSON.parse(localStorage.getItem(DK) || "null"); } catch (x) { dr = null; }
   if (dr && dr.did) did = dr.did;
   const tb = (c, icn, t) => '<button type="button" data-cmd="' + c + '" title="' + t + '" aria-label="' + t + '">' + icn + "</button>";
-  const pg = page('<div class="card cmp"><label class="cf"><span>Кому</span><input id="cto" inputmode="email" autocapitalize="off" autocomplete="email" spellcheck="false" placeholder="адрес@почта.ру, …"></label>' +
-    '<label class="cf" id="ccw" hidden><span>Копия</span><input id="ccc" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="ещё адреса через запятую"></label>' +
-    '<button class="ccb" id="ccb">+ Копия</button>' +
+  // Сверху — от кого, кому и тема, посередине прокручивается текст, внизу всегда видны оформление и «Отправить»
+  const pg = page('<div class="card cmp"><div class="cmb"><div class="cf cfrom" id="csig"><span>От</span><b>' + e(FROM || myBox()) + "</b></div>" +
+    '<div class="cf"><span>Кому</span><input id="cto" data-lb="Кому" placeholder="имя или адрес"><button type="button" class="ccb" id="ccb">+ Копия</button></div>' +
+    '<div class="cf" id="ccw" hidden><span>Копия</span><input id="ccc" data-lb="Копия" placeholder="имя или адрес"></div>' +
     '<label class="cf"><span>Тема</span><input id="csj" maxlength="250" placeholder="О чём письмо"></label>' +
-    '<div class="edt" id="cbar">' + tb("bold", "<b>Ж</b>", "Жирный") + tb("italic", "<i>К</i>", "Курсив") + tb("underline", "<u>Ч</u>", "Подчёркнутый") +
-      tb("insertUnorderedList", ic("ul"), "Список") + tb("insertOrderedList", ic("ol"), "Нумерованный список") + tb("quote", ic("quote"), "Цитата") + tb("link", ic("link"), "Ссылка") +
-      tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
     '<div id="ctx" class="ced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст письма" data-ph="Текст письма"></div>' +
     '<div class="csgb" id="csgb" hidden></div>' +
     '<div class="cfl" id="cfl"></div><input type="file" id="cfi" multiple hidden>' +
     (o.natt ? '<div class="cmf">' + ic("clip") + (o.did ? "Вложения черновика" : "Вложения исходного письма") + " (" + o.natt + ") уйдут вместе с ним</div>" : "") +
-    '<div class="cmf" id="csig">' + ic("mail") + "От: " + e(FROM || myBox()) + "</div>" +
-    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div>",
-    o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо");
+    '</div><div class="cmt"><div class="edt" id="cbar">' + tb("bold", "<b>Ж</b>", "Жирный") + tb("italic", "<i>К</i>", "Курсив") + tb("underline", "<u>Ч</u>", "Подчёркнутый") +
+      tb("insertUnorderedList", ic("ul"), "Список") + tb("insertOrderedList", ic("ol"), "Нумерованный список") + tb("quote", ic("quote"), "Цитата") + tb("link", ic("link"), "Ссылка") +
+      tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
+    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div></div>",
+    o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо", false, true);
+  pg.classList.add("cpg");
   const T = pg.querySelector("#cto"), C = pg.querySelector("#ccc"), J = pg.querySelector("#csj"), X = pg.querySelector("#ctx"), B = pg.querySelector("#csend");
   const src = dr || o;
   T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || "";
+  let CT = [];
+  const TC = chipField(T, () => CT), CC = chipField(C, () => CT);
   X.innerHTML = src.html && /\S/.test(src.html) ? edClean(src.html) : txt2html(src.text || "");
   const rich = () => /<(b|strong|i|em|u|s|ul|ol|blockquote|a|h[1-3])\b/i.test(X.innerHTML);
   const edHtml = () => edClean(X.innerHTML), edText = () => edToText(X.innerHTML);
@@ -821,7 +828,7 @@ function compose(o) {
     }).catch(() => toast("Черновик сохранён только на этом устройстве"));
   };
   // Подсказки адресов и подпись — с сервера, не задерживая открытие
-  let CT = [], SIG = "", SHL = [], AL = [], FA = o.fa || "", FAU = false;
+  let SIG = "", SHL = [], AL = [], FA = o.fa || "", FAU = false;
   // От кого: свой ящик или общий (sales@, info@). Ответ, пересылка и черновик — только из ящика исходного письма
   const lock = !!(o.re || o.fwd || o.did);
   const sigEdit = (ev) => { if (ev) ev.preventDefault(); sigSheet(SIG, ME.name, myBox(), async (v) => { await call("mysig", { text: v }); SIG = v; sigLine(); }); };
@@ -830,25 +837,26 @@ function compose(o) {
     // Варианты: свой адрес, его псевдонимы (тот же ящик) и общие ящики (только для нового письма)
     const al = FROM ? [] : AL, opts = [{ v: "", t: myBox() }].concat(al.map((x) => ({ v: "al:" + x, t: x + " · псевдоним" })), lock ? [] : SHL.map((x) => ({ v: x.a, t: x.a + (x.name ? " · " + x.name : "") })));
     const cur = FROM || (FA ? "al:" + FA : "");
-    el.innerHTML = ic("mail") + "<span>От:</span>" + (opts.length > 1 ? '<select id="cfr" aria-label="От кого">' + opts.map((x) => '<option value="' + e(x.v) + '"' + (x.v === cur ? " selected" : "") + ">" + e(x.t) + "</option>").join("") + "</select>" : "<b>" + e(FROM || FA || myBox()) + "</b>") +
-      (!FROM && !SIG ? '<a href="#" id="csge">добавить подпись</a>' : "");
+    el.innerHTML = "<span>От</span>" + (opts.length > 1 ? '<select id="cfr" aria-label="От кого">' + opts.map((x) => '<option value="' + e(x.v) + '"' + (x.v === cur ? " selected" : "") + ">" + e(x.t) + "</option>").join("") + "</select>" : "<b>" + e(FROM || FA || myBox()) + "</b>");
     // Подпись — бледным блоком под текстом: так видно, как письмо уйдёт
-    sg.hidden = !!FROM || !SIG;
-    sg.innerHTML = !FROM && SIG ? '<span class="csgl">--</span><div>' + e(SIG).replace(/\n/g, "<br>") + '</div><button type="button" class="lnk" id="csge2">изменить</button>' : "";
+    sg.hidden = !!FROM; sg.classList.toggle("none", !SIG);
+    sg.innerHTML = !FROM && SIG ? '<span class="csgl">--</span><div>' + e(SIG).replace(/\n/g, "<br>") + '</div><button type="button" class="lnk" id="csge2">изменить</button>' : !FROM ? '<button type="button" class="lnk" id="csge">+ подпись</button>' : "";
     const fr = el.querySelector("#cfr"); if (fr) fr.onchange = () => { const v = fr.value; FAU = true; if (v.startsWith("al:")) { FROM = ""; FA = v.slice(3); } else { FROM = v; FA = ""; } hap("s"); sigLine(); };
     for (const k of ["#csge", "#csge2"]) { const b = pg.querySelector(k); if (b) b.onclick = sigEdit; }
   };
-  call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); }).catch(() => null);
+  call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); TC.draw(); CC.draw(); }).catch(() => null);
   if (!(lock && FROM)) call0("myshared").then((r) => {
     SHL = lock ? [] : r.list || []; AL = (r.al || []).map((x) => String(x).toLowerCase());
     if (!FA && !FAU && o.rcv) FA = AL.find((x) => o.rcv.includes(x)) || "";
     if (FA && !AL.includes(FA)) FA = "";
     if (SHL.length || AL.length) sigLine();
   }).catch(() => null);
-  acBind(T, () => CT); acBind(C, () => CT);
   // Отменили отправку или она не удалась — письмо открывается снова, со всем написанным
   const reopen = () => compose(Object.assign({}, o, { keep: true, acc: FROM, fa: FA, to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, text: "", did: did, files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })) }));
   const send = async (at) => {
+    TC.commit(); CC.commit();
+    const bad = TC.bad() || CC.bad();
+    if (bad) { toast("Проверьте адрес: " + bad.e, true); hap("n", "error"); return (TC.bad() ? T : C).focus(); }
     if (!T.value.trim() && !C.value.trim()) { toast("Укажите, кому отправить", true); return T.focus(); }
     if (FILES.some((x) => x.st === "up")) return toast("Подождите, вложения ещё загружаются", true);
     if (FILES.some((x) => x.st === "err")) return toast("Уберите вложения, которые не загрузились", true);
@@ -936,16 +944,17 @@ async function rulesSheet(after, pre) {
   };
 }
 // Подсказки адресов под полем «Кому»: последний адрес после запятой ищется по имени и адресу
-function acBind(inp, list) {
+function acBind(inp, list, o) {
+  o = o || {};
   const dd = document.createElement("div"); dd.className = "acl"; dd.hidden = true;
-  (inp.closest("label") || inp).after(dd);
+  (o.after || inp.closest("label") || inp).after(dd);
   let M = [];
   const tok = () => { const v = inp.value, i = v.lastIndexOf(","); return { pre: i >= 0 ? v.slice(0, i + 1) + " " : "", q: v.slice(i + 1).trim().toLowerCase() }; };
-  const pick = (c) => { const t = tok(); inp.value = t.pre + (c.n ? c.n.replace(/[<>",;]/g, "") + " <" + c.e + ">" : c.e) + ", "; dd.hidden = true; inp.dispatchEvent(new Event("input")); inp.focus(); };
+  const pick = (c) => { if (o.pick) { dd.hidden = true; o.pick(c); return inp.focus(); } const t = tok(); inp.value = t.pre + (c.n ? c.n.replace(/[<>",;]/g, "") + " <" + c.e + ">" : c.e) + ", "; dd.hidden = true; inp.dispatchEvent(new Event("input")); inp.focus(); };
   const show = () => {
     const L = list() || [], t = tok(), have = inp.value.toLowerCase();
     if (!t.q) { dd.hidden = true; return; }
-    M = L.filter((c) => (c.e.indexOf(t.q) >= 0 || (c.n || "").toLowerCase().indexOf(t.q) >= 0) && have.indexOf(c.e + ">,") < 0 && have.indexOf(c.e + ",") < 0).slice(0, 5);
+    M = L.filter((c) => (c.e.indexOf(t.q) >= 0 || (c.n || "").toLowerCase().indexOf(t.q) >= 0) && !(o.has && o.has(c.e)) && have.indexOf(c.e + ">,") < 0 && have.indexOf(c.e + ",") < 0).slice(0, 5);
     if (!M.length || (M.length === 1 && M[0].e === t.q)) { dd.hidden = true; return; }
     dd.innerHTML = M.map((c, i) => '<button type="button" data-i="' + i + '"><b>' + e(c.n || c.e) + "</b>" + (c.n ? "<small>" + e(c.e) + "</small>" : "") + "</button>").join("");
     dd.hidden = false;
@@ -1212,7 +1221,7 @@ function othBoxes(host, L) {
   host.innerHTML = '<div class="card feed obx"><h2><span>' + (O.length > 1 ? "Другие ящики" : "Другой ящик") + "</span></h2>" + O.map((x) => {
     const M = (x.lms || (x.lm ? [x.lm] : [])).slice(0, O.length > 1 ? 2 : 3);
     return '<div class="obr" style="' + toneCss(accTone(L, x.a)) + '"><button class="oba" data-acc="' + e(x.a) + '" title="Открыть этот ящик"><i></i><span>' + e(accAddr(x)) + "</span>" + (x.un ? '<b class="cnt" title="Непрочитанные">' + (x.un > 99 ? "99+" : x.un) + "</b>" : "") + ic("chev") + "</button>" +
-      (M.length ? M.map((l) => '<button class="obl' + (l.seen ? "" : " new") + '" data-om="' + e(l.id) + '" data-oa="' + e(x.a) + '"><b>' + e(l.from || "без отправителя") + "</b><span>" + e(l.subj || "(без темы)") + '</span><small class="muted">' + mtime(l.ts) + "</small></button>").join("") : '<div class="obl"><span class="muted">писем пока нет</span></div>') + "</div>";
+      (M.length ? M.map((l) => '<button class="obl' + (l.seen ? "" : " new") + '" data-om="' + e(l.id) + '" data-oa="' + e(x.a) + '">' + avatar(l.from || "?", l.fe || l.from || "") + '<span class="obt"><span class="ob1"><b>' + e(l.from || "без отправителя") + '</b><small class="muted">' + mtime(l.ts) + '</small></span><span class="ob2">' + e(l.subj || "(без темы)") + "</span></span></button>").join("") : '<div class="obl"><span class="muted">писем пока нет</span></div>') + "</div>";
   }).join("") + "</div>";
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accPick(b.dataset.acc)));
   // Письмо другого ящика: переключаемся на него и открываем

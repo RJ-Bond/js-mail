@@ -1,0 +1,106 @@
+/* Новое письмо: сверху адреса и тема, посередине текст, внизу всегда видны оформление и «Отправить» */
+.page.cpg{display:flex;flex-direction:column;overflow:hidden;padding-bottom:max(var(--kb,0px),env(safe-area-inset-bottom))}
+.cpg .pghd{flex:none;position:static}
+.cpg>.pgc{flex:1;min-height:0;width:100%;max-width:none;padding:0;display:flex}
+.cpg .cmp{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+.cmb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;display:flex;flex-direction:column}
+.cmb>*{flex:none}.cmb>.ced{flex:1 0 auto;min-height:140px}
+.cmt{flex:none;border-top:1px solid var(--line);padding:8px 12px 10px;background:var(--card)}
+.cmt .edt{margin:0 0 8px}.cmt .btns{margin:0}
+.cmp .cf{min-height:46px}
+.cmp .cf>input{padding:11px 0}
+.cmp .cfrom>.fsel{flex:0 1 auto;width:auto;min-width:0;margin:0 0 0 -8px;padding:5px 8px;min-height:34px;border:0;background:none;box-shadow:none;border-radius:9px;font-size:14.5px;font-weight:600;gap:6px}
+.cmp .cfrom>.fsel:hover{background:var(--tint)}
+.cmp .cfrom>b{font-size:14.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp .ccb{flex:none;margin:0;padding:6px 0}
+.csgb.none{border:0;padding:0;opacity:1}
+/* Адреса плашками */
+.adrs{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 0;cursor:text}
+.cmp .adrs>input{flex:1 1 90px;min-width:90px;width:90px;padding:4px 0;min-height:30px}
+.adr{display:inline-flex;align-items:center;gap:5px;max-width:100%;height:30px;padding:0 3px 0 4px;border-radius:99px;background:var(--tint);color:var(--ink);font-size:13.5px;animation:pp .18s ease}
+.adr .av{width:22px;height:22px;border-radius:50%;font-size:9.5px;margin:0}
+.adr button{margin:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit}
+.adr .adt{min-width:0;padding:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adr .adr0{flex:none;width:24px;height:24px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+.adr .adr0:hover{background:var(--line);color:var(--ink)}.adr .adr0 .ico{width:12px;height:12px;margin:0}
+.adr.sel{box-shadow:0 0 0 2px var(--acc)}
+.adr.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+.adx{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--bad);color:#fff;font-size:12px;font-weight:800}
+/* Компьютер: письмо — окном по центру, под ним остаётся открытая страница */
+.cwbg{display:none}
+@media (min-width:900px){
+  .cwbg{display:block;position:fixed;inset:0;z-index:8;background:rgba(8,10,20,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .2s ease}
+  .page.cwin{inset:0;margin:auto;top:0;width:min(860px,calc(100vw - 48px));height:min(760px,calc(100vh - 48px));border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 40px 90px -30px rgba(8,10,20,.6);padding-bottom:0}
+  .page.cwin.pin{animation:dlg .22s cubic-bezier(.2,.8,.2,1)}
+  .cwin .pghd{padding:12px 12px 12px 22px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .cwin .pgx{margin-left:auto;background:none;box-shadow:none;color:var(--mute)}.cwin .pgx:hover{background:var(--tint);color:var(--ink)}
+  .cwin .cmb{padding:2px 22px 14px}
+  .cwin .cmt{display:flex;align-items:center;gap:12px;padding:12px 22px}
+  .cwin .cmt .edt{order:2;flex:1;min-width:0;margin:0}
+  .cwin .cmt .btns.snd{order:1;flex:none}.cwin .cmt .btns.snd .big{flex:none;width:auto;padding:12px 22px;font-size:15px}
+}
+/* Вложения: документы строками, крупно — картинки */
+.matt{margin:0 0 14px}
+.matg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.matg+.matg{margin-top:8px}.matg.big{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.mac{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 7px;min-width:0}
+.mac .mth{flex:none;width:38px;height:38px;border-radius:9px}
+.mac .mth b{font-size:10px;padding:4px 5px;border-radius:5px;letter-spacing:.03em}
+.mac .mat{flex:1;min-width:0;padding:0}
+.mac.im{flex-direction:column;align-items:stretch;gap:0;padding:0}
+.mac.im .mth{width:auto;height:110px;border-radius:0}.mac.im .mat{flex:none;padding:7px 10px 8px}
+.matt .mall{margin-top:8px}
+.mats[hidden]{display:none}
+/* Папки: служебные кнопки — мелкой строкой внизу */
+.m3ft{display:flex;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.m3 .seg .m3ft button{width:auto;flex:1 1 auto;justify-content:center;gap:4px;padding:6px 4px;font-size:12px;min-height:32px;color:var(--mute)}
+.m3 .seg .m3ft .ico{width:14px;height:14px;margin:0}
+@media (min-width:900px){.m3.fc .m3ft{flex-direction:column}}
+/* Телефон: папки одной строкой — подпись только у открытой */
+.mfs button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:0 6px;min-width:0;height:42px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13.5px;font-weight:700}
+.mfs button span{display:none}
+.mfs button.on{flex:0 1 auto;padding:0 14px}
+.mfs button.on i{display:none}
+.mfs button.on span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlp #mlist:has(>.mtabs)>h2{float:right;margin:0;padding:0;line-height:32px}
+.mlp #mlist:has(>.mtabs)>h2 .mlcnt{display:none}
+.mfab{transition:width .2s,padding .2s,border-radius .2s}
+.mfab.mini{width:54px;padding:0;gap:0;justify-content:center;border-radius:50%}.mfab.mini span{display:none}
+/* «Вход с нового места»: на телефоне одной строкой, подробности по нажатию */
+.lcs{display:none}
+@media (max-width:899px){
+  #mylc .lcc h2{margin:0;font-size:15px}
+  .lcs{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:6px 0 8px 28px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13px;font-weight:500;text-align:left}
+  .lcs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcs .ico{width:14px;height:14px;margin:0;flex:none;transition:transform .2s}
+  .lcs .ico{transform:rotate(90deg)}.lcc.open .lcs .ico{transform:rotate(-90deg)}
+  .lcs~.lcx{display:none}.lcc.open .lcx{display:block;padding-bottom:6px}
+  #mylc .lcc .btns{margin-top:2px}#mylc .lcc .btns button{flex:1;padding:9px 12px;min-height:40px;font-size:14px;justify-content:center}
+}
+@media (min-width:900px){.lcx{display:contents}}
+/* Обложка: одно облако, под солнцем и в стороне от «визитки» */
+.sky .cld+.cld{display:none}
+@container (max-width:559.9px){.mcf .sk-day .cld,.mcf .sk-dawn .cld{width:78px;right:6px;top:40px;animation-name:cld2}}
+@keyframes cld2{to{transform:translateX(-12px)}}
+/* «Другой ящик»: строки как в «Свежих письмах» */
+.obl{display:flex;align-items:center;gap:10px;padding:7px 6px;color:var(--ink);min-width:0}
+.obl .av{width:34px;height:34px;border-radius:50%;font-size:12.5px;margin:0}
+.obt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ob1{display:flex;align-items:baseline;gap:8px}.ob1 b{flex:1;min-width:0;font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob1 small{flex:none;font-size:12px}
+.ob2{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obl.new .ob1 b{font-weight:750}.obl.new .ob2{color:var(--ink);font-weight:600}
+/* «Настройка» */
+.clic .ico.br{fill:#fff;stroke:none;width:18px;height:18px}
+.howh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.howh>span{flex:1;min-width:0}
+.howh>button{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0;padding:7px 12px;font-size:13px}.howh>button .ico{width:16px;height:16px;margin:0}
+@media (max-width:480px){#cdall span{display:none}#cdall{padding:9px}}
+.stdl{margin-top:8px}.stdl .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px}
+.cdl{display:grid;gap:8px}.cdl .cp{margin:0}
+.cdt{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:14px}
+.cdt th,.cdt td{padding:8px 10px;text-align:left;border-top:1px solid var(--line)}
+.cdt thead th,.cdt thead td{border-top:0;padding-top:4px}
+.cdt thead th{font-weight:650}.cdt thead small{display:block;font-size:11.5px;font-weight:500;color:var(--mute)}
+.cdt tbody th{font-weight:500;color:var(--mute);font-size:13px;width:28%}.cdt tbody td{font-weight:650}
+/* Поле адреса без фокуса не занимает отдельную строку под плашками */
+.cmp .adrs:has(.adr):not(:focus-within)>input{flex:0 0 1px;width:1px;min-width:1px}
+.mfab.mini .ico{margin:0}
+.mlp .mtabs{padding-right:22px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}

@@ -10,14 +10,22 @@ const CLI = {
 };
 // Значок программы: буква на её цвете (белый текст читается) или значок; рекомендуемая для платформы
 const CLC = { tb: ["T", "#1a5fb4"], gmail: ["G", "#c5221f"], fair: ["F", "#2f5f9e"], mail: ["", "#1468d8", "mail"], canary: ["C", "#a35400"], spark: ["S", "#1d4ed8"],
-  outlook: ["O", "#0f6cbd"], em: ["eM", "#5b3fb8"], app: ["", "#4f46e5", "phone"], nc: ["", "#006aa3", "globe"] };
+  outlook: ["O", "#0f6cbd"], em: ["eM", "#5b3fb8"], app: ["", "#4f46e5", "phone"], nc: ["", "#006aa3", "globe"], rc: ["", "#0b6e99", "globe"] };
+// Настоящие значки программ (Simple Icons, CC0): белым на цвете программы. У остальных — буква
+const CLSVG = {
+  tb: "M9.948 4.444h-.005c-1.92.788-2.126 2.55-1.817 3.499v.02C9.236 7.18 10.658 6.76 12 6.76c3.26 0 5.902 2.156 5.902 4.815 0 2.66-2.643 4.816-5.902 4.816l-.083-.002c-.155-.006-.354-.013-.435.118-.096.156.116.397.238.536 1.274 1.441 3.123 1.622 3.608 1.67l.076.008c-4.281.414-9.304-2.32-9.306-7.076 0-1.12.414-2.073 1.075-2.83l-.005-.002h-.003C7.31 6.38 6.376 3.47 4.629 2.898c-.124-.04-.246.054-.262.183-.23 1.924-.727 2.59-1.264 3.31-.805 1.08-1.39 2.328-1.365 3.698a10.99 10.99 0 0 1-.705-1.91c-.024-.09-.17-.365-.333-.272-.13.072-.227.274-.296.485A12.137 12.137 0 0 0 0 11.489c0 6.536 5.475 12 12 12 6.627 0 12-5.372 12-12 0-2.526-.781-4.87-2.115-6.805l.167-.002c.518 0 1.024.045 1.51.129-.734-.816-1.724-1.475-2.877-1.904a8.54 8.54 0 0 1 2.494-.495c-1.426-1.166-3.508-1.9-5.827-1.9-3.355 0-6.648 1.29-7.404 3.93zm.682 9.166c-.87-.905-3.473-3.91-3.473-3.91l.202.01 4.075 3.042c.305.223.74.22 1.043-.004l3.996-3.034.212-.018s-2.518 2.935-3.483 3.9c-.964.968-1.703.919-2.572.014zm2.774-10.083s.055.625-.576.824c-.722.227-1.042-.38-1.042-.38s.09-.417.676-.61c.626-.206.942.166.942.166z",
+  gmail: "M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z",
+  outlook: "M7.88 12.04q0 .45-.11.87-.1.41-.33.74-.22.33-.58.52-.37.2-.87.2t-.85-.2q-.35-.21-.57-.55-.22-.33-.33-.75-.1-.42-.1-.86t.1-.87q.1-.43.34-.76.22-.34.59-.54.36-.2.87-.2t.86.2q.35.21.57.55.22.34.31.77.1.43.1.88zM24 12v9.38q0 .46-.33.8-.33.32-.8.32H7.13q-.46 0-.8-.33-.32-.33-.32-.8V18H1q-.41 0-.7-.3-.3-.29-.3-.7V7q0-.41.3-.7Q.58 6 1 6h6.5V2.55q0-.44.3-.75.3-.3.75-.3h12.9q.44 0 .75.3.3.3.3.75V10.85l1.24.72h.01q.1.07.18.18.07.12.07.25zm-6-8.25v3h3v-3zm0 4.5v3h3v-3zm0 4.5v1.83l3.05-1.83zm-5.25-9v3h3.75v-3zm0 4.5v3h3.75v-3zm0 4.5v2.03l2.41 1.5 1.34-.8v-2.73zM9 3.75V6h2l.13.01.12.04v-2.3zM5.98 15.98q.9 0 1.6-.3.7-.32 1.19-.86.48-.55.73-1.28.25-.74.25-1.61 0-.83-.25-1.55-.24-.71-.71-1.24t-1.15-.83q-.68-.3-1.55-.3-.92 0-1.64.3-.71.3-1.2.85-.5.54-.75 1.3-.25.74-.25 1.63 0 .85.26 1.56.26.72.74 1.23.48.52 1.17.81.69.3 1.56.3zM7.5 21h12.39L12 16.08V17q0 .41-.3.7-.29.3-.7.3H7.5zm15-.13v-7.24l-5.9 3.54Z",
+  nc: "M12.018 6.537c-2.5 0-4.6 1.712-5.241 4.015-.56-1.232-1.793-2.105-3.225-2.105A3.569 3.569 0 0 0 0 12a3.569 3.569 0 0 0 3.552 3.553c1.432 0 2.664-.874 3.224-2.106.641 2.304 2.742 4.016 5.242 4.016 2.487 0 4.576-1.693 5.231-3.977.569 1.21 1.783 2.067 3.198 2.067A3.568 3.568 0 0 0 24 12a3.569 3.569 0 0 0-3.553-3.553c-1.416 0-2.63.858-3.199 2.067-.654-2.284-2.743-3.978-5.23-3.977zm0 2.085c1.878 0 3.378 1.5 3.378 3.378 0 1.878-1.5 3.378-3.378 3.378A3.362 3.362 0 0 1 8.641 12c0-1.878 1.5-3.378 3.377-3.378zm-8.466 1.91c.822 0 1.467.645 1.467 1.468s-.644 1.467-1.467 1.468A1.452 1.452 0 0 1 2.085 12c0-.823.644-1.467 1.467-1.467zm16.895 0c.823 0 1.468.645 1.468 1.468s-.645 1.468-1.468 1.468A1.452 1.452 0 0 1 18.98 12c0-.823.644-1.467 1.467-1.467z",
+  rc: "M12.002.072a8.302 8.302 0 0 0-8.266 7.512L.498 9.454l4.682 2.704A7.8 7.8 0 0 1 12.002.572a7.802 7.802 0 0 1 6.824 11.582l4.676-2.7-3.236-1.87A8.302 8.302 0 0 0 12.002.072zM0 9.742v7.399l11.75 6.787v-7.399L0 9.742zm24 0l-5.777 3.338-5.248 3.031h-.002l-.108.063-.615.355v7.399L24 17.14V9.744z",
+};
 const CLREC = { android: "tb", iphone: "mail", windows: "tb", mac: "mail" };
 // Где скачать: магазин или сайт программы (встроенным программам ссылка не нужна)
 const CLDL = { "android-tb": "https://play.google.com/store/apps/details?id=net.thunderbird.android", "android-fair": "https://play.google.com/store/apps/details?id=eu.faircode.email",
   "android-gmail": "https://play.google.com/store/apps/details?id=com.google.android.gm", "iphone-canary": "https://apps.apple.com/app/id1155470386", "iphone-spark": "https://apps.apple.com/app/id997102246",
   "iphone-gmail": "https://apps.apple.com/app/id422689480", "iphone-outlook": "https://apps.apple.com/app/id951937596", "windows-tb": "https://www.thunderbird.net/ru/",
   "windows-em": "https://www.emclient.com/", "mac-tb": "https://www.thunderbird.net/ru/" };
-const clIcon = (k) => { const x = CLC[k] || ["?", "var(--mute)"]; return '<i class="clic" style="--c:' + x[1] + '">' + (x[2] ? ic(x[2]) : e(x[0])) + "</i>"; };
+const clIcon = (k) => { const x = CLC[k] || ["?", "var(--mute)"]; return '<i class="clic" style="--c:' + x[1] + '">' + (CLSVG[k] ? '<svg class="ico br" viewBox="0 0 24 24" aria-hidden="true"><path d="' + CLSVG[k] + '"/></svg>' : x[2] ? ic(x[2]) : e(x[0])) + "</i>"; };
 // Платформа этого устройства — по браузеру
 const devPlat = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
 const isPhone = () => /iPhone|iPad|Android/.test(navigator.userAgent);
@@ -65,12 +73,13 @@ function howto(p) {
   }[p + "-" + c];
   if (!S) return '<div class="card">' + empty("globe", "Нет инструкции", "Выберите другую платформу.") + "</div>";
   const cur = list.find((x) => x[0] === c) || ["", ""], rec = CLREC[p], dl = CLDL[p + "-" + c];
+  // «Скачать» — в первом шаге: ссылка на ту же страницу в его тексте становится обычным текстом
+  if (dl) S[0] = [S[0][0], S[0][1].replace('<a href="' + dl + '" target="_blank" rel="noopener">', "").replace("</a>", "") + '<div class="stdl"><a class="btn sec" href="' + dl + '" target="_blank" rel="noopener">' + ic("down") + "Скачать</a></div>"];
+  const cic = (k) => clIcon(k === "nc" && rc ? "rc" : k);
   // QR для телефона — когда страницу открыли на компьютере, а настраивают телефон
   const qr = myBox() && !isPhone() && (p === "iphone" || p === "android") ? '<button class="sec" id="hqr" title="Открыть на телефоне">' + ic("qr") + "QR для телефона</button>" : "";
-  return '<div class="card" id="howc"><h2>' + ic("mail") + " Почтовая программа</h2>" +
-    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '">' + clIcon(x[0]) + "<span class=\"t\"><b>" + x[1] + "</b><span>" + (x[0] === rec ? "★ рекомендуем" : x[2]) + "</span></span></button>").join("") + "</div>" : "") +
-    '<div class="clhd">' + clIcon(c) + '<div class="t"><b>' + e(cur[1]) + (c === rec ? ' <span class="pill ok">рекомендуем</span>' : "") + '</b><span class="muted">' + e(cur[2]) + "</span></div>" +
-    '<div class="clhb">' + (dl ? '<a class="btn sec" href="' + dl + '" target="_blank" rel="noopener">' + ic("down") + "Скачать</a>" : "") + qr + "</div></div>" +
+  return '<div class="card" id="howc"><h2 class="howh"><span>' + ic("mail") + " Почтовая программа</span>" + qr + "</h2>" +
+    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '" aria-pressed="' + (x[0] === c) + '">' + cic(x[0]) + "<span class=\"t\"><b>" + x[1] + "</b><span>" + (x[0] === rec ? "★ рекомендуем" : x[2]) + "</span></span></button>").join("") + "</div>" : "") +
     // Скриншот программы — только если картинка есть (иначе блок скрывается, без пустой плашки)
     '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" data-hide></figure>' +
     '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
@@ -114,11 +123,11 @@ function vSetup() {
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
   const login = myBox() || "ваш полный адрес";
   // Данные для подключения: входящая и исходящая почта отдельно, всё копируется
-  const blk = (icn, t, port, sec, alt) => '<div class="cdb"><div class="cdh">' + ic(icn) + "<b>" + t + "</b></div>" + cp("Сервер", ME.host, true) +
-    '<div class="cdp"><span>Порт <b>' + port + "</b></span><span>Защита <b>" + sec + "</b></span></div>" + (alt ? '<div class="muted cdalt">' + alt + "</div>" : "") + "</div>";
-  h += '<div class="card" id="cdata"><h2>' + ic("server") + " Данные для подключения</h2>" +
-    '<div class="cdg">' + blk("down", "Входящая · IMAP", 993, "SSL/TLS") + blk("send", "Исходящая · SMTP", 465, "SSL/TLS", "Не отправляет? Порт 587 и STARTTLS") + "</div>" +
-    cp("Логин — и для входящей, и для исходящей", login, !!myBox()) +
+  const row = (k, a, b) => '<tr><th scope="row">' + k + "</th><td>" + a + "</td><td>" + b + "</td></tr>";
+  h += '<div class="card" id="cdata"><h2 class="howh"><span>' + ic("server") + ' Данные для подключения</span><button type="button" class="sec" id="cdall" title="Скопировать всё" aria-label="Скопировать всё">' + ic("copy") + "<span>Скопировать всё</span></button></h2>" +
+    '<div class="cdl">' + cp("Сервер — для входящей и исходящей", ME.host, true) + cp("Логин", login, !!myBox()) + "</div>" +
+    '<table class="cdt"><thead><tr><td></td><th scope="col">Входящая<small>IMAP</small></th><th scope="col">Исходящая<small>SMTP</small></th></tr></thead><tbody>' + row("Порт", "993", "465") + row("Защита", "SSL/TLS", "SSL/TLS") + "</tbody></table>" +
+    '<div class="muted cdalt">Не отправляет? Порт 587 и STARTTLS</div>' +
     '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
   h += troubleHtml() + "</div></div>";
   if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
@@ -137,6 +146,7 @@ function vSetup() {
   pwaBind();
   M.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => { PREF.cl = Object.assign({}, PREF.cl || {}, { [PLAT]: b.dataset.cl }); savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
+  $("#cdall").onclick = () => { hap("s"); copyText([["Сервер", ME.host], ["Логин", login], ["Входящая (IMAP)", "993, SSL/TLS"], ["Исходящая (SMTP)", "465, SSL/TLS"], ["Способ входа", "Обычный пароль"]].map((x) => (LANG === "en" ? enTr(x[0]) + ": " + enTr(x[1]) : x.join(": "))).join("\n")); };
   looksBind(M, vSetup);
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
   if ($("#pvs")) $("#pvs").onclick = pickPreview;

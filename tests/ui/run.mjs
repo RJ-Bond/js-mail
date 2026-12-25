@@ -49,6 +49,12 @@ const SC = [
   ["adm-cfg-cl", "", D, A("c_ssl") + '; document.querySelector("[data-sg=cfg]").click(); await new Promise((r) => setTimeout(r, 400))'],
   ["my-links", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#mylnk").click(); await new Promise((r) => setTimeout(r, 700))'],
   ["my-mail-accs", "", D, U("my") + '; __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector(".accd").click(); await new Promise((r) => setTimeout(r, 600))'],
+  ["my-cmp-chips", "", D, '__mode(""); __c({ to: "Анна Смирнова <anna@example.com>, ivan@example.com, без-собаки", cc: "olga@example.org", subj: "Отчёт за ноябрь", text: "Добрый день!" }); await new Promise((r) => setTimeout(r, 1200)); const i = document.querySelector(".adrs input"); i.focus(); i.value = "petr@example.net,"; i.dispatchEvent(new Event("input")); if (document.querySelector("#cto").value !== "Анна Смирнова <anna@example.com>, Иван Петров <ivan@example.com>, без-собаки, petr@example.net") throw new Error("адреса: " + document.querySelector("#cto").value)'],
+  ["my-cmp-dark", "theme=dark", D, '__mode(""); __c({ to: "anna@example.com, без-собаки", subj: "Отчёт", text: "Добрый день!" })'], ["my-cmp-esc", "", D, '__mode(""); __c({}); await new Promise((r) => setTimeout(r, 700)); document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 400)); if (document.querySelector(".cwin,.cwbg")) throw new Error("Esc не закрыл письмо")'],
+  ["my-cmp-chips-m", "", W, U("my") + '; __c({ to: "Анна Смирнова <anna@example.com>, ivan@example.com", subj: "Отчёт за ноябрь", text: "Добрый день!" }); await new Promise((r) => setTimeout(r, 1200))'],
+  ["my-mail-cwin", "", D, '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("#mnew").click(); await new Promise((r) => setTimeout(r, 600)); if (!document.querySelector(".page.full") || !document.querySelector(".page.cwin")) throw new Error("почта под окном письма закрылась"); document.querySelector(".pgx").click(); await new Promise((r) => setTimeout(r, 300)); if (document.querySelector(".cwin,.cwbg") || !document.querySelector(".page.full #mlist")) throw new Error("окно письма закрылось не так")'],
+  ["my-mail-mini-m", "", [390, 560], '__mode(""); __mp(); await new Promise((r) => setTimeout(r, 1500)); const p = document.querySelector(".page"); p.scrollTop = 9999'],
+  ["my-lc-open-m", "", W, U("my") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector(".lcs").click()'],
   ["my-cmp-from", "", W, U("my") + '; __c({}); await new Promise((r) => setTimeout(r, 1200)); document.querySelector("#csig").scrollIntoView()'],
   ["adm-newbox-mine", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1000)); document.querySelector("#hnew").click(); await new Promise((r) => setTimeout(r, 500)); const nb = [...document.querySelectorAll(".modal button")].find((x) => /ящик/i.test(x.textContent)); if (nb) nb.click(); await new Promise((r) => setTimeout(r, 900))'],
   ["adm-boxdel", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-rd]").click(); await new Promise((r) => setTimeout(r, 600))'],
@@ -253,6 +259,12 @@ const LAY_RUN = `(() => {
   const add = (k, x) => out.add(k + ": " + (x.parentElement ? nm(x.parentElement) + " > " : "") + nm(x) + " — " + (x.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 50));
   const clip = (x, r) => { for (let p = x; p && p !== document.body; p = p.parentElement) { const s = cs(p); if (s.overflowX !== "visible") { const q = p.getBoundingClientRect(); if (r.right > q.right + 1 || r.left < q.left - 1) return true; } } return false; };
   if (document.documentElement.scrollWidth > innerWidth + 1) out.add("страница шире окна: " + document.documentElement.scrollWidth);
+  // Открытое окно без содержимого: на снимке пусто, а ошибок JS нет (так ушла в выпуск пустая форма письма)
+  for (const x of document.querySelectorAll(".page > .pgc, .modal > .sheet, #main")) {
+    if (x.id === "main" && (document.querySelector(".page.full") || !x.checkVisibility())) continue;
+    const some = [...x.querySelectorAll("*")].some((c) => /^(INPUT|TEXTAREA|SELECT|IMG|VIDEO|CANVAS|IFRAME)$/.test(c.tagName) ? vis(c) : [...c.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) && vis(c));
+    if (!some) out.add("ПУСТО: " + (x.parentElement ? nm(x.parentElement) + " > " : "") + nm(x));
+  }
   for (const x of document.body.querySelectorAll("*")) {
     if (x.closest("svg,script,style,iframe,.mbody,.mhtml,.mci,.blur") || !vis(x)) continue;
     const s = cs(x), b = x.getBoundingClientRect();
@@ -342,7 +354,7 @@ async function shoot([name, qs, [w, h], act]) {
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
     {
       const r = await cmd("Runtime.evaluate", { expression: LAY_RUN, returnByValue: true }), v = r.result && r.result.result && r.result.result.value;
-      if (v) for (const t of JSON.parse(v)) LAYOUT.push([t, name]); else errs.push("проверка вёрстки: " + JSON.stringify(r.result).slice(0, 300));
+      if (v) for (const t of JSON.parse(v)) { LAYOUT.push([t, name]); if (t.startsWith("ПУСТО")) errs.push("пустое окно — " + t.slice(7)); } else errs.push("проверка вёрстки: " + JSON.stringify(r.result).slice(0, 300));
     }
     if (AXE) {
       await cmd("Runtime.evaluate", { expression: AXE });

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.75"
+JS_VERSION="1.36.76"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -5720,8 +5720,6 @@ button,.btn,.li,.card{transition:transform .14s ease,box-shadow .2s ease,backgro
 .cmp .cmf a{color:var(--acc);font-weight:600;text-decoration:none}
 .cmp .btns.snd{display:flex;gap:8px}.cmp .btns.snd .big{flex:1}
 .cmp .btns.snd .lat{flex:0 0 auto;padding:0 16px}
-.schb{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 12px;justify-content:flex-start}
-.schb .pill{margin-left:auto}
 .sli .t .a{display:flex;gap:6px;align-items:center}
 .whn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .whn button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
@@ -6836,12 +6834,7 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .oba i{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
 .oba .cnt{background:var(--accb,var(--acc));color:#fff;min-width:20px;height:18px;font-size:11px;padding:0 6px}
 .oba .ico{width:14px;height:14px;margin:0 0 0 auto;opacity:.6}
-.obl{display:flex;align-items:baseline;gap:8px;padding:6px;font-size:14px;color:var(--ink);min-width:0}
 button.oba:hover,button.obl:hover{background:var(--tint)}
-.obl b{font-weight:500;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;flex:none}
-.obl>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
-.obl small{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
-.obl.new b{font-weight:750}.obl.new>span{color:var(--ink)}
 /* Плановые работы */
 .mtbar{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-left:4px solid var(--warn)}
 .mtbar>.ico{width:20px;height:20px;color:var(--warn);flex:none;margin-top:1px}
@@ -6885,14 +6878,6 @@ button.oba:hover,button.obl:hover{background:var(--tint)}
 .segw .segm{display:none;position:absolute;right:0;top:0;bottom:12px;width:36px;padding:0;align-items:center;justify-content:center;border-radius:99px;background:var(--card);color:var(--acc);border:1px solid var(--line);box-shadow:-10px 0 14px -4px var(--bg);z-index:2}
 .segw .segm .ico{margin:0;width:16px;height:16px}
 .segw:has(#fseg.ovf:not(.end)) .segm{display:flex}
-/* 9. «Запланированные» на телефоне — компактной пилюлей */
-@media (max-width:899px){
-  .schb{width:auto;display:inline-flex;padding:7px 12px;font-size:13px;border-radius:99px;margin:-2px 0 12px}
-  .schb .pill{margin-left:6px}
-  .schb .ico{width:15px;height:15px}
-}
-/* 10. Новое письмо панелью справа: поле текста на всю высоту */
-@media (min-width:900px){.page .cmp .ced{min-height:max(220px,calc(100vh - 420px))}}
 /* 11. Вход: подсказка к MAX и строка внизу */
 .lgmh{text-align:center;font-size:12.5px;color:var(--mute);margin:8px 0 6px}
 .lgft{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;margin:18px 0 6px;font-size:12px;color:var(--mute)}
@@ -7022,11 +7007,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mimb{display:flex;gap:6px;flex-wrap:wrap}
 .mimb button{padding:5px 10px;font-size:12.5px;border-radius:9px}
 /* Вложения карточками */
-.matt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 14px}
-.mac{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;text-align:left;font-weight:500}
+.mac{overflow:hidden;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;text-align:left;font-weight:500}
 .mac:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .mac.busy{opacity:.55;pointer-events:none}
-.mth{height:84px;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);overflow:hidden}
+.mth{display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc);overflow:hidden}
 .mth .ico{width:26px;height:26px;opacity:.7}
 .mth img{width:100%;height:100%;object-fit:cover;animation:fin .3s ease both}
 .mth b{font-size:13px;letter-spacing:.06em;padding:5px 8px;border-radius:7px;background:currentColor}
@@ -7039,7 +7023,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mat{display:flex;flex-direction:column;padding:7px 9px 8px;min-width:0}
 .mat b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mat small{color:var(--mute);font-size:11.5px}
-.mall{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12.5px;border-radius:10px}
+.mall{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12.5px;border-radius:10px}
 /* Недоставленное письмо */
 .mdsn .mdsh{display:flex;gap:12px;align-items:flex-start}
 .mdsi{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--bad);color:#fff;box-shadow:0 8px 18px -8px rgba(225,29,72,.6)}
@@ -7078,8 +7062,6 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .csgb .csgl{display:block;font-size:12px}
 .csgb .lnk{background:none;box-shadow:none;color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
 #csig{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#csig select{width:auto;max-width:100%;margin:0;padding:4px 30px 4px 10px;font-size:13px;border-radius:9px}
-#csig a{margin-left:4px}
 /* Компьютер: вид почты */
 .m3.cmp .m3l .ml{padding:6px 0;align-items:center}
 .m3.cmp .m3l .ml .mp{display:none}
@@ -7159,19 +7141,17 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 #np2w{margin-top:10px}
 /* Телефон: ряд главных папок над списком писем — все сразу, без прокрутки */
 .mfs{display:flex;gap:2px;margin:0 0 10px;padding:4px;border-radius:18px;background:var(--card);border:1px solid var(--line)}.mfs:empty{display:none}
-.mfs button{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;padding:7px 4px;min-width:0;min-height:48px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:11px;font-weight:600}
-.mfs button span{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfs b{position:relative;display:flex}.mfs .ico{width:18px;height:18px;margin:0}
 .mfs button.on{background:color-mix(in srgb,var(--accb,var(--acc)) 94%,#000);color:#fff}
 .mfs i{position:absolute;left:12px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font-style:normal;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 /* Меню: группы «Сервер» и «Настройки», сворачиваются по заголовку */
 .sbg{display:contents}
 .sbgh{display:none}
-.cmp{display:none}
+.cmn{display:none}
 .sbo{display:none}
 @media (max-width:899px){
   .sbg[data-g=cfg]{display:none}
-  .cmw{display:none}.cmp{display:inline}
+  .cmw{display:none}.cmn{display:inline}
 }
 @media (min-width:900px){
   .tabs,body .tabs{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -7602,7 +7582,7 @@ em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;fo
   .m3.fc .m3f .big{font-size:0;padding:12px 0;gap:0}.m3.fc .m3f .big .ico{width:20px;height:20px;margin:0}
   .m3.fc .m3f{overflow-x:hidden;scrollbar-width:none}.m3.fc .accd{overflow:hidden}.m3.fc .accd>:not(.av){display:none}
   .m3.fc .seg button .ico{margin:0}
-  .m3.fc .msrch,.m3.fc .schb{display:none}
+  .m3.fc .msrch{display:none}
   .m3.fc .seg button{justify-content:center;padding-left:0;padding-right:0;position:relative}
   .m3.fc .seg .fn,.m3.fc .seg .fexp{display:none}
   .m3.fc .seg .cnt{position:absolute;top:0;right:3px;margin:0;font-size:10px;line-height:14px;min-width:0;height:14px;padding:0 3px}
@@ -7710,14 +7690,6 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 .clic .ico{width:17px;height:17px;margin:0}
 .clis button .t{display:flex;flex-direction:column;gap:1px;min-width:0}
 .clis button .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Шапка выбранной программы: значок, название, «рекомендуем», «Скачать» и QR */
-.clhd{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--bg);margin:0 0 12px;flex-wrap:wrap}
-.clhd>.clic{width:44px;height:44px;border-radius:13px;font-size:19px}.clhd>.clic .ico{width:22px;height:22px}
-.clhd .t{flex:1;min-width:140px;display:flex;flex-direction:column;gap:2px}
-.clhd .t b{font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.clhd .clhb{display:flex;gap:8px;flex-wrap:wrap}
-.clhd .clhb .btn,.clhd .clhb button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px;min-height:var(--bh-m,40px)}
-.clhd .clhb .ico{width:16px;height:16px;margin:0}
 /* «Ждём подключения программы» → «Программа подключилась» */
 .conn{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--tint)}
 .conn b{display:block;font-size:14.5px}.conn .muted{font-size:12.5px}
@@ -7725,12 +7697,7 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 .conn.ok{background:color-mix(in srgb,var(--ok) 12%,transparent)}.conn.ok .cnd{background:var(--ok);animation:none}
 @keyframes cnp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 50%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 @media (prefers-reduced-motion:reduce){.conn .cnd{animation:none}}
-/* Данные для подключения: входящая и исходящая рядом */
-.cdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
-.cdb{border:1px solid var(--line);border-radius:16px;padding:10px}
-.cdb .cp{margin-bottom:8px;background:var(--card)}
-.cdh{display:flex;align-items:center;gap:7px;margin:0 2px 8px;font-size:14px}.cdh .ico{width:16px;height:16px;color:var(--acc)}
-.cdp{display:flex;gap:6px}.cdp span{flex:1;background:var(--bg);border-radius:10px;padding:7px 9px;font-size:12px;color:var(--mute)}.cdp b{display:block;font-size:14px;color:var(--ink)}
+/* Данные для подключения */
 .cdalt{font-size:12px;margin:7px 2px 0}
 .cdpw{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;margin-top:2px}.cdpw .ico{width:15px;height:15px;flex:none;margin-top:1px}
 /* «Не подключается?» */
@@ -8055,7 +8022,6 @@ body:has(.auth) #bgd{display:none}
 .sk-eve .orb{top:auto;bottom:-26px;right:34%;width:112px;height:112px;background:#ff9a62;opacity:.6}
 .sk-night .orb{top:16px;right:30px;width:50px;height:50px;background:none;box-shadow:inset -13px -5px 0 0 #fdf3c4;transform:rotate(-22deg);opacity:.9}
 .sky .cld{position:absolute;fill:#fff;opacity:.2;width:92px;right:76px;top:24px}
-.sky .cld+.cld{width:84px;right:38%;top:auto;bottom:14px;opacity:.14}
 .sk-dawn .cld{opacity:.13}
 .sky .sts{opacity:.75}
 .sky .hl1{position:absolute;left:0;bottom:0;width:100%;height:44%;fill:#160f38;opacity:.3}
@@ -8850,6 +8816,112 @@ button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;
 .crw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:5px 0;font-size:13.5px}.crw i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.crw u{display:block;height:100%;min-width:4px;border-radius:3px;background:var(--acc)}
 .crw.mu span{color:var(--mute)}.crw.mu u{background:var(--mute)}
 .crv{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}.crv .ico{width:15px;height:15px;margin:0;color:var(--warn)}.crv b{color:var(--ink)}
+/* Новое письмо: сверху адреса и тема, посередине текст, внизу всегда видны оформление и «Отправить» */
+.page.cpg{display:flex;flex-direction:column;overflow:hidden;padding-bottom:max(var(--kb,0px),env(safe-area-inset-bottom))}
+.cpg .pghd{flex:none;position:static}
+.cpg>.pgc{flex:1;min-height:0;width:100%;max-width:none;padding:0;display:flex}
+.cpg .cmp{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+.cmb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 12px;display:flex;flex-direction:column}
+.cmb>*{flex:none}.cmb>.ced{flex:1 0 auto;min-height:140px}
+.cmt{flex:none;border-top:1px solid var(--line);padding:8px 12px 10px;background:var(--card)}
+.cmt .edt{margin:0 0 8px}.cmt .btns{margin:0}
+.cmp .cf{min-height:46px}
+.cmp .cf>input{padding:11px 0}
+.cmp .cfrom>.fsel{flex:0 1 auto;width:auto;min-width:0;margin:0 0 0 -8px;padding:5px 8px;min-height:34px;border:0;background:none;box-shadow:none;border-radius:9px;font-size:14.5px;font-weight:600;gap:6px}
+.cmp .cfrom>.fsel:hover{background:var(--tint)}
+.cmp .cfrom>b{font-size:14.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp .ccb{flex:none;margin:0;padding:6px 0}
+.csgb.none{border:0;padding:0;opacity:1}
+/* Адреса плашками */
+.adrs{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 0;cursor:text}
+.cmp .adrs>input{flex:1 1 90px;min-width:90px;width:90px;padding:4px 0;min-height:30px}
+.adr{display:inline-flex;align-items:center;gap:5px;max-width:100%;height:30px;padding:0 3px 0 4px;border-radius:99px;background:var(--tint);color:var(--ink);font-size:13.5px;animation:pp .18s ease}
+.adr .av{width:22px;height:22px;border-radius:50%;font-size:9.5px;margin:0}
+.adr button{margin:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit}
+.adr .adt{min-width:0;padding:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adr .adr0{flex:none;width:24px;height:24px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+.adr .adr0:hover{background:var(--line);color:var(--ink)}.adr .adr0 .ico{width:12px;height:12px;margin:0}
+.adr.sel{box-shadow:0 0 0 2px var(--acc)}
+.adr.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+.adx{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--bad);color:#fff;font-size:12px;font-weight:800}
+/* Компьютер: письмо — окном по центру, под ним остаётся открытая страница */
+.cwbg{display:none}
+@media (min-width:900px){
+  .cwbg{display:block;position:fixed;inset:0;z-index:8;background:rgba(8,10,20,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .2s ease}
+  .page.cwin{inset:0;margin:auto;top:0;width:min(860px,calc(100vw - 48px));height:min(760px,calc(100vh - 48px));border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 40px 90px -30px rgba(8,10,20,.6);padding-bottom:0}
+  .page.cwin.pin{animation:dlg .22s cubic-bezier(.2,.8,.2,1)}
+  .cwin .pghd{padding:12px 12px 12px 22px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .cwin .pgx{margin-left:auto;background:none;box-shadow:none;color:var(--mute)}.cwin .pgx:hover{background:var(--tint);color:var(--ink)}
+  .cwin .cmb{padding:2px 22px 14px}
+  .cwin .cmt{display:flex;align-items:center;gap:12px;padding:12px 22px}
+  .cwin .cmt .edt{order:2;flex:1;min-width:0;margin:0}
+  .cwin .cmt .btns.snd{order:1;flex:none}.cwin .cmt .btns.snd .big{flex:none;width:auto;padding:12px 22px;font-size:15px}
+}
+/* Вложения: документы строками, крупно — картинки */
+.matt{margin:0 0 14px}
+.matg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.matg+.matg{margin-top:8px}.matg.big{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.mac{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 7px;min-width:0}
+.mac .mth{flex:none;width:38px;height:38px;border-radius:9px}
+.mac .mth b{font-size:10px;padding:4px 5px;border-radius:5px;letter-spacing:.03em}
+.mac .mat{flex:1;min-width:0;padding:0}
+.mac.im{flex-direction:column;align-items:stretch;gap:0;padding:0}
+.mac.im .mth{width:auto;height:110px;border-radius:0}.mac.im .mat{flex:none;padding:7px 10px 8px}
+.matt .mall{margin-top:8px}
+.mats[hidden]{display:none}
+/* Папки: служебные кнопки — мелкой строкой внизу */
+.m3ft{display:flex;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.m3 .seg .m3ft button{width:auto;flex:1 1 auto;justify-content:center;gap:4px;padding:6px 4px;font-size:12px;min-height:32px;color:var(--mute)}
+.m3 .seg .m3ft .ico{width:14px;height:14px;margin:0}
+@media (min-width:900px){.m3.fc .m3ft{flex-direction:column}}
+/* Телефон: папки одной строкой — подпись только у открытой */
+.mfs button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:0 6px;min-width:0;height:42px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13.5px;font-weight:700}
+.mfs button span{display:none}
+.mfs button.on{flex:0 1 auto;padding:0 14px}
+.mfs button.on i{display:none}
+.mfs button.on span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlp #mlist:has(>.mtabs)>h2{float:right;margin:0;padding:0;line-height:32px}
+.mlp #mlist:has(>.mtabs)>h2 .mlcnt{display:none}
+.mfab{transition:width .2s,padding .2s,border-radius .2s}
+.mfab.mini{width:54px;padding:0;gap:0;justify-content:center;border-radius:50%}.mfab.mini span{display:none}
+/* «Вход с нового места»: на телефоне одной строкой, подробности по нажатию */
+.lcs{display:none}
+@media (max-width:899px){
+  #mylc .lcc h2{margin:0;font-size:15px}
+  .lcs{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:6px 0 8px 28px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13px;font-weight:500;text-align:left}
+  .lcs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcs .ico{width:14px;height:14px;margin:0;flex:none;transition:transform .2s}
+  .lcs .ico{transform:rotate(90deg)}.lcc.open .lcs .ico{transform:rotate(-90deg)}
+  .lcs~.lcx{display:none}.lcc.open .lcx{display:block;padding-bottom:6px}
+  #mylc .lcc .btns{margin-top:2px}#mylc .lcc .btns button{flex:1;padding:9px 12px;min-height:40px;font-size:14px;justify-content:center}
+}
+@media (min-width:900px){.lcx{display:contents}}
+/* Обложка: одно облако, под солнцем и в стороне от «визитки» */
+.sky .cld+.cld{display:none}
+@container (max-width:559.9px){.mcf .sk-day .cld,.mcf .sk-dawn .cld{width:78px;right:6px;top:40px;animation-name:cld2}}
+@keyframes cld2{to{transform:translateX(-12px)}}
+/* «Другой ящик»: строки как в «Свежих письмах» */
+.obl{display:flex;align-items:center;gap:10px;padding:7px 6px;color:var(--ink);min-width:0}
+.obl .av{width:34px;height:34px;border-radius:50%;font-size:12.5px;margin:0}
+.obt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ob1{display:flex;align-items:baseline;gap:8px}.ob1 b{flex:1;min-width:0;font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob1 small{flex:none;font-size:12px}
+.ob2{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obl.new .ob1 b{font-weight:750}.obl.new .ob2{color:var(--ink);font-weight:600}
+/* «Настройка» */
+.clic .ico.br{fill:#fff;stroke:none;width:18px;height:18px}
+.howh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.howh>span{flex:1;min-width:0}
+.howh>button{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0;padding:7px 12px;font-size:13px}.howh>button .ico{width:16px;height:16px;margin:0}
+@media (max-width:480px){#cdall span{display:none}#cdall{padding:9px}}
+.stdl{margin-top:8px}.stdl .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:13.5px}
+.cdl{display:grid;gap:8px}.cdl .cp{margin:0}
+.cdt{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:14px}
+.cdt th,.cdt td{padding:8px 10px;text-align:left;border-top:1px solid var(--line)}
+.cdt thead th,.cdt thead td{border-top:0;padding-top:4px}
+.cdt thead th{font-weight:650}.cdt thead small{display:block;font-size:11.5px;font-weight:500;color:var(--mute)}
+.cdt tbody th{font-weight:500;color:var(--mute);font-size:13px;width:28%}.cdt tbody td{font-weight:650}
+/* Поле адреса без фокуса не занимает отдельную строку под плашками */
+.cmp .adrs:has(.adr):not(:focus-within)>input{flex:0 0 1px;width:1px;min-width:1px}
+.mfab.mini .ico{margin:0}
+.mlp .mtabs{padding-right:22px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
 </style>
 </head>
 <body>
@@ -9935,30 +10007,36 @@ function savePrefs() {
 // Отдельный экран поверх вкладки (выезжает справа, «Назад» — системной кнопкой MAX или вверху)
 // Меньше движения: просьба системы или «Анимация: выключена» в профиле
 const RMO = () => !!PREF.still || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-function page(html, title, quiet) {
-  if (wide()) document.querySelectorAll(".page").forEach((p) => p.close && p.close(true));
+// win — на компьютере окном по центру (новое письмо): то, что открыто под ним, остаётся на месте
+function page(html, title, quiet, win) {
+  win = !!win && wide();
+  if (wide()) document.querySelectorAll(win ? ".page.cwin" : ".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");
-  m.className = "page" + (quiet ? "" : " pin");
+  m.className = "page" + (quiet ? "" : " pin") + (win ? " cwin" : "");
+  let bg = null;
+  if (win) { bg = document.createElement("div"); bg.className = "cwbg"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", title || ""); }
   // Компьютер: панель начинается под шапкой — поиск и кнопки шапки остаются видны
   if (wide()) { const hd = $("#hd"), b = hd && getComputedStyle(hd).display !== "none" ? Math.round(hd.getBoundingClientRect().bottom) : 0; document.documentElement.style.setProperty("--hdh", Math.max(0, b) + "px"); }
-  m.innerHTML = '<div class="pghd"><button class="pgb" data-close>' + ic("chev", "back") + "Назад</button><b>" + e(title || "") + '</b></div><div class="pgc">' + html + "</div>";
+  m.innerHTML = win ? '<div class="pghd"><b>' + e(title || "") + '</b><button class="ib pgx" data-close aria-label="Закрыть" title="Закрыть">' + ic("x") + '</button></div><div class="pgc">' + html + "</div>" : '<div class="pghd"><button class="pgb" data-close>' + ic("chev", "back") + "Назад</button><b>" + e(title || "") + '</b></div><div class="pgc">' + html + "</div>";
   const close = (now) => {
     if (m.dataset.closing) return;
     m.dataset.closing = "1";
     const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack();
     const fast = now === true || wide() || RMO();
+    if (bg) bg.remove();
     // Уходящая страница больше не «.page»: проверки ниже и в onclose её не видят
     const st = m.scrollTop; m.className = fast ? "" : "pgout"; m.scrollTop = st;
     if (fast) m.remove(); else setTimeout(() => m.remove(), 230);
     const rest = [...document.querySelectorAll(".page")];
     document.body.classList.toggle("noscroll", rest.length > 0);
-    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full")));
+    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
-  document.body.appendChild(m); document.body.classList.add("noscroll"); document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
+  if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
+  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
   return m;
 }
 // Страница-заглушка со скелетом, пока грузятся данные; gone() — её уже закрыли
@@ -10705,6 +10783,13 @@ Object.assign(EN, {
   "Этот месяц и прошлый": "This month and the last", "этот месяц": "this month", "прошлый": "last", "принято и отправлено": "received and sent", "В какие часы пишут": "When people write", "Больше всего": "Most mail",
   "В среднем за день": "Average per day", "Рекорд приёма": "Most received", "Рекорд отправки": "Most sent", "больше": "more", "меньше": "less", "Нарастающим итогом": "Running total",
   "Письма по дням месяца": "Mail by day of the month", "по дням": "by day", "по часам": "by hour" });
+// Письмо окном, адреса плашками, папки и настройка (1.36.76)
+Object.assign(EN, { "От": "From", "+ подпись": "+ signature", "имя или адрес": "name or address", "Все папки": "All folders",
+  "Входящая": "Incoming", "Исходящая": "Outgoing", "Входящая (IMAP)": "Incoming (IMAP)", "Исходящая (SMTP)": "Outgoing (SMTP)", "Способ входа": "Authentication", "Обычный пароль": "Normal password",
+  "Сервер — для входящей и исходящей": "Server — incoming and outgoing", "Скопировать всё": "Copy all", "С сайта Mozilla, бесплатно.": "From the Mozilla website, free.",
+  "Из App Store, бесплатно.": "From the App Store, free.", "Из App Store.": "From the App Store.", "Google Play или": "Google Play or", "С сайта разработчика — бесплатен для двух ящиков.": "From the developer’s website — free for two mailboxes.",
+  "Из Google Play, а без него — из": "From Google Play, or without it from",
+  "Из App Store, бесплатно. Самая простая настройка — у встроенной «Почты»: она загружает профиль из этого приложения одним нажатием.": "From the App Store, free. The built-in Mail app is the easiest to set up: it loads a profile from this app in one tap." });
 // Профиль: обложка, плитки, щит, визитка, достижения
 Object.assign(EN, {
   "QR-код контакта": "Contact QR code", "Есть что настроить": "Something to set up", "Профиль — у ящика, с которым вы вошли": "The profile belongs to the mailbox you signed in with", "Вся защита": "All security",
@@ -10812,7 +10897,7 @@ const ENR = [
   [/^Есть что проверить: (\d+) · исправить можно прямо здесь$/, "To check: $1 · you can fix it right here"], [/^(\d+) пап(ка|ки|ок)$/, (m, n) => n + (n === "1" ? " folder" : " folders")],
   [/^из (.+) · свободно (.+)$/, (m, a, b) => "of " + enTr(a) + " · " + enTr(b) + " free"], [/^Цвет: (.+)$/, (m, x) => "Color: " + enTr(x)],
   [/^Откройте приложение-аутентификатор \(.+\) и введите 6 цифр для (.+)\.$/, "Open your authenticator app and enter the 6 digits for $1."],
-  [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
+  [/^Проверьте адрес: (.+)$/, "Check the address: $1"], [/^Админ$/, "Admin"], [/^Админ · (.+)$/, "Admin · $1"], [/^Новый ящик, приглашение, проверка, тест доставки, бэкап$/, "New mailbox, invite, check, delivery test, backup"],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d\d:\d\d)$/, (m, w, t) => ENDW[w] + " " + t], [/^(\d{1,2}) (янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)$/, (m, d, x) => d + " " + ENM[x].slice(0, 3)],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d+\.\d+) в (\d+:\d+)$/, (m, w, d, t) => ({ "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" }[w]) + ", " + d + " at " + t],
   [/^Ответить: (.+)…$/, "Reply to $1…"], [/^Ответ: (.+)$/, "Reply: $1"], [/^Найдено во всех папках: (\d+)$/, "Found in all folders: $1"], [/^Найдено в «(.+)»: (\d+)$/, (m, f, n) => "Found in “" + enTr(f) + "”: " + n],
@@ -14496,9 +14581,11 @@ async function mailPage(id, hk) {
       '<div><span class="k">Дата</span> ' + e(fmtFull(m.ts)) + "</div></div>" : "") + "</div>";
   // Вложения — карточками под текстом, над ним — одна строка, ведущая к ним: у картинок миниатюры, у документов — цветной значок типа
   const A = m.att || [], isIm = (a) => /^image\/(png|jpeg|gif|webp)$/i.test(a.type || "");
-  const attH = A.length ? '<div class="matt" id="matt">' + A.map((a, i) => '<button class="mac" data-att="' + i + '" title="' + e(a.name) + " · " + fmtB(a.size) + '">' +
+  // Документы — строками в ряд, крупно — только картинки
+  const attC = (big) => { const h = A.map((a, i) => (isIm(a) !== big ? "" : '<button class="mac' + (big ? " im" : "") + '" data-att="' + i + '" title="' + e(a.name) + " · " + fmtB(a.size) + '">' +
       '<span class="mth' + (isIm(a) ? "" : " k" + (extK(a.name) || "x")) + '"' + (isIm(a) && a.size <= 5242880 ? ' data-th="' + i + '"' : "") + ">" + (isIm(a) ? ic("img") : "<b>" + e((extOf(a.name) || "файл").slice(0, 4).toUpperCase()) + "</b>") + "</span>" +
-      '<span class="mat"><b>' + e(a.name) + "</b><small>" + fmtB(a.size) + "</small></span></button>").join("") +
+      '<span class="mat"><b>' + e(a.name) + "</b><small>" + fmtB(a.size) + "</small></span></button>")).join(""); return h ? '<div class="matg' + (big ? " big" : "") + '">' + h + "</div>" : ""; };
+  const attH = A.length ? '<div class="matt" id="matt">' + attC(false) + attC(true) +
     (A.length > 1 && !INMAX() ? '<button class="sec mall" id="mall">' + ic("down") + "Скачать все · " + fmtB(A.reduce((s, a) => s + (a.size || 0), 0)) + "</button>" : "") + "</div>" : "";
   const attS = A.length ? '<button class="mats" id="mats">' + ic("clip") + "<span>" + (A.length > 1 ? A.length + " " + plural(A.length, "файл", "файла", "файлов") : e(A[0].name)) + " · " + fmtB(A.reduce((s, a) => s + (a.size || 0), 0)) + "</span>" + ic("chev", "dn") + "</button>" : "";
   // Возможная подделка — красная полоса над письмом
@@ -14658,6 +14745,8 @@ async function mailPage(id, hk) {
     try { const u = await attUrl(Number(r.dataset.att)); if (canView(a)) attView(u, a); else await saveFile(u, a ? a.name : ""); } catch (y) { fail(y); } finally { r.classList.remove("busy"); }
   }));
   const ms = pg.querySelector("#mats");
+  // Вложения и так видны на экране — строка над письмом не нужна
+  if (ms) { const r = pg.querySelector("#matt").getBoundingClientRect(), vb = (into || document.documentElement).getBoundingClientRect(); ms.hidden = !m.html && r.height > 0 && r.top + 60 < Math.min(into ? vb.bottom : innerHeight - 70, innerHeight); }
   if (ms) ms.onclick = () => { pg.querySelector("#matt").scrollIntoView({ behavior: RMO() ? "auto" : "smooth", block: "center" }); hap("s"); };
   const ma = pg.querySelector("#mall");
   if (ma) ma.onclick = async () => {
@@ -14999,23 +15088,26 @@ function compose(o) {
   if (plain && !o.did && !o.keep) try { dr = JSON.parse(localStorage.getItem(DK) || "null"); } catch (x) { dr = null; }
   if (dr && dr.did) did = dr.did;
   const tb = (c, icn, t) => '<button type="button" data-cmd="' + c + '" title="' + t + '" aria-label="' + t + '">' + icn + "</button>";
-  const pg = page('<div class="card cmp"><label class="cf"><span>Кому</span><input id="cto" inputmode="email" autocapitalize="off" autocomplete="email" spellcheck="false" placeholder="адрес@почта.ру, …"></label>' +
-    '<label class="cf" id="ccw" hidden><span>Копия</span><input id="ccc" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="ещё адреса через запятую"></label>' +
-    '<button class="ccb" id="ccb">+ Копия</button>' +
+  // Сверху — от кого, кому и тема, посередине прокручивается текст, внизу всегда видны оформление и «Отправить»
+  const pg = page('<div class="card cmp"><div class="cmb"><div class="cf cfrom" id="csig"><span>От</span><b>' + e(FROM || myBox()) + "</b></div>" +
+    '<div class="cf"><span>Кому</span><input id="cto" data-lb="Кому" placeholder="имя или адрес"><button type="button" class="ccb" id="ccb">+ Копия</button></div>' +
+    '<div class="cf" id="ccw" hidden><span>Копия</span><input id="ccc" data-lb="Копия" placeholder="имя или адрес"></div>' +
     '<label class="cf"><span>Тема</span><input id="csj" maxlength="250" placeholder="О чём письмо"></label>' +
-    '<div class="edt" id="cbar">' + tb("bold", "<b>Ж</b>", "Жирный") + tb("italic", "<i>К</i>", "Курсив") + tb("underline", "<u>Ч</u>", "Подчёркнутый") +
-      tb("insertUnorderedList", ic("ul"), "Список") + tb("insertOrderedList", ic("ol"), "Нумерованный список") + tb("quote", ic("quote"), "Цитата") + tb("link", ic("link"), "Ссылка") +
-      tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
     '<div id="ctx" class="ced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст письма" data-ph="Текст письма"></div>' +
     '<div class="csgb" id="csgb" hidden></div>' +
     '<div class="cfl" id="cfl"></div><input type="file" id="cfi" multiple hidden>' +
     (o.natt ? '<div class="cmf">' + ic("clip") + (o.did ? "Вложения черновика" : "Вложения исходного письма") + " (" + o.natt + ") уйдут вместе с ним</div>" : "") +
-    '<div class="cmf" id="csig">' + ic("mail") + "От: " + e(FROM || myBox()) + "</div>" +
-    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div>",
-    o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо");
+    '</div><div class="cmt"><div class="edt" id="cbar">' + tb("bold", "<b>Ж</b>", "Жирный") + tb("italic", "<i>К</i>", "Курсив") + tb("underline", "<u>Ч</u>", "Подчёркнутый") +
+      tb("insertUnorderedList", ic("ul"), "Список") + tb("insertOrderedList", ic("ol"), "Нумерованный список") + tb("quote", ic("quote"), "Цитата") + tb("link", ic("link"), "Ссылка") +
+      tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
+    '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div></div>",
+    o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо", false, true);
+  pg.classList.add("cpg");
   const T = pg.querySelector("#cto"), C = pg.querySelector("#ccc"), J = pg.querySelector("#csj"), X = pg.querySelector("#ctx"), B = pg.querySelector("#csend");
   const src = dr || o;
   T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || "";
+  let CT = [];
+  const TC = chipField(T, () => CT), CC = chipField(C, () => CT);
   X.innerHTML = src.html && /\S/.test(src.html) ? edClean(src.html) : txt2html(src.text || "");
   const rich = () => /<(b|strong|i|em|u|s|ul|ol|blockquote|a|h[1-3])\b/i.test(X.innerHTML);
   const edHtml = () => edClean(X.innerHTML), edText = () => edToText(X.innerHTML);
@@ -15113,7 +15205,7 @@ function compose(o) {
     }).catch(() => toast("Черновик сохранён только на этом устройстве"));
   };
   // Подсказки адресов и подпись — с сервера, не задерживая открытие
-  let CT = [], SIG = "", SHL = [], AL = [], FA = o.fa || "", FAU = false;
+  let SIG = "", SHL = [], AL = [], FA = o.fa || "", FAU = false;
   // От кого: свой ящик или общий (sales@, info@). Ответ, пересылка и черновик — только из ящика исходного письма
   const lock = !!(o.re || o.fwd || o.did);
   const sigEdit = (ev) => { if (ev) ev.preventDefault(); sigSheet(SIG, ME.name, myBox(), async (v) => { await call("mysig", { text: v }); SIG = v; sigLine(); }); };
@@ -15122,25 +15214,26 @@ function compose(o) {
     // Варианты: свой адрес, его псевдонимы (тот же ящик) и общие ящики (только для нового письма)
     const al = FROM ? [] : AL, opts = [{ v: "", t: myBox() }].concat(al.map((x) => ({ v: "al:" + x, t: x + " · псевдоним" })), lock ? [] : SHL.map((x) => ({ v: x.a, t: x.a + (x.name ? " · " + x.name : "") })));
     const cur = FROM || (FA ? "al:" + FA : "");
-    el.innerHTML = ic("mail") + "<span>От:</span>" + (opts.length > 1 ? '<select id="cfr" aria-label="От кого">' + opts.map((x) => '<option value="' + e(x.v) + '"' + (x.v === cur ? " selected" : "") + ">" + e(x.t) + "</option>").join("") + "</select>" : "<b>" + e(FROM || FA || myBox()) + "</b>") +
-      (!FROM && !SIG ? '<a href="#" id="csge">добавить подпись</a>' : "");
+    el.innerHTML = "<span>От</span>" + (opts.length > 1 ? '<select id="cfr" aria-label="От кого">' + opts.map((x) => '<option value="' + e(x.v) + '"' + (x.v === cur ? " selected" : "") + ">" + e(x.t) + "</option>").join("") + "</select>" : "<b>" + e(FROM || FA || myBox()) + "</b>");
     // Подпись — бледным блоком под текстом: так видно, как письмо уйдёт
-    sg.hidden = !!FROM || !SIG;
-    sg.innerHTML = !FROM && SIG ? '<span class="csgl">--</span><div>' + e(SIG).replace(/\n/g, "<br>") + '</div><button type="button" class="lnk" id="csge2">изменить</button>' : "";
+    sg.hidden = !!FROM; sg.classList.toggle("none", !SIG);
+    sg.innerHTML = !FROM && SIG ? '<span class="csgl">--</span><div>' + e(SIG).replace(/\n/g, "<br>") + '</div><button type="button" class="lnk" id="csge2">изменить</button>' : !FROM ? '<button type="button" class="lnk" id="csge">+ подпись</button>' : "";
     const fr = el.querySelector("#cfr"); if (fr) fr.onchange = () => { const v = fr.value; FAU = true; if (v.startsWith("al:")) { FROM = ""; FA = v.slice(3); } else { FROM = v; FA = ""; } hap("s"); sigLine(); };
     for (const k of ["#csge", "#csge2"]) { const b = pg.querySelector(k); if (b) b.onclick = sigEdit; }
   };
-  call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); }).catch(() => null);
+  call("mycontacts").then((r) => { CT = r.list || []; SIG = r.sig || ""; sigLine(); TC.draw(); CC.draw(); }).catch(() => null);
   if (!(lock && FROM)) call0("myshared").then((r) => {
     SHL = lock ? [] : r.list || []; AL = (r.al || []).map((x) => String(x).toLowerCase());
     if (!FA && !FAU && o.rcv) FA = AL.find((x) => o.rcv.includes(x)) || "";
     if (FA && !AL.includes(FA)) FA = "";
     if (SHL.length || AL.length) sigLine();
   }).catch(() => null);
-  acBind(T, () => CT); acBind(C, () => CT);
   // Отменили отправку или она не удалась — письмо открывается снова, со всем написанным
   const reopen = () => compose(Object.assign({}, o, { keep: true, acc: FROM, fa: FA, to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, text: "", did: did, files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })) }));
   const send = async (at) => {
+    TC.commit(); CC.commit();
+    const bad = TC.bad() || CC.bad();
+    if (bad) { toast("Проверьте адрес: " + bad.e, true); hap("n", "error"); return (TC.bad() ? T : C).focus(); }
     if (!T.value.trim() && !C.value.trim()) { toast("Укажите, кому отправить", true); return T.focus(); }
     if (FILES.some((x) => x.st === "up")) return toast("Подождите, вложения ещё загружаются", true);
     if (FILES.some((x) => x.st === "err")) return toast("Уберите вложения, которые не загрузились", true);
@@ -15228,16 +15321,17 @@ async function rulesSheet(after, pre) {
   };
 }
 // Подсказки адресов под полем «Кому»: последний адрес после запятой ищется по имени и адресу
-function acBind(inp, list) {
+function acBind(inp, list, o) {
+  o = o || {};
   const dd = document.createElement("div"); dd.className = "acl"; dd.hidden = true;
-  (inp.closest("label") || inp).after(dd);
+  (o.after || inp.closest("label") || inp).after(dd);
   let M = [];
   const tok = () => { const v = inp.value, i = v.lastIndexOf(","); return { pre: i >= 0 ? v.slice(0, i + 1) + " " : "", q: v.slice(i + 1).trim().toLowerCase() }; };
-  const pick = (c) => { const t = tok(); inp.value = t.pre + (c.n ? c.n.replace(/[<>",;]/g, "") + " <" + c.e + ">" : c.e) + ", "; dd.hidden = true; inp.dispatchEvent(new Event("input")); inp.focus(); };
+  const pick = (c) => { if (o.pick) { dd.hidden = true; o.pick(c); return inp.focus(); } const t = tok(); inp.value = t.pre + (c.n ? c.n.replace(/[<>",;]/g, "") + " <" + c.e + ">" : c.e) + ", "; dd.hidden = true; inp.dispatchEvent(new Event("input")); inp.focus(); };
   const show = () => {
     const L = list() || [], t = tok(), have = inp.value.toLowerCase();
     if (!t.q) { dd.hidden = true; return; }
-    M = L.filter((c) => (c.e.indexOf(t.q) >= 0 || (c.n || "").toLowerCase().indexOf(t.q) >= 0) && have.indexOf(c.e + ">,") < 0 && have.indexOf(c.e + ",") < 0).slice(0, 5);
+    M = L.filter((c) => (c.e.indexOf(t.q) >= 0 || (c.n || "").toLowerCase().indexOf(t.q) >= 0) && !(o.has && o.has(c.e)) && have.indexOf(c.e + ">,") < 0 && have.indexOf(c.e + ",") < 0).slice(0, 5);
     if (!M.length || (M.length === 1 && M[0].e === t.q)) { dd.hidden = true; return; }
     dd.innerHTML = M.map((c, i) => '<button type="button" data-i="' + i + '"><b>' + e(c.n || c.e) + "</b>" + (c.n ? "<small>" + e(c.e) + "</small>" : "") + "</button>").join("");
     dd.hidden = false;
@@ -15504,7 +15598,7 @@ function othBoxes(host, L) {
   host.innerHTML = '<div class="card feed obx"><h2><span>' + (O.length > 1 ? "Другие ящики" : "Другой ящик") + "</span></h2>" + O.map((x) => {
     const M = (x.lms || (x.lm ? [x.lm] : [])).slice(0, O.length > 1 ? 2 : 3);
     return '<div class="obr" style="' + toneCss(accTone(L, x.a)) + '"><button class="oba" data-acc="' + e(x.a) + '" title="Открыть этот ящик"><i></i><span>' + e(accAddr(x)) + "</span>" + (x.un ? '<b class="cnt" title="Непрочитанные">' + (x.un > 99 ? "99+" : x.un) + "</b>" : "") + ic("chev") + "</button>" +
-      (M.length ? M.map((l) => '<button class="obl' + (l.seen ? "" : " new") + '" data-om="' + e(l.id) + '" data-oa="' + e(x.a) + '"><b>' + e(l.from || "без отправителя") + "</b><span>" + e(l.subj || "(без темы)") + '</span><small class="muted">' + mtime(l.ts) + "</small></button>").join("") : '<div class="obl"><span class="muted">писем пока нет</span></div>') + "</div>";
+      (M.length ? M.map((l) => '<button class="obl' + (l.seen ? "" : " new") + '" data-om="' + e(l.id) + '" data-oa="' + e(x.a) + '">' + avatar(l.from || "?", l.fe || l.from || "") + '<span class="obt"><span class="ob1"><b>' + e(l.from || "без отправителя") + '</b><small class="muted">' + mtime(l.ts) + '</small></span><span class="ob2">' + e(l.subj || "(без темы)") + "</span></span></button>").join("") : '<div class="obl"><span class="muted">писем пока нет</span></div>') + "</div>";
   }).join("") + "</div>";
   host.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accPick(b.dataset.acc)));
   // Письмо другого ящика: переключаемся на него и открываем
@@ -16385,14 +16479,22 @@ const CLI = {
 };
 // Значок программы: буква на её цвете (белый текст читается) или значок; рекомендуемая для платформы
 const CLC = { tb: ["T", "#1a5fb4"], gmail: ["G", "#c5221f"], fair: ["F", "#2f5f9e"], mail: ["", "#1468d8", "mail"], canary: ["C", "#a35400"], spark: ["S", "#1d4ed8"],
-  outlook: ["O", "#0f6cbd"], em: ["eM", "#5b3fb8"], app: ["", "#4f46e5", "phone"], nc: ["", "#006aa3", "globe"] };
+  outlook: ["O", "#0f6cbd"], em: ["eM", "#5b3fb8"], app: ["", "#4f46e5", "phone"], nc: ["", "#006aa3", "globe"], rc: ["", "#0b6e99", "globe"] };
+// Настоящие значки программ (Simple Icons, CC0): белым на цвете программы. У остальных — буква
+const CLSVG = {
+  tb: "M9.948 4.444h-.005c-1.92.788-2.126 2.55-1.817 3.499v.02C9.236 7.18 10.658 6.76 12 6.76c3.26 0 5.902 2.156 5.902 4.815 0 2.66-2.643 4.816-5.902 4.816l-.083-.002c-.155-.006-.354-.013-.435.118-.096.156.116.397.238.536 1.274 1.441 3.123 1.622 3.608 1.67l.076.008c-4.281.414-9.304-2.32-9.306-7.076 0-1.12.414-2.073 1.075-2.83l-.005-.002h-.003C7.31 6.38 6.376 3.47 4.629 2.898c-.124-.04-.246.054-.262.183-.23 1.924-.727 2.59-1.264 3.31-.805 1.08-1.39 2.328-1.365 3.698a10.99 10.99 0 0 1-.705-1.91c-.024-.09-.17-.365-.333-.272-.13.072-.227.274-.296.485A12.137 12.137 0 0 0 0 11.489c0 6.536 5.475 12 12 12 6.627 0 12-5.372 12-12 0-2.526-.781-4.87-2.115-6.805l.167-.002c.518 0 1.024.045 1.51.129-.734-.816-1.724-1.475-2.877-1.904a8.54 8.54 0 0 1 2.494-.495c-1.426-1.166-3.508-1.9-5.827-1.9-3.355 0-6.648 1.29-7.404 3.93zm.682 9.166c-.87-.905-3.473-3.91-3.473-3.91l.202.01 4.075 3.042c.305.223.74.22 1.043-.004l3.996-3.034.212-.018s-2.518 2.935-3.483 3.9c-.964.968-1.703.919-2.572.014zm2.774-10.083s.055.625-.576.824c-.722.227-1.042-.38-1.042-.38s.09-.417.676-.61c.626-.206.942.166.942.166z",
+  gmail: "M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z",
+  outlook: "M7.88 12.04q0 .45-.11.87-.1.41-.33.74-.22.33-.58.52-.37.2-.87.2t-.85-.2q-.35-.21-.57-.55-.22-.33-.33-.75-.1-.42-.1-.86t.1-.87q.1-.43.34-.76.22-.34.59-.54.36-.2.87-.2t.86.2q.35.21.57.55.22.34.31.77.1.43.1.88zM24 12v9.38q0 .46-.33.8-.33.32-.8.32H7.13q-.46 0-.8-.33-.32-.33-.32-.8V18H1q-.41 0-.7-.3-.3-.29-.3-.7V7q0-.41.3-.7Q.58 6 1 6h6.5V2.55q0-.44.3-.75.3-.3.75-.3h12.9q.44 0 .75.3.3.3.3.75V10.85l1.24.72h.01q.1.07.18.18.07.12.07.25zm-6-8.25v3h3v-3zm0 4.5v3h3v-3zm0 4.5v1.83l3.05-1.83zm-5.25-9v3h3.75v-3zm0 4.5v3h3.75v-3zm0 4.5v2.03l2.41 1.5 1.34-.8v-2.73zM9 3.75V6h2l.13.01.12.04v-2.3zM5.98 15.98q.9 0 1.6-.3.7-.32 1.19-.86.48-.55.73-1.28.25-.74.25-1.61 0-.83-.25-1.55-.24-.71-.71-1.24t-1.15-.83q-.68-.3-1.55-.3-.92 0-1.64.3-.71.3-1.2.85-.5.54-.75 1.3-.25.74-.25 1.63 0 .85.26 1.56.26.72.74 1.23.48.52 1.17.81.69.3 1.56.3zM7.5 21h12.39L12 16.08V17q0 .41-.3.7-.29.3-.7.3H7.5zm15-.13v-7.24l-5.9 3.54Z",
+  nc: "M12.018 6.537c-2.5 0-4.6 1.712-5.241 4.015-.56-1.232-1.793-2.105-3.225-2.105A3.569 3.569 0 0 0 0 12a3.569 3.569 0 0 0 3.552 3.553c1.432 0 2.664-.874 3.224-2.106.641 2.304 2.742 4.016 5.242 4.016 2.487 0 4.576-1.693 5.231-3.977.569 1.21 1.783 2.067 3.198 2.067A3.568 3.568 0 0 0 24 12a3.569 3.569 0 0 0-3.553-3.553c-1.416 0-2.63.858-3.199 2.067-.654-2.284-2.743-3.978-5.23-3.977zm0 2.085c1.878 0 3.378 1.5 3.378 3.378 0 1.878-1.5 3.378-3.378 3.378A3.362 3.362 0 0 1 8.641 12c0-1.878 1.5-3.378 3.377-3.378zm-8.466 1.91c.822 0 1.467.645 1.467 1.468s-.644 1.467-1.467 1.468A1.452 1.452 0 0 1 2.085 12c0-.823.644-1.467 1.467-1.467zm16.895 0c.823 0 1.468.645 1.468 1.468s-.645 1.468-1.468 1.468A1.452 1.452 0 0 1 18.98 12c0-.823.644-1.467 1.467-1.467z",
+  rc: "M12.002.072a8.302 8.302 0 0 0-8.266 7.512L.498 9.454l4.682 2.704A7.8 7.8 0 0 1 12.002.572a7.802 7.802 0 0 1 6.824 11.582l4.676-2.7-3.236-1.87A8.302 8.302 0 0 0 12.002.072zM0 9.742v7.399l11.75 6.787v-7.399L0 9.742zm24 0l-5.777 3.338-5.248 3.031h-.002l-.108.063-.615.355v7.399L24 17.14V9.744z",
+};
 const CLREC = { android: "tb", iphone: "mail", windows: "tb", mac: "mail" };
 // Где скачать: магазин или сайт программы (встроенным программам ссылка не нужна)
 const CLDL = { "android-tb": "https://play.google.com/store/apps/details?id=net.thunderbird.android", "android-fair": "https://play.google.com/store/apps/details?id=eu.faircode.email",
   "android-gmail": "https://play.google.com/store/apps/details?id=com.google.android.gm", "iphone-canary": "https://apps.apple.com/app/id1155470386", "iphone-spark": "https://apps.apple.com/app/id997102246",
   "iphone-gmail": "https://apps.apple.com/app/id422689480", "iphone-outlook": "https://apps.apple.com/app/id951937596", "windows-tb": "https://www.thunderbird.net/ru/",
   "windows-em": "https://www.emclient.com/", "mac-tb": "https://www.thunderbird.net/ru/" };
-const clIcon = (k) => { const x = CLC[k] || ["?", "var(--mute)"]; return '<i class="clic" style="--c:' + x[1] + '">' + (x[2] ? ic(x[2]) : e(x[0])) + "</i>"; };
+const clIcon = (k) => { const x = CLC[k] || ["?", "var(--mute)"]; return '<i class="clic" style="--c:' + x[1] + '">' + (CLSVG[k] ? '<svg class="ico br" viewBox="0 0 24 24" aria-hidden="true"><path d="' + CLSVG[k] + '"/></svg>' : x[2] ? ic(x[2]) : e(x[0])) + "</i>"; };
 // Платформа этого устройства — по браузеру
 const devPlat = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : /Mac/.test(navigator.userAgent) ? "mac" : "windows");
 const isPhone = () => /iPhone|iPad|Android/.test(navigator.userAgent);
@@ -16440,12 +16542,13 @@ function howto(p) {
   }[p + "-" + c];
   if (!S) return '<div class="card">' + empty("globe", "Нет инструкции", "Выберите другую платформу.") + "</div>";
   const cur = list.find((x) => x[0] === c) || ["", ""], rec = CLREC[p], dl = CLDL[p + "-" + c];
+  // «Скачать» — в первом шаге: ссылка на ту же страницу в его тексте становится обычным текстом
+  if (dl) S[0] = [S[0][0], S[0][1].replace('<a href="' + dl + '" target="_blank" rel="noopener">', "").replace("</a>", "") + '<div class="stdl"><a class="btn sec" href="' + dl + '" target="_blank" rel="noopener">' + ic("down") + "Скачать</a></div>"];
+  const cic = (k) => clIcon(k === "nc" && rc ? "rc" : k);
   // QR для телефона — когда страницу открыли на компьютере, а настраивают телефон
   const qr = myBox() && !isPhone() && (p === "iphone" || p === "android") ? '<button class="sec" id="hqr" title="Открыть на телефоне">' + ic("qr") + "QR для телефона</button>" : "";
-  return '<div class="card" id="howc"><h2>' + ic("mail") + " Почтовая программа</h2>" +
-    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '">' + clIcon(x[0]) + "<span class=\"t\"><b>" + x[1] + "</b><span>" + (x[0] === rec ? "★ рекомендуем" : x[2]) + "</span></span></button>").join("") + "</div>" : "") +
-    '<div class="clhd">' + clIcon(c) + '<div class="t"><b>' + e(cur[1]) + (c === rec ? ' <span class="pill ok">рекомендуем</span>' : "") + '</b><span class="muted">' + e(cur[2]) + "</span></div>" +
-    '<div class="clhb">' + (dl ? '<a class="btn sec" href="' + dl + '" target="_blank" rel="noopener">' + ic("down") + "Скачать</a>" : "") + qr + "</div></div>" +
+  return '<div class="card" id="howc"><h2 class="howh"><span>' + ic("mail") + " Почтовая программа</span>" + qr + "</h2>" +
+    (list.length > 1 ? '<div class="clis">' + list.map((x) => '<button data-cl="' + x[0] + '" class="' + (x[0] === c ? "on" : "") + '" aria-pressed="' + (x[0] === c) + '">' + cic(x[0]) + "<span class=\"t\"><b>" + x[1] + "</b><span>" + (x[0] === rec ? "★ рекомендуем" : x[2]) + "</span></span></button>").join("") + "</div>" : "") +
     // Скриншот программы — только если картинка есть (иначе блок скрывается, без пустой плашки)
     '<figure class="shot"><img src="img/' + p + "-" + (c === "nc" && rc ? "rc" : c) + '.webp" alt="' + e(cur[1]) + '" loading="lazy" data-hide></figure>' +
     '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
@@ -16489,11 +16592,11 @@ function vSetup() {
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
   const login = myBox() || "ваш полный адрес";
   // Данные для подключения: входящая и исходящая почта отдельно, всё копируется
-  const blk = (icn, t, port, sec, alt) => '<div class="cdb"><div class="cdh">' + ic(icn) + "<b>" + t + "</b></div>" + cp("Сервер", ME.host, true) +
-    '<div class="cdp"><span>Порт <b>' + port + "</b></span><span>Защита <b>" + sec + "</b></span></div>" + (alt ? '<div class="muted cdalt">' + alt + "</div>" : "") + "</div>";
-  h += '<div class="card" id="cdata"><h2>' + ic("server") + " Данные для подключения</h2>" +
-    '<div class="cdg">' + blk("down", "Входящая · IMAP", 993, "SSL/TLS") + blk("send", "Исходящая · SMTP", 465, "SSL/TLS", "Не отправляет? Порт 587 и STARTTLS") + "</div>" +
-    cp("Логин — и для входящей, и для исходящей", login, !!myBox()) +
+  const row = (k, a, b) => '<tr><th scope="row">' + k + "</th><td>" + a + "</td><td>" + b + "</td></tr>";
+  h += '<div class="card" id="cdata"><h2 class="howh"><span>' + ic("server") + ' Данные для подключения</span><button type="button" class="sec" id="cdall" title="Скопировать всё" aria-label="Скопировать всё">' + ic("copy") + "<span>Скопировать всё</span></button></h2>" +
+    '<div class="cdl">' + cp("Сервер — для входящей и исходящей", ME.host, true) + cp("Логин", login, !!myBox()) + "</div>" +
+    '<table class="cdt"><thead><tr><td></td><th scope="col">Входящая<small>IMAP</small></th><th scope="col">Исходящая<small>SMTP</small></th></tr></thead><tbody>' + row("Порт", "993", "465") + row("Защита", "SSL/TLS", "SSL/TLS") + "</tbody></table>" +
+    '<div class="muted cdalt">Не отправляет? Порт 587 и STARTTLS</div>' +
     '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
   h += troubleHtml() + "</div></div>";
   if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
@@ -16512,6 +16615,7 @@ function vSetup() {
   pwaBind();
   M.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => { PREF.cl = Object.assign({}, PREF.cl || {}, { [PLAT]: b.dataset.cl }); savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
+  $("#cdall").onclick = () => { hap("s"); copyText([["Сервер", ME.host], ["Логин", login], ["Входящая (IMAP)", "993, SSL/TLS"], ["Исходящая (SMTP)", "465, SSL/TLS"], ["Способ входа", "Обычный пароль"]].map((x) => (LANG === "en" ? enTr(x[0]) + ": " + enTr(x[1]) : x.join(": "))).join("\n")); };
   looksBind(M, vSetup);
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
   if ($("#pvs")) $("#pvs").onclick = pickPreview;
@@ -16615,7 +16719,7 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
+window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
   // В «Профиле» шапка показывает ящик входа: профиль — его, а не выбранного в «Моём ящике»
@@ -16754,6 +16858,71 @@ function hsfScan() {
   try { new MutationObserver(q).observe(document.body, { childList: true, subtree: true }); } catch (x) { /* старый браузер — без затухания */ }
   window.addEventListener("resize", q);
 })();
+// ---------- Письмо: адреса плашками
+// Поле адресов (#cto, #ccc) остаётся хранилищем строки «Имя <адрес>, адрес»: её читают отправка и черновик.
+// Видно вместо него — плашки и поле для следующего адреса. book() — контакты для подсказок и имён
+const OKADR = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;.]{2,}$/;
+// «Иванов, Иван» <i@x.ru>, b@y.ru → плашки; кусок без адреса остаётся плашкой с ошибкой, а не теряется
+function adrParse(s) {
+  const out = [];
+  for (const p of String(s || "").match(/(?:"[^"]*"|[^,;\n"]|")+/g) || []) {
+    const t = p.trim(); if (!t) continue;
+    const L = mPeople(t);
+    if (L.length) L.forEach((x) => out.push(x)); else out.push({ n: "", e: t });
+  }
+  return out;
+}
+const adrStr = (x) => (x.n ? x.n.replace(/[<>",;]/g, "").trim() + " <" + x.e + ">" : x.e);
+function chipField(inp, book) {
+  const w = document.createElement("div"); w.className = "adrs";
+  const v = document.createElement("input");
+  v.type = "text"; v.inputMode = "email"; v.autocomplete = "off"; v.autocapitalize = "off"; v.spellcheck = false; v.setAttribute("enterkeyhint", "next");
+  v.setAttribute("aria-label", inp.dataset.lb || "");
+  const ph = inp.placeholder;
+  let C = adrParse(inp.value), sel = false;
+  const sync = (quiet) => {
+    inp.value = C.map(adrStr).concat(v.value.trim() ? [v.value.trim()] : []).join(", ");
+    if (!quiet) inp.dispatchEvent(new Event("input"));
+  };
+  const draw = () => {
+    w.querySelectorAll(".adr").forEach((x) => x.remove());
+    C.forEach((x, i) => {
+      if (!x.n) { const c = book().find((y) => y.e.toLowerCase() === x.e.toLowerCase()); if (c && c.n) x.n = c.n; }
+      const ok = OKADR.test(x.e), d = document.createElement("span"); d.className = "adr" + (ok ? "" : " bad") + (sel && i === C.length - 1 ? " sel" : "");
+      d.title = ok ? adrStr(x) : "Проверьте адрес: " + x.e;
+      d.innerHTML = (ok ? avatar(x.n || x.e, x.e) : '<span class="adx">!</span>') + '<button type="button" class="adt" data-noen>' + e(x.n || x.e) + '</button><button type="button" class="adr0" aria-label="Убрать" title="Убрать">' + ic("x") + "</button>";
+      // Фокус остаётся в поле: иначе набранное превратилось бы в плашку раньше нажатия и кнопка исчезла бы из-под пальца
+      d.onmousedown = (ev) => ev.preventDefault();
+      d.querySelector(".adr0").onclick = (ev) => { ev.stopPropagation(); C.splice(i, 1); sel = false; hap("s"); draw(); sync(); v.focus(); };
+      // Нажатие на плашку — поправить адрес
+      d.querySelector(".adt").onclick = (ev) => { ev.stopPropagation(); add(); const j = C.indexOf(x); if (j < 0) return; C.splice(j, 1); v.value = adrStr(x); draw(); sync(); v.focus(); };
+      w.insertBefore(d, v);
+    });
+    v.placeholder = C.length ? "" : ph;
+  };
+  const put = (L) => { L.forEach((x) => { if (!C.some((y) => y.e.toLowerCase() === x.e.toLowerCase())) C.push(x); }); sel = false; draw(); sync(); };
+  const add = () => { const t = v.value; if (!t.trim()) return false; v.value = ""; put(adrParse(t)); return true; };
+  w.appendChild(v); inp.type = "hidden"; inp.after(w);
+  w.addEventListener("click", (ev) => { if (ev.target === w) v.focus(); });
+  acBind(v, book, { after: w.closest(".cf"), has: (a) => C.some((y) => y.e.toLowerCase() === a.toLowerCase()), pick: (c) => { v.value = ""; put([{ n: c.n || "", e: c.e }]); } });
+  v.addEventListener("keydown", (ev) => {
+    if (ev.defaultPrevented) return;
+    if (ev.key === "Backspace" && !v.value && C.length) {
+      // Первый Backspace выделяет последнюю плашку, второй — убирает
+      ev.preventDefault(); if (sel) { C.pop(); sel = false; draw(); sync(); } else { sel = true; draw(); }
+      return;
+    }
+    if (sel) { sel = false; draw(); }
+    if (ev.key === "Enter" || ev.key === "," || ev.key === ";" || (ev.key === " " && OKADR.test(v.value.trim()))) { ev.preventDefault(); add(); }
+  });
+  // Телефон: запятая с экранной клавиатуры приходит вводом, а не клавишей
+  v.addEventListener("input", () => { if (/[,;\n]\s*$/.test(v.value) && (v.value.match(/"/g) || []).length % 2 === 0) add(); else sync(); });
+  v.addEventListener("paste", (ev) => { const t = ev.clipboardData && ev.clipboardData.getData("text"); if (t && mPeople(t).length) { ev.preventDefault(); v.value += t; add(); } });
+  v.addEventListener("blur", () => { if (sel) { sel = false; draw(); } add(); });
+  inp.focus = () => v.focus();
+  draw(); sync(true);
+  return { draw, bad: () => C.find((x) => !OKADR.test(x.e)) || null, commit: add };
+}
 // ---------- Почта: папки (цвет, значок, порядок, меню), выбор писем, перетаскивание, «Напомнить позже», адресная книга, рассылки
 // Свёрнутые ветки папок (id родителей)
 let FCLD = (() => { try { const v = JSON.parse(sget(LS, "jsm_fcld") || "[]"); return Array.isArray(v) ? v : []; } catch (x) { return []; } })();
@@ -16981,18 +17150,12 @@ async function mailsPage(fid, acc, f0) {
   let SHL = [], SHC = {};
   accBar(m, acc0, (L, c) => { SHL = L; SHC = c; });
   m.querySelector("#mnew").onclick = () => compose({ acc: acc0 });
-  const schedDraw = (n) => {
-    const old = m.querySelector("#msch"); if (old && n) { old.querySelector(".pill").textContent = n; return; }
-    if (old) old.remove();
-    if (!n) return;
-    const b = document.createElement("button"); b.className = "sec schb"; b.id = "msch";
-    b.innerHTML = ic("clock") + "Запланированные" + '<span class="pill info">' + n + "</span>";
-    b.onclick = () => schedSheet(schedBtn);
-    (W3 ? m.querySelector(".m3f") : m.querySelector("#mlist")).insertAdjacentElement(W3 ? "beforeend" : "beforebegin", b);
-  };
+  // Телефон: листаем вниз — «Написать» сжимается до кружка и не закрывает письма, вверх — снова с подписью
+  if (!W3) { let y0 = 0; m.addEventListener("scroll", () => { const y = m.scrollTop, end = y + m.clientHeight > m.scrollHeight - 40; if (Math.abs(y - y0) < 8 && !end) return; m.querySelector("#mnew").classList.toggle("mini", y > 24 && (y > y0 || end)); y0 = y; }, { passive: true }); }
+  // Запланированные письма — строкой среди папок (компьютер), значком в ряду папок и в их списке (телефон)
+  let SCHN = 0;
+  const schedDraw = (n) => { if (n === SCHN) return; SCHN = n; if (FL.length) chips(); };
   const schedBtn = () => call0("mysched").then((r) => { const n = (r.list || []).length; BC.put("schn", null, { n }); schedDraw(n); }).catch(() => null);
-  schedDraw((BC.of("schn") || {}).n || 0);
-  schedBtn();
   const box = m.querySelector("#mlist"), seg = m.querySelector("#fseg"), rd = m.querySelector("#mread"), m3 = m.querySelector(".m3");
   // Телефон: папки — списком под названием папки в шапке, поиск — за значком
   const hdb = m.querySelector(".pghd b");
@@ -17016,7 +17179,7 @@ async function mailsPage(fid, acc, f0) {
     if (!inb() || Q) { if (old) old.remove(); return; }
     const un = (ALL.find((x) => x.role === "inbox") || {}).unread || 0, c = TC === null ? {} : { p: TC, n: Math.max(0, un - TC) };
     const d = document.createElement("div"); d.className = "mtabs"; d.setAttribute("role", "tablist");
-    d.innerHTML = [["", "Все"], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
+    d.innerHTML = [["", "Все", W3 ? 0 : TF ? fo().total || 0 : total], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
     // Числа не изменились — вкладки не трогаем
     if (old && old.innerHTML === d.innerHTML) return;
     const sl = old ? old.scrollLeft : 0; if (old) old.replaceWith(d); else box.querySelector("h2").insertAdjacentElement("afterend", d);
@@ -17430,6 +17593,8 @@ async function mailsPage(fid, acc, f0) {
     const nh = ALL.filter((x) => (FP.h || []).includes(x.id)).length;
     // Подпапки сворачиваются стрелкой у родителя (запоминается); свёрнутая ветка — с суммой непрочитанных
     const stack = [];
+    const schAt = SCHN ? Math.max(FL.findIndex((x) => x.role === "drafts"), FL.findIndex((x) => x.role === "sent")) : -2;
+    const schB = '<button data-sch="1" title="Запланированные">' + ic("cal") + '<span class="fn">Запланированные</span> <span class="cnt">' + SCHN + "</span></button>";
     seg.innerHTML = FL.map((x, i) => {
       const c = fColor(x, FP), d = x.depth || 0, kids = (FL[i + 1] && (FL[i + 1].depth || 0) > d);
       while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
@@ -17440,11 +17605,13 @@ async function mailsPage(fid, acc, f0) {
       if (cl) for (let k = i + 1; k < FL.length && (FL[k].depth || 0) > d; k++) un += FL[k].role !== "trash" ? FL[k].unread || 0 : 0;
       return '<button data-f="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.role === "trash" || x.role === "junk" ? " mut" : "") + (d ? " fd fd" + Math.min(d, 3) : "") + (x.hid ? " fhid" : "") + (hide ? " fsub-h" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ' title="' + e(fnm(x)) + '">' +
         ic(fIcon(x, FP), c ? "fcol" : "") + '<span class="fn">' + e(fnm(x)) + "</span>" + (un ? ' <span class="cnt">' + un + "</span>" : "") +
-        (kids ? '<i class="fexp' + (cl ? "" : " on") + '" data-fx="' + e(x.id) + '" role="button" aria-label="' + (cl ? "Показать" : "Скрыть") + ' подпапки">' + ic("chev") + "</i>" : "") + "</button>";
+        (kids ? '<i class="fexp' + (cl ? "" : " on") + '" data-fx="' + e(x.id) + '" role="button" aria-label="' + (cl ? "Показать" : "Скрыть") + ' подпапки">' + ic("chev") + "</i>" : "") + "</button>" + (i === schAt ? schB : "");
     }).join("") +
+      (SCHN && schAt < 0 ? schB : "") +
       (nh ? '<button data-hd="1" class="mut" title="Скрытые папки">' + ic("eye") + '<span class="fn">' + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</span></button>" : "") +
-      '<button data-nf="1" class="mut" title="Новая папка">' + ic("plus") + '<span class="fn">Папка</span></button>' +
-      (W3 ? '<button data-fc="1" class="mut m3fcb" title="' + (m3.classList.contains("fc") ? "Развернуть папки" : "Свернуть папки") + '">' + ic("chev") + '<span class="fn">Свернуть</span></button>' : "");
+      '<div class="m3ft"><button data-nf="1" class="mut" title="Новая папка">' + ic("plus") + '<span class="fn">Папка</span></button>' +
+      (W3 ? '<button data-fc="1" class="mut m3fcb" title="' + (m3.classList.contains("fc") ? "Развернуть папки" : "Свернуть папки") + '">' + ic("chev") + '<span class="fn">Свернуть</span></button>' : "") + "</div>";
+    seg.querySelectorAll("[data-sch]").forEach((b) => (b.onclick = () => { hap("s"); schedSheet(schedBtn); }));
     seg.querySelectorAll("[data-fx]").forEach((t) => (t.onclick = (ev) => {
       ev.stopPropagation(); const id = t.dataset.fx;
       FCLD = FCLD.includes(id) ? FCLD.filter((z) => z !== id) : FCLD.concat(id); sset(LS, "jsm_fcld", JSON.stringify(FCLD.slice(-60))); hap("s"); chips();
@@ -17489,13 +17656,16 @@ async function mailsPage(fid, acc, f0) {
     const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
     mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
     const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
-    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
-    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : b("@all", false, "folder", "Ещё", 0));
+    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
+    // Подпись — только у открытой папки, остальные значками: ряд в одну строку
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN) : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0));
     if (el.dataset.h === h) return;
     el.innerHTML = h; el.dataset.h = h;
-    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
+    el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id === "@sch") { hap("s"); return schedSheet(schedBtn); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
   };
   // Счётчики папок — тихо, без перерисовки списка
+  SCHN = (BC.of("schn") || {}).n || 0;
+  schedBtn();
   const counts = () => loadFL(true).then(() => { if (FL.length) chips(); if (box.querySelector("h2")) mtabs(); }).catch(() => null);
   if (FL.length) chips(); else if (W3) seg.style.display = "none";
   if (swrF) counts();
@@ -17538,7 +17708,7 @@ async function mailsPage(fid, acc, f0) {
         const c = fColor(x, FP);
         return '<button data-sf="' + e(x.id) + '" class="' + (x.id === cur ? "on" : "") + (x.depth ? " fd fd" + Math.min(x.depth, 3) : "") + (x.hid ? " fhid" : "") + '"' + (c ? ' style="--fc:' + c + '"' : "") + ">" + ic(fIcon(x, FP), c ? "fcol" : "") + "<span>" + e(fnm(x)) + "</span>" +
           (x.unread && x.role !== "trash" ? '<span class="cnt">' + x.unread + "</span>" : "") + "</button>";
-      }).join("") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
+      }).join("") + (SCHN ? '<button data-sf="@sch">' + ic("cal") + "<span>Запланированные</span>" + '<span class="cnt">' + SCHN + "</span></button>" : "") + (nh ? '<button data-sf="@hid" class="mut">' + ic("eye") + (showHid ? "Убрать скрытые" : "Скрытые: " + nh) + "</button>" : "") + '<button data-sf="@new" class="mut">' + ic("plus") + "Новая папка</button></div>" +
       '<div class="muted fshh">Долгое нажатие на папку — переименовать, цвет, порядок</div>');
     s.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { s.close(); if (b.dataset.sa === "@add") return linkSheet(() => { m.close(true); mailsPage("", acc0); }); if (b.dataset.sa === acc0) return; hap("s"); m.close(true); mailsPage("", b.dataset.sa); }));
     s.querySelectorAll("[data-sf]").forEach((b) => {
@@ -17547,6 +17717,7 @@ async function mailsPage(fid, acc, f0) {
       b.onclick = () => {
         if (lp) { lp = false; return; }
         s.close();
+        if (id === "@sch") return schedSheet(schedBtn);
         if (id === "@new") return folderName("Новая папка", "", async (v) => { const r = await call("myfolder", { op: "add", name: v }); toast(r.message); m.refresh(); });
         if (id === "@hid") { showHid = !showHid; FL = folderTree(ALL, FP, showHid); chips(); return fsheet(); }
         if (id !== cur || Q || fAct()) { hap("s"); open(id); }
@@ -18582,8 +18753,10 @@ function lcCards(host) {
   call0("mylc").then((r) => {
     const L = (r.list || []).slice(0, 2).filter((x) => !host.querySelector('.lcc[data-lc="' + x.c + '"]'));
     if (!L.length || !host.isConnected) return;
-    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + " Вход с нового места — это вы?</h2>" + lcRows(x) +
+    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + " Вход с нового места — это вы?</h2>" +
+      '<button type="button" class="lcs" aria-expanded="false"><span>' + e([x.org || x.ip, ago(x.ts)].filter(Boolean).join(" · ")) + "</span>" + ic("chev", "dn") + '</button><div class="lcx">' + lcRows(x) + "</div>" +
       '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + "Это не я</button></div></div>").join(""));
+    host.querySelectorAll(".lcs").forEach((b) => (b.onclick = () => { b.setAttribute("aria-expanded", String(b.closest(".lcc").classList.toggle("open"))); hap("s"); }));
     host.querySelectorAll(".lcc[data-lc]").forEach((c) => c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
       const v = b.dataset.lv;
       if (v === "no" && !(await ask("Отметить вход как чужой? Адрес заблокируем на 30 дней, входы на сайте завершатся — затем смените пароль."))) return;
@@ -18784,7 +18957,7 @@ async function vLogin(tab) {
   } else if (canReg) {
     c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
       : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
-      "<h1>Новый ящик</h1>" +
+      (logo && !wide() ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>Новый ящик</h1>" +
       '<div class="rsteps rsw"><button data-st="1" class="on"><span>1</span>Адрес</button><i></i><button data-st="2" disabled><span>2</span>Пароль</button><i></i><button data-st="3" disabled><span>3</span>О себе</button></div>' +
       '<div class="card rgf"><section data-sp="1">' +
       (!iv && inf.domains.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + inf.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
@@ -19215,7 +19388,7 @@ document.body.classList.toggle("sbc", SBC);
 // Пока человек не выбрал сам, «Настройки» и «Отчёты» свёрнуты: меню помещается на экран без прокрутки
 let SBG = { cfg: true, rep: true }; try { SBG = Object.assign(SBG, JSON.parse(sget(LS, "jsm_sbg") || "{}")); } catch (x) { /* испорчено — по умолчанию */ }
 const sbGroup = (g, title, inner) => '<div class="sbg' + (SBG[g] ? " cl" : "") + '" data-g="' + g + '"><button type="button" class="sbl sbgh" data-sg="' + g + '" aria-expanded="' + (SBG[g] ? "false" : "true") + '">' + "<span>" + e(title) + '</span><em class="sgn" hidden></em>' + ic("chev", "sgc") + "</button>" + inner + "</div>";
-const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmp">Ещё</span>' : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
+const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmn">Ещё</span>' : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";

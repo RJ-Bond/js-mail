@@ -203,30 +203,36 @@ function savePrefs() {
 // Отдельный экран поверх вкладки (выезжает справа, «Назад» — системной кнопкой MAX или вверху)
 // Меньше движения: просьба системы или «Анимация: выключена» в профиле
 const RMO = () => !!PREF.still || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-function page(html, title, quiet) {
-  if (wide()) document.querySelectorAll(".page").forEach((p) => p.close && p.close(true));
+// win — на компьютере окном по центру (новое письмо): то, что открыто под ним, остаётся на месте
+function page(html, title, quiet, win) {
+  win = !!win && wide();
+  if (wide()) document.querySelectorAll(win ? ".page.cwin" : ".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");
-  m.className = "page" + (quiet ? "" : " pin");
+  m.className = "page" + (quiet ? "" : " pin") + (win ? " cwin" : "");
+  let bg = null;
+  if (win) { bg = document.createElement("div"); bg.className = "cwbg"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", title || ""); }
   // Компьютер: панель начинается под шапкой — поиск и кнопки шапки остаются видны
   if (wide()) { const hd = $("#hd"), b = hd && getComputedStyle(hd).display !== "none" ? Math.round(hd.getBoundingClientRect().bottom) : 0; document.documentElement.style.setProperty("--hdh", Math.max(0, b) + "px"); }
-  m.innerHTML = '<div class="pghd"><button class="pgb" data-close>' + ic("chev", "back") + "Назад</button><b>" + e(title || "") + '</b></div><div class="pgc">' + html + "</div>";
+  m.innerHTML = win ? '<div class="pghd"><b>' + e(title || "") + '</b><button class="ib pgx" data-close aria-label="Закрыть" title="Закрыть">' + ic("x") + '</button></div><div class="pgc">' + html + "</div>" : '<div class="pghd"><button class="pgb" data-close>' + ic("chev", "back") + "Назад</button><b>" + e(title || "") + '</b></div><div class="pgc">' + html + "</div>";
   const close = (now) => {
     if (m.dataset.closing) return;
     m.dataset.closing = "1";
     const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack();
     const fast = now === true || wide() || RMO();
+    if (bg) bg.remove();
     // Уходящая страница больше не «.page»: проверки ниже и в onclose её не видят
     const st = m.scrollTop; m.className = fast ? "" : "pgout"; m.scrollTop = st;
     if (fast) m.remove(); else setTimeout(() => m.remove(), 230);
     const rest = [...document.querySelectorAll(".page")];
     document.body.classList.toggle("noscroll", rest.length > 0);
-    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full")));
+    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
-  document.body.appendChild(m); document.body.classList.add("noscroll"); document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
+  if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
+  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
   return m;
 }
 // Страница-заглушка со скелетом, пока грузятся данные; gone() — её уже закрыли
