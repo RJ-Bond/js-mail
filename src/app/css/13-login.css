@@ -207,11 +207,13 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 /* Вход паролем рядом с MAX: вторая по важности, но явно рабочая кнопка */
 #lgo.sec{background:var(--card);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
 #lgo.sec:hover{background:var(--tint)}
-/* Профиль: вкладки на компьютере, подряд на телефоне */
-.pftabs{display:none}
+/* Профиль: разделы вкладками; на телефоне — значок над короткой подписью, все пять в ряд */
+.pftabs{display:flex;margin:4px 0 14px}
+.pftabs .ptl{display:none}
+.pfpane:not(.on),.pfpane>.pfgl{display:none}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}}
 @media (min-width:900px){
-  .pftabs{display:flex;margin:4px 0 14px}
-  .pfpane:not(.on),.pfpane>.pfgl{display:none}
+  .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
   #pflook{columns:2;column-gap:36px}#pflook .seg,#pflook .accs,#pflook .skins,#pflook>.muted{break-inside:avoid}#pflook .lbl{break-after:avoid}
   body.split #pflook{columns:1}

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.64"
+JS_VERSION="1.36.65"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6100,6 +6100,10 @@ body:has(#tabs[hidden]){--sbw:0px}
 #lgf .acl,.rgw .acl{text-align:left;position:relative;z-index:3}
 .shake{animation:shake .4s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+/* Все проверки пройдены — список свёрнут, открывается по нажатию на щит; действия с паролем остаются на виду */
+.sprog.fold .sph{cursor:pointer}.sprog.fold .sph>div:nth-child(2){flex:1;min-width:0}
+.sprog.fold .sph>.chev{transition:transform .2s}.sprog.fold.open .sph>.chev{transform:rotate(90deg)}
+.sprog.fold:not(.open) .spi,.sprog.fold:not(.open) .spbar{display:none}
 /* Регистрация по шагам */
 .rgw{text-align:left}
 .rgw>h1{text-align:center;margin:6px 0 14px}
@@ -7920,11 +7924,13 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 /* Вход паролем рядом с MAX: вторая по важности, но явно рабочая кнопка */
 #lgo.sec{background:var(--card);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
 #lgo.sec:hover{background:var(--tint)}
-/* Профиль: вкладки на компьютере, подряд на телефоне */
-.pftabs{display:none}
+/* Профиль: разделы вкладками; на телефоне — значок над короткой подписью, все пять в ряд */
+.pftabs{display:flex;margin:4px 0 14px}
+.pftabs .ptl{display:none}
+.pfpane:not(.on),.pfpane>.pfgl{display:none}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}}
 @media (min-width:900px){
-  .pftabs{display:flex;margin:4px 0 14px}
-  .pfpane:not(.on),.pfpane>.pfgl{display:none}
+  .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
   #pflook{columns:2;column-gap:36px}#pflook .seg,#pflook .accs,#pflook .skins,#pflook>.muted{break-inside:avoid}#pflook .lbl{break-after:avoid}
   body.split #pflook{columns:1}
@@ -13861,13 +13867,15 @@ function statHeat(r) {
   return hd + '<div class="sthl"><b>Больше всего</b> ' + WF[bw] + ", " + h2(bh) + "–" + h2((bh + 1) % 24) + '</div><div class="sthm">' + H.map((x, w) => "<i>" + WD[w] + "</i>" + x.map((n, h) => '<span style="--v:' + (n ? Math.round(12 + (n / mx) * 88) : 0) + '%" title="' + WD[w] + ", " + h2(h) + ": " + n + '"></span>').join("")).join("") + "<i></i>" + Array.from({ length: 24 }, (_, h) => "<small>" + (h % 6 ? "" : h) + "</small>").join("") + '</div><div class="sthg"><span>меньше</span><i></i><span>больше</span></div></div>';
 }
 // ---------- Мой ящик
+// Пересылку и автоответ настраивают и из «Профиля»: после сохранения перерисовываем открытый экран, а не всегда главную
+const mbRedraw = () => (TAB === "prof" ? vProf() : vMy());
 function myFwd(d) {
   const s2 = sheet("<h3>" + ic("fwd") + " Пересылка</h3><input id=\"ft\" placeholder=\"адрес@пример.ру, через запятую\" value=\"" + e(d.fw) + '"><div class="muted" style="margin-top:6px">Копия письма остаётся в ящике.</div><div class="btns"><button id="fs">Сохранить</button></div>');
-  s2.querySelector("#fs").onclick = async () => { const t = s2.querySelector("#ft").value.trim(); if (!t) return toast("Укажите адрес", true); try { await call("myfwd", { to: t }); toast("Пересылка включена"); s2.close(); vMy(); } catch (x) { fail(x); } };
+  s2.querySelector("#fs").onclick = async () => { const t = s2.querySelector("#ft").value.trim(); if (!t) return toast("Укажите адрес", true); try { await call("myfwd", { to: t }); toast("Пересылка включена"); s2.close(); mbRedraw(); } catch (x) { fail(x); } };
 }
 function myVac(d) {
   const s2 = sheet("<h3>" + ic("sun") + " Автоответ</h3><textarea id=\"vt\" placeholder=\"Я в отпуске до 10 января…\">" + e(d.vac.text) + '</textarea><div class="btns"><button id="vs">' + (d.vac.on ? "Сохранить" : "Включить") + "</button></div>");
-  s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); vMy(); } catch (x) { fail(x); } };
+  s2.querySelector("#vs").onclick = async () => { const t = s2.querySelector("#vt").value.trim(); if (!t) return toast("Напишите текст автоответа", true); try { await call("myvac", { on: true, text: t }); toast("Автоответ включён"); s2.close(); mbRedraw(); } catch (x) { fail(x); } };
 }
 // Письма, папки, устройства — общие помощники экрана «Мой ящик»
 const FNAME = { snoozed: "Отложено", flagged: "Отмеченные", inbox: "Входящие", sent: "Отправленные", drafts: "Черновики", trash: "Корзина", junk: "Спам", archive: "Архив" };
@@ -15359,8 +15367,8 @@ function secItems(d, x, p, tf) {
 function secHtml(it) {
   const n = it.filter((i) => i[0]).length, all = n === it.length, pc = Math.round((n * 100) / it.length);
   const lv = all ? ["ok", "Отличная"] : pc >= 60 ? ["mid", "Хорошая"] : ["low", "Слабая"];
-  return '<div class="card sprog" id="pfsec"><div class="sph"><div class="spn lv-' + lv[0] + '">' + ic("shield") + "<span>" + n + "/" + it.length + "</span></div><div><div class=\"splv\">Уровень защиты</div><b>" + lv[1] + "</b>" +
-    '<div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Есть что проверить: " + (it.length - n) + " · исправить можно прямо здесь") + '</div></div></div><div class="spbar lv-' + lv[0] + '"><i style="width:0" data-w="' + pc + '%"></i></div>' +
+  return '<div class="card sprog' + (all ? " fold" : "") + '" id="pfsec"><div class="sph"' + (all ? ' role="button" tabindex="0" aria-expanded="false"' : "") + '><div class="spn lv-' + lv[0] + '">' + ic("shield") + "<span>" + n + "/" + it.length + "</span></div><div><div class=\"splv\">Уровень защиты</div><b>" + lv[1] + "</b>" +
+    '<div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Есть что проверить: " + (it.length - n) + " · исправить можно прямо здесь") + '</div></div>' + (all ? ic("chev", "chev") : "") + '</div><div class="spbar lv-' + lv[0] + '"><i style="width:0" data-w="' + pc + '%"></i></div>' +
     it.map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
       (i[0] ? "" : '<button class="sec" data-fix="' + i[4] + '">' + i[5] + "</button>") + "</div>").join("") +
     // Действия — строками с пояснением: понятно, что произойдёт, до нажатия
@@ -15506,9 +15514,6 @@ async function vProf() {
     (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + '</button><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
     '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +
     '<button class="sec ib" data-pe="name" aria-label="Изменить имя">' + ic("pen") + "</button>" +
-    '<div class="pfp">' + (p.bday ? '<button data-pe="bday" title="Изменить день рождения">🎂 ' + e(fmtBday(p.bday).replace(/ \d{4}.*$/, "")) + "</button>" : "") +
-    '<button data-pe="tz" title="Изменить часовой пояс">' + ic("clock") + e(p.tz ? tzName(p.tz).replace(/ \(.*$/, "") : "пояс не выбран") + "</button>" +
-    '<button data-pe="rec" title="' + (p.recok ? "Запасной адрес" : "Указать запасной адрес") + '" class="' + (p.recok ? "ok" : "no") + '">' + ic(p.recok ? "check" : "mail") + (p.recok ? "запасной адрес" : "нет запасного адреса") + "</button></div>" +
     '<div class="pfk"><div><b>' + (mc ? (mc.in || 0) + (mc.out || 0) : "—") + "</b><span>писем за месяц</span></div><div><b>" + fmtB(d.used) + "</b><span>" + (d.q > 0 ? "из " + fmtB(d.q) : "занято") + "</span></div><div><b>" + (days || "—") + "</b><span>" + (days ? plural(days, "день", "дня", "дней") + " с нами" : "с нами") + "</span></div></div></div>";
   // Заполнить профиль: полоса и чего не хватает; можно скрыть на месяц
   const banOff = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
@@ -15518,7 +15523,7 @@ async function vProf() {
       (p.bday ? "" : '<div class="pbf" id="pbf" hidden><div class="muted">Бот поздравит вас в этот день. Дату видите вы и администратор; год можно не указывать.</div><div class="lbl">День рождения</div>' + bdayIn("pab", "") + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "pas") +
         '<div class="btns"><button id="pasv">' + ic("check") + "Сохранить</button></div></div>") + "</div>";
   // Разделы: на компьютере — вкладками, на телефоне — подряд с заголовками
-  const PT = [["me", "user", "Личное"], ["sec", "shield", "Безопасность"], ["dev", "phone", "Устройства и входы"], ["ntf", "bell", "Почта и уведомления"]].concat(PREVIEW ? [] : [["look", "sun", "Вид"]]);
+  const PT = [["me", "user", "Личное", "Личное"], ["sec", "shield", "Безопасность", "Защита"], ["dev", "phone", "Устройства и входы", "Входы"], ["ntf", "bell", "Почта и уведомления", "Почта"]].concat(PREVIEW ? [] : [["look", "sun", "Вид", "Вид"]]);
   const pane = (k, a, b) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + "</div></div>"; };
   if (!PT.some((y) => y[0] === PFTAB)) PFTAB = "me";
   const Lme =
@@ -15556,7 +15561,7 @@ async function vProf() {
       tgl("sd", "Сводка спама", "раз в день в 9:00, если что-то попало в «Спам»", wp.sd !== false, "spam") +
       '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
       '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>') + "</div>";
-  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" +
+  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span></button>").join("") + "</div>" +
     pane("me", Lme, pfSpace(d) + statsHtml(st, d)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
   if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
@@ -15624,6 +15629,11 @@ async function vProf() {
   const fix = {
     pass: () => $("#mp").click(), rec: () => edit.rec(), fwd: () => myFwd(d), log: () => { pfTab("dev"); jump($("#mylog")); }, dev: () => { pfTab("dev"); jump($("#mydev")); }, tfa: () => tfaSetup(again),
   };
+  const sf = M.querySelector("#pfsec.fold .sph");
+  if (sf) {
+    sf.onclick = () => { hap("s"); sf.setAttribute("aria-expanded", String(sf.parentNode.classList.toggle("open"))); };
+    sf.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sf.click(); } };
+  }
   M.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => Promise.resolve().then(fix[b.dataset.fix]).catch(fail)));
   $("#mp").onclick = async () => { if (PREVIEW) return call("mypass").catch(fail); passSheet(d.a, true, again); };
   $("#lo").onclick = async () => {

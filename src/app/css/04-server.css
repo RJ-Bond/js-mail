@@ -153,3 +153,7 @@ body:has(#tabs[hidden]){--sbw:0px}
 #lgf .acl,.rgw .acl{text-align:left;position:relative;z-index:3}
 .shake{animation:shake .4s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+/* Все проверки пройдены — список свёрнут, открывается по нажатию на щит; действия с паролем остаются на виду */
+.sprog.fold .sph{cursor:pointer}.sprog.fold .sph>div:nth-child(2){flex:1;min-width:0}
+.sprog.fold .sph>.chev{transition:transform .2s}.sprog.fold.open .sph>.chev{transform:rotate(90deg)}
+.sprog.fold:not(.open) .spi,.sprog.fold:not(.open) .spbar{display:none}
