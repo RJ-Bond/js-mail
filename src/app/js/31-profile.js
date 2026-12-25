@@ -221,7 +221,7 @@ async function vProf() {
   const mc = st && st.months && st.months.length ? st.months[st.months.length - 1] : null;
   const days = p.since ? Math.max(1, Math.floor((Date.now() / 1000 - p.since) / 86400)) : 0;
   // Шапка: аватар с кольцом заполненности, пилюли-ссылки, три цифры
-  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div>" +
+  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div><div class=\"pfbk\"></div>" +
     '<div class="card pfh"><button class="pfav" data-pe="photo" aria-label="Фото профиля" title="Заполнено ' + Math.round(fr * 100) + '%">' + avatar(name, d.a, p.photo, p.avc) + pfRing(fr) +
     (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + '</button><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
     '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +

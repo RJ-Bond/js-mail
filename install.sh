@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.68"
+JS_VERSION="1.36.69"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4943,6 +4943,8 @@ window.JSMRUN = function (run) {
 <style>
 /* Стили мини-приложения по частям (css/): build.sh склеивает их по порядку. Порядок важен — части идут
    в том порядке, в каком писались, и поздние правила уточняют ранние. Новое — в часть по смыслу или в конец. */
+/* Старый WebView (Android, MAX): у кнопок по умолчанию align-items:flex-start — содержимое сжималось и уезжало влево */
+button{align-items:normal}
 :root{--bg:#f4f5fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:rgba(15,23,42,.08);--acc:#6366f1;--acc2:#a855f7;--ok:#15803d;--warn:#b45309;--bad:#e11d48;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:20px;--tint:rgba(99,102,241,.1);--glass:rgba(244,245,250,.78);--sh:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.14);--glow:rgba(99,102,241,.45)}
 :root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}}
@@ -8240,9 +8242,9 @@ body:has(.auth) #bgd{display:none}
 .mtm{font-variant-numeric:tabular-nums}
 /* Закреплённые вкладки на телефоне: под полоской с именем — матовая подложка, текст не мелькает в просветах */
 @media (max-width:899px){
-  .pfmini::before{content:"";position:absolute;left:-14px;right:-14px;top:-8px;height:58px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}
-  .pfmini.on::before{opacity:1}
-  .pfmini .pfmb{position:relative}
+  .pfbk{position:sticky;top:0;height:0;z-index:4;pointer-events:none}
+  .pfbk::before{content:"";position:absolute;left:-14px;right:-14px;top:0;height:112px;background:linear-gradient(var(--bg) 80%,transparent);opacity:0;transition:opacity .2s}
+  .pfmini.on+.pfbk::before{opacity:1}
 }
 /* ===== Лента «Мои ящики»: переключатель, карточки, вкладки, кружки (PREF.mbv) ===== */
 .myaccs{position:relative;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:6px 3px;margin:0 -3px 6px}
@@ -15607,7 +15609,7 @@ async function vProf() {
   const mc = st && st.months && st.months.length ? st.months[st.months.length - 1] : null;
   const days = p.since ? Math.max(1, Math.floor((Date.now() / 1000 - p.since) / 86400)) : 0;
   // Шапка: аватар с кольцом заполненности, пилюли-ссылки, три цифры
-  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div>" +
+  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div><div class=\"pfbk\"></div>" +
     '<div class="card pfh"><button class="pfav" data-pe="photo" aria-label="Фото профиля" title="Заполнено ' + Math.round(fr * 100) + '%">' + avatar(name, d.a, p.photo, p.avc) + pfRing(fr) +
     (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + '</button><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
     '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +

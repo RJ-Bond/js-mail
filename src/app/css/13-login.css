@@ -494,7 +494,7 @@ body:has(.auth) #bgd{display:none}
 .mtm{font-variant-numeric:tabular-nums}
 /* Закреплённые вкладки на телефоне: под полоской с именем — матовая подложка, текст не мелькает в просветах */
 @media (max-width:899px){
-  .pfmini::before{content:"";position:absolute;left:-14px;right:-14px;top:-8px;height:58px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}
-  .pfmini.on::before{opacity:1}
-  .pfmini .pfmb{position:relative}
+  .pfbk{position:sticky;top:0;height:0;z-index:4;pointer-events:none}
+  .pfbk::before{content:"";position:absolute;left:-14px;right:-14px;top:0;height:112px;background:linear-gradient(var(--bg) 80%,transparent);opacity:0;transition:opacity .2s}
+  .pfmini.on+.pfbk::before{opacity:1}
 }
