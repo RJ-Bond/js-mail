@@ -46,6 +46,7 @@
 @@include web/health.sh
 @@include web/admin.sh
 @@include mail/weekly-test.sh
+@@include security/geo.sh
 @@include security/logins.sh
 @@include mail/spam-learn.sh
 @@include bot/i18n.sh

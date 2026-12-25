@@ -877,18 +877,23 @@ web_logins() { # {"d": 1|3}
   [[ "$d" == 3 ]] || d=1
   since=$(date -u -d "-$(( d * 24 )) hours" +%Y-%m-%dT%H:%M:%S)
   auth72_load
+  # Имена в кавычках задаёт входящий — номера и адрес берём из строки без них
   rows=$(awk -v s="$since" '$1 >= s {
-        a = ""; ip = ""; l = ""
+        a = ""; ip = ""; l = ""; u = ""; p = ""; app = index($0, "\"Authenticated with app password\"")
         if (match($0, /accountName = "[^"]*"/)) a = tolower(substr($0, RSTART + 15, RLENGTH - 16))
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
+        if (match(q, /accountId = [0-9]+/)) u = substr(q, RSTART + 12, RLENGTH - 12)
+        if (app && match(q, /, id = [0-9]+/)) p = substr(q, RSTART + 7, RLENGTH - 7)
         if (a == "") next
-        k = a "\t" ip "\t" l; if ($1 > T[k]) T[k] = $1; n[k]++
+        k = a "\t" ip "\t" l "\t" (u == "" ? "-" : u) "\t" (p == "" ? "-" : p); if ($1 > T[k]) T[k] = $1; n[k]++
       } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200) || true
   # Строка: время \t IP \t протокол \t попыток \t разных имён \t до пяти имён через \x1f (чаще всего — первыми не упорядочиваем: по появлению)
   fr=$(awk -v s="$since" '$1 >= s {
         a = ""; ip = ""; l = ""
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
         if (ip == "") next
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
         if (match($0, /(accountName|login|username) = "[^"]*"/)) { a = substr($0, RSTART, RLENGTH); sub(/^[a-zA-Z]+ = "/, "", a); sub(/"$/, "", a); gsub(/[[:cntrl:]]/, " ", a); a = tolower(substr(a, 1, 64)) }
@@ -897,40 +902,61 @@ web_logins() { # {"d": 1|3}
       } END { for (ip in T) print substr(T[ip], 1, 19) "Z\t" ip "\t" L[ip] "\t" n[ip] "\t" (c[ip] + 0) "\t" A[ip] }' "$BASE_DIR/auth72f.cache" 2>/dev/null | sort -r | head -n 60) || true
   mapfile -t ips < <( { cut -f3 <<<"$rows"; cut -f2 <<<"$fr" | head -n 30; } | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 60)
   if (( ${#ips[@]} )); then
+    local geo; geo=$(geo_lookup "${ips[@]}")
     ip_org_fill "${ips[@]}" || true
-    for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
-    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
-    wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    if [[ -z "$geo" ]]; then
+      for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
+      ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+      wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    fi
     for ip in "${ips[@]}"; do
-      cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
-      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\n'
+      if [[ -n "$geo" ]]; then
+        IFS=$'\t' read -r _ cc _ k o < <(awk -F'\t' -v ip="$ip" '$1 == ip { print; exit }' <<<"$geo") || true
+        [[ "$cc" != - ]] || cc=""; [[ "$k" != - ]] || k=""; [[ -n "$o" && "$o" != - ]] || o=$(ip_org_get "$ip" || true)
+      else
+        k=""; cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
+      fi
+      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\t'"$k"$'\n'
     done
   fi
   nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - d * 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
   bl=$( { st_list BlockedIp address | jq -r '.address // empty'; for k in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
       fail2ban-client status "$k" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p' | tr ' ' '\n'; done; } 2>/dev/null || true)
-  ac=""; [[ -z "$fr" ]] || ac=$(st_acc_list emailAddress 2>/dev/null | jq -r '.emailAddress // empty | ascii_downcase' 2>/dev/null || true)
+  local al ap='[]' gd=0
+  al=$(st_acc_list id,emailAddress 2>/dev/null | jq -c '{id, a: (.emailAddress // "" | ascii_downcase)}' 2>/dev/null | jq -sc . 2>/dev/null) || al='[]'
+  [[ -n "$al" ]] || al='[]'
+  ac=$(jq -r '.[].a | select(. != "")' <<<"$al" 2>/dev/null || true)
+  # В журнале номера, в JMAP — те же номера буквами. Пароль приложения: по номеру узнаём название, которое ему дали
+  rows=$(jq -rRn --argjson al "$al" "$JQ_STID"' ($al | map({key: .id, value: .a}) | from_entries) as $M
+    | inputs | split("\t") | if (.[1] | contains("@")) or (.[3] | startswith("http")) or .[4] == "-" then . else .[1] = ($M[.[4] | tonumber | stid] // .[1] | if . == "" then "?" else . end) end | @tsv' <<<"$rows" 2>/dev/null) || true
+  if cut -f6 <<<"$rows" | grep -q '[0-9]'; then
+    ap=$(jm "$(jq -cRn "$JQ_STID"' [inputs | split("\t") | select(.[5] != "-" and .[4] != "-") | .[4] | tonumber | stid] | unique | .[:12] | to_entries
+      | map(["x:AppPassword/query", {accountId: .value}, "q\(.key)"], ["x:AppPassword/get", {accountId: .value, "#ids": {resultOf: "q\(.key)", name: "x:AppPassword/query", path: "/ids"}}, "g\(.key)"])' <<<"$rows")" 2>/dev/null \
+      | jq -c '[.methodResponses[] | select(.[0] == "x:AppPassword/get") | .[1] | .accountId as $u | .list[] | {key: "\($u) \(.id)", value: ((.description // "") | .[:60])}]' 2>/dev/null) || ap='[]'
+    [[ -n "$ap" ]] || ap='[]'
+  fi
+  ! geo_on || gd=$(stat -c %Y "$GEO_DIR/ok" 2>/dev/null || echo 0)
   local -a ad=(); local mu
   mapfile -t ad < <(cut -f2 <<<"$rows" | awk '/@/ && !s[$0]++' | head -n 60)
   mu='{}'; (( ${#ad[@]} == 0 )) || mu=$(mua_load "${ad[@]}" 2>/dev/null) || mu='{}'
   # Списки — через файлы дескрипторов: длинный журнал не поместится в аргументы
-  jq -n --argjson d "$d" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
-    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c '
+  jq -n --argjson d "$d" --argjson gd "$gd" --argjson ap "$ap" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
+    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c "$JQ_STID"'
     def tab: split("\n") | map(select(length > 0) | split("\t"));
     def set: split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries;
-    ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
+    ($i | tab | map({key: .[0], value: ({cc: .[1], cn: .[2], org: .[3]} + (if (.[4] // "") != "" then {k: .[4]} else {} end))}) | from_entries) as $I | ($ap | from_entries) as $P
     | ($nl | set) as $N | ($bl | set) as $B | ($ac | set) as $M
     | ($M | keys | map({key: split("@")[0], value: true}) | from_entries) as $U
     | def where($ip): ($I[$ip] // (if ($ip | test("^(10|127)\\.|^192\\.168\\.|^172\\.(1[6-9]|2[0-9]|3[01])\\.|^::1$|^f[cd]"; "i")) then {inn: true} else {} end))
         + (if $B[$ip] then {bl: true} else {} end) + (if $me != "" and $ip == $me then {me: true} else {} end);
-    {d: $d, mua: $mu,
-     list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
+    {d: $d, geo: $gd, mua: $mu,
+     list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[6] | tonumber? // 1)} + (if .[5] != "-" then {pw: ($P["\(.[4] | tonumber | stid) \(.[5] | tonumber | stid)"] // "")} else {} end)
         + where(.[2]) + (if $N["\(.[1]) \(.[2])"] then {nw: true} else {} end))),
      fails: ($fr | tab | map({ts: (.[0] | fromdateiso8601? // 0), ip: .[1], via: .[2], n: (.[3] | tonumber? // 1), an: (.[4] | tonumber? // 0),
         who: ((.[5] // "") | split("\u001f") | map(select(length > 0) | {a: ., real: (($M[.] // $U[.]) == true)}))} + where(.[1])))}'
 }
 # Чем пишут: почтовая программа по служебной строке (X-Mailer, User-Agent) последних писем в «Отправленных».
-# Из писем берём только её и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
+# Из писем берём только технические заголовки (ещё Message-ID и Content-Type: по ним видны программы без подписи) и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
 # (название из IMAP ID он принимает, но не выводит). Строку мог вписать кто угодно: незнакомую чистим и укорачиваем.
 # Хранится только итог: название, система, дата; обновляется раз в 6 часов
 JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "");
@@ -941,15 +967,21 @@ JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub
       ["macoutlook|outlook", "Outlook", ""], ["windows ?mail|windowslivemail|live mail", "Почта Windows", "pc"], ["em_?client|em client", "eM Client", "pc"], ["the bat", "The Bat!", "pc"],
       ["fairemail", "FairEmail", "phone"], ["aqua ?_?mail", "Aqua Mail", "phone"], ["bluemail|blue mail", "BlueMail", "phone"], ["mymail|my\\.com", "myMail", "phone"], ["samsung", "Samsung Email", "phone"], ["\\bspark\\b|readdle", "Spark", ""],
       ["airmail", "Airmail", ""], ["mailbird", "Mailbird", "pc"], ["mailspring", "Mailspring", "pc"], ["postbox", "Postbox", "pc"], ["evolution", "Evolution", "pc"], ["kmail|kontact", "KMail", "pc"], ["geary", "Geary", "pc"], ["claws|sylpheed", "Claws Mail", "pc"], ["\\bmutt", "Mutt", "pc"],
-      ["roundcube", "Roundcube", "web"], ["nextcloud", "Nextcloud", "web"], ["snappymail|rainloop", "SnappyMail", "web"]
+      ["mail\\.ru mailer|mail\\.ru", "Почта Mail", ""], ["yamail|yandex", "Яндекс Почта", ""], ["^gmail", "Gmail", ""], ["androidmail", "Почта Android", "phone"], ["roundcube", "Roundcube", "web"], ["nextcloud", "Nextcloud", "web"], ["snappymail|rainloop", "SnappyMail", "web"]
       | . as $p | select($s | test($p[0]; "i"))) // null) as $k
     | ($s | os) as $o0
     | (if $k == null then {n: ($s | sub("^\\s+"; "") | sub("[/(\\[].*$"; "") | clean), k: ""} else {n: $k[1], k: $k[2]} end) as $r
     # Apple Mail без «iPhone» и Outlook для Mac — компьютер
     | (if $o0 != "" then $o0 elif $r.n == "Apple Mail" then "Mac" elif $r.n == "Почта Windows" or $r.n == "The Bat!" then "Windows" elif $r.k == "phone" and ($r.n == "K-9 Mail" or $r.n == "FairEmail" or $r.n == "Aqua Mail") then "Android" else "" end) as $o
     | {n: $r.n, os: (if $r.k == "web" then "" else $o end), k: (if $r.k != "" then $r.k elif ($o | test("iPhone|iPad|Android")) then "phone" elif $o != "" then "pc" else "" end)};'
+JQ_MARK='def mark: ((.messageId // [])[0] // "" | ascii_downcase) as $m | (.["header:Content-Type:asRaw"] // "" | ascii_downcase) as $c
+    | if ($m | endswith("@mail.gmail.com")) then "Gmail" elif ($c | contains("samsung.android.email")) then "Samsung Email Android"
+      elif ($m | endswith("@email.android.com")) or ($c | contains("com.android.email")) then "AndroidMail Android" elif ($c | contains("boundary=\"apple-mail")) or ($c | contains("boundary=apple-mail")) then "Apple Mail"
+      elif ($m | test("@[a-z0-9.-]*outlook\\.com$")) then "Outlook" else "" end;'
+# Номер объекта Stalwart (в журнале — число) → его запись в JMAP
+JQ_STID='def stid: if . < 32 then "abcdefghijklmnopqrstuvwxyz792013"[.:. + 1] else ((. / 32 | floor) | stid) + (. % 32 | stid) end;'
 mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}]}
-  local f="$BASE_DIR/cache/mua.json" now cur ids a id s r l new='{}'
+  local f="$BASE_DIR/cache/mua2.json" now cur ids a id s r l new='{}'
   now=$(date +%s)
   cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
   [[ -n "$cur" ]] || cur='{}'
@@ -961,12 +993,13 @@ mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}
     for a in "${todo[@]}"; do
       id=$(awk -F'\t' -v a="$a" '$1 == a { print $2; exit }' <<<"$ids")
       [[ -n "$id" ]] || continue
-      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null | jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' 2>/dev/null) || continue
+      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c '[.methodResponses[0][1].list[] | select(.role == "sent" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|отправленные|исходящие)$"; "i"))) | .id] | .[:4]' 2>/dev/null) || continue
       l='[]'
-      if [[ -n "$s" ]]; then
-        r=$(jm "$(jq -cn --arg i "$id" --arg s "$s" '[["Email/query", {accountId: $i, filter: {inMailbox: $s}, sort: [{property: "receivedAt", isAscending: false}], limit: 40}, "0"],
-            ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "header:X-Mailer:asText", "header:User-Agent:asText"]}, "1"]]')" 2>/dev/null) || continue
-        l=$(jq -c "$JQ_MUA"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x else (.["header:User-Agent:asText"] // "") end | .[:200]) as $h
+      [[ -n "$s" ]] || continue
+      if [[ "$s" != '[]' ]]; then
+        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: (if ($s | length) == 1 then {inMailbox: $s[0]} else {operator: "OR", conditions: ($s | map({inMailbox: .}))} end), sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
+            ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "messageId", "header:X-Mailer:asText", "header:User-Agent:asText", "header:Content-Type:asRaw"]}, "1"]]')" 2>/dev/null) || continue
+        l=$(jq -c "$JQ_MUA$JQ_MARK"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x elif (.["header:User-Agent:asText"] // "" | test("\\S")) then .["header:User-Agent:asText"] else mark end | .[:200]) as $h
               | select($h | test("\\S")) | (.receivedAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0) as $t | ($h | mua) + {ts: $t} | select(.n != "")]
             | group_by([.n, .os]) | map(max_by(.ts)) | sort_by(-.ts) | .[:3]' <<<"$r" 2>/dev/null) || continue
       fi

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.72"
+JS_VERSION="1.36.73"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -10128,7 +10128,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.": "The app is not named if it does not sign its emails. To see it for sure, give the device its own password: Mailboxes → mailbox → Apps. Its name will show up here.", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -10580,6 +10580,7 @@ const ENR = [
   [/^во? (воскресенье|понедельник|вторник|среду|четверг|пятницу|субботу), (.+)$/, (m, d, h) => ({ воскресенье: "Sunday", понедельник: "Monday", вторник: "Tuesday", среду: "Wednesday", четверг: "Thursday", пятницу: "Friday", субботу: "Saturday" })[d] + ", " + h],
   [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
   [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
+  [/^Страны и провайдеры — по базе от (.+)\. Поиск идёт на вашем сервере, адреса наружу не отправляются\.$/, "Countries and providers: database of $1. Lookups run on your server, addresses are not sent anywhere."],
   [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
@@ -12034,6 +12035,8 @@ const ccName = (x) => { try { return x.cc && (new Intl.DisplayNames([LANG === "e
 // Чем пишут из ящика (по отправленным письмам): значок, программа, система, когда
 const muaChips = (l) => ((l || []).length ? '<div class="mua"><span class="muted">Пишет из</span>' + l.map((x) => '<span class="lgc" title="Последнее письмо из этой программы — ' + ago(x.ts) + '">' + ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail") + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>").join("") + "</div>" : "");
 const lgPlace = (x) => [ccName(x), x.org].filter(Boolean).map(e).join(" · ");
+// Адрес VPN или дата-центра: страна такого адреса — где стоит сервер, а не где человек
+const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь — где стоит сервер, а не где находится человек">' + ic("shield") + "<b>" + (x.k === "vpn" ? "VPN" : "VPN или хостинг") + "</b></span>" : "");
 const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (k <= 0 ? "сегодня" : k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"; };
 const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
 // Неудачная попытка: адрес, откуда, какие имена пробовали
@@ -12042,7 +12045,7 @@ function lgFail(x) {
   return '<div class="lgd fl"><span class="tic">' + ic("key") + '</span><div class="t"><div class="a">' + e(x.ip) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
     (pl ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + pl + "</span></div>" : "") +
     '<div class="lgw1">' + (x.who.length ? x.who.map((w) => '<span class="' + (w.real ? "rl" : "") + '" title="' + (w.real ? "Такой ящик есть" : "Такого ящика нет") + '">' + (w.real ? ic("in") : "") + e(w.a) + "</span>").join("") + (rest > 0 ? "<span>ещё " + rest + "</span>" : "") : "<span>имя не указано</span>") + "</div>" +
-    (x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
+    (x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
     '</div><div class="lgx">' + lgWhen(x) + '<span class="lgn bad" title="Неудачных попыток">' + ic("x") + x.n + "</span></div></div>";
 }
 function loginsHtml(d, f) {
@@ -12051,10 +12054,10 @@ function loginsHtml(d, f) {
   const row = (x) => {
     const v = lgVia(x.via), pr = lgProto(x.via);
     const place = x.inn ? "через сам сервер" : lgPlace(x);
-    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + v[1] + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
+    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
       (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
       (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
-      (x.nw || x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
+      (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
       (x.nw || x.bl ? lgBtn(x, x.a) : "") + '</div><div class="lgx">' + lgWhen(x) + (x.n > 1 ? '<span class="lgn" title="Сколько раз входили">' + ic("refresh") + x.n + "</span>" : "") + (x.nw || x.bl || x.inn || x.me ? "" : '<button type="button" class="sec dng ib lgq2" data-lbl="' + e(x.ip) + '" data-la="' + e(x.a) + '" title="Заблокировать IP" aria-label="Заблокировать IP">' + ic("ban") + "</button>") + "</div></div>";
   };
   const F = d.fails || [], fn = F.reduce((a, x) => a + x.n, 0);
@@ -12073,6 +12076,8 @@ function loginsHtml(d, f) {
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
+    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !((d.mua || {})[x.a] || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.</span></div>" : "") +
+    (d.geo ? '<div class="muted lgq">' + ic("globe") + "<span>Страны и провайдеры — по базе от " + new Date(d.geo * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU") + ". Поиск идёт на вашем сервере, адреса наружу не отправляются.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }
 // Подтверждение блокировки: срок и предупреждение, если с адреса уже входили с верным паролем
@@ -18446,8 +18451,8 @@ function privacySheet(dom) {
   const S = [["server", "Где письма", "На сервере этой почты" + (location.hostname ? " (" + e(location.hostname) + ")" : "") + ", а не у крупного почтового сервиса. Письма никто не читает и не анализирует для рекламы."],
     ["lock", "Пароль", "Хранится только на сервере и передаётся лишь по HTTPS. В панели его не увидеть — администратор может только задать новый. При создании и смене пароль сверяется с базой утечек анонимно: наружу уходят первые 5 знаков его отпечатка (SHA-1), сам пароль — нет."],
     ["cloud", "Резервные копии", "Если администратор включил бэкапы, копии шифруются на сервере ключом, который есть только у него, и уже зашифрованными уходят в облачное хранилище."],
-    ["eye", "Что видит администратор", "Размер ящика, время и адреса входов (IP, устройство) и журнал отправки — кому и когда ушло письмо, без текста. Это нужно, чтобы замечать взлом и рассылку спама. Технически у администратора сервера есть доступ ко всему на нём — как у любого почтового сервиса."],
-    ["globe", "Что уходит наружу", "Значки сайтов у писем загружаются через сервер — сайты не видят ваш адрес. При входе через MAX сервер получает ваше имя и номер в MAX, чтобы узнать вас. Чтобы заметить вход из новой страны, сервер спрашивает у службы Team Cymru страну сети, из которой вошли, — без последней части IP и без адреса ящика. Счётчиков и рекламы в почте нет."],
+    ["eye", "Что видит администратор", "Размер ящика, время и адреса входов (IP, устройство, почтовая программа) и журнал отправки — кому и когда ушло письмо, без текста. Это нужно, чтобы замечать взлом и рассылку спама. Технически у администратора сервера есть доступ ко всему на нём — как у любого почтового сервиса."],
+    ["globe", "Что уходит наружу", "Значки сайтов у писем загружаются через сервер — сайты не видят ваш адрес. При входе через MAX сервер получает ваше имя и номер в MAX, чтобы узнать вас. Страну входа сервер узнаёт по своей базе, ваш адрес никуда не отправляется. Если база недоступна — спрашивает у службы Team Cymru страну сети, без последней части IP и без адреса ящика. Счётчиков и рекламы в почте нет."],
     ["trash", "Удаление", "Удалённые письма сначала лежат в «Корзине», потом стираются с сервера. В резервных копиях они остаются до конца срока их хранения."],
     ["shield", "Нашли уязвимость?", "Напишите на postmaster@" + e(d) + " — адрес указан и в /.well-known/security.txt."]];
   sheet("<h3>" + ic("shield") + ' Как мы храним данные</h3><div class="pvl">' + S.map((x) => '<div class="pvi"><span class="tic">' + ic(x[0]) + "</span><div><b>" + x[1] + "</b><p>" + x[2] + "</p></div></div>").join("") + "</div>");
@@ -20234,18 +20239,23 @@ web_logins() { # {"d": 1|3}
   [[ "$d" == 3 ]] || d=1
   since=$(date -u -d "-$(( d * 24 )) hours" +%Y-%m-%dT%H:%M:%S)
   auth72_load
+  # Имена в кавычках задаёт входящий — номера и адрес берём из строки без них
   rows=$(awk -v s="$since" '$1 >= s {
-        a = ""; ip = ""; l = ""
+        a = ""; ip = ""; l = ""; u = ""; p = ""; app = index($0, "\"Authenticated with app password\"")
         if (match($0, /accountName = "[^"]*"/)) a = tolower(substr($0, RSTART + 15, RLENGTH - 16))
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
+        if (match(q, /accountId = [0-9]+/)) u = substr(q, RSTART + 12, RLENGTH - 12)
+        if (app && match(q, /, id = [0-9]+/)) p = substr(q, RSTART + 7, RLENGTH - 7)
         if (a == "") next
-        k = a "\t" ip "\t" l; if ($1 > T[k]) T[k] = $1; n[k]++
+        k = a "\t" ip "\t" l "\t" (u == "" ? "-" : u) "\t" (p == "" ? "-" : p); if ($1 > T[k]) T[k] = $1; n[k]++
       } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200) || true
   # Строка: время \t IP \t протокол \t попыток \t разных имён \t до пяти имён через \x1f (чаще всего — первыми не упорядочиваем: по появлению)
   fr=$(awk -v s="$since" '$1 >= s {
         a = ""; ip = ""; l = ""
-        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
         if (ip == "") next
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
         if (match($0, /(accountName|login|username) = "[^"]*"/)) { a = substr($0, RSTART, RLENGTH); sub(/^[a-zA-Z]+ = "/, "", a); sub(/"$/, "", a); gsub(/[[:cntrl:]]/, " ", a); a = tolower(substr(a, 1, 64)) }
@@ -20254,40 +20264,61 @@ web_logins() { # {"d": 1|3}
       } END { for (ip in T) print substr(T[ip], 1, 19) "Z\t" ip "\t" L[ip] "\t" n[ip] "\t" (c[ip] + 0) "\t" A[ip] }' "$BASE_DIR/auth72f.cache" 2>/dev/null | sort -r | head -n 60) || true
   mapfile -t ips < <( { cut -f3 <<<"$rows"; cut -f2 <<<"$fr" | head -n 30; } | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 60)
   if (( ${#ips[@]} )); then
+    local geo; geo=$(geo_lookup "${ips[@]}")
     ip_org_fill "${ips[@]}" || true
-    for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
-    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
-    wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    if [[ -z "$geo" ]]; then
+      for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
+      ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+      wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    fi
     for ip in "${ips[@]}"; do
-      cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
-      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\n'
+      if [[ -n "$geo" ]]; then
+        IFS=$'\t' read -r _ cc _ k o < <(awk -F'\t' -v ip="$ip" '$1 == ip { print; exit }' <<<"$geo") || true
+        [[ "$cc" != - ]] || cc=""; [[ "$k" != - ]] || k=""; [[ -n "$o" && "$o" != - ]] || o=$(ip_org_get "$ip" || true)
+      else
+        k=""; cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
+      fi
+      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\t'"$k"$'\n'
     done
   fi
   nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - d * 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
   bl=$( { st_list BlockedIp address | jq -r '.address // empty'; for k in $(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
       fail2ban-client status "$k" 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p' | tr ' ' '\n'; done; } 2>/dev/null || true)
-  ac=""; [[ -z "$fr" ]] || ac=$(st_acc_list emailAddress 2>/dev/null | jq -r '.emailAddress // empty | ascii_downcase' 2>/dev/null || true)
+  local al ap='[]' gd=0
+  al=$(st_acc_list id,emailAddress 2>/dev/null | jq -c '{id, a: (.emailAddress // "" | ascii_downcase)}' 2>/dev/null | jq -sc . 2>/dev/null) || al='[]'
+  [[ -n "$al" ]] || al='[]'
+  ac=$(jq -r '.[].a | select(. != "")' <<<"$al" 2>/dev/null || true)
+  # В журнале номера, в JMAP — те же номера буквами. Пароль приложения: по номеру узнаём название, которое ему дали
+  rows=$(jq -rRn --argjson al "$al" "$JQ_STID"' ($al | map({key: .id, value: .a}) | from_entries) as $M
+    | inputs | split("\t") | if (.[1] | contains("@")) or (.[3] | startswith("http")) or .[4] == "-" then . else .[1] = ($M[.[4] | tonumber | stid] // .[1] | if . == "" then "?" else . end) end | @tsv' <<<"$rows" 2>/dev/null) || true
+  if cut -f6 <<<"$rows" | grep -q '[0-9]'; then
+    ap=$(jm "$(jq -cRn "$JQ_STID"' [inputs | split("\t") | select(.[5] != "-" and .[4] != "-") | .[4] | tonumber | stid] | unique | .[:12] | to_entries
+      | map(["x:AppPassword/query", {accountId: .value}, "q\(.key)"], ["x:AppPassword/get", {accountId: .value, "#ids": {resultOf: "q\(.key)", name: "x:AppPassword/query", path: "/ids"}}, "g\(.key)"])' <<<"$rows")" 2>/dev/null \
+      | jq -c '[.methodResponses[] | select(.[0] == "x:AppPassword/get") | .[1] | .accountId as $u | .list[] | {key: "\($u) \(.id)", value: ((.description // "") | .[:60])}]' 2>/dev/null) || ap='[]'
+    [[ -n "$ap" ]] || ap='[]'
+  fi
+  ! geo_on || gd=$(stat -c %Y "$GEO_DIR/ok" 2>/dev/null || echo 0)
   local -a ad=(); local mu
   mapfile -t ad < <(cut -f2 <<<"$rows" | awk '/@/ && !s[$0]++' | head -n 60)
   mu='{}'; (( ${#ad[@]} == 0 )) || mu=$(mua_load "${ad[@]}" 2>/dev/null) || mu='{}'
   # Списки — через файлы дескрипторов: длинный журнал не поместится в аргументы
-  jq -n --argjson d "$d" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
-    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c '
+  jq -n --argjson d "$d" --argjson gd "$gd" --argjson ap "$ap" --rawfile r <(printf '%s' "$rows") --rawfile fr <(printf '%s' "$fr") --rawfile i <(printf '%s' "$info") --arg nl "$nl" \
+    --argjson mu "${mu:-{\}}" --rawfile bl <(printf '%s' "$bl") --rawfile ac <(printf '%s' "$ac") --arg me "${WEB_RIP:-}" -c "$JQ_STID"'
     def tab: split("\n") | map(select(length > 0) | split("\t"));
     def set: split("\n") | map(select(length > 0) | {key: ., value: true}) | from_entries;
-    ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
+    ($i | tab | map({key: .[0], value: ({cc: .[1], cn: .[2], org: .[3]} + (if (.[4] // "") != "" then {k: .[4]} else {} end))}) | from_entries) as $I | ($ap | from_entries) as $P
     | ($nl | set) as $N | ($bl | set) as $B | ($ac | set) as $M
     | ($M | keys | map({key: split("@")[0], value: true}) | from_entries) as $U
     | def where($ip): ($I[$ip] // (if ($ip | test("^(10|127)\\.|^192\\.168\\.|^172\\.(1[6-9]|2[0-9]|3[01])\\.|^::1$|^f[cd]"; "i")) then {inn: true} else {} end))
         + (if $B[$ip] then {bl: true} else {} end) + (if $me != "" and $ip == $me then {me: true} else {} end);
-    {d: $d, mua: $mu,
-     list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
+    {d: $d, geo: $gd, mua: $mu,
+     list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[6] | tonumber? // 1)} + (if .[5] != "-" then {pw: ($P["\(.[4] | tonumber | stid) \(.[5] | tonumber | stid)"] // "")} else {} end)
         + where(.[2]) + (if $N["\(.[1]) \(.[2])"] then {nw: true} else {} end))),
      fails: ($fr | tab | map({ts: (.[0] | fromdateiso8601? // 0), ip: .[1], via: .[2], n: (.[3] | tonumber? // 1), an: (.[4] | tonumber? // 0),
         who: ((.[5] // "") | split("\u001f") | map(select(length > 0) | {a: ., real: (($M[.] // $U[.]) == true)}))} + where(.[1])))}'
 }
 # Чем пишут: почтовая программа по служебной строке (X-Mailer, User-Agent) последних писем в «Отправленных».
-# Из писем берём только её и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
+# Из писем берём только технические заголовки (ещё Message-ID и Content-Type: по ним видны программы без подписи) и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
 # (название из IMAP ID он принимает, но не выводит). Строку мог вписать кто угодно: незнакомую чистим и укорачиваем.
 # Хранится только итог: название, система, дата; обновляется раз в 6 часов
 JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "");
@@ -20298,15 +20329,21 @@ JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub
       ["macoutlook|outlook", "Outlook", ""], ["windows ?mail|windowslivemail|live mail", "Почта Windows", "pc"], ["em_?client|em client", "eM Client", "pc"], ["the bat", "The Bat!", "pc"],
       ["fairemail", "FairEmail", "phone"], ["aqua ?_?mail", "Aqua Mail", "phone"], ["bluemail|blue mail", "BlueMail", "phone"], ["mymail|my\\.com", "myMail", "phone"], ["samsung", "Samsung Email", "phone"], ["\\bspark\\b|readdle", "Spark", ""],
       ["airmail", "Airmail", ""], ["mailbird", "Mailbird", "pc"], ["mailspring", "Mailspring", "pc"], ["postbox", "Postbox", "pc"], ["evolution", "Evolution", "pc"], ["kmail|kontact", "KMail", "pc"], ["geary", "Geary", "pc"], ["claws|sylpheed", "Claws Mail", "pc"], ["\\bmutt", "Mutt", "pc"],
-      ["roundcube", "Roundcube", "web"], ["nextcloud", "Nextcloud", "web"], ["snappymail|rainloop", "SnappyMail", "web"]
+      ["mail\\.ru mailer|mail\\.ru", "Почта Mail", ""], ["yamail|yandex", "Яндекс Почта", ""], ["^gmail", "Gmail", ""], ["androidmail", "Почта Android", "phone"], ["roundcube", "Roundcube", "web"], ["nextcloud", "Nextcloud", "web"], ["snappymail|rainloop", "SnappyMail", "web"]
       | . as $p | select($s | test($p[0]; "i"))) // null) as $k
     | ($s | os) as $o0
     | (if $k == null then {n: ($s | sub("^\\s+"; "") | sub("[/(\\[].*$"; "") | clean), k: ""} else {n: $k[1], k: $k[2]} end) as $r
     # Apple Mail без «iPhone» и Outlook для Mac — компьютер
     | (if $o0 != "" then $o0 elif $r.n == "Apple Mail" then "Mac" elif $r.n == "Почта Windows" or $r.n == "The Bat!" then "Windows" elif $r.k == "phone" and ($r.n == "K-9 Mail" or $r.n == "FairEmail" or $r.n == "Aqua Mail") then "Android" else "" end) as $o
     | {n: $r.n, os: (if $r.k == "web" then "" else $o end), k: (if $r.k != "" then $r.k elif ($o | test("iPhone|iPad|Android")) then "phone" elif $o != "" then "pc" else "" end)};'
+JQ_MARK='def mark: ((.messageId // [])[0] // "" | ascii_downcase) as $m | (.["header:Content-Type:asRaw"] // "" | ascii_downcase) as $c
+    | if ($m | endswith("@mail.gmail.com")) then "Gmail" elif ($c | contains("samsung.android.email")) then "Samsung Email Android"
+      elif ($m | endswith("@email.android.com")) or ($c | contains("com.android.email")) then "AndroidMail Android" elif ($c | contains("boundary=\"apple-mail")) or ($c | contains("boundary=apple-mail")) then "Apple Mail"
+      elif ($m | test("@[a-z0-9.-]*outlook\\.com$")) then "Outlook" else "" end;'
+# Номер объекта Stalwart (в журнале — число) → его запись в JMAP
+JQ_STID='def stid: if . < 32 then "abcdefghijklmnopqrstuvwxyz792013"[.:. + 1] else ((. / 32 | floor) | stid) + (. % 32 | stid) end;'
 mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}]}
-  local f="$BASE_DIR/cache/mua.json" now cur ids a id s r l new='{}'
+  local f="$BASE_DIR/cache/mua2.json" now cur ids a id s r l new='{}'
   now=$(date +%s)
   cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
   [[ -n "$cur" ]] || cur='{}'
@@ -20318,12 +20355,13 @@ mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}
     for a in "${todo[@]}"; do
       id=$(awk -F'\t' -v a="$a" '$1 == a { print $2; exit }' <<<"$ids")
       [[ -n "$id" ]] || continue
-      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"]]')" 2>/dev/null | jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' 2>/dev/null) || continue
+      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c '[.methodResponses[0][1].list[] | select(.role == "sent" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|отправленные|исходящие)$"; "i"))) | .id] | .[:4]' 2>/dev/null) || continue
       l='[]'
-      if [[ -n "$s" ]]; then
-        r=$(jm "$(jq -cn --arg i "$id" --arg s "$s" '[["Email/query", {accountId: $i, filter: {inMailbox: $s}, sort: [{property: "receivedAt", isAscending: false}], limit: 40}, "0"],
-            ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "header:X-Mailer:asText", "header:User-Agent:asText"]}, "1"]]')" 2>/dev/null) || continue
-        l=$(jq -c "$JQ_MUA"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x else (.["header:User-Agent:asText"] // "") end | .[:200]) as $h
+      [[ -n "$s" ]] || continue
+      if [[ "$s" != '[]' ]]; then
+        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: (if ($s | length) == 1 then {inMailbox: $s[0]} else {operator: "OR", conditions: ($s | map({inMailbox: .}))} end), sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
+            ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "messageId", "header:X-Mailer:asText", "header:User-Agent:asText", "header:Content-Type:asRaw"]}, "1"]]')" 2>/dev/null) || continue
+        l=$(jq -c "$JQ_MUA$JQ_MARK"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x elif (.["header:User-Agent:asText"] // "" | test("\\S")) then .["header:User-Agent:asText"] else mark end | .[:200]) as $h
               | select($h | test("\\S")) | (.receivedAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0) as $t | ($h | mua) + {ts: $t} | select(.n != "")]
             | group_by([.n, .os]) | map(max_by(.ts)) | sort_by(-.ts) | .[:3]' <<<"$r" 2>/dev/null) || continue
       fi
@@ -24119,9 +24157,19 @@ IP_ORG_CACHE="$BASE_DIR/ip-org"
 ip_org_get() { [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$1" '$1 == ip { o = $2 } END { printf "%s", o }' "$IP_ORG_CACHE"; }
 ip_org_fill() { # IP… — узнать недостающие параллельно, не дольше ~5 с
   local ip t now k pids=(); now=$(date +%s); t=$(mktemp) || return 0
+  local -a need=(); local got=""
   for ip in "$@"; do
     [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] && ! ip_private "$ip" || continue
     [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$ip" -v t=$(( now - 7 * 86400 )) '$1 == ip && $3 >= t { f = 1 } END { exit !f }' "$IP_ORG_CACHE" && continue
+    need+=("$ip")
+  done
+  # Сначала своя база одним вызовом, остальное — по обратному DNS
+  if (( ${#need[@]} )); then
+    got=$(geo_lookup "${need[@]}" | awk -F'\t' -v OFS='\t' -v n="$now" '$5 != "-" { print $1, $5, n }')
+    [[ -z "$got" ]] || printf '%s\n' "$got" >>"$t"
+  fi
+  for ip in "${need[@]}"; do
+    ! grep -qF -- "$ip"$'\t' <<<"$got" || continue
     ( o=$(ip_org "$ip" 2>/dev/null); printf '%s\t%s\t%s\n' "$ip" "${o//$'\t'/ }" "$now" >>"$t" ) </dev/null >/dev/null 2>&1 &
     pids+=("$!")
   done
@@ -24901,6 +24949,172 @@ delivery_autotest() {
   fi
 }
 
+# ---- База адресов: страна, провайдер, VPN и дата-центры ------------------------------------
+# Файлы лежат на сервере, поиск — локальный: адреса пользователей никуда не отправляются. Обновление раз в сутки:
+#   country.mmdb, asn.mmdb — github.com/sapics/ip-location-db (user-country, origin-asn; PDDL, общественное достояние)
+#   vpn.bin, dc.bin        — собираются из списков github.com/X4BNet/lists_vpn (только IPv4)
+# Нет базы или Python — страна по DNS Team Cymru, провайдер по обратному DNS, как раньше.
+GEO_DIR="$BASE_DIR/geo"
+GEO_URL="https://github.com/sapics/ip-location-db/releases/download"
+GEO_VPN_URL="https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output"
+# Чтение MMDB без сторонних пакетов. Команды: lookup ПАПКА IP… | build СПИСОК ФАЙЛ | date ФАЙЛ
+GEO_PY=$(cat <<'PY'
+import sys, os, mmap, struct, ipaddress
+class DB:
+    M = b"\xab\xcd\xefMaxMind.com"
+    def __init__(s, path):
+        with open(path, "rb") as f: s.b = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        i = s.b.rfind(s.M)
+        if i < 0: raise ValueError("not mmdb")
+        s.base = i + len(s.M)
+        m = s.dec(s.base, 0)[0]
+        s.meta, s.n, s.rs, s.v = m, m["node_count"], m["record_size"], m["ip_version"]
+        if s.rs not in (24, 28, 32): raise ValueError("record size")
+        s.base = s.n * s.rs // 4 + 16
+        s.v4 = 0
+        if s.v == 6:
+            for _ in range(96):
+                if s.v4 < s.n: s.v4 = s.rec(s.v4, 0)
+    def rec(s, n, bit):
+        z = s.rs // 4; o = n * z
+        if s.rs == 24: o += bit * 3; return int.from_bytes(s.b[o:o + 3], "big")
+        if s.rs == 32: o += bit * 4; return int.from_bytes(s.b[o:o + 4], "big")
+        x = s.b[o:o + 7]
+        return (((x[3] >> 4) << 24) | int.from_bytes(x[0:3], "big")) if bit == 0 else (((x[3] & 15) << 24) | int.from_bytes(x[4:7], "big"))
+    def dec(s, o, d):
+        if d > 24: raise ValueError("depth")
+        c = s.b[o]; o += 1; t = c >> 5
+        if t == 1:
+            k = (c >> 3) & 3; p = c & 7
+            if k == 3: p = int.from_bytes(s.b[o:o + 4], "big")
+            else: p = ((p << 8 * (k + 1)) | int.from_bytes(s.b[o:o + k + 1], "big")) + (0, 2048, 526336)[k]
+            return s.dec(s.base + p, d + 1)[0], o + k + 1
+        if t == 0: t = 7 + s.b[o]; o += 1
+        z = c & 31
+        if z > 28:
+            k = z - 28; z = int.from_bytes(s.b[o:o + k], "big") + (0, 29, 285, 65821)[k]; o += k
+        if t == 7:
+            r = {}
+            for _ in range(z):
+                k, o = s.dec(o, d + 1); r[k], o = s.dec(o, d + 1)
+            return r, o
+        if t == 11:
+            r = []
+            for _ in range(z):
+                v, o = s.dec(o, d + 1); r.append(v)
+            return r, o
+        if t == 14: return bool(z), o
+        x = s.b[o:o + z]; o += z
+        if t == 2: return x.decode("utf-8", "replace"), o
+        if t in (5, 6, 8, 9, 10): return int.from_bytes(x, "big"), o
+        return None, o
+    def get(s, ip):
+        n, w = (s.v4 if s.v == 6 else 0, 32) if ip.version == 4 else (0, 128)
+        if ip.version == 6 and s.v == 4: return {}
+        a = int(ip)
+        for i in range(w - 1, -1, -1):
+            if n >= s.n: break
+            n = s.rec(n, (a >> i) & 1)
+        if n <= s.n: return {}
+        r = s.dec(s.base + n - s.n - 16, 0)[0]
+        return r if isinstance(r, dict) else {}
+def opn(p):
+    try: return DB(p)
+    except Exception: return None
+def inside(p, ip):
+    try:
+        with open(p, "rb") as f: b = f.read()
+    except OSError: return False
+    a, l, h = int(ip), 0, len(b) // 8
+    while l < h:
+        m = (l + h) // 2
+        if struct.unpack_from("!I", b, m * 8)[0] <= a: l = m + 1
+        else: h = m
+    return l > 0 and a <= struct.unpack_from("!I", b, l * 8 - 4)[0]
+c = sys.argv[1]
+if c == "lookup":
+    d = sys.argv[2]; C = opn(os.path.join(d, "country.mmdb")); A = opn(os.path.join(d, "asn.mmdb"))
+    for q in sys.argv[3:]:
+        try: ip = ipaddress.ip_address(q)
+        except ValueError: continue
+        if ip.version == 6 and ip.ipv4_mapped: ip = ip.ipv4_mapped
+        cc = org = k = ""; n = 0
+        try: cc = str((C.get(ip).get("country") or {}).get("iso_code") or "") if C else ""
+        except Exception: pass
+        try:
+            r = A.get(ip) if A else {}
+            n = int(r.get("autonomous_system_number") or 0); org = " ".join(str(r.get("autonomous_system_organization") or "").split())[:80]
+        except Exception: pass
+        if ip.version == 4: k = "vpn" if inside(os.path.join(d, "vpn.bin"), ip) else "dc" if inside(os.path.join(d, "dc.bin"), ip) else ""
+        if not (len(cc) == 2 and cc.isascii() and cc.isalpha()): cc = ""
+        print("\t".join((q, cc.upper() or "-", str(n or "-"), k or "-", org or "-")))
+elif c == "build":
+    R = []
+    with open(sys.argv[2]) as f:
+        for l in f:
+            l = l.split("#")[0].strip()
+            if l:
+                n = ipaddress.ip_network(l, strict=False)
+                if n.version == 4 and n.prefixlen >= 8: R.append((int(n[0]), int(n[-1])))
+    if len(R) < 1000: sys.exit("too short")
+    R.sort(); O = [list(R[0])]
+    for a, b in R[1:]:
+        if a <= O[-1][1] + 1: O[-1][1] = max(O[-1][1], b)
+        else: O.append([a, b])
+    with open(sys.argv[3], "wb") as f:
+        for a, b in O: f.write(struct.pack("!II", a, b))
+elif c == "date": print(int(DB(sys.argv[2]).meta["build_epoch"]))
+PY
+)
+geo_py() { command -v python3 >/dev/null 2>&1 && timeout 20 python3 -I -c "$GEO_PY" "$@"; }
+geo_on() { [[ -s "$GEO_DIR/country.mmdb" && -s "$GEO_DIR/asn.mmdb" ]] && command -v python3 >/dev/null 2>&1; }
+# IP… → строки «IP \t страна \t номер сети \t vpn|dc \t провайдер»; неизвестное — «-»
+geo_lookup() { (( $# )) && geo_on || return 0; geo_py lookup "$GEO_DIR" "$@" 2>/dev/null || true; }
+geo_hint() { # IP → пояснение для сообщений бота
+  case "$(geo_lookup "$1" | cut -f4)" in vpn) echo "🛡 Это адрес VPN" ;; dc) echo "🛡 Адрес дата-центра: скорее всего VPN или чужой сервер" ;; esac
+}
+geo_get() { # ИМЯ ФАЙЛ — скачать базу и сверить контрольную сумму
+  local want
+  curl -fsSL --proto =https --proto-redir =https --connect-timeout 10 -m 180 --max-filesize 41943040 -o "$2" "$GEO_URL/latest/$1" || return 1
+  want=$(curl -fsSL --proto =https --proto-redir =https --connect-timeout 10 -m 30 --max-filesize 4096 "$GEO_URL/checksum/$1.sha256" | grep -oiE '\b[0-9a-f]{64}\b' | head -n 1) || return 1
+  [[ -n "$want" && "$(sha256sum "$2" | cut -d' ' -f1)" == "${want,,}" ]]
+}
+geo_update() { # не чаще раза в сутки; не вышло — повтор через 3 часа, прежняя база остаётся
+  local t now try ok k first=0
+  command -v python3 >/dev/null 2>&1 || return 0
+  now=$(date +%s)
+  ok=$(stat -c %Y "$GEO_DIR/ok" 2>/dev/null || echo 0); try=$(stat -c %Y "$GEO_DIR/try" 2>/dev/null || echo 0)
+  (( now - ok >= 86400 && now - try >= 10800 )) || return 0
+  mkdir -p "$GEO_DIR" && chmod 700 "$GEO_DIR" || return 0
+  (
+    flock -n 7 || exit 0
+    touch "$GEO_DIR/try"
+    # Нужно около 60 МБ на время обновления
+    (( $(df -Pk "$GEO_DIR" | awk 'NR == 2 { print $4 }') > 204800 )) || exit 0
+    t=$(mktemp -d "$GEO_DIR/new.XXXXXX") || exit 0
+    trap 'rm -rf "$t"' EXIT
+    geo_get user-country.mmdb "$t/country.mmdb" && geo_get origin-asn.mmdb "$t/asn.mmdb" || exit 0
+    # Проверка настоящим поиском: битую или пустую базу не ставим
+    [[ "$(geo_py lookup "$t" 8.8.8.8 2>/dev/null | cut -f2,3)" == US$'\t'15169 ]] || exit 0
+    geo_on || first=1
+    mv -f "$t/country.mmdb" "$t/asn.mmdb" "$GEO_DIR/"
+    for k in vpn:vpn datacenter:dc; do
+      curl -fsSL --proto =https --connect-timeout 10 -m 60 --max-filesize 10485760 -o "$t/l" "$GEO_VPN_URL/${k%:*}/ipv4.txt" \
+        && geo_py build "$t/l" "$t/${k#*:}.bin" 2>/dev/null && mv -f "$t/${k#*:}.bin" "$GEO_DIR/" || true
+    done
+    touch "$GEO_DIR/ok"
+    # Первая установка: страны и провайдеры из старых источников забыть, знакомые страны ящиков собрать заново (login_scan)
+    if (( first )); then : >"$GEO_DIR/rebase"; rm -f "$BASE_DIR/ip-org" "$BASE_DIR/ip-cc"; fi
+  ) 7>"$GEO_DIR/lock" || true
+  return 0
+}
+geo_rebase() { # знакомые страны — по новой базе, без тревог: cc_new_for соберёт их по сетям, откуда уже входили
+  [[ -e "$GEO_DIR/rebase" ]] || return 0
+  if [[ -s "$KNOWN_LOGINS" ]]; then
+    awk '$0 !~ / cc:[A-Z][A-Z]$/' "$KNOWN_LOGINS" >"$KNOWN_LOGINS.tmp" && chmod 600 "$KNOWN_LOGINS.tmp" && mv -f "$KNOWN_LOGINS.tmp" "$KNOWN_LOGINS" || return 0
+  fi
+  rm -f "$GEO_DIR/rebase"
+}
 # ---- Входы в ящики с нового места -------------------------------------------
 LOGIN_STATE="$BASE_DIR/login-since"
 KNOWN_LOGINS="$BASE_DIR/known-logins"
@@ -25042,7 +25256,7 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
 }
 
 # ---- Страна входа ------------------------------------------------------------------
-# Страна по IP берётся из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
+# Страна по IP — из базы на сервере (security/geo.sh). Пока её нет — из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
 # Наружу уходит только сеть (IPv4 — /24, IPv6 — /48), а не полный адрес человека.
 # Почтовая программа (IMAP, POP3, SMTP) с нового места не тревожит, а вот с новой СТРАНЫ — да: утёкший пароль чаще всего всплывает именно так.
 # Тревога один раз на страну для ящика; общий список «доверенных стран» (VPN, поездки) — файл trusted-countries, кнопка «Доверять» в тревоге.
@@ -25050,6 +25264,8 @@ IP_CC_CACHE="$BASE_DIR/ip-cc"
 TRUSTED_CC="$BASE_DIR/trusted-countries"
 ip_country() { # IP → код страны (пусто, если не узнали)
   local ip="$1" net cc q r now
+  cc=$(geo_lookup "$ip" | cut -f2)
+  if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
   now=$(date +%s); net=$(ip_net "$ip")
   cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true)
   if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
@@ -25186,12 +25402,28 @@ auth_ban_tiers() {
   return 0
 }
 
+# Неудачные входы Stalwart по умолчанию в журнал не пишет — включаем запись одного этого события (адрес и имя входа, без пароля).
+# Один раз на сервер; не вышло — повтор через час
+st_log_failed() {
+  local st="$BASE_DIR/log-failed-v" now; now=$(date +%s)
+  [[ "$(cat "$st" 2>/dev/null)" != 1 ]] || return 0
+  (( now - $(stat -c %Y "$st" 2>/dev/null || echo 0) >= 3600 )) || return 0
+  st_has_auth || return 0
+  echo 0 >"$st"
+  if ! st_cli query eventtracinglevel --json 2>/dev/null | jq -e 'select(.event == "auth.failed")' >/dev/null 2>&1; then
+    st_cli create eventtracinglevel --field event=auth.failed --field level=info >/dev/null 2>&1 || return 0
+    st_reload || return 0
+  fi
+  echo 1 >"$st"
+}
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email ccnew cc
   local -a alerts=()
   container_running stalwart-mail || return 0
+  ( geo_update; st_log_failed ) </dev/null >/dev/null 2>&1 &
   exec 7>"$LOGIN_STATE.lock"
   flock -n 7 || return 0
+  geo_rebase || true
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   since=$(cat "$LOGIN_STATE" 2>/dev/null || true)
   echo "$now" >"$LOGIN_STATE"
@@ -25245,7 +25477,7 @@ login_scan() {
     email=$(awk -F'\t' -v n="$acct" '$1 == n { print $2; exit }' <<<"$acc_map")
     if [[ -n "$cc" ]]; then
       max_send "$(mx_msg "🌍" "Вход из новой страны" "📮 <b>$(h "${email:-$acct}")</b>" \
-        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
+        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "$(geo_hint "$ip")" "" \
         "С этим ящиком из этой страны ещё не входили. Едете или сидите через VPN — нажмите «Это я», больше напоминать не буду." \
         "Если это не вы — заблокируйте IP и смените пароль ящика.")" \
         "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip" "🌍 Доверять стране|tcc:$cc")")" >/dev/null || true

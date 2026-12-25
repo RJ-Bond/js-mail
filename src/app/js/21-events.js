@@ -99,6 +99,8 @@ const ccName = (x) => { try { return x.cc && (new Intl.DisplayNames([LANG === "e
 // Чем пишут из ящика (по отправленным письмам): значок, программа, система, когда
 const muaChips = (l) => ((l || []).length ? '<div class="mua"><span class="muted">Пишет из</span>' + l.map((x) => '<span class="lgc" title="Последнее письмо из этой программы — ' + ago(x.ts) + '">' + ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail") + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>").join("") + "</div>" : "");
 const lgPlace = (x) => [ccName(x), x.org].filter(Boolean).map(e).join(" · ");
+// Адрес VPN или дата-центра: страна такого адреса — где стоит сервер, а не где человек
+const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь — где стоит сервер, а не где находится человек">' + ic("shield") + "<b>" + (x.k === "vpn" ? "VPN" : "VPN или хостинг") + "</b></span>" : "");
 const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (k <= 0 ? "сегодня" : k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"; };
 const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
 // Неудачная попытка: адрес, откуда, какие имена пробовали
@@ -107,7 +109,7 @@ function lgFail(x) {
   return '<div class="lgd fl"><span class="tic">' + ic("key") + '</span><div class="t"><div class="a">' + e(x.ip) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
     (pl ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + pl + "</span></div>" : "") +
     '<div class="lgw1">' + (x.who.length ? x.who.map((w) => '<span class="' + (w.real ? "rl" : "") + '" title="' + (w.real ? "Такой ящик есть" : "Такого ящика нет") + '">' + (w.real ? ic("in") : "") + e(w.a) + "</span>").join("") + (rest > 0 ? "<span>ещё " + rest + "</span>" : "") : "<span>имя не указано</span>") + "</div>" +
-    (x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
+    (x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
     '</div><div class="lgx">' + lgWhen(x) + '<span class="lgn bad" title="Неудачных попыток">' + ic("x") + x.n + "</span></div></div>";
 }
 function loginsHtml(d, f) {
@@ -116,10 +118,10 @@ function loginsHtml(d, f) {
   const row = (x) => {
     const v = lgVia(x.via), pr = lgProto(x.via);
     const place = x.inn ? "через сам сервер" : lgPlace(x);
-    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + v[1] + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
+    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
       (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
       (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
-      (x.nw || x.me || x.bl ? '<div class="lgt">' + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
+      (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
       (x.nw || x.bl ? lgBtn(x, x.a) : "") + '</div><div class="lgx">' + lgWhen(x) + (x.n > 1 ? '<span class="lgn" title="Сколько раз входили">' + ic("refresh") + x.n + "</span>" : "") + (x.nw || x.bl || x.inn || x.me ? "" : '<button type="button" class="sec dng ib lgq2" data-lbl="' + e(x.ip) + '" data-la="' + e(x.a) + '" title="Заблокировать IP" aria-label="Заблокировать IP">' + ic("ban") + "</button>") + "</div></div>";
   };
   const F = d.fails || [], fn = F.reduce((a, x) => a + x.n, 0);
@@ -138,6 +140,8 @@ function loginsHtml(d, f) {
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
+    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !((d.mua || {})[x.a] || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.</span></div>" : "") +
+    (d.geo ? '<div class="muted lgq">' + ic("globe") + "<span>Страны и провайдеры — по базе от " + new Date(d.geo * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU") + ". Поиск идёт на вашем сервере, адреса наружу не отправляются.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }
 // Подтверждение блокировки: срок и предупреждение, если с адреса уже входили с верным паролем

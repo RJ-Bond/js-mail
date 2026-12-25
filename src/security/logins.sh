@@ -139,7 +139,7 @@ scan_unban() { # $1 — свежие строки security.scan-ban из жур�
 }
 
 # ---- Страна входа ------------------------------------------------------------------
-# Страна по IP берётся из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
+# Страна по IP — из базы на сервере (security/geo.sh). Пока её нет — из DNS-сервиса Team Cymru (без ключей и внешних API) и запоминается на месяц по сети /24 (IPv6 — по префиксу).
 # Наружу уходит только сеть (IPv4 — /24, IPv6 — /48), а не полный адрес человека.
 # Почтовая программа (IMAP, POP3, SMTP) с нового места не тревожит, а вот с новой СТРАНЫ — да: утёкший пароль чаще всего всплывает именно так.
 # Тревога один раз на страну для ящика; общий список «доверенных стран» (VPN, поездки) — файл trusted-countries, кнопка «Доверять» в тревоге.
@@ -147,6 +147,8 @@ IP_CC_CACHE="$BASE_DIR/ip-cc"
 TRUSTED_CC="$BASE_DIR/trusted-countries"
 ip_country() { # IP → код страны (пусто, если не узнали)
   local ip="$1" net cc q r now
+  cc=$(geo_lookup "$ip" | cut -f2)
+  if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
   now=$(date +%s); net=$(ip_net "$ip")
   cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true)
   if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
@@ -283,12 +285,28 @@ auth_ban_tiers() {
   return 0
 }
 
+# Неудачные входы Stalwart по умолчанию в журнал не пишет — включаем запись одного этого события (адрес и имя входа, без пароля).
+# Один раз на сервер; не вышло — повтор через час
+st_log_failed() {
+  local st="$BASE_DIR/log-failed-v" now; now=$(date +%s)
+  [[ "$(cat "$st" 2>/dev/null)" != 1 ]] || return 0
+  (( now - $(stat -c %Y "$st" 2>/dev/null || echo 0) >= 3600 )) || return 0
+  st_has_auth || return 0
+  echo 0 >"$st"
+  if ! st_cli query eventtracinglevel --json 2>/dev/null | jq -e 'select(.event == "auth.failed")' >/dev/null 2>&1; then
+    st_cli create eventtracinglevel --field event=auth.failed --field level=info >/dev/null 2>&1 || return 0
+    st_reload || return 0
+  fi
+  echo 1 >"$st"
+}
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email ccnew cc
   local -a alerts=()
   container_running stalwart-mail || return 0
+  ( geo_update; st_log_failed ) </dev/null >/dev/null 2>&1 &
   exec 7>"$LOGIN_STATE.lock"
   flock -n 7 || return 0
+  geo_rebase || true
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   since=$(cat "$LOGIN_STATE" 2>/dev/null || true)
   echo "$now" >"$LOGIN_STATE"
@@ -342,7 +360,7 @@ login_scan() {
     email=$(awk -F'\t' -v n="$acct" '$1 == n { print $2; exit }' <<<"$acc_map")
     if [[ -n "$cc" ]]; then
       max_send "$(mx_msg "🌍" "Вход из новой страны" "📮 <b>$(h "${email:-$acct}")</b>" \
-        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "" \
+        "🏳️ $(cc_flag "$cc") $(h "$(cc_name "$cc")")  ·  IP <code>$ip</code>${org:+ · $(h "$org")}" "🔌 $(listener_name "$lst")" "$(geo_hint "$ip")" "" \
         "С этим ящиком из этой страны ещё не входили. Едете или сидите через VPN — нажмите «Это я», больше напоминать не буду." \
         "Если это не вы — заблокируйте IP и смените пароль ящика.")" \
         "$(kb "$(kb_row "🚫 Заблокировать IP|ask:block:$ip" "🔐 Новый пароль|ask:mbpass:${email:-$acct}")" "$(kb_row "✅ Это я|okl:${email:-$acct}:$ip" "🌍 Доверять стране|tcc:$cc")")" >/dev/null || true

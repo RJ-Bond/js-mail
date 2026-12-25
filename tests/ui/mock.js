@@ -185,14 +185,14 @@
     allowed: [{ id: "a1", ip: "192.168.0.0/16", note: "", sys: true, ts: now - 864000 }, { id: "a2", ip: "203.0.113.10", note: "Офис", sys: false, ts: now - 86400 }] });
   R.adm_restore = (a) => (a.op === "snaps" ? { list: Array.from({ length: 17 }, (_, i) => ({ id: "a1b2c3" + (10 + i), ts: now - 86400 * i - 3600 * 5, size: 4.1e9 - i * 3e7, add: 4e7 + (i % 5) * 1e7 })).filter((_, i) => i !== 6) }
     : a.op === "status" ? { st: P.has("rsrun") ? { st: "run", addr: "anna@example.com", msg: "Копирую письма", n: 120, tot: 480, upd: now } : null } : { ok: true, message: "Восстановление началось" });
-  R.adm_logins = (a) => ({ mua: { "admin@example.com": [{ n: "Thunderbird", os: "Windows", k: "pc", ts: now - 7200 }, { n: "Apple Mail", os: "iPhone", k: "phone", ts: now - 90000 }], "anna@example.com": [{ n: "Outlook", os: "Mac", k: "pc", ts: now - 9000 }] }, d: a.d === 3 ? 3 : 1, fails: [
+  R.adm_logins = (a) => ({ geo: now - 3600, mua: { "admin@example.com": [{ n: "Thunderbird", os: "Windows", k: "pc", ts: now - 7200 }, { n: "Apple Mail", os: "iPhone", k: "phone", ts: now - 90000 }], "anna@example.com": [{ n: "Outlook", os: "Mac", k: "pc", ts: now - 9000 }] }, d: a.d === 3 ? 3 : 1, fails: [
     { ts: now - 600, ip: "203.0.113.77", via: "imaps", n: 38, an: 12, who: [{ a: "admin@example.com", real: true }, { a: "test" }, { a: "support" }, { a: "postmaster@example.com" }, { a: "sales" }], cc: "SA", cn: "SA", org: "Example Cloud", bl: true },
     { ts: now - 5000, ip: "192.0.2.200", via: "submissions", n: 4, an: 1, who: [{ a: "anna@example.com", real: true }], cc: "RU", cn: "Россия", org: "Example Telecom" },
     { ts: now - 9100, ip: "198.51.100.88", via: "smtp", n: 2, an: 0, who: [], cc: "US", cn: "США", org: "" }, { ts: now - 9900, ip: "172.19.0.3", via: "http", n: 1, an: 1, who: [{ a: "info@example.com", real: true }], inn: true }], list: [
     { ts: now - 120, a: "admin@example.com", ip: "198.51.100.23", via: "imaps", n: 27, cc: "RU", cn: "Россия", org: "Example Telecom", me: true },
     { ts: now - 900, a: "admin", ip: "172.18.0.1", via: "http", n: 14, inn: true },
-    { ts: now - 4000, a: "anna@example.com", ip: "203.0.113.52", via: "imaps", n: 165, cc: "RU", cn: "Россия", org: "Пример Мобайл" },
-    { ts: now - 9000, a: "anna@example.com", ip: "192.0.2.121", via: "submissions", n: 2, cc: "NL", cn: "Нидерланды", org: "", nw: true },
+    { ts: now - 4000, a: "anna@example.com", ip: "203.0.113.52", via: "imaps", n: 165, cc: "RU", cn: "Россия", org: "Пример Мобайл", pw: "Телефон Анны" },
+    { ts: now - 9000, a: "anna@example.com", ip: "192.0.2.121", via: "submissions", n: 2, cc: "NL", cn: "Нидерланды", org: "Example Hosting", k: "dc", nw: true },
     { ts: now - 20000, a: "admin", ip: "172.18.0.7", via: "http", n: 4, inn: true },
     { ts: now - 70000, a: "admin@example.com", ip: "172.19.0.3", via: "http", n: 2, inn: true }] });
   R.adm_whatsnew = () => ({ cur: "__JSV__", newv: "9.9.0", bak: "1.0.0", rts: now - 86400 * 3, notes: [{ v: "9.9.0", items: ["Очередь отправки и «Где письмо?» в мини-приложении", "Блокировки IP и свои адреса", "Восстановление одного ящика из бэкапа"] }] });
