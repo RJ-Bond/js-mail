@@ -220,7 +220,7 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 @media (min-width:900px){
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
-  #pflook{columns:2;column-gap:36px}#pflook .seg,#pflook .accs,#pflook .skins,#pflook>.muted{break-inside:avoid}#pflook .lbl{break-after:avoid}
+  #pflook{columns:2;column-gap:14px}#pflook>.card{break-inside:avoid}
   body.split #pflook{columns:1}
 }
 /* Почта, письмо не выбрано */
