@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.67"
+JS_VERSION="1.36.68"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6108,7 +6108,7 @@ body:has(#tabs[hidden]){--sbw:0px}
 .sprog:not(.fold):not(.showok) .spi.ok{display:none}
 .sprog .spmore{display:flex;align-items:center;gap:8px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:13.5px;text-align:left}
 .sprog .spmore span{flex:1}.sprog .spmore .ico{margin:0}.sprog .spmore .chev{transition:transform .2s}.sprog.showok .spmore .chev{transform:rotate(90deg)}
-.pftabs button{position:relative}.pftabs .cnt{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-style:normal;font-weight:700}
+.pftabs .cnt{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-style:normal;font-weight:700}
 .li>.pfadd{flex:none;margin-left:auto}
 /* «Откуда входили»: провайдер и давность — сверху, адрес и полоска — снизу, ничего не обрезается */
 #pflm .lmr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n a" "s b";row-gap:4px}
@@ -7402,6 +7402,24 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lnkc.webc{background:color-mix(in srgb,var(--in,#2f7bf5) 14%,var(--card));color:var(--in,#2f7bf5)}
 .lnkc.me{background:var(--acc);color:var(--card)}
 .lnkc.me .ico{color:var(--card)}
+/* Где входил: последний вход — плашкой со значком, другие способы — кружками; свежий вход зелёный, старый жёлтый */
+.lgs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
+.lgc{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:99px;background:rgba(127,127,127,.12);color:var(--mute);font-size:12px;line-height:1.35;white-space:nowrap}
+.lgc b{color:var(--ink);font-weight:650}.lgc .ico{width:13px;height:13px;margin:0}
+.lgc .mxi,.lgi .mxi{width:14px;height:14px;vertical-align:0;pointer-events:none}
+.lgc.on{background:color-mix(in srgb,var(--ok) 13%,var(--card))}.lgc.on .ico{color:var(--ok)}
+.lgc.old{background:color-mix(in srgb,var(--warn) 13%,var(--card))}.lgc.old .ico{color:var(--warn)}
+.lgi{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:50%;background:rgba(127,127,127,.12);color:var(--mute)}
+.lgi .ico{width:13px;height:13px;margin:0}
+.btab .lgs{margin-top:0;flex-wrap:nowrap}.bxs .lgs{justify-content:center}
+/* Карточка ящика: способы входа по времени, соединены линией */
+.lgl{position:relative;margin-top:8px}
+.lgr{position:relative;display:flex;align-items:center;gap:12px;padding:8px 0}
+.lgr .t{flex:1;min-width:0}.lgr .a{font-weight:600}.lgr .tic{position:relative;z-index:1;margin:0}
+.lgr:not(:last-child)::after{content:"";position:absolute;left:14px;top:50%;height:100%;width:2px;background:var(--line)}
+.lgr .tic .mxi{width:18px;height:18px;vertical-align:0}
+.lgw{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(127,127,127,.12);color:var(--ink);white-space:nowrap}
+.lgw.on{background:color-mix(in srgb,var(--ok) 15%,var(--card))}.lgw.old{background:color-mix(in srgb,var(--warn) 15%,var(--card))}
 /* Админка: группы плиток на «Обзоре» */
 /* «Что не так?» — цветная шапка по серьёзности */
 .whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
@@ -7936,16 +7954,26 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 #lgo.sec{background:var(--card);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
 #lgo.sec:hover{background:var(--tint)}
 /* Профиль: разделы вкладками; на телефоне — значок над короткой подписью, все пять в ряд */
-.pftabs{display:flex;margin:4px 0 14px}
+.pftabs{display:flex;gap:2px;margin:4px 0 14px;padding:4px;border-radius:20px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);position:sticky;top:var(--pft,62px);z-index:5}
+.pftabs button,.pftabs button.on{background:none!important;border-color:transparent!important;box-shadow:none;border-radius:16px;position:relative;z-index:1;transition:color .2s}
+.pftabs button{color:var(--mute);font-weight:600}.pftabs button.on{color:#fff}
+.pfti{position:absolute;left:0;top:0;border-radius:16px;background:color-mix(in srgb,var(--accb,var(--acc)) 94%,#000);box-shadow:0 6px 14px -8px var(--glow);transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.pfti{transition:none}}
+.pftabs .cnt.wrn{background:#fbbf24!important;color:#3b2300;opacity:1}
+.pfpane .card{scroll-margin-top:140px}
+/* Строки без заголовка: пустоту сверху и снизу карточки убираем */
+.pfli>.list:first-child{margin-top:-8px}.pfli>.list:last-child{margin-bottom:-8px}
 .pftabs .ptl{display:none}
 .pfpane:not(.on),.pfpane>.pfgl{display:none}
-@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:2px;right:6px}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}
   /* Шапка ниже: аватар меньше, три цифры одной строкой */
   .pfh button.pfav{width:64px;height:64px;padding:6px}.pfh .pfav .av{width:52px;height:52px;font-size:19px}
+  .pfh .pfcam{width:20px;height:20px;right:-3px;bottom:-3px}.pfcam .ico{width:11px;height:11px}
   .pfh .pfk{display:flex;justify-content:space-between;gap:6px;margin-top:0;padding:7px 12px;border-radius:12px;background:var(--card)}
   .pfh .pfk>div{display:flex;align-items:baseline;gap:4px;padding:0;border:0;box-shadow:none;background:none;border-radius:0}
   .pfh .pfk b{font-size:14px;overflow:visible}.pfh .pfk span{font-size:11.5px;white-space:nowrap}}
 @media (min-width:900px){
+  .pftabs{width:fit-content;max-width:100%}
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
   #pflook{columns:2;column-gap:14px}#pflook>.card{break-inside:avoid}
@@ -8210,6 +8238,12 @@ body:has(.auth) #bgd{display:none}
 .atr:hover{background:var(--tint)}.atr>small{flex:none}
 .atr>i{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:11px;font-weight:700;overflow:hidden}
 .mtm{font-variant-numeric:tabular-nums}
+/* Закреплённые вкладки на телефоне: под полоской с именем — матовая подложка, текст не мелькает в просветах */
+@media (max-width:899px){
+  .pfmini::before{content:"";position:absolute;left:-14px;right:-14px;top:-8px;height:58px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}
+  .pfmini.on::before{opacity:1}
+  .pfmini .pfmb{position:relative}
+}
 /* ===== Лента «Мои ящики»: переключатель, карточки, вкладки, кружки (PREF.mbv) ===== */
 .myaccs{position:relative;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:6px 3px;margin:0 -3px 6px}
 .myaccs::-webkit-scrollbar{display:none}
@@ -9237,13 +9271,33 @@ function seenBest(s) {
   c.sort((a, b) => b[0] - a[0]);
   return c[0] || null;
 }
-function seenHtml(s, own) {
+// Все входы в ящик, свежие первыми: [значок, коротко, полностью, когда, подробности]
+function seenList(s) {
   const r = [];
-  if (s && s.mail && s.mail.ts) r.push(["mail", "Почтовая программа", ago(s.mail.ts) + " · " + (VIA[s.mail.via] || s.mail.via || "") + (s.mail.ip ? " · IP " + s.mail.ip : "")]);
-  if (s && s.app) r.push(["phone", "Мини-приложение MAX", ago(s.app)]);
-  if (s && s.web) r.push(["globe", "Сайт почты", ago(s.web)]);
+  if (s && s.mail && s.mail.ts) {
+    const v = s.mail.via || "", w = v === "http", o = /^submission/.test(v);
+    r.push([w ? "cloud" : o ? "send" : "mail", w ? "Веб-почта" : o ? "Отправка" : "Программа", w ? "Веб-почта и облако" : "Почтовая программа", s.mail.ts, (w ? "" : VIA[v] || v) + (s.mail.ip ? (w ? "" : " · ") + "IP " + s.mail.ip : "")]);
+  }
+  if (s && s.app) r.push(["max", "MAX", "Мини-приложение MAX", s.app, ""]);
+  if (s && s.web) r.push(["globe", "Сайт", "Сайт почты", s.web, ""]);
+  return r.sort((a, b) => b[3] - a[3]);
+}
+const seenIc = (k) => (k === "max" ? '<span class="mxi"></span>' : ic(k));
+// Свежесть входа: сутки — зелёный, месяц — обычный, дальше — жёлтый
+const seenAge = (ts) => { const d = Date.now() / 1000 - ts; return d < 86400 ? "on" : d < 30 * 86400 ? "" : "old"; };
+// Список ящиков: откуда входили последний раз и когда; остальные способы — значками рядом
+function seenChips(s) {
+  const l = seenList(s);
+  if (!l.length) return '<div class="lgs"><span class="lgc old">' + ic("clock") + "<span>ещё не заходил</span></span></div>";
+  const b = l[0];
+  return '<div class="lgs"><span class="lgc ' + seenAge(b[3]) + '" title="' + e(b[2]) + '">' + seenIc(b[0]) + "<b>" + b[1] + "</b><span>" + ago(b[3]) + "</span></span>" +
+    l.slice(1).map((x) => '<span class="lgi" title="' + e(x[2]) + '" role="img" aria-label="' + e(x[2]) + '">' + seenIc(x[0]) + "</span>").join("") + "</div>";
+}
+function seenHtml(s, own) {
+  const r = seenList(s);
   if (!r.length) return '<div class="muted">' + (own ? "Входов пока не было." : "Пользователь ещё ни разу не входил в ящик.") + "</div>";
-  return r.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic(x[0]) + '</span><div class="t"><div class="a">' + x[1] + '</div><div class="muted">' + e(x[2]) + "</div></div></div>").join("");
+  return '<div class="lgl">' + r.map((x, i) => '<div class="lgr' + (i ? "" : " top") + '"><span class="tic">' + seenIc(x[0]) + '</span><div class="t"><div class="a">' + x[2] + "</div>" + (x[4] ? '<div class="muted">' + e(x[4]) + "</div>" : "") +
+    '</div><span class="lgw ' + seenAge(x[3]) + '">' + ago(x[3]) + "</span></div>").join("") + "</div>";
 }
 // Официальный значок MAX: подсказка при наведении, «MAX» при нажатии
 const MXI = (n, cls) => '<span class="mxi' + (cls ? " " + cls : "") + '" title="' + (n ? "MAX · " + e(n) : "MAX") + '" role="img" aria-label="MAX"' + (n ? ' data-mxn="' + e(n) + '"' : "") + "></span>";
@@ -10104,6 +10158,7 @@ Object.assign(EN, {
   "Быстрее всех растут": "Growing fastest",
   "Бэкапы не настроены — если с сервером что-то случится, почту не вернуть": "Backups are not set up — if something happens to the server, the mail cannot be recovered",
   "В очереди": "In queue",
+  "Веб-почта и облако": "Webmail and cloud", "Программа": "Mail app", "Отправка": "Sending", "Где входил": "Sign-ins", "ещё не заходил": "never signed in",
   "Веб-почта": "Webmail",
   "Вернуть": "Roll back",
   "Все администраторы": "All administrators",
@@ -10969,12 +11024,12 @@ function boxTable(list) {
   const th = (k, t) => '<th data-s="' + k + '">' + t + (BSORT.k === k ? ic(BSORT.d > 0 ? "up" : "down") : "") + "</th>";
   return '<table class="btab"><thead><tr><th class="cb"><input type="checkbox" id="ball" aria-label="Выбрать все"></th>' + th("a", "Ящик") + th("u", "Место") + th("g", "Рост за месяц").replace("<th ", '<th class="bgr" ') + th("s", "Последний вход") + '<th class="rhc" aria-label="Действия"></th></tr></thead><tbody>' +
     l.map((b) => {
-      const p = pct(b.used, b.q), sb = seenBest(b.seen);
+      const p = pct(b.used, b.q);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
         '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bqr"><div class="bar bq"><i class="' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "ok") + '" style="width:' + Math.max(2, p) + '%"></i></div><b class="bqp ' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "") + '">' + p + '%</b></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + "</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td class=\"bgr\">" + growHtml(b) + "</td>" +
-        "<td>" + (sb ? '<span class="bsn ' + ((Date.now() / 1000 - sb[0]) < 86400 ? "on" : (Date.now() / 1000 - sb[0]) < 30 * 86400 ? "" : "old") + '"></span>' + ago(sb[0]) : '<span class="bsn old"></span><span style="color:var(--warn)">не заходил</span>') + "</td>" +
+        "<td>" + seenChips(b.seen) + "</td>" +
         // «Не отправляет» — у адреса; в последней колонке только быстрые действия при наведении
         '<td class="rhc">' +
         // Быстрые действия появляются при наведении на строку
@@ -11953,7 +12008,7 @@ async function vBoxes(d0) {
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
       '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + (b.user ? " " + MXI(b.user) : "") + lnkChip(b) + "</div>" +
       '<div class="muted">' + (b.used ? fmtB(b.used) : "пусто") + (b.q > 0 ? " из " + fmtB(b.q) : " · без ограничения") + (b.name ? " · " + e(b.name) : "") + "</div>" +
-      '<div class="muted">' + (seenBest(b.seen) ? "вход " + ago(seenBest(b.seen)[0]) : '<span style="color:var(--warn)">не заходил</span>') + "</div></div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
+      seenChips(b.seen) + "</div>" + fillRing(p, !(b.q > 0)) + "</div></div>";
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
   h += "</div></div>";
@@ -12051,7 +12106,7 @@ async function boxSheet(a, quiet) {
   const m = page('<div class="card"><div style="display:flex;gap:12px;align-items:center">' + avatar(b.name, b.a) + '<div style="min-width:0"><h3 style="margin:0;word-break:break-all">' + e(b.a) + '</h3><div class="muted">' + e(b.name || "") + (b.user ? " " + MXI(b.user) : "") + "</div></div></div>" +
     (b.q > 0 ? '<div class="bar"><i class="' + barCls(p) + '" style="width:' + p + '%"></i></div>' : "") +
     '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · " + b.unread + " непрочитанных" : "") + "</div>" +
-    '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Последний вход" + (seenBest(b.seen) ? ' <span class="muted" style="font-weight:400">· ' + ago(seenBest(b.seen)[0]) + "</span>" : "") + "</h2>" + seenHtml(b.seen) + "</div>" +
+    '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + "</div>" +
     ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
     '<div class="agrid">' +
     '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
@@ -13840,10 +13895,10 @@ function boxUsage(d) {
 function boxCards(list) {
   const R = 33, C = 2 * Math.PI * R;
   return '<div class="bxks">' + list.map((b) => {
-    const p = pct(b.used, b.q), s = seenBest(b.seen), inf = !(b.q > 0), old = s ? Date.now() / 1000 - s[0] : 0;
+    const p = pct(b.used, b.q), inf = !(b.q > 0);
     return '<div class="bxk" data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '" role="button" tabindex="0"><span class="bxr c-' + (p >= 90 ? "bad" : p >= 80 ? "warn" : "ok") + '"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="' + R + '"/>' + (inf ? "" : '<circle class="rg" cx="36" cy="36" r="' + R + '" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + ((Math.max(2, p) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 36 36)"/>') + "</svg>" + avatar(b.name, b.a, b.ph) + "</span>" +
       '<b class="bxa">' + e(b.a) + "</b>" + (b.name ? '<div class="bxn">' + e(b.name) + "</div>" : "") + '<div class="bxch">' + (b.send ? "" : '<span class="pill bad">не отправляет</span>') + (b.user ? MXI(b.user) : "") + lnkChip(b) + "</div>" +
-      '<div class="bxm"><b>' + fmtB(b.used) + "</b>" + (inf ? " · без ограничения" : " из " + fmtB(b.q)) + '</div><div class="bxs"><span class="bsn ' + (s ? (old < 86400 ? "on" : old < 30 * 86400 ? "" : "old") : "old") + '"></span>' + (s ? ago(s[0]) : "не заходил") + "</div>" +
+      '<div class="bxm"><b>' + fmtB(b.used) + "</b>" + (inf ? " · без ограничения" : " из " + fmtB(b.q)) + '</div><div class="bxs">' + seenChips(b.seen) + "</div>" +
       '<div class="bxq"><button type="button" class="sec ib" data-kp="' + e(b.a) + '" title="Новый пароль" aria-label="Новый пароль">' + ic("key") + '</button><button type="button" class="sec ib" data-kq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер ящика">' + ic("gauge") + '</button><button type="button" class="sec ib" data-kv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button></div></div>";
   }).join("") + "</div>";
 }
@@ -15516,6 +15571,26 @@ function pfMini(M) {
   B.onclick = () => window.scrollTo({ top: 0, behavior: RMO() ? "auto" : "smooth" });
 }
 
+// Плашка под выбранной вкладкой: переезжает к нажатой; now — сразу, без движения (открытие, поворот экрана)
+function pfInd(M, now) {
+  const T = M.querySelector(".pftabs"), I = T && T.querySelector(".pfti"), b = T && T.querySelector("[data-pft].on");
+  if (!I || !b || !b.offsetWidth) return;
+  // Закреплённые вкладки — сразу под шапкой приложения (на компьютере — под полоской с именем)
+  const H = document.querySelector("header"), hh = H && getComputedStyle(H).position === "sticky" ? H.offsetHeight : 0;
+  T.style.setProperty("--pft", Math.max(58, hh + 4) + "px");
+  if (now) I.style.transition = "none";
+  I.style.width = b.offsetWidth + "px"; I.style.height = b.offsetHeight + "px";
+  I.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
+  if (now) { void I.offsetWidth; I.style.transition = ""; }
+}
+// Вкладку сменили, когда панель закреплена: показать новый раздел с начала
+function pfTop(M) {
+  const T = M.querySelector(".pftabs"), P = M.querySelector(".pfpane.on");
+  if (!T || !P) return;
+  const y = P.getBoundingClientRect().top - (parseFloat(getComputedStyle(T).top) || 0) - T.offsetHeight - 10;
+  if (y < 0) window.scrollBy(0, y);
+}
+
 let PFTAB = "me";
 async function vProf() {
   const pa = PREVIEW ? { addr: PREVIEW.a } : {};
@@ -15560,6 +15635,8 @@ async function vProf() {
     pfRow("rec", "mail", "Запасной адрес", p.rec ? e(p.rec) + (p.recok ? " · подтверждён" : " · не подтверждён") : null, p.recok ? "#10b981" : "var(--warn)", "· нужен, если забудете пароль") +
     pfRow("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) + " · для уведомлений и поздравлений" : null, "#0ea5e9", "· сейчас " + e(tzName(""))) + "</div></div>";
   const si = secItems(d, x, p, !PREVIEW), nbad = si.filter((i) => !i[0]).length;
+  // Красное — то, что похоже на чужой доступ (пересылка наружу, много адресов); остальное — жёлтое
+  const sev = si.some((i) => !i[0] && (i[4] === "fwd" || i[4] === "log")) ? "bad" : "wrn";
   const Rsec = secHtml(si);
   const Rweb = PREVIEW ? "" : '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
   const Rlm = PREVIEW ? "" : '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
@@ -15588,7 +15665,7 @@ async function vProf() {
       tgl("sd", "Сводка спама", "раз в день в 9:00, если что-то попало в «Спам»", wp.sd !== false, "spam") +
       '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
       '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>') + "</div>";
-  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt bad">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
+  h += '<div class="seg ptabs pftabs" role="tablist"><b class="pfti" aria-hidden="true"></b>' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt ' + sev + '">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
     pane("me", Lme, pfSpace(d) + statsHtml(st, d)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
   if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
@@ -15598,8 +15675,14 @@ async function vProf() {
     const r = M.querySelector(".pfrg .on"); if (r) r.setAttribute("stroke-dasharray", r.dataset.da);
   }));
   pfMini(M);
-  const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); };
-  M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); }));
+  const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); pfInd(M); };
+  M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); pfTop(M); }));
+  pfInd(M, true);
+  if (window.ResizeObserver) {
+    if (pfInd.o) pfInd.o.disconnect();
+    pfInd.o = new ResizeObserver(() => pfInd(M, true));
+    M.querySelectorAll(".pftabs, [data-pft]").forEach((y) => pfInd.o.observe(y));
+  }
   // Вход паролем на сайте: ссылка на бота, где включаются уведомления
   if ($("#pfbot")) pre("winfo").then((r) => { const b = $("#pfbot"); if (b && r.bot) { b.querySelector("a").href = r.bot; b.hidden = false; } }).catch(() => null);
   moreRows($("#mylog"), 3);

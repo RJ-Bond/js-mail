@@ -184,6 +184,7 @@ Object.assign(EN, {
   "Быстрее всех растут": "Growing fastest",
   "Бэкапы не настроены — если с сервером что-то случится, почту не вернуть": "Backups are not set up — if something happens to the server, the mail cannot be recovered",
   "В очереди": "In queue",
+  "Веб-почта и облако": "Webmail and cloud", "Программа": "Mail app", "Отправка": "Sending", "Где входил": "Sign-ins", "ещё не заходил": "never signed in",
   "Веб-почта": "Webmail",
   "Вернуть": "Roll back",
   "Все администраторы": "All administrators",

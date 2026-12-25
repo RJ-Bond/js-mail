@@ -8,13 +8,33 @@ function seenBest(s) {
   c.sort((a, b) => b[0] - a[0]);
   return c[0] || null;
 }
-function seenHtml(s, own) {
+// Все входы в ящик, свежие первыми: [значок, коротко, полностью, когда, подробности]
+function seenList(s) {
   const r = [];
-  if (s && s.mail && s.mail.ts) r.push(["mail", "Почтовая программа", ago(s.mail.ts) + " · " + (VIA[s.mail.via] || s.mail.via || "") + (s.mail.ip ? " · IP " + s.mail.ip : "")]);
-  if (s && s.app) r.push(["phone", "Мини-приложение MAX", ago(s.app)]);
-  if (s && s.web) r.push(["globe", "Сайт почты", ago(s.web)]);
+  if (s && s.mail && s.mail.ts) {
+    const v = s.mail.via || "", w = v === "http", o = /^submission/.test(v);
+    r.push([w ? "cloud" : o ? "send" : "mail", w ? "Веб-почта" : o ? "Отправка" : "Программа", w ? "Веб-почта и облако" : "Почтовая программа", s.mail.ts, (w ? "" : VIA[v] || v) + (s.mail.ip ? (w ? "" : " · ") + "IP " + s.mail.ip : "")]);
+  }
+  if (s && s.app) r.push(["max", "MAX", "Мини-приложение MAX", s.app, ""]);
+  if (s && s.web) r.push(["globe", "Сайт", "Сайт почты", s.web, ""]);
+  return r.sort((a, b) => b[3] - a[3]);
+}
+const seenIc = (k) => (k === "max" ? '<span class="mxi"></span>' : ic(k));
+// Свежесть входа: сутки — зелёный, месяц — обычный, дальше — жёлтый
+const seenAge = (ts) => { const d = Date.now() / 1000 - ts; return d < 86400 ? "on" : d < 30 * 86400 ? "" : "old"; };
+// Список ящиков: откуда входили последний раз и когда; остальные способы — значками рядом
+function seenChips(s) {
+  const l = seenList(s);
+  if (!l.length) return '<div class="lgs"><span class="lgc old">' + ic("clock") + "<span>ещё не заходил</span></span></div>";
+  const b = l[0];
+  return '<div class="lgs"><span class="lgc ' + seenAge(b[3]) + '" title="' + e(b[2]) + '">' + seenIc(b[0]) + "<b>" + b[1] + "</b><span>" + ago(b[3]) + "</span></span>" +
+    l.slice(1).map((x) => '<span class="lgi" title="' + e(x[2]) + '" role="img" aria-label="' + e(x[2]) + '">' + seenIc(x[0]) + "</span>").join("") + "</div>";
+}
+function seenHtml(s, own) {
+  const r = seenList(s);
   if (!r.length) return '<div class="muted">' + (own ? "Входов пока не было." : "Пользователь ещё ни разу не входил в ящик.") + "</div>";
-  return r.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic(x[0]) + '</span><div class="t"><div class="a">' + x[1] + '</div><div class="muted">' + e(x[2]) + "</div></div></div>").join("");
+  return '<div class="lgl">' + r.map((x, i) => '<div class="lgr' + (i ? "" : " top") + '"><span class="tic">' + seenIc(x[0]) + '</span><div class="t"><div class="a">' + x[2] + "</div>" + (x[4] ? '<div class="muted">' + e(x[4]) + "</div>" : "") +
+    '</div><span class="lgw ' + seenAge(x[3]) + '">' + ago(x[3]) + "</span></div>").join("") + "</div>";
 }
 // Официальный значок MAX: подсказка при наведении, «MAX» при нажатии
 const MXI = (n, cls) => '<span class="mxi' + (cls ? " " + cls : "") + '" title="' + (n ? "MAX · " + e(n) : "MAX") + '" role="img" aria-label="MAX"' + (n ? ' data-mxn="' + e(n) + '"' : "") + "></span>";

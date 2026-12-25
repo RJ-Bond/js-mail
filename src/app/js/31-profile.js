@@ -185,6 +185,26 @@ function pfMini(M) {
   B.onclick = () => window.scrollTo({ top: 0, behavior: RMO() ? "auto" : "smooth" });
 }
 
+// Плашка под выбранной вкладкой: переезжает к нажатой; now — сразу, без движения (открытие, поворот экрана)
+function pfInd(M, now) {
+  const T = M.querySelector(".pftabs"), I = T && T.querySelector(".pfti"), b = T && T.querySelector("[data-pft].on");
+  if (!I || !b || !b.offsetWidth) return;
+  // Закреплённые вкладки — сразу под шапкой приложения (на компьютере — под полоской с именем)
+  const H = document.querySelector("header"), hh = H && getComputedStyle(H).position === "sticky" ? H.offsetHeight : 0;
+  T.style.setProperty("--pft", Math.max(58, hh + 4) + "px");
+  if (now) I.style.transition = "none";
+  I.style.width = b.offsetWidth + "px"; I.style.height = b.offsetHeight + "px";
+  I.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
+  if (now) { void I.offsetWidth; I.style.transition = ""; }
+}
+// Вкладку сменили, когда панель закреплена: показать новый раздел с начала
+function pfTop(M) {
+  const T = M.querySelector(".pftabs"), P = M.querySelector(".pfpane.on");
+  if (!T || !P) return;
+  const y = P.getBoundingClientRect().top - (parseFloat(getComputedStyle(T).top) || 0) - T.offsetHeight - 10;
+  if (y < 0) window.scrollBy(0, y);
+}
+
 let PFTAB = "me";
 async function vProf() {
   const pa = PREVIEW ? { addr: PREVIEW.a } : {};
@@ -229,6 +249,8 @@ async function vProf() {
     pfRow("rec", "mail", "Запасной адрес", p.rec ? e(p.rec) + (p.recok ? " · подтверждён" : " · не подтверждён") : null, p.recok ? "#10b981" : "var(--warn)", "· нужен, если забудете пароль") +
     pfRow("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) + " · для уведомлений и поздравлений" : null, "#0ea5e9", "· сейчас " + e(tzName(""))) + "</div></div>";
   const si = secItems(d, x, p, !PREVIEW), nbad = si.filter((i) => !i[0]).length;
+  // Красное — то, что похоже на чужой доступ (пересылка наружу, много адресов); остальное — жёлтое
+  const sev = si.some((i) => !i[0] && (i[4] === "fwd" || i[4] === "log")) ? "bad" : "wrn";
   const Rsec = secHtml(si);
   const Rweb = PREVIEW ? "" : '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
   const Rlm = PREVIEW ? "" : '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
@@ -257,7 +279,7 @@ async function vProf() {
       tgl("sd", "Сводка спама", "раз в день в 9:00, если что-то попало в «Спам»", wp.sd !== false, "spam") +
       '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
       '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>') + "</div>";
-  h += '<div class="seg ptabs pftabs" role="tablist">' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt bad">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
+  h += '<div class="seg ptabs pftabs" role="tablist"><b class="pfti" aria-hidden="true"></b>' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt ' + sev + '">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
     pane("me", Lme, pfSpace(d) + statsHtml(st, d)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
   if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
@@ -267,8 +289,14 @@ async function vProf() {
     const r = M.querySelector(".pfrg .on"); if (r) r.setAttribute("stroke-dasharray", r.dataset.da);
   }));
   pfMini(M);
-  const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); };
-  M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); }));
+  const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); pfInd(M); };
+  M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); pfTop(M); }));
+  pfInd(M, true);
+  if (window.ResizeObserver) {
+    if (pfInd.o) pfInd.o.disconnect();
+    pfInd.o = new ResizeObserver(() => pfInd(M, true));
+    M.querySelectorAll(".pftabs, [data-pft]").forEach((y) => pfInd.o.observe(y));
+  }
   // Вход паролем на сайте: ссылка на бота, где включаются уведомления
   if ($("#pfbot")) pre("winfo").then((r) => { const b = $("#pfbot"); if (b && r.bot) { b.querySelector("a").href = r.bot; b.hidden = false; } }).catch(() => null);
   moreRows($("#mylog"), 3);

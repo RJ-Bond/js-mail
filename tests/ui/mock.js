@@ -14,7 +14,7 @@
     ["info@example.com", "", 0.3e9, 0, true, 0, 0],
     ["sales@example.com", "Отдел продаж", 2.2e9, 10737418240, false, 0, 600],
     ["admin@example.com", "Администратор", 0.8e9, 5368709120, true, 1, 120],
-  ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap" }, app: 0, web: 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
+  ].map((b) => ({ a: b[0], name: b[1], used: b[2], q: b[3], send: b[4], user: b[5] ? 7 : 0, seen: b[6] ? { mail: { ts: now - b[6], via: "imap", ip: "198.51.100.23" }, app: b[0] === "admin@example.com" ? now - 60 : b[5] ? now - 86400 * 2 : 0, web: b[0] === "admin@example.com" ? now - 86400 * 40 : b[0] === "anna@example.com" ? now - 7200 : 0 } : null, aliases: "", lnk: b[0] === "info@example.com" ? "admin@example.com" : "" }));
   const R = {
     me: { wint: P.get("wint") || "", role: P.has("dadm") ? "dadmin" : "admin", doms: P.has("dadm") ? ["example.org"] : [], mdoms: ["example.com", "example.org"], name: "Админ", host: "mail.example.com", version: "__JSV__", box: "admin@example.com", nc: "https://webmail.example.com", wm: "rc", requests: 1, unread: 3, web: true, onb: true },
     dash: {

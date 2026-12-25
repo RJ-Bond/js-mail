@@ -208,16 +208,26 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 #lgo.sec{background:var(--card);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
 #lgo.sec:hover{background:var(--tint)}
 /* Профиль: разделы вкладками; на телефоне — значок над короткой подписью, все пять в ряд */
-.pftabs{display:flex;margin:4px 0 14px}
+.pftabs{display:flex;gap:2px;margin:4px 0 14px;padding:4px;border-radius:20px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);position:sticky;top:var(--pft,62px);z-index:5}
+.pftabs button,.pftabs button.on{background:none!important;border-color:transparent!important;box-shadow:none;border-radius:16px;position:relative;z-index:1;transition:color .2s}
+.pftabs button{color:var(--mute);font-weight:600}.pftabs button.on{color:#fff}
+.pfti{position:absolute;left:0;top:0;border-radius:16px;background:color-mix(in srgb,var(--accb,var(--acc)) 94%,#000);box-shadow:0 6px 14px -8px var(--glow);transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.pfti{transition:none}}
+.pftabs .cnt.wrn{background:#fbbf24!important;color:#3b2300;opacity:1}
+.pfpane .card{scroll-margin-top:140px}
+/* Строки без заголовка: пустоту сверху и снизу карточки убираем */
+.pfli>.list:first-child{margin-top:-8px}.pfli>.list:last-child{margin-bottom:-8px}
 .pftabs .ptl{display:none}
 .pfpane:not(.on),.pfpane>.pfgl{display:none}
-@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:2px;right:6px}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}
   /* Шапка ниже: аватар меньше, три цифры одной строкой */
   .pfh button.pfav{width:64px;height:64px;padding:6px}.pfh .pfav .av{width:52px;height:52px;font-size:19px}
+  .pfh .pfcam{width:20px;height:20px;right:-3px;bottom:-3px}.pfcam .ico{width:11px;height:11px}
   .pfh .pfk{display:flex;justify-content:space-between;gap:6px;margin-top:0;padding:7px 12px;border-radius:12px;background:var(--card)}
   .pfh .pfk>div{display:flex;align-items:baseline;gap:4px;padding:0;border:0;box-shadow:none;background:none;border-radius:0}
   .pfh .pfk b{font-size:14px;overflow:visible}.pfh .pfk span{font-size:11.5px;white-space:nowrap}}
 @media (min-width:900px){
+  .pftabs{width:fit-content;max-width:100%}
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
   #pflook{columns:2;column-gap:14px}#pflook>.card{break-inside:avoid}
@@ -482,3 +492,9 @@ body:has(.auth) #bgd{display:none}
 .atr:hover{background:var(--tint)}.atr>small{flex:none}
 .atr>i{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:11px;font-weight:700;overflow:hidden}
 .mtm{font-variant-numeric:tabular-nums}
+/* Закреплённые вкладки на телефоне: под полоской с именем — матовая подложка, текст не мелькает в просветах */
+@media (max-width:899px){
+  .pfmini::before{content:"";position:absolute;left:-14px;right:-14px;top:-8px;height:58px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}
+  .pfmini.on::before{opacity:1}
+  .pfmini .pfmb{position:relative}
+}

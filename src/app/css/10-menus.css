@@ -223,3 +223,21 @@
 .lnkc.webc{background:color-mix(in srgb,var(--in,#2f7bf5) 14%,var(--card));color:var(--in,#2f7bf5)}
 .lnkc.me{background:var(--acc);color:var(--card)}
 .lnkc.me .ico{color:var(--card)}
+/* Где входил: последний вход — плашкой со значком, другие способы — кружками; свежий вход зелёный, старый жёлтый */
+.lgs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
+.lgc{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:99px;background:rgba(127,127,127,.12);color:var(--mute);font-size:12px;line-height:1.35;white-space:nowrap}
+.lgc b{color:var(--ink);font-weight:650}.lgc .ico{width:13px;height:13px;margin:0}
+.lgc .mxi,.lgi .mxi{width:14px;height:14px;vertical-align:0;pointer-events:none}
+.lgc.on{background:color-mix(in srgb,var(--ok) 13%,var(--card))}.lgc.on .ico{color:var(--ok)}
+.lgc.old{background:color-mix(in srgb,var(--warn) 13%,var(--card))}.lgc.old .ico{color:var(--warn)}
+.lgi{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:50%;background:rgba(127,127,127,.12);color:var(--mute)}
+.lgi .ico{width:13px;height:13px;margin:0}
+.btab .lgs{margin-top:0;flex-wrap:nowrap}.bxs .lgs{justify-content:center}
+/* Карточка ящика: способы входа по времени, соединены линией */
+.lgl{position:relative;margin-top:8px}
+.lgr{position:relative;display:flex;align-items:center;gap:12px;padding:8px 0}
+.lgr .t{flex:1;min-width:0}.lgr .a{font-weight:600}.lgr .tic{position:relative;z-index:1;margin:0}
+.lgr:not(:last-child)::after{content:"";position:absolute;left:14px;top:50%;height:100%;width:2px;background:var(--line)}
+.lgr .tic .mxi{width:18px;height:18px;vertical-align:0}
+.lgw{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(127,127,127,.12);color:var(--ink);white-space:nowrap}
+.lgw.on{background:color-mix(in srgb,var(--ok) 15%,var(--card))}.lgw.old{background:color-mix(in srgb,var(--warn) 15%,var(--card))}

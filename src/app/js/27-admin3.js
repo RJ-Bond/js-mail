@@ -248,10 +248,10 @@ function boxUsage(d) {
 function boxCards(list) {
   const R = 33, C = 2 * Math.PI * R;
   return '<div class="bxks">' + list.map((b) => {
-    const p = pct(b.used, b.q), s = seenBest(b.seen), inf = !(b.q > 0), old = s ? Date.now() / 1000 - s[0] : 0;
+    const p = pct(b.used, b.q), inf = !(b.q > 0);
     return '<div class="bxk" data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '" role="button" tabindex="0"><span class="bxr c-' + (p >= 90 ? "bad" : p >= 80 ? "warn" : "ok") + '"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="' + R + '"/>' + (inf ? "" : '<circle class="rg" cx="36" cy="36" r="' + R + '" stroke-dasharray="0 ' + C.toFixed(1) + '" data-da="' + ((Math.max(2, p) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 36 36)"/>') + "</svg>" + avatar(b.name, b.a, b.ph) + "</span>" +
       '<b class="bxa">' + e(b.a) + "</b>" + (b.name ? '<div class="bxn">' + e(b.name) + "</div>" : "") + '<div class="bxch">' + (b.send ? "" : '<span class="pill bad">не отправляет</span>') + (b.user ? MXI(b.user) : "") + lnkChip(b) + "</div>" +
-      '<div class="bxm"><b>' + fmtB(b.used) + "</b>" + (inf ? " · без ограничения" : " из " + fmtB(b.q)) + '</div><div class="bxs"><span class="bsn ' + (s ? (old < 86400 ? "on" : old < 30 * 86400 ? "" : "old") : "old") + '"></span>' + (s ? ago(s[0]) : "не заходил") + "</div>" +
+      '<div class="bxm"><b>' + fmtB(b.used) + "</b>" + (inf ? " · без ограничения" : " из " + fmtB(b.q)) + '</div><div class="bxs">' + seenChips(b.seen) + "</div>" +
       '<div class="bxq"><button type="button" class="sec ib" data-kp="' + e(b.a) + '" title="Новый пароль" aria-label="Новый пароль">' + ic("key") + '</button><button type="button" class="sec ib" data-kq="' + e(b.a) + '" data-u="' + (b.used || 0) + '" data-q="' + (b.q || 0) + '" title="Размер ящика" aria-label="Размер ящика">' + ic("gauge") + '</button><button type="button" class="sec ib" data-kv="' + e(b.a) + '" data-n="' + e(b.user || b.name || "") + '" title="Открыть как пользователь" aria-label="Открыть как пользователь">' + ic("eye") + "</button></div></div>";
   }).join("") + "</div>";
 }
