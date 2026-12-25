@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.69"
+JS_VERSION="1.36.70"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -6876,7 +6876,7 @@ button.oba:hover,button.obl:hover{background:var(--tint)}
 /* 1. Режим администратора на телефоне: только плашка «админ» в шапке; в нижнем меню 4 вкладки и «Ещё»
    («События» — в «Обзоре» и в «Ещё», «Моя почта» — в меню аватара и в «Ещё») */
 @media (max-width:899px){
-  body.admm .tabs button[data-t="events"],body.admm .tabs button[data-t="mine"]{display:none}
+  body.admm .tabs button[data-t="events"],body.admm .tabs button[data-t="logins"],body.admm .tabs button[data-t="mine"]{display:none}
 }
 /* 2. Паспорт сервера на телефоне: край тает, пока есть что прокрутить */
 @media (max-width:899px){
@@ -7422,6 +7422,20 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .lgr .tic .mxi{width:18px;height:18px;vertical-align:0}
 .lgw{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(127,127,127,.12);color:var(--ink);white-space:nowrap}
 .lgw.on{background:color-mix(in srgb,var(--ok) 15%,var(--card))}.lgw.old{background:color-mix(in srgb,var(--warn) 15%,var(--card))}
+/* «Входы за сутки»: карточка на ящик, строка на место входа */
+.lgk{display:block;color:var(--acc);margin-bottom:2px}.lgk .ico{width:18px;height:18px;margin:0}
+.lgf{margin-top:12px}
+.lgh{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.lgh .t,.lgs0 .t{flex:1;min-width:0}.lgh .t b,.lgs0 .t b{display:block;overflow-wrap:anywhere}.lgh small,.lgs0 small{color:var(--mute);font-size:12.5px}
+.lgd{display:flex;align-items:flex-start;gap:12px;padding:12px 0}.lgd+.lgd{border-top:1px solid var(--line)}.lgb .lgd:last-child{padding-bottom:0}
+.lgd .tic{margin:0;flex:none}.lgd.nw .tic{--c:var(--warn)}.lgd .t{flex:1;min-width:0}.lgd .a{font-weight:600}.lgd .a .muted{font-weight:400;font-size:12px}
+.lgp{display:flex;align-items:flex-start;gap:6px;margin-top:3px;color:var(--mute);font-size:13px;line-height:1.35}.lgp span{min-width:0;overflow-wrap:anywhere}.lgp .ico{width:14px;height:14px;margin:2px 0 0;flex:none}
+.lgt{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.lgx{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px}.lgx b{font-variant-numeric:tabular-nums}.lgx small{color:var(--mute);font-size:12px}
+.lgn{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.12);font-size:12px;font-weight:600}.lgn .ico{width:11px;height:11px;margin:0;color:var(--mute)}
+.lgs0 summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.lgs0 summary::-webkit-details-marker{display:none}.lgs0 summary .tic{margin:0}.lgs0 summary .chev{transition:transform .2s}.lgs0[open] summary .chev{transform:rotate(90deg)}.lgs0>.muted{margin-top:10px}
+.lgq{display:flex;gap:8px;margin:0 4px 12px;font-size:13px}.lgq .ico{width:15px;height:15px;margin:2px 0 0;flex:none}
+.seg.lgf{margin-bottom:0}
 /* Админка: группы плиток на «Обзоре» */
 /* «Что не так?» — цветная шапка по серьёзности */
 .whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
@@ -9449,6 +9463,7 @@ const SK = {
 };
 const SKEL = {
   dash: () => SK.card(1) + SK.tiles() + SK.card(4) + '<div class="card"><div class="sk" style="width:35%"></div><div class="sk" style="height:110px"></div></div>',
+  logins: () => SK.tiles() + SK.list(4),
   events: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.chart() + SK.list(6),
   // Страницы настроек: строка состояния и список пунктов
   cfg: () => SK.card(1) + SK.rows(5), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
@@ -9574,6 +9589,7 @@ const IC = {
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   spam: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/>',
   disk: '<rect x="2" y="13" width="20" height="8" rx="2"/><path d="M5 13 7.5 4h9L19 13M6 17h.01M10 17h.01"/>',
+  pin: '<path d="M12 21.5s7-6.2 7-11.5a7 7 0 0 0-14 0c0 5.300 7 11.500 7 11.500z"/><circle cx="12" cy="10" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   news: '<path d="M3 11v2a1 1 0 0 0 1 1h2l6 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a3 3 0 0 1 0 6M19 6a7 7 0 0 1 0 12"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -10093,7 +10109,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -10494,8 +10510,8 @@ Object.assign(EN, {
   "запасной адрес": "recovery address"
 });
 // Слова после числа: [одно, много]
-const ENP = { "ядро": ["core", "cores"], "перезапуск": ["restart", "restarts"], "письмо": ["email", "emails"], "адрес": ["address", "addresses"], "ящик": ["mailbox", "mailboxes"], "событие": ["event", "events"], "пакет": ["package", "packages"], "участник": ["member", "members"], "день": ["day", "days"] };
-const ENPF = { "ядра": "ядро", "ядер": "ядро", "перезапуска": "перезапуск", "перезапусков": "перезапуск", "письма": "письмо", "писем": "письмо", "адреса": "адрес", "адресов": "адрес", "ящика": "ящик", "ящиков": "ящик", "события": "событие", "событий": "событие", "пакета": "пакет", "пакетов": "пакет", "участника": "участник", "участников": "участник", "дня": "день", "дней": "день" };
+const ENP = { "ядро": ["core", "cores"], "перезапуск": ["restart", "restarts"], "письмо": ["email", "emails"], "адрес": ["address", "addresses"], "ящик": ["mailbox", "mailboxes"], "событие": ["event", "events"], "пакет": ["package", "packages"], "участник": ["member", "members"], "день": ["day", "days"], "вход": ["sign-in", "sign-ins"] };
+const ENPF = { "входа": "вход", "входов": "вход", "ядра": "ядро", "ядер": "ядро", "перезапуска": "перезапуск", "перезапусков": "перезапуск", "письма": "письмо", "писем": "письмо", "адреса": "адрес", "адресов": "адрес", "ящика": "ящик", "ящиков": "ящик", "события": "событие", "событий": "событие", "пакета": "пакет", "пакетов": "пакет", "участника": "участник", "участников": "участник", "дня": "день", "дней": "день" };
 const enPl = (n, w) => { const p = ENP[ENPF[w] || w]; return p ? n + " " + p[n === "1" ? 0 : 1] : null; };
 const ENMF = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const ENT = { "дн": "d", "ч": "h", "мин": "min", "с": "s", "мс": "ms" }, ENDW = { "пн": "Mon", "вт": "Tue", "ср": "Wed", "чт": "Thu", "пт": "Fri", "сб": "Sat", "вс": "Sun" };
@@ -10543,6 +10559,8 @@ const ENR = [
   [/^(\d+) (?:дн\.|день|дня|дней)$/, (m, n) => n + (n === "1" ? " day" : " days")], [/^(\S+@\S+): (\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б)$/, (m, a, n, u) => a + ": " + n + " " + ENU[u]], [/^до (\d\d\.\d\d(?:\.\d+)?)$/, "until $1"], [/^проверка (.+)$/, (m, t) => "checked " + enTr(t)],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d\d:00): (\d+)$/, (m, d, h, n) => ENDW[d] + ", " + h + ": " + n],
   [/^во? (воскресенье|понедельник|вторник|среду|четверг|пятницу|субботу), (.+)$/, (m, d, h) => ({ воскресенье: "Sunday", понедельник: "Monday", вторник: "Tuesday", среду: "Wednesday", четверг: "Thursday", пятницу: "Friday", субботу: "Saturday" })[d] + ", " + h],
+  [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
+  [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
   [/^Доступны обновления: (\d+)$/, "Updates available: $1"], [/^Требуют внимания: (\d+)$/, "Need attention: $1"], [/^Остановлено: (\d+)$/, "Stopped: $1"], [/^Ждут решения: (\d+)$/, "Awaiting decision: $1"],
@@ -11100,7 +11118,7 @@ function gsBind(q) {
     if (!v) { close(); return; }
     load();
     const has = (...xs) => xs.some((x) => String(x || "").toLowerCase().includes(v));
-    const secs = [["dash", "home", "Обзор", ""], ["events", "clock", "События", ""], ["boxes", "in", "Ящики", ""], ["people", "userp", "Пользователи", "заявки, приглашения, регистрация"],
+    const secs = [["dash", "home", "Обзор", ""], ["events", "clock", "События", ""], ["logins", "lock", "Входы", "кто и откуда входил в ящики за сутки"], ["boxes", "in", "Ящики", ""], ["people", "userp", "Пользователи", "заявки, приглашения, регистрация"],
       ...CFG.map((c) => [c[0], c[1], c[2], c[4]]), ...REP.map((r) => [r[0], r[1], r[2], ""])]
       .filter((x) => has(x[2], x[3])).slice(0, 4).map((x) => ({ i: x[1], t: x[2], s: x[3], k: "раздел", go: () => go(x[0]) }));
     const [bx, us] = await Promise.all([GS.bx || [], GS.us || []]);
@@ -11348,6 +11366,7 @@ function botView(box, p, o) {
   const press = (t, v, lbl) => {
     hap("s");
     if (t === "link") return openLink(v);
+    if (v === "e/logins") return loginsPage();
     if (/^u\//.test(v)) { if (o.leave) o.leave(); return go(ME.box ? "my" : "setup"); }
     const dm = /^(?:e\/)?do:\d+:(mbdel|mbren|rollback|reboot|wmrc|wmnc)(?::(.*))?$/.exec(v);
     if (dm) {
@@ -11371,6 +11390,7 @@ function botView(box, p, o) {
   return { refresh: () => run(cur) };
 }
 function botPage(p, title) {
+  if (p === "e/logins") return loginsPage();
   const m = page('<div id="bpg">' + SK.card(4) + "</div>", title || "Управление");
   const v = botView(m.querySelector("#bpg"), p, { top: () => { m.querySelector(".pgc").scrollTop = 0; }, leave: () => m.close() });
   m.refresh = v.refresh;
@@ -11983,6 +12003,63 @@ async function vEvents() {
     const t = new Date((hc.h0 + i * 3600) * 1000);
     out.innerHTML = "<b>" + dayName(hc.h0 + i * 3600) + ", " + String(t.getHours()).padStart(2, "0") + ":00–" + String((t.getHours() + 1) % 24).padStart(2, "0") + ":00</b>: " + hc.all[i] + " " + plural(hc.all[i], "событие", "события", "событий") + (hc.bad[i] ? ', <span style="color:var(--bad)">проблем ' + hc.bad[i] + "</span>" : "");
   });
+}
+// ---------- Входы за сутки: по ящикам — чем входил, откуда и когда; входы самого сервера свёрнуты
+const lgVia = (v) => (/^(submission|smtp)/.test(v) ? ["send", "Отправка писем"] : /^(http|jmap)/.test(v) ? ["cloud", "Веб-почта и облако"] : /^sieve/.test(v) ? ["sliders", "Фильтры и автоответ"] : ["phone", "Почтовая программа"]);
+const lgProto = (v) => (/^imap/.test(v) ? "IMAP" : /^pop3/.test(v) ? "POP3" : /^(submission|smtp)/.test(v) ? "SMTP" : "");
+function loginsHtml(d, f) {
+  const all = d.list || [], sys = all.filter((x) => x.inn && !x.a.includes("@")), L = all.filter((x) => !sys.includes(x));
+  const sum = (l) => l.reduce((a, x) => a + x.n, 0), out = L.filter((x) => !x.inn), nw = L.filter((x) => x.nw);
+  const row = (x) => {
+    const v = lgVia(x.via), pr = lgProto(x.via), dt = new Date(x.ts * 1000), yd = dt.toDateString() !== new Date().toDateString();
+    const place = x.inn ? "через сам сервер" : [x.cn, x.org].filter(Boolean).map(e).join(" · ");
+    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + v[1] + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
+      (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
+      (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
+      (x.nw || x.me ? '<div class="lgt">' + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
+      '</div><div class="lgx"><b>' + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (yd ? "вчера" : "сегодня") + "</small>" + (x.n > 1 ? '<span class="lgn" title="Входов за сутки">' + ic("refresh") + x.n + "</span>" : "") + "</div></div>";
+  };
+  const G = new Map();
+  L.filter((x) => (f === "out" ? !x.inn : f === "nw" ? x.nw : true)).forEach((x) => { if (!G.has(x.a)) G.set(x.a, []); G.get(x.a).push(x); });
+  const chip = (k, t, n) => '<button type="button" class="' + (f === k ? "on" : "") + '" data-lf="' + k + '" aria-pressed="' + (f === k) + '">' + t + ' <span class="cnt">' + n + "</span></button>";
+  const kt = (i, n, l, c) => '<div class="ksn">' + '<span class="lgk"' + (c ? ' style="color:var(--' + c + ')"' : "") + ">" + ic(i) + "</span><b>" + n + "</b><span>" + l + "</span></div>";
+  const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
+  return '<div class="card"><h2>' + ic("lock") + ' Входы в ящики <span class="muted" style="font-weight:400">· сутки</span></h2><div class="ksns">' +
+    kt("in", nb, plural(nb, "ящик", "ящика", "ящиков")) + kt("globe", na, plural(na, "адрес", "адреса", "адресов")) + kt(nw.length ? "pin" : "shield", nw.length, plural(nw.length, "новое место", "новых места", "новых мест"), nw.length ? "warn" : "ok") + "</div>" +
+    (L.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + "</div>" : "") + "</div>" +
+    ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small></div></div>" + l.map(row).join("") + "</div>").join("") ||
+      '<div class="card">' + empty("lock", "Входов не было", "За сутки в ящики никто не входил.") + "</div>") +
+    (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
+    (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
+    '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
+}
+// Рисует экран в box; ok() — экран ещё открыт. Возвращает функцию обновления
+function loginsInto(box, ok) {
+  let d = null, f = "";
+  const draw = () => {
+    box.innerHTML = loginsHtml(d, f);
+    box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
+    box.querySelector("#lgr").onclick = (ev) => { ev.currentTarget.disabled = true; load(); };
+    box.querySelector("#lgu").onclick = () => botPage("e/unban", "Блокировки");
+  };
+  const load = async () => {
+    try { const r = await call("adm_logins"); if (ok()) { d = r; draw(); } }
+    catch (x) { if (!ok()) return; if (d) { fail(x); draw(); } else throw x; }
+  };
+  return load;
+}
+function loginsPage() {
+  const m = page('<div id="lgpg">' + SK.card(3) + SK.card(4) + "</div>", "Входы за сутки"), box = m.querySelector("#lgpg");
+  m.refresh = loginsInto(box, () => m.isConnected);
+  m.refresh().catch((x) => { box.innerHTML = '<div class="card muted">Входы не загрузились: ' + e(x.message) + "</div>"; });
+  return m;
+}
+// Тот же экран — раздел «Входы» в меню панели
+async function vLogins() {
+  const T = TAB, box = document.createElement("div");
+  await loginsInto(box, () => TAB === T)();
+  if (TAB !== T) return;
+  $("#main").innerHTML = ""; $("#main").appendChild(box);
 }
 // ---------- Ящики (администратор)
 async function vBoxes(d0) {
@@ -13084,7 +13161,7 @@ async function vCfg(k) {
 }
 // «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
 const SLOWN = { multi: "Открытие страницы", me: "Вход и профиль", my: "Мой ящик", my_more: "Мой ящик — лента", mymails: "Список писем", mymail: "Письмо",
-  myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_health: "Проверка сервера", adm_stats: "Статистика",
+  myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_logins: "Входы за сутки", adm_health: "Проверка сервера", adm_stats: "Статистика",
   mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль" };
 async function slowCard(el) {
   if (!el) return;
@@ -13107,7 +13184,7 @@ async function vCfgMore() {
   if (hl) HLD = hl;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
-  $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
+  $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
     G.map((g) => grp(g[0], g[1].map((k) => tile(CFG.find((c) => c[0] === k))).join(""))).join("") +
     grp("Отчёты", REP.map((r) => cfgTile(r[0], r[1], r[2], none, { r_stats: "кто сколько пишет", r_trace: "что стало с письмом", r_audit: "кто что менял" }[r[0]])).join("") + cfgTile("ntf_", "bell", "Уведомления", ["mute", "", NOTU || 0, ""], NOTU ? "новых: " + NOTU : "то же, что в MAX"));
   $("#main").querySelectorAll("[data-cg]").forEach((x) => (x.onclick = () => { hap("s"); const k = x.dataset.cg; if (k === "mine_") setMode(""); else if (k === "ntf_") notifSheet().catch(fail); else go(k); }));
@@ -16113,6 +16190,7 @@ function vSetup() {
 const ICO = {
   dash: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
   events: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  logins: '<path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="m9 8 4 4-4 4M13 12H3"/>',
   boxes: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
   people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/><path d="M16 3.5a4 4 0 0 1 0 8"/><path d="M22 21v-1a5 5 0 0 0-3.5-4.8"/>',
   my: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 7 8.5 6.2L20.5 7"/>',
@@ -16185,7 +16263,7 @@ function davHtml(cp) {
     '<div class="muted" style="margin-top:8px">' + how + " Логин — ваш адрес, пароль — от ящика (или отдельный пароль устройства из «Мой профиль»).</div></div>";
 }
 // ---------- Меню и переходы между вкладками, обновление данных
-const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], logins: ["🔐", "Входы", vLogins], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
 VIEWS.c_more = ["⚙", "Настройки", vCfgMore];
 VIEWS.r_stats = ["📈", "Статистика", vStats]; VIEWS.r_trace = ["🔎", "Где письмо?", vTrace]; VIEWS.r_audit = ["📜", "Журнал действий", vAudit];
@@ -16203,7 +16281,7 @@ function markTab(t, quiet) {
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
   bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт
-  if (/^c_/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
+  if (/^(c_|events$|logins$)/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
   posInd(quiet);
 }
 async function go(t) {
@@ -18759,7 +18837,7 @@ function regLink() {
 let MODE = sget(SS, "jsm_mode");
 const admMode = () => ME && ME.role === "admin" && !PREVIEW && (!ME.box || MODE === "adm");
 function ownTabs() {
-  if (admMode()) return ["dash", "events", "boxes", "people", "c_more", ME.box ? "mine" : "setup"];
+  if (admMode()) return ["dash", "events", "logins", "boxes", "people", "c_more", ME.box ? "mine" : "setup"];
   const tabs = ME.box ? ["my", "mail", "prof", "setup"] : ["setup"];
   if (ME.role === "dadmin" && ME.box) tabs.splice(2, 0, "dboxes");
   if (ME.role === "admin") tabs.push("adm");
@@ -19206,7 +19284,7 @@ web_button() { # UID → «текст|действие» для kb_row
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -19347,7 +19425,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   local act args who what det
   act=$(jq -r '.action // ""' <<<"$1")
   [[ "$act" == adm_* ]] || return 0
-  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_slow adm_audit adm_whatsnew adm_notif adm_net adm_sendlog " != *" $act "* ]] || return 0
+  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_slow adm_audit adm_logins adm_whatsnew adm_notif adm_net adm_sendlog " != *" $act "* ]] || return 0
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
@@ -19525,7 +19603,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
@@ -19543,6 +19621,7 @@ web_api() {
     adm_ips) web_ips "$args" ;;
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
+    adm_logins) web_logins ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
@@ -20061,15 +20140,51 @@ web_box() {
 
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
 # Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
+auth72_load() { # журнал удачных входов за 3 дня, не старше минуты
+  local lf="$BASE_DIR/auth72.cache"
+  [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
+  ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+}
+# «Входы за сутки»: последний вход каждого ящика с каждого адреса и способа — со страной, провайдером и отметкой «новое место».
+# inn — вход изнутри сервера (веб-почта, сама панель), me — адрес, с которого сейчас открыта панель
+web_logins() {
+  local rows nl ip cc o info="" k
+  local -a ips=() pids=()
+  auth72_load
+  rows=$(awk -v s="$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%S)" '$1 >= s {
+        a = ""; ip = ""; l = ""
+        if (match($0, /accountName = "[^"]*"/)) a = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        if (a == "") next
+        k = a "\t" ip "\t" l; if ($1 > T[k]) T[k] = $1; n[k]++
+      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200)
+  mapfile -t ips < <(cut -f3 <<<"$rows" | sort -u | while read -r ip; do [[ -z "$ip" ]] || ip_private "$ip" || echo "$ip"; done | head -n 40)
+  if (( ${#ips[@]} )); then
+    ip_org_fill "${ips[@]}" || true
+    for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
+    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+    wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    for ip in "${ips[@]}"; do
+      cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
+      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\n'
+    done
+  fi
+  nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
+  jq -cn --arg r "$rows" --arg i "$info" --arg nl "$nl" --arg me "${WEB_RIP:-}" '
+    def tab: split("\n") | map(select(length > 0) | split("\t"));
+    ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
+    | ($nl | split("\n")) as $N
+    | {list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
+        + ($I[.[2]] // {inn: true}) + ("\(.[1]) \(.[2])" as $k | if ($N | index($k)) then {nw: true} else {} end) + (if $me != "" and .[2] == $me then {me: true} else {} end)))}'
+}
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src
   local lf="$BASE_DIR/auth72.cache"
   if [[ -n "${2:-}" ]]; then
     src=$(docker logs --since "$2" stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' || true)
   else
-    if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
-      ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
-    fi
+    auth72_load
     src=$(cat "$lf" 2>/dev/null || true)
   fi
   lg=$(printf '%s\n' "$src" \
@@ -24777,7 +24892,7 @@ TRUSTED_CC="$BASE_DIR/trusted-countries"
 ip_country() { # IP → код страны (пусто, если не узнали)
   local ip="$1" net cc q r now
   now=$(date +%s); net=$(ip_net "$ip")
-  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null)
+  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true)
   if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
   if [[ "$ip" == *:* ]]; then
     command -v python3 >/dev/null 2>&1 || return 0
@@ -25056,15 +25171,31 @@ lc_answer() {
 
 # Последние входы (для бота): «время ящик IP протокол» за сутки
 recent_logins() {
+  local t r
   docker logs --since 24h stalwart-mail 2>&1 | grep -F '(auth.success)' \
     | awk '{
-        t = substr($1, 6, 11); sub("T", " ", t)
+        t = substr($1, 1, 19) "Z"
         a = ""; ip = ""; l = ""
         if (match($0, /accountName = "[^"]*"/)) a = substr($0, RSTART + 15, RLENGTH - 16)
         if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
-        k = a " " ip; last[k] = t "  " a "  " ip "  " l; n[k]++
-      } END { for (k in last) print last[k] "  ×" n[k] }' | sort -r | head -n 15
+        k = a " " ip; last[k] = t " " a "  " ip "  " l; n[k]++
+      } END { for (k in last) print last[k] "  ×" n[k] }' | sort -r | head -n 15 \
+    | while read -r t r; do # журнал Stalwart — в UTC, показываем по часам сервера
+        printf '%s  %s\n' "$(date -d "$t" '+%m-%d %H:%M' 2>/dev/null || echo "$t -")" "$r"
+      done
+}
+recent_logins_msg() { # то же для сообщения бота: строка на вход, входы самого сервера — одной строкой
+  local d t a ip l n in=0 k=0
+  while read -r d t a ip l n; do
+    [[ -n "$a" && -n "$ip" ]] || continue
+    if [[ "$a" == admin ]] && ip_private "$ip"; then in=$(( in + ${n#×} )); continue; fi
+    k=$(( k + 1 ))
+    printf '%s <b>%s</b> · %s\n<code>%s</code> · %s · %s\n' "$(case "$l" in http*|jmap*) echo "☁️" ;; submission*|smtp*) echo "📤" ;; *) echo "📱" ;; esac)" \
+      "$(h "$a")" "${d#*-}.${d%-*} $t" "$(h "$ip")" "$(ip_private "$ip" && echo "веб-почта на сервере" || listener_name "$l")" "$n"
+  done < <(recent_logins || true)
+  (( k )) || echo "За сутки никто не входил."
+  (( in == 0 )) || printf '⚙️ Сам сервер (панель и проверки) — ×%s\n' "$in"
 }
 
 # ---- Обучение спам-фильтра --------------------------------------------------
@@ -26468,7 +26599,7 @@ bot_action() {
     relay)   body=$(bot_screen_cmd "📤" "SMTP-релей" relay do_relay status) ;;
     ddns)    body=$(bot_screen_cmd "🔄" "DNS в reg.ru" ddns do_ddns status) ;;
     monitor) body=$(bot_screen_cmd "🛰️" "Внешний мониторинг" monitor do_monitor status) ;;
-    logins)  body=$(scr "$(mx_msg "🔐" "Входы в ящики за сутки" "$(pre "$(recent_logins || true)")" "Внутренние адреса (веб-почта Nextcloud) — это сам сервер.")" "$(kb "$(back_row logins)")") ;;
+    logins)  body=$(scr "$(mx_msg "🔐" "Входы в ящики за сутки" "$(recent_logins_msg)")" "$(kb "$(back_row logins)")") ;;
     spamlearn)
       local sp hm need
       read -r sp hm need < <(spam_learn_status || echo "? ? 30")

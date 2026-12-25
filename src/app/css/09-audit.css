@@ -2,7 +2,7 @@
 /* 1. Режим администратора на телефоне: только плашка «админ» в шапке; в нижнем меню 4 вкладки и «Ещё»
    («События» — в «Обзоре» и в «Ещё», «Моя почта» — в меню аватара и в «Ещё») */
 @media (max-width:899px){
-  body.admm .tabs button[data-t="events"],body.admm .tabs button[data-t="mine"]{display:none}
+  body.admm .tabs button[data-t="events"],body.admm .tabs button[data-t="logins"],body.admm .tabs button[data-t="mine"]{display:none}
 }
 /* 2. Паспорт сервера на телефоне: край тает, пока есть что прокрутить */
 @media (max-width:899px){

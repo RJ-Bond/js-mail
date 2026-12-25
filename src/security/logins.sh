@@ -148,7 +148,7 @@ TRUSTED_CC="$BASE_DIR/trusted-countries"
 ip_country() { # IP → код страны (пусто, если не узнали)
   local ip="$1" net cc q r now
   now=$(date +%s); net=$(ip_net "$ip")
-  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null)
+  cc=$(awk -F'\t' -v n="$net" -v t="$(( now - 30 * 86400 ))" '$1 == n && $3 >= t { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true)
   if [[ "$cc" =~ ^[A-Z]{2}$ ]]; then printf '%s' "$cc"; return 0; fi
   if [[ "$ip" == *:* ]]; then
     command -v python3 >/dev/null 2>&1 || return 0
@@ -427,14 +427,30 @@ lc_answer() {
 
 # Последние входы (для бота): «время ящик IP протокол» за сутки
 recent_logins() {
+  local t r
   docker logs --since 24h stalwart-mail 2>&1 | grep -F '(auth.success)' \
     | awk '{
-        t = substr($1, 6, 11); sub("T", " ", t)
+        t = substr($1, 1, 19) "Z"
         a = ""; ip = ""; l = ""
         if (match($0, /accountName = "[^"]*"/)) a = substr($0, RSTART + 15, RLENGTH - 16)
         if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
         if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
-        k = a " " ip; last[k] = t "  " a "  " ip "  " l; n[k]++
-      } END { for (k in last) print last[k] "  ×" n[k] }' | sort -r | head -n 15
+        k = a " " ip; last[k] = t " " a "  " ip "  " l; n[k]++
+      } END { for (k in last) print last[k] "  ×" n[k] }' | sort -r | head -n 15 \
+    | while read -r t r; do # журнал Stalwart — в UTC, показываем по часам сервера
+        printf '%s  %s\n' "$(date -d "$t" '+%m-%d %H:%M' 2>/dev/null || echo "$t -")" "$r"
+      done
+}
+recent_logins_msg() { # то же для сообщения бота: строка на вход, входы самого сервера — одной строкой
+  local d t a ip l n in=0 k=0
+  while read -r d t a ip l n; do
+    [[ -n "$a" && -n "$ip" ]] || continue
+    if [[ "$a" == admin ]] && ip_private "$ip"; then in=$(( in + ${n#×} )); continue; fi
+    k=$(( k + 1 ))
+    printf '%s <b>%s</b> · %s\n<code>%s</code> · %s · %s\n' "$(case "$l" in http*|jmap*) echo "☁️" ;; submission*|smtp*) echo "📤" ;; *) echo "📱" ;; esac)" \
+      "$(h "$a")" "${d#*-}.${d%-*} $t" "$(h "$ip")" "$(ip_private "$ip" && echo "веб-почта на сервере" || listener_name "$l")" "$n"
+  done < <(recent_logins || true)
+  (( k )) || echo "За сутки никто не входил."
+  (( in == 0 )) || printf '⚙️ Сам сервер (панель и проверки) — ×%s\n' "$in"
 }
 

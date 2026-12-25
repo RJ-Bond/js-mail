@@ -164,6 +164,7 @@ function botView(box, p, o) {
   const press = (t, v, lbl) => {
     hap("s");
     if (t === "link") return openLink(v);
+    if (v === "e/logins") return loginsPage();
     if (/^u\//.test(v)) { if (o.leave) o.leave(); return go(ME.box ? "my" : "setup"); }
     const dm = /^(?:e\/)?do:\d+:(mbdel|mbren|rollback|reboot|wmrc|wmnc)(?::(.*))?$/.exec(v);
     if (dm) {
@@ -187,6 +188,7 @@ function botView(box, p, o) {
   return { refresh: () => run(cur) };
 }
 function botPage(p, title) {
+  if (p === "e/logins") return loginsPage();
   const m = page('<div id="bpg">' + SK.card(4) + "</div>", title || "Управление");
   const v = botView(m.querySelector("#bpg"), p, { top: () => { m.querySelector(".pgc").scrollTop = 0; }, leave: () => m.close() });
   m.refresh = v.refresh;

@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -142,7 +142,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   local act args who what det
   act=$(jq -r '.action // ""' <<<"$1")
   [[ "$act" == adm_* ]] || return 0
-  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_slow adm_audit adm_whatsnew adm_notif adm_net adm_sendlog " != *" $act "* ]] || return 0
+  [[ " adm_users adm_health adm_events adm_report adm_jobst adm_qr adm_botwait adm_domdns adm_trace adm_stats adm_slow adm_audit adm_logins adm_whatsnew adm_notif adm_net adm_sendlog " != *" $act "* ]] || return 0
   jq -e '(.error // "") == ""' >/dev/null 2>&1 <<<"$2" || return 0
   args=$(jq -c '.args // {}' <<<"$1")
   what=$(jq -r --arg a "$act" '.op // "" | tostring | if . == "" or . == "list" then "" else . end' <<<"$args")
@@ -320,7 +320,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
@@ -338,6 +338,7 @@ web_api() {
     adm_ips) web_ips "$args" ;;
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
+    adm_logins) web_logins ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
@@ -856,15 +857,51 @@ web_box() {
 
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
 # Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
+auth72_load() { # журнал удачных входов за 3 дня, не старше минуты
+  local lf="$BASE_DIR/auth72.cache"
+  [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
+  ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
+}
+# «Входы за сутки»: последний вход каждого ящика с каждого адреса и способа — со страной, провайдером и отметкой «новое место».
+# inn — вход изнутри сервера (веб-почта, сама панель), me — адрес, с которого сейчас открыта панель
+web_logins() {
+  local rows nl ip cc o info="" k
+  local -a ips=() pids=()
+  auth72_load
+  rows=$(awk -v s="$(date -u -d '-24 hours' +%Y-%m-%dT%H:%M:%S)" '$1 >= s {
+        a = ""; ip = ""; l = ""
+        if (match($0, /accountName = "[^"]*"/)) a = tolower(substr($0, RSTART + 15, RLENGTH - 16))
+        if (match($0, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr($0, RSTART + 11, RLENGTH - 11)
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        if (a == "") next
+        k = a "\t" ip "\t" l; if ($1 > T[k]) T[k] = $1; n[k]++
+      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" n[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null | sort -r | head -n 200)
+  mapfile -t ips < <(cut -f3 <<<"$rows" | sort -u | while read -r ip; do [[ -z "$ip" ]] || ip_private "$ip" || echo "$ip"; done | head -n 40)
+  if (( ${#ips[@]} )); then
+    ip_org_fill "${ips[@]}" || true
+    for ip in "${ips[@]}"; do ( ip_country "$ip" ) </dev/null >/dev/null 2>&1 & pids+=("$!"); done
+    ( sleep 5; kill "${pids[@]}" ) </dev/null >/dev/null 2>&1 & k=$!
+    wait "${pids[@]}" 2>/dev/null || true; kill "$k" 2>/dev/null || true; wait "$k" 2>/dev/null || true
+    for ip in "${ips[@]}"; do
+      cc=$(awk -F'\t' -v n="$(ip_net "$ip")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE" 2>/dev/null || true); o=$(ip_org_get "$ip" || true)
+      info+="$ip"$'\t'"$cc"$'\t'"$([[ -z "$cc" ]] || cc_name "$cc")"$'\t'"$o"$'\n'
+    done
+  fi
+  nl=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t=$(( $(date +%s) - 86400 )) '$1 > t { print tolower($2) " " $3 }' "$BASE_DIR/new-logins.log"; } || true)
+  jq -cn --arg r "$rows" --arg i "$info" --arg nl "$nl" --arg me "${WEB_RIP:-}" '
+    def tab: split("\n") | map(select(length > 0) | split("\t"));
+    ($i | tab | map({key: .[0], value: {cc: .[1], cn: .[2], org: .[3]}}) | from_entries) as $I
+    | ($nl | split("\n")) as $N
+    | {list: ($r | tab | map({ts: (.[0] | fromdateiso8601? // 0), a: .[1], ip: .[2], via: .[3], n: (.[4] | tonumber? // 1)}
+        + ($I[.[2]] // {inn: true}) + ("\(.[1]) \(.[2])" as $k | if ($N | index($k)) then {nw: true} else {} end) + (if $me != "" and .[2] == $me then {me: true} else {} end)))}'
+}
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src
   local lf="$BASE_DIR/auth72.cache"
   if [[ -n "${2:-}" ]]; then
     src=$(docker logs --since "$2" stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' || true)
   else
-    if [[ ! -s "$lf" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )); then
-      ( umask 077; docker logs --since 72h stalwart-mail 2>&1 | grep -F '(auth.success)' | grep -vF 'API key' >"$lf.$$"; mv -f "$lf.$$" "$lf" ) || true
-    fi
+    auth72_load
     src=$(cat "$lf" 2>/dev/null || true)
   fi
   lg=$(printf '%s\n' "$src" \

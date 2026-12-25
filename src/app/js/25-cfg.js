@@ -201,7 +201,7 @@ async function vCfg(k) {
 }
 // «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
 const SLOWN = { multi: "Открытие страницы", me: "Вход и профиль", my: "Мой ящик", my_more: "Мой ящик — лента", mymails: "Список писем", mymail: "Письмо",
-  myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_health: "Проверка сервера", adm_stats: "Статистика",
+  myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_logins: "Входы за сутки", adm_health: "Проверка сервера", adm_stats: "Статистика",
   mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль" };
 async function slowCard(el) {
   if (!el) return;
@@ -224,7 +224,7 @@ async function vCfgMore() {
   if (hl) HLD = hl;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
-  $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
+  $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
     G.map((g) => grp(g[0], g[1].map((k) => tile(CFG.find((c) => c[0] === k))).join(""))).join("") +
     grp("Отчёты", REP.map((r) => cfgTile(r[0], r[1], r[2], none, { r_stats: "кто сколько пишет", r_trace: "что стало с письмом", r_audit: "кто что менял" }[r[0]])).join("") + cfgTile("ntf_", "bell", "Уведомления", ["mute", "", NOTU || 0, ""], NOTU ? "новых: " + NOTU : "то же, что в MAX"));
   $("#main").querySelectorAll("[data-cg]").forEach((x) => (x.onclick = () => { hap("s"); const k = x.dataset.cg; if (k === "mine_") setMode(""); else if (k === "ntf_") notifSheet().catch(fail); else go(k); }));

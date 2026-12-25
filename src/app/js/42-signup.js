@@ -145,7 +145,7 @@ function regLink() {
 let MODE = sget(SS, "jsm_mode");
 const admMode = () => ME && ME.role === "admin" && !PREVIEW && (!ME.box || MODE === "adm");
 function ownTabs() {
-  if (admMode()) return ["dash", "events", "boxes", "people", "c_more", ME.box ? "mine" : "setup"];
+  if (admMode()) return ["dash", "events", "logins", "boxes", "people", "c_more", ME.box ? "mine" : "setup"];
   const tabs = ME.box ? ["my", "mail", "prof", "setup"] : ["setup"];
   if (ME.role === "dadmin" && ME.box) tabs.splice(2, 0, "dboxes");
   if (ME.role === "admin") tabs.push("adm");

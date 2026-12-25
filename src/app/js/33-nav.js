@@ -1,5 +1,5 @@
 // ---------- Меню и переходы между вкладками, обновление данных
-const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], logins: ["🔐", "Входы", vLogins], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
 VIEWS.c_more = ["⚙", "Настройки", vCfgMore];
 VIEWS.r_stats = ["📈", "Статистика", vStats]; VIEWS.r_trace = ["🔎", "Где письмо?", vTrace]; VIEWS.r_audit = ["📜", "Журнал действий", vAudit];
@@ -17,7 +17,7 @@ function markTab(t, quiet) {
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
   bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт
-  if (/^c_/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
+  if (/^(c_|events$|logins$)/.test(t)) { const m = bs.find((b) => b.dataset.t === "c_more"); if (m) m.classList.toggle("on", t === "c_more" || !bs.some((b) => b.dataset.t === t && b.offsetParent)); }
   posInd(quiet);
 }
 async function go(t) {

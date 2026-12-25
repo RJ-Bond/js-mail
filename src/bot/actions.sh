@@ -50,7 +50,7 @@ bot_action() {
     relay)   body=$(bot_screen_cmd "📤" "SMTP-релей" relay do_relay status) ;;
     ddns)    body=$(bot_screen_cmd "🔄" "DNS в reg.ru" ddns do_ddns status) ;;
     monitor) body=$(bot_screen_cmd "🛰️" "Внешний мониторинг" monitor do_monitor status) ;;
-    logins)  body=$(scr "$(mx_msg "🔐" "Входы в ящики за сутки" "$(pre "$(recent_logins || true)")" "Внутренние адреса (веб-почта Nextcloud) — это сам сервер.")" "$(kb "$(back_row logins)")") ;;
+    logins)  body=$(scr "$(mx_msg "🔐" "Входы в ящики за сутки" "$(recent_logins_msg)")" "$(kb "$(back_row logins)")") ;;
     spamlearn)
       local sp hm need
       read -r sp hm need < <(spam_learn_status || echo "? ? 30")

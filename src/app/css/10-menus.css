@@ -241,3 +241,17 @@
 .lgr .tic .mxi{width:18px;height:18px;vertical-align:0}
 .lgw{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(127,127,127,.12);color:var(--ink);white-space:nowrap}
 .lgw.on{background:color-mix(in srgb,var(--ok) 15%,var(--card))}.lgw.old{background:color-mix(in srgb,var(--warn) 15%,var(--card))}
+/* «Входы за сутки»: карточка на ящик, строка на место входа */
+.lgk{display:block;color:var(--acc);margin-bottom:2px}.lgk .ico{width:18px;height:18px;margin:0}
+.lgf{margin-top:12px}
+.lgh{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.lgh .t,.lgs0 .t{flex:1;min-width:0}.lgh .t b,.lgs0 .t b{display:block;overflow-wrap:anywhere}.lgh small,.lgs0 small{color:var(--mute);font-size:12.5px}
+.lgd{display:flex;align-items:flex-start;gap:12px;padding:12px 0}.lgd+.lgd{border-top:1px solid var(--line)}.lgb .lgd:last-child{padding-bottom:0}
+.lgd .tic{margin:0;flex:none}.lgd.nw .tic{--c:var(--warn)}.lgd .t{flex:1;min-width:0}.lgd .a{font-weight:600}.lgd .a .muted{font-weight:400;font-size:12px}
+.lgp{display:flex;align-items:flex-start;gap:6px;margin-top:3px;color:var(--mute);font-size:13px;line-height:1.35}.lgp span{min-width:0;overflow-wrap:anywhere}.lgp .ico{width:14px;height:14px;margin:2px 0 0;flex:none}
+.lgt{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.lgx{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px}.lgx b{font-variant-numeric:tabular-nums}.lgx small{color:var(--mute);font-size:12px}
+.lgn{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.12);font-size:12px;font-weight:600}.lgn .ico{width:11px;height:11px;margin:0;color:var(--mute)}
+.lgs0 summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.lgs0 summary::-webkit-details-marker{display:none}.lgs0 summary .tic{margin:0}.lgs0 summary .chev{transition:transform .2s}.lgs0[open] summary .chev{transform:rotate(90deg)}.lgs0>.muted{margin-top:10px}
+.lgq{display:flex;gap:8px;margin:0 4px 12px;font-size:13px}.lgq .ico{width:15px;height:15px;margin:2px 0 0;flex:none}
+.seg.lgf{margin-bottom:0}

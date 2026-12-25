@@ -213,7 +213,7 @@ function gsBind(q) {
     if (!v) { close(); return; }
     load();
     const has = (...xs) => xs.some((x) => String(x || "").toLowerCase().includes(v));
-    const secs = [["dash", "home", "Обзор", ""], ["events", "clock", "События", ""], ["boxes", "in", "Ящики", ""], ["people", "userp", "Пользователи", "заявки, приглашения, регистрация"],
+    const secs = [["dash", "home", "Обзор", ""], ["events", "clock", "События", ""], ["logins", "lock", "Входы", "кто и откуда входил в ящики за сутки"], ["boxes", "in", "Ящики", ""], ["people", "userp", "Пользователи", "заявки, приглашения, регистрация"],
       ...CFG.map((c) => [c[0], c[1], c[2], c[4]]), ...REP.map((r) => [r[0], r[1], r[2], ""])]
       .filter((x) => has(x[2], x[3])).slice(0, 4).map((x) => ({ i: x[1], t: x[2], s: x[3], k: "раздел", go: () => go(x[0]) }));
     const [bx, us] = await Promise.all([GS.bx || [], GS.us || []]);
