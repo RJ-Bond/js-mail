@@ -22,7 +22,7 @@ html = html.replace("@@include app.css", () => css).replace("@@include app.js", 
 html = html.split("\n").filter((l) => !/^\s*\/\/ /.test(l) && !/^\s*\/\*[^*]*\*\/\s*$/.test(l)).join("\n");
 const anchor = "async function mailsPage(";
 if (html.split(anchor).length !== 2) throw new Error("нет точки для крючков стенда");
-html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { newsPage, newsEdit, nwMd, nwBody, nwBlocks, empty, loadPrefs, monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, nameSheet, aboutSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
+html = html.replace(anchor, () => "window.__mp = (f) => mailsPage(f); window.__pv = (a, n) => previewStart(a, n); window.__go = (t) => go(t); window.__mode = (m) => setMode(m); window.TRQ_SET = (q) => { TRQ = q; }; window.__c = (o) => compose(o); window.__f = { newsPage, newsEdit, nwMd, nwBody, nwBlocks, empty, loadPrefs, monSheet, tfaSetup, askTyped, tfaStep, vLogin, laterSheet, schedSheet, addDevice, impSheet, subsPage, rulesSheet, bookSheet, recSheet, tzSheet, passSheet, sigSheet, forgotSheet, webSec, avSheet };\n" + anchor);
 html = html.replace("<style>", '<script src="mock.js"></script>\n<style>');
 // Скрипт MAX скачиваем один раз на весь прогон: он стоит в <head>, и один зависший запрос к st.max.ru вешал весь экран
 const MAXJS = "https://st.max.ru/js/max-web-app.js";
@@ -168,7 +168,12 @@ const SC = [
   ["my-prof-av", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector(".pfav").click()'],
   ["my-prof-bday", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pbb").click()'],
   ["my-prof-mini", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); window.scrollTo(0, 900); await new Promise((r) => setTimeout(r, 500))'],
-  ["my-prof-space", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pfspb").click(); await new Promise((r) => setTimeout(r, 700)); document.querySelector("#pfspace").scrollIntoView()'],
+  ["my-prof-space", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pfspace").scrollIntoView()'],
+  ["my-prof-wide", "full=1&links=1", [1920, 1040], U("prof") + '; await new Promise((r) => setTimeout(r, 1500)); if (document.querySelector("#pzo").hidden) throw new Error("не видно других ящиков"); if (!document.querySelector("#pfspd .pzf")) throw new Error("нет места по папкам")'],
+  ["my-prof-edit", "full=1&cov=sea", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector(".pzt[data-pe=name]").click(); if (!document.querySelector("#pzed #pnm")) throw new Error("правка имени не открылась")'],
+  ["my-prof-cov", "cov=forest", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pzed0").click(); await new Promise((r) => setTimeout(r, 500)); document.querySelector("[data-cv=night]").click(); await new Promise((r) => setTimeout(r, 1200)); if (!document.querySelector("#pzh.c-night")) throw new Error("обложка не сменилась")'],
+  ["my-prof-pv", "", D, A("boxes") + '; __pv("anna@example.com", "Анна Смирнова"); await new Promise((r) => setTimeout(r, 900)); const sk = [...document.querySelectorAll("button")].find((b) => b.textContent === "Пропустить"); if (sk) sk.click(); await __go("prof"); await new Promise((r) => setTimeout(r, 1500)); if (!document.querySelector("#pzme") || document.querySelector("#pzed0")) throw new Error("профиль в просмотре")'],
+  ["my-prof-win", "full=1&fest=1", D, U("prof")], ["my-prof-days0", "days0=1", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#pfst").scrollIntoView()'],
   ["my-prof-look", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("[data-pft=look]").click(); document.querySelector("#pflook").scrollIntoView()'],
   ["my-prof-sec", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-pft=sec]").click()'],
   ["my-prof-lookd", "", D, U("prof") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-pft=look]").click()'],
@@ -353,7 +358,12 @@ if (!(SHN >= 1 && SHI >= 1 && SHI <= SHN)) { console.log("UI_SHARD: нужно N
 const JOBS = Math.max(1, Number(process.env.UI_JOBS) || (cpus().length >= 16 ? 12 : Math.floor(cpus().length / 4))), queue = SC.filter((x) => want.split(",").some((w) => x[0].includes(w))).filter((x, i) => i % SHN === SHI - 1);
 await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) {
   let errs;
-  try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
+  // Занятая машина не успела запустить Chrome — это не ошибка страницы: пробуем ещё раз (только в этом случае)
+  for (let n = 0; n < 2; n++) {
+    try { errs = await shoot(s); } catch (x) { errs = [String(x && x.message || x)]; }
+    if (errs[0] !== "Chrome не запустился") break;
+    if (!n) console.log("↻ " + s[0] + ": Chrome не запустился, ещё попытка");
+  }
   if (errs.length) { bad++; console.log("✖ " + s[0] + "\n    " + errs.join("\n    ")); } else console.log("✔ " + s[0]);
 } }));
 if (AXE) {

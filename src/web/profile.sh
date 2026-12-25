@@ -1,7 +1,7 @@
 # ---- Профиль пользователя: дата рождения, пол, часовой пояс, запасной адрес, фото из MAX ----
 # Одна строка на ящик (ключ — адрес): так профиль есть и у тех, кто входит на сайт без MAX.
-PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url|upload|none)  фото(файл)  поздравлен(год)  спрошено  создан  цвет(0-359)
-PROF_COLS=12
+PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url|upload|none)  фото(файл)  поздравлен(год)  спрошено  создан  цвет(0-359)  обложка
+PROF_COLS=13
 AV_DIR="$BASE_DIR/hook/app/av"        # фото профиля: страница показывает картинки только со своего адреса
 REC_DIR="$BASE_DIR/recovery"     # коды подтверждения запасного адреса и сброса пароля
 
@@ -48,14 +48,14 @@ bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет; --М�
 prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
 
 prof_json() { # АДРЕС [ИМЯ]
-  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" since="" ph=""
+  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" cov="" since="" ph=""
   l=$(prof_line "$a") || l="$a"
-  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc < <(tr '\t' '\037' <<<"$l"; echo) || true
+  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov < <(tr '\t' '\037' <<<"$l"; echo) || true
   since=$(mu_line_addr "$a" 2>/dev/null | cut -f6); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
   [[ -n "$pf" && -s "$AV_DIR/$pf" ]] && ph="av/$pf"
-  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" \
+  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" --arg cov "$cov" \
     '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn,
-      phs: (if $ph == "" then (if $pu == "none" then "none" else "" end) elif $pu == "upload" then "own" else "max" end), avc: ($avc | tonumber? // null)}'
+      phs: (if $ph == "" then (if $pu == "none" then "none" else "" end) elif $pu == "upload" then "own" else "max" end), avc: ($avc | tonumber? // null), cov: $cov}'
 }
 
 # Фото профиля MAX: сервер скачивает его к себе (только с адресов MAX)
@@ -202,6 +202,11 @@ web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
         [[ -z "$v" ]] || [[ -n "$(tz_valid "$v")" ]] || { werr "Неизвестный часовой пояс"; return; }
         prof_set "$box" 4 "$v"
       fi
+      if jq -e 'has("cov")' >/dev/null <<<"$args"; then
+        v=$(jq -r '.cov // "" | tostring' <<<"$args")
+        [[ "$v" =~ ^(photo|sea|sunset|forest|night|rose|coffee|graphite)?$ ]] || { werr "Такой обложки нет"; return; }
+        prof_set "$box" 13 "$v"
+      fi
       jq -e '.asked == true' >/dev/null 2>&1 <<<"$args" && prof_set "$box" 10 1
       jq -cn --argjson p "$(prof_json "$box")" '{ok: true, prof: $p}' ;;
     myname)
@@ -277,6 +282,24 @@ web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
   esac
 }
 
+# Письма ящика по дням, до 30 последних: [{d: "24.12", in, out, spam}] — с того дня, как начат учёт
+web_mydays() { # АДРЕС
+  local b t i
+  b=$(cat "$STATS_DIR/bdstart" 2>/dev/null) || b=""
+  [[ "$b" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo '[]'; return; }
+  t=$(date +%F)
+  for i in {29..0}; do echo "$t -$i day"; done | date -f - +%F \
+    | awk -v b="$b" -v a="${1,,}" -v dir="$STATS_DIR" '
+        $1 >= b { L[++n] = $1; M[substr($1, 1, 7)] = 1 }
+        END {
+          for (m in M) while ((getline l < (dir "/" m)) > 0) {
+            if (substr(l, 1, 3) != "bd:") continue
+            split(l, x, " "); split(x[1], k, ":"); if (k[4] == a) s[m "-" k[2] ":" k[3]] += x[2]
+          }
+          for (i = 1; i <= n; i++) print L[i], s[L[i] ":in"] + 0, s[L[i] ":out"] + 0, s[L[i] ":spam"] + 0
+        }' \
+    | jq -Rnc '[inputs | split(" ") | {d: (.[0][8:10] + "." + .[0][5:7]), in: (.[1] | tonumber), out: (.[2] | tonumber), spam: (.[3] | tonumber)}]' || echo '[]'
+}
 # Почта ящика по месяцам: письма пришло, ушло, в спам; размер ящика на начало месяца
 web_mystats() { # АДРЕС
   local a="${1,,}" i m f r s mrows=""
@@ -289,7 +312,7 @@ web_mystats() { # АДРЕС
     else r="- - -"; fi
     mrows+="$m $r ${s:--}"$'\n'
   done
-  jq -Rsc --arg st "$(cat "$STATS_DIR/started" 2>/dev/null)" '{started: ($st | tonumber? // 0), months: [split("\n")[] | select(length > 0) | split(" ")
+  jq -Rsc --arg st "$(cat "$STATS_DIR/started" 2>/dev/null)" --argjson dd "$(web_mydays "$a")" '{started: ($st | tonumber? // 0), days: $dd, months: [split("\n")[] | select(length > 0) | split(" ")
     | {m: .[0], in: (.[1] | tonumber? // null), out: (.[2] | tonumber? // null), spam: (.[3] | tonumber? // null), size: (.[4] | tonumber? // null)}]}' <<<"$mrows"
 }
 

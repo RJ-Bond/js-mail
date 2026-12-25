@@ -194,10 +194,6 @@ em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;fo
 /* 10. Профиль: цифры и «нет запасного адреса» — на сплошном фоне, контраст не ниже 4.5:1 */
 .pfk>div{background:var(--card);border-color:transparent;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 16px -10px rgba(15,23,42,.35)}
 .pfk>div span{color:var(--mute);font-size:12px;opacity:1}
-.pfp button.no{background:var(--card);color:#b45309;border-color:transparent;animation:none}
-:root[data-theme=dark] .pfp button.no{color:#fbbf24}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pfp button.no{color:#fbbf24}}
-.pfh .pfs{opacity:1}
 /* 11. Градиент — только у главных действий (Написать, Создать, плавающие кнопки, вход); остальные кнопки — сплошной цвет */
 :root{--bh-s:32px;--bh-m:40px;--bh-l:48px;--pill-h:22px}
 .btns>button:not(.sec):not(.danger):hover{background:color-mix(in srgb,var(--accb,var(--acc)) 88%,#000)}

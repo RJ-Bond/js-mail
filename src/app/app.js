@@ -20,6 +20,7 @@
 @@include js/27-admin3.js
 @@include js/30-mybox.js
 @@include js/31-profile.js
+@@include js/32-profile2.js
 @@include js/32-setup.js
 @@include js/33-nav.js
 @@include js/35-mailx.js

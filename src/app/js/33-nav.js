@@ -14,6 +14,8 @@ function posInd(quiet) {
 window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
+  // В «Профиле» шапка показывает ящик входа: профиль — его, а не выбранного в «Моём ящике»
+  if (!!hdrAcc.p !== (t === "prof")) { hdrAcc.p = t === "prof"; hdrAcc(); }
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
   bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт

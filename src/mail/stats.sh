@@ -66,6 +66,8 @@ mail_stats_scan() {
   since=$(cat "$STATS_DIR/since" 2>/dev/null || true)
   echo "$now" >"$STATS_DIR/since"
   [[ -s "$STATS_DIR/started" ]] || date +%s >"$STATS_DIR/started"
+  # С этого дня письма считаются и по дням каждого ящика (график в «Профиле»)
+  [[ -s "$STATS_DIR/bdstart" ]] || date +%F >"$STATS_DIR/bdstart"
   stats_boxes_snapshot
   [[ -n "$since" ]] || return 0
   doms=" $(mail_domains | tr '\n' ' ' | tr '[:upper:]' '[:lower:]') "
@@ -85,13 +87,13 @@ mail_stats_scan() {
           n=$(( n + 1 )); d="${t##*@}"
           if [[ "$doms" != *" ${d,,} "* ]]; then ext=$(( ext + 1 )); [[ -n "$first" ]] || first="$t"; fi
         done < <(log_list to "$l")
-        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'"$mon hr:$dd:$hh:out 1"$'\n'
+        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon bd:$dd:out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'"$mon hr:$dd:$hh:out 1"$'\n'
         (( ext == 0 )) || recent+="$nowe $from $ext $first"$'\n' ;;
       *"(message-ingest.ham)"*|*"(message-ingest.spam)"*)
         kind=in; [[ "$l" == *"(message-ingest.spam)"* ]] && kind=spam
         while IFS= read -r t; do
           [[ -n "$t" ]] || continue
-          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'"$mon hr:$dd:$hh:$kind 1"$'\n'
+          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon bd:$dd:$kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'"$mon hr:$dd:$hh:$kind 1"$'\n'
         done < <(log_list to "$l") ;;
       *"(security."*)
         add+="$mon ban 1"$'\n'"$mon day:$dd:ban 1"$'\n' ;;

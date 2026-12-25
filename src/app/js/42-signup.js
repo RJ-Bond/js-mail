@@ -203,7 +203,7 @@ function previewStart(addr, name) {
   $("#pvx").onclick = previewStop;
   $("#ttl").textContent = "JS Mail";
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
-  setTabs(["my", "prof", "setup"]);
+  setTabs(["my", "prof", "setup"]); hdrX();
   fab(false);
   hap("n", "success");
   go("my");

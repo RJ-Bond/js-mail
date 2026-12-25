@@ -929,7 +929,7 @@ web_logins() { # {"d": 1|3}
   # В журнале номера, в JMAP — те же номера буквами. Пароль приложения: по номеру узнаём название, которое ему дали
   rows=$(jq -rRn --argjson al "$al" "$JQ_STID"' ($al | map({key: .id, value: .a}) | from_entries) as $M
     | inputs | split("\t") | if (.[1] | contains("@")) or (.[3] | startswith("http")) or .[4] == "-" then . else .[1] = ($M[.[4] | tonumber | stid] // .[1] | if . == "" then "?" else . end) end | @tsv' <<<"$rows" 2>/dev/null) || true
-  if cut -f6 <<<"$rows" | grep -q '[0-9]'; then
+  if grep -q '[0-9]' < <(cut -f6 <<<"$rows"); then
     ap=$(jm "$(jq -cRn "$JQ_STID"' [inputs | split("\t") | select(.[5] != "-" and .[4] != "-") | .[4] | tonumber | stid] | unique | .[:12] | to_entries
       | map(["x:AppPassword/query", {accountId: .value}, "q\(.key)"], ["x:AppPassword/get", {accountId: .value, "#ids": {resultOf: "q\(.key)", name: "x:AppPassword/query", path: "/ids"}}, "g\(.key)"])' <<<"$rows")" 2>/dev/null \
       | jq -c '[.methodResponses[] | select(.[0] == "x:AppPassword/get") | .[1] | .accountId as $u | .list[] | {key: "\($u) \(.id)", value: ((.description // "") | .[:60])}]' 2>/dev/null) || ap='[]'

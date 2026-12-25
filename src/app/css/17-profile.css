@@ -1,0 +1,88 @@
+/* ---------- Профиль: обложка, плитки, место, график, щит, визитка, достижения ---------- */
+#pzh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 22px;align-items:center;padding:26px 28px}
+#pzh::after{z-index:0}
+#pzh:not(.c-acc)::after{display:none}
+#pzh>.pzbg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);max-width:none;object-fit:cover;filter:blur(26px) saturate(1.2) brightness(.42);z-index:0}
+#pzh.c-photo{background:#1f2937}
+#pzh .pfav{width:112px;height:112px;padding:9px}
+#pzh .pfav .av{width:94px;height:94px;font-size:33px}
+#pzh .pfcam{width:30px;height:30px;right:4px;bottom:4px}
+#pzh .pft>b{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.025em}
+#pzh .pft>.muted{font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis}
+.pzo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:9px;font-size:12.5px;color:#fff}.pzo[hidden]{display:none}
+.pzo button{margin:0;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600;color:#fff;background:rgba(15,23,42,.28);border:0;box-shadow:none}.pzo button:hover{background:rgba(15,23,42,.45)}
+#pzh .pfav{grid-row:1/3}#pzh .pft{align-self:end}
+.pza{display:flex;flex-wrap:wrap;gap:8px;align-self:start}
+.pza button{display:inline-flex;align-items:center;gap:7px;margin:0;padding:9px 14px;border-radius:12px;border:0;font-size:13.5px;font-weight:650;color:#fff;background:rgba(15,23,42,.34);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none}
+.pza button:hover{background:rgba(15,23,42,.52)}.pza .ico{width:16px;height:16px;margin:0}
+#pzh .pfk{grid-column:1/-1;width:100%;max-width:660px;margin:6px 0 0;gap:10px}
+#pzh .pfk>*{position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;min-width:0;min-height:78px;margin:0;padding:11px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.28);background:rgba(15,23,42,.26);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:none;color:#fff;text-align:left;overflow:hidden;font-weight:400}
+#pzh .pfk button:hover{background:rgba(15,23,42,.42)}
+#pzh .pfk b{font-size:23px;line-height:1.15}#pzh .pfk span{color:#fff;font-size:12.5px;opacity:1}
+.pzsp{position:absolute;right:10px;top:12px;width:34%;height:30px}.pzsp path{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}.pzsp .f{fill:rgba(255,255,255,.18);stroke:none}
+.pzb{display:block;width:100%;height:5px;margin-top:auto;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.pzb i{display:block;height:100%;border-radius:3px;background:#fff}
+/* Зима: сугроб и редкий снег на обложке — вместе с зимним режимом */
+#pzh>.pzsn{display:none;position:absolute;inset:0;z-index:1;pointer-events:none}
+.winter #pzh>.pzsn{display:block}.winter #pzh{padding-bottom:44px}
+.pzsn svg{position:absolute;left:0;bottom:-1px;width:100%;height:36px}.pzsn .a{fill:#a9c6e8;opacity:.75}.pzsn .b{fill:#f4f8fe}
+.pzsn i{position:absolute;top:-8px;left:8%;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.75;animation:pzfl 9s linear infinite}
+.pzsn i:nth-child(2){left:27%;animation-duration:12s;animation-delay:-4s;width:4px;height:4px}.pzsn i:nth-child(3){left:46%;animation-delay:-7s}.pzsn i:nth-child(4){left:61%;animation-duration:14s;animation-delay:-2s;width:5px;height:5px}.pzsn i:nth-child(5){left:77%;animation-duration:11s;animation-delay:-9s;width:4px;height:4px}.pzsn i:nth-child(6){left:92%;animation-delay:-5s}
+@keyframes pzfl{to{transform:translate(18px,330px)}}
+@media (prefers-reduced-motion:reduce){.pzsn i{animation:none;display:none}}
+/* О вас */
+.pzg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pzt{display:flex;align-items:center;gap:11px;min-width:0;margin:0;padding:12px;border-radius:16px;border:1px solid transparent;background:var(--bg);color:var(--ink);box-shadow:none;text-align:left;font-weight:400;transition:border-color .15s,background .15s}
+.pzt:hover{border-color:color-mix(in srgb,var(--c) 45%,transparent)}.pzt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,var(--card))}
+.pzt .tic{flex:none;margin:0}.pzt>span:last-child{min-width:0;display:flex;flex-direction:column;gap:1px}
+.pzt small{font-size:12px;color:var(--mute)}.pzt b{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzt b.no{color:var(--acc)}
+.pzt em{font-style:normal;font-size:12px;color:var(--mute);line-height:1.3}
+.pzed{margin-top:12px;padding:12px 14px 14px;border-radius:16px;border:1px solid var(--line);animation:fin .25s}.pzed[hidden]{display:none}
+.pzed .lbl{display:block;margin-top:0}.pzed p{margin:10px 0 0}
+.pzr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pzr>input,.pzr>.bdp{flex:1 1 240px;margin:0}.pzr>button{flex:none;width:auto;margin:0}
+/* Обложки в шторке */
+.pzcv{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.pzcv button{position:relative;height:58px;margin:0;padding:0;border-radius:14px;border:0;overflow:hidden;color:#fff;box-shadow:0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center}
+.pzcv button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}.pzcv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.7)}
+.pzcv .ico{position:relative;width:22px;height:22px;margin:0;opacity:0}.pzcv .on .ico{opacity:1}
+/* Место */
+.pfsp{align-items:center;gap:20px}#pfspace .dntb{width:134px;height:134px;cursor:default}
+.pzl{flex:1;min-width:0;display:flex;flex-direction:column}
+.pzf{display:flex;align-items:center;gap:9px;width:100%;margin:0;padding:6px 8px;border:0;border-radius:9px;background:none;box-shadow:none;color:var(--ink);font-size:13.5px;font-weight:400;text-align:left}
+button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;border-radius:3px}.pzf span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzf b{font-weight:650;font-variant-numeric:tabular-nums}
+.pzl p{margin:6px 8px 0;font-size:12.5px}.pzl #spcl{margin-top:10px}
+#pfspace .chead .muted{font-size:13px}
+.pzm{align-self:center;font-size:12.5px}
+/* Щит */
+.pzs{display:flex;align-items:center;gap:18px}.pzs>svg{flex:none;width:92px;height:94px}
+.pzs .b{fill:color-mix(in srgb,var(--c) 14%,var(--card))}.pzs .f{fill:var(--c)}.pzs .o{fill:none;stroke:var(--c);stroke-width:3;stroke-linejoin:round}
+.pzs text{font-size:17px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.pzs .t{min-width:0}.pzs .t>b{font-size:16px;overflow-wrap:anywhere}.pzs p{margin:4px 0 0;font-size:13.5px}.pzs .btns{margin-top:12px}
+/* Визитка */
+.pzm1{padding:14px;border-radius:16px;background:var(--bg)}
+.pzmh{display:flex;align-items:center;gap:11px}.pzmh .av{flex:none;width:42px;height:42px;margin:0;border-radius:50%}.pzmh>div{min-width:0}.pzmh b,.pzmh small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzmh small{color:var(--mute);font-size:12.5px}
+.pzmb{display:grid;gap:7px;margin:14px 0}.pzmb i{height:7px;border-radius:4px;background:var(--line)}.pzmb i:nth-child(2){width:88%}.pzmb i:nth-child(3){width:54%}
+.pzms{padding-top:11px;border-top:1px solid var(--line);font-size:13px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;max-height:102px;overflow:hidden}
+/* Достижения */
+.pzh{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.pzh1{display:flex;flex-direction:column;align-items:center;gap:2px;padding:13px 8px 11px;border-radius:16px;background:color-mix(in srgb,var(--c) 9%,var(--card));text-align:center}
+.pzh1 .tic{width:40px;height:40px;margin:0 0 6px;border-radius:50%;background:var(--c);color:#fff}.pzh1 .tic .ico{width:20px;height:20px}
+.pzh1 b{font-size:13px;line-height:1.25}.pzh1 small{font-size:11.5px;line-height:1.3;color:var(--mute)}
+.pzh1.no{background:none;box-shadow:inset 0 0 0 1px var(--line)}.pzh1.no .tic{background:var(--line);color:var(--mute)}.pzh1.no b{color:var(--mute)}
+@media (min-width:1100px){
+  #main[data-v=prof]{max-width:1640px}
+  .pzc3{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
+  body.split .pzc3{display:block}
+}
+@media (min-width:1500px){
+  body:not(.split) .pfpane[data-pp=me] .pfgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:not(.split) .pzc3{grid-column:auto;display:block}
+}
+@media (max-width:899px){
+  #pzh{gap:14px;padding:18px 16px;grid-template-columns:auto minmax(0,1fr)}
+  #pzh .pfav{width:82px;height:82px;padding:7px}#pzh .pfav .av{width:68px;height:68px;font-size:24px}#pzh .pfcam{width:25px;height:25px;right:1px;bottom:1px}
+  #pzh .pft>b{font-size:21px}#pzh .pft>.muted{font-size:13.5px}
+  #pzh .pfav{grid-row:auto}#pzh .pft{align-self:center}
+  .pza{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.pza button{justify-content:center;padding:9px 8px;font-size:13px}
+  #pzh .pfk{gap:7px}#pzh .pfk>*{min-height:70px;padding:9px 10px}#pzh .pfk b{font-size:18px}#pzh .pfk span{font-size:11.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzsp{top:auto;bottom:4px;right:0;width:100%;height:16px;opacity:.75}
+}
+@media (max-width:420px){.pzg{gap:8px}.pzt{flex-direction:column;align-items:flex-start;gap:8px}.pzt>span:last-child{width:100%}.pfsp{gap:12px}#pfspace .dntb{width:108px;height:108px}.pzh{grid-template-columns:repeat(2,minmax(0,1fr))}.pzs{gap:12px}.pzs>svg{width:76px;height:78px}}

@@ -120,9 +120,6 @@
 .pfh{flex-wrap:wrap;position:relative;overflow:hidden;background:radial-gradient(circle at 92% -20%,rgba(255,255,255,.3),transparent 45%),radial-gradient(circle at -10% 120%,rgba(255,255,255,.14),transparent 40%),linear-gradient(135deg,var(--acc),var(--acc2) 60%,var(--acc3,#ec4899));box-shadow:0 18px 40px -20px var(--glow);padding:18px}
 .pfh::after{content:"";position:absolute;right:-60px;top:-80px;width:200px;height:200px;border-radius:50%;border:28px solid rgba(255,255,255,.08);pointer-events:none}
 .pfh .pfav{padding:4px;border-radius:26px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 24px -12px rgba(0,0,0,.35);flex:none}
-.pfp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.pfp button{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);box-shadow:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.pfp button .ico{width:13px;height:13px;margin:0}
 /* Главная: четыре круглых действия */
 .ract{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}
 .ract button{background:none;box-shadow:none;color:var(--ink);padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:600}

@@ -277,8 +277,8 @@ function hdrAcc() {
     const L = r.list;
     if (!w.isConnected) return;
     if (L.length < 2) { w.innerHTML = ""; return; }
-    const c = L.find((x) => x.a === MYACC) || L[0], oth = L.filter((x) => x !== c).reduce((n, x) => n + (x.un || 0), 0);
-    w.innerHTML = '<button class="hb hacc" id="hacc" title="Мои ящики — переключить" aria-haspopup="dialog" style="' + toneCss(accTone(L, c.a)) + '"><span class="myacd"></span><span>' + e(accAddr(c)) + "</span>" +
+    const pf = hdrAcc.p, c = L.find((x) => x.a === (pf ? "" : MYACC)) || L[0], oth = L.filter((x) => x !== c).reduce((n, x) => n + (x.un || 0), 0);
+    w.innerHTML = '<button class="hb hacc" id="hacc" title="' + (pf ? "Профиль — у ящика, с которым вы вошли" : "Мои ящики — переключить") + '" aria-haspopup="dialog" style="' + toneCss(accTone(L, c.a)) + '"><span class="myacd"></span><span>' + e(accAddr(c)) + "</span>" +
       (oth ? '<i class="hacn" title="Непрочитанные в других ящиках">' + oth + "</i>" : "") + ic("chev", "dn") + "</button>";
     w.querySelector("#hacc").onclick = () => accSheet(L);
   }).catch(() => null);

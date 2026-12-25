@@ -215,17 +215,9 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 @media (prefers-reduced-motion:reduce){.pfti{transition:none}}
 .pftabs .cnt.wrn{background:#fbbf24!important;color:#3b2300;opacity:1}
 .pfpane .card{scroll-margin-top:140px}
-/* Строки без заголовка: пустоту сверху и снизу карточки убираем */
-.pfli>.list:first-child{margin-top:-8px}.pfli>.list:last-child{margin-bottom:-8px}
 .pftabs .ptl{display:none}
 .pfpane:not(.on),.pfpane>.pfgl{display:none}
-@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}
-  /* Шапка ниже: аватар меньше, три цифры одной строкой */
-  .pfh button.pfav{width:64px;height:64px;padding:6px}.pfh .pfav .av{width:52px;height:52px;font-size:19px}
-  .pfh .pfcam{width:20px;height:20px;right:-3px;bottom:-3px}.pfcam .ico{width:11px;height:11px}
-  .pfh .pfk{display:flex;justify-content:space-between;gap:6px;margin-top:0;padding:7px 12px;border-radius:12px;background:var(--card)}
-  .pfh .pfk>div{display:flex;align-items:baseline;gap:4px;padding:0;border:0;box-shadow:none;background:none;border-radius:0}
-  .pfh .pfk b{font-size:14px;overflow:visible}.pfh .pfk span{font-size:11.5px;white-space:nowrap}}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}}
 @media (min-width:900px){
   .pftabs{width:fit-content;max-width:100%}
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}

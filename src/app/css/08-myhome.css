@@ -30,7 +30,6 @@
 .mck:not(.open) .td{display:none}
 .mck:not(.open) .mckh{margin-bottom:0}
 @media (min-width:900px){.mckh{cursor:default}.mckh>.chev,.mckh .mckn{display:none}}
-
 /* ---- 1.36.14: второй фактор, входы на сайт ---- */
 .tfc{font:600 26px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.35em;text-align:center;padding:12px 8px}
 .tfk{display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0}
@@ -51,7 +50,6 @@
 .sgb{display:flex;gap:8px;flex-wrap:wrap}
 label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .osu{margin-top:6px}.osp summary{cursor:pointer;font-size:12.5px;margin-top:4px}
-
 /* ---------- Профиль: шапка, заполненность, группы, две колонки */
 .pfh::before{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M0 40 C100 10 200 60 300 35 S500 10 600 30 V70 H0Z' fill='rgba(255,255,255,.12)'/%3E%3Cpath d='M0 55 C120 30 240 70 360 48 S520 35 600 50 V70 H0Z' fill='rgba(255,255,255,.10)'/%3E%3C/svg%3E") bottom/100% 100% no-repeat}
 .pfh button.pfav{position:relative;width:84px;height:84px;padding:8px;border-radius:50%;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:pointer;flex:none}
@@ -62,9 +60,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .pfcam{position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:var(--acc);box-shadow:0 4px 12px -4px rgba(0,0,0,.4);transition:transform .2s}
 .pfcam .ico{width:14px;height:14px;margin:0}
 .pfh .pfav:hover .pfcam{transform:scale(1.12)}
-.pfp button{cursor:pointer;transition:background .2s,transform .15s}
-.pfp button:hover{background:rgba(255,255,255,.3)}
-.pfp button:active{transform:scale(.96)}
 @keyframes pfpl{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.55)}60%{box-shadow:0 0 0 8px rgba(251,191,36,0)}}
 .pfk{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .pfk>div{padding:9px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);min-width:0}
@@ -103,8 +98,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .bdp{display:grid;grid-template-columns:minmax(94px,.9fr) minmax(0,1.3fr) minmax(90px,1fr);gap:8px;margin-bottom:4px}
 .bdp select{width:100%;min-width:0;padding:10px 8px;text-overflow:ellipsis;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14.5px}
 /* Строки профиля */
-.pfadd{display:inline-flex;align-items:center;gap:3px;padding:1px 9px 1px 6px;border-radius:99px;background:var(--tint);color:var(--acc);font-weight:600;font-size:12px}
-.pfadd .ico{width:12px;height:12px;margin:0}
 .pfgl{display:flex;align-items:center;gap:7px;margin:18px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .pfgl .ico{width:14px;height:14px;margin:0}
 .pfcol>.pfgl:first-child{margin-top:4px}
@@ -129,9 +122,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .dnt circle.bg{stroke:var(--line)}
 .dnt .d1{font-size:15px;font-weight:800;fill:var(--ink)}
 .dnt .d2{font-size:8.5px;fill:var(--mute)}
-.pfspt{display:flex;flex-direction:column;gap:4px;min-width:0}
-.pfspt b{font-size:20px}
-.pfspt button{align-self:flex-start;margin-top:6px;padding:7px 12px;font-size:13px}
 #pfspd .spb{margin-top:14px}
 /* Оформление: предпросмотр, иконки темы, цвет, флажки */
 .lkpv{pointer-events:none;border:1px solid var(--line);border-radius:16px;padding:6px 12px 2px;margin:0 0 14px;background:var(--bg)}
@@ -169,7 +159,7 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #main[data-v=prof] .pfcol>:nth-child(4){animation-delay:.12s}
 #main[data-v=prof] .pfcol>:nth-child(5){animation-delay:.16s}
 #main[data-v=prof] .pfcol>:nth-child(n+6){animation-delay:.2s}
-@media (prefers-reduced-motion:reduce){#main[data-v=prof] .pfcol>*,.pfp button.no{animation:none}}
+@media (prefers-reduced-motion:reduce){#main[data-v=prof] .pfcol>*{animation:none}}
 /* На компьютере — две колонки */
 @media (min-width:1100px){
   #main[data-v=prof]{max-width:1280px}
@@ -189,7 +179,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
   body.split #main[data-v=my]>.myl{margin-bottom:12px}
   body.split .pfgrid{display:block}
 }
-
 /* «Мой ящик»: карточка ящика — приветствие и три цифры вместо кольца */
 .mct{position:relative;z-index:1;margin-top:10px}
 .mcst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;position:relative;z-index:1}

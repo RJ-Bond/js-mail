@@ -236,9 +236,9 @@ function gsBind(q) {
 }
 function hdrX() {
   const x = $("#hx"); if (!x) return;
-  const adm = admMode();
+  const adm = admMode() && !PREVIEW;
   // Видно, что открыта панель сервера: полоса над шапкой и щит у заголовка
-  document.body.classList.toggle("admm", adm && !PREVIEW);
+  document.body.classList.toggle("admm", adm);
   x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Поиск: ящик, человек, раздел…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +

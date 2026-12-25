@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.73"
+JS_VERSION="1.36.74"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -3524,6 +3524,8 @@ mail_stats_scan() {
   since=$(cat "$STATS_DIR/since" 2>/dev/null || true)
   echo "$now" >"$STATS_DIR/since"
   [[ -s "$STATS_DIR/started" ]] || date +%s >"$STATS_DIR/started"
+  # С этого дня письма считаются и по дням каждого ящика (график в «Профиле»)
+  [[ -s "$STATS_DIR/bdstart" ]] || date +%F >"$STATS_DIR/bdstart"
   stats_boxes_snapshot
   [[ -n "$since" ]] || return 0
   doms=" $(mail_domains | tr '\n' ' ' | tr '[:upper:]' '[:lower:]') "
@@ -3543,13 +3545,13 @@ mail_stats_scan() {
           n=$(( n + 1 )); d="${t##*@}"
           if [[ "$doms" != *" ${d,,} "* ]]; then ext=$(( ext + 1 )); [[ -n "$first" ]] || first="$t"; fi
         done < <(log_list to "$l")
-        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'"$mon hr:$dd:$hh:out 1"$'\n'
+        add+="$mon out 1"$'\n'"$mon rcpt $n"$'\n'"$mon out:$from 1"$'\n'"$mon bd:$dd:out:$from 1"$'\n'"$mon day:$dd:out 1"$'\n'"$mon hr:$dd:$hh:out 1"$'\n'
         (( ext == 0 )) || recent+="$nowe $from $ext $first"$'\n' ;;
       *"(message-ingest.ham)"*|*"(message-ingest.spam)"*)
         kind=in; [[ "$l" == *"(message-ingest.spam)"* ]] && kind=spam
         while IFS= read -r t; do
           [[ -n "$t" ]] || continue
-          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'"$mon hr:$dd:$hh:$kind 1"$'\n'
+          add+="$mon $kind 1"$'\n'"$mon $kind:${t,,} 1"$'\n'"$mon bd:$dd:$kind:${t,,} 1"$'\n'"$mon day:$dd:$kind 1"$'\n'"$mon hr:$dd:$hh:$kind 1"$'\n'
         done < <(log_list to "$l") ;;
       *"(security."*)
         add+="$mon ban 1"$'\n'"$mon day:$dd:ban 1"$'\n' ;;
@@ -5737,22 +5739,13 @@ button,.btn,.li,.card{transition:transform .14s ease,box-shadow .2s ease,backgro
 .pfh .pft{flex:1;min-width:0}
 .pfh .pft b{display:block;font-size:19px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pfh .muted{color:rgba(255,255,255,.85)}
-.pfh .pfs{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px}
-.pfh .pfs .ico{width:14px;height:14px;margin:0}
 .pfh .ib{flex:none;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);color:#fff;border:0}
 .pfh .ib .ico{margin:0}
-.pfask{border:1px dashed var(--acc)}
 .sprog .spn.warn{background:linear-gradient(135deg,var(--warn),#f97316)}
 .spi .t small{display:block;margin-top:2px;font-size:12.5px}
-.stg{display:flex;align-items:flex-end;gap:8px;height:120px;margin:6px 0 4px}
 .stc{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
 .stc span{font-size:11.5px;color:var(--mute)}
-.stb{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
-.stb i{width:40%;max-width:16px;border-radius:6px 6px 2px 2px;transition:height .8s cubic-bezier(.2,.8,.2,1)}
-.si{background:var(--acc)}
 .so{background:var(--acc2);opacity:.55}
-.stl{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-bottom:10px}
-.stl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .tiles.st3{grid-template-columns:repeat(3,1fr);margin:0}
 .tiles.st3 .tile{background:var(--bg);border-radius:14px;padding:10px;cursor:default;text-align:center}
 .tiles.st3 .tile .n{font-size:22px}
@@ -5926,9 +5919,6 @@ input[type=date]{min-height:44px}
 .pfh{flex-wrap:wrap;position:relative;overflow:hidden;background:radial-gradient(circle at 92% -20%,rgba(255,255,255,.3),transparent 45%),radial-gradient(circle at -10% 120%,rgba(255,255,255,.14),transparent 40%),linear-gradient(135deg,var(--acc),var(--acc2) 60%,var(--acc3,#ec4899));box-shadow:0 18px 40px -20px var(--glow);padding:18px}
 .pfh::after{content:"";position:absolute;right:-60px;top:-80px;width:200px;height:200px;border-radius:50%;border:28px solid rgba(255,255,255,.08);pointer-events:none}
 .pfh .pfav{padding:4px;border-radius:26px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 24px -12px rgba(0,0,0,.35);flex:none}
-.pfp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.pfp button{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);box-shadow:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.pfp button .ico{width:13px;height:13px;margin:0}
 /* Главная: четыре круглых действия */
 .ract{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}
 .ract button{background:none;box-shadow:none;color:var(--ink);padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:600}
@@ -6111,7 +6101,6 @@ body:has(#tabs[hidden]){--sbw:0px}
 .sprog .spmore{display:flex;align-items:center;gap:8px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:13.5px;text-align:left}
 .sprog .spmore span{flex:1}.sprog .spmore .ico{margin:0}.sprog .spmore .chev{transition:transform .2s}.sprog.showok .spmore .chev{transform:rotate(90deg)}
 .pftabs .cnt{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-style:normal;font-weight:700}
-.li>.pfadd{flex:none;margin-left:auto}
 /* «Откуда входили»: провайдер и давность — сверху, адрес и полоска — снизу, ничего не обрезается */
 #pflm .lmr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n a" "s b";row-gap:4px}
 #pflm .lmr .t{display:contents}#pflm .lmr b{grid-area:n;min-width:0}#pflm .lmr small{grid-area:s;min-width:0}
@@ -6627,7 +6616,6 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .mck:not(.open) .td{display:none}
 .mck:not(.open) .mckh{margin-bottom:0}
 @media (min-width:900px){.mckh{cursor:default}.mckh>.chev,.mckh .mckn{display:none}}
-
 /* ---- 1.36.14: второй фактор, входы на сайт ---- */
 .tfc{font:600 26px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.35em;text-align:center;padding:12px 8px}
 .tfk{display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0}
@@ -6648,7 +6636,6 @@ body.fbon .fab{opacity:0;pointer-events:none}
 .sgb{display:flex;gap:8px;flex-wrap:wrap}
 label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .osu{margin-top:6px}.osp summary{cursor:pointer;font-size:12.5px;margin-top:4px}
-
 /* ---------- Профиль: шапка, заполненность, группы, две колонки */
 .pfh::before{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M0 40 C100 10 200 60 300 35 S500 10 600 30 V70 H0Z' fill='rgba(255,255,255,.12)'/%3E%3Cpath d='M0 55 C120 30 240 70 360 48 S520 35 600 50 V70 H0Z' fill='rgba(255,255,255,.10)'/%3E%3C/svg%3E") bottom/100% 100% no-repeat}
 .pfh button.pfav{position:relative;width:84px;height:84px;padding:8px;border-radius:50%;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:pointer;flex:none}
@@ -6659,9 +6646,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .pfcam{position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:var(--acc);box-shadow:0 4px 12px -4px rgba(0,0,0,.4);transition:transform .2s}
 .pfcam .ico{width:14px;height:14px;margin:0}
 .pfh .pfav:hover .pfcam{transform:scale(1.12)}
-.pfp button{cursor:pointer;transition:background .2s,transform .15s}
-.pfp button:hover{background:rgba(255,255,255,.3)}
-.pfp button:active{transform:scale(.96)}
 @keyframes pfpl{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.55)}60%{box-shadow:0 0 0 8px rgba(251,191,36,0)}}
 .pfk{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .pfk>div{padding:9px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);min-width:0}
@@ -6700,8 +6684,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .bdp{display:grid;grid-template-columns:minmax(94px,.9fr) minmax(0,1.3fr) minmax(90px,1fr);gap:8px;margin-bottom:4px}
 .bdp select{width:100%;min-width:0;padding:10px 8px;text-overflow:ellipsis;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14.5px}
 /* Строки профиля */
-.pfadd{display:inline-flex;align-items:center;gap:3px;padding:1px 9px 1px 6px;border-radius:99px;background:var(--tint);color:var(--acc);font-weight:600;font-size:12px}
-.pfadd .ico{width:12px;height:12px;margin:0}
 .pfgl{display:flex;align-items:center;gap:7px;margin:18px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .pfgl .ico{width:14px;height:14px;margin:0}
 .pfcol>.pfgl:first-child{margin-top:4px}
@@ -6726,9 +6708,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .dnt circle.bg{stroke:var(--line)}
 .dnt .d1{font-size:15px;font-weight:800;fill:var(--ink)}
 .dnt .d2{font-size:8.5px;fill:var(--mute)}
-.pfspt{display:flex;flex-direction:column;gap:4px;min-width:0}
-.pfspt b{font-size:20px}
-.pfspt button{align-self:flex-start;margin-top:6px;padding:7px 12px;font-size:13px}
 #pfspd .spb{margin-top:14px}
 /* Оформление: предпросмотр, иконки темы, цвет, флажки */
 .lkpv{pointer-events:none;border:1px solid var(--line);border-radius:16px;padding:6px 12px 2px;margin:0 0 14px;background:var(--bg)}
@@ -6766,7 +6745,7 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #main[data-v=prof] .pfcol>:nth-child(4){animation-delay:.12s}
 #main[data-v=prof] .pfcol>:nth-child(5){animation-delay:.16s}
 #main[data-v=prof] .pfcol>:nth-child(n+6){animation-delay:.2s}
-@media (prefers-reduced-motion:reduce){#main[data-v=prof] .pfcol>*,.pfp button.no{animation:none}}
+@media (prefers-reduced-motion:reduce){#main[data-v=prof] .pfcol>*{animation:none}}
 /* На компьютере — две колонки */
 @media (min-width:1100px){
   #main[data-v=prof]{max-width:1280px}
@@ -6786,7 +6765,6 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
   body.split #main[data-v=my]>.myl{margin-bottom:12px}
   body.split .pfgrid{display:block}
 }
-
 /* «Мой ящик»: карточка ящика — приветствие и три цифры вместо кольца */
 .mct{position:relative;z-index:1;margin-top:10px}
 .mcst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;position:relative;z-index:1}
@@ -7651,10 +7629,6 @@ em.stc{display:block;flex:none;height:auto;font-style:normal;font-size:11.5px;fo
 /* 10. Профиль: цифры и «нет запасного адреса» — на сплошном фоне, контраст не ниже 4.5:1 */
 .pfk>div{background:var(--card);border-color:transparent;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 16px -10px rgba(15,23,42,.35)}
 .pfk>div span{color:var(--mute);font-size:12px;opacity:1}
-.pfp button.no{background:var(--card);color:#b45309;border-color:transparent;animation:none}
-:root[data-theme=dark] .pfp button.no{color:#fbbf24}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pfp button.no{color:#fbbf24}}
-.pfh .pfs{opacity:1}
 /* 11. Градиент — только у главных действий (Написать, Создать, плавающие кнопки, вход); остальные кнопки — сплошной цвет */
 :root{--bh-s:32px;--bh-m:40px;--bh-l:48px;--pill-h:22px}
 .btns>button:not(.sec):not(.danger):hover{background:color-mix(in srgb,var(--accb,var(--acc)) 88%,#000)}
@@ -7996,17 +7970,9 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
 @media (prefers-reduced-motion:reduce){.pfti{transition:none}}
 .pftabs .cnt.wrn{background:#fbbf24!important;color:#3b2300;opacity:1}
 .pfpane .card{scroll-margin-top:140px}
-/* Строки без заголовка: пустоту сверху и снизу карточки убираем */
-.pfli>.list:first-child{margin-top:-8px}.pfli>.list:last-child{margin-bottom:-8px}
 .pftabs .ptl{display:none}
 .pfpane:not(.on),.pfpane>.pfgl{display:none}
-@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}
-  /* Шапка ниже: аватар меньше, три цифры одной строкой */
-  .pfh button.pfav{width:64px;height:64px;padding:6px}.pfh .pfav .av{width:52px;height:52px;font-size:19px}
-  .pfh .pfcam{width:20px;height:20px;right:-3px;bottom:-3px}.pfcam .ico{width:11px;height:11px}
-  .pfh .pfk{display:flex;justify-content:space-between;gap:6px;margin-top:0;padding:7px 12px;border-radius:12px;background:var(--card)}
-  .pfh .pfk>div{display:flex;align-items:baseline;gap:4px;padding:0;border:0;box-shadow:none;background:none;border-radius:0}
-  .pfh .pfk b{font-size:14px;overflow:visible}.pfh .pfk span{font-size:11.5px;white-space:nowrap}}
+@media (max-width:899px){.pftabs button{flex:1 1 0;flex-direction:column;gap:3px;min-width:0;padding:8px 2px;font-size:11.5px}.pftabs button .ico{width:18px;height:18px}.pftabs .cnt{position:absolute;top:3px;left:calc(50% + 7px);height:15px;min-width:15px;padding:0 4px;font-size:10px;margin:0}}
 @media (min-width:900px){
   .pftabs{width:fit-content;max-width:100%}
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}
@@ -8718,6 +8684,94 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 }
 /* Телефон: последние кнопки не прячутся под нижним меню и круглой кнопкой */
 @media (max-width:899px){body.admm #main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}}
+/* ---------- Профиль: обложка, плитки, место, график, щит, визитка, достижения ---------- */
+#pzh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 22px;align-items:center;padding:26px 28px}
+#pzh::after{z-index:0}
+#pzh:not(.c-acc)::after{display:none}
+#pzh>.pzbg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);max-width:none;object-fit:cover;filter:blur(26px) saturate(1.2) brightness(.42);z-index:0}
+#pzh.c-photo{background:#1f2937}
+#pzh .pfav{width:112px;height:112px;padding:9px}
+#pzh .pfav .av{width:94px;height:94px;font-size:33px}
+#pzh .pfcam{width:30px;height:30px;right:4px;bottom:4px}
+#pzh .pft>b{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.025em}
+#pzh .pft>.muted{font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis}
+.pzo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:9px;font-size:12.5px;color:#fff}.pzo[hidden]{display:none}
+.pzo button{margin:0;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600;color:#fff;background:rgba(15,23,42,.28);border:0;box-shadow:none}.pzo button:hover{background:rgba(15,23,42,.45)}
+#pzh .pfav{grid-row:1/3}#pzh .pft{align-self:end}
+.pza{display:flex;flex-wrap:wrap;gap:8px;align-self:start}
+.pza button{display:inline-flex;align-items:center;gap:7px;margin:0;padding:9px 14px;border-radius:12px;border:0;font-size:13.5px;font-weight:650;color:#fff;background:rgba(15,23,42,.34);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none}
+.pza button:hover{background:rgba(15,23,42,.52)}.pza .ico{width:16px;height:16px;margin:0}
+#pzh .pfk{grid-column:1/-1;width:100%;max-width:660px;margin:6px 0 0;gap:10px}
+#pzh .pfk>*{position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;min-width:0;min-height:78px;margin:0;padding:11px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.28);background:rgba(15,23,42,.26);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:none;color:#fff;text-align:left;overflow:hidden;font-weight:400}
+#pzh .pfk button:hover{background:rgba(15,23,42,.42)}
+#pzh .pfk b{font-size:23px;line-height:1.15}#pzh .pfk span{color:#fff;font-size:12.5px;opacity:1}
+.pzsp{position:absolute;right:10px;top:12px;width:34%;height:30px}.pzsp path{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}.pzsp .f{fill:rgba(255,255,255,.18);stroke:none}
+.pzb{display:block;width:100%;height:5px;margin-top:auto;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.pzb i{display:block;height:100%;border-radius:3px;background:#fff}
+/* Зима: сугроб и редкий снег на обложке — вместе с зимним режимом */
+#pzh>.pzsn{display:none;position:absolute;inset:0;z-index:1;pointer-events:none}
+.winter #pzh>.pzsn{display:block}.winter #pzh{padding-bottom:44px}
+.pzsn svg{position:absolute;left:0;bottom:-1px;width:100%;height:36px}.pzsn .a{fill:#a9c6e8;opacity:.75}.pzsn .b{fill:#f4f8fe}
+.pzsn i{position:absolute;top:-8px;left:8%;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.75;animation:pzfl 9s linear infinite}
+.pzsn i:nth-child(2){left:27%;animation-duration:12s;animation-delay:-4s;width:4px;height:4px}.pzsn i:nth-child(3){left:46%;animation-delay:-7s}.pzsn i:nth-child(4){left:61%;animation-duration:14s;animation-delay:-2s;width:5px;height:5px}.pzsn i:nth-child(5){left:77%;animation-duration:11s;animation-delay:-9s;width:4px;height:4px}.pzsn i:nth-child(6){left:92%;animation-delay:-5s}
+@keyframes pzfl{to{transform:translate(18px,330px)}}
+@media (prefers-reduced-motion:reduce){.pzsn i{animation:none;display:none}}
+/* О вас */
+.pzg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pzt{display:flex;align-items:center;gap:11px;min-width:0;margin:0;padding:12px;border-radius:16px;border:1px solid transparent;background:var(--bg);color:var(--ink);box-shadow:none;text-align:left;font-weight:400;transition:border-color .15s,background .15s}
+.pzt:hover{border-color:color-mix(in srgb,var(--c) 45%,transparent)}.pzt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,var(--card))}
+.pzt .tic{flex:none;margin:0}.pzt>span:last-child{min-width:0;display:flex;flex-direction:column;gap:1px}
+.pzt small{font-size:12px;color:var(--mute)}.pzt b{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzt b.no{color:var(--acc)}
+.pzt em{font-style:normal;font-size:12px;color:var(--mute);line-height:1.3}
+.pzed{margin-top:12px;padding:12px 14px 14px;border-radius:16px;border:1px solid var(--line);animation:fin .25s}.pzed[hidden]{display:none}
+.pzed .lbl{display:block;margin-top:0}.pzed p{margin:10px 0 0}
+.pzr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pzr>input,.pzr>.bdp{flex:1 1 240px;margin:0}.pzr>button{flex:none;width:auto;margin:0}
+/* Обложки в шторке */
+.pzcv{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.pzcv button{position:relative;height:58px;margin:0;padding:0;border-radius:14px;border:0;overflow:hidden;color:#fff;box-shadow:0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center}
+.pzcv button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}.pzcv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.7)}
+.pzcv .ico{position:relative;width:22px;height:22px;margin:0;opacity:0}.pzcv .on .ico{opacity:1}
+/* Место */
+.pfsp{align-items:center;gap:20px}#pfspace .dntb{width:134px;height:134px;cursor:default}
+.pzl{flex:1;min-width:0;display:flex;flex-direction:column}
+.pzf{display:flex;align-items:center;gap:9px;width:100%;margin:0;padding:6px 8px;border:0;border-radius:9px;background:none;box-shadow:none;color:var(--ink);font-size:13.5px;font-weight:400;text-align:left}
+button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;border-radius:3px}.pzf span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzf b{font-weight:650;font-variant-numeric:tabular-nums}
+.pzl p{margin:6px 8px 0;font-size:12.5px}.pzl #spcl{margin-top:10px}
+#pfspace .chead .muted{font-size:13px}
+.pzm{align-self:center;font-size:12.5px}
+/* Щит */
+.pzs{display:flex;align-items:center;gap:18px}.pzs>svg{flex:none;width:92px;height:94px}
+.pzs .b{fill:color-mix(in srgb,var(--c) 14%,var(--card))}.pzs .f{fill:var(--c)}.pzs .o{fill:none;stroke:var(--c);stroke-width:3;stroke-linejoin:round}
+.pzs text{font-size:17px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.pzs .t{min-width:0}.pzs .t>b{font-size:16px;overflow-wrap:anywhere}.pzs p{margin:4px 0 0;font-size:13.5px}.pzs .btns{margin-top:12px}
+/* Визитка */
+.pzm1{padding:14px;border-radius:16px;background:var(--bg)}
+.pzmh{display:flex;align-items:center;gap:11px}.pzmh .av{flex:none;width:42px;height:42px;margin:0;border-radius:50%}.pzmh>div{min-width:0}.pzmh b,.pzmh small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzmh small{color:var(--mute);font-size:12.5px}
+.pzmb{display:grid;gap:7px;margin:14px 0}.pzmb i{height:7px;border-radius:4px;background:var(--line)}.pzmb i:nth-child(2){width:88%}.pzmb i:nth-child(3){width:54%}
+.pzms{padding-top:11px;border-top:1px solid var(--line);font-size:13px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;max-height:102px;overflow:hidden}
+/* Достижения */
+.pzh{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.pzh1{display:flex;flex-direction:column;align-items:center;gap:2px;padding:13px 8px 11px;border-radius:16px;background:color-mix(in srgb,var(--c) 9%,var(--card));text-align:center}
+.pzh1 .tic{width:40px;height:40px;margin:0 0 6px;border-radius:50%;background:var(--c);color:#fff}.pzh1 .tic .ico{width:20px;height:20px}
+.pzh1 b{font-size:13px;line-height:1.25}.pzh1 small{font-size:11.5px;line-height:1.3;color:var(--mute)}
+.pzh1.no{background:none;box-shadow:inset 0 0 0 1px var(--line)}.pzh1.no .tic{background:var(--line);color:var(--mute)}.pzh1.no b{color:var(--mute)}
+@media (min-width:1100px){
+  #main[data-v=prof]{max-width:1640px}
+  .pzc3{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
+  body.split .pzc3{display:block}
+}
+@media (min-width:1500px){
+  body:not(.split) .pfpane[data-pp=me] .pfgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:not(.split) .pzc3{grid-column:auto;display:block}
+}
+@media (max-width:899px){
+  #pzh{gap:14px;padding:18px 16px;grid-template-columns:auto minmax(0,1fr)}
+  #pzh .pfav{width:82px;height:82px;padding:7px}#pzh .pfav .av{width:68px;height:68px;font-size:24px}#pzh .pfcam{width:25px;height:25px;right:1px;bottom:1px}
+  #pzh .pft>b{font-size:21px}#pzh .pft>.muted{font-size:13.5px}
+  #pzh .pfav{grid-row:auto}#pzh .pft{align-self:center}
+  .pza{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.pza button{justify-content:center;padding:9px 8px;font-size:13px}
+  #pzh .pfk{gap:7px}#pzh .pfk>*{min-height:70px;padding:9px 10px}#pzh .pfk b{font-size:18px}#pzh .pfk span{font-size:11.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzsp{top:auto;bottom:4px;right:0;width:100%;height:16px;opacity:.75}
+}
+@media (max-width:420px){.pzg{gap:8px}.pzt{flex-direction:column;align-items:flex-start;gap:8px}.pzt>span:last-child{width:100%}.pfsp{gap:12px}#pfspace .dntb{width:108px;height:108px}.pzh{grid-template-columns:repeat(2,minmax(0,1fr))}.pzs{gap:12px}.pzs>svg{width:76px;height:78px}}
 </style>
 </head>
 <body>
@@ -10573,8 +10627,27 @@ Object.assign(EN, {
   "Этот месяц и прошлый": "This month and the last", "этот месяц": "this month", "прошлый": "last", "принято и отправлено": "received and sent", "В какие часы пишут": "When people write", "Больше всего": "Most mail",
   "В среднем за день": "Average per day", "Рекорд приёма": "Most received", "Рекорд отправки": "Most sent", "больше": "more", "меньше": "less", "Нарастающим итогом": "Running total",
   "Письма по дням месяца": "Mail by day of the month", "по дням": "by day", "по часам": "by hour" });
+// Профиль: обложка, плитки, щит, визитка, достижения
+Object.assign(EN, {
+  "QR-код контакта": "Contact QR code", "Есть что настроить": "Something to set up", "Профиль — у ящика, с которым вы вошли": "The profile belongs to the mailbox you signed in with", "Вся защита": "All security",
+  "Вы вошли с этим ящиком. Другой ваш:": "You signed in with this mailbox. Your other one:", "Вы вошли с этим ящиком. Другие ваши:": "You signed in with this mailbox. Your others:", "Достижения": "Achievements",
+  "Защищён кодом": "Protected by a code", "Как вас видят в письме": "How recipients see you", "Не потеряется": "Recoverable", "О вас": "About you", "По месяцам": "By month", "Поделиться визиткой": "Share contact card",
+  "Профиль заполнен": "Profile complete", "Свои пароли устройств": "Device passwords", "бот поздравит": "the bot will congratulate you", "включите второй фактор": "turn on two-factor", "второй фактор включён": "two-factor is on",
+  "добавьте запасной адрес": "add a recovery address", "есть запасной адрес": "recovery address set", "всё указано": "all filled in", "за этот месяц": "this month", "защита ящика": "mailbox security",
+  "нужен, если забудете пароль": "needed if you forget the password", "так видят ваши письма": "as shown in your mail", "не подтверждён": "not confirmed", "подтверждён": "confirmed", "Своё фото": "Your photo", "Из MAX": "From MAX",
+  "Инициалы": "Initials", "Изменить профиль": "Edit profile", "Обложка ·": "Cover ·", "Обложку видите только вы — на всех своих устройствах.": "Only you see the cover — on all your devices.", "Моё фото": "My photo", "Море": "Sea",
+  "Ночь": "Night", "Роза": "Rose", "Кофе": "Coffee", "Имя — его увидят получатели в поле «От кого»": "Name — recipients see it in “From”", "День рождения — год можно не указывать": "Birthday — the year is optional",
+  "Дату видите вы и администратор. В этот день бот пришлёт поздравление.": "You and the administrator see the date. The bot will send you a greeting that day.",
+  "Пол — чтобы поздравлять правильно": "Gender — to greet you correctly", "Дата убрана": "Date removed", "Сохранено — в этот день бот вас поздравит": "Saved — the bot will greet you that day", "Такой обложки нет": "No such cover",
+  "По папкам посчитать не вышло — попробуйте позже.": "Could not count by folder — try again later.", "Папки пока пустые — место появится, когда придут письма.": "The folders are empty for now — sizes appear once mail arrives.",
+  "Писем пока не было": "No mail yet", "Здесь появится график, когда придут первые.": "A chart will appear here with the first emails.", "Ящик хорошо защищён": "The mailbox is well protected",
+  "Пароль, входы и пересылка — всё как надо.": "Password, sign-ins and forwarding are all fine.", "Подписи пока нет": "No signature yet", "Добавить подпись": "Add a signature",
+  "Наведите камеру телефона — ваше имя и адрес сохранятся в контактах.": "Point your phone camera — your name and address will be saved to contacts.", "Письма по месяцам": "Mail by month" });
 Object.assign(EN, ENDW);
 const ENR = [
+  [/^([\d\s]+) писем$/, "$1 emails"], [/^Профиль заполнен на (\d+)%$/, "Profile $1% complete"], [/^готово (\d+)%$/, "$1% done"], [/^за полгода ([\d\s]+)$/, "$1 in six months"], [/^уже ([\d\s]+)$/, "$1 so far"],
+  [/^С нами с (января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)$/, (m, x) => "Since " + ENMF[MONG.indexOf(x)]], [/^С начала месяца ([+−])(.+)$/, (m, z, v) => z + enTr(v) + " since the start of the month"],
+  [/^занято (\d+)%$/, "$1% used"], [/^Обложка: (.+)$/, (m, x) => "Cover: " + enTr(x)], [/^сейчас (Москва.+|как у сервера)$/, (m, x) => "now " + enTr(x)],
   [/^(\d+) (?:дн\.|день|дня|дней)$/, (m, n) => n + (n === "1" ? " day" : " days")], [/^(\S+@\S+): (\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б)$/, (m, a, n, u) => a + ": " + n + " " + ENU[u]], [/^до (\d\d\.\d\d(?:\.\d+)?)$/, "until $1"], [/^проверка (.+)$/, (m, t) => "checked " + enTr(t)],
   [/^(пн|вт|ср|чт|пт|сб|вс), (\d\d:00): (\d+)$/, (m, d, h, n) => ENDW[d] + ", " + h + ": " + n],
   [/^во? (воскресенье|понедельник|вторник|среду|четверг|пятницу|субботу), (.+)$/, (m, d, h) => ({ воскресенье: "Sunday", понедельник: "Monday", вторник: "Tuesday", среду: "Wednesday", четверг: "Thursday", пятницу: "Friday", субботу: "Saturday" })[d] + ", " + h],
@@ -10725,6 +10798,7 @@ Object.assign(EN, { "Люди": "People", "Рассылки": "Newsletters", "с
   "Сменить пароль при входе": "Require password change", "на сайте попросим придумать новый": "the site will ask for a new one", "ждём: на сайте откроется только смена пароля": "waiting: only password change is available on the site",
   "Рост за месяц": "Growth this month", "без изменений": "no change", "нет данных": "no data", "сейчас": "now", "Запланировать": "Schedule", "Отменить план": "Cancel plan", "Идут работы сейчас": "Maintenance now", "Сообщить всем в MAX и в новостях": "Notify everyone in MAX and news" });
 Object.assign(EN, {"Новый год": "New Year", "Зимний лес": "Winter forest", "новогодний": "New Year", "Сразу": "Now", "Когда отправить": "When to send", "Пусто — сразу. Со временем новость появится и уйдёт в MAX в назначенную минуту.": "Empty: right away. With a time set, the news appears and goes to MAX at that minute.", "Отправка отменена": "Sending cancelled", "Поздравить всех с Новым годом": "Wish everyone a Happy New Year", "Текст готов — поправьте и выберите время": "The text is ready: edit it and pick a time", "Поздравить": "Send wishes", "Не нужно": "No, thanks", "Поздравить пользователей с Новым годом": "Wish users a Happy New Year", "Сообщение в MAX в назначенное время — текст уже готов.": "A MAX message at the set time. The text is ready.", "Обновляю данные": "Refreshing", "запланировал новость": "scheduled news", "отменил запланированную новость": "cancelled scheduled news", "Зимний режим для всех": "Winter mode for everyone", "Сам, под Новый год": "Auto, around New Year", "Включён": "On", "Выключен": "Off", "Снег и гирлянда у всех пользователей. «Сам» — с 20 декабря по 10 января, «Включён» — пока не выключите.": "Snow and lights for all users. Auto: December 20 to January 10. On: until you turn it off.", "Зимний режим включён для всех": "Winter mode is on for everyone", "Зимний режим выключен для всех": "Winter mode is off for everyone", "Зимний режим включится сам под Новый год": "Winter mode will turn on by itself around New Year", "Зима кончилась, а зимний режим включён": "Winter is over, but winter mode is still on", "Снег и гирлянду видят все пользователи.": "All users see the snow and lights.", "переключил зимний режим": "changed winter mode", "Океан": "Ocean", "Лес": "Forest", "Закат": "Sunset", "Графит": "Graphite", "Чёрная": "Black", "Обычная": "Standard", "Готовая тема": "Theme preset", "Фон": "Background", "Спокойный": "Calm", "Цветные пятна": "Colour glow", "Горы": "Mountains", "Ночное небо": "Night sky", "Конверты": "Envelopes", "Карточка приветствия": "Greeting card", "По времени суток": "By time of day", "В цвет темы": "Theme colour", "Праздничное оформление": "Festive decorations", "С наступающим Новым годом!": "Happy holidays!", "С Новым годом!": "Happy New Year!", "Поздравляем! Пусть сегодня приходят только хорошие письма": "Congratulations! May only good mail arrive today", "Здоровье сервера": "Server health", "Из чего складывается": "What makes it up", "Всё работает, замечаний нет": "Everything works, no issues", "Чего панель не знает, в счёт не идёт.": "What the panel does not know is not counted.", "Пока что-то остановлено, выше 59% не бывает. Чего панель не знает, в счёт не идёт.": "While something is stopped, it cannot go above 59%. What the panel does not know is not counted.", "Пока есть срочное в «Требует внимания», выше 84% не бывает. Чего панель не знает, в счёт не идёт.": "While “Needs attention” has something urgent, it cannot go above 84%. What the panel does not know is not counted.", "все работают": "all running", "ещё не шла": "not run yet", "без замечаний": "no issues", "ещё не было": "none yet", "давно не было": "long overdue", "всё свежее": "up to date", "Включено": "On", "Выключено": "Off", "Проверка": "Check", "нужна перезагрузка": "restart needed"});
+Object.assign(EN, { "Мини-приложение MAX": "MAX mini app", "Сайт почты": "Mail website", "Сайт": "Website" });
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11162,9 +11236,9 @@ function gsBind(q) {
 }
 function hdrX() {
   const x = $("#hx"); if (!x) return;
-  const adm = admMode();
+  const adm = admMode() && !PREVIEW;
   // Видно, что открыта панель сервера: полоса над шапкой и щит у заголовка
-  document.body.classList.toggle("admm", adm && !PREVIEW);
+  document.body.classList.toggle("admm", adm);
   x.innerHTML = (adm ? '<label class="hs">' + ic("search") + '<input id="hsq" type="search" placeholder="Поиск: ящик, человек, раздел…" autocomplete="off"></label>' +
     '<button class="hb" id="hck" title="Проверить сервер — итог придёт в MAX">' + ic("check") + "<span>Проверить</span></button>" +
     '<button class="hb hbl" id="hbell" title="Проблем нет">' + ic("bell") + '<i id="hbn" hidden></i></button>' : "") +
@@ -15592,19 +15666,6 @@ function secHtml(it) {
     '<div class="list spa">' + [["mp", "key", "Новый пароль", "старый перестанет работать в почтовых программах", ""], ["lo", "logout", "Выйти везде", "новый пароль, пароли всех устройств удаляются", "dng"], ["nm", "x", "Это не я", "кто-то вошёл без вас: новый пароль сразу и сигнал администратору", "dng"]]
       .map((a) => '<button class="li ' + a[4] + '" id="' + a[0] + '"><span class="tic">' + ic(a[1]) + '</span><div class="t"><div class="a">' + a[2] + '</div><div class="muted">' + a[3] + "</div></div>" + ic("chev", "chev") + "</button>").join("") + "</div></div>";
 }
-// Почта по месяцам: столбики «пришло» и «ушло»
-function statsHtml(st, d) {
-  const ms = (st && st.months) || [], has = ms.filter((m) => m.in !== null);
-  if (!has.length) return '<div class="card"><h2>' + ic("gauge") + " Статистика</h2>" + empty("gauge", "Статистики пока нет", "Она собирается с момента установки сервера — загляните через пару дней.", "", "empty-stats") + "</div>";
-  const mx = Math.max(1, ...has.map((m) => Math.max(m.in || 0, m.out || 0)));
-  const cur = ms[ms.length - 1];
-  const fi = ms.findIndex((m) => (m.in || 0) + (m.out || 0) > 0), msv = fi < 0 ? ms.slice(-3) : ms.slice(Math.min(fi, Math.max(0, ms.length - 3)));
-  const bars = msv.map((m) => { const k = Number(m.m.slice(5)) - 1; return '<div class="stc" title="' + e(MONS[k] + ": пришло " + (m.in || 0) + ", ушло " + (m.out || 0) + ", спам " + (m.spam || 0)) + '"><div class="stb"><i class="si" style="height:' + (m.in ? Math.max(4, Math.round((m.in * 100) / mx)) : 0) + '%"></i><i class="so" style="height:' + (m.out ? Math.max(4, Math.round((m.out * 100) / mx)) : 0) + '%"></i></div><span>' + MONS[k] + "</span></div>"; }).join("");
-  const grow = cur.size !== null ? d.used - cur.size : null;
-  return '<div class="card" id="pfst"><h2>' + ic("gauge") + ' Статистика</h2><div class="stg">' + bars + '</div><div class="stl"><span><i class="si"></i>пришло</span><span><i class="so"></i>ушло</span></div>' +
-    '<div class="tiles st3"><div class="tile"><div class="n">' + (cur.in || 0) + '</div><div class="l">пришло в этом месяце</div></div><div class="tile"><div class="n">' + (cur.out || 0) + '</div><div class="l">отправлено</div></div><div class="tile"><div class="n">' + (cur.spam || 0) + '</div><div class="l">в спам</div></div></div>' +
-    '<div class="muted" style="margin-top:8px">Ящик занимает ' + fmtB(d.used) + (grow !== null ? " · за месяц " + (grow >= 0 ? "+" : "−") + fmtB(Math.abs(grow)) : "") + ".</div></div>";
-}
 // Оформление: тема, цвет, список писем, размер текста
 // Предпросмотр оформления: два письма и кнопка — меняются сразу с настройками
 function looksPv() {
@@ -15649,12 +15710,6 @@ function looksBind(M, again) {
   wintBind(M);
   langBind(M);
 }
-// Строка профиля: своя цветная иконка; пустое значение — метка «Добавить»
-const pfRow = (k, icn, t, v, col, hint) => {
-  const sm = v === null ? String(hint || "").replace(/^· /, "") : v;
-  return '<div class="li" data-pe="' + k + '"><span class="tic" style="--c:' + col + '">' + ic(icn) + '</span><div class="t"><div class="a">' + t + "</div>" + (sm ? '<div class="muted">' + sm.charAt(0).toUpperCase() + sm.slice(1) + "</div>" : "") + "</div>" +
-    (v === null ? '<span class="pfadd">' + ic("plus") + "Добавить</span>" : ic("chev", "chev")) + "</div>";
-};
 // Что заполнено в профиле: [ключ, название, есть?]
 const pfDone = (p, name) => { const it = [["name", "Имя", !!name], ["photo", "Фото", !!p.photo], ["bday", "День рождения", !!p.bday], ["tz", "Часовой пояс", !!p.tz], ["rec", "Запасной адрес", !!p.recok]]; return { it: it, n: it.filter((x) => x[2]).length }; };
 // Кольцо заполненности вокруг аватара
@@ -15665,14 +15720,6 @@ function donut(segs, tot, t1, t2) {
   let off = 0;
   const arcs = segs.filter((x) => x.s > 0).map((x) => { const l = Math.max(0.5, (x.s / tot) * c); const a = '<circle cx="50" cy="50" r="40" stroke="' + x.c + '" stroke-dasharray="' + Math.max(0.1, l - (segs.length > 1 ? 1.2 : 0)).toFixed(2) + " " + c.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 50 50)"/>'; off += l; return a; }).join("");
   return '<svg class="dnt" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" class="bg"/>' + arcs + '<text x="50" y="49" text-anchor="middle" class="d1">' + e(t1) + '</text><text x="50" y="63" text-anchor="middle" class="d2">' + e(t2) + "</text></svg>";
-}
-// Место в ящике: кольцо, по нажатию — по папкам
-function pfSpace(d) {
-  const p = d.q > 0 ? pct(d.used, d.q) : 0, col = p >= 90 ? "var(--bad)" : p >= 75 ? "var(--warn)" : "var(--acc)";
-  return '<div class="card" id="pfspace"><h2>' + ic("disk") + ' Место в ящике</h2><div class="pfsp"><button class="dntb" id="pfspb" aria-label="Место по папкам">' +
-    donut(d.q > 0 ? [{ s: d.used, c: col }] : [{ s: 1, c: col }], d.q > 0 ? d.q : 1, d.q > 0 ? p + "%" : fmtB(d.used), d.q > 0 ? "занято" : "без лимита") + "</button>" +
-    '<div class="pfspt"><b>' + fmtB(d.used) + "</b>" + (d.q > 0 ? '<span class="muted">из ' + fmtB(d.q) + " · свободно " + fmtB(Math.max(0, d.q - d.used)) + "</span>" : '<span class="muted">без ограничения</span>') +
-    (PREVIEW ? "" : '<button class="sec" id="pfspm">' + ic("folder") + "По папкам</button>") + '</div></div><div id="pfspd"></div></div>';
 }
 // Значок устройства по названию пароля
 const devIc = (s) => (/mac|ноут|laptop|windows|win|пк|\bpc\b|компьютер|linux|desktop/i.test(s || "") ? "laptop" : /outlook|thunderbird|почт|mail/i.test(s || "") ? "mail" : "phone");
@@ -15748,15 +15795,8 @@ async function vProf() {
   const name = p.dn || (PREVIEW ? PREVIEW.name : ME.name) || "";
   const wp = d.wp || { quiet: "", prev: true, from: "" };
   const dn = pfDone(p, name), fr = dn.n / dn.it.length;
-  const mc = st && st.months && st.months.length ? st.months[st.months.length - 1] : null;
-  const days = p.since ? Math.max(1, Math.floor((Date.now() / 1000 - p.since) / 86400)) : 0;
-  // Шапка: аватар с кольцом заполненности, пилюли-ссылки, три цифры
-  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div><div class=\"pfbk\"></div>" +
-    '<div class="card pfh"><button class="pfav" data-pe="photo" aria-label="Фото профиля" title="Заполнено ' + Math.round(fr * 100) + '%">' + avatar(name, d.a, p.photo, p.avc) + pfRing(fr) +
-    (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + '</button><div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + "</div>" +
-    '<div class="pfs">' + (p.since ? ic("clock") + "С нами с " + fmtDay(p.since) : "") + "</div></div>" +
-    '<button class="sec ib" data-pe="name" aria-label="Изменить имя">' + ic("pen") + "</button>" +
-    '<div class="pfk"><div><b>' + (mc ? (mc.in || 0) + (mc.out || 0) : "—") + "</b><span>писем/мес</span></div><div><b>" + fmtB(d.used) + "</b><span>" + (d.q > 0 ? "из " + fmtB(d.q) : "занято") + "</span></div><div><b>" + (days || "—") + "</b><span>" + (days ? plural(days, "день", "дня", "дней") + " с нами" : "с нами") + "</span></div></div></div>";
+  const its = secItems(d, x, p, !PREVIEW), O = { p, d, name, st, x, sec: its, fr };
+  let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div><div class=\"pfbk\"></div>" + pzCover(O);
   // Заполнить профиль: полоса и чего не хватает; можно скрыть на месяц
   const banOff = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
   let ban = "";
@@ -15765,23 +15805,14 @@ async function vProf() {
       '<div class="pbc">' + dn.it.filter((x) => !x[2]).map((x) => '<button class="sec" ' + (x[0] === "bday" ? 'id="pbb"' : 'data-pe="' + x[0] + '"') + ">" + ic("plus") + x[1] + "</button>").join("") + "</div>" +
       (p.bday ? "" : '<div class="pbf" id="pbf" hidden><div class="muted">Бот поздравит вас в этот день. Дату видите вы и администратор; год можно не указывать.</div><div class="lbl">День рождения</div>' + bdayIn("pab", "") + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "pas") +
         '<div class="btns"><button id="pasv">' + ic("check") + "Сохранить</button></div></div>") + "</div>";
-  // Разделы: на компьютере — вкладками, на телефоне — подряд с заголовками
+  // Разделы вкладками: открыт один; на телефоне — пятью плитками с коротким названием.
   const PT = [["me", "user", "Личное", "Личное"], ["sec", "shield", "Безопасность", "Защита"], ["dev", "phone", "Устройства и входы", "Входы"], ["ntf", "bell", "Почта и уведомления", "Почта"]].concat(PREVIEW ? [] : [["look", "sun", "Вид", "Вид"]]);
-  const pane = (k, a, b) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + "</div></div>"; };
+  const pane = (k, a, b, c) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + (c ? '<div class="pfcol pzc3">' + c + "</div>" : "") + "</div></div>"; };
   if (!PT.some((y) => y[0] === PFTAB)) PFTAB = "me";
-  const Lme = ban +
-    '<div class="card pfli"><div class="list">' +
-    pfRow("name", "user", "Имя", name ? e(name) + " · так видят ваши письма" : null, "#6366f1", "· так видят ваши письма") +
-    pfRow("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "своё фото" : "из MAX") : p.phs === "none" ? "инициалы" : null, "#8b5cf6") +
-    pfRow("bday", "gift", "День рождения", p.bday ? fmtBday(p.bday) : null, "#ec4899", "· бот поздравит") +
-    pfRow("bday", "user", "Пол", SEXN[p.sex] || null, "#14b8a6") + "</div></div>" +
-    '<div class="card pfli"><h2>' + ic("mail") + ' Связь</h2><div class="list">' +
-    pfRow("rec", "mail", "Запасной адрес", p.rec ? e(p.rec) + (p.recok ? " · подтверждён" : " · не подтверждён") : null, p.recok ? "#10b981" : "var(--warn)", "· нужен, если забудете пароль") +
-    pfRow("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) + " · для уведомлений и поздравлений" : null, "#0ea5e9", "· сейчас " + e(tzName(""))) + "</div></div>";
-  const si = secItems(d, x, p, !PREVIEW), nbad = si.filter((i) => !i[0]).length;
+  const nbad = its.filter((i) => !i[0]).length;
   // Красное — то, что похоже на чужой доступ (пересылка наружу, много адресов); остальное — жёлтое
-  const sev = si.some((i) => !i[0] && (i[4] === "fwd" || i[4] === "log")) ? "bad" : "wrn";
-  const Rsec = secHtml(si);
+  const sev = its.some((i) => !i[0] && (i[4] === "fwd" || i[4] === "log")) ? "bad" : "wrn";
+  const Rsec = secHtml(its);
   const Rweb = PREVIEW ? "" : '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
   const Rlm = PREVIEW ? "" : '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
   let Rdev = "", Rlog = "";
@@ -15810,7 +15841,7 @@ async function vProf() {
       '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
       '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>') + "</div>";
   h += '<div class="seg ptabs pftabs" role="tablist"><b class="pfti" aria-hidden="true"></b>' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt ' + sev + '">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
-    pane("me", Lme, pfSpace(d) + statsHtml(st, d)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
+    pane("me", ban + pzTiles(p, name) + '<div class="card" id="pfst"></div>', pzSpace(d) + pzCard(p, d, name), pzShield(its) + pzAch(O)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
   if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
   M.innerHTML = h;
@@ -15818,7 +15849,7 @@ async function vProf() {
     const b = M.querySelector(".spbar i"); if (b) b.style.width = b.dataset.w;
     const r = M.querySelector(".pfrg .on"); if (r) r.setAttribute("stroke-dasharray", r.dataset.da);
   }));
-  pfMini(M);
+  pfMini(M); pzStatsDraw(st, x); pzSpaceLoad(d, st, () => again()); if (!PREVIEW) pzOthers();
   const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); pfInd(M); };
   M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); pfTop(M); }));
   pfInd(M, true);
@@ -15833,9 +15864,10 @@ async function vProf() {
   const again = () => (TAB === "prof" ? vProf() : null);
   // Правка «о себе»
   const edit = {
-    name: () => (PREVIEW ? call("myname").catch(fail) : nameSheet(name, again)),
+    name: () => (PREVIEW ? call("myname").catch(fail) : (pfTab("me"), pzEdit("name", p, name, again))),
     photo: () => (PREVIEW ? toast(NOPV, true) : avSheet(p, name, d.a, again)),
-    bday: () => (PREVIEW ? call("myprofset").catch(fail) : aboutSheet(p, again)),
+    bday: () => (PREVIEW ? call("myprofset").catch(fail) : (pfTab("me"), pzEdit("bday", p, name, again))),
+    sex: () => (PREVIEW ? call("myprofset").catch(fail) : pzEdit("sex", p, name, again)),
     tz: () => (PREVIEW ? call("myprofset").catch(fail) : tzSheet(p, again)),
     rec: () => (PREVIEW ? call("myrec").catch(fail) : recSheet(p, again)),
   };
@@ -15854,30 +15886,12 @@ async function vProf() {
       try { await call("myprofset", { bday: b, sex: s, asked: true }); hap("n", "success"); toast(b ? "Спасибо! В этот день бот вас поздравит" : "Сохранено"); again(); } catch (y) { fail(y); }
     };
   }
-  // Место по папкам — по нажатию
-  const spOpen = () => {
-    const D = $("#pfspd"); if (!D || PREVIEW) return;
-    if (D.dataset.on) { D.innerHTML = ""; delete D.dataset.on; return; }
-    D.dataset.on = "1"; D.innerHTML = '<div class="sk" style="height:12px;border-radius:6px;margin:10px 0"></div>';
-    call("myspace").then((sp) => {
-      const Ls = (sp && sp.list) || [], tot = Ls.reduce((a, y) => a + y.size, 0);
-      if (!tot) { D.innerHTML = '<div class="esm">' + empty("folder", "Папки пока пустые", "Место появится, когда придут письма.", "", "empty-inbox") + "</div>"; return; }
-      const col = (y, i) => (frole(y) === "trash" ? "var(--mute)" : frole(y) === "junk" ? "var(--bad)" : SPC[i % SPC.length]);
-      const segs = Ls.slice(0, 5).map((y, i) => ({ s: y.size, c: col(y, i) })), rest = Ls.slice(5).reduce((a, y) => a + y.size, 0);
-      if (rest) segs.push({ s: rest, c: "var(--line)" });
-      const B = $("#pfspb"); if (B) B.innerHTML = donut(segs, tot, d.q > 0 ? pct(d.used, d.q) + "%" : fmtB(d.used), Ls.length + " " + plural(Ls.length, "папка", "папки", "папок"));
-      D.innerHTML = spaceBar(sp, d, {});
-      D.querySelectorAll("[data-fid]").forEach((r) => (r.onclick = () => mailsPage(r.dataset.fid)));
-      const cl = D.querySelector("#spcl");
-      if (cl) cl.onclick = async () => {
-        if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: "Письма оттуда удалятся навсегда. Вернуть их не получится." }))) return;
-        cl.disabled = true;
-        try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
-      };
-    }).catch((y) => { D.innerHTML = ""; delete D.dataset.on; fail(y); });
-  };
-  if ($("#pfspb")) $("#pfspb").onclick = spOpen;
-  if ($("#pfspm")) $("#pfspm").onclick = spOpen;
+  if ($("#pzed0")) $("#pzed0").onclick = () => pzLook(p, edit, again);
+  if ($("#pzsh")) $("#pzsh").onclick = () => share((name ? name + ", " : "") + "мой адрес: " + d.a);
+  $("#pzks").onclick = () => { hap("s"); pfTab("sec"); jump(M.querySelector(".pftabs")); };
+  M.querySelectorAll("[data-pzgo]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pzgo); jump(M.querySelector(".pftabs")); }));
+  if ($("#pzsg")) $("#pzsg").onclick = () => M.querySelector("[data-sig]").click();
+  if ($("#pzqr")) $("#pzqr").onclick = () => qrShow("vcard", "QR-код контакта", "Наведите камеру телефона — ваше имя и адрес сохранятся в контактах.");
   if ($("#pfout")) $("#pfout").onclick = () => webLogout();
   // Безопасность
   const fix = {
@@ -15929,26 +15943,6 @@ async function vProf() {
   if (!PREVIEW) call("myrules").then((r) => { const n = (r.rules || []).length; if (n && $("#myruls")) $("#myruls").textContent = n + " " + plural(n, "правило", "правила", "правил"); }).catch(() => null);
   if (!PREVIEW) call("myimport").then((r) => { const t = impLine(r.imp); if (t && $("#myimps")) $("#myimps").innerHTML = t; }).catch(() => null);
   if (!PREVIEW) looksBind(M, again);
-}
-function nameSheet(cur, after) {
-  const m = sheet("<h3>" + ic("user") + ' Имя</h3><p class="muted">Так вас видят получатели писем: «От кого». Меняется и в почтовых программах, которые берут имя с сервера.</p>' +
-    '<input id="pnm" maxlength="60" autocomplete="name" value="' + e(cur || "") + '" placeholder="Имя и фамилия"><div class="btns"><button id="pns">Сохранить</button></div>');
-  const I = m.querySelector("#pnm");
-  I.onkeydown = (ev) => { if (ev.key === "Enter") m.querySelector("#pns").click(); };
-  m.querySelector("#pns").onclick = async () => {
-    if (!I.value.trim()) return toast("Введите имя", true);
-    try { const r = await call("myname", { name: I.value }); ME.name = r.name; $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || ""; m.close(); toast("Имя сохранено"); after(); } catch (y) { fail(y); }
-  };
-  setTimeout(() => I.focus(), 300);
-}
-function aboutSheet(p, after) {
-  const m = sheet("<h3>" + ic("gift") + ' О себе</h3><p class="muted">Видите вы и администратор. В день рождения бот пришлёт поздравление. Год можно не указывать.</p>' +
-    '<div class="lbl">Дата рождения</div>' + bdayIn("pbd", p.bday) + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "psx") +
-    '<div class="btns"><button id="pbs">Сохранить</button>' + (p.bday ? '<button class="sec" id="pbc">Убрать дату</button>' : "") + "</div>");
-  segPick(m, "#psx", "data-sx");
-  const save = async (b) => { try { await call("myprofset", { bday: b, sex: segVal(m, "#psx", "sx"), asked: true }); m.close(); toast("Сохранено"); after(); } catch (y) { fail(y); } };
-  m.querySelector("#pbs").onclick = () => save(bdayVal(m, "pbd"));
-  if (m.querySelector("#pbc")) m.querySelector("#pbc").onclick = () => save("");
 }
 function tzSheet(p, after) {
   const dz = devTz(), list = TZS.slice();
@@ -16097,6 +16091,153 @@ function tfaOff(after) {
     try { const r = await call("my2fa", { op: "off", code: X.value.trim() }); m.close(); toast(r.message); after(); } catch (y) { S.className = "rst bad"; S.textContent = y.message; X.select(); }
   };
   setTimeout(() => X.focus(), 300);
+}
+
+// ---------- Профиль: обложка, плитки «О вас», место по папкам, график, щит, визитка, достижения
+// Обложки: ключ → [название, цвета градиента]; «» — в цвет темы, «photo» — размытое фото профиля. Белый текст читается на каждой
+const PZC = { "": ["В цвет темы"], photo: ["Моё фото"], sea: ["Море", "#0c4a6e", "#0e7490", "#0f766e"], sunset: ["Закат", "#7c2d12", "#be185d", "#7e22ce"], forest: ["Лес", "#14532d", "#166534", "#3f6212"],
+  night: ["Ночь", "#0f172a", "#1e3a8a", "#4c1d95"], rose: ["Роза", "#9f1239", "#be185d", "#a21caf"], coffee: ["Кофе", "#44260f", "#78350f", "#9a3412"], graphite: ["Графит", "#1f2937", "#374151", "#475569"] };
+const pzCov = (p) => { const k = PZC[p.cov] ? p.cov : ""; return k === "photo" && !p.photo ? "" : k; };
+const pzGrad = (k) => (PZC[k] && PZC[k][1] ? "linear-gradient(120deg," + PZC[k].slice(1).join(",") + ")" : "");
+// Мини-график без осей: числа → плавная линия с заливкой
+function pzSpark(v) {
+  if (v.filter((x) => x > 0).length < 2) return "";
+  const mx = Math.max(...v), p = flowPath(v.map((x, i) => [(i / (v.length - 1)) * 100, 25 - (x / mx) * 21]));
+  return '<svg class="pzsp" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path class="f" d="' + p + 'L100 28L0 28Z"/><path d="' + p + '" vector-effect="non-scaling-stroke"/></svg>';
+}
+// Обложка: фото, имя, адрес, два действия и три цифры
+function pzCover(o) {
+  const { p, d, name, st, x, sec, fr } = o, ms = ((st && st.months) || []).map((m) => (m.in || 0) + (m.out || 0)), n = ms.length ? ms[ms.length - 1] : null;
+  const wk = ((x && x.days) || []).map((y) => y.in + y.out), days = p.since ? Math.max(1, Math.floor((Date.now() / 1000 - p.since) / 86400)) : 0, ok = sec.filter((i) => i[0]).length, k = pzCov(p);
+  return '<div class="card pfh c-' + (k || "acc") + '" id="pzh"' + (pzGrad(k) ? ' style="background:' + pzGrad(k) + '"' : "") + ">" + (k === "photo" ? '<img class="pzbg" alt="" src="' + e(p.photo) + '">' : "") +
+    '<div class="pzsn" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 400 42" preserveAspectRatio="none"><path class="a" d="M0 22q40-14 90-6t110-2 110-4 90 8v24H0z"/><path class="b" d="M0 32q50-14 110-6t120-4 170 4v16H0z"/></svg></div>' +
+    '<button class="pfav" data-pe="photo" aria-label="Фото профиля" title="Профиль заполнен на ' + Math.round(fr * 100) + '%">' + avatar(name, d.a, p.photo, p.avc) + pfRing(fr) + (PREVIEW ? "" : '<span class="pfcam">' + ic("img") + "</span>") + "</button>" +
+    '<div class="pft"><b>' + e(name || "Без имени") + '</b><div class="muted">' + e(d.a) + '</div><div class="pzo" id="pzo" hidden></div></div>' +
+    (PREVIEW ? "" : '<div class="pza"><button type="button" id="pzed0">' + ic("pen") + "<span>Изменить</span></button><button type=\"button\" id=\"pzsh\">" + ic("share") + "<span>Поделиться визиткой</span></button></div>") +
+    '<div class="pfk"><div><b>' + (n === null ? "—" : NUMB(n)) + "</b><span>" + (n === null ? "писем" : plural(n, "письмо", "письма", "писем")) + " за месяц</span>" + (pzSpark(ms) || pzSpark(wk)) + "</div>" +
+    "<div" + (p.since ? ' title="С нами с ' + fmtDay(p.since) + '"' : "") + "><b>" + (days ? NUMB(days) : "—") + "</b><span>" + (days ? plural(days, "день", "дня", "дней") + " с нами" : "с нами") + "</span></div>" +
+    '<button type="button" id="pzks"><b>' + ok + " из " + sec.length + '</b><span>защита ящика</span><i class="pzb"><i style="width:' + Math.round((ok / sec.length) * 100) + '%"></i></i></button></div></div>';
+}
+// «О вас» плитками: нажатие открывает правку прямо здесь
+function pzTiles(p, name) {
+  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span></button>";
+  return '<div class="card" id="pzme"><h2>' + ic("user") + ' О вас</h2><div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
+    T("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "Своё фото" : "Из MAX") : p.phs === "none" ? "Инициалы" : "", "#8b5cf6") +
+    T("bday", "gift", "День рождения", p.bday ? fmtBday(p.bday) : "", "#ec4899", p.bday ? "" : "бот поздравит") + T("sex", "userp", "Пол", (SEXN[p.sex] || "").replace(/^./, (c) => c.toUpperCase()), "#0d9488") +
+    T("rec", "mail", "Запасной адрес", e(p.rec || ""), p.recok ? "#059669" : "#b45309", p.rec ? (p.recok ? "подтверждён" : "не подтверждён") : "нужен, если забудете пароль") + T("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) : "", "#0284c7", p.tz ? "" : "сейчас " + e(tzName(""))) +
+    '</div><div class="pzed" id="pzed" hidden></div></div>';
+}
+// Правка на месте: имя, дата рождения, пол
+function pzEdit(k, p, name, after) {
+  const B = $("#pzed"); if (!B) return;
+  const on = B.dataset.k === k && !B.hidden;
+  document.querySelectorAll(".pzt").forEach((x) => x.classList.toggle("on", !on && x.dataset.pe === k));
+  B.dataset.k = k; B.hidden = on; if (on) return;
+  const sv = async (act, a, t) => { try { const r = await call(act, a); hap("n", "success"); toast(t); return r; } catch (y) { fail(y); return null; } };
+  if (k === "name") {
+    B.innerHTML = '<label class="lbl" for="pnm">Имя — его увидят получатели в поле «От кого»</label><div class="pzr"><input id="pnm" maxlength="60" autocomplete="name" value="' + e(name || "") + '" placeholder="Имя и фамилия"><button type="button" id="pns">Сохранить</button></div>';
+    const I = B.querySelector("#pnm"), S = B.querySelector("#pns");
+    I.onkeydown = (ev) => { if (ev.key === "Enter") S.click(); if (ev.key === "Escape") pzEdit(k, p, name, after); };
+    S.onclick = async () => { if (!I.value.trim()) return toast("Введите имя", true); const r = await sv("myname", { name: I.value }, "Имя сохранено"); if (r) { ME.name = r.name; after(); } };
+    I.focus();
+  } else if (k === "bday") {
+    B.innerHTML = '<div class="lbl">День рождения — год можно не указывать</div><div class="pzr">' + bdayIn("pbd", p.bday) + '<button type="button" id="pbs">Сохранить</button>' + (p.bday ? '<button type="button" class="sec" id="pbx1">Убрать</button>' : "") + '</div><p class="muted">Дату видите вы и администратор. В этот день бот пришлёт поздравление.</p>';
+    const go1 = async (b) => { if (await sv("myprofset", { bday: b, asked: true }, b ? "Сохранено — в этот день бот вас поздравит" : "Дата убрана")) after(); };
+    B.querySelector("#pbs").onclick = () => { const b = bdayVal(B, "pbd"); if (!b) return toast("Выберите день и месяц", true); go1(b); };
+    if (B.querySelector("#pbx1")) B.querySelector("#pbx1").onclick = () => go1("");
+  } else {
+    B.innerHTML = '<div class="lbl">Пол — чтобы поздравлять правильно</div>' + sexSeg(p.sex, "psx");
+    segPick(B, "#psx", "data-sx", async (b) => { if (await sv("myprofset", { sex: b.dataset.sx, asked: true }, "Сохранено")) after(); });
+  }
+  B.scrollIntoView({ block: "nearest", behavior: RMO() ? "auto" : "smooth" });
+}
+// Шторка «Изменить»: обложка меняется сразу, рядом — фото и имя
+function pzLook(p, ed, after) {
+  const cur = pzCov(p), m = sheet("<h3>" + ic("pen") + ' Изменить профиль</h3><div class="lbl">Обложка · <b id="pzcn">' + PZC[cur][0] + '</b></div><div class="pzcv">' + Object.keys(PZC).filter((k) => k !== "photo" || p.photo).map((k) =>
+    '<button type="button" data-cv="' + k + '" class="' + (k === cur ? "on" : "") + '" title="' + PZC[k][0] + '" aria-label="Обложка: ' + PZC[k][0] + '" style="background:' + (pzGrad(k) || "linear-gradient(135deg,var(--accb,var(--acc)),var(--acc2))") + '">' + (k === "photo" ? '<img alt="" src="' + e(p.photo) + '">' : "") + ic("check") + "</button>").join("") +
+    '</div><p class="muted">Обложку видите только вы — на всех своих устройствах.</p><div class="btns"><button type="button" class="sec" data-pz1="photo">' + ic("img") + 'Фото</button><button type="button" class="sec" data-pz1="name">' + ic("user") + "Имя</button></div>");
+  m.querySelectorAll("[data-pz1]").forEach((b) => (b.onclick = () => { m.close(); ed[b.dataset.pz1](); }));
+  m.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = async () => {
+    hap("s");
+    try { const r = await call("myprofset", { cov: b.dataset.cv }); p.cov = r.prof ? r.prof.cov || b.dataset.cv : b.dataset.cv; } catch (y) { return fail(y); }
+    m.querySelectorAll("[data-cv]").forEach((y) => y.classList.toggle("on", y === b)); m.querySelector("#pzcn").textContent = PZC[b.dataset.cv][0]; after();
+  }));
+}
+// Место: кольцо по папкам. Считается отдельным запросом и помнится пять минут
+const PZS = { a: "", t: 0, r: null };
+function pzSpace(d) {
+  const p = d.q > 0 ? pct(d.used, d.q) : 0;
+  return '<div class="card" id="pfspace"><div class="chead"><h2>' + ic("disk") + ' Место в ящике</h2><span class="muted">' + (d.q > 0 ? "свободно " + fmtB(Math.max(0, d.q - d.used)) + " из " + fmtB(d.q) : "без ограничения") + '</span></div><div class="pfsp"><div class="dntb" id="pfspb">' +
+    donut(PREVIEW ? [{ s: d.used, c: "var(--in)" }] : [], PREVIEW && d.q > 0 ? d.q : Math.max(1, d.used), fmtB(d.used), d.q > 0 ? "занято " + p + "%" : "занято") + '</div><div class="pzl" id="pfspd">' + (PREVIEW ? "" : '<div class="sk" style="height:14px;margin:9px 0"></div>'.repeat(4)) + "</div></div></div>";
+}
+async function pzSpaceLoad(d, st, again) {
+  const D = $("#pfspd"); if (!D || PREVIEW) return;
+  let sp; try { sp = PZS.a === d.a && Date.now() - PZS.t < 300000 ? PZS.r : await call0("myspace"); } catch (y) { D.innerHTML = '<div class="muted">По папкам посчитать не вышло — попробуйте позже.</div>'; return; }
+  Object.assign(PZS, { a: d.a, t: PZS.r === sp ? PZS.t : Date.now(), r: sp });
+  if (!D.isConnected) return;
+  const L = (sp && sp.list) || [], tot = L.reduce((a, y) => a + y.size, 0), cm = st && st.months && st.months[st.months.length - 1], gr = cm && cm.size !== null && cm.size !== undefined ? d.used - cm.size : null;
+  const grow = gr === null || Math.abs(gr) < 1024 ? "" : '<p class="muted">С начала месяца ' + (gr > 0 ? "+" : "−") + fmtB(Math.abs(gr)) + "</p>";
+  if (!tot) { D.innerHTML = '<div class="muted">Папки пока пустые — место появится, когда придут письма.</div>'; return; }
+  const col = (y, i) => (frole(y) === "trash" ? "var(--mute)" : frole(y) === "junk" ? "var(--bad)" : ["var(--in)", "var(--out)", "var(--spam)", "#8b5cf6", "#ec4899"][i % 5]);
+  const S = L.slice(0, 5).map((y, i) => ({ s: y.size, c: col(y, i), y })), rest = L.slice(5).reduce((a, y) => a + y.size, 0), tj = L.filter((y) => ["trash", "junk"].includes(frole(y))).reduce((a, y) => a + y.size, 0);
+  if (rest) S.push({ s: rest, c: "var(--line)" });
+  $("#pfspb").innerHTML = donut(S, tot, fmtB(d.used), d.q > 0 ? "занято " + pct(d.used, d.q) + "%" : "занято");
+  D.innerHTML = S.map((z) => (z.y ? '<button type="button" class="pzf" data-fid="' + e(z.y.id) + '">' : '<div class="pzf">') + '<i style="background:' + z.c + '"></i><span>' + e(z.y ? fnm(z.y) : "Другие папки") + "</span><b>" + (z.y && z.y.est ? "≈" : "") + e(fmtB(z.s)) + "</b>" + (z.y ? "</button>" : "</div>")).join("") + grow +
+    (tj >= 1048576 ? '<button type="button" class="sec" id="spcl">' + ic("trash") + "Очистить корзину и спам · " + e(fmtB(tj)) + "</button>" : "");
+  D.querySelectorAll("[data-fid]").forEach((r) => (r.onclick = () => mailsPage(r.dataset.fid)));
+  const cl = D.querySelector("#spcl");
+  if (cl) cl.onclick = async () => {
+    if (!(await dangerAsk({ title: "Очистить «Корзину» и «Спам»?", text: "Письма оттуда удалятся навсегда. Вернуть их не получится." }))) return;
+    cl.disabled = true;
+    try { let k = 0; for (const r of ["trash", "junk"]) k += (await call("myclean", { role: r })).n || 0; PZS.a = ""; doneFx("«Корзина» и «Спам» пусты", "Удалено писем: " + k); again(); } catch (y) { fail(y); cl.disabled = false; }
+  };
+}
+// Письма: по дням (учёт дней начат недавно — последняя неделя) или по месяцам
+let PZR = "d";
+function pzStats(st, x) {
+  const ms = ((st && st.months) || []).filter((m) => m.in !== null), full = ms.filter((m) => m.in + m.out + (m.spam || 0) > 0), sd = (st && st.days) || [], wk = (x && x.days) || [], D = sd.length >= 7 ? sd : wk, two = full.length > 1 && D.length > 1;
+  const r = two ? PZR : D.length > 1 ? "d" : "m", hd = '<div class="chead"><h2>' + ic("chart") + " Письма</h2>" + (two ? '<div class="mini">' + [["d", "По дням"], ["m", "По месяцам"]].map((y) => '<button type="button" data-pzr="' + y[0] + '" class="' + (r === y[0] ? "on" : "") + '">' + y[1] + "</button>").join("") + "</div>" : "") + "</div>";
+  if (!full.length && !D.some((y) => y.in + y.out > 0)) return hd + empty("gauge", "Писем пока не было", "Здесь появится график, когда придут первые.", "", "empty-stats");
+  const c = ms[ms.length - 1] || { in: 0, out: 0, spam: 0 }, F = r === "m" || D[0].spam !== undefined ? FLS : FLS.slice(0, 2);
+  const P = r === "m" ? ms.slice(ms.indexOf(full[0])).map((m) => { const k = Number(m.m.slice(5)) - 1; return { d: MONS[k], in: m.in, out: m.out, spam: m.spam || 0 }; }) : D;
+  return hd + '<div class="flks">' + FLS.map((s) => '<div class="flk" style="--c:' + s[2] + '"><span>' + s[1] + "</span><b>" + NUMB(c[s[0]] || 0) + "</b></div>").join("") + '<span class="muted pzm">за этот месяц</span></div>' + (P.length > 1 ? flowChart("pz", P, F, { h: 150, al: r === "m" ? "Письма по месяцам" : "Письма по дням" }) : "");
+}
+function pzStatsDraw(st, x) {
+  const C = $("#pfst"); if (!C) return;
+  C.innerHTML = pzStats(st, x); bindFlow(C);
+  C.querySelectorAll("[data-pzr]").forEach((b) => (b.onclick = () => { hap("s"); PZR = b.dataset.pzr; pzStatsDraw(st, x); }));
+}
+// Щит: заполнен на долю выполненного, рядом — один совет
+function pzShield(sec) {
+  const ok = sec.filter((i) => i[0]).length, pc = ok / sec.length, bad = sec.find((i) => !i[0]), c = ok === sec.length ? "var(--ok)" : pc >= 0.6 ? "var(--warn)" : "var(--bad)", h = 74 * pc, P = "M40 4 72 15v24c0 20-13 32-32 39C21 71 8 59 8 39V15z";
+  return '<div class="card pzs" style="--c:' + c + '"><svg viewBox="0 0 80 82" aria-hidden="true"><defs><clipPath id="pzcp"><path d="' + P + '"/></clipPath></defs><path class="b" d="' + P + '"/><rect class="f" clip-path="url(#pzcp)" x="0" width="80" y="' + (78 - h).toFixed(1) + '" height="' + h.toFixed(1) + '"/><path class="o" d="' + P + '"/><text x="40" y="47" text-anchor="middle">' + Math.round(pc * 100) + '%</text></svg><div class="t"><b>' +
+    (bad ? e(bad[2]) : "Ящик хорошо защищён") + '</b><p class="muted">' + (bad ? e(bad[3]) : "Пароль, входы и пересылка — всё как надо.") + '</p><div class="btns">' + (bad ? '<button type="button" data-fix="' + bad[4] + '">' + bad[5] + "</button>" : "") + '<button type="button" class="sec" data-pzgo="sec">Вся защита</button></div></div></div>';
+}
+// Визитка: письмо глазами получателя
+function pzCard(p, d, name) {
+  return '<div class="card pzv"><h2>' + ic("eye") + ' Как вас видят в письме</h2><div class="pzm1"><div class="pzmh">' + avatar(name, d.a, p.photo, p.avc) + "<div><b>" + e(name || d.a.split("@")[0]) + "</b><small>" + e(d.a) + '</small></div></div><div class="pzmb"><i></i><i></i><i></i></div><div class="pzms">' + (d.sig ? e(d.sig) : '<span class="muted">Подписи пока нет</span>') + "</div></div>" +
+    (PREVIEW ? "" : '<div class="btns"><button type="button" class="sec" id="pzsg">' + ic("pen") + (d.sig ? "Подпись" : "Добавить подпись") + '</button><button type="button" class="sec" id="pzqr">' + ic("qr") + "QR-код контакта</button></div>") + "</div>";
+}
+// Достижения: что уже есть и ближайшее следующее
+function pzAch(o) {
+  const { p, d, st, x, fr } = o, tot = ((st && st.months) || []).reduce((a, m) => a + (m.in || 0) + (m.out || 0), 0), G = [[], []], add = (on, i, t, c, s) => G[on ? 0 : 1].push('<div class="pzh1' + (on ? "" : " no") + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</div>");
+  if (p.since) { const s = new Date(p.since * 1000); add(true, "cal", "С нами с " + MONG[s.getMonth()], "#6366f1", String(s.getFullYear())); }
+  const L = [10, 100, 500, 1000, 5000, 10000], got = L.filter((n) => tot >= n).pop(), nx = L.find((n) => tot < n);
+  if (got) add(true, "mail", NUMB(got) + " писем", "#0284c7", "за полгода " + NUMB(tot));
+  if (!PREVIEW) add(!!d.tfa, "shield", "Защищён кодом", "#059669", d.tfa ? "второй фактор включён" : "включите второй фактор");
+  add(!!p.recok, "key", "Не потеряется", "#b45309", p.recok ? "есть запасной адрес" : "добавьте запасной адрес");
+  add(fr === 1, "user", "Профиль заполнен", "#8b5cf6", fr === 1 ? "всё указано" : "готово " + Math.round(fr * 100) + "%");
+  if (x && x.apps && x.apps.length) add(true, "phone", "Свои пароли устройств", "#db2777", String(x.apps.length));
+  if (nx) add(false, "send", NUMB(nx) + " писем", "#0284c7", "уже " + NUMB(tot));
+  return '<div class="card"><h2>' + ic("star") + ' Достижения</h2><div class="pzh">' + G[0].concat(G[1]).join("") + "</div></div>";
+}
+// Чей это профиль, если ящиков несколько: профиль — у ящика, с которым вошли, остальные рядом ссылками
+function pzOthers() {
+  myBoxes().then((r) => {
+    const B = $("#pzo"), L = (r.list || []).filter((x) => x.a); if (!B || !L.length) return;
+    B.innerHTML = '<span>Вы вошли с этим ящиком. ' + (L.length > 1 ? "Другие ваши:" : "Другой ваш:") + "</span>" + L.slice(0, 3).map((x) => '<button type="button" data-pzb="' + e(x.a) + '" title="Открыть этот ящик">' + e(x.a) + "</button>").join("");
+    B.hidden = false; B.querySelectorAll("[data-pzb]").forEach((b) => (b.onclick = () => accPick(b.dataset.pzb)));
+  }).catch(() => null);
 }
 // ---------- Настройка почты
 const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"], ["mac", "Mac"], ["web", "Браузер"]];
@@ -16343,6 +16484,8 @@ function posInd(quiet) {
 window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
+  // В «Профиле» шапка показывает ящик входа: профиль — его, а не выбранного в «Моём ящике»
+  if (!!hdrAcc.p !== (t === "prof")) { hdrAcc.p = t === "prof"; hdrAcc(); }
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
   bs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   // Раздел настроек на телефоне подсвечивает вкладку «Ещё», на компьютере — свой пункт
@@ -17795,8 +17938,8 @@ function hdrAcc() {
     const L = r.list;
     if (!w.isConnected) return;
     if (L.length < 2) { w.innerHTML = ""; return; }
-    const c = L.find((x) => x.a === MYACC) || L[0], oth = L.filter((x) => x !== c).reduce((n, x) => n + (x.un || 0), 0);
-    w.innerHTML = '<button class="hb hacc" id="hacc" title="Мои ящики — переключить" aria-haspopup="dialog" style="' + toneCss(accTone(L, c.a)) + '"><span class="myacd"></span><span>' + e(accAddr(c)) + "</span>" +
+    const pf = hdrAcc.p, c = L.find((x) => x.a === (pf ? "" : MYACC)) || L[0], oth = L.filter((x) => x !== c).reduce((n, x) => n + (x.un || 0), 0);
+    w.innerHTML = '<button class="hb hacc" id="hacc" title="' + (pf ? "Профиль — у ящика, с которым вы вошли" : "Мои ящики — переключить") + '" aria-haspopup="dialog" style="' + toneCss(accTone(L, c.a)) + '"><span class="myacd"></span><span>' + e(accAddr(c)) + "</span>" +
       (oth ? '<i class="hacn" title="Непрочитанные в других ящиках">' + oth + "</i>" : "") + ic("chev", "dn") + "</button>";
     w.querySelector("#hacc").onclick = () => accSheet(L);
   }).catch(() => null);
@@ -18974,7 +19117,7 @@ function previewStart(addr, name) {
   $("#pvx").onclick = previewStop;
   $("#ttl").textContent = "JS Mail";
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
-  setTabs(["my", "prof", "setup"]);
+  setTabs(["my", "prof", "setup"]); hdrX();
   fab(false);
   hap("n", "success");
   go("my");
@@ -20291,7 +20434,7 @@ web_logins() { # {"d": 1|3}
   # В журнале номера, в JMAP — те же номера буквами. Пароль приложения: по номеру узнаём название, которое ему дали
   rows=$(jq -rRn --argjson al "$al" "$JQ_STID"' ($al | map({key: .id, value: .a}) | from_entries) as $M
     | inputs | split("\t") | if (.[1] | contains("@")) or (.[3] | startswith("http")) or .[4] == "-" then . else .[1] = ($M[.[4] | tonumber | stid] // .[1] | if . == "" then "?" else . end) end | @tsv' <<<"$rows" 2>/dev/null) || true
-  if cut -f6 <<<"$rows" | grep -q '[0-9]'; then
+  if grep -q '[0-9]' < <(cut -f6 <<<"$rows"); then
     ap=$(jm "$(jq -cRn "$JQ_STID"' [inputs | split("\t") | select(.[5] != "-" and .[4] != "-") | .[4] | tonumber | stid] | unique | .[:12] | to_entries
       | map(["x:AppPassword/query", {accountId: .value}, "q\(.key)"], ["x:AppPassword/get", {accountId: .value, "#ids": {resultOf: "q\(.key)", name: "x:AppPassword/query", path: "/ids"}}, "g\(.key)"])' <<<"$rows")" 2>/dev/null \
       | jq -c '[.methodResponses[] | select(.[0] == "x:AppPassword/get") | .[1] | .accountId as $u | .list[] | {key: "\($u) \(.id)", value: ((.description // "") | .[:60])}]' 2>/dev/null) || ap='[]'
@@ -22882,8 +23025,8 @@ web_sigtpl() {
 }
 # ---- Профиль пользователя: дата рождения, пол, часовой пояс, запасной адрес, фото из MAX ----
 # Одна строка на ящик (ключ — адрес): так профиль есть и у тех, кто входит на сайт без MAX.
-PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url|upload|none)  фото(файл)  поздравлен(год)  спрошено  создан  цвет(0-359)
-PROF_COLS=12
+PROF_FILE="$BASE_DIR/profiles"   # адрес  ДР  пол(m|f)  пояс  запасной  подтверждён  фото(url|upload|none)  фото(файл)  поздравлен(год)  спрошено  создан  цвет(0-359)  обложка
+PROF_COLS=13
 AV_DIR="$BASE_DIR/hook/app/av"        # фото профиля: страница показывает картинки только со своего адреса
 REC_DIR="$BASE_DIR/recovery"     # коды подтверждения запасного адреса и сброса пароля
 
@@ -22930,14 +23073,14 @@ bday_ok() { # ГГГГ-ММ-ДД, человеку от 5 до 120 лет; --М�
 prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description // ""' 2>/dev/null; }
 
 prof_json() { # АДРЕС [ИМЯ]
-  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" since="" ph=""
+  local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" cov="" since="" ph=""
   l=$(prof_line "$a") || l="$a"
-  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc < <(tr '\t' '\037' <<<"$l"; echo) || true
+  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov < <(tr '\t' '\037' <<<"$l"; echo) || true
   since=$(mu_line_addr "$a" 2>/dev/null | cut -f6); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
   [[ -n "$pf" && -s "$AV_DIR/$pf" ]] && ph="av/$pf"
-  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" \
+  jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" --arg cov "$cov" \
     '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn,
-      phs: (if $ph == "" then (if $pu == "none" then "none" else "" end) elif $pu == "upload" then "own" else "max" end), avc: ($avc | tonumber? // null)}'
+      phs: (if $ph == "" then (if $pu == "none" then "none" else "" end) elif $pu == "upload" then "own" else "max" end), avc: ($avc | tonumber? // null), cov: $cov}'
 }
 
 # Фото профиля MAX: сервер скачивает его к себе (только с адресов MAX)
@@ -23084,6 +23227,11 @@ web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
         [[ -z "$v" ]] || [[ -n "$(tz_valid "$v")" ]] || { werr "Неизвестный часовой пояс"; return; }
         prof_set "$box" 4 "$v"
       fi
+      if jq -e 'has("cov")' >/dev/null <<<"$args"; then
+        v=$(jq -r '.cov // "" | tostring' <<<"$args")
+        [[ "$v" =~ ^(photo|sea|sunset|forest|night|rose|coffee|graphite)?$ ]] || { werr "Такой обложки нет"; return; }
+        prof_set "$box" 13 "$v"
+      fi
       jq -e '.asked == true' >/dev/null 2>&1 <<<"$args" && prof_set "$box" 10 1
       jq -cn --argjson p "$(prof_json "$box")" '{ok: true, prof: $p}' ;;
     myname)
@@ -23159,6 +23307,24 @@ web_profile() { # ДЕЙСТВИЕ ЯЩИК UID ИМЯ ARGS
   esac
 }
 
+# Письма ящика по дням, до 30 последних: [{d: "24.12", in, out, spam}] — с того дня, как начат учёт
+web_mydays() { # АДРЕС
+  local b t i
+  b=$(cat "$STATS_DIR/bdstart" 2>/dev/null) || b=""
+  [[ "$b" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo '[]'; return; }
+  t=$(date +%F)
+  for i in {29..0}; do echo "$t -$i day"; done | date -f - +%F \
+    | awk -v b="$b" -v a="${1,,}" -v dir="$STATS_DIR" '
+        $1 >= b { L[++n] = $1; M[substr($1, 1, 7)] = 1 }
+        END {
+          for (m in M) while ((getline l < (dir "/" m)) > 0) {
+            if (substr(l, 1, 3) != "bd:") continue
+            split(l, x, " "); split(x[1], k, ":"); if (k[4] == a) s[m "-" k[2] ":" k[3]] += x[2]
+          }
+          for (i = 1; i <= n; i++) print L[i], s[L[i] ":in"] + 0, s[L[i] ":out"] + 0, s[L[i] ":spam"] + 0
+        }' \
+    | jq -Rnc '[inputs | split(" ") | {d: (.[0][8:10] + "." + .[0][5:7]), in: (.[1] | tonumber), out: (.[2] | tonumber), spam: (.[3] | tonumber)}]' || echo '[]'
+}
 # Почта ящика по месяцам: письма пришло, ушло, в спам; размер ящика на начало месяца
 web_mystats() { # АДРЕС
   local a="${1,,}" i m f r s mrows=""
@@ -23171,7 +23337,7 @@ web_mystats() { # АДРЕС
     else r="- - -"; fi
     mrows+="$m $r ${s:--}"$'\n'
   done
-  jq -Rsc --arg st "$(cat "$STATS_DIR/started" 2>/dev/null)" '{started: ($st | tonumber? // 0), months: [split("\n")[] | select(length > 0) | split(" ")
+  jq -Rsc --arg st "$(cat "$STATS_DIR/started" 2>/dev/null)" --argjson dd "$(web_mydays "$a")" '{started: ($st | tonumber? // 0), days: $dd, months: [split("\n")[] | select(length > 0) | split(" ")
     | {m: .[0], in: (.[1] | tonumber? // null), out: (.[2] | tonumber? // null), spam: (.[3] | tonumber? // null), size: (.[4] | tonumber? // null)}]}' <<<"$mrows"
 }
 
