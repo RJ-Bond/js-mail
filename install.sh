@@ -24157,18 +24157,18 @@ IP_ORG_CACHE="$BASE_DIR/ip-org"
 ip_org_get() { [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$1" '$1 == ip { o = $2 } END { printf "%s", o }' "$IP_ORG_CACHE"; }
 ip_org_fill() { # IP… — узнать недостающие параллельно, не дольше ~5 с
   local ip t now k pids=(); now=$(date +%s); t=$(mktemp) || return 0
-  local -a need=(); local got=""
+  local -a miss=(); local got=""
   for ip in "$@"; do
     [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] && ! ip_private "$ip" || continue
     [[ -r "$IP_ORG_CACHE" ]] && awk -F'\t' -v ip="$ip" -v t=$(( now - 7 * 86400 )) '$1 == ip && $3 >= t { f = 1 } END { exit !f }' "$IP_ORG_CACHE" && continue
-    need+=("$ip")
+    miss+=("$ip")
   done
   # Сначала своя база одним вызовом, остальное — по обратному DNS
-  if (( ${#need[@]} )); then
-    got=$(geo_lookup "${need[@]}" | awk -F'\t' -v OFS='\t' -v n="$now" '$5 != "-" { print $1, $5, n }')
+  if (( ${#miss[@]} )); then
+    got=$(geo_lookup "${miss[@]}" | awk -F'\t' -v OFS='\t' -v n="$now" '$5 != "-" { print $1, $5, n }')
     [[ -z "$got" ]] || printf '%s\n' "$got" >>"$t"
   fi
-  for ip in "${need[@]}"; do
+  for ip in "${miss[@]}"; do
     ! grep -qF -- "$ip"$'\t' <<<"$got" || continue
     ( o=$(ip_org "$ip" 2>/dev/null); printf '%s\t%s\t%s\n' "$ip" "${o//$'\t'/ }" "$now" >>"$t" ) </dev/null >/dev/null 2>&1 &
     pids+=("$!")
