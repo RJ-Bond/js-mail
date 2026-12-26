@@ -117,7 +117,7 @@ r=$(web_api "$(qa adm_winter '{"mode":"auto"}')" 2>/dev/null); check "зимни
 [[ -z "$WS" ]] || echo "$WS" >"$BASE_DIR/winter"
 # «Обзор»: лента событий одним jq, загрузка процессора без ожидания
 r=$(web_api "$(qa adm_events)" 2>/dev/null); check "события: время, заголовок и вид" '(.events | length) > 0 and all(.events[]; (.ts | type) == "number" and .title != "" and (.kind | type) == "string")' "$r"
-check "события: у входа — чем вошли и сколько раз" 'all(.events[] | select(.icon == "🔐"); (.via | length) > 0 and (.n | type) == "number")' "$r"
+check "события: у входа — чем вошли и сколько раз" 'all(.events[] | select(.icon == "🔐"); (.via | length) > 0 and (.n | type) == "number" and (.pl | IN("new", "known", "wait")) and .nw == (.pl == "new"))' "$r"
 r=$(web_api "$(qa dash)" 2>/dev/null); check "письма по дням: 30 дней числами" '(.mail.days | length) == 30 and all(.mail.days[]; (.in | type) == "number" and (.d | test("^[0-9]{2}\\.[0-9]{2}$")))' "$r"
 cpu_pct >/dev/null; sleep 3; x=$(cpu_pct); check "загрузка процессора — с прошлого замера" 'type == "number" and . >= 0 and . <= 100' "$x"
 # Новость по расписанию: прошедшее время не принимается; бот не подключён — понятный отказ

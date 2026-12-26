@@ -48,7 +48,7 @@ const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad"
 function evLine(x, fresh) {
   return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ek) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
     // Детали — одной строкой ниже, «новое место» — отдельной меткой
-    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
+    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : evPl(x) === "known" ? '<span class="nwm kn" title="Отсюда или через этого провайдера в ящик уже входили">знакомое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
   const ev = evGroup(list).slice(0, n), seen = old ? new Set(old) : null;

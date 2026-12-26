@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.89"
+JS_VERSION="1.36.90"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -8735,6 +8735,10 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 /* Телефон: последние кнопки не прячутся под нижним меню и круглой кнопкой */
 @media (max-width:899px){body.admm #main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}}
 :root[data-theme=dark] .evf button.on .cnt{background:rgba(0,0,0,.45);color:#fff;opacity:1}
+.evst{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;margin:8px 0 4px;border-radius:15px;--sc:var(--mute);background:color-mix(in srgb,var(--sc) 9%,var(--card))}.evst.ok{--sc:var(--ok)}.evst.new{--sc:var(--warn)}
+.evst>.ico{flex:none;width:20px;height:20px;margin-top:1px;color:var(--sc)}.evst b{display:block;font-size:14.5px;color:var(--sc)}.evst small{display:block;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--mute) 70%,var(--ink));margin-top:2px}
+.pill.evkn{display:inline-flex;align-items:center;gap:4px}.pill.evkn .ico{width:12px;height:12px;margin:0}
+.evl .evd .nwm.kn{color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,transparent)}
 /* ---------- Профиль: обложка, плитки, место, график, щит, визитка, достижения ---------- */
 #pzh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 22px;align-items:center;padding:26px 28px}
 #pzh::after{z-index:0}
@@ -10953,8 +10957,9 @@ Object.assign(EN, {
   "Наведите камеру телефона — ваше имя и адрес сохранятся в контактах.": "Point your phone camera — your name and address will be saved to contacts.", "Письма по месяцам": "Mail by month" });
 Object.assign(EN, ENDW);
 Object.assign(EN, { "Как подписывать письма": "Name on your emails", "Новый почтовый ящик": "New mailbox", "Свободны:": "Available:", "У меня уже есть ящик": "I already have a mailbox", "Ящик создастся сразу — логин и пароль покажу здесь и пришлю в бот": "The mailbox is created right away — the sign-in details appear here and in the bot", "Заявку подтвердит администратор — ответ придёт в бот MAX": "An administrator approves the request — the answer arrives in the MAX bot", "привязать его к MAX — подтвердит администратор": "link it to MAX — an administrator confirms", "Ящики выдаются по приглашению": "Mailboxes are by invitation" });
-Object.assign(EN, { "Все входы": "All sign-ins", "Все события": "All events", "Чем": "Via", "Входов за сутки": "Sign-ins in 24 hours", "Скопировать IP": "Copy IP", "Почтовая программа (IMAP)": "Mail app (IMAP)", "Почтовая программа (POP3)": "Mail app (POP3)", "Отправка писем (SMTP)": "Sending mail (SMTP)", "Веб / JMAP": "Web / JMAP", "Фильтры (Sieve)": "Filters (Sieve)" });
+Object.assign(EN, { "Новое место": "New place", "Знакомое место": "Known place", "знакомое место": "known place", "Отсюда или через этого провайдера в ящик уже входили.": "This mailbox has been signed in to from here or through this provider before.", "Отсюда или через этого провайдера в ящик уже входили": "Signed in from here or through this provider before", "Место ещё проверяется": "Place not checked yet", "Вход совсем свежий — загляните через несколько минут.": "This sign-in is very recent — check back in a few minutes.", "Раньше в этот ящик отсюда не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.": "Nobody signed in to this mailbox from here before. If this is not the owner, block the IP and change the password.", "Все входы": "All sign-ins", "Все события": "All events", "Чем": "Via", "Входов за сутки": "Sign-ins in 24 hours", "Скопировать IP": "Copy IP", "Почтовая программа (IMAP)": "Mail app (IMAP)", "Почтовая программа (POP3)": "Mail app (POP3)", "Отправка писем (SMTP)": "Sending mail (SMTP)", "Веб / JMAP": "Web / JMAP", "Фильтры (Sieve)": "Filters (Sieve)" });
 const ENR = [
+  [/^Первый вход отсюда — (\d\d\.\d\d) в (\d\d:\d\d)\. Раньше в этот ящик отсюда не входили\..+$/, "First sign-in from here: $1 at $2. Nobody signed in to this mailbox from here before. If this is not the owner, block the IP and change the password."],
   [/^(\d+) раза? · (.+)$/, (m, n, x) => n + " times · " + enTr(x)], [/^Заявка: (.+ → .+)$/, "Request: $1"],
   [/^Здравствуйте, (.+)!$/, "Hello, $1!"], [/^Почта (@.+) — ящик за минуту$/, "Mail $1 — a mailbox in a minute"],
   [/^(\d+) новое место$/, "$1 new place"], [/^Последний бэкап (.+)$/, (m, x) => "Last backup " + enTr(x)], [/^Расписание: каждый день в (.+)\.$/, "Schedule: daily at $1."], [/^(\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б), новых данных (\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б)$/, (m, a, u, b, v) => a + " " + ENU[u] + ", new data " + b + " " + ENU[v]],
@@ -12361,23 +12366,29 @@ function wmSwitch(d) {
 }
 let EVSEL = "", EVH = 0;
 const EVKN = { bad: "Проблема", warn: "Внимание", ok: "Успешно", info: "Сведения", adm: "Действие администратора" };
+const evWhen = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + " в " + hhmm(d); };
+// Место входа: new, known или wait (ещё не проверено); у группы — known, только если знакомы все
+const evPl = (x) => (x.nw ? "new" : !x.pl ? "" : (x.grp || [x]).every((y) => y.pl === "known") ? "known" : "wait");
+const evPlace = (x) => { const p = evPl(x); return p === "new" ? '<span class="pill warn">новое место</span>' : p === "known" ? '<span class="pill ok evkn">' + ic("check") + "знакомое место</span>" : ""; };
 const evRow = (i, k, v) => '<div class="row"><span class="k">' + ic(i) + k + '</span><span class="v">' + v + "</span></div>";
 // Подробности события: на компьютере — панелью справа, на телефоне — листом снизу
 function evDetail(x) {
-  const dt = new Date(x.ts * 1000);
   return '<div class="evd"><div class="evdh"><span class="tic big" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div><span class="pill ' + (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "") + '">' + e(EVKN[x.kind] || "Событие") + "</span>" +
-    (x.nw ? ' <span class="pill warn">новое место</span>' : "") + "<h3>" + e(x.title) + "</h3></div></div>" +
+    " " + evPlace(x) + "<h3>" + e(x.title) + "</h3></div></div>" +
     (x.sub && !x.via ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
     // Откуда: флаг и страна крупно, под ними провайдер; рядом — если это адрес VPN или дата-центра
     (x.ip && (x.cc || x.org) ? '<div class="evpl"><span class="evfl">' + (evFlag(x) || ic("globe")) + '</span><div class="t"><b>' + e(ccName(x) || x.org) + "</b>" + (x.org && ccName(x) ? "<small>" + e(x.org) + "</small>" : "") + "</div>" + lgVpn(x) + "</div>" : "") +
-    '<div class="evrs">' + evRow("clock", "Когда", String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts)) +
+    // Знакомое место или нет — прямым текстом: от этого зависит, надо ли что-то делать
+    (evPl(x) === "new" ? '<div class="evst new">' + ic("zap") + "<div><b>Новое место</b><small>" + (x.nts ? "Первый вход отсюда — " + evWhen(x.nts) + ". " : "") + "Раньше в этот ящик отсюда не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</small></div></div>"
+      : evPl(x) === "known" ? '<div class="evst ok">' + ic("check") + "<div><b>Знакомое место</b><small>Отсюда или через этого провайдера в ящик уже входили.</small></div></div>"
+      : evPl(x) === "wait" ? '<div class="evst">' + ic("clock") + "<div><b>Место ещё проверяется</b><small>Вход совсем свежий — загляните через несколько минут.</small></div></div>" : "") +
+    '<div class="evrs">' + evRow("clock", "Когда", evWhen(x.ts) + " · " + ago(x.ts)) +
     (x.via ? evRow(/IMAP|POP3/.test(x.via) ? "phone" : /SMTP/.test(x.via) ? "send" : "globe", "Чем", e(x.via[0].toUpperCase() + x.via.slice(1))) : "") +
     (x.n > 1 && !(x.grp && x.grp.length > 1) ? evRow("refresh", "Входов за сутки", String(x.n)) : "") +
     (x.ip ? evRow("pin", "IP", '<button type="button" class="evip mono" data-cp="' + e(x.ip) + '" aria-label="Скопировать IP" title="Скопировать">' + e(x.ip) + ic("copy") + "</button>") : "") + "</div>" +
     (x.grp && x.grp.length > 1 ? '<div class="evgh">' + ic("list") + (x.via ? "Все входы" : "Все события") + ' <span class="cnt">' + x.grp.length + '</span></div><div class="evgl">' + x.grp.slice(0, 30).map((y) => {
       const pl = y.ip ? [ccName(y), y.org].filter(Boolean).join(" · ") : "";
       return '<div><span class="evfl">' + (evFlag(y) || ic(y.ip ? "globe" : EVI[y.icon] || "more")) + '</span><span class="t"><b>' + e(pl || y.ip || y.sub || y.title) + "</b>" + (pl ? "<small>" + e(y.ip) + "</small>" : "") + "</span><time>" + hhmm(new Date(y.ts * 1000)) + "</time></div>"; }).join("") + "</div>" : "") +
-    (x.nw ? '<div class="syh">' + ic("zap") + "<span>С этого места в ящик ещё не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</span></div>" : "") +
     '<div class="btns evbt">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
     (x.icon === "🔐" ? '<button class="sec" data-bot="e/logins">' + ic("lock") + "Входы за сутки</button>" : "") +
     (x.icon === "🛡" || x.nw ? '<button class="sec" data-bot="e/unban">' + ic("shield") + "Блокировки</button>" : "") + "</div></div>";
@@ -12408,7 +12419,7 @@ async function vEvents() {
   GR.forEach((x, i) => {
     const dn = dayName(x.ts);
     if (dn !== cur) { if (cur) f += "</div>"; f += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
-    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + evFlag(x) + e(evSub(x)) + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
+    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + " " + evPlace(x) + '</div><div class="muted">' + evFlag(x) + e(evSub(x)) + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
   });
   if (cur) f += "</div>";
   f += '<div class="btns"><button class="sec" id="evrep">' + ic("list") + "Отчёт за месяц</button></div>";
@@ -13243,7 +13254,7 @@ const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad"
 function evLine(x, fresh) {
   return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ek) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
     // Детали — одной строкой ниже, «новое место» — отдельной меткой
-    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
+    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : evPl(x) === "known" ? '<span class="nwm kn" title="Отсюда или через этого провайдера в ящик уже входили">знакомое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
   const ev = evGroup(list).slice(0, n), seen = old ? new Set(old) : null;
@@ -25488,7 +25499,8 @@ web_events() {
   # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
   local rl nlip o
   rl=$(recent_logins 2>/dev/null | head -n 10)
-  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $3 }' "$BASE_DIR/new-logins.log"; } | sort -u)
+  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $2 "\t" $3 "\t" $1 }' "$BASE_DIR/new-logins.log"; } || true)
+  local pl nts
   local -a rlip=()
   mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
   ip_org_fill "${rlip[@]}"
@@ -25498,8 +25510,13 @@ web_events() {
     ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
     o=$(ip_org_get "$b")
+    # Место для этого ящика: new — первый вход с него был за последние сутки, known — отсюда или через этого провайдера уже входили,
+    # wait — проверка новых мест до этого входа ещё не дошла
+    nts=$(awk -F'\t' -v a="$a" -v ip="$b" '$1 == a && $2 == ip { t = $3 } END { print t + 0 }' <<<"$nlip")
+    if (( nts >= now - 86400 )); then pl="new"
+    elif grep -qxF -- "$a net:$(ip_net "$b")" "$KNOWN_LOGINS" 2>/dev/null; then pl="known"; else pl="wait"; fi
     ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw, via: $v, n: ($n | tonumber? // 1)}')"
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)

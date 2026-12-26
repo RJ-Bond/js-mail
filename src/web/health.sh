@@ -170,7 +170,8 @@ web_events() {
   # (без внешних служб) и отметка «новое место» — если вход попал в журнал новых мест
   local rl nlip o
   rl=$(recent_logins 2>/dev/null | head -n 10)
-  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $3 }' "$BASE_DIR/new-logins.log"; } | sort -u)
+  nlip=$( { [[ -r "$BASE_DIR/new-logins.log" ]] && awk -F'\t' -v t="$since" '$1 >= t { print $2 "\t" $3 "\t" $1 }' "$BASE_DIR/new-logins.log"; } || true)
+  local pl nts
   local -a rlip=()
   mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
   ip_org_fill "${rlip[@]}"
@@ -180,8 +181,13 @@ web_events() {
     ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
     o=$(ip_org_get "$b")
+    # Место для этого ящика: new — первый вход с него был за последние сутки, known — отсюда или через этого провайдера уже входили,
+    # wait — проверка новых мест до этого входа ещё не дошла
+    nts=$(awk -F'\t' -v a="$a" -v ip="$b" '$1 == a && $2 == ip { t = $3 } END { print t + 0 }' <<<"$nlip")
+    if (( nts >= now - 86400 )); then pl="new"
+    elif grep -qxF -- "$a net:$(ip_net "$b")" "$KNOWN_LOGINS" 2>/dev/null; then pl="known"; else pl="wait"; fi
     ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw, via: $v, n: ($n | tonumber? // 1)}')"
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)

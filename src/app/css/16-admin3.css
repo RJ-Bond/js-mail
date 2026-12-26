@@ -198,3 +198,7 @@
 /* Телефон: последние кнопки не прячутся под нижним меню и круглой кнопкой */
 @media (max-width:899px){body.admm #main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}}
 :root[data-theme=dark] .evf button.on .cnt{background:rgba(0,0,0,.45);color:#fff;opacity:1}
+.evst{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;margin:8px 0 4px;border-radius:15px;--sc:var(--mute);background:color-mix(in srgb,var(--sc) 9%,var(--card))}.evst.ok{--sc:var(--ok)}.evst.new{--sc:var(--warn)}
+.evst>.ico{flex:none;width:20px;height:20px;margin-top:1px;color:var(--sc)}.evst b{display:block;font-size:14.5px;color:var(--sc)}.evst small{display:block;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--mute) 70%,var(--ink));margin-top:2px}
+.pill.evkn{display:inline-flex;align-items:center;gap:4px}.pill.evkn .ico{width:12px;height:12px;margin:0}
+.evl .evd .nwm.kn{color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,transparent)}
