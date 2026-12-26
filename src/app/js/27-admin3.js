@@ -77,7 +77,7 @@ function dashCover(d, H, x) {
     '<div class="dcvb"><button type="button" class="dcvf" id="stp">' + ic(x.an ? "zap" : "refresh") + (x.an ? "Исправить" : "Проверить сейчас") + '</button><button type="button" class="dcvq" id="hpq">Из чего складывается</button></div></div>' + passport(d) + "</div>";
 }
 // Живые плитки: спокойные — бледные, проблемные — яркие; линии — за сутки (диск — за месяц)
-function liveTiles(d, H) {
+function liveTiles(d, H, cov) {
   const sy = d.sys, hs = (sy && sy.hist) || [], hl = hs.map((x) => hhmm(new Date(x[0] * 1000))), by = {}; H.R.forEach((x) => (by[x.k] = x));
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total), st = (k) => (by[k] ? hpC(by[k]) : "ok"), dh = (d.diskh || []).slice(-30);
   // Проблемные — крупными плитками и первыми; исправные — ячейками одной строки
@@ -91,14 +91,14 @@ function liveTiles(d, H) {
   L.push(T({ c: mp >= 80 && st("mem") === "ok" ? "warn" : st("mem"), at: ' data-to="syscard" data-tr="mem"', i: "gauge", l: "Память", n: mp, s: "%", sub: fmtB(d.mem.used) + " из " + fmtB(d.mem.total), x: hs.length > 2 ? spark(hs.map((x) => x[2]), "var(--tc)", false, hl, "%") : bar(mp) }));
   L.push(T({ c: st("disk"), at: ' data-to="diskcard" data-tr="disk"', i: "disk", l: "Диск", n: dp, s: "%", sub: d.disk.days ? "хватит на ~" + pDays(d.disk.days) : "свободно " + fmtB(Math.max(0, d.disk.total - d.disk.used)),
     x: dh.length > 2 ? spark(dh.map((x) => pct(x[1], d.disk.total)), "var(--tc)", false, dh.map((x) => fmtD(x[0]).slice(0, 5)), "%") : bar(dp) }));
-  L.push(T({ c: st("ssl"), at: ' data-goto="c_ssl"', i: "lock", l: "SSL", n: d.ssl === null || d.ssl === undefined ? "—" : d.ssl, s: d.ssl === null || d.ssl === undefined ? "" : "\u00a0" + plural(d.ssl, "день", "дня", "дней"), sub: d.ssl === null || d.ssl === undefined ? "нет данных" : "продлится сам", x: d.ssl ? bar((d.ssl / 90) * 100) : "" }));
-  L.push(T({ c: st("bkp"), at: ' data-goto="c_backup"', i: "cloud", l: "Бэкап", n: !d.backup.conf ? "Нет" : d.backup.last ? ago(d.backup.last).replace(" назад", "") : "Ждём", sub: !d.backup.conf ? "не настроен" : d.backup.last ? "назад" + (d.backup.time ? ", дальше в " + e(d.backup.time) : "") : "ещё не было" }));
-  L.push(T({ c: st("svc"), at: ' data-to="svccard"', i: "pkg", l: "Службы", n: H.stop ? "Стоит " + H.stop : okS + " из " + d.services.length, sub: H.stop ? "нужно запустить" : "все работают", x: '<div class="svw" title="Работа по дням за неделю">' + wk.map((v) => '<i class="' + (v === null ? "" : v >= 0.99 ? "ok" : v >= 0.9 ? "warn" : "bad") + '"></i>').join("") + "</div>" }));
-  L.push(T({ c: d.queue > 20 ? "bad" : d.queue ? "warn" : "ok", at: ' data-goto="c_mail"', i: "clock", l: "Очередь", n: d.queue, sub: d.queue ? plural(d.queue, "письмо ждёт", "письма ждут", "писем ждут") + " отправки" : "все письма ушли" }));
-  L.push(T({ c: os.reboot || os.sec ? "warn" : un ? "info" : "ok", at: ' data-upd="1"', i: "up", l: "Обновления", n: un + (os.n > 0 ? 1 : 0) || "Свежее", sub: os.reboot ? "нужна перезагрузка" : un || os.n > 0 ? "можно поставить" : "ставить нечего" }));
-  const P = L.filter((o) => o.c === "bad").concat(L.filter((o) => o.c === "warn")), G = L.filter((o) => !P.includes(o));
+  L.push(T({ k: "ssl", c: st("ssl"), at: ' data-goto="c_ssl"', i: "lock", l: "SSL", n: d.ssl === null || d.ssl === undefined ? "—" : d.ssl, s: d.ssl === null || d.ssl === undefined ? "" : "\u00a0" + plural(d.ssl, "день", "дня", "дней"), sub: d.ssl === null || d.ssl === undefined ? "нет данных" : "продлится сам", x: d.ssl ? bar((d.ssl / 90) * 100) : "" }));
+  L.push(T({ k: "bkp", c: st("bkp"), at: ' data-goto="c_backup"', i: "cloud", l: "Бэкап", n: !d.backup.conf ? "Нет" : d.backup.last ? ago(d.backup.last).replace(" назад", "") : "Ждём", sub: !d.backup.conf ? "не настроен" : d.backup.last ? "назад" + (d.backup.time ? ", дальше в " + e(d.backup.time) : "") : "ещё не было" }));
+  L.push(T({ k: "svc", c: st("svc"), at: ' data-to="svccard"', i: "pkg", l: "Службы", n: H.stop ? "Стоит " + H.stop : okS + " из " + d.services.length, sub: H.stop ? "нужно запустить" : "все работают", x: '<div class="svw" title="Работа по дням за неделю">' + wk.map((v) => '<i class="' + (v === null ? "" : v >= 0.99 ? "ok" : v >= 0.9 ? "warn" : "bad") + '"></i>').join("") + "</div>" }));
+  L.push(T({ k: "queue", c: d.queue > 20 ? "bad" : d.queue ? "warn" : "ok", at: ' data-goto="c_mail"', i: "clock", l: "Очередь", n: d.queue, sub: d.queue ? plural(d.queue, "письмо ждёт", "письма ждут", "писем ждут") + " отправки" : "все письма ушли" }));
+  L.push(T({ k: "upd", c: os.reboot || os.sec ? "warn" : un ? "info" : "ok", at: ' data-upd="1"', i: "up", l: "Обновления", n: un + (os.n > 0 ? 1 : 0) || "Свежее", sub: os.reboot ? "нужна перезагрузка" : un || os.n > 0 ? "можно поставить" : "ставить нечего" }));
+  const hot = (o) => o.c === "bad" || o.c === "warn", V = L.filter((o) => !(hot(o) && cov && cov.has(o.k))), P = V.filter((o) => o.c === "bad").concat(V.filter((o) => o.c === "warn")), G = V.filter((o) => !hot(o));
   return '<div class="lvw" data-dk="tiles">' + (P.length ? '<div class="lvts">' + P.map(big).join("") + "</div>" : "") +
-    (G.length ? '<div class="card oks"><div class="okh">' + ic("check") + (P.length ? "Остальное в порядке" : "Всё в порядке") + '</div><div class="okg">' + G.map(cell).join("") + "</div></div>" : "") + "</div>";
+    (G.length ? '<div class="card oks"><div class="okh">' + ic("check") + (V.length < L.length || P.length ? "Остальное в порядке" : "Всё в порядке") + '</div><div class="okg">' + G.map(cell).join("") + "</div></div>" : "") + "</div>";
 }
 
 // ---------- События: одинаковые подряд — одной строкой
@@ -141,6 +141,7 @@ function cfgTitle(k, d, t) {
   if (k === "c_upd" && d) { const n = (d.upd || []).length + (d.newv ? 1 : 0) + ((d.os || {}).n > 0 ? 1 : 0); if (n || !(d.os || {}).reboot) ps.unshift(n ? "Доступны обновления: " + n : "Всё обновлено"); else up(/^нужна перезагрузка/); }
   if (k === "c_access") up(/^ждут решения/);
   if (k === "c_server") { if (d && d.disk && pct(d.disk.used, d.disk.total) >= 80) up(/^диск /); up(/^остановлено/); }
+  if (k === "c_server" && d && d.sys) for (let j = ps.length - 1; j > 0; j--) if (/^(Работает|диск|память) /.test(ps[j])) ps.splice(j, 1);
   const i = ps[0].indexOf(" — "); if (i > 0) { const s = ps[0].slice(i + 3); ps.splice(0, 1, ps[0].slice(0, i), s.replace(/^./, (x) => x.toUpperCase())); }
   return ps;
 }

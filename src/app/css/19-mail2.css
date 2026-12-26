@@ -104,3 +104,35 @@
 .cmp .adrs:has(.adr):not(:focus-within)>input{flex:0 0 1px;width:1px;min-width:1px}
 .mfab.mini .ico{margin:0}
 .mlp .mtabs{padding-right:22px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+/* Заголовок карточки одной строкой: число значком, кнопка поменьше */
+.hcn{flex:none;display:inline-block;min-width:22px;padding:1px 7px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:13px;font-weight:700;line-height:20px;text-align:center;vertical-align:1px}
+.chead.c1 h2{flex:1;display:flex;align-items:center;gap:7px;white-space:nowrap}.chead.c1 h2>span:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis}.chead.c1 h2 .ico{flex:none;margin:0}
+.chead.c1 button{flex:none;display:inline-flex;align-items:center;gap:5px;width:auto;padding:7px 12px;font-size:13.5px;min-height:36px;white-space:nowrap}.chead.c1 button .ico{width:15px;height:15px;margin:0}.chead.c1 button.ib{padding:7px 10px}
+/* Входы: две строки, подробности по нажатию */
+details.lgd{display:block;padding:0}.lgd>summary,.qli>summary{display:flex;align-items:center;gap:12px;padding:11px 0;cursor:pointer;list-style:none}.lgd>summary::-webkit-details-marker,.qli>summary::-webkit-details-marker{display:none}
+.lgd>summary .a{display:flex;align-items:center;gap:5px;min-width:0}.lgnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgd>summary .lgp{align-items:center;white-space:nowrap}.lgd>summary .lgp>span:last-child{overflow:hidden;text-overflow:ellipsis}.lgd>summary .lgp .flg{flex:none;font-size:14px;line-height:1}
+.lgd>summary .lgx{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 6px;max-width:64px}.lgd>summary .lgx b{flex:1 1 100%;text-align:right}.lgd>summary .lgn{margin:2px 0 0;padding:1px 6px;font-size:11.5px}
+.lgd>summary>.chev,.qli>summary>.chev{flex:none;width:13px;height:13px;margin:0 0 0 -4px;color:var(--mute);opacity:.6;transition:transform .2s}.lgd[open]>summary>.chev,.qli[open]>summary>.chev{transform:rotate(90deg)}
+.lgbd,.qbd{margin:0 0 12px 46px}.lgb .lgd:last-child>summary{padding-bottom:4px}.lgb .lgd[open]:last-child>summary{padding-bottom:11px}
+.lgm{flex:none;padding:1px 6px;border-radius:6px;background:rgba(127,127,127,.14);color:var(--mute);font-size:11px;font-style:normal;font-weight:650;line-height:16px}
+.lgm.warn{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:color-mix(in srgb,var(--warn) 82%,var(--ink))}.lgm.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:color-mix(in srgb,var(--bad) 85%,var(--ink))}.lgm.ok{background:color-mix(in srgb,var(--ok) 13%,var(--card));color:color-mix(in srgb,var(--ok) 78%,var(--ink))}
+.tbn[hidden]{display:none}
+/* Очередь: письмо одной строкой */
+details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summary .t{flex:1;min-width:0}.qli>summary .tic{margin:0;flex:none}.qli>summary .a{font-weight:600}.qli>summary .a,.qli>summary .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qnx{flex:none;text-align:right}.qnx b{display:block;font-variant-numeric:tabular-nums}.qnx small{color:var(--mute);font-size:12px}
+.qbd .qerr{margin-top:8px}.qbd .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.qbd .act button{width:auto;padding:8px 13px;font-size:13.5px}
+/* Статистика: рейтинги с вкладками; плитки месяца — две крупные и три поменьше */
+.rpc .chead{margin-bottom:10px}.rpt{display:flex;margin-bottom:12px}.rpt button{flex:1}.rpc .rpl{gap:12px}
+.rpc .rpr{grid-template-columns:36px minmax(0,1fr) auto;gap:11px}.rpc .rpr .av{width:36px;height:36px;margin:0;font-size:13px}.rpm{min-width:0}.rpm .rpa{display:block;margin-bottom:6px}.rpm .rpb{display:block;height:6px}
+.stc i{font-style:normal}
+@media (max-width:899px){.stt{grid-template-columns:repeat(6,minmax(0,1fr))}.stt>div{grid-column:span 2;padding:10px}.stt>div:nth-child(-n+2){grid-column:span 3}.stt>div:nth-child(n+3) b{font-size:19px}.stt>div:nth-child(n+3) .stc i{display:none}}
+/* SSL одной карточкой */
+.sslc .slh{display:flex;align-items:center;gap:12px}.sslc .slh .tic{margin:0;flex:none}.sslc .slh b{font-size:16px}.slb{height:7px;margin:12px 0 2px;border-radius:9px;background:var(--bg);overflow:hidden}.slb i{display:block;height:100%;border-radius:9px;background:var(--c)}.slp{margin-top:8px;color:color-mix(in srgb,var(--c) 85%,var(--ink));font-size:13.5px}
+.sslc #cfgb-c_ssl{margin-top:12px}.sslc .card.bscr{margin:0;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none}
+/* Журнал действий: фильтры одной строкой, у записи — кто сделал и что */
+.auv{position:relative;flex:none}.auv .av{margin:0}.auv>i{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--card);color:#fff}.auv>i .ico{width:11px;height:11px;margin:0;color:inherit}
+@media (min-width:900px){#aus{display:none}}
+@media (max-width:899px){.auf{flex-wrap:wrap}.auf .fsel,.auf select{flex:1 1 0;min-width:0;width:auto}.auf input{order:9;flex:1 1 100%}.auf:not(.sq) input{display:none}#auc span{display:none}#auc,#aus{flex:none;width:44px;padding:0;justify-content:center}#auc .ico,#aus .ico{margin:0}.auf.sq #aus{background:var(--acc);color:#fff}}
+.ubb .ico{width:15px;height:15px}@media (max-width:899px){.ubb{flex:none;width:40px;height:40px;padding:0;justify-content:center}.ubb .ico{margin:0}.ubb span{display:none}}
+@media (max-width:899px){.lgd>summary,.qli>summary{gap:9px}.lgbd,.qbd{margin-left:39px}}

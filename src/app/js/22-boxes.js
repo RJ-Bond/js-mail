@@ -6,7 +6,7 @@ async function vBoxes(d0) {
   const cards = PREF.bxv === "c" && d.boxes.length > 0, touch = "ontouchstart" in window && !cards, tab = wide() && d.boxes.length > 0 && !cards;
   let h = d.boxes.length ? boxUsage(d) + boxStats(d) : "";
   // Число ящиков уже на чипе «Все N» — заголовок нужен, только когда чипов нет
-  const hint = touch && d.boxes.length && !tab ? '<div class="muted bxsw">Смахните строку влево — пароль и запрет отправки</div>' : "";
+  const hint = touch && d.boxes.length && !tab && hintOn("bxsw") ? '<div class="muted bxsw">Смахните строку влево — пароль и запрет отправки</div>' : "";
   h += '<div class="card">' + (d.boxes.length <= 1 ? '<div class="chead"><h2>Ящики: ' + d.boxes.length + "</h2></div>" : "") +
     (tab ? '<div class="fbar" id="bulk" hidden><b id="bseln"></b><button class="sec" id="bq">' + ic("gauge") + 'Размер</button><button class="sec" id="bsend">' + ic("ban") + 'Запретить отправку</button><button class="sec" id="bsendon">' + ic("send") + 'Разрешить</button><button class="sec" id="bmsg">' + ic("mail") + 'Написать</button><button class="sec rdz" id="bdelm">' + ic("trash") + 'Удалить</button><button class="sec ib" id="bclr" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button></div>" : "");
   if (d.boxes.length > 1) {
@@ -263,7 +263,7 @@ async function domSigSheet(doms, dom) {
 // Почтовые домены — карточка раздела «Домены и DNS»
 function domCard(d) {
   const ssl = DASHD ? DASHD.ssl : null;
-  return '<div class="chead dmh"><h2>Почтовые домены: ' + d.domains.length + '</h2><span><button id="dadd">' + ic("plus") + 'Добавить</button><button class="sec ib" id="dmore" title="Ещё" aria-label="Ещё">' + ic("more") + '</button></span></div><div class="dmcs">' +
+  return '<div class="chead dmh c1"><h2><span>Почтовые домены</span>' + hcnt(d.domains.length) + '</h2><span><button id="dadd">' + ic("plus") + 'Добавить</button><button class="sec ib" id="dmore" title="Ещё" aria-label="Ещё">' + ic("more") + '</button></span></div><div class="dmcs">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="card dmc" data-dom="' + e(x) + '" role="button" tabindex="0"><div class="dmt"><span class="tic">' + ic("globe") + '</span><div class="t"><b>' + e(x) + '</b><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
       " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + "</div></div>" + ic("chev", "chev") + '</div><div class="dmbs">' + DMB.map((y) => dmBadge(y[0], "wait")).join("") + (ssl === null || ssl === undefined ? "" : dmBadge("SSL", ssl >= 7 ? "ok" : "miss", "ещё " + ssl + " дн.")) + "</div>" +
       (q.lim ? usage(q.alloc, q.lim * 1073741824, "роздано ") : "") + '<div class="dmf"><span class="muted"></span><button class="sec" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS-записи</button></div></div>"; }).join("") + "</div>";

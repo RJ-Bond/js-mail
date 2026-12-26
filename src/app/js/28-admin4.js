@@ -34,13 +34,13 @@ function lgChart(d) {
   const A = LGAX = slotAxis(d.d), ok = Array(24).fill(0), bad = Array(24).fill(0);
   for (const x of d.hrs) { const i = A.at(x[0]); if (i >= 0) { ok[i] += x[1]; bad[i] += x[2]; } }
   A.ok = ok; A.bad = bad;
-  return slotBars(A.S, [{ n: "Удачные входы", c: "var(--acc)", v: ok }, { n: "Неудачные попытки", c: "var(--bad)", v: bad }]) + '<div class="cd tbn" id="lgn">Нажмите на столбик — покажу, сколько было за это время</div>';
+  return slotBars(A.S, [{ n: "Удачные входы", c: "var(--acc)", v: ok }, { n: "Неудачные попытки", c: "var(--bad)", v: bad }]) + '<div class="cd tbn" id="lgn"' + (hintOn("lgbar") ? ">Нажмите на столбик — покажу, сколько было за это время" : " hidden>") + "</div>";
 }
 function lgChartBind(box) {
   box.querySelectorAll(".tbs [data-ti]").forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.ti); hap("s");
     box.querySelectorAll(".tbs [data-ti]").forEach((x) => x.classList.toggle("on", Number(x.dataset.ti) === i));
-    box.querySelector("#lgn").innerHTML = "<b>" + LGAX.S[i].day + ", " + LGAX.S[i].t + "</b>: удачных " + LGAX.ok[i] + ", неудачных " + LGAX.bad[i];
+    box.querySelector("#lgn").hidden = false; box.querySelector("#lgn").innerHTML = "<b>" + LGAX.S[i].day + ", " + LGAX.S[i].t + "</b>: удачных " + LGAX.ok[i] + ", неудачных " + LGAX.bad[i];
   }));
 }
 

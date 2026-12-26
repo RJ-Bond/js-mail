@@ -139,4 +139,12 @@ function bindSpark(root) {
     k.onmouseleave = () => k.classList.remove("on");
   });
 }
+// Число рядом с заголовком — значком, чтобы строка не ломалась
+const hcnt = (n) => ' <span class="hcn">' + n + "</span>";
+// Подсказка «как пользоваться»: показываем первые три раза на устройстве, дальше она только занимает место
+const HNTS = {};
+function hintOn(k) {
+  if (!(k in HNTS)) { const n = Number(sget(LS, "jsm_h_" + k)) || 0; HNTS[k] = n < 3; if (n < 3) sset(LS, "jsm_h_" + k, String(n + 1)); }
+  return HNTS[k];
+}
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");

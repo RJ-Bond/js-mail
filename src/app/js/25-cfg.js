@@ -90,6 +90,13 @@ function cfgBadges() {
   // «Ещё»: красный — только если где-то сбой; информационные значки (обновления) в сумму не входят
   setBadge(sum, "c_more", bad ? "" : warn ? "warn" : "info");
 }
+// SSL: срок, шкала на 90 дней и список сертификатов с кнопками — одной карточкой
+function sslCard(d) {
+  if (!d) return "";
+  const [c, t] = cfgInfo("c_ssl", d), n = d.ssl, has = n !== null && n !== undefined;
+  return '<div class="card sslc ' + c + '" style="--c:var(--' + c + ')"><div class="slh"><span class="tic">' + ic(c === "ok" ? "check" : c === "mute" ? "clock" : "ban") + '</span><div class="t"><b>' + (has ? "Ещё " + n + " " + plural(n, "день", "дня", "дней") : t) + '</b><div class="muted">' + (has ? "до " + fmtD(Date.now() / 1000 + n * 86400) + " · продлевается сам" : "") + "</div></div></div>" +
+    (has ? '<div class="slb" title="Срок сертификата — 90 дней"><i style="width:' + Math.max(2, Math.min(100, (n / 90) * 100)).toFixed(1) + '%"></i></div>' : "") + (has && c !== "ok" && t.split(" · ").length > 2 ? '<div class="slp">' + t.split(" · ").slice(2).join(" · ") + "</div>" : "") + '<div id="cfgb-c_ssl"><div class="sk"></div></div></div>';
+}
 const cfgHead = (k, d) => {
   const [c, t] = cfgInfo(k, d), ico = { ok: "check", warn: "clock", bad: "ban", acc: "bell", mute: "clock" }[c] || "check";
   return t ? '<div class="card cfgh ' + c + '"><span class="tic" style="--c:var(--' + (c === "mute" ? "mute" : c) + ')">' + ic(ico) + '</span><div class="t">' + t + "</div></div>" : "";
@@ -142,15 +149,15 @@ function wmCard(d) {
     '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
 // Разделы, где кнопки бота — полоской сверху; то, что на странице или в меню уже есть, не повторяем
-const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^e\/domains$/ };
+const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^e\/domains$/, c_server: /^e\/ssl$/ };
 // Восемь одинаковых кнопок — группами по смыслу
-const CFGGRP = { c_dns: [["Записи", /^(job:dns|e\/ddns|e\/mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
+const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^(job:dns|e\/ddns|e\/mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
 // «Доступ» — вкладками
 let ACTB = "reg";
 const ACT = [["reg", "userp", "Регистрация"], ["adr", "globe", "Адрес панели"], ["dad", "shield", "Помощники"], ["bot", "zap", "Бот"], ["ntf", "bell", "Оповещения"]];
 const acPane = (k, x) => '<div class="acp' + (ACTB === k ? " on" : "") + '" data-ap="' + k + '">' + x + "</div>";
 // Что делает кнопка раздела «Домены и DNS» — пояснение под названием
-const CFGROW = { c_dns: [[/^job:dns/, "что вписать у регистратора"], [/ddns/, "IP сменился — запись обновится сама"], [/mtasts/, "письма к вам — только по шифрованному каналу"], [/relay/, "отправлять через чужой SMTP-сервер"], [/rbl/, "не попал ли сервер в чёрные списки"], [/monitor/, "напишет, если сервер пропал"], [/clients/, "почтовые программы сами находят настройки"], [/ports/, "открыты ли порты снаружи"]] };
+const CFGROW = { c_server: [[/^e\/(wmst|nc)$/, "веб-почта: состояние и смена программы"], [/install/, "после правки настроек в консоли"], [/reboot/, "почта будет недоступна пару минут"]], c_dns: [[/^job:dns/, "что вписать у регистратора"], [/ddns/, "IP сменился — запись обновится сама"], [/mtasts/, "письма к вам — только по шифрованному каналу"], [/relay/, "отправлять через чужой SMTP-сервер"], [/rbl/, "не попал ли сервер в чёрные списки"], [/monitor/, "напишет, если сервер пропал"], [/clients/, "почтовые программы сами находят настройки"], [/ports/, "открыты ли порты снаружи"]] };
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
@@ -171,7 +178,7 @@ async function vCfg(k) {
   h += '<div id="cfgx">' + (ac ? acPane("adr", "") + acPane("dad", "") : "") + "</div>";
   if (c[3] && !bar && !noBk) h += ac ? acPane("bot", '<div id="cfgb">' + SK.card(4) + "</div>") : '<div id="cfgb">' + SK.card(4) + "</div>";
   // Вложенные разделы (SSL в «Доменах», веб-почта в «Почте», оповещения в «Доступе») — ниже своим блоком
-  for (const x of kids) h += (ac ? '<div class="acp' + (ACTB === "ntf" ? " on" : "") + '" data-ap="ntf">' : "") + '<div class="cfgsub" id="cfgs-' + x[0] + '"><h2 class="cfgst">' + ic(x[1]) + " " + x[2] + "</h2>" + cfgHead(x[0], d) + (x[0] === "c_wm" ? wmCard(d) : "") + (x[3] ? '<div id="cfgb-' + x[0] + '">' + SK.card(3) + "</div>" : "") + "</div>" + (ac ? "</div>" : "");
+  for (const x of kids) h += (ac ? '<div class="acp' + (ACTB === "ntf" ? " on" : "") + '" data-ap="ntf">' : "") + '<div class="cfgsub" id="cfgs-' + x[0] + '"><h2 class="cfgst">' + ic(x[1]) + " " + x[2] + "</h2>" + (x[0] === "c_ssl" ? sslCard(d) : cfgHead(x[0], d)) + (x[0] === "c_wm" ? wmCard(d) : "") + (x[3] && !(x[0] === "c_ssl" && d) ? '<div id="cfgb-' + x[0] + '">' + SK.card(3) + "</div>" : "") + "</div>" + (ac ? "</div>" : "");
   const M = $("#main");
   M.innerHTML = h;
   // На телефоне вкладки шире экрана: выбранная — на виду

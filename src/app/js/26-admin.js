@@ -120,11 +120,14 @@ async function queueCard(el) {
   el.innerHTML = SK.card(2);
   let r; try { r = await call("adm_queue", {}); } catch (x) { el.innerHTML = ""; return; }
   const A = (r.list || []).filter((m) => m.auto), L = (r.list || []).filter((m) => !m.auto);
-  const row = (m) => '<div class="li qli' + (m.auto ? " qau" : "") + '" style="cursor:default"><span class="tic" style="--c:var(' + (m.auto ? "--mute" : "--warn") + ')">' + ic(m.auto ? "server" : "clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + "</div>" +
-    '<div class="muted">от ' + e(m.from || "—") + " · " + fmtB(m.size) + " · в очереди с " + fmtTs(m.ts) + (m.next ? " · следующая попытка " + fmtTs(m.next) : "") + "</div>" +
-    m.rc.filter((x) => x.err).map((x) => '<div class="qerr"><b>' + e(whyErr(x.err) || "Ошибка доставки") + '</b><span class="muted">' + e(x.err) + "</span></div>").join("") + "</div>" +
-    '<button class="sec ib" data-qr="' + e(m.id) + '" title="Отправить сейчас" aria-label="Отправить сейчас">' + ic("refresh") + '</button><button class="sec ib rdz" data-qd="' + e(m.id) + '" title="Убрать из очереди" aria-label="Убрать из очереди">' + ic("trash") + "</button></div>";
-  el.innerHTML = '<div class="card" id="qcard"><div class="chead"><h2>' + ic("send") + " Очередь отправки: " + L.length + "</h2>" + (L.length ? '<button class="sec" id="qall">' + ic("refresh") + "Отправить все сейчас</button>" : "") + "</div>" +
+  // Письмо — одной строкой: кому, почему стоит и когда следующая попытка; остальное — по нажатию
+  const nxt = (t) => { const x = new Date(t * 1000); return x.toDateString() === new Date().toDateString() ? hhmm(x) : fmtTs(t); };
+  const row = (m) => { const er = m.rc.find((x) => x.err), w = er ? whyErr(er.err) || "Ошибка доставки" : "Ждёт отправки";
+    return '<details class="qli' + (m.auto ? " qau" : "") + '"><summary><span class="tic" style="--c:var(' + (m.auto ? "--mute" : "--warn") + ')">' + ic(m.auto ? "server" : "clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + '</div><div class="muted">' + e(w.split(" — ")[0]) + "</div></div>" +
+      (m.next ? '<div class="qnx"><b>' + nxt(m.next) + "</b><small>повтор</small></div>" : "") + ic("chev", "chev") + '</summary><div class="qbd"><div class="muted">от ' + e(m.from || "—") + " · " + fmtB(m.size) + " · в очереди с " + fmtTs(m.ts) + "</div>" +
+      m.rc.filter((x) => x.err).map((x) => '<div class="qerr"><b>' + e(whyErr(x.err) || "Ошибка доставки") + '</b><span class="muted">' + e(x.err) + "</span></div>").join("") +
+      '<div class="act"><button class="sec" data-qr="' + e(m.id) + '">' + ic("refresh") + 'Отправить сейчас</button><button class="sec rdz" data-qd="' + e(m.id) + '">' + ic("trash") + "Убрать</button></div></div></details>"; };
+  el.innerHTML = '<div class="card" id="qcard"><div class="chead c1"><h2>' + ic("send") + " <span>Очередь отправки</span>" + hcnt(L.length) + "</h2>" + (L.length > 1 ? '<button class="sec" id="qall" title="Отправить все сейчас">' + ic("refresh") + "Все сразу</button>" : "") + "</div>" +
     (L.length ? '<div class="list">' + L.map(row).join("") + "</div>" : '<div class="muted">Пусто — все письма ушли.</div>') +
     (A.length ? '<details class="qsv"><summary>' + ic("server") + '<span><b>Служебные отчёты: ' + A.length + "</b><small>на вашу почту не влияют</small></span>" + ic("chev", "chev") + '</summary><div class="muted">Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.</div><div class="list">' + A.map(row).join("") + '</div><button class="sec" id="qda">' + ic("trash") + "Удалить отчёты</button></details>" : "") +
     '<div class="btns"><button class="sec" id="qtr">' + ic("search") + "Где письмо? — поиск по журналу</button></div></div>";
@@ -193,13 +196,13 @@ async function ipsCard(el, p) {
   const WHY = { authFailure: "подбор паролей", rcptToFailure: "перебор адресов", loitering: "висел на соединении", portScanning: "сканировал порты", clientProbe: "почтовая программа подбирала настройки?", manual: "вручную", other: "другое" };
   const why = (x) => (x.why.startsWith("f2b:") ? "Fail2ban · " + x.why.slice(4) : WHY[x.why] || x.why);
   const own = r.allowed.filter((x) => !x.sys);
-  el.innerHTML = '<div class="card" id="ipcard"><div class="chead"><h2>' + ic("ban") + " Заблокированные IP: " + r.blocked.length + '</h2><button class="sec" id="ipb">' + ic("plus") + "Заблокировать</button></div>" +
+  el.innerHTML = '<div class="card" id="ipcard"><div class="chead c1"><h2>' + ic("ban") + " <span>Блокировки IP</span>" + hcnt(r.blocked.length) + '</h2><button class="sec" id="ipb" title="Заблокировать IP">' + ic("plus") + "Добавить</button></div>" +
     (r.blocked.length ? '<div class="list">' + r.blocked.slice(0, 100).map((x) => '<div class="li' + (x.why === "clientProbe" ? " ipcp" : "") + '" style="cursor:default"><span class="tic" style="--c:var(--' + (x.why === "clientProbe" ? "warn" : "bad") + ')">' + ic(x.why === "clientProbe" ? "mail" : "ban") + '</span><div class="t"><div class="a">' + e(x.ip) + (x.org ? ' <span class="muted">· ' + e(x.org) + "</span>" : "") + '</div><div class="muted">' + e(why(x)) + (x.ts ? " · с " + fmtTs(x.ts) : "") + (x.till ? " · до " + fmtTs(x.till) : x.src === "st" ? " · бессрочно" : "") + "</div>" +
       // Бан на порту почтовой программы без входов с этого IP: подсказать, что это может быть свой
       (x.why === "clientProbe" ? '<div class="muted ipcph">Так бывает, когда Thunderbird подбирает настройки. Если это вы или ваш пользователь — разблокируйте и задайте настройки вручную.</div>' : "") +
-      '</div><button class="sec" data-ub="' + e(x.ip) + '">Разблокировать</button></div>').join("") + "</div>" : '<div class="muted">Сейчас никто не заблокирован.</div>') +
-    '</div><div class="card"><div class="chead"><h2>' + ic("shield") + ' Свои IP — никогда не блокируются</h2><button class="sec" id="ipa">' + ic("plus") + "Добавить</button></div>" +
-    '<div class="muted" style="margin-bottom:6px">Офис, дом, VPN: если кто-то ошибётся с паролем, адрес не попадёт в блок. Локальная сеть уже в списке.</div>' +
+      '</div><button class="sec ubb" data-ub="' + e(x.ip) + '" title="Разблокировать" aria-label="Разблокировать">' + ic("lock") + '<span>Разблокировать</span></button></div>').join("") + "</div>" : '<div class="muted">Сейчас никто не заблокирован.</div>') +
+    '</div><div class="card"><div class="chead c1"><h2>' + ic("shield") + " <span>Свои IP</span>" + hcnt(own.length) + '</h2><button class="sec" id="ipa">' + ic("plus") + "Добавить</button></div>" +
+    '<div class="muted" style="margin-bottom:6px">Никогда не блокируются: офис, дом, VPN. Если кто-то ошибётся с паролем, адрес не попадёт в блок. Локальная сеть уже в списке.</div>' +
     (own.length ? '<div class="list">' + own.map((x) => '<div class="li" style="cursor:default"><span class="tic" style="--c:var(--ok)">' + ic("shield") + '</span><div class="t"><div class="a">' + e(x.ip) + '</div><div class="muted">' + e(x.note || "без описания") + (x.ts ? " · добавлен " + fmtTs(x.ts) : "") + '</div></div><button class="sec ib rdz" data-ua="' + e(x.id) + '" title="Убрать" aria-label="Убрать">' + ic("x") + "</button></div>").join("") + "</div>" : "") + "</div>";
   const again = () => ipsCard(el);
   el.querySelectorAll("[data-ub]").forEach((b) => (b.onclick = () => call("adm_ips", { op: "unban", ip: b.dataset.ub }).then((x) => { toast(x.message); again(); }, fail)));
@@ -339,23 +342,27 @@ async function newsCard(el) {
 
 // 6. Статистика
 let STM = "";
+let STT = "out";
 async function vStats() {
   const r = await call("adm_stats", STM ? { m: STM } : {});
   const M = $("#main"), mn = (m) => { const [y, x] = m.split("-"); return ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"][Number(x) - 1] + " " + y; };
   const months = r.months.includes(r.m) ? r.months : [r.m].concat(r.months);
-  const top = (t, l, c, unit) => { const mx = Math.max(1, ...l.map((x) => x.n)); return '<div class="card"><h2>' + t + "</h2>" + (l.length ? '<div class="rpl">' + l.map((x) => '<div class="rpr"><span class="rpa">' + e(x.a) + '</span><span class="rpb"><i style="width:' + Math.max(2, Math.round((x.n / mx) * 100)) + "%;background:var(--" + c + ')"></i></span><b>' + (unit ? unit(x.n) : x.n) + "</b></div>").join("") + "</div>" : '<div class="muted">Пока нет данных.</div>') + "</div>"; };
+  // Рейтинги ящиков — одной карточкой: вкладка меняет, по чему считаем
+  const TOPS = [["out", "Отправляют", r.out, "out"], ["in", "Получают", r.in, "in"], ["spam", "Спам", r.spam, "spam"], ["grow", "Растут", r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc"]];
+  const topL = (k) => { const x = TOPS.find((y) => y[0] === k), l = x[2], mx = Math.max(1, ...l.map((y) => y.n)); return l.length ? l.map((y) => '<div class="rpr">' + avatar("", y.a) + '<div class="rpm"><span class="rpa">' + e(y.a) + '</span><span class="rpb"><i style="width:' + Math.max(2, Math.round((y.n / mx) * 100)) + "%;background:var(--" + x[3] + ')"></i></span></div><b>' + (k === "grow" ? "+" + fmtB(y.n) : y.n) + "</b></div>").join("") : '<div class="muted">Пока нет данных.</div>'; };
   const t = r.tot, pv = r.prev, badUp = { spam: 1, ban: 1 };
   // Сравнение с прошлым месяцем: ▲/▼ в процентах; рост спама и блокировок — красным; меньше писем — не проблема, без цвета
   const cmp = (n, k) => { if (!pv || !pv[k]) return ""; const df = Math.round(((n - pv[k]) / pv[k]) * 100);
-    if (!df) return '<em class="stc">= как в прошлом</em>';
-    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "% к прошлому</em>"; };
+    if (!df) return '<em class="stc">=<i> как в прошлом</i></em>';
+    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "%<i> к прошлому</i></em>"; };
   let h = '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
-    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей в отправленных", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div></div>" + statMonth(r);
-  h += '<div class="rpg">' + top("Больше всех отправляют", r.out, "out") + top("Больше всех получают", r.in, "in") + top("Больше всего спама", r.spam, "spam") +
-    top("Быстрее всех растут" + (r.since ? " (с начала месяца)" : ""), r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc", fmtB) + "</div>";
+    '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div></div>" + statMonth(r);
+  if (!TOPS.some((x) => x[0] === STT)) STT = "out";
+  h += '<div class="card rpc"><div class="chead"><h2>' + ic("user") + ' Самые активные ящики</h2></div><div class="mini rpt" role="tablist">' + TOPS.map((x) => '<button type="button" role="tab" data-st="' + x[0] + '" aria-selected="' + (x[0] === STT) + '" class="' + (x[0] === STT ? "on" : "") + '">' + x[1] + '</button>').join("") + '</div><div class="rpl" id="rpl">' + topL(STT) + "</div></div>";
   if (r.dom.length > 1) h += '<div class="card"><h2>По доменам — принято</h2>' + r.dom.map((x) => '<div class="li" style="cursor:default"><span class="tic">' + ic("globe") + '</span><div class="t"><div class="a">' + e(x.d) + "</div></div><b>" + x.in + "</b></div>").join("") + "</div>";
   M.innerHTML = h;
   bindFlow(M);
+  M.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => { STT = b.dataset.st; hap("s"); M.querySelectorAll("[data-st]").forEach((y) => { y.classList.toggle("on", y === b); y.setAttribute("aria-selected", y === b); }); M.querySelector("#rpl").innerHTML = topL(STT); }));
   if (M.querySelector("#stm")) M.querySelector("#stm").onchange = (ev) => { STM = ev.target.value; vStats().catch(fail); };
 }
 
@@ -374,14 +381,15 @@ async function vAudit() {
     const op = x.act.split(":")[1], det = String(x.det || "").split(" · ").filter((p) => p && p !== op).join(" · ");
     const k = auKind(x.act, x.tx), dn = dayGrp(new Date(x.ts * 1000).toISOString()), t = new Date(x.ts * 1000);
     const day = /^(Сегодня|Вчера)$/.test(dn) ? dn : fmtDay(x.ts), hd = day !== g ? '<div class="mgrp">' + day + "</div>" : ""; g = day;
-    return hd + '<div class="li" style="cursor:default"><span class="tic" style="--c:' + k[1] + '">' + ic(k[0]) + '</span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (det ? '<div class="muted">' + e(det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
+    return hd + '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (det ? '<div class="muted">' + e(det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
   };
   M.innerHTML = '<div class="card">' +
-    '<div class="auf"><select id="auw" data-t="Кто"><option value="">Все администраторы</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">за " + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc">' + ic("down") + "CSV</button></div>" +
+    '<div class="auf' + (AUF.q ? " sq" : "") + '"><select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
     (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
   const re = () => vAudit().catch(fail);
   M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
   M.querySelector("#aud").onchange = (ev) => { AUF.d = Number(ev.target.value); re(); };
+  M.querySelector("#aus").onclick = () => { const f = M.querySelector(".auf"), q = M.querySelector("#auq"); hap("s"); if (f.classList.toggle("sq")) q.focus(); else if (AUF.q) { AUF.q = ""; re(); } };
   let tm = 0; M.querySelector("#auq").oninput = (ev) => { clearTimeout(tm); tm = setTimeout(() => { AUF.q = ev.target.value.trim(); re().then(() => { const q = $("#auq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 450); };
   M.querySelector("#auc").onclick = () => csvSave("js-mail-журнал.csv", [["Время", "Кто", "Действие", "Подробности"]].concat(r.list.map((x) => [new Date(x.ts * 1000).toLocaleString("ru-RU"), x.who, x.tx, x.det])));
 }

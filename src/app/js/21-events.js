@@ -56,7 +56,7 @@ async function vEvents() {
   const hs = A.S.findIndex((x) => x.ts === EVH), list = hs < 0 ? all : all.filter((x) => A.at(x.ts) === hs);
   if (hs < 0) EVH = 0;
   let h = '<div class="seg evf">' + [["all", "Все"], ["bad", "Проблемы"], ["login", "Входы"], ["adm", "Действия админа"], ["upd", "Обновления и бэкапы"]].map(([k, t]) => { const n = d.events.filter(flt[k]).length; return '<button class="' + (k === EVF ? "on" : "") + '" data-f="' + k + '">' + t + (n ? ' <span class="cnt">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>";
-  h += '<div class="card evch"><div class="chead"><h2>' + ic("chart") + ' По часам <span class="muted" style="font-weight:400">· 3 дня</span></h2><span class="legend"><span style="--c:var(--acc)">события</span><span style="--c:var(--bad)">проблемы</span></span></div>' + slotBars(A.S, [{ c: "var(--acc)", v: n24, b: b24 }], { sel: hs }) + '<div class="cd tbn">' + (hs < 0 ? all.length + " " + plural(all.length, "событие", "события", "событий") + " · нажмите на столбик, чтобы оставить это время" : '<button type="button" class="sec evhx" id="evhx">' + A.S[hs].day + ", " + A.S[hs].t + " · " + list.length + ic("x") + "</button>") + "</div></div>";
+  h += '<div class="card evch"><div class="chead"><h2>' + ic("chart") + ' По часам <span class="muted" style="font-weight:400">· 3 дня</span></h2><span class="legend"><span style="--c:var(--acc)">события</span><span style="--c:var(--bad)">проблемы</span></span></div>' + slotBars(A.S, [{ c: "var(--acc)", v: n24, b: b24 }], { sel: hs }) + '<div class="cd tbn">' + (hs < 0 ? all.length + " " + plural(all.length, "событие", "события", "событий") + (hintOn("evbar") ? " · нажмите на столбик, чтобы оставить это время" : "") : '<button type="button" class="sec evhx" id="evhx">' + A.S[hs].day + ", " + A.S[hs].t + " · " + list.length + ic("x") + "</button>") + "</div></div>";
   let f = "";
   if (!list.length) f += '<div class="card">' + (EVF === "bad" ? empty("check", "Проблем не было", "За три дня на сервере всё шло гладко.", "", "all-ok") : EVF === "login" ? empty("lock", "Входов не было", "За сутки в ящики никто не входил.") : EVF === "adm" ? empty("shield", "Действий не было", "Здесь появится, кто и что менял в панели.") : empty("clock", "Тихо", "За три дня ничего не произошло.", "", "all-ok")) + "</div>";
   const dayName = (ts) => { const a = new Date(ts * 1000), n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
@@ -129,28 +129,29 @@ function muaSheet(a, v, done) {
 const lgPlace = (x) => [ccName(x), x.org].filter(Boolean).map(e).join(" · ");
 // Адрес VPN или дата-центра: страна такого адреса — где стоит сервер, а не где человек
 const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь — где стоит сервер, а не где находится человек">' + ic("shield") + "<b>" + (x.k === "vpn" ? "VPN" : "VPN или хостинг") + "</b></span>" : "");
-const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b><small>" + (k <= 0 ? "сегодня" : k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"; };
+const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b>" + (k <= 0 ? "" : "<small>" + (k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"); };
 const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
+// Строка входа — две строки: что и откуда; остальное (IP, метки, блокировка) раскрывается нажатием
+const lgFlag = (x) => (x.cc && flag("a." + x.cc.toLowerCase())) || ic(x.inn ? "server" : "globe");
+const lgMk = (c, t) => '<i class="lgm ' + c + '">' + t + "</i>";
+const lgMarks = (x) => (x.bl ? lgMk("bad", "в блоке") : "") + (x.nw ? lgMk("warn", "новое") : "") + (x.k ? lgMk("", "VPN") : "") + (x.me ? lgMk("ok", "вы") : "");
+const lgRow = (cls, icn, name, x, right, body) => '<details class="lgd ' + cls + '"><summary><span class="tic">' + icn + '</span><div class="t"><div class="a"><span class="lgnm">' + name + "</span>" + lgMarks(x) + '</div><div class="lgp">' + lgFlag(x) + "<span>" + (x.inn ? "через сам сервер" : lgPlace(x) || e(x.ip)) + '</span></div></div><div class="lgx">' + lgWhen(x) + right + "</div>" + ic("chev", "chev") + '</summary><div class="lgbd">' + body + "</div></details>";
+const lgKv = (i, t) => '<div class="lgp">' + ic(i) + "<span>" + t + "</span></div>";
 // Неудачная попытка: адрес, откуда, какие имена пробовали
 function lgFail(x) {
-  const pr = lgProto(x.via), pl = x.inn ? "через сам сервер" : lgPlace(x), rest = x.an - x.who.length;
-  return '<div class="lgd fl"><span class="tic">' + ic("key") + '</span><div class="t"><div class="a">' + e(x.ip) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" +
-    (pl ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + pl + "</span></div>" : "") +
-    '<div class="lgw1">' + (x.who.length ? x.who.map((w) => '<span class="' + (w.real ? "rl" : "") + '" title="' + (w.real ? "Такой ящик есть" : "Такого ящика нет") + '">' + (w.real ? ic("in") : "") + e(w.a) + "</span>").join("") + (rest > 0 ? "<span>ещё " + rest + "</span>" : "") : "<span>имя не указано</span>") + "</div>" +
-    (x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x) +
-    '</div><div class="lgx">' + lgWhen(x) + '<span class="lgn bad" title="Неудачных попыток">' + ic("x") + x.n + "</span></div></div>";
+  const pr = lgProto(x.via), rest = x.an - x.who.length;
+  return lgRow("fl", ic("key"), e(x.ip), x, '<span class="lgn bad" title="Неудачных попыток">' + ic("x") + x.n + "</span>",
+    (pr ? lgKv("link", pr) : "") + '<div class="lgw1">' + (x.who.length ? x.who.map((w) => '<span class="' + (w.real ? "rl" : "") + '" title="' + (w.real ? "Такой ящик есть" : "Такого ящика нет") + '">' + (w.real ? ic("in") : "") + e(w.a) + "</span>").join("") + (rest > 0 ? "<span>ещё " + rest + "</span>" : "") : "<span>имя не указано</span>") + "</div>" +
+    (x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x));
 }
 function loginsHtml(d, f) {
   const all = d.list || [], sys = all.filter((x) => x.inn && !x.a.includes("@")), L = all.filter((x) => !sys.includes(x));
   const sum = (l) => l.reduce((a, x) => a + x.n, 0), out = L.filter((x) => !x.inn), nw = L.filter((x) => x.nw);
   const row = (x) => {
-    const v = lgVia(x.via), pr = lgProto(x.via);
-    const place = x.inn ? "через сам сервер" : lgPlace(x);
-    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + (v[0] === "phone" && !x.pw && muaOne((d.mua || {})[x.a]) ? muaIc(muaOne((d.mua || {})[x.a])) : ic(v[0])) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[0] === "phone" && muaOne((d.mua || {})[x.a]) ? e(muaOne((d.mua || {})[x.a]).n) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
-      (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
-      (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
-      (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
-      (x.nw || x.bl ? lgBtn(x, x.a) : "") + '</div><div class="lgx">' + lgWhen(x) + (x.n > 1 ? '<span class="lgn" title="Сколько раз входили">' + ic("refresh") + x.n + "</span>" : "") + (x.nw || x.bl || x.inn || x.me ? "" : '<button type="button" class="sec dng ib lgq2" data-lbl="' + e(x.ip) + '" data-la="' + e(x.a) + '" title="Заблокировать IP" aria-label="Заблокировать IP">' + ic("ban") + "</button>") + "</div></div>";
+    const v = lgVia(x.via), pr = lgProto(x.via), one = v[0] === "phone" ? muaOne((d.mua || {})[x.a]) : null;
+    return lgRow(x.nw ? "nw" : "", !x.pw && one ? muaIc(one) : ic(v[0]), x.pw ? e(x.pw) : one ? e(one.n) : v[1], x, x.n > 1 ? '<span class="lgn" title="Сколько раз входили">' + ic("refresh") + x.n + "</span>" : "",
+      (pr || x.pw || one ? lgKv(v[0], v[1] + (pr ? " · " + pr : "")) : "") + (x.pw !== undefined ? lgKv("key", "пароль приложения") : "") + lgKv("link", e(x.ip)) +
+      (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") + lgBtn(x, x.a));
   };
   const F = d.fails || [], fn = F.reduce((a, x) => a + x.n, 0);
   const fl = f && f !== "bad" || !F.length ? "" : '<div class="card lgb lgfl"><h2>' + ic("key") + ' Неудачные попытки <span class="muted" style="font-weight:400">· ' + fn + "</span></h2>" +
@@ -165,8 +166,8 @@ function loginsHtml(d, f) {
     (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + (l.every((x) => x.inn) ? "" : muaChips((d.mua || {})[a], a)) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
-    (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
-    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !muaOne((d.mua || {})[x.a]) && !(((d.mua || {})[x.a] || {}).l || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.</span></div>" : "") +
+    (L.some((x) => x.n >= 50) && hintOn("lgmany") ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
+    (hintOn("lgmua") && L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !muaOne((d.mua || {})[x.a]) && !(((d.mua || {})[x.a] || {}).l || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.</span></div>" : "") +
     (d.geo ? '<div class="muted lgq">' + ic("globe") + "<span>Страны и провайдеры — по базе от " + new Date(d.geo * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU") + ". Поиск идёт на вашем сервере, адреса наружу не отправляются.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }

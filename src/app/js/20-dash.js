@@ -138,7 +138,12 @@ function dashDraw(s, again, wait) {
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Пользователи»</button></div>";
     h += "</div>";
   }
-  h += liveTiles(d, HP);
+  // Плитка не нужна, если то же самое уже сказано выше: в «Что исправить» или в карточке обновлений
+  const cov = new Set(((hl && hl.sections) || []).map((x) => x.id));
+  if (ownDown.length || svDown.length) cov.add("svc");
+  if (att.some((x) => x.i === "cloud")) cov.add("bkp");
+  if (upd.length || osOn || d.newv) cov.add("upd");
+  h += liveTiles(d, HP, cov);
   h += '<div class="card" id="mailcard" data-dk="mail">' + mailFlow(d) + "</div>";
   // Безопасность за сутки
   const sc = d.sec;
