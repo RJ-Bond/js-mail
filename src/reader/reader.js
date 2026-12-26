@@ -1,4 +1,4 @@
-// JS Mail: быстрый читатель почты для первого экрана панели.
+// JS Mail: быстрый читатель почты — первый экран панели, списки писем и открытие письма.
 // Отдельный контейнер без сетевых портов: отвечает только через unix-сокет в папке, куда есть доступ у root на сервере.
 // Кто и чей ящик может смотреть, решает js-mail ДО обращения сюда; у этого контейнера ключ Stalwart только на чтение.
 // Формулы — те же, что в src/web/api.sh, mail.sh и shared.sh (их сравнивает tests/web-api.sh). Любая неудача — код 502,
@@ -58,7 +58,7 @@ function fromFix(m) {
   }
   f.name = n.join('');
 }
-const FR = 'header:From:asRaw', LU = 'header:List-Unsubscribe:asURLs', LI = 'header:List-Id:asText', PR = 'header:Precedence:asText', AS = 'header:Auto-Submitted:asText';
+const FR = 'header:From:asRaw', LU = 'header:List-Unsubscribe:asURLs', LI = 'header:List-Id:asText', PR = 'header:Precedence:asText', AS = 'header:Auto-Submitted:asText', AR = 'header:Authentication-Results:asText:all';
 const bulk = (m) => or(m[LU], []).length > 0 || or(m[LI], '') !== '' || /bulk|list/.test(low(or(m[PR], '')));
 const who = (m) => { const f = (m.from || [])[0] || {}; return or(f.name, '') !== '' ? f.name : or(f.email, ''); };
 const mail = (m) => low(or(((m.from || [])[0] || {}).email, ''));
@@ -68,7 +68,75 @@ const q = (id, f, limit, t, x) => ['Email/query', Object.assign({ accountId: id,
 const g = (id, from, t, properties) => ['Email/get', { accountId: id, '#ids': { resultOf: from, name: 'Email/query', path: '/ids' }, properties }, t];
 const acc = (a) => (a && typeof a === 'object' && 'name' in a ? a : null);
 
+const CC = /\p{Cc}/gu, str = (x) => (typeof x === 'string' ? x : JSON.stringify(x));
+const num = (x) => { const v = typeof x === 'number' ? x : typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x) ? +x : 0; return Math.floor(v); };
+const adr = (l) => (l || []).map((x) => (or(x.name, '') !== '' ? x.name + ' <' + or(x.email, '') + '>' : or(x.email, ''))).join(', ');
+const nm = (l) => { const f = (l || [])[0] || {}; return or(f.name, '') !== '' ? f.name : or(f.email, ''); };
+const ROW = ['from', FR, 'to', 'subject', 'receivedAt', 'keywords', 'preview', 'hasAttachment', 'threadId', 'mailboxIds', 'size'];
+const thr = (id, from) => ['Thread/get', { accountId: id, '#ids': { resultOf: from, name: 'Email/get', path: '/list/*/threadId' } }, 't'];
+
 const OPS = {
+  // Страница писем папки, поиска или фильтра (web_mails). x — параметры как прислала панель, dre — признаки отчёта о недоставке
+  async mails({ id, x, dre, snz }) {
+    const pos = Math.max(0, num(or(x.pos, 0))), box = str(or(x.box, '')), text = cut(str(or(x.q, '')).replace(CC, ' '), 100);
+    const f = x.f && typeof x.f === 'object' && !Array.isArray(x.f) ? x.f : {}, all = f.all === true, fl = box === '@flagged';
+    const kind = f.p === true ? 'p' : f.n === true ? 'n' : '', flt = {};
+    if (box && !fl && !all && !/^[A-Za-z0-9_-]{1,64}$/.test(box)) throw new Error('неверная папка');
+    if (box && !fl && !all) flt.inMailbox = box;
+    else {
+      const b = list(await jm([['Mailbox/get', { accountId: id, properties: ['role'] }, '0']]), 0);
+      if (fl || all) { if (!all) flt.hasKeyword = '$flagged'; flt.inMailboxOtherThan = b.filter((y) => y.role === 'trash' || y.role === 'junk').map((y) => y.id); }
+      else { flt.inMailbox = (b.find((y) => y.role === 'inbox') || {}).id; if (!flt.inMailbox) throw new Error('нет «Входящих»'); }
+    }
+    if (f.u === true) flt.notKeyword = '$seen';
+    if (f.a === true) flt.hasAttachment = true;
+    const fr = cut(str(or(f.fr, '')).replace(CC, ''), 100); if (fr) flt.from = fr;
+    const d = num(or(f.d, 0)); if (d > 0) flt.after = iso(Date.now() - Math.min(d, 3650) * 864e5);
+    if (f.td === true) { const n = new Date(); flt.after = iso(new Date(n.getFullYear(), n.getMonth(), n.getDate())); }
+    if (text) flt.text = text;
+    let m, total, at;
+    if (kind) {
+      // Люди или рассылки: заголовки последних 500 писем разбираем сами, страницу собираем по номерам
+      const r = await jm([q(id, flt, 500, 'q'), g(id, 'q', 'g', [LU, LI, PR])]), ok = new Set(list(r, 1).filter((y) => bulk(y) === (kind === 'n')).map((y) => y.id));
+      const ids = (r[0][1].ids || []).filter((y) => ok.has(y)); total = ids.length; at = pos;
+      m = await jm([['Email/get', { accountId: id, ids: ids.slice(pos, pos + 25), properties: ROW }, 'g'], thr(id, 'g')]);
+    } else {
+      m = await jm([q(id, flt, 25, 'q', { position: pos, calculateTotal: true }), g(id, 'q', 'g', ROW), thr(id, 'g')]);
+      total = or(m[0][1].total, 0); at = or(m[0][1].position, 0);
+    }
+    const tn = new Map(((tag(m, 't') || {}).list || []).map((y) => [y.id, (y.emailIds || []).length])), re = new RegExp(dre, 'i');
+    return { total, pos: at, list: by(((tag(m, 'g') || {}).list || []).map((y) => { const to = y.to || [], att = or(y.hasAttachment, false), fe = or(((y.from || [])[0] || {}).email, '');
+      return { id: y.id, from: nm(y.from), to: nm(to), fe: low(fe), te: low(or((to[0] || {}).email, '')), more: to.length > 1, subj: or(y.subject, ''), ts: or(y.receivedAt, ''), seen: seen(y),
+        fl: or((y.keywords || {}).$flagged, false), tn: tn.get(y.threadId) || 1, snz: or((snz || {})[y.id], 0), prev: cut(or(y.preview, ''), 140), att, mb: Object.keys(y.mailboxIds || {}).sort(cmp)[0] || '',
+        sz: att ? or(y.size, 0) : 0, dsn: /^mailer-daemon@/i.test(fe) || re.test(or(y.subject, '')) }; }), (y) => [y.ts]).reverse() };
+  },
+  // Одно письмо (web_mail). Ответ: 8 цифр — длина заголовка, сам заголовок (новое ли письмо и картинки из него), затем JSON без cids.
+  // Отчёт о недоставке разбирает js-mail — такие письма отдаём ему
+  async mail({ id, e, dre }) {
+    const r = await jm([['Email/get', { accountId: id, ids: [e], properties: ['from', FR, 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'textBody', 'htmlBody', 'bodyValues', 'attachments', 'keywords', 'mailboxIds', 'threadId', LU, AR],
+      fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 400000 }, '0'], ['Mailbox/get', { accountId: id, properties: ['role'] }, '1'], thr(id, '0'),
+      ['Email/get', { accountId: id, '#ids': { resultOf: 't', name: 'Thread/get', path: '/list/*/emailIds' }, properties: ['from', FR, 'receivedAt', 'keywords', 'preview', 'mailboxIds'] }, 'g']]);
+    const m = list(r, 0)[0]; if (!m) throw new Error('письма нет');
+    const fe = or(((m.from || [])[0] || {}).email, ''), subj = or(m.subject, '');
+    if (/^mailer-daemon@/i.test(fe) || new RegExp(dre, 'i').test(subj)) throw new Error('отчёт о недоставке — прежним способом');
+    const bx = list(r, 1), bv = m.bodyValues || {}, val = (l, t) => (l || []).filter((x) => x.type === t).map((x) => or((bv[x.partId] || {}).value, '')).join('\n');
+    const skip = new Set(bx.filter((x) => x.role === 'trash' || x.role === 'junk').map((x) => x.id)), html = (m.htmlBody || []).some((x) => x.type === 'text/html');
+    const pics = new Map();
+    if (html) for (const x of (m.htmlBody || []).concat(m.attachments || [])) if (or(x.cid, '') !== '' && /^image\/(png|jpe?g|gif|webp)$/i.test(or(x.type, '')) && !pics.has(x.cid)) pics.set(x.cid, x);
+    const head = [seen(m) ? '1' : '0'].concat([...pics.keys()].sort(cmp).slice(0, 20).map((k) => { const x = pics.get(k); return [k.replace(/^<|>$/g, ''), x.blobId, low(x.type), or(x.size, 0)].join('\t'); })).join('\n');
+    if (/[^\t\n\x20-\x7e]|\\/.test(head)) throw new Error('необычные имена картинок — прежним способом');
+    const auth = low(or((m[AR] || [])[0], '')), av = (k) => (new RegExp(k + '=([a-z]+)').exec(auth) || [])[1] || '', un = m[LU] || [];
+    const out = { from: adr(m.from), to: adr(m.to), cc: adr(m.cc), subj, ts: or(m.receivedAt, ''), text: cut(val(m.textBody, 'text/plain'), 60000), html: val(m.htmlBody, 'text/html'),
+      trunc: Object.values(bv).some((x) => or(x.isTruncated, false)),
+      att: (m.attachments || []).filter((x) => x.type !== 'message/delivery-status').map((x) => ({ name: or(x.name, x.type === 'message/rfc822' ? 'исходное письмо' : 'без имени'), size: or(x.size, 0), type: or(x.type, '') })),
+      fe, rt: (m.replyTo || []).map((x) => or(x.email, '')).join(', '), toe: (m.to || []).map((x) => or(x.email, null)), cce: (m.cc || []).map((x) => or(x.email, null)),
+      role: or((bx.find((x) => (m.mailboxIds || {})[x.id] && or(x.role, null) !== null) || {}).role, ''), dsn: null,
+      thr: by(((tag(r, 'g') || {}).list || []).filter((x) => x.id !== e && !Object.keys(x.mailboxIds || {}).some((k) => skip.has(k)))
+        .map((x) => ({ id: x.id, from: nm(x.from), ts: or(x.receivedAt, ''), seen: seen(x), prev: cut(or(x.preview, ''), 120) })), (x) => [x.ts]).slice(-20),
+      auth: { spf: av('spf'), dkim: av('dkim'), dmarc: av('dmarc') }, fl: or((m.keywords || {}).$flagged, false),
+      unsub: un.find((x) => /^https:\/\//i.test(x)) || un.find((x) => /^mailto:/i.test(x)) || '' };
+    return String(head.length).padStart(8, '0') + head + JSON.stringify(out);
+  },
   // «Мой ящик»: дни недели, последние письма, «Ждут ответа», пароли приложений, календарь, вложения (web_box_more)
   async more({ id, a, logins }) {
     const m1 = await jm([['Mailbox/get', { accountId: id, properties: ['role'] }, '0'], ['x:AppPassword/query', { accountId: id }, '1'],
@@ -173,6 +241,8 @@ else {
         const o = JSON.parse(Buffer.concat(p)), ID = (x) => /^[A-Za-z0-9]{1,40}$/.test(String(x || ''));
         if (!Object.prototype.hasOwnProperty.call(OPS, o.op)) throw new Error('неизвестный запрос');
         if (o.op === 'lite' ? !Array.isArray(o.boxes) || o.boxes.length > 60 || !o.boxes.every((x) => ID(x.id)) : o.op !== 'ping' && !ID(o.id)) throw new Error('неверный ящик');
+        if (o.op === 'mail' && !/^[A-Za-z0-9_-]{1,64}$/.test(String(o.e || ''))) throw new Error('неверное письмо');
+        if (o.op === 'mails' && (!o.x || typeof o.x !== 'object')) throw new Error('неверные параметры');
         const r = await OPS[o.op](o); res.writeHead(200); res.end(typeof r === 'string' ? r : JSON.stringify(r));
       } catch (e) { console.error(new Date().toISOString(), e.message); res.writeHead(502); res.end(); }
     });

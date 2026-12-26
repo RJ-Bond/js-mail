@@ -24,6 +24,13 @@ const jsonz = (req, res, o) => {
   if (b.length < 1400 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, 'application/json; charset=utf-8', b);
   return send(res, 200, 'application/json; charset=utf-8', zlib.gzipSync(b), { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
 };
+// «Не изменилось»: страница прислала отпечаток ответа, который у неё уже есть (_h), — если новый такой же, вместо него
+// уходит {_s: 1}. Отпечаток считается от готового ответа, то есть уже после всех проверок доступа
+const slim = (o, h) => {
+  if (typeof h !== 'string' || !o || typeof o !== 'object' || Array.isArray(o) || o.error) return o;
+  const n = crypto.createHash('sha256').update(JSON.stringify(o)).digest('base64url').slice(0, 22);
+  return n === h ? { _s: 1 } : Object.assign(o, { _h: n });
+};
 const text = (res, code, s) => send(res, code, 'text/plain; charset=utf-8', s);
 function body(req, max, cb) {
   const parts = []; let size = 0, big = false;
@@ -152,6 +159,9 @@ function api(req, res) {
           viaCk = true;
         }
         delete o.wl;
+        const lst = q.action === 'multi' && q.args && Array.isArray(q.args.list) ? q.args.list : null;
+        if (lst && Array.isArray(o.res)) o.res = o.res.map((x, i) => slim(x, lst[i] && lst[i]._h));
+        else o = slim(o, q._h);
         // Вход сайта (в том числе старый, из хранилища страницы) переезжает в cookie: странице — только метка
         o.sid = String(sid || '').startsWith('w.') ? ckSet(res, sid, true) : sid;
         return jsonz(req, res, o);

@@ -261,6 +261,9 @@
     const q = JSON.parse((o && o.body) || "{}"), a = q.action || q.pre; window.LOGQ.push(a + (a === "multi" ? ":" + q.args.list.map((x) => x.action).join(",") : ""));
     await new Promise((r) => setTimeout(r, 60));
     const body = typeof R[a] === "function" ? R[a](q.args || {}) : R[a] !== undefined ? R[a] : { ok: true, message: "Готово" };
-    return { status: 200, json: async () => JSON.parse(JSON.stringify(body)) };
+    // Отпечатки ответов, как в src/hook/hook.js: не изменилось — {_s: 1}
+    const slim = (x, h) => { if (typeof h !== "string" || !x || x.error) return x; const t = JSON.stringify(x); let n = 5381; for (let i = 0; i < t.length; i++) n = ((n * 33) ^ t.charCodeAt(i)) >>> 0; n = "h" + n + "." + t.length; if (n === h) { window.SAMEN = (window.SAMEN || 0) + 1; return { _s: 1 }; } return Object.assign(JSON.parse(t), { _h: n }); };
+    const out = a === "multi" && body.res ? { res: body.res.map((x, i) => slim(x, q.args.list[i]._h)) } : slim(body, q._h);
+    return { status: 200, json: async () => JSON.parse(JSON.stringify(out)) };
   };
 })();

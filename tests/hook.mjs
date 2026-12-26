@@ -33,6 +33,8 @@ const srv = setInterval(() => {
     let o;
     if (q.pre === "wlogin") o = q.args.pass === "good" ? { ok: true, wl: { u: "", b: "user@example.org", n: "Тест", rem: q.args.rem !== false } } : { error: "Неверный пароль" };
     else if (q.action === "me") o = q.wbox ? { role: "user", box: q.wbox } : { error: "auth" };
+    else if (q.action === "mymails") o = { list: [{ id: "a", subj: "Тема " + (globalThis.ver || 1) }], total: 1 };
+    else if (q.action === "multi") o = { res: q.args.list.map((x) => (x.action === "bad" ? { error: "нет" } : { a: x.action, v: globalThis.ver || 1 })) };
     else o = { error: "Неизвестное действие" };
     fs.writeFileSync(path.join(sp, "resp", f), JSON.stringify(o));
   }
@@ -106,6 +108,23 @@ try {
   // 6. Неверный пароль — без cookie
   r = await post({ pre: "wlogin", args: { a: "user@example.org", pass: "bad" } });
   check("неверный пароль — cookie не ставится", !r.headers.get("set-cookie"));
+  // Передаём только изменения: отпечаток прошлого ответа совпал — вместо ответа {_s: 1}
+  {
+    const l = await post({ pre: "wlogin", args: { pass: "good" } }), ck = (l.headers.get("set-cookie") || "").split(";")[0], sid = (await l.json()).wsid;
+    const ask = async (b) => (await post({ sid, ...b }, { Cookie: ck })).json();
+    const r0 = await ask({ action: "mymails" }), r1 = await ask({ action: "mymails", _h: "" }), r2 = await ask({ action: "mymails", _h: r1._h });
+    check("без отпечатка ответ прежний", r0.total === 1 && !("_h" in r0), JSON.stringify(r0));
+    check("первый ответ — целиком и с отпечатком", r1.total === 1 && /^[\w-]{22}$/.test(r1._h), JSON.stringify(r1));
+    check("не изменилось — без содержимого", r2._s === 1 && !r2.list && r2.sid === sid, JSON.stringify(r2));
+    globalThis.ver = 2;
+    const r3 = await ask({ action: "mymails", _h: r1._h });
+    check("изменилось — снова целиком", r3.list[0].subj === "Тема 2" && r3._h !== r1._h, JSON.stringify(r3));
+    const L = (h) => ({ action: "multi", args: { list: [{ action: "my", _h: h }, { action: "bad", _h: h }, { action: "x" }] } });
+    const m1 = await ask(L("")), m2 = await ask(L(m1.res[0]._h));
+    check("пачка: отпечаток у каждого ответа свой", m1.res[0].v === 2 && m1.res[1].error === "нет" && !m1.res[1]._h && !m1.res[2]._h && m2.res[0]._s === 1 && m2.res[2].a === "x", JSON.stringify([m1, m2]));
+    const out = await (await post({ sid: "c.wrong", action: "mymails", _h: r3._h }, { Cookie: ck })).json();
+    check("чужой вход отпечатком ничего не узнаёт", out.error === "auth", JSON.stringify(out));
+  }
 } catch (e) {
   fails++; console.log("  ✘ ошибка теста: " + (e && e.stack || e));
 } finally {

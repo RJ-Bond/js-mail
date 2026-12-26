@@ -5,6 +5,47 @@ qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1
 # Рассылка (магазины, сервисы): по заголовкам письма — для списка «от людей» и «Моего ящика»
 # shellcheck disable=SC2016
 JQ_BULK='def isbulk: (((.["header:List-Unsubscribe:asURLs"] // []) | length) > 0) or ((.["header:List-Id:asText"] // "") != "") or ((.["header:Precedence:asText"] // "") | ascii_downcase | test("bulk|list"));'
+# Быстрый путь страницы писем: ящик и готовые параметры панели (JSON одной строкой). Код 1 — прежним способом
+web_mails_rd() { # АДРЕС ARGS
+  local id s='{}' r
+  [[ -S "$RD_SOCK" && "$2" == \{*\} ]] && id=$(mb_resolve "$1") && [[ -n "$id" ]] || return 1
+  [[ ! -s "$SNOOZE_FILE" ]] || s=$(snooze_list "$1") || return 1
+  r=$(rd_call <<<"{\"op\":\"mails\",\"id\":\"$id\",\"dre\":\"$DSN_SUBJ_RE\",\"snz\":$s,\"x\":$2}") && [[ "$r" == \{*\} ]] && printf '%s\n' "$r"
+}
+# Быстрый путь письма: читает помощник, отметку «прочитано» и ссылки на картинки делает js-mail. Код 1 — прежним способом
+web_mail_rd() { # ID_ЯЩИКА ID_ПИСЬМА
+  local r n h sp="" c b t sz u tot=0 cids="" i=0 k td=""
+  local -a L=() C=() C_P=()
+  [[ -S "$RD_SOCK" ]] || return 1
+  r=$(rd_call <<<"{\"op\":\"mail\",\"id\":\"$1\",\"e\":\"$2\",\"dre\":\"$DSN_SUBJ_RE\"}") || return 1
+  n="${r:0:8}"; [[ "$n" =~ ^[0-9]{8}$ ]] || return 1
+  n=$(( 10#$n )); h="${r:8:n}"; r="${r:8+n}"
+  [[ "$r" == \{*\} ]] || return 1
+  mapfile -t L <<<"$h"
+  if [[ "${L[0]}" == 0 ]]; then
+    jm "[[\"Email/set\",{\"accountId\":\"$1\",\"update\":{\"$2\":{\"keywords/\$seen\":true}}},\"0\"]]" >/dev/null 2>&1 & sp=$!
+  fi
+  if (( ${#L[@]} > 1 )); then
+    td=$(mktemp -d) || { [[ -z "$sp" ]] || wait "$sp"; return 1; }
+    for h in "${L[@]:1}"; do
+      IFS=$'\t' read -r c b t sz <<<"$h"
+      [[ -n "$c" && "$c" != *\"* && "$b" =~ ^[A-Za-z0-9_-]{1,128}$ && "$sz" =~ ^[0-9]+$ ]] || continue
+      (( sz <= 2097152 && tot + sz <= 8388608 )) || continue
+      tot=$(( tot + sz )); C[i]="$c"
+      # Картинки — разом, а не по очереди
+      ( mb_blob "$1" "$b" image "$t" >"$td/$i" 2>/dev/null && [[ -s "$td/$i" ]] && web_file_put image "$t" <"$td/$i" >"$td/$i.u" ) &
+      C_P[i]=$!; i=$(( i + 1 ))
+    done
+    for (( k = 0; k < i; k++ )); do
+      wait "${C_P[k]}" || continue
+      read -r u <"$td/$k.u" || [[ -n "$u" ]] || continue
+      cids+=",\"${C[k]}\":\"$u\""
+    done
+    rm -rf "$td"
+  fi
+  [[ -z "$sp" ]] || wait "$sp" || true
+  printf '%s,"cids":{%s}}\n' "${r%\}}" "${cids#,}"
+}
 web_mails() { # АДРЕС ПОЗИЦИЯ [ID_ПАПКИ — по умолчанию «Входящие»] [ПОИСК — по тексту, теме и адресам] [ФИЛЬТРЫ JSON {u, a, fr, d, td, p, n, all}]
   local id inb r
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
@@ -72,6 +113,7 @@ web_mail() {
   local id m r
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   [[ "$2" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { werr "Нет такого письма"; return; }
+  web_mail_rd "$id" "$2" && return
   r=$(jm "$(jq -cn --arg i "$id" --arg e "$2" '[["Email/get", {accountId: $i, ids: [$e],
       properties: ["from", "to", "cc", "replyTo", "subject", "receivedAt", "textBody", "htmlBody", "bodyValues", "attachments", "keywords", "mailboxIds", "threadId", "header:List-Unsubscribe:asURLs", "header:Authentication-Results:asText:all"],
       fetchTextBodyValues: true, fetchHTMLBodyValues: true, maxBodyValueBytes: 400000}, "0"],
@@ -80,7 +122,7 @@ web_mail() {
   m=$(jq -c '.methodResponses[0][1].list[0] // empty' <<<"$r")
   [[ -n "$m" ]] || { werr "Письмо не найдено — возможно, его уже удалили"; return; }
   local role dsn='null' fe sj
-  role=$(jq -r --argjson m "$m" '[.methodResponses[1][1].list[]? | select($m.mailboxIds[.id]) | .role // empty] | .[0] // ""' <<<"$r")
+  role=$(jq -r '(.methodResponses[0][1].list[0].mailboxIds // {}) as $in | [.methodResponses[1][1].list[]? | select($in[.id]) | .role // empty] | .[0] // ""' <<<"$r")
   fe=$(jq -r '(.from // [])[0].email // ""' <<<"$m"); sj=$(jq -r '.subject // ""' <<<"$m")
   if dsn_is "$fe" "$sj"; then
     dsn=$(dsn_info "$1" "$sj" "$(jq -r '. as $m | [$m.textBody[]? | ($m.bodyValues // {})[.partId].value // ""] | join("\n")' <<<"$m")")

@@ -10,7 +10,7 @@ RD_NAME="js-mail-read"
 RD_DIR="$BASE_DIR/reader"
 RD_SOCK="$RD_DIR/sock/read.sock"
 RD_UID=65534
-RD_PERMS="authenticate impersonate jmapMailboxGet jmapEmailGet jmapEmailQuery jmapIdentityGet jmapVacationResponseGet jmapCalendarEventGet jmapCalendarEventQuery sysMailRuleGet sysAppPasswordGet sysAppPasswordQuery sysAccountGet sysAccountQuery sysDomainGet sysDomainQuery"
+RD_PERMS="authenticate impersonate jmapMailboxGet jmapEmailGet jmapEmailQuery jmapThreadGet jmapIdentityGet jmapVacationResponseGet jmapCalendarEventGet jmapCalendarEventQuery sysMailRuleGet sysAppPasswordGet sysAppPasswordQuery sysAccountGet sysAccountQuery sysDomainGet sysDomainQuery"
 rd_on() { [[ "${JS_READER:-1}" != 0 ]] && web_on; }
 
 rd_write_js() {
@@ -32,6 +32,7 @@ rd_key() {
   [[ "$k" =~ ^[A-Za-z0-9._=+/-]{20,200}$ ]] || return 1
   ( umask 077; printf '%s\n' "$k" >"$RD_DIR/key.tmp" ) && chown "0:$RD_UID" "$RD_DIR/key.tmp" && chmod 640 "$RD_DIR/key.tmp" && mv -f "$RD_DIR/key.tmp" "$RD_DIR/key" || return 1
   [[ "${old:-[]}" == '[]' ]] || jm "$(jq -cn --argjson o "$old" '[["x:ApiKey/set", {destroy: $o}, "0"]]')" >/dev/null 2>&1 || true
+  printf '%s' "$RD_PERMS" >"$RD_DIR/key.perms"
   rm -f "$RD_DIR/key-try"
 }
 # Запрос читателю: тело — JSON на stdin; ответ — в stdout, код 1 — выполнять прежним способом.
@@ -56,7 +57,8 @@ rd_container() {
   want=$(docker image inspect -f '{{.Id}}' "$NPM_IMAGE" 2>/dev/null) || return 1
   mkdir -p "$RD_DIR/sock"; chown "0:$RD_UID" "$RD_DIR"; chmod 750 "$RD_DIR"; chown "$RD_UID:0" "$RD_DIR/sock"; chmod 700 "$RD_DIR/sock"
   rd_write_js; chmod 644 "$RD_DIR/reader.js"
-  [[ -s "$RD_DIR/key" ]] || rd_key || return 1
+  # Ключа нет или новой версии нужны другие права — новый ключ; не вышло — работаем с прежним
+  [[ -s "$RD_DIR/key" && "$(cat "$RD_DIR/key.perms" 2>/dev/null)" == "$RD_PERMS" ]] || rd_key || [[ -s "$RD_DIR/key" ]] || return 1
   # Дни в «письмах за неделю» — по часам сервера
   tz=$(readlink -f /etc/localtime 2>/dev/null); tz="${tz#*/zoneinfo/}"; [[ "$tz" =~ ^[A-Za-z0-9_+/-]{1,60}$ ]] || tz=UTC
   cfg=$( { printf '%s\n' "$want" "$tz" 1; cat "$RD_DIR/reader.js"; } | sha256sum | cut -c1-16)

@@ -178,6 +178,14 @@ for x in me my my_more myfolders myboxes; do
   r=$(jq -cn --argjson a "${r:-null}" --argjson b "$(JS_READER=0 api "$x" || echo null)" 'def z: walk(if type == "object" then del(.app, .web, .mail) else . end); {same: (($a | z) == ($b | z)), a: $a, b: $b}')
   check "читатель и прежний способ — одинаково: $x" '.same and (.a.error == null)' "$r"
 done
+# Списки писем и открытие письма — тоже через читателя
+x=$(JS_READER=0 api mymails | jq -r '.list[0].id')
+for a in 'mymails {}' 'mymails {"f":{"p":true}}' 'mymails {"f":{"n":true}}' 'mymails {"f":{"all":true,"d":30}}' 'mymails {"box":"@flagged"}' 'mymails {"q":"CI"}' "mymail {\"id\":\"$x\"}"; do
+  r=$(jq -cn --argjson a "$(api "${a%% *}" "${a#* }" || echo null)" --argjson b "$(JS_READER=0 api "${a%% *}" "${a#* }" || echo null)" 'def z: if .cids then .cids |= keys else . end; {same: (($a | z) == ($b | z)), a: $a, b: $b}')
+  check "читатель и прежний способ — одинаково: $a" '.same and (.a.error == null)' "$r"
+done
+check "письма читает читатель, а не запасной путь" '.r | startswith("{")' "$(jq -cn --arg r "$(web_mails_rd "$A" '{}')" '{r: $r}')"
+check "письмо читает читатель, а не запасной путь" '.r | startswith("{")' "$(jq -cn --arg r "$(web_mail_rd "$(mb_resolve "$A")" "$x")" '{r: $r}')"
 # Приглашение на несколько доменов: чужой домен не проходит, выбор — только из доменов приглашения
 r=$(web_api "$(qa adm_invadd '{"domains":["not-ours.example"],"n":1,"days":1}')" 2>/dev/null); check "приглашение: чужой домен" '.error | test("Нет такого домена")' "$r"
 r=$(web_api "$(qa adm_invadd '{"domains":[],"n":1,"days":1}')" 2>/dev/null); check "приглашение: без домена" '.error == "Выберите домен"' "$r"

@@ -408,6 +408,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
       jq -cn --argjson b "$(web_box "$a" full)" '{box: $b}' ;;
     my) jq -cn --argjson b "$(web_box "$box")" --argjson wp "$(wp_json "$uid")" --argjson ask "$(ask_unread "$uid")" --argjson nw "$(news_feed "$nwho" "$own" top)" '{box: ($b + {wp: $wp, ask: $ask, news: $nw.n, newsun: $nw.un})}' ;;
     mymails)
+      web_mails_rd "$box" "$args" && return
       a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
       web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" "$(jq -r '.q // "" | tostring | gsub("[[:cntrl:]]"; " ") | .[0:100]' <<<"$args")" "$(jq -c '.f // {} | if type == "object" then . else {} end' <<<"$args")" ;;
     mymail) web_mail "$box" "$(jq -r '.id // ""' <<<"$args")" ;;

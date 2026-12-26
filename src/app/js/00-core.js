@@ -55,8 +55,9 @@ function mailDirty() {
 // Несколько читающих запросов одним; старый сервер без «multi» — каждый отдельно, как обычно
 function preMulti(list, quiet) {
   const ds = list.map((x) => { let ok, no; const p = new Promise((a, b) => { ok = a; no = b; }); if (!quiet) prePut(x[0], x[1], p); else p.catch(() => {}); return { ok, no, p }; });
-  call0("multi", { list: list.map((x) => ({ action: x[0], args: x[1] || {} })) }).then((r) => {
-    ds.forEach((d, i) => { const o = (r.res || [])[i]; if (o && !o.error) d.ok(o); else d.no(new Error((o && o.error) || "нет ответа")); });
+  const had = list.map((x) => BC.of(x[0], x[1]));
+  call0("multi", { list: list.map((x, i) => Object.assign({ action: x[0], args: x[1] || {} }, BC.keep.includes(x[0]) ? { _h: (had[i] && had[i]._h) || "" } : {})) }).then((r) => {
+    ds.forEach((d, i) => { let o = (r.res || [])[i]; if (o && o._s) o = had[i]; if (o && !o.error) d.ok(o); else d.no(new Error((o && o.error) || "нет ответа")); });
   }).catch((x) => ds.forEach((d) => d.no(x)));
   return ds.map((d) => d.p.then((o) => { BC.put(list[ds.indexOf(d)][0], list[ds.indexOf(d)][1], o); return o; }));
 }
@@ -71,7 +72,7 @@ const BC = {
   // Письмо открыли — в сохранённых списках оно больше не новое
   seen(id) {
     const o = BC.get(); let ch = false; if (!o) return;
-    Object.keys(o.d).filter((k) => k.startsWith("mymails ")).forEach((k) => (o.d[k].list || []).forEach((x) => { if (x.id === id && !x.seen) { x.seen = true; ch = true; } }));
+    Object.keys(o.d).filter((k) => k.startsWith("mymails ")).forEach((k) => (o.d[k].list || []).forEach((x) => { if (x.id === id && !x.seen) { x.seen = true; ch = true; delete o.d[k]._h; } }));
     if (ch) sset(BC.st(), "jsm_boot", JSON.stringify(o));
   },
   get() { try { const o = JSON.parse(sget(BC.st(), "jsm_boot") || "null"); return o && o.w && o.w === BC.who() && Date.now() - o.at < 172800000 ? o : null; } catch (x) { return null; } },
@@ -169,6 +170,9 @@ let SHBOX = "";
 const SHBA = ["mymails", "mymail", "mymailact", "mybulk", "myfolders", "myfolder", "myatt"];
 async function call0(action, args) {
   const q = { action, args: SHBOX && SHBA.includes(action) && !(args || {}).acc ? Object.assign({ acc: SHBOX }, args || {}) : args || {} };
+  // Прошлый ответ ещё на устройстве — шлём его отпечаток: не изменился — сервер так и скажет, не передавая всё заново
+  const had = PREVIEW ? null : action === "mymail" ? await Promise.race([OFF.get(action, args).then((x) => x && x.r), new Promise((k) => setTimeout(k, 80))]) : BC.keep.includes(action) ? BC.of(action, args) : null;
+  if (!PREVIEW && (action === "mymail" || BC.keep.includes(action))) q._h = (had && had._h) || "";
   if (SID) q.sid = SID; else if (W && W.initData) q.initData = W.initData; else if (TOKEN) { q.token = TOKEN; TOKEN = ""; }
   let r, o;
   const ac = typeof AbortController === "function" ? new AbortController() : null;
@@ -185,5 +189,6 @@ async function call0(action, args) {
   // Вход сайта: сервер держит его в cookie (HttpOnly), здесь — только метка «c.…»; «Не запоминать» — метка лишь в сессии
   if (o.sid && o.sid !== SID) { const rem = !!sget(LS, "jsm_wsid"); SID = o.sid; sset(SS, "jsm_sid", SID); if (WSID() && rem) sset(LS, "jsm_wsid", SID); }
   if (o.error) throw new Error(o.error);
+  if (o._s && had) return had;
   return o;
 }
