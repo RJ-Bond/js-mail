@@ -268,3 +268,8 @@ button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-w
 .qsv{margin-top:12px;border-radius:14px;background:rgba(127,127,127,.09);padding:0 12px}.qsv summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}.qsv summary::-webkit-details-marker{display:none}
 .qsv summary>.ico{width:18px;height:18px;margin:0;color:var(--mute);flex:none}.qsv summary>span{flex:1;min-width:0}.qsv summary b,.qsv summary small{display:block}.qsv summary small{color:var(--mute);font-size:12.5px}
 .qsv .chev{transition:transform .2s}.qsv[open] .chev{transform:rotate(90deg)}.qsv>button{margin:4px 0 12px}
+/* Новое приглашение: домены-галочки */
+.ivds{display:flex;flex-wrap:wrap;gap:8px}.ivd{display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:10px 14px 10px 11px;border-radius:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-weight:600}
+.ivd>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ivd>i{width:20px;height:20px;border-radius:7px;border:1.5px solid var(--mute);display:grid;place-items:center;flex:none}.ivd>i .ico{width:13px;height:13px;margin:0;opacity:0;color:#fff}
+.ivd.on{border-color:var(--acc)}.ivd.on>i{background:var(--accb,var(--acc));border-color:transparent}.ivd.on>i .ico{opacity:1}.ivd:disabled{opacity:1}
+.ivn{margin:8px 0 12px;font-size:13px}.ivf>.lbl:first-child{margin-top:4px}

@@ -157,7 +157,7 @@ bot_action() {
       return 0 ;;
     inv)     body=$(bot_screen_inv) ;;
     invadd)
-      is_mail_domain "$arg" || return 0
+      arg=$(inv_doms_in "$arg") || return 0
       local ic; ic=$(inv_new "$arg" 10 7)
       bot_answer "$cb" "$(bot_screen_inv)" "🎟 Приглашение создано"
       bot_send_invite "$chat" "$ic"

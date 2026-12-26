@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.78"
+JS_VERSION="1.36.79"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4100,7 +4100,7 @@ bot_screen_dmarc() {
 MU_FILE="$BASE_DIR/max-users"     # uid  чат  адрес  имя  уведомления(0|1)  создан
 REG_ENV="$BASE_DIR/selfreg.env"
 REG_REQ="$BASE_DIR/reg-requests"  # id  вид(new|link)  uid  чат  адрес  имя  время
-INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан  всего_мест
+INV_FILE="$BASE_DIR/invites"      # код  домены(через пробел)  осталось  действует_до  создан  всего_мест
 REG_RESERVED_BASE="admin administrator postmaster abuse hostmaster webmaster root info support noreply no-reply mailer-daemon security dmarc js-mail-test"
 
 reg_load() {
@@ -4198,7 +4198,7 @@ mu_count() { if [[ -s "$MU_FILE" ]]; then grep -c . "$MU_FILE"; else echo 0; fi;
 req_of_uid() { tsv_get "$REG_REQ" 3 "$1"; }
 req_of_addr() { tsv_get "$REG_REQ" 5 "${1,,}"; }
 
-inv_new() { # ДОМЕН КОЛ-ВО ДНЕЙ → код
+inv_new() { # "ДОМЕН [ДОМЕН…]" КОЛ-ВО ДНЕЙ → код
   local code
   code="j$(openssl rand -hex 5)"
   tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"$'\t'"$2"
@@ -4211,6 +4211,24 @@ inv_valid() { # КОД → строка приглашения, если оно 
   awk -F'\t' -v now="$(date +%s)" '$3 > 0 && $4 > now { ok = 1 } END { exit !ok }' <<<"$l" || return 1
   printf '%s' "$l"
 }
+# Домены приглашения, из которых человек выбирает; отключённые с тех пор не предлагаем
+inv_doms() { # КОД → «домен домен»
+  local l d out=""
+  l=$(inv_valid "$1") || return 1
+  for d in $(cut -f2 <<<"$l"); do if is_mail_domain "$d"; then out+=" $d"; fi; done
+  [[ -n "$out" ]] && printf '%s' "${out# }"
+}
+# Проверенный список доменов из ввода («a.ru, b.ru», all — все): без повторов; незнакомый — код 1 и его имя
+inv_doms_in() {
+  local d out=""
+  [[ "${1,,}" != all ]] || { mail_domains | paste -sd' ' -; return 0; }
+  for d in $(tr ',;' '  ' <<<"${1,,}" | tr -cd 'a-z0-9. \n-'); do
+    is_mail_domain "$d" || { printf '%s' "$d"; return 1; }
+    [[ " $out " == *" $d "* ]] || out+="${out:+ }$d"
+  done
+  [[ -n "$out" ]] && printf '%s' "$out"
+}
+inv_doms_txt() { printf '@%s' "${1// / / @}"; }   # «@a.ru / @b.ru»
 inv_use() {
   [[ -r "$INV_FILE" ]] || return 0
   awk -F'\t' -v OFS='\t' -v c="$1" '$1 == c { $3 = $3 - 1 } { print }' "$INV_FILE" >"$INV_FILE.tmp" && mv "$INV_FILE.tmp" "$INV_FILE"
@@ -4334,7 +4352,7 @@ reg_apply() {
   prob=$(reg_problem "$login" "$dom")
   [[ -z "$prob" ]] || { RA_MSG="${prob^}"; return 1; }
   if [[ -n "$code" ]]; then
-    l=$(inv_valid "$code") && [[ "$(cut -f2 <<<"$l")" == "$dom" ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
+    l=$(inv_doms "$code") && [[ " $l " == *" $dom "* ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
     RA_PASS=$(reg_create "$uid" "$chat" "$RA_ADDR" "$name") || { RA_MSG="Ящик не создан: $RA_PASS"; RA_PASS=""; return 1; }
     inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat"
     notify_info "$(mx_msg "🆕" "Ящик по приглашению" "📮 $(h "$(nolink "$RA_ADDR")") · 👤 $(h "$name")")"
@@ -7414,6 +7432,11 @@ button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-w
 .qsv{margin-top:12px;border-radius:14px;background:rgba(127,127,127,.09);padding:0 12px}.qsv summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}.qsv summary::-webkit-details-marker{display:none}
 .qsv summary>.ico{width:18px;height:18px;margin:0;color:var(--mute);flex:none}.qsv summary>span{flex:1;min-width:0}.qsv summary b,.qsv summary small{display:block}.qsv summary small{color:var(--mute);font-size:12.5px}
 .qsv .chev{transition:transform .2s}.qsv[open] .chev{transform:rotate(90deg)}.qsv>button{margin:4px 0 12px}
+/* Новое приглашение: домены-галочки */
+.ivds{display:flex;flex-wrap:wrap;gap:8px}.ivd{display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:10px 14px 10px 11px;border-radius:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-weight:600}
+.ivd>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ivd>i{width:20px;height:20px;border-radius:7px;border:1.5px solid var(--mute);display:grid;place-items:center;flex:none}.ivd>i .ico{width:13px;height:13px;margin:0;opacity:0;color:#fff}
+.ivd.on{border-color:var(--acc)}.ivd.on>i{background:var(--accb,var(--acc));border-color:transparent}.ivd.on>i .ico{opacity:1}.ivd:disabled{opacity:1}
+.ivn{margin:8px 0 12px;font-size:13px}.ivf>.lbl:first-child{margin-top:4px}
 /* Админка: группы плиток на «Обзоре» */
 /* «Что не так?» — цветная шапка по серьёзности */
 .whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
@@ -10343,7 +10366,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "на вашу почту не влияют": "do not affect your mail", "Удалить отчёты": "Delete reports", "Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.": "The server sends DMARC reports to owners of other domains by itself. Their servers are not responding now: Stalwart will try a few more times and then drop the reports.", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "Дней": "Days", "Домен": "Domain", "Человек": "People", "Новое приглашение": "New invitation", "использовано": "used", "осталось мест:": "places left:", "Вас пригласили в почту": "You are invited to mail at", "Домены на выбор": "Domains to choose from", "Человек сам выберет один из отмеченных доменов.": "The person picks one of the selected domains.", "Ящик создастся только в этом домене. Отметьте ещё один — человек сможет выбрать.": "The mailbox will be created in this domain only. Select another one to give a choice.", "Нужен хотя бы один домен": "At least one domain is required", "на вашу почту не влияют": "do not affect your mail", "Удалить отчёты": "Delete reports", "Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.": "The server sends DMARC reports to owners of other domains by itself. Their servers are not responding now: Stalwart will try a few more times and then drop the reports.", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -10827,7 +10850,7 @@ const ENR = [
   [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
   [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
   [/^Страны и провайдеры — по базе от (.+)\. Поиск идёт на вашем сервере, адреса наружу не отправляются\.$/, "Countries and providers: database of $1. Lookups run on your server, addresses are not sent anywhere."],
-  [/^Служебные отчёты: (\d+)$/, "Service reports: $1"], [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
+  [/^ещё (\d+) (?:день|дня|дней)$/, (m, n) => n + (n === "1" ? " day left" : " days left")], [/^(Выберите домен ниже · ящик|Ящик) создастся сразу, без ожидания · мест: (\d+) · до (.+)$/, (m, a, n, d) => (a === "Ящик" ? "The mailbox" : "Pick a domain below · the mailbox") + " is created right away · places left: " + n + " · until " + d], [/^Служебные отчёты: (\d+)$/, "Service reports: $1"], [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
   [/^Доступны обновления: (\d+)$/, "Updates available: $1"], [/^Требуют внимания: (\d+)$/, "Need attention: $1"], [/^Остановлено: (\d+)$/, "Stopped: $1"], [/^Ждут решения: (\d+)$/, "Awaiting decision: $1"],
@@ -11810,12 +11833,12 @@ async function newInvite() {
   const d = await call("boxes");
   if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
   const m = sheet("<h3>" + ic("ticket") + ' Приглашение</h3><p class="muted">По ссылке пользователь откроет бота в MAX, и ящик создастся сразу, без вашего подтверждения.</p>' +
-    '<div class="form"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
-    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+    invForm(d.domains) +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать</button></div>");
+  const val = invFormBind(m);
   m.querySelector("#ia").onclick = async () => {
     const b = m.querySelector("#ia"); b.disabled = true;
-    try { const r = await call("adm_invadd", { domain: m.querySelector("#idom").value, n: Number(m.querySelector("#in").value), days: Number(m.querySelector("#idy").value) }); m.close(); invCreated(r); if (TAB === "people") vPeople(); }
+    try { const r = await call("adm_invadd", val()); m.close(); invCreated(r); if (TAB === "people") vPeople(); }
     catch (x) { fail(x); b.disabled = false; }
   };
 }
@@ -12935,8 +12958,7 @@ async function vPeople() {
   if (d.requests.length) rh += '</div><div class="muted rqh">' + ic("help") + "Создать — ящик появится сразу, человеку придёт сообщение. Отклонить — заявка удалится.";
   h += sec("req", rh + "</div></div>" + peopleMore(d));
   let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
-  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
-    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div id="invform">' + invForm(d.domains) + "</div>" +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
   h += sec("inv", ih);
   let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
@@ -12991,8 +13013,9 @@ async function vPeople() {
     m.querySelector("#ud").onclick = () => { m.close(); userDel(x.dataset.uu, x.dataset.un, x.dataset.ua); };
     m.querySelector("#uu").onclick = () => { m.close(); unlink(x.dataset.uu, x.dataset.un); };
   }));
+  const ivVal = invFormBind($("#invform"));
   $("#ia").onclick = () => busy($("#ia"), async () => {
-    const r = await call("adm_invadd", { domain: $("#idom").value, n: Number($("#in").value), days: Number($("#idy").value) });
+    const r = await call("adm_invadd", ivVal());
     invCreated(r);
     vPeople();
   });
@@ -13204,11 +13227,32 @@ function regSteps(mode, d) {
 }
 // Короткий вид ссылки: max.ru/бот?start=j…7f3a
 const shortLink = (u) => { const m = String(u || "").match(/^https?:\/\/([^/?]+)(\/[^?]*)?\?(?:start|inv)=(\w+)$/); if (!m) return String(u || "").replace(/^https?:\/\//, ""); const c = m[3].length > 8 ? m[3].slice(0, 3) + "…" + m[3].slice(-4) : m[3]; return (m[1] === "max.ru" ? "@" + (m[2] || "").replace(/^\//, "") : m[1]) + " · " + c; };
+// Домены приглашения: «@a.ru» и «@b.ru» — человек сам выбирает, в каком нужен ящик
+const invDoms = (i) => (i.domains && i.domains.length ? i.domains : [i.domain || i.dom]);
+const invDomsH = (i) => invDoms(i).map((x) => "<span class=\"nw\">@" + e(x) + "</span>").join(" / ");
+// Форма нового приглашения (вкладка «Пользователи» и «+»): доменов можно отметить несколько; выбор запоминается
+function invForm(doms) {
+  const was = sget(LS, "jsm_invdoms").split(" ").filter((x) => doms.includes(x)), on = (x) => !was.length || was.includes(x);
+  return '<div class="ivf"><div class="lbl">' + (doms.length > 1 ? "Домены на выбор" : "Домен") + '</div><div class="ivds">' +
+    doms.map((x) => '<button type="button" class="ivd' + (on(x) ? " on" : "") + '" data-ivd="' + e(x) + '" aria-pressed="' + on(x) + '"' + (doms.length > 1 ? "" : " disabled") + "><i>" + ic("ok") + "</i><span>@" + e(x) + "</span></button>").join("") + "</div>" +
+    (doms.length > 1 ? '<div class="muted ivn"></div>' : "") +
+    '<div class="form"><div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div></div>';
+}
+function invFormBind(root) {
+  const B = [...root.querySelectorAll("[data-ivd]")], nt = root.querySelector(".ivn"), sel = () => B.filter((b) => b.classList.contains("on")).map((b) => b.dataset.ivd);
+  const upd = () => { if (nt) nt.textContent = sel().length > 1 ? "Человек сам выберет один из отмеченных доменов." : "Ящик создастся только в этом домене. Отметьте ещё один — человек сможет выбрать."; };
+  B.forEach((b) => (b.onclick = () => {
+    if (b.classList.contains("on") && sel().length < 2) return toast("Нужен хотя бы один домен", true);
+    b.setAttribute("aria-pressed", b.classList.toggle("on")); hap("s"); upd(); sset(LS, "jsm_invdoms", sel().join(" "));
+  }));
+  upd();
+  return () => ({ domains: sel(), n: Number(root.querySelector("#in").value), days: Number(root.querySelector("#idy").value) });
+}
 function invCard(i) {
   const used = i.n ? Math.max(0, i.n - i.left) : null, now = Date.now() / 1000, dl = Math.max(0, Math.ceil((i.exp - now) / 86400));
   const p = i.n ? Math.round((used / i.n) * 100) : 0, ln = i.link || i.web || "";
   return '<div class="card inv">' + (i.link ? '<button class="iqr" data-qr="' + e(i.link) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(i.link) + '">' + ic("qr") + "</span></button>" : "") +
-    '<div class="ivb"><div class="ivh"><b>@' + e(i.domain) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
+    '<div class="ivb"><div class="ivh"><b>' + invDomsH(i) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
     (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">использовано <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
       : '<div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
     (ln ? '<div class="ivl"><span class="mono" title="' + e(ln) + '">' + e(shortLink(ln)) + '</span><button class="sec ib" data-cp="' + e(ln) + '" title="Копировать ссылку" aria-label="Копировать">' + ic("copy") + "</button></div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
@@ -14316,7 +14360,7 @@ function peopleMore(d) {
 // Приглашение с QR: на компьютере всегда справа
 function peopleInv(d) {
   const iv = d.invites.filter((x) => x.link || x.web).sort((a, b) => b.exp - a.exp)[0], ln = iv && (iv.link || iv.web);
-  return '<div class="card pmi"><h2>' + ic("ticket") + " Пригласить без заявки</h2>" + (ln ? '<div class="pmq"><button type="button" class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + '</span></button><div><b>@' + e(iv.domain) + '</b><div class="muted">осталось мест: ' + iv.left + " · до " + fmtD(iv.exp) + '</div><div class="muted">Человек наводит камеру или открывает ссылку — ящик создаётся сразу.</div></div></div><div class="btns"><button data-cp="' + e(ln) + '">' + ic("copy") + 'Скопировать ссылку</button><button class="sec" data-sh="' + e(ln) + '">' + ic("share") + "Поделиться</button></div>"
+  return '<div class="card pmi"><h2>' + ic("ticket") + " Пригласить без заявки</h2>" + (ln ? '<div class="pmq"><button type="button" class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + '</span></button><div><b>' + invDomsH(iv) + '</b><div class="muted">осталось мест: ' + iv.left + " · до " + fmtD(iv.exp) + '</div><div class="muted">Человек наводит камеру или открывает ссылку — ящик создаётся сразу.</div></div></div><div class="btns"><button data-cp="' + e(ln) + '">' + ic("copy") + 'Скопировать ссылку</button><button class="sec" data-sh="' + e(ln) + '">' + ic("share") + "Поделиться</button></div>"
       : '<p class="muted">По ссылке или QR-коду ящик создаётся сразу, без вашего подтверждения. Действующей ссылки сейчас нет.</p><div class="btns"><button data-ptgo="inv">' + ic("plus") + "Создать приглашение</button></div>") + "</div>";
 }
 
@@ -18841,7 +18885,7 @@ async function vLc() {
   draw(d);
 }
 // ---------- Вход и регистрация на сайте
-// Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в домене приглашения
+// Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в доменах приглашения
 const INV = (() => { try { const v = new URLSearchParams(location.search).get("inv") || ""; return /^j[0-9a-f]{10}$/.test(v) ? v : ""; } catch (x) { return ""; } })();
 // Пароль: сила, генератор, показать/скрыть, Caps Lock
 const PWBAD = /^(?:(?:123|qwe|asd|zxc|password|passw|pass|parol|пароль|admin|letmein|iloveyou|qwerty|йцукен)|(.)\1+$)/i;
@@ -18974,7 +19018,7 @@ async function vLogin(tab) {
   try { inf = await pre("winfo", INV ? { inv: INV } : {}); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
   setWint(inf.wint);
   $("#sub").textContent = domsTxt(inf.mdoms);
-  const iv = inf.inv, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
+  const iv = inf.inv, rdoms = iv ? invDoms({ domains: iv.doms, dom: iv.dom }) : inf.domains, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
   // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
   const ttlDom = (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
   const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
@@ -18997,13 +19041,13 @@ async function vLogin(tab) {
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
       '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '<button type="button" id="lgpv">' + ic("eye") + 'Как мы храним данные</button></div><div class="lgfh" id="lgfh" hidden></div>';
   } else if (canReg) {
-    c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
+    c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту " + invDomsH({ domains: iv.doms, dom: iv.dom }) + "</b><small>" + (rdoms.length > 1 ? "Выберите домен ниже · ящик создастся" : "Ящик создастся") + " сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
       : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
       (logo && !wide() ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>Новый ящик</h1>" +
       '<div class="rsteps rsw"><button data-st="1" class="on"><span>1</span>Адрес</button><i></i><button data-st="2" disabled><span>2</span>Пароль</button><i></i><button data-st="3" disabled><span>3</span>О себе</button></div>' +
       '<div class="card rgf"><section data-sp="1">' +
-      (!iv && inf.domains.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + inf.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
-      '<div class="lbl"' + (!iv && inf.domains.length > 1 ? "" : ' style="margin-top:0"') + '>Придумайте адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
+      (rdoms.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + rdoms.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
+      '<div class="lbl"' + (rdoms.length > 1 ? "" : ' style="margin-top:0"') + '>Придумайте адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
       '<div class="rst" id="rst"></div><div class="chips" id="rsg"></div>' +
       '<div class="muted rgh">Латиница, цифры, точка и дефис. Адрес потом не поменять — выберите тот, что не стыдно дать коллегам.</div>' +
       '<div class="btns"><button class="big" id="rn1" disabled>Далее' + ic("chev") + "</button></div></section>" +
@@ -20602,8 +20646,10 @@ web_api() {
       notify_info "$(mx_msg "🔗" "Администратор привязал свой ящик" "📮 $(h "$(nolink "$a")") · 👤 $(h "${nm:-$uid}")")" >/dev/null 2>&1 || true
       jq -cn --arg a "$a" '{ok: true, box: $a}' ;;
     adm_invadd)
-      a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
-      is_mail_domain "$a" || { werr "Нет такого домена"; return; }
+      # domains — один или несколько: человек сам выберет при регистрации; domain — из старой открытой панели
+      a=$(jq -r 'if (.domains | type) == "array" then .domains[:50] | map(strings) | join(",") else .domain // "" end' <<<"$args")
+      [[ "${a,,}" != all ]] || a=""
+      a=$(inv_doms_in "$a") || { werr "$([[ -n "$a" ]] && echo "Нет такого домена: $a" || echo "Выберите домен")"; return; }
       local ivn ivd
       ivn=$(jq -r '.n // 10 | tonumber? // 10 | floor' <<<"$args"); ivd=$(jq -r '.days // 7 | tonumber? // 7 | floor' <<<"$args")
       (( ivn >= 1 && ivn <= 500 && ivd >= 1 && ivd <= 90 )) || { werr "Человек: 1–500, дней: 1–90"; return; }
@@ -22287,7 +22333,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       [[ -z "$k" ]] || l=$(inv_valid "$k") || l=""
       jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" --arg md "$(mail_domains | tr '\n' ' ')" --arg wn "$(winter_get)" \
         '{host: $h, wint: $wn, mdoms: ($md | split(" ") | map(select(length > 0))), mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), bot: (if $bu != "" then "https://max.ru/" + $bu else "" end), quota: ($q | tonumber? // 0),
-          inv: (if $iv == "" then null else ($iv | split("\t") | {dom: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)}) end)}' ;;
+          inv: (if $iv == "" then null else ($iv | split("\t") | (.[1] | split(" ") | map(select(. as $x | ($md | split(" ") | index($x)) != null))) as $ds | if ($ds | length) == 0 then null else {dom: $ds[0], doms: $ds, left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)} end) end)}' ;;
     wlogin)
       a=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); p=$(jq -r '.pass // ""' <<<"$args")
       # После 5 неудач за час с одного IP — пауза; ответ говорит, сколько секунд ждать
@@ -22317,15 +22363,15 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       a=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); a="${a%%@*}"
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       [[ -n "$a" ]] || { jq -cn '{ok: false, msg: ""}'; return; }
-      k=$(jq -r '.inv // ""' <<<"$args"); f=""; [[ -z "$k" ]] || f=$(inv_valid "$k" | cut -f2) || f=""
-      [[ " $REG_DOMAINS " == *" $c "* || ( -n "$f" && "$c" == "$f" ) ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
+      k=$(jq -r '.inv // ""' <<<"$args"); f=""; [[ -z "$k" ]] || f=$(inv_doms "$k") || f=""
+      [[ " $REG_DOMAINS " == *" $c "* || ( -n "$f" && " $f " == *" $c "* ) ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
       l=$(reg_problem "$a" "$c")
       # Занято — подскажем свободные похожие
       jq -cn --arg m "${l^}" --arg a "$a@$c" --arg s "$( [[ -z "$l" ]] || reg_alt "$a" "$c" | paste -sd' ' -)" '{ok: ($m == ""), msg: $m, addr: $a, sug: ($s | split(" ") | map(select(. != "")))}' ;;
     wreg)
-      # По приглашению (?inv=КОД) — даже если открытая регистрация выключена, но только в его домене
+      # По приглашению (?inv=КОД) — даже если открытая регистрация выключена, но только в его доменах
       k=$(jq -r '.inv // ""' <<<"$args"); f=""
-      if [[ -n "$k" ]]; then f=$(inv_valid "$k" | cut -f2) || f=""; [[ -n "$f" ]] || { werr "Приглашение больше не действует — попросите новое"; return; }
+      if [[ -n "$k" ]]; then f=$(inv_doms "$k") || f=""; [[ -n "$f" ]] || { werr "Приглашение больше не действует — попросите новое"; return; }
       else [[ "$(reg_mode)" == open && "$REG_WEB" == "1" ]] || { werr "Регистрация на сайте сейчас закрыта"; return; }; fi
       [[ -z "$(jq -r '.hp // ""' <<<"$args")" ]] || { werr "Не получилось — попробуйте ещё раз"; return; }
       (( $(jq -r '.t // 0 | tonumber? // 0' <<<"$args") >= 4000 )) || { werr "Слишком быстро — проверьте данные и нажмите ещё раз"; return; }
@@ -22333,7 +22379,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       n=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | gsub("^\\s+|\\s+$"; "") | .[0:60]' <<<"$args")
       p=$(jq -r '.pass // ""' <<<"$args")
-      if [[ -n "$f" ]]; then [[ "$c" == "$f" ]] || { werr "Приглашение — только в домен $f"; return; }
+      if [[ -n "$f" ]]; then [[ " $f " == *" $c "* ]] || { werr "По этому приглашению ящик создаётся только в $(inv_doms_txt "$f")"; return; }
       else [[ " $REG_DOMAINS " == *" $c "* ]] || { werr "В домене $c ящики не выдаются"; return; }; fi
       l=$(reg_problem "$a" "$c"); [[ -z "$l" ]] || { werr "${l^}"; return; }
       (( ${#p} >= 10 && ${#p} <= 100 )) || { werr "Пароль — от 10 до 100 символов"; return; }
@@ -22667,7 +22713,7 @@ web_users() {
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
-      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
+      | {code: .[0], domain: (.[1] | split(" ")[0]), domains: (.[1] | split(" ")), left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
@@ -23784,7 +23830,8 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   local uid="$1" chat="$2" inv="" l dom first="${BU_NAME:-}" title="Почта" doms=""
   local -a L=() rows=()
   reg_load
-  inv=$(bot_inv_code "$chat" || true)
+  local idoms=""
+  if inv=$(bot_inv_code "$chat"); then idoms=$(inv_doms "$inv") || inv=""; else inv=""; fi
   first="${first%% *}"
   [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
   for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
@@ -23792,8 +23839,7 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")
   elif [[ -n "$inv" ]]; then
-    dom=$(tsv_get "$INV_FILE" 1 "$inv" | cut -f2)
-    L+=("" "🎟 У вас приглашение: ящик <b>@$(h "$(nolink "$dom")")</b> создаётся сразу, без ожидания.")
+    L+=("" "🎟 У вас приглашение: ящик <b>$(h "$(nolink "$(inv_doms_txt "$idoms")")")</b> создаётся сразу, без ожидания.")
     rows+=("$(kb_row "📮 Создать ящик|u/reg")")
   elif [[ "$REG_ON" == "1" ]]; then
     rows+=("$(kb_row "📮 Получить ящик|u/reg")")
@@ -24118,7 +24164,7 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
       if l=$(req_of_uid "$uid"); then bot_answer "$cb" "" "Заявка на $(cut -f5 <<<"$l") уже ждёт решения"; return 0; fi
       local code="" doms
       code=$(bot_inv_code "$chat" || true)
-      if [[ -n "$code" ]]; then doms=$(tsv_get "$INV_FILE" 1 "$code" | cut -f2)
+      if [[ -n "$code" ]] && doms=$(inv_doms "$code"); then :
       elif [[ "$REG_ON" == "1" ]]; then doms="$REG_DOMAINS"
       else bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Регистрация только по приглашению"; return 0; fi
       if [[ "$act" == "regd" ]]; then
@@ -24339,13 +24385,15 @@ bot_screen_inv() {
     while IFS=$'\t' read -r code d left exp c; do
       [[ -n "$code" ]] || continue
       n=$(( n + 1 ))
-      L+=("🎟 <code>$code</code> · @$(h "$(nolink "$d")") · осталось $left · до $(date -d "@$exp" '+%d.%m')")
+      L+=("🎟 <code>$code</code> · $(h "$(nolink "$(inv_doms_txt "$d")")") · осталось $left · до $(date -d "@$exp" '+%d.%m')")
       rows+=("$(kb_row "🔗 Ссылка $code|e/invshow:$code" "🗑 Удалить|e/invdel:$code")")
     done <"$INV_FILE"
   fi
   (( n > 0 )) || L+=("Приглашений нет.")
   L+=("" "По ссылке-приглашению человек сам создаёт ящик в боте — без вашего подтверждения. Новое приглашение: 10 человек, 7 дней.")
   for dom in $(mail_domains | head -n 4); do add+=("➕ @$dom|e/invadd:$dom"); done
+  # Одно приглашение на все домены — человек сам выберет, в каком нужен ящик
+  (( ${#add[@]} < 2 )) || add+=("➕ Все домены на выбор|e/invadd:all")
   rows+=("$(kb_grid "${add[@]}" | jq -c '.[0].payload.buttons[]')")
   rows+=("$(nav_row inv)")
   scr "$(mx_msg "🎟" "Приглашения" "${L[@]}")" "$(kb "${rows[@]}")"
@@ -24355,7 +24403,7 @@ bot_send_invite() { # ЧАТ КОД
   local l link
   l=$(tsv_get "$INV_FILE" 1 "$2") || return 0
   link=$(inv_link "$2")
-  local -a L=("🌐 Домен: @$(h "$(nolink "$(cut -f2 <<<"$l")")") · 👥 осталось: $(cut -f3 <<<"$l") · ⏳ до $(date -d "@$(cut -f4 <<<"$l")" '+%d.%m.%Y')" "")
+  local -a L=("🌐 $(h "$(nolink "$(inv_doms_txt "$(cut -f2 <<<"$l")")")") · 👥 осталось: $(cut -f3 <<<"$l") · ⏳ до $(date -d "@$(cut -f4 <<<"$l")" '+%d.%m.%Y')" "")
   if [[ -n "$link" ]]; then L+=("Перешлите ссылку людям — по ней бот сразу предложит создать ящик:" "$link")
   else L+=("Пусть человек найдёт бота в MAX и пришлёт ему код: <code>$2</code>"); fi
   bot_send "$1" "$(mx_msg "🎟" "Приглашение" "${L[@]}")" "$(kb "$(kb_row "🎟 Приглашения|e/inv")")"
@@ -24434,10 +24482,10 @@ do_invite() (
   case "$sub" in
     add)
       dom="${2:-$MAIL_DOMAIN}"; n="${3:-10}"; days="${4:-7}"
-      is_mail_domain "${dom,,}" || die "Домен $dom не подключён."
-      [[ "$n" =~ ^[0-9]+$ && "$days" =~ ^[0-9]+$ ]] && (( n > 0 && days > 0 )) || die "Использование: js-mail invite add [домен] [человек] [дней]"
+      dom=$(inv_doms_in "$dom") || die "Домен ${dom:-?} не подключён."
+      [[ "$n" =~ ^[0-9]+$ && "$days" =~ ^[0-9]+$ ]] && (( n > 0 && days > 0 )) || die "Использование: js-mail invite add [домен[,домен]|all] [человек] [дней]"
       code=$(inv_new "$dom" "$n" "$days")
-      ok "Приглашение $code: $n человек, $days дн., ящики @$dom"
+      ok "Приглашение $code: $n человек, $days дн., ящики $(inv_doms_txt "$dom")$([[ "$dom" != *" "* ]] || echo " — домен выберет сам человек")"
       if [[ -n "$(inv_link "$code")" ]]; then kv "🔗" "Ссылка" "$(inv_link "$code")"
       else note "Ник бота неизвестен: пусть человек напишет боту код $code."; fi ;;
     del|rm)
@@ -24447,12 +24495,12 @@ do_invite() (
     list|ls)
       hdr "🎟 ПРИГЛАШЕНИЯ"
       inv_prune
-      if [[ ! -s "$INV_FILE" ]]; then note "Приглашений нет: js-mail invite add [домен] [человек] [дней]"; return 0; fi
+      if [[ ! -s "$INV_FILE" ]]; then note "Приглашений нет: js-mail invite add [домен[,домен]|all] [человек] [дней]"; return 0; fi
       while IFS=$'\t' read -r code d left exp c; do
-        printf '   %s%s%s  @%s · осталось %s · до %s\n' "$C_V" "$code" "$C_0" "$d" "$left" "$(date -d "@$exp" '+%d.%m.%Y')"
+        printf '   %s%s%s  %s · осталось %s · до %s\n' "$C_V" "$code" "$C_0" "$(inv_doms_txt "$d")" "$left" "$(date -d "@$exp" '+%d.%m.%Y')"
         [[ -z "$(inv_link "$code")" ]] || note "   $(inv_link "$code")"
       done <"$INV_FILE" ;;
-    *) die "Использование: js-mail invite [list] | add [домен] [человек] [дней] | del <код>" ;;
+    *) die "Использование: js-mail invite [list] | add [домен[,домен]|all] [человек] [дней] | del <код>" ;;
   esac
 )
 
@@ -24514,7 +24562,7 @@ selfreg_submenu() {
        read -r -p "Выбор: " v </dev/tty || v=""
        case "$v" in 1) run_action do_selfreg open ;; 2) run_action do_selfreg on ;; 3) run_action do_selfreg off ;; esac ;;
     2) run_action do_invite list ;;
-    3) read -r -p "Домен [$MAIL_DOMAIN]: " v </dev/tty || v=""
+    3) read -r -p "Домен, несколько — через запятую, all — все [$MAIL_DOMAIN]: " v </dev/tty || v=""
        local n d
        read -r -p "Сколько человек [10]: " n </dev/tty || n=""
        read -r -p "Сколько дней действует [7]: " d </dev/tty || d=""
@@ -27661,7 +27709,7 @@ bot_action() {
       return 0 ;;
     inv)     body=$(bot_screen_inv) ;;
     invadd)
-      is_mail_domain "$arg" || return 0
+      arg=$(inv_doms_in "$arg") || return 0
       local ic; ic=$(inv_new "$arg" 10 7)
       bot_answer "$cb" "$(bot_screen_inv)" "🎟 Приглашение создано"
       bot_send_invite "$chat" "$ic"
@@ -29641,7 +29689,7 @@ DATA_VER_FILE="$BASE_DIR/data-version"
 DATA_FILES=(
   "MU_FILE|tsv5|пользователи MAX и их ящики: uid, чат, адрес, имя, уведомления, время"
   "PROF_FILE|tsv1|профили ящиков: ДР, пол, пояс, запасной адрес, фото, дата создания"
-  "INV_FILE|tsv6|приглашения: код, домен, осталось, до, создано, всего мест"
+  "INV_FILE|tsv6|приглашения: код, домены через пробел, осталось, до, создано, всего мест"
   "REG_REQ|tsv6|заявки на ящики"
   "PASS_TS|tsv2|когда менялся пароль ящика"
   "WEB_EPOCH|tsv2|«Выйти на сайте везде»: ящик, время"
@@ -35195,7 +35243,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   notify-mail list|add|del <ящик>   сообщать в MAX о новых письмах ящика
   bot on|off|status|claim|remove <id>   бот MAX с кнопками (только администраторам)
   selfreg open|on|off|status | quota <ГБ> | domains <домены>   ящики через бота MAX: сразу / по заявке / закрыто
-  invite [list] | add [домен] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
+  invite [list] | add [домен[,домен]|all] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
   users [list] | requests | approve|reject <id> | unlink <адрес|id>   пользователи MAX, заявки на ящики
   web on|off|status|link|maxapp on|off   веб-панель и мини-приложение MAX
   web 2fa АДРЕС [off]       второй фактор входа на сайт: состояние или сброс

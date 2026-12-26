@@ -29,8 +29,7 @@ async function vPeople() {
   if (d.requests.length) rh += '</div><div class="muted rqh">' + ic("help") + "Создать — ящик появится сразу, человеку придёт сообщение. Отклонить — заявка удалится.";
   h += sec("req", rh + "</div></div>" + peopleMore(d));
   let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
-  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div class="form" id="invform"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
-    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+  ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div id="invform">' + invForm(d.domains) + "</div>" +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
   h += sec("inv", ih);
   let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
@@ -85,8 +84,9 @@ async function vPeople() {
     m.querySelector("#ud").onclick = () => { m.close(); userDel(x.dataset.uu, x.dataset.un, x.dataset.ua); };
     m.querySelector("#uu").onclick = () => { m.close(); unlink(x.dataset.uu, x.dataset.un); };
   }));
+  const ivVal = invFormBind($("#invform"));
   $("#ia").onclick = () => busy($("#ia"), async () => {
-    const r = await call("adm_invadd", { domain: $("#idom").value, n: Number($("#in").value), days: Number($("#idy").value) });
+    const r = await call("adm_invadd", ivVal());
     invCreated(r);
     vPeople();
   });

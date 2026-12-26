@@ -40,10 +40,10 @@ do_invite() (
   case "$sub" in
     add)
       dom="${2:-$MAIL_DOMAIN}"; n="${3:-10}"; days="${4:-7}"
-      is_mail_domain "${dom,,}" || die "Домен $dom не подключён."
-      [[ "$n" =~ ^[0-9]+$ && "$days" =~ ^[0-9]+$ ]] && (( n > 0 && days > 0 )) || die "Использование: js-mail invite add [домен] [человек] [дней]"
+      dom=$(inv_doms_in "$dom") || die "Домен ${dom:-?} не подключён."
+      [[ "$n" =~ ^[0-9]+$ && "$days" =~ ^[0-9]+$ ]] && (( n > 0 && days > 0 )) || die "Использование: js-mail invite add [домен[,домен]|all] [человек] [дней]"
       code=$(inv_new "$dom" "$n" "$days")
-      ok "Приглашение $code: $n человек, $days дн., ящики @$dom"
+      ok "Приглашение $code: $n человек, $days дн., ящики $(inv_doms_txt "$dom")$([[ "$dom" != *" "* ]] || echo " — домен выберет сам человек")"
       if [[ -n "$(inv_link "$code")" ]]; then kv "🔗" "Ссылка" "$(inv_link "$code")"
       else note "Ник бота неизвестен: пусть человек напишет боту код $code."; fi ;;
     del|rm)
@@ -53,12 +53,12 @@ do_invite() (
     list|ls)
       hdr "🎟 ПРИГЛАШЕНИЯ"
       inv_prune
-      if [[ ! -s "$INV_FILE" ]]; then note "Приглашений нет: js-mail invite add [домен] [человек] [дней]"; return 0; fi
+      if [[ ! -s "$INV_FILE" ]]; then note "Приглашений нет: js-mail invite add [домен[,домен]|all] [человек] [дней]"; return 0; fi
       while IFS=$'\t' read -r code d left exp c; do
-        printf '   %s%s%s  @%s · осталось %s · до %s\n' "$C_V" "$code" "$C_0" "$d" "$left" "$(date -d "@$exp" '+%d.%m.%Y')"
+        printf '   %s%s%s  %s · осталось %s · до %s\n' "$C_V" "$code" "$C_0" "$(inv_doms_txt "$d")" "$left" "$(date -d "@$exp" '+%d.%m.%Y')"
         [[ -z "$(inv_link "$code")" ]] || note "   $(inv_link "$code")"
       done <"$INV_FILE" ;;
-    *) die "Использование: js-mail invite [list] | add [домен] [человек] [дней] | del <код>" ;;
+    *) die "Использование: js-mail invite [list] | add [домен[,домен]|all] [человек] [дней] | del <код>" ;;
   esac
 )
 
@@ -120,7 +120,7 @@ selfreg_submenu() {
        read -r -p "Выбор: " v </dev/tty || v=""
        case "$v" in 1) run_action do_selfreg open ;; 2) run_action do_selfreg on ;; 3) run_action do_selfreg off ;; esac ;;
     2) run_action do_invite list ;;
-    3) read -r -p "Домен [$MAIL_DOMAIN]: " v </dev/tty || v=""
+    3) read -r -p "Домен, несколько — через запятую, all — все [$MAIL_DOMAIN]: " v </dev/tty || v=""
        local n d
        read -r -p "Сколько человек [10]: " n </dev/tty || n=""
        read -r -p "Сколько дней действует [7]: " d </dev/tty || d=""

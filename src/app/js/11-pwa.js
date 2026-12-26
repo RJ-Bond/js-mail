@@ -338,12 +338,12 @@ async function newInvite() {
   const d = await call("boxes");
   if (!d.domains.length) return toast("Сначала подключите почтовый домен", true);
   const m = sheet("<h3>" + ic("ticket") + ' Приглашение</h3><p class="muted">По ссылке пользователь откроет бота в MAX, и ящик создастся сразу, без вашего подтверждения.</p>' +
-    '<div class="form"><div><label>Домен</label><select id="idom" data-t="Домен">' + d.domains.map((x) => "<option>" + e(x) + "</option>").join("") + "</select></div>" +
-    '<div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div>' +
+    invForm(d.domains) +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать</button></div>");
+  const val = invFormBind(m);
   m.querySelector("#ia").onclick = async () => {
     const b = m.querySelector("#ia"); b.disabled = true;
-    try { const r = await call("adm_invadd", { domain: m.querySelector("#idom").value, n: Number(m.querySelector("#in").value), days: Number(m.querySelector("#idy").value) }); m.close(); invCreated(r); if (TAB === "people") vPeople(); }
+    try { const r = await call("adm_invadd", val()); m.close(); invCreated(r); if (TAB === "people") vPeople(); }
     catch (x) { fail(x); b.disabled = false; }
   };
 }

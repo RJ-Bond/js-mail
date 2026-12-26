@@ -4,7 +4,7 @@
 MU_FILE="$BASE_DIR/max-users"     # uid  чат  адрес  имя  уведомления(0|1)  создан
 REG_ENV="$BASE_DIR/selfreg.env"
 REG_REQ="$BASE_DIR/reg-requests"  # id  вид(new|link)  uid  чат  адрес  имя  время
-INV_FILE="$BASE_DIR/invites"      # код  домен  осталось  действует_до  создан  всего_мест
+INV_FILE="$BASE_DIR/invites"      # код  домены(через пробел)  осталось  действует_до  создан  всего_мест
 REG_RESERVED_BASE="admin administrator postmaster abuse hostmaster webmaster root info support noreply no-reply mailer-daemon security dmarc js-mail-test"
 
 reg_load() {
@@ -102,7 +102,7 @@ mu_count() { if [[ -s "$MU_FILE" ]]; then grep -c . "$MU_FILE"; else echo 0; fi;
 req_of_uid() { tsv_get "$REG_REQ" 3 "$1"; }
 req_of_addr() { tsv_get "$REG_REQ" 5 "${1,,}"; }
 
-inv_new() { # ДОМЕН КОЛ-ВО ДНЕЙ → код
+inv_new() { # "ДОМЕН [ДОМЕН…]" КОЛ-ВО ДНЕЙ → код
   local code
   code="j$(openssl rand -hex 5)"
   tsv_set "$INV_FILE" "$code"$'\t'"${1,,}"$'\t'"$2"$'\t'"$(( $(date +%s) + $3 * 86400 ))"$'\t'"$(date +%s)"$'\t'"$2"
@@ -115,6 +115,24 @@ inv_valid() { # КОД → строка приглашения, если оно 
   awk -F'\t' -v now="$(date +%s)" '$3 > 0 && $4 > now { ok = 1 } END { exit !ok }' <<<"$l" || return 1
   printf '%s' "$l"
 }
+# Домены приглашения, из которых человек выбирает; отключённые с тех пор не предлагаем
+inv_doms() { # КОД → «домен домен»
+  local l d out=""
+  l=$(inv_valid "$1") || return 1
+  for d in $(cut -f2 <<<"$l"); do if is_mail_domain "$d"; then out+=" $d"; fi; done
+  [[ -n "$out" ]] && printf '%s' "${out# }"
+}
+# Проверенный список доменов из ввода («a.ru, b.ru», all — все): без повторов; незнакомый — код 1 и его имя
+inv_doms_in() {
+  local d out=""
+  [[ "${1,,}" != all ]] || { mail_domains | paste -sd' ' -; return 0; }
+  for d in $(tr ',;' '  ' <<<"${1,,}" | tr -cd 'a-z0-9. \n-'); do
+    is_mail_domain "$d" || { printf '%s' "$d"; return 1; }
+    [[ " $out " == *" $d "* ]] || out+="${out:+ }$d"
+  done
+  [[ -n "$out" ]] && printf '%s' "$out"
+}
+inv_doms_txt() { printf '@%s' "${1// / / @}"; }   # «@a.ru / @b.ru»
 inv_use() {
   [[ -r "$INV_FILE" ]] || return 0
   awk -F'\t' -v OFS='\t' -v c="$1" '$1 == c { $3 = $3 - 1 } { print }' "$INV_FILE" >"$INV_FILE.tmp" && mv "$INV_FILE.tmp" "$INV_FILE"
@@ -238,7 +256,7 @@ reg_apply() {
   prob=$(reg_problem "$login" "$dom")
   [[ -z "$prob" ]] || { RA_MSG="${prob^}"; return 1; }
   if [[ -n "$code" ]]; then
-    l=$(inv_valid "$code") && [[ "$(cut -f2 <<<"$l")" == "$dom" ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
+    l=$(inv_doms "$code") && [[ " $l " == *" $dom "* ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
     RA_PASS=$(reg_create "$uid" "$chat" "$RA_ADDR" "$name") || { RA_MSG="Ящик не создан: $RA_PASS"; RA_PASS=""; return 1; }
     inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat"
     notify_info "$(mx_msg "🆕" "Ящик по приглашению" "📮 $(h "$(nolink "$RA_ADDR")") · 👤 $(h "$name")")"

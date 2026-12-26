@@ -1,5 +1,5 @@
 // ---------- Вход и регистрация на сайте
-// Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в домене приглашения
+// Ссылка-приглашение ?inv=КОД: регистрация сразу открыта в доменах приглашения
 const INV = (() => { try { const v = new URLSearchParams(location.search).get("inv") || ""; return /^j[0-9a-f]{10}$/.test(v) ? v : ""; } catch (x) { return ""; } })();
 // Пароль: сила, генератор, показать/скрыть, Caps Lock
 const PWBAD = /^(?:(?:123|qwe|asd|zxc|password|passw|pass|parol|пароль|admin|letmein|iloveyou|qwerty|йцукен)|(.)\1+$)/i;
@@ -132,7 +132,7 @@ async function vLogin(tab) {
   try { inf = await pre("winfo", INV ? { inv: INV } : {}); } catch (x) { M.innerHTML = errBox(x.message); if ($("#rt")) $("#rt").onclick = () => vLogin(tab); return; }
   setWint(inf.wint);
   $("#sub").textContent = domsTxt(inf.mdoms);
-  const iv = inf.inv, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
+  const iv = inf.inv, rdoms = iv ? invDoms({ domains: iv.doms, dom: iv.dom }) : inf.domains, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
   // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
   const ttlDom = (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
   const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
@@ -155,13 +155,13 @@ async function vLogin(tab) {
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
       '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '<button type="button" id="lgpv">' + ic("eye") + 'Как мы храним данные</button></div><div class="lgfh" id="lgfh" hidden></div>';
   } else if (canReg) {
-    c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту @" + e(iv.dom) + "</b><small>Ящик создастся сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
+    c = '<div class="rgw">' + (iv ? '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту " + invDomsH({ domains: iv.doms, dom: iv.dom }) + "</b><small>" + (rdoms.length > 1 ? "Выберите домен ниже · ящик создастся" : "Ящик создастся") + " сразу, без ожидания · мест: " + iv.left + " · до " + fmtD(iv.exp).slice(0, 5) + "</small></div></div>"
       : INV ? '<div class="invb bad">' + ic("x") + "<div><b>Приглашение не действует</b><small>Срок вышел или места закончились — попросите у администратора новую ссылку.</small></div></div>" : "") +
       (logo && !wide() ? '<img class="authl" alt="" src="' + logo + '">' : "") + "<h1>Новый ящик</h1>" +
       '<div class="rsteps rsw"><button data-st="1" class="on"><span>1</span>Адрес</button><i></i><button data-st="2" disabled><span>2</span>Пароль</button><i></i><button data-st="3" disabled><span>3</span>О себе</button></div>' +
       '<div class="card rgf"><section data-sp="1">' +
-      (!iv && inf.domains.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + inf.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
-      '<div class="lbl"' + (!iv && inf.domains.length > 1 ? "" : ' style="margin-top:0"') + '>Придумайте адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
+      (rdoms.length > 1 ? '<div class="lbl" style="margin-top:0">Домен</div><div class="seg" id="rd">' + rdoms.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
+      '<div class="lbl"' + (rdoms.length > 1 ? "" : ' style="margin-top:0"') + '>Придумайте адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom0) + "</span></label>" +
       '<div class="rst" id="rst"></div><div class="chips" id="rsg"></div>' +
       '<div class="muted rgh">Латиница, цифры, точка и дефис. Адрес потом не поменять — выберите тот, что не стыдно дать коллегам.</div>' +
       '<div class="btns"><button class="big" id="rn1" disabled>Далее' + ic("chev") + "</button></div></section>" +

@@ -13,7 +13,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       [[ -z "$k" ]] || l=$(inv_valid "$k") || l=""
       jq -cn --arg h "$MAIL_HOSTNAME" --arg m "$(reg_mode)" --arg w "$REG_WEB" --arg d "$REG_DOMAINS" --arg bu "$(bot_username 2>/dev/null)" --arg q "$REG_QUOTA" --arg iv "$l" --arg md "$(mail_domains | tr '\n' ' ')" --arg wn "$(winter_get)" \
         '{host: $h, wint: $wn, mdoms: ($md | split(" ") | map(select(length > 0))), mode: $m, web: ($w == "1"), domains: ($d | split(" ") | map(select(. != ""))), max: ($bu != ""), bot: (if $bu != "" then "https://max.ru/" + $bu else "" end), quota: ($q | tonumber? // 0),
-          inv: (if $iv == "" then null else ($iv | split("\t") | {dom: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)}) end)}' ;;
+          inv: (if $iv == "" then null else ($iv | split("\t") | (.[1] | split(" ") | map(select(. as $x | ($md | split(" ") | index($x)) != null))) as $ds | if ($ds | length) == 0 then null else {dom: $ds[0], doms: $ds, left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0)} end) end)}' ;;
     wlogin)
       a=$(jq -r '.addr // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); p=$(jq -r '.pass // ""' <<<"$args")
       # После 5 неудач за час с одного IP — пауза; ответ говорит, сколько секунд ждать
@@ -43,15 +43,15 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       a=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); a="${a%%@*}"
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       [[ -n "$a" ]] || { jq -cn '{ok: false, msg: ""}'; return; }
-      k=$(jq -r '.inv // ""' <<<"$args"); f=""; [[ -z "$k" ]] || f=$(inv_valid "$k" | cut -f2) || f=""
-      [[ " $REG_DOMAINS " == *" $c "* || ( -n "$f" && "$c" == "$f" ) ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
+      k=$(jq -r '.inv // ""' <<<"$args"); f=""; [[ -z "$k" ]] || f=$(inv_doms "$k") || f=""
+      [[ " $REG_DOMAINS " == *" $c "* || ( -n "$f" && " $f " == *" $c "* ) ]] || { jq -cn '{ok: false, msg: "В этом домене ящики не выдаются"}'; return; }
       l=$(reg_problem "$a" "$c")
       # Занято — подскажем свободные похожие
       jq -cn --arg m "${l^}" --arg a "$a@$c" --arg s "$( [[ -z "$l" ]] || reg_alt "$a" "$c" | paste -sd' ' -)" '{ok: ($m == ""), msg: $m, addr: $a, sug: ($s | split(" ") | map(select(. != "")))}' ;;
     wreg)
-      # По приглашению (?inv=КОД) — даже если открытая регистрация выключена, но только в его домене
+      # По приглашению (?inv=КОД) — даже если открытая регистрация выключена, но только в его доменах
       k=$(jq -r '.inv // ""' <<<"$args"); f=""
-      if [[ -n "$k" ]]; then f=$(inv_valid "$k" | cut -f2) || f=""; [[ -n "$f" ]] || { werr "Приглашение больше не действует — попросите новое"; return; }
+      if [[ -n "$k" ]]; then f=$(inv_doms "$k") || f=""; [[ -n "$f" ]] || { werr "Приглашение больше не действует — попросите новое"; return; }
       else [[ "$(reg_mode)" == open && "$REG_WEB" == "1" ]] || { werr "Регистрация на сайте сейчас закрыта"; return; }; fi
       [[ -z "$(jq -r '.hp // ""' <<<"$args")" ]] || { werr "Не получилось — попробуйте ещё раз"; return; }
       (( $(jq -r '.t // 0 | tonumber? // 0' <<<"$args") >= 4000 )) || { werr "Слишком быстро — проверьте данные и нажмите ещё раз"; return; }
@@ -59,7 +59,7 @@ web_pre() { # ДЕЙСТВИЕ IP ARGS
       c=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
       n=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | gsub("^\\s+|\\s+$"; "") | .[0:60]' <<<"$args")
       p=$(jq -r '.pass // ""' <<<"$args")
-      if [[ -n "$f" ]]; then [[ "$c" == "$f" ]] || { werr "Приглашение — только в домен $f"; return; }
+      if [[ -n "$f" ]]; then [[ " $f " == *" $c "* ]] || { werr "По этому приглашению ящик создаётся только в $(inv_doms_txt "$f")"; return; }
       else [[ " $REG_DOMAINS " == *" $c "* ]] || { werr "В домене $c ящики не выдаются"; return; }; fi
       l=$(reg_problem "$a" "$c"); [[ -z "$l" ]] || { werr "${l^}"; return; }
       (( ${#p} >= 10 && ${#p} <= 100 )) || { werr "Пароль — от 10 до 100 символов"; return; }
@@ -393,7 +393,7 @@ web_users() {
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
-      | {code: .[0], domain: .[1], left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
+      | {code: .[0], domain: (.[1] | split(" ")[0]), domains: (.[1] | split(" ")), left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
     --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \

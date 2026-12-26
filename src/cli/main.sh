@@ -134,7 +134,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   notify-mail list|add|del <ящик>   сообщать в MAX о новых письмах ящика
   bot on|off|status|claim|remove <id>   бот MAX с кнопками (только администраторам)
   selfreg open|on|off|status | quota <ГБ> | domains <домены>   ящики через бота MAX: сразу / по заявке / закрыто
-  invite [list] | add [домен] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
+  invite [list] | add [домен[,домен]|all] [человек] [дней] | del <код>   приглашения: ящик через бота сразу
   users [list] | requests | approve|reject <id> | unlink <адрес|id>   пользователи MAX, заявки на ящики
   web on|off|status|link|maxapp on|off   веб-панель и мини-приложение MAX
   web 2fa АДРЕС [off]       второй фактор входа на сайт: состояние или сброс

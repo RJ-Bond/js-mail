@@ -61,13 +61,15 @@ bot_screen_inv() {
     while IFS=$'\t' read -r code d left exp c; do
       [[ -n "$code" ]] || continue
       n=$(( n + 1 ))
-      L+=("🎟 <code>$code</code> · @$(h "$(nolink "$d")") · осталось $left · до $(date -d "@$exp" '+%d.%m')")
+      L+=("🎟 <code>$code</code> · $(h "$(nolink "$(inv_doms_txt "$d")")") · осталось $left · до $(date -d "@$exp" '+%d.%m')")
       rows+=("$(kb_row "🔗 Ссылка $code|e/invshow:$code" "🗑 Удалить|e/invdel:$code")")
     done <"$INV_FILE"
   fi
   (( n > 0 )) || L+=("Приглашений нет.")
   L+=("" "По ссылке-приглашению человек сам создаёт ящик в боте — без вашего подтверждения. Новое приглашение: 10 человек, 7 дней.")
   for dom in $(mail_domains | head -n 4); do add+=("➕ @$dom|e/invadd:$dom"); done
+  # Одно приглашение на все домены — человек сам выберет, в каком нужен ящик
+  (( ${#add[@]} < 2 )) || add+=("➕ Все домены на выбор|e/invadd:all")
   rows+=("$(kb_grid "${add[@]}" | jq -c '.[0].payload.buttons[]')")
   rows+=("$(nav_row inv)")
   scr "$(mx_msg "🎟" "Приглашения" "${L[@]}")" "$(kb "${rows[@]}")"
@@ -77,7 +79,7 @@ bot_send_invite() { # ЧАТ КОД
   local l link
   l=$(tsv_get "$INV_FILE" 1 "$2") || return 0
   link=$(inv_link "$2")
-  local -a L=("🌐 Домен: @$(h "$(nolink "$(cut -f2 <<<"$l")")") · 👥 осталось: $(cut -f3 <<<"$l") · ⏳ до $(date -d "@$(cut -f4 <<<"$l")" '+%d.%m.%Y')" "")
+  local -a L=("🌐 $(h "$(nolink "$(inv_doms_txt "$(cut -f2 <<<"$l")")")") · 👥 осталось: $(cut -f3 <<<"$l") · ⏳ до $(date -d "@$(cut -f4 <<<"$l")" '+%d.%m.%Y')" "")
   if [[ -n "$link" ]]; then L+=("Перешлите ссылку людям — по ней бот сразу предложит создать ящик:" "$link")
   else L+=("Пусть человек найдёт бота в MAX и пришлёт ему код: <code>$2</code>"); fi
   bot_send "$1" "$(mx_msg "🎟" "Приглашение" "${L[@]}")" "$(kb "$(kb_row "🎟 Приглашения|e/inv")")"

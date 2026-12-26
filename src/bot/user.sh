@@ -4,7 +4,8 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   local uid="$1" chat="$2" inv="" l dom first="${BU_NAME:-}" title="Почта" doms=""
   local -a L=() rows=()
   reg_load
-  inv=$(bot_inv_code "$chat" || true)
+  local idoms=""
+  if inv=$(bot_inv_code "$chat"); then idoms=$(inv_doms "$inv") || inv=""; else inv=""; fi
   first="${first%% *}"
   [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
   for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
@@ -12,8 +13,7 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")
   elif [[ -n "$inv" ]]; then
-    dom=$(tsv_get "$INV_FILE" 1 "$inv" | cut -f2)
-    L+=("" "🎟 У вас приглашение: ящик <b>@$(h "$(nolink "$dom")")</b> создаётся сразу, без ожидания.")
+    L+=("" "🎟 У вас приглашение: ящик <b>$(h "$(nolink "$(inv_doms_txt "$idoms")")")</b> создаётся сразу, без ожидания.")
     rows+=("$(kb_row "📮 Создать ящик|u/reg")")
   elif [[ "$REG_ON" == "1" ]]; then
     rows+=("$(kb_row "📮 Получить ящик|u/reg")")
@@ -338,7 +338,7 @@ bot_user_action() { # ПОЛЕЗНАЯ_НАГРУЗКА ЧАТ CALLBACK UID ИМ
       if l=$(req_of_uid "$uid"); then bot_answer "$cb" "" "Заявка на $(cut -f5 <<<"$l") уже ждёт решения"; return 0; fi
       local code="" doms
       code=$(bot_inv_code "$chat" || true)
-      if [[ -n "$code" ]]; then doms=$(tsv_get "$INV_FILE" 1 "$code" | cut -f2)
+      if [[ -n "$code" ]] && doms=$(inv_doms "$code"); then :
       elif [[ "$REG_ON" == "1" ]]; then doms="$REG_DOMAINS"
       else bot_answer "$cb" "$(bot_user_home "$uid" "$chat")" "Регистрация только по приглашению"; return 0; fi
       if [[ "$act" == "regd" ]]; then

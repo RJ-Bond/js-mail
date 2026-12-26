@@ -171,11 +171,32 @@ function regSteps(mode, d) {
 }
 // Короткий вид ссылки: max.ru/бот?start=j…7f3a
 const shortLink = (u) => { const m = String(u || "").match(/^https?:\/\/([^/?]+)(\/[^?]*)?\?(?:start|inv)=(\w+)$/); if (!m) return String(u || "").replace(/^https?:\/\//, ""); const c = m[3].length > 8 ? m[3].slice(0, 3) + "…" + m[3].slice(-4) : m[3]; return (m[1] === "max.ru" ? "@" + (m[2] || "").replace(/^\//, "") : m[1]) + " · " + c; };
+// Домены приглашения: «@a.ru» и «@b.ru» — человек сам выбирает, в каком нужен ящик
+const invDoms = (i) => (i.domains && i.domains.length ? i.domains : [i.domain || i.dom]);
+const invDomsH = (i) => invDoms(i).map((x) => "<span class=\"nw\">@" + e(x) + "</span>").join(" / ");
+// Форма нового приглашения (вкладка «Пользователи» и «+»): доменов можно отметить несколько; выбор запоминается
+function invForm(doms) {
+  const was = sget(LS, "jsm_invdoms").split(" ").filter((x) => doms.includes(x)), on = (x) => !was.length || was.includes(x);
+  return '<div class="ivf"><div class="lbl">' + (doms.length > 1 ? "Домены на выбор" : "Домен") + '</div><div class="ivds">' +
+    doms.map((x) => '<button type="button" class="ivd' + (on(x) ? " on" : "") + '" data-ivd="' + e(x) + '" aria-pressed="' + on(x) + '"' + (doms.length > 1 ? "" : " disabled") + "><i>" + ic("ok") + "</i><span>@" + e(x) + "</span></button>").join("") + "</div>" +
+    (doms.length > 1 ? '<div class="muted ivn"></div>' : "") +
+    '<div class="form"><div><label>Человек</label><input id="in" type="number" min="1" max="500" value="10"></div><div><label>Дней</label><input id="idy" type="number" min="1" max="90" value="7"></div></div></div>';
+}
+function invFormBind(root) {
+  const B = [...root.querySelectorAll("[data-ivd]")], nt = root.querySelector(".ivn"), sel = () => B.filter((b) => b.classList.contains("on")).map((b) => b.dataset.ivd);
+  const upd = () => { if (nt) nt.textContent = sel().length > 1 ? "Человек сам выберет один из отмеченных доменов." : "Ящик создастся только в этом домене. Отметьте ещё один — человек сможет выбрать."; };
+  B.forEach((b) => (b.onclick = () => {
+    if (b.classList.contains("on") && sel().length < 2) return toast("Нужен хотя бы один домен", true);
+    b.setAttribute("aria-pressed", b.classList.toggle("on")); hap("s"); upd(); sset(LS, "jsm_invdoms", sel().join(" "));
+  }));
+  upd();
+  return () => ({ domains: sel(), n: Number(root.querySelector("#in").value), days: Number(root.querySelector("#idy").value) });
+}
 function invCard(i) {
   const used = i.n ? Math.max(0, i.n - i.left) : null, now = Date.now() / 1000, dl = Math.max(0, Math.ceil((i.exp - now) / 86400));
   const p = i.n ? Math.round((used / i.n) * 100) : 0, ln = i.link || i.web || "";
   return '<div class="card inv">' + (i.link ? '<button class="iqr" data-qr="' + e(i.link) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(i.link) + '">' + ic("qr") + "</span></button>" : "") +
-    '<div class="ivb"><div class="ivh"><b>@' + e(i.domain) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
+    '<div class="ivb"><div class="ivh"><b>' + invDomsH(i) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
     (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">использовано <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
       : '<div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
     (ln ? '<div class="ivl"><span class="mono" title="' + e(ln) + '">' + e(shortLink(ln)) + '</span><button class="sec ib" data-cp="' + e(ln) + '" title="Копировать ссылку" aria-label="Копировать">' + ic("copy") + "</button></div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +

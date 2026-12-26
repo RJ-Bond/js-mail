@@ -747,8 +747,10 @@ web_api() {
       notify_info "$(mx_msg "🔗" "Администратор привязал свой ящик" "📮 $(h "$(nolink "$a")") · 👤 $(h "${nm:-$uid}")")" >/dev/null 2>&1 || true
       jq -cn --arg a "$a" '{ok: true, box: $a}' ;;
     adm_invadd)
-      a=$(jq -r '.domain // ""' <<<"$args"); a="${a,,}"
-      is_mail_domain "$a" || { werr "Нет такого домена"; return; }
+      # domains — один или несколько: человек сам выберет при регистрации; domain — из старой открытой панели
+      a=$(jq -r 'if (.domains | type) == "array" then .domains[:50] | map(strings) | join(",") else .domain // "" end' <<<"$args")
+      [[ "${a,,}" != all ]] || a=""
+      a=$(inv_doms_in "$a") || { werr "$([[ -n "$a" ]] && echo "Нет такого домена: $a" || echo "Выберите домен")"; return; }
       local ivn ivd
       ivn=$(jq -r '.n // 10 | tonumber? // 10 | floor' <<<"$args"); ivd=$(jq -r '.days // 7 | tonumber? // 7 | floor' <<<"$args")
       (( ivn >= 1 && ivn <= 500 && ivd >= 1 && ivd <= 90 )) || { werr "Человек: 1–500, дней: 1–90"; return; }

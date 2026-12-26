@@ -165,6 +165,13 @@ check "тест на адрес: чужой домен" '.error | test("Нет �
 c=$(inv_new "$(mail_domains | head -n 1)" 3 1)
 r=$(web_api "$(qa adm_users)" 2>/dev/null); tsv_del "$INV_FILE" 1 "$c"
 check "приглашение: всего мест" "[.invites[] | select(.code == \"$c\") | .n] == [3]" "$r"
+# Приглашение на несколько доменов: чужой домен не проходит, выбор — только из доменов приглашения
+r=$(web_api "$(qa adm_invadd '{"domains":["not-ours.example"],"n":1,"days":1}')" 2>/dev/null); check "приглашение: чужой домен" '.error | test("Нет такого домена")' "$r"
+r=$(web_api "$(qa adm_invadd '{"domains":[],"n":1,"days":1}')" 2>/dev/null); check "приглашение: без домена" '.error == "Выберите домен"' "$r"
+r=$(web_api "$(qa adm_invadd "$(mail_domains | jq -Rsc '{domains: (split("\n") | map(select(. != ""))), n: 2, days: 1}')")" 2>/dev/null); check "приглашение: все домены" '.ok and (.code | length) == 11' "$r"
+c=$(jq -r .code <<<"$r"); r=$(web_pre winfo 203.0.113.9 "$(jq -cn --arg c "$c" '{inv: $c}')"); check "приглашение: домены на выбор" '.inv.doms == .mdoms and .inv.dom == .mdoms[0]' "$r"
+r=$(web_pre wregcheck 203.0.113.9 "$(jq -cn --arg c "$c" '{inv: $c, login: "ci-free-name", dom: "not-ours.example"}')"); check "приглашение: чужой домен при регистрации" '.ok == false' "$r"
+tsv_del "$INV_FILE" 1 "$c"
 r=$(web_api "$(qa boxes)" 2>/dev/null); check "ящики: место на диске" '.disk.total > 0' "$r"
 
 # Второй ящик: привязка паролем, переключение, отправка только со своих адресов, удаление администратором
