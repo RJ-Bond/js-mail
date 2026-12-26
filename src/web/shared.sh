@@ -128,13 +128,14 @@ bl_suggest_c() { # ВЛАДЕЛЕЦ [admin]
 bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 # Числа для ленты ящиков: непрочитанные во «Входящих», занято, лимит. АДРЕС → {un, used, q}
 box_lite() {
-  local id acc r inb
+  local id acc="" r inb=""
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"], ["x:Account/get", {ids: [$i]}, "1"]]')" 2>/dev/null) || r='{}'
-  acc=$(jq -c '.methodResponses[1][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  { IFS= read -r acc; IFS= read -r inb; } < <(jq -r '(.methodResponses // []) as $m | (($m[1][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+    ([$m[0][1].list[]? | select(.role == "inbox")][0] // {} | tojson)' <<<"$r" 2>/dev/null) || true
   [[ -n "$acc" ]] || acc=$(st_acc_get "$id") || acc=""
   [[ -n "$acc" ]] || acc='{}'
-  inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
+  [[ -n "$inb" ]] || inb='{}'
   # Последние письма «Входящих» — для карточки «Другие ящики» на «Моём ящике»
   r='{}'
   [[ "$inb" == "{}" ]] || r=$(jm "$(jq -cn --arg i "$id" --argjson b "$inb" '[["Email/query", {accountId: $i, filter: {inMailbox: $b.id}, sort: [{property: "receivedAt", isAscending: false}], limit: 3}, "q"],

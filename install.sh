@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.82"
+JS_VERSION="1.36.83"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4133,7 +4133,24 @@ reg_open_today() { local n; n=$(grep -c "^$(date +%F) " "$BASE_DIR/reg-open.log"
 
 # Таблицы через табуляцию; пустых полей не бывает (иначе read сдвинет колонки)
 clean_name() { local s="${1//[$'\t\r\n']/ }"; s="${s:0:60}"; printf '%s' "${s:--}"; }
-tsv_get() { [[ -r "$1" ]] && awk -F'\t' -v c="$2" -v v="$3" '$c == v { print; f = 1; exit } END { exit !f }' "$1"; }
+# Без awk: списки короткие, а ищут в них по нескольку раз на каждый запрос панели
+tsv_get() { # ФАЙЛ КОЛОНКА ЗНАЧЕНИЕ → строка; нет — код 1
+  [[ -r "$1" ]] || return 1
+  local l x i
+  while IFS= read -r l || [[ -n "$l" ]]; do
+    [[ "$l" == *"$3"* ]] || continue
+    x="$l"; i=$2
+    while (( --i > 0 )); do [[ "$x" == *$'\t'* ]] || { x=""; break; }; x="${x#*$'\t'}"; done
+    if [[ "${x%%$'\t'*}" == "$3" ]]; then printf '%s\n' "$l"; return 0; fi
+  done <"$1"
+  return 1
+}
+# Колонка строки списка — без запуска cut
+tsv_col() { # НОМЕР СТРОКА
+  local x="$2" i=$1
+  while (( --i > 0 )); do [[ "$x" == *$'\t'* ]] || return 0; x="${x#*$'\t'}"; done
+  printf '%s\n' "${x%%$'\t'*}"
+}
 tsv_del() {
   [[ -r "$1" ]] || return 0
   awk -F'\t' -v c="$2" -v v="$3" '$c != v' "$1" >"$1.tmp" && mv "$1.tmp" "$1"
@@ -4146,7 +4163,7 @@ pass_ts_set() { tsv_set "$PASS_TS" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || tru
 PASS_MUST="$BASE_DIR/pass-must"
 pass_must() { tsv_get "$PASS_MUST" 1 "${1,,}" >/dev/null 2>&1; }
 pass_must_set() { if [[ "$2" == 1 ]]; then tsv_set "$PASS_MUST" "${1,,}"$'\t'"$(date +%s)"; else tsv_del "$PASS_MUST" 1 "${1,,}"; fi; }
-pass_ts_get() { tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null | cut -f2; }
+pass_ts_get() { local l; l=$(tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null) || return 0; tsv_col 2 "$l"; }
 # Настройки уведомлений о письмах у пользователя MAX: uid, тихие часы, начало письма (1/0), только от
 WP_FILE="$BASE_DIR/watch-prefs"
 tsv_set() { # ФАЙЛ СТРОКА — заменить строку с тем же ключом (первая колонка)
@@ -4157,7 +4174,7 @@ tsv_set() { # ФАЙЛ СТРОКА — заменить строку с тем 
 
 mu_line() { tsv_get "$MU_FILE" 1 "$1"; }
 mu_line_addr() { tsv_get "$MU_FILE" 3 "${1,,}"; }
-mu_addr() { local l; l=$(mu_line "$1") || return 1; cut -f3 <<<"$l"; }
+mu_addr() { local l; l=$(mu_line "$1") || return 1; tsv_col 3 "$l"; }
 mu_set() { tsv_set "$MU_FILE" "$1"$'\t'"$2"$'\t'"${3,,}"$'\t'"$(clean_name "$4")"$'\t'"${5:-0}"$'\t'"$(date +%s)"; }
 mu_field_set() { # uid КОЛОНКА ЗНАЧЕНИЕ
   [[ -r "$MU_FILE" ]] || return 1
@@ -10406,7 +10423,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "Скачать таблицей CSV": "Download as CSV", "Срок сертификата — 90 дней": "Certificate lifetime is 90 days", "Не сошлась подпись DKIM": "DKIM signature mismatch", "Сервер получателя не отвечает": "Recipient server is not responding", "Передать в почту": "Pass to the mail server", "Перезагрузка": "Reboot", "Применить настройки": "Apply settings", "месяц": "month", "создан вручную": "created by admin", "Зарегистрирован на сайте, без MAX": "Signed up on the site, without MAX", "Отвязать": "Unlink", "женский": "female", "мужской": "male", "← смахните строку": "← swipe a row", "уведомления": "notifications", "через бота": "via the bot", "Ящик создал администратор": "The mailbox was created by an administrator", "Ящик получен через бота, сейчас к MAX не привязан": "Got the mailbox via the bot, not linked to MAX now", "Пользователи появятся здесь, когда получат ящик: через бота, на сайте или от вас.": "Users appear here once they get a mailbox: via the bot, on the site or from you.", "Все сразу": "All now", "повтор": "retry", "Ждёт отправки": "Waiting to be sent", "Отправляют": "Senders", "Получают": "Recipients", "Растут": "Growing", "Самые активные ящики": "Most active mailboxes", "в блоке": "blocked", "вы": "you", "Блокировки IP": "Blocked IPs", "Свои IP": "Your IPs", "Никогда не блокируются: офис, дом, VPN. Если кто-то ошибётся с паролем, адрес не попадёт в блок. Локальная сеть уже в списке.": "Never blocked: office, home, VPN. If someone mistypes a password, the address will not be blocked. The local network is already listed.", "Действия": "Actions", "веб-почта: состояние и смена программы": "webmail: status and switching", "после правки настроек в консоли": "after editing settings in the console", "почта будет недоступна пару минут": "mail will be unavailable for a couple of minutes", "к прошлому": "vs last", "как в прошлом": "same as last", "Получателей": "Recipients", "Дней": "Days", "Домен": "Domain", "Человек": "People", "Новое приглашение": "New invitation", "использовано": "used", "осталось мест:": "places left:", "Вас пригласили в почту": "You are invited to mail at", "Домены на выбор": "Domains to choose from", "Человек сам выберет один из отмеченных доменов.": "The person picks one of the selected domains.", "Ящик создастся только в этом домене. Отметьте ещё один — человек сможет выбрать.": "The mailbox will be created in this domain only. Select another one to give a choice.", "Нужен хотя бы один домен": "At least one domain is required", "на вашу почту не влияют": "do not affect your mail", "Удалить отчёты": "Delete reports", "Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.": "The server sends DMARC reports to owners of other domains by itself. Their servers are not responding now: Stalwart will try a few more times and then drop the reports.", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "Скачать таблицей CSV": "Download as CSV", "Срок сертификата — 90 дней": "Certificate lifetime is 90 days", "Не сошлась подпись DKIM": "DKIM signature mismatch", "Сервер получателя не отвечает": "Recipient server is not responding", "Передать в почту": "Pass to the mail server", "Перезагрузка": "Reboot", "Применить настройки": "Apply settings", "месяц": "month", "создан вручную": "created by admin", "Зарегистрирован на сайте, без MAX": "Signed up on the site, without MAX", "Отвязать": "Unlink", "женский": "female", "мужской": "male", "← смахните строку": "← swipe a row", "уведомления": "notifications", "через бота": "via the bot", "Ящик создал администратор": "The mailbox was created by an administrator", "Ящик получен через бота, сейчас к MAX не привязан": "Got the mailbox via the bot, not linked to MAX now", "Пользователи появятся здесь, когда получат ящик: через бота, на сайте или от вас.": "Users appear here once they get a mailbox: via the bot, on the site or from you.", "Лента ящиков": "Mailbox strip", "Все сразу": "All now", "повтор": "retry", "Ждёт отправки": "Waiting to be sent", "Отправляют": "Senders", "Получают": "Recipients", "Растут": "Growing", "Самые активные ящики": "Most active mailboxes", "в блоке": "blocked", "вы": "you", "Блокировки IP": "Blocked IPs", "Свои IP": "Your IPs", "Никогда не блокируются: офис, дом, VPN. Если кто-то ошибётся с паролем, адрес не попадёт в блок. Локальная сеть уже в списке.": "Never blocked: office, home, VPN. If someone mistypes a password, the address will not be blocked. The local network is already listed.", "Действия": "Actions", "веб-почта: состояние и смена программы": "webmail: status and switching", "после правки настроек в консоли": "after editing settings in the console", "почта будет недоступна пару минут": "mail will be unavailable for a couple of minutes", "к прошлому": "vs last", "как в прошлом": "same as last", "Получателей": "Recipients", "Дней": "Days", "Домен": "Domain", "Человек": "People", "Новое приглашение": "New invitation", "использовано": "used", "осталось мест:": "places left:", "Вас пригласили в почту": "You are invited to mail at", "Домены на выбор": "Domains to choose from", "Человек сам выберет один из отмеченных доменов.": "The person picks one of the selected domains.", "Ящик создастся только в этом домене. Отметьте ещё один — человек сможет выбрать.": "The mailbox will be created in this domain only. Select another one to give a choice.", "Нужен хотя бы один домен": "At least one domain is required", "на вашу почту не влияют": "do not affect your mail", "Удалить отчёты": "Delete reports", "Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.": "The server sends DMARC reports to owners of other domains by itself. Their servers are not responding now: Stalwart will try a few more times and then drop the reports.", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -13591,7 +13608,7 @@ async function vCfg(k) {
 // «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
 const SLOWN = { multi: "Открытие страницы", me: "Вход и профиль", my: "Мой ящик", my_more: "Мой ящик — лента", mymails: "Список писем", mymail: "Письмо",
   myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_logins: "Входы за сутки", adm_health: "Проверка сервера", adm_stats: "Статистика",
-  mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль" };
+  mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль", myboxes: "Лента ящиков", box_more: "Карточка ящика — подробно", myshared: "Общие ящики", mybulk: "Действие с письмами", mymailact: "Действие с письмом", mystats: "Статистика ящика", myatt: "Вложение", adm_queue: "Очередь отправки", adm_ips: "Блокировки", adm_net: "Сеть и спам-листы", adm_audit: "Журнал действий", adm_notif: "Уведомления", adm_domdns: "Записи DNS" };
 async function slowCard(el) {
   if (!el) return;
   let r; try { r = await call("adm_slow"); } catch (x) { el.remove(); return; }
@@ -20048,8 +20065,42 @@ web_handle() {
 
 # Постоянный обработчик (служба js-mail-web): ждёт файлы запросов через inotify и выполняет сразу.
 # Настройки перечитываются перед каждым пакетом — изменения из меню и бота видны без перезапуска.
+# Дата и время силами самого bash: запуск программы date — 2–3 мс, а на один экран их выходило 65.
+# Умеет только то, что служба спрашивает постоянно; остальное отдаёт настоящей date
+web_date() {
+  local u=0 t="" f="" a x y m
+  a=("$@")
+  while (( $# )); do
+    case "$1" in
+      -u) u=1 ;;
+      -Is) f="I" ;;
+      -d) shift
+        if [[ "${1:-}" =~ ^@([0-9]{1,11})$ ]]; then t="${BASH_REMATCH[1]}"
+        elif [[ "${1:-}" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?Z$ ]]; then
+          # Дни от 1970 года по григорианскому календарю (год считаем с марта)
+          y=$(( 10#${BASH_REMATCH[1]} )) m=$(( 10#${BASH_REMATCH[2]} ))
+          (( m > 2 )) || { m=$(( m + 12 )); y=$(( y - 1 )); }
+          t=$(( (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + 10#${BASH_REMATCH[3]} - 719469) * 86400
+            + 10#${BASH_REMATCH[4]} * 3600 + 10#${BASH_REMATCH[5]} * 60 + 10#${BASH_REMATCH[6]} ))
+        elif (( u )) && [[ "${1:-}" =~ ^([+-])([0-9]{1,4})\ day$ ]]; then t=$(( EPOCHSECONDS + ${BASH_REMATCH[1]}1 * 10#${BASH_REMATCH[2]} * 86400 ))
+        else command date "${a[@]}"; return; fi ;;
+      +*) f="${1#+}" ;;
+      *) command date "${a[@]}"; return ;;
+    esac
+    shift
+  done
+  # Без формата, с наносекундами, названиями дней и месяцев (они зависят от языка) — настоящей date
+  if [[ -z "$f" || "$f" == *%[NaAbBcxXprhP:]* ]]; then command date "${a[@]}"; return; fi
+  : "${t:=$EPOCHSECONDS}"
+  if [[ "$f" == I ]]; then
+    if (( u )); then TZ=UTC0 printf '%(%FT%T)T+00:00\n' "$t"; else printf -v x '%(%FT%T%z)T' "$t"; printf '%s:%s\n' "${x:0:-2}" "${x: -2}"; fi
+  elif [[ "$f" == %s ]]; then printf '%s\n' "$t"
+  elif (( u )); then TZ=UTC0 printf "%($f)T\n" "$t"
+  else printf "%($f)T\n" "$t"; fi
+}
 web_serve() {
   local ev
+  date() { web_date "$@"; }
   mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
   if command -v inotifywait >/dev/null 2>&1; then
     coproc IW { exec inotifywait -mq -e moved_to -e close_write --format x "$HOOK_DIR/req" 2>/dev/null; }
@@ -20158,31 +20209,46 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
   esac
 }
 
-web_api() {
+JQ_WEBH='def webh: (.args | if type == "object" then . else {} end) as $a
+  | def s: tostring | gsub("[\\r\\n\u001f]"; " ");
+    [(.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
+     (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor | tostring), ($a.acc // "" | s | ascii_downcase), ($a | tojson)];'
+web_api() { # ЗАПРОС [ПОЛЯ]
   local q="$1" uid nm act args role=none box out rc=0 a np x
-  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос)
+  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос). Из пачки они приходят
+  # уже разобранными — вторым аргументом, через \x1f
   local -a H=()
-  mapfile -t H < <(jq -r '(.args | if type == "object" then . else {} end) as $a
-    | def s: tostring | gsub("[\\r\\n]"; " ");
-      (.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
-      (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor), ($a.acc // "" | s | ascii_downcase), ($a | tojson)' <<<"$q")
+  if [[ -n "${2:-}" ]]; then IFS=$'\x1f' read -r -a H <<<"$2"
+  else mapfile -t H < <(jq -r "$JQ_WEBH"'webh[]' <<<"$q"); fi
   uid="${H[0]:-}"; nm="${H[1]:-}"; act="${H[2]:-}"; args="${H[8]:-{\}}"
   # Несколько читающих запросов одним (первый экран): каждый — как отдельный, параллельно
   if [[ "$act" == multi ]]; then
     local mt i n sub
+    local -a ML=()
     mt=$(mktemp -d) || { werr "Нет места на сервере"; return; }
-    n=$(jq -r '.list // [] | if type == "array" then length else 0 end' <<<"$args"); (( n <= 6 )) || n=6
+    # Строки по три: действие, готовый запрос, его поля
+    mapfile -t ML < <(jq -r "$JQ_WEBH"'(.args.list // [] | if type == "array" then .[:6] else [] end)[] as $x
+      | ($x | if type == "object" then . else {} end) as $x | ($x.action // "" | tostring | gsub("[\\r\\n]"; " ")),
+        (del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {}) | tojson, (webh | join("\u001f")))' <<<"$q")
+    n=$(( ${#ML[@]} / 3 ))
+    # Номер ящика человека узнаём один раз — его возьмут все запросы пачки
+    a="${H[5]:-}"; [[ -n "$a" ]] || a=$(mu_addr "$uid" 2>/dev/null); [[ -z "$a" ]] || mb_resolve "$a" >/dev/null 2>&1 || true
     for (( i = 0; i < n; i++ )); do
-      sub=$(jq -c --argjson i "$i" '.args.list[$i] as $x | del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {})' <<<"$q") || sub=""
-      a=$(jq -r '.action' <<<"$sub" 2>/dev/null)
+      a="${ML[i * 3]}"; sub="${ML[i * 3 + 1]}"; x="${ML[i * 3 + 2]}"
       if [[ -n "$a" && "$a" != multi && "$WEB_RO" == *" $a "* && "$a" != pre:* ]]; then
-        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'; printf '%s' "$out" >"$mt/$i" ) &
+        ( web_api "$sub" "$x" ) >"$mt/$i" &
       else
         werr "Неизвестное действие" >"$mt/$i"
       fi
     done
     wait
-    for (( i = 0; i < n; i++ )); do cat "$mt/$i" 2>/dev/null || werr "Нет ответа"; printf '\n'; done | jq -cs '{res: .}'
+    # Ответы целые — складываем одним проходом; испорченный среди них — проверяем каждый
+    local -a MF=(); for (( i = 0; i < n; i++ )); do MF+=("$mt/$i"); done
+    if (( n == 0 )); then echo '{"res":[]}'
+    elif ! jq -cs --argjson n "$n" 'if length == $n and all(.[]; type == "object") then {res: .} else error("не все") end' "${MF[@]}" 2>/dev/null; then
+      for sub in "${MF[@]}"; do out=$(jq -c 'if type == "object" then . else error("нет") end' "$sub" 2>/dev/null) && [[ -n "$out" && "$out" != *$'\n'* ]] || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'
+        printf '%s\n' "$out"; done | jq -cs '{res: .}'
+    fi
     rm -rf "$mt"; return
   fi
   # До входа: сайт без MAX
@@ -20212,6 +20278,7 @@ web_api() {
     (( wiat == 0 || $(date +%s) - wiat <= ADM_WEB_TTL )) || { werr auth; return; }
   fi
   if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
+  [[ -z "$box" ]] || mb_resolve "$box" >/dev/null 2>&1 || true   # дальше — из памяти, без поиска в файле
   if [[ -n "$box" && -z "$(mb_resolve "$box")" ]]; then box=""; fi
   [[ "$role" == "none" && -n "$box" ]] && role=user
   # Помощник администратора: ящики своих доменов
@@ -20247,21 +20314,24 @@ web_api() {
       wm_ready && ncu="https://$NC_DOMAIN"
       local mrq=0
       [[ "$role" == "admin" ]] && mrq=$(req_count)
-      local mun=0 mid
+      local mun=0 mid mdn="" mdk=0
       if [[ -n "$box" ]] && mid=$(mb_resolve "$box") && [[ -n "$mid" ]]; then
-        mun=$(jm "$(jq -cn --arg i "$mid" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null \
-          | jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0' 2>/dev/null) || mun=0
+        out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
+          | jq -r '.methodResponses as $m | ([$m[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0),
+              ($m[1][1].list[0] | select(type == "object" and has("name")) | .description // "" | gsub("[\\r\\n]"; " ")), "."' 2>/dev/null) || out=""
+        # Строки: непрочитанные, имя ящика (может быть пустым), точка. Учётной записи в ответе нет — имя спросим отдельно
+        mun="${out%%$'\n'*}"; if [[ "$out" == *$'\n'*$'\n.' ]]; then mdk=1; mdn="${out#*$'\n'}"; mdn="${mdn%$'\n.'}"; fi
       fi
       local onb="" prof='null' ph mf=""
       grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null && onb=1
       if [[ -n "$box" ]]; then
         # Фото из MAX: скачиваем в фоне (замок обработчика ребёнку не нужен)
-        ph=$(jq -r '.photo // ""' <<<"$q")
+        ph=""; [[ "$q" != *'"photo"'* ]] || ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" || -n "$wbox" ]] || ( exec 7>&-; prof_photo "$box" "$ph" ) >/dev/null 2>&1 &
-        prof=$(prof_json "$box" "$(prof_dn "$box")")
+        prof=$(prof_json "$box" "$( if (( mdk )); then printf '%s' "$mdn"; else prof_dn "$box"; fi )")
       elif [[ "$role" == "admin" && -z "$wbox" ]]; then
         # Администратор без ящика: фото из MAX хранится под его uid — для бокового меню
-        ph=$(jq -r '.photo // ""' <<<"$q")
+        ph=""; [[ "$q" != *'"photo"'* ]] || ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" ]] || ( exec 7>&-; prof_photo "max:$uid" "$ph" ) >/dev/null 2>&1 &
         mf=$(prof_f "max:$uid" 8)
         [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
@@ -20792,37 +20862,39 @@ web_api() {
 
 # Карточка ящика для панели (JSON); full — с полями для администратора
 web_box() {
-  local a="$1" id acc info fw vac vt napp sig user="" ul
+  local a="$1" id acc="" info user="" ul
   local bsf
   id=$(mb_resolve "$a")
   # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
   exec {bsf}< <(box_stats "$id"; echo)
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
       ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
-  acc=$(jq -c '.methodResponses[4][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$info" 2>/dev/null)
+  local w="" doms un="" tot="" lts="" lfrom="" pts sigl bi="" shtml=""
+  { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
+    | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
+    | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+      ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
+      ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
+        vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
+        sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
+  [[ "$bi" == \{* ]] || bi='{}'
   [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
-  fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
-  vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
-  vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
-  napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
-  sig=$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].textSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)
-  local w="" doms un="" tot="" lts="" lfrom="" pts sigl
-  sigl=$(sig_logo_of "$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].htmlSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)")
-  if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
+  sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+  if ul=$(mu_line_addr "$a"); then user=$(tsv_col 4 "$ul"); w=$(tsv_col 5 "$ul"); fi
   IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
   exec {bsf}<&-
-  doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
+  doms=$(st_domains | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
-  jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
+  jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --argjson bi "$bi" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
     --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
     --arg rw "$(awk -v b="${a,,}" '$2 == "web" && tolower($4) == b {print 1; exit}' "$BASE_DIR/reg-open.log" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
-     fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
-     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
+     fw: ($bi.fw // ""), vac: {on: ($bi.vac // false), text: ($bi.vt // "")}, napp: ($bi.n // 0), watch: ($w == "1"),
+     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: ($bi.sig // ""), sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
      pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk, rw: ($rw == "1")}
-    + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($vac == "true"),
+    + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($bi.vac // false),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
 }
@@ -21074,20 +21146,22 @@ web_last_att() { # ID_ЯЩИКА ID_ВХОДЯЩИХ
     | {id: $m.id, n: ($n | .[0:120]), z: $z, ts: ($m.receivedAt // ""), from: (($m.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)}] | .[0:4]' <<<"$r" 2>/dev/null || echo '[]'
 }
 web_box_more() { # АДРЕС [own — сам пользователь: ещё календарь и вложения]
-  local a="$1" id r inb snt days="" i t0 lg apps
+  local a="$1" id r inb="" snt="" days="" i t0 lg apps="" x1 x2 x3
   id=$(mb_resolve "$a")
   [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
       ["x:AppPassword/query", {accountId: $i}, "1"],
       ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'
-  inb=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0].id // empty' <<<"$r" 2>/dev/null)
-  snt=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r" 2>/dev/null)
-  apps=$(jq -c '[.methodResponses[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts)' <<<"$r" 2>/dev/null) || apps='[]'
+  { IFS= read -r inb; IFS= read -r snt; IFS= read -r apps; } < <(jq -r '(.methodResponses // []) as $m
+    | def box($r): [$m[0][1].list[]? | select(.role == $r)][0].id // "";
+      box("inbox"), box("sent"), ([$m[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts) | tojson)' <<<"$r" 2>/dev/null) || true
+  [[ -n "$apps" ]] || apps='[]'
   # Границы суток — по часам сервера
-  for i in 6 5 4 3 2 1 0; do
-    t0=$(date -d "$(date +%F) -$i day" +%s)
-    days+=$(date -d "@$t0" +%d.%m)$'\t'$(date -u -d "@$t0" +%FT%TZ)$'\t'$(date -u -d "@$(( t0 + 86400 ))" +%FT%TZ)$'\n'
-  done
+  printf -v i '%(%F)T' -1
+  while read -r t0; do
+    printf -v x1 '%(%d.%m)T' "$t0"; TZ=UTC0 printf -v x2 '%(%FT%TZ)T' "$t0"; TZ=UTC0 printf -v x3 '%(%FT%TZ)T' "$(( t0 + 86400 ))"
+    days+="$x1"$'\t'"$x2"$'\t'"$x3"$'\n'
+  done < <(for t0 in 6 5 4 3 2 1 0; do echo "$i -$t0 day"; done | command date -f - +%s)
   days=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))' <<<"$days")
   # Календарь и вложения — одновременно с остальным; администратору в чужом ящике их не показываем
   local xd='' cal='[]' atts='[]' p1='' p2=''
@@ -21098,6 +21172,15 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
   # «Ждут ответа»: письма людям во «Входящих» за 2–14 дней, на которые не ответили (без рассылок и автописем)
   local wa wb w
   wa=$(date -u -d '-14 day' +%FT%TZ); wb=$(date -u -d '-2 day' +%FT%TZ)
+  # Отдельным запросом (в одном Stalwart принимает не больше 16 вызовов) и одновременно с основным
+  w='{}'; local wfd=""
+  [[ -n "$inb" ]] && exec {wfd}< <(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg wa "$wa" --arg wb "$wb" '
+      [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
+         "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"],
+       # Непрочитанные от людей: рассылки отсеиваем сами — отбор по заголовкам Stalwart не применяет и считает всё подряд
+       ["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$seen"}, sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "pq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "pq", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "pg"]]')" 2>/dev/null)
   [[ -n "$inb" ]] && r=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg sn "$snt" --argjson d "$days" '
       [($d | to_entries[] | .key as $k | .value as $v
         | ["Email/query", {accountId: $i, filter: {inMailbox: $in, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "i\($k)"],
@@ -21105,19 +21188,11 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
        ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 25}, "rq"],
        ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords", "preview",
          "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "rg"]]')" 2>/dev/null) || r='{}'
-  # Отдельным запросом: в одном Stalwart принимает не больше 16 вызовов
-  w='{}'
-  [[ -n "$inb" ]] && w=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg wa "$wa" --arg wb "$wb" '
-      [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
-       ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
-         "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"],
-       # Непрочитанные от людей: рассылки отсеиваем сами — отбор по заголовкам Stalwart не применяет и считает всё подряд
-       ["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$seen"}, sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "pq"],
-       ["Email/get", {accountId: $i, "#ids": {resultOf: "pq", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "pg"]]')" 2>/dev/null) || w='{}'
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
   lg=$(box_logins "$a")
+  if [[ -n "$wfd" ]]; then IFS= read -r -d '' w <&"$wfd" || true; exec {wfd}<&-; [[ "$w" == \{* ]] || w='{}'; fi
   if [[ -n "$xd" ]]; then wait "$p1" "$p2"; cal=$(<"$xd/c"); atts=$(<"$xd/a"); rm -rf "$xd"; fi
   jq -cn --argjson cal "${cal:-[]}" --argjson atts "${atts:-[]}" --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" "$JQ_BULK"'
     ($r.methodResponses // []) as $m
@@ -22734,7 +22809,8 @@ mb_clean() {
 # Уведомления: строка настроек пользователя → JSON
 wp_json() { # UID
   local q="" pv=1 fr="" sd="" pp=""
-  IFS=$'\x1f' read -r _ q pv fr sd pp _ < <(tsv_get "$WP_FILE" 1 "$1" 2>/dev/null | tr '\t' '\037'; echo) || true
+  local l; l=$(tsv_get "$WP_FILE" 1 "$1" 2>/dev/null) || l=""
+  IFS=$'\x1f' read -r _ q pv fr sd pp _ <<<"${l//$'\t'/$'\x1f'}" || true
   jq -cn --arg q "$q" --arg p "${pv:-1}" --arg f "$fr" --arg s "$sd" --arg pp "$pp" '{quiet: $q, prev: ($p != "0"), from: $f, sd: ($s != "0"), ppl: ($pp == "1")}'
 }
 # Подходит ли отправитель под список «только от»: АДРЕС_ОТПРАВИТЕЛЯ СПИСОК
@@ -22856,7 +22932,7 @@ sec_calc() {
       for (( i = 6; i >= 0; i-- )); do printf '= %(%Y-%m-%d)T\n' "$(( noon - i * 86400 ))"; done
       cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null | awk '/ Ban / { print $1, 1 }' || true
       for i in 1 0; do
-        d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
+        ym_ago "$i"; d="$YM"
         [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^day:[0-9][0-9]:ban$/ { print m "-" substr($1, 5, 2), $2 }' "$STATS_DIR/$d" || true
       done
     } | awk '$1 == "=" { D[++n] = $2; next } { v[$1] += $2 }
@@ -22920,7 +22996,7 @@ web_dash() {
     IFS='|' read -r _ ok si rs < <(grep -F "/$c|" <<<"$ins") || { ok=false; si=""; rs=0; }
     [[ "$ok" == true ]] || ok=false
     [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
-    svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
+    svcs+="$n"$'\t'"$ok"$'\t'"$since"$'\t'"$rs"$'\n'
   done
   # Обе службы — одним вызовом systemctl; ответ — блоками, порядок свой
   ins=$(systemctl show -p Id -p ActiveState -p ActiveEnterTimestamp -p NRestarts fail2ban js-mail-bot 2>/dev/null \
@@ -22933,7 +23009,7 @@ web_dash() {
     if [[ "$ok" == active ]]; then ok=true; else ok=false; fi
     [[ -z "$si" ]] || since=$(date -d "$si" +%s 2>/dev/null || echo 0)
     n="Fail2ban"; [[ "$c" == js-mail-bot ]] && n="Бот MAX"
-    svcs+=$(jq -cn --arg n "$n" --argjson o "$ok" --arg s "$since" --arg r "$rs" '{n: $n, ok: $o, since: ($s | tonumber? // 0), rs: ($r | tonumber? // 0)}')$'\n'
+    svcs+="$n"$'\t'"$ok"$'\t'"$since"$'\t'"$rs"$'\n'
   done
   [[ -r "$HEALTH_LAST" ]] && IFS=$' \t' read -r hts hn hq _ <"$HEALTH_LAST"
   if [[ -n "$hn" ]] && health_before_boot "$hts"; then stale=true; fi
@@ -22946,21 +23022,23 @@ web_dash() {
   up=$(awk '{ s = int($1); d = int(s / 86400); hr = int(s % 86400 / 3600); m = int(s % 3600 / 60)
     if (d > 0) printf "%d дн. %d ч", d, hr; else if (hr > 0) printf "%d ч %d мин", hr, m; else printf "%d мин", m }' /proc/uptime)
   days=$(web_mail_days); hrs=$(web_mail_hours)
-  mon=$(date +%Y-%m)
+  printf -v mon '%(%Y-%m)T' -1
+  local mi=0 mo=0 ms=0 mb=0 mt=0 ma=0 mk mv du=0 dt=0
+  read -r mi mo ms mb < <(awk '{ s[$1] += $2 } END { printf "%d %d %d %d\n", s["in"], s["out"], s["spam"], s["ban"] }' "$STATS_DIR/$mon" 2>/dev/null || echo "0 0 0 0") || true
+  while read -r mk mv _; do case "$mk" in MemTotal:) mt="$mv" ;; MemAvailable:) ma="$mv"; break ;; esac; done </proc/meminfo
+  read -r du dt < <(df -k --output=used,size / | tail -n 1) || true
   dh=$( { [[ -r "$DISK_HISTORY" ]] && cat "$DISK_HISTORY"; } | awk 'NF == 2 { printf "[%d,%d]\n", $1, $2 * 1024 }' | jq -sc .)
-  jq -n --argjson s "$(jq -sc . <<<"$svcs")" \
-    --argjson mu "$(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2} END{printf "%d", (t-a)*1024}' /proc/meminfo)" \
-    --argjson mt "$(awk '/^MemTotal:/{printf "%d", $2*1024}' /proc/meminfo)" \
-    --argjson du "$(df -k --output=used / | tail -n 1 | tr -dc '0-9')" --argjson dt "$(df -k --output=size / | tail -n 1 | tr -dc '0-9')" \
+  jq -n --arg s "$svcs" \
+    --argjson mu "$(( (mt - ma) * 1024 ))" --argjson mt "$(( mt * 1024 ))" --argjson du "${du:-0}" --argjson dt "${dt:-0}" \
     --arg dl "$dl" --arg hts "$hts" --arg hn "$hn" --argjson st "$stale" --argjson p "$probs" --argjson q "${q:-0}" \
     --arg hc "$(health_cats)" --argjson rq "$(req_count)" --argjson mun "$(mu_count)" \
     --argjson bc "$(s3_configured && echo true || echo false)" --arg bl "$last" --arg ssl "$(mail_cert_days)" \
     --arg v "$JS_VERSION" --arg nv "$newv" --arg up "$up" --argjson days "${days:-[]}" --argjson hrs "${hrs:-null}" --arg bt "$BACKUP_TIME" --arg bk "$BACKUP_KEEP $BACKUP_KEEP_WEEKLY $BACKUP_KEEP_MONTHLY" --arg bw "$(s3_configured && restic_repo | sed 's#^s3:https\{0,1\}://##; s#/restic$##')" --arg bch "$(cat "$BACKUP_CHECK_STATE" 2>/dev/null)" --argjson dh "${dh:-[]}" \
     --argjson upd "$(web_updates)" --argjson job "$(web_jobst)" --argjson sys "${sysj:-null}" \
     --argjson sec "$(sec_json 2>/dev/null || echo null)" --argjson dp "$(disk_parts 2>/dev/null || echo null)" --arg lu "$(cat "$BASE_DIR/last-update" 2>/dev/null)" --arg ls "$(stat -c %Y "$SELF_PATH" 2>/dev/null)" \
-    --argjson mi "$(stats_sum "$mon" in)" --argjson mo "$(stats_sum "$mon" out)" --argjson ms "$(stats_sum "$mon" spam)" --argjson mb "$(stats_sum "$mon" ban)" \
+    --argjson mi "${mi:-0}" --argjson mo "${mo:-0}" --argjson ms "${ms:-0}" --argjson mb "${mb:-0}" \
     --arg wm "${WEBMAIL:-nextcloud}" --arg wu "${NC_DOMAIN:+https://$NC_DOMAIN}" --arg md "$MAIL_DOMAIN" --argjson wk "$(svc_week 2>/dev/null || echo '{}')" --argjson pp "$(srv_passport 2>/dev/null || echo null)" --arg mon "${MONITOR_URL:+1}" --arg stp "$( [[ -f "$STATUS_OFF" ]] && echo off || jq -r '.state // ""' "$STATUS_JSON" 2>/dev/null)" --argjson os "$(os_upd_json 2>/dev/null || echo null)" \
-    '{services: ($s | map(. + {wk: ($wk[.n] // null)})), mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
+    '{services: [$s | split("\n")[] | select(length > 0) | split("\t") | {n: .[0], ok: (.[1] == "true"), since: (.[2] | tonumber? // 0), rs: (.[3] | tonumber? // 0)} | . + {wk: ($wk[.n] // null)}], mem: {used: $mu, total: $mt}, disk: {used: ($du * 1024), total: ($dt * 1024), days: ($dl | tonumber? // null)},
       health: {ts: ($hts | tonumber? // 0), n: ($hn | tonumber? // null), stale: $st, problems: $p, cats: $hc}, queue: $q,
       people: {requests: $rq, users: $mun},
       backup: {conf: $bc, last: ($bl | tonumber? // 0), time: $bt, keep: ($bk | split(" ") | map(tonumber? // 0)), place: $bw,
@@ -22970,14 +23048,20 @@ web_dash() {
       pass: $pp, mon: ($mon == "1"), stp: $stp, os: $os, wm: {rc: ($wm == "roundcube"), label: (if $wm == "roundcube" then "Roundcube" else "Nextcloud" end), url: $wu, md: $md}}'
 }
 
+# Месяц СКОЛЬКО назад → YM (ГГГГ-ММ)
+ym_ago() {
+  local y m
+  printf -v y '%(%Y)T' -1; printf -v m '%(%-m)T' -1
+  m=$(( y * 12 + m - 1 - $1 )); printf -v YM '%04d-%02d' "$(( m / 12 ))" "$(( m % 12 + 1 ))"
+}
 # Письма по дням за 30 дней (счётчики day:ДД:вид в файлах статистики)
 web_mail_days() {
   local i d noon
-  noon=$(date -d 'today 12:00' +%s)
+  printf -v noon '%(%-H * 3600 + %-M * 60 + %-S)T' -1; noon=$(( EPOCHSECONDS - (noon) + 43200 ))
   {
     for (( i = 29; i >= 0; i-- )); do printf '= %(%Y-%m-%d)T\n' "$(( noon - i * 86400 ))"; done
     for i in 1 0; do
-      d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
+      ym_ago "$i"; d="$YM"
       [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^day:/ { split($1, k, ":"); print m "-" k[2], k[3], $2 }' "$STATS_DIR/$d"
     done
   } | awk '$1 == "=" { D[++n] = $2; next } { v[$1 " " $2] += $3 }
@@ -22991,7 +23075,7 @@ web_mail_hours() {
   {
     for (( i = 23; i >= 0; i-- )); do printf '= %(%Y-%m-%d:%H)T\n' "$(( now - i * 3600 ))"; done
     for i in 1 0; do
-      d=$(date -d "$(date +%Y-%m-15) -$i month" +%Y-%m)
+      ym_ago "$i"; d="$YM"
       [[ -r "$STATS_DIR/$d" ]] && awk -v m="$d" '$1 ~ /^hr:/ { split($1, k, ":"); print m "-" k[2] ":" k[3], k[4], $2 }' "$STATS_DIR/$d" || true
     done
   } | awk '$1 == "=" { D[++n] = $2; next } { v[$1 " " $2] += $3; any = 1 }
@@ -23373,13 +23457,14 @@ bl_suggest_c() { # ВЛАДЕЛЕЦ [admin]
 bl_sug_drop() { rm -rf "$BL_SUGC" 2>/dev/null || true; }
 # Числа для ленты ящиков: непрочитанные во «Входящих», занято, лимит. АДРЕС → {un, used, q}
 box_lite() {
-  local id acc r inb
+  local id acc="" r inb=""
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { echo '{}'; return; }
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"], ["x:Account/get", {ids: [$i]}, "1"]]')" 2>/dev/null) || r='{}'
-  acc=$(jq -c '.methodResponses[1][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$r" 2>/dev/null)
+  { IFS= read -r acc; IFS= read -r inb; } < <(jq -r '(.methodResponses // []) as $m | (($m[1][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+    ([$m[0][1].list[]? | select(.role == "inbox")][0] // {} | tojson)' <<<"$r" 2>/dev/null) || true
   [[ -n "$acc" ]] || acc=$(st_acc_get "$id") || acc=""
   [[ -n "$acc" ]] || acc='{}'
-  inb=$(jq -c '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0] // {}' <<<"$r" 2>/dev/null); [[ -n "$inb" ]] || inb='{}'
+  [[ -n "$inb" ]] || inb='{}'
   # Последние письма «Входящих» — для карточки «Другие ящики» на «Моём ящике»
   r='{}'
   [[ "$inb" == "{}" ]] || r=$(jm "$(jq -cn --arg i "$id" --argjson b "$inb" '[["Email/query", {accountId: $i, filter: {inMailbox: $b.id}, sort: [{property: "receivedAt", isAscending: false}], limit: 3}, "q"],
@@ -23534,7 +23619,7 @@ AV_DIR="$BASE_DIR/hook/app/av"        # фото профиля: страниц�
 REC_DIR="$BASE_DIR/recovery"     # коды подтверждения запасного адреса и сброса пароля
 
 prof_line() { tsv_get "$PROF_FILE" 1 "${1,,}" 2>/dev/null; }
-prof_f() { local l; l=$(prof_line "$1") || return 0; cut -f"$2" <<<"$l"; }
+prof_f() { local l; l=$(prof_line "$1") || return 0; tsv_col "$2" "$l"; }
 prof_set() { # АДРЕС КОЛОНКА ЗНАЧЕНИЕ [КОЛОНКА ЗНАЧЕНИЕ…]
   local a="${1,,}" l fd i
   local -a F=()
@@ -23578,8 +23663,8 @@ prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description //
 prof_json() { # АДРЕС [ИМЯ]
   local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" cov="" since="" ph=""
   l=$(prof_line "$a") || l="$a"
-  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov < <(tr '\t' '\037' <<<"$l"; echo) || true
-  since=$(mu_line_addr "$a" 2>/dev/null | cut -f6); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
+  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov <<<"${l//$'\t'/$'\x1f'}" || true
+  since=$(tsv_col 6 "$(mu_line_addr "$a" 2>/dev/null)"); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
   [[ -n "$pf" && -s "$AV_DIR/$pf" ]] && ph="av/$pf"
   jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" --arg cov "$cov" \
     '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn,
@@ -23963,7 +24048,7 @@ tbar_txt() {
 # «UNREAD<TAB>TOTAL<TAB>UNIX<TAB>ОТ» (пусто, если почта недоступна)
 box_stats() {
   local id="$1" r inbox
-  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails", "totalEmails"]}, "0"]]')" 2>/dev/null) || return 0
+  r=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$id\",\"properties\":[\"role\",\"unreadEmails\",\"totalEmails\"]},\"0\"]]" 2>/dev/null) || return 0
   inbox=$(jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox")][0] // empty | [.id, .unreadEmails, .totalEmails] | @tsv' <<<"$r" 2>/dev/null)
   [[ -n "$inbox" ]] || return 0
   local mid un tot last="" ts=0 from=""
@@ -25851,6 +25936,11 @@ seen_merge() { # на stdin строки журнала Stalwart; строки �
 }
 seen_mark() { # АДРЕС app|web — вход в мини-приложение или на сайт
   [[ -n "$1" ]] || return 0
+  # Не чаще раза в минуту: отметка переписывает весь список
+  local mf="$BASE_DIR/cache/seen-${1//[^a-zA-Z0-9@._-]/_}-$2" mt=0
+  [[ -r "$mf" ]] && read -r mt <"$mf"
+  [[ "$mt" =~ ^[0-9]+$ ]] && (( EPOCHSECONDS - mt < 60 && EPOCHSECONDS >= mt )) && return 0
+  { mkdir -p "${mf%/*}" && printf '%s\n' "$EPOCHSECONDS" >"$mf"; } 2>/dev/null || true
   printf '=%s#%s\t%s\t%s\t\n' "${1,,}" "$2" "$(date -u +%FT%TZ)" "$2" | seen_merge
 }
 seen_all() { # все входы JSON-массивом [{k, ts, via, ip}]
@@ -26607,7 +26697,7 @@ bot_people_set() { # ID ВИД ИМЯ
   { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 != i' "$BOT_PEOPLE"; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } >"$BOT_PEOPLE.tmp"
   mv "$BOT_PEOPLE.tmp" "$BOT_PEOPLE"
 }
-bot_people_name() { [[ -r "$BOT_PEOPLE" ]] || return 0; awk -F'\t' -v i="$1" '$1 == i { print $3; exit }' "$BOT_PEOPLE"; }
+bot_people_name() { local l; l=$(tsv_get "$BOT_PEOPLE" 1 "$1") || return 0; tsv_col 3 "$l"; }
 
 words_add() { local l="$1" w="$2"; [[ " $l " == *" $w "* ]] && { printf '%s' "$l"; return; }; printf '%s' "${l:+$l }$w"; }
 words_del() { local w out=""; for w in $1; do [[ "$w" == "$2" ]] || out="${out:+$out }$w"; done; printf '%s' "$out"; }
@@ -32655,11 +32745,36 @@ JQ_FROMFIX='def wlen: .captures as $c | ($c[0].string | ascii_downcase | test("^
     (.["header:From:asRaw"] // "") as $r
     | if ($r | test("^\\s*\"\\s*=\\?")) and ((.from // [])[0].name // "") != "" then .from[0].name |= fixname($r) else . end) else . end)'
 jm() {
-  local out e q n x
+  local out q n x
+  # Быстрый путь — без двух запусков jq (каждый по 2–4 мс, а на первый экран таких запросов десяток): вызовов заведомо
+  # не больше JM_MAX, имена отправителей чинить не нужно, а ответ — обычный, без отметок об ошибках.
+  # Кавычки внутри строк JSON всегда с «\», поэтому эти отметки в тексте писем встретиться не могут
+  x="${1:0:4001}"
+  if (( ${#x} <= 4000 )) && [[ "$x" == \[* && "$x" != *$'\n'* ]]; then
+    # Имя отправителя просим ещё и как в письме (см. JQ_FROMFIX). «from» где-то ещё — обычным путём
+    x="${x//\"properties\":[\"from\"/\"properties\":[\"header:From:asRaw\",\"from\"}"
+    x="${x//\"properties\":[\"receivedAt\",\"from\"/\"properties\":[\"header:From:asRaw\",\"receivedAt\",\"from\"}"
+    q="${x//\"header:From:asRaw\",\"from\"/}"; q="${q//\"header:From:asRaw\",\"receivedAt\",\"from\"/}"
+  else q='"from"'; fi
+  if [[ "$q" != *'"from"'* ]]; then
+    n="${x//\],/}"
+    if (( (${#x} - ${#n}) / 2 < ${JM_MAX:-16} )); then
+      out=$(st_jmap "{\"using\":$JMAP_USING,\"methodCalls\":$x}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+      if [[ "$out" == '{"methodResponses":['*'}' && "$out" != *'["error"'* && "$out" != *'"notCreated":{'* && "$out" != *'"notUpdated":{'* && "$out" != *'"notDestroyed":{'* ]]; then
+        jm_from "$out"; return 0
+      fi
+      jm_answer "$out"; return
+    fi
+  fi
   q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: map(if .[0] == "Email/get" and ((.[1].properties // []) | index("from")) != null then .[1].properties += ["header:From:asRaw"] else . end)}' <<<"$1") || q=""
   n="${q%%$'\n'*}"
   if [[ "$n" =~ ^[0-9]+$ ]] && (( n > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
   out=$(st_jmap "${q#*$'\n'}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+  jm_answer "$out"
+}
+# Ответ Stalwart: ошибки — в stderr и код 1, иначе сам ответ (имена отправителей — исправленные)
+jm_answer() {
+  local out="$1" e x
   e=$(jq -r 'if type != "object" or (.methodResponses | type) != "array" then "! " + ((.detail? // .title? // .) | tostring | .[0:300])
     else [.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
       + [.methodResponses[] | .[1] | (.notCreated, .notUpdated, .notDestroyed) // {} | to_entries[]
@@ -32671,6 +32786,11 @@ jm() {
     [[ "$e" != "! "* ]] || rm -f "$ST_ADDR_FILE"
     printf 'JMAP: %s\n' "${e#! }" >&2; return 1
   fi
+  jm_from "$out"
+}
+# Имена отправителей, записанные с ошибкой, — исправленные; в остальном ответ как есть
+jm_from() {
+  local out="$1" x
   if [[ "$out" =~ \"header:From:asRaw\":\"[^=\<]*=\? ]]; then x=$(jq -c "$JQ_FROMFIX" <<<"$out" 2>/dev/null) && [[ -z "$x" ]] || out="$x"; fi
   printf '%s' "$out"
 }

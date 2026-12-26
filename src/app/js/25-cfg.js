@@ -210,7 +210,7 @@ async function vCfg(k) {
 // «Скорость панели»: сколько отвечают запросы мини-приложения за сутки и какие — дольше всех
 const SLOWN = { multi: "Открытие страницы", me: "Вход и профиль", my: "Мой ящик", my_more: "Мой ящик — лента", mymails: "Список писем", mymail: "Письмо",
   myfolders: "Папки", dash: "Обзор", boxes: "Ящики", box: "Карточка ящика", adm_events: "События", adm_logins: "Входы за сутки", adm_health: "Проверка сервера", adm_stats: "Статистика",
-  mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль" };
+  mysend: "Отправка письма", adm_bot: "Экран бота", adm_users: "Пользователи", news: "Новости", myprof: "Профиль", myboxes: "Лента ящиков", box_more: "Карточка ящика — подробно", myshared: "Общие ящики", mybulk: "Действие с письмами", mymailact: "Действие с письмом", mystats: "Статистика ящика", myatt: "Вложение", adm_queue: "Очередь отправки", adm_ips: "Блокировки", adm_net: "Сеть и спам-листы", adm_audit: "Журнал действий", adm_notif: "Уведомления", adm_domdns: "Записи DNS" };
 async function slowCard(el) {
   if (!el) return;
   let r; try { r = await call("adm_slow"); } catch (x) { el.remove(); return; }

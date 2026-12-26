@@ -49,6 +49,11 @@ seen_merge() { # на stdin строки журнала Stalwart; строки �
 }
 seen_mark() { # АДРЕС app|web — вход в мини-приложение или на сайт
   [[ -n "$1" ]] || return 0
+  # Не чаще раза в минуту: отметка переписывает весь список
+  local mf="$BASE_DIR/cache/seen-${1//[^a-zA-Z0-9@._-]/_}-$2" mt=0
+  [[ -r "$mf" ]] && read -r mt <"$mf"
+  [[ "$mt" =~ ^[0-9]+$ ]] && (( EPOCHSECONDS - mt < 60 && EPOCHSECONDS >= mt )) && return 0
+  { mkdir -p "${mf%/*}" && printf '%s\n' "$EPOCHSECONDS" >"$mf"; } 2>/dev/null || true
   printf '=%s#%s\t%s\t%s\t\n' "${1,,}" "$2" "$(date -u +%FT%TZ)" "$2" | seen_merge
 }
 seen_all() { # все входы JSON-массивом [{k, ts, via, ip}]

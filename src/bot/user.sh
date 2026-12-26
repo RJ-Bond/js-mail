@@ -55,7 +55,7 @@ tbar_txt() {
 # «UNREAD<TAB>TOTAL<TAB>UNIX<TAB>ОТ» (пусто, если почта недоступна)
 box_stats() {
   local id="$1" r inbox
-  r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails", "totalEmails"]}, "0"]]')" 2>/dev/null) || return 0
+  r=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$id\",\"properties\":[\"role\",\"unreadEmails\",\"totalEmails\"]},\"0\"]]" 2>/dev/null) || return 0
   inbox=$(jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox")][0] // empty | [.id, .unreadEmails, .totalEmails] | @tsv' <<<"$r" 2>/dev/null)
   [[ -n "$inbox" ]] || return 0
   local mid un tot last="" ts=0 from=""

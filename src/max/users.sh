@@ -37,7 +37,24 @@ reg_open_today() { local n; n=$(grep -c "^$(date +%F) " "$BASE_DIR/reg-open.log"
 
 # Таблицы через табуляцию; пустых полей не бывает (иначе read сдвинет колонки)
 clean_name() { local s="${1//[$'\t\r\n']/ }"; s="${s:0:60}"; printf '%s' "${s:--}"; }
-tsv_get() { [[ -r "$1" ]] && awk -F'\t' -v c="$2" -v v="$3" '$c == v { print; f = 1; exit } END { exit !f }' "$1"; }
+# Без awk: списки короткие, а ищут в них по нескольку раз на каждый запрос панели
+tsv_get() { # ФАЙЛ КОЛОНКА ЗНАЧЕНИЕ → строка; нет — код 1
+  [[ -r "$1" ]] || return 1
+  local l x i
+  while IFS= read -r l || [[ -n "$l" ]]; do
+    [[ "$l" == *"$3"* ]] || continue
+    x="$l"; i=$2
+    while (( --i > 0 )); do [[ "$x" == *$'\t'* ]] || { x=""; break; }; x="${x#*$'\t'}"; done
+    if [[ "${x%%$'\t'*}" == "$3" ]]; then printf '%s\n' "$l"; return 0; fi
+  done <"$1"
+  return 1
+}
+# Колонка строки списка — без запуска cut
+tsv_col() { # НОМЕР СТРОКА
+  local x="$2" i=$1
+  while (( --i > 0 )); do [[ "$x" == *$'\t'* ]] || return 0; x="${x#*$'\t'}"; done
+  printf '%s\n' "${x%%$'\t'*}"
+}
 tsv_del() {
   [[ -r "$1" ]] || return 0
   awk -F'\t' -v c="$2" -v v="$3" '$c != v' "$1" >"$1.tmp" && mv "$1.tmp" "$1"
@@ -50,7 +67,7 @@ pass_ts_set() { tsv_set "$PASS_TS" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || tru
 PASS_MUST="$BASE_DIR/pass-must"
 pass_must() { tsv_get "$PASS_MUST" 1 "${1,,}" >/dev/null 2>&1; }
 pass_must_set() { if [[ "$2" == 1 ]]; then tsv_set "$PASS_MUST" "${1,,}"$'\t'"$(date +%s)"; else tsv_del "$PASS_MUST" 1 "${1,,}"; fi; }
-pass_ts_get() { tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null | cut -f2; }
+pass_ts_get() { local l; l=$(tsv_get "$PASS_TS" 1 "${1,,}" 2>/dev/null) || return 0; tsv_col 2 "$l"; }
 # Настройки уведомлений о письмах у пользователя MAX: uid, тихие часы, начало письма (1/0), только от
 WP_FILE="$BASE_DIR/watch-prefs"
 tsv_set() { # ФАЙЛ СТРОКА — заменить строку с тем же ключом (первая колонка)
@@ -61,7 +78,7 @@ tsv_set() { # ФАЙЛ СТРОКА — заменить строку с тем 
 
 mu_line() { tsv_get "$MU_FILE" 1 "$1"; }
 mu_line_addr() { tsv_get "$MU_FILE" 3 "${1,,}"; }
-mu_addr() { local l; l=$(mu_line "$1") || return 1; cut -f3 <<<"$l"; }
+mu_addr() { local l; l=$(mu_line "$1") || return 1; tsv_col 3 "$l"; }
 mu_set() { tsv_set "$MU_FILE" "$1"$'\t'"$2"$'\t'"${3,,}"$'\t'"$(clean_name "$4")"$'\t'"${5:-0}"$'\t'"$(date +%s)"; }
 mu_field_set() { # uid КОЛОНКА ЗНАЧЕНИЕ
   [[ -r "$MU_FILE" ]] || return 1

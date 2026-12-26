@@ -80,8 +80,42 @@ web_handle() {
 
 # Постоянный обработчик (служба js-mail-web): ждёт файлы запросов через inotify и выполняет сразу.
 # Настройки перечитываются перед каждым пакетом — изменения из меню и бота видны без перезапуска.
+# Дата и время силами самого bash: запуск программы date — 2–3 мс, а на один экран их выходило 65.
+# Умеет только то, что служба спрашивает постоянно; остальное отдаёт настоящей date
+web_date() {
+  local u=0 t="" f="" a x y m
+  a=("$@")
+  while (( $# )); do
+    case "$1" in
+      -u) u=1 ;;
+      -Is) f="I" ;;
+      -d) shift
+        if [[ "${1:-}" =~ ^@([0-9]{1,11})$ ]]; then t="${BASH_REMATCH[1]}"
+        elif [[ "${1:-}" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?Z$ ]]; then
+          # Дни от 1970 года по григорианскому календарю (год считаем с марта)
+          y=$(( 10#${BASH_REMATCH[1]} )) m=$(( 10#${BASH_REMATCH[2]} ))
+          (( m > 2 )) || { m=$(( m + 12 )); y=$(( y - 1 )); }
+          t=$(( (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + 10#${BASH_REMATCH[3]} - 719469) * 86400
+            + 10#${BASH_REMATCH[4]} * 3600 + 10#${BASH_REMATCH[5]} * 60 + 10#${BASH_REMATCH[6]} ))
+        elif (( u )) && [[ "${1:-}" =~ ^([+-])([0-9]{1,4})\ day$ ]]; then t=$(( EPOCHSECONDS + ${BASH_REMATCH[1]}1 * 10#${BASH_REMATCH[2]} * 86400 ))
+        else command date "${a[@]}"; return; fi ;;
+      +*) f="${1#+}" ;;
+      *) command date "${a[@]}"; return ;;
+    esac
+    shift
+  done
+  # Без формата, с наносекундами, названиями дней и месяцев (они зависят от языка) — настоящей date
+  if [[ -z "$f" || "$f" == *%[NaAbBcxXprhP:]* ]]; then command date "${a[@]}"; return; fi
+  : "${t:=$EPOCHSECONDS}"
+  if [[ "$f" == I ]]; then
+    if (( u )); then TZ=UTC0 printf '%(%FT%T)T+00:00\n' "$t"; else printf -v x '%(%FT%T%z)T' "$t"; printf '%s:%s\n' "${x:0:-2}" "${x: -2}"; fi
+  elif [[ "$f" == %s ]]; then printf '%s\n' "$t"
+  elif (( u )); then TZ=UTC0 printf "%($f)T\n" "$t"
+  else printf "%($f)T\n" "$t"; fi
+}
 web_serve() {
   local ev
+  date() { web_date "$@"; }
   mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
   if command -v inotifywait >/dev/null 2>&1; then
     coproc IW { exec inotifywait -mq -e moved_to -e close_write --format x "$HOOK_DIR/req" 2>/dev/null; }
@@ -190,31 +224,46 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
   esac
 }
 
-web_api() {
+JQ_WEBH='def webh: (.args | if type == "object" then . else {} end) as $a
+  | def s: tostring | gsub("[\\r\\n\u001f]"; " ");
+    [(.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
+     (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor | tostring), ($a.acc // "" | s | ascii_downcase), ($a | tojson)];'
+web_api() { # ЗАПРОС [ПОЛЯ]
   local q="$1" uid nm act args role=none box out rc=0 a np x
-  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос)
+  # Все поля запроса — одним вызовом jq (раньше их было десять на каждый запрос). Из пачки они приходят
+  # уже разобранными — вторым аргументом, через \x1f
   local -a H=()
-  mapfile -t H < <(jq -r '(.args | if type == "object" then . else {} end) as $a
-    | def s: tostring | gsub("[\\r\\n]"; " ");
-      (.uid // "" | s), (.name // "" | s), (.action // "me" | s), (.pre // "" | s), (.ip // "" | s | sub("^::ffff:"; "")),
-      (.wbox // "" | s | ascii_downcase), (.iat // 0 | tonumber? // 0 | floor), ($a.acc // "" | s | ascii_downcase), ($a | tojson)' <<<"$q")
+  if [[ -n "${2:-}" ]]; then IFS=$'\x1f' read -r -a H <<<"$2"
+  else mapfile -t H < <(jq -r "$JQ_WEBH"'webh[]' <<<"$q"); fi
   uid="${H[0]:-}"; nm="${H[1]:-}"; act="${H[2]:-}"; args="${H[8]:-{\}}"
   # Несколько читающих запросов одним (первый экран): каждый — как отдельный, параллельно
   if [[ "$act" == multi ]]; then
     local mt i n sub
+    local -a ML=()
     mt=$(mktemp -d) || { werr "Нет места на сервере"; return; }
-    n=$(jq -r '.list // [] | if type == "array" then length else 0 end' <<<"$args"); (( n <= 6 )) || n=6
+    # Строки по три: действие, готовый запрос, его поля
+    mapfile -t ML < <(jq -r "$JQ_WEBH"'(.args.list // [] | if type == "array" then .[:6] else [] end)[] as $x
+      | ($x | if type == "object" then . else {} end) as $x | ($x.action // "" | tostring | gsub("[\\r\\n]"; " ")),
+        (del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {}) | tojson, (webh | join("\u001f")))' <<<"$q")
+    n=$(( ${#ML[@]} / 3 ))
+    # Номер ящика человека узнаём один раз — его возьмут все запросы пачки
+    a="${H[5]:-}"; [[ -n "$a" ]] || a=$(mu_addr "$uid" 2>/dev/null); [[ -z "$a" ]] || mb_resolve "$a" >/dev/null 2>&1 || true
     for (( i = 0; i < n; i++ )); do
-      sub=$(jq -c --argjson i "$i" '.args.list[$i] as $x | del(.pre) | .action = ($x.action // "" | tostring) | .args = ($x.args // {})' <<<"$q") || sub=""
-      a=$(jq -r '.action' <<<"$sub" 2>/dev/null)
+      a="${ML[i * 3]}"; sub="${ML[i * 3 + 1]}"; x="${ML[i * 3 + 2]}"
       if [[ -n "$a" && "$a" != multi && "$WEB_RO" == *" $a "* && "$a" != pre:* ]]; then
-        ( out=$( (web_api "$sub") ) || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$out" || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'; printf '%s' "$out" >"$mt/$i" ) &
+        ( web_api "$sub" "$x" ) >"$mt/$i" &
       else
         werr "Неизвестное действие" >"$mt/$i"
       fi
     done
     wait
-    for (( i = 0; i < n; i++ )); do cat "$mt/$i" 2>/dev/null || werr "Нет ответа"; printf '\n'; done | jq -cs '{res: .}'
+    # Ответы целые — складываем одним проходом; испорченный среди них — проверяем каждый
+    local -a MF=(); for (( i = 0; i < n; i++ )); do MF+=("$mt/$i"); done
+    if (( n == 0 )); then echo '{"res":[]}'
+    elif ! jq -cs --argjson n "$n" 'if length == $n and all(.[]; type == "object") then {res: .} else error("не все") end' "${MF[@]}" 2>/dev/null; then
+      for sub in "${MF[@]}"; do out=$(jq -c 'if type == "object" then . else error("нет") end' "$sub" 2>/dev/null) && [[ -n "$out" && "$out" != *$'\n'* ]] || out='{"error":"Сервер не смог выполнить запрос — попробуйте ещё раз"}'
+        printf '%s\n' "$out"; done | jq -cs '{res: .}'
+    fi
     rm -rf "$mt"; return
   fi
   # До входа: сайт без MAX
@@ -244,6 +293,7 @@ web_api() {
     (( wiat == 0 || $(date +%s) - wiat <= ADM_WEB_TTL )) || { werr auth; return; }
   fi
   if [[ -n "$wbox" ]]; then box="$wbox"; else box=$(mu_addr "$uid" 2>/dev/null || true); fi
+  [[ -z "$box" ]] || mb_resolve "$box" >/dev/null 2>&1 || true   # дальше — из памяти, без поиска в файле
   if [[ -n "$box" && -z "$(mb_resolve "$box")" ]]; then box=""; fi
   [[ "$role" == "none" && -n "$box" ]] && role=user
   # Помощник администратора: ящики своих доменов
@@ -279,21 +329,24 @@ web_api() {
       wm_ready && ncu="https://$NC_DOMAIN"
       local mrq=0
       [[ "$role" == "admin" ]] && mrq=$(req_count)
-      local mun=0 mid
+      local mun=0 mid mdn="" mdk=0
       if [[ -n "$box" ]] && mid=$(mb_resolve "$box") && [[ -n "$mid" ]]; then
-        mun=$(jm "$(jq -cn --arg i "$mid" '[["Mailbox/get", {accountId: $i, properties: ["role", "unreadEmails"]}, "0"]]')" 2>/dev/null \
-          | jq -r '[.methodResponses[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0' 2>/dev/null) || mun=0
+        out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
+          | jq -r '.methodResponses as $m | ([$m[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0),
+              ($m[1][1].list[0] | select(type == "object" and has("name")) | .description // "" | gsub("[\\r\\n]"; " ")), "."' 2>/dev/null) || out=""
+        # Строки: непрочитанные, имя ящика (может быть пустым), точка. Учётной записи в ответе нет — имя спросим отдельно
+        mun="${out%%$'\n'*}"; if [[ "$out" == *$'\n'*$'\n.' ]]; then mdk=1; mdn="${out#*$'\n'}"; mdn="${mdn%$'\n.'}"; fi
       fi
       local onb="" prof='null' ph mf=""
       grep -qxF -- "$uid" "$BASE_DIR/onboarded" 2>/dev/null && onb=1
       if [[ -n "$box" ]]; then
         # Фото из MAX: скачиваем в фоне (замок обработчика ребёнку не нужен)
-        ph=$(jq -r '.photo // ""' <<<"$q")
+        ph=""; [[ "$q" != *'"photo"'* ]] || ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" || -n "$wbox" ]] || ( exec 7>&-; prof_photo "$box" "$ph" ) >/dev/null 2>&1 &
-        prof=$(prof_json "$box" "$(prof_dn "$box")")
+        prof=$(prof_json "$box" "$( if (( mdk )); then printf '%s' "$mdn"; else prof_dn "$box"; fi )")
       elif [[ "$role" == "admin" && -z "$wbox" ]]; then
         # Администратор без ящика: фото из MAX хранится под его uid — для бокового меню
-        ph=$(jq -r '.photo // ""' <<<"$q")
+        ph=""; [[ "$q" != *'"photo"'* ]] || ph=$(jq -r '.photo // ""' <<<"$q")
         [[ -z "$ph" ]] || ( exec 7>&-; prof_photo "max:$uid" "$ph" ) >/dev/null 2>&1 &
         mf=$(prof_f "max:$uid" 8)
         [[ -n "$mf" && -s "$AV_DIR/$mf" ]] || mf=""
@@ -824,37 +877,39 @@ web_api() {
 
 # Карточка ящика для панели (JSON); full — с полями для администратора
 web_box() {
-  local a="$1" id acc info fw vac vt napp sig user="" ul
+  local a="$1" id acc="" info user="" ul
   local bsf
   id=$(mb_resolve "$a")
   # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
   exec {bsf}< <(box_stats "$id"; echo)
   info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
       ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
-  acc=$(jq -c '.methodResponses[4][1].list[0] // empty | select(type == "object" and has("name"))' <<<"$info" 2>/dev/null)
+  local w="" doms un="" tot="" lts="" lfrom="" pts sigl bi="" shtml=""
+  { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
+    | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
+    | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+      ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
+      ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
+        vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
+        sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
+  [[ "$bi" == \{* ]] || bi='{}'
   [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
-  fw=$(jq -r --arg n "$FWD_RULE" '[.methodResponses[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")' <<<"$info" 2>/dev/null)
-  vac=$(jq -r '.methodResponses[1][1].list[0].isEnabled // false' <<<"$info" 2>/dev/null)
-  vt=$(jq -r '.methodResponses[1][1].list[0].textBody // ""' <<<"$info" 2>/dev/null)
-  napp=$(jq -r '.methodResponses[2][1].ids | length' <<<"$info" 2>/dev/null)
-  sig=$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].textSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)
-  local w="" doms un="" tot="" lts="" lfrom="" pts sigl
-  sigl=$(sig_logo_of "$(jq -r --arg a "$a" '(.methodResponses[3][1].list // []) | ([.[] | select(.email == $a)] + .) | [.[].htmlSignature // "" | select(length > 0)][0] // ""' <<<"$info" 2>/dev/null)")
-  if ul=$(mu_line_addr "$a"); then user=$(cut -f4 <<<"$ul"); w=$(cut -f5 <<<"$ul"); fi
+  sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+  if ul=$(mu_line_addr "$a"); then user=$(tsv_col 4 "$ul"); w=$(tsv_col 5 "$ul"); fi
   IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
   exec {bsf}<&-
-  doms=$(st_domains | jq -R 'split("\t") | {(.[0]): .[1]}' | jq -sc 'add // {}')
+  doms=$(st_domains | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
   [[ -n "$doms" ]] || doms='{}'
   pts=$(pass_ts_get "$a")
-  jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --arg fw "$fw" --arg vac "${vac:-false}" --arg vt "$vt" --arg n "${napp:-0}" --arg sig "$sig" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
+  jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --argjson bi "$bi" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
     --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
     --arg rw "$(awk -v b="${a,,}" '$2 == "web" && tolower($4) == b {print 1; exit}' "$BASE_DIR/reg-open.log" 2>/dev/null)" \
     --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
-     fw: $fw, vac: {on: ($vac == "true"), text: $vt}, napp: ($n | tonumber? // 0), watch: ($w == "1"),
-     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: $sig, sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
+     fw: ($bi.fw // ""), vac: {on: ($bi.vac // false), text: ($bi.vt // "")}, napp: ($bi.n // 0), watch: ($w == "1"),
+     unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: ($bi.sig // ""), sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
      pts: ($pts | tonumber? // 0), doms: [$d[]], lnk: $lk, rw: ($rw == "1")}
-    + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($vac == "true"),
+    + (if $full != "" then {user: $u, pmust: ($pm == "1"), gh: ($gh[$a | ascii_downcase] // []), vac: ($bi.vac // false),
          send: (($acc.permissions["@type"] == "Merge" and ($acc.permissions.disabledPermissions.emailSend // false)) | not),
          aliases: ([$acc.aliases // {} | .[] | .name + "@" + ($d[.domainId] // "?")] | join(", "))} else {} end)'
 }
@@ -1106,20 +1161,22 @@ web_last_att() { # ID_ЯЩИКА ID_ВХОДЯЩИХ
     | {id: $m.id, n: ($n | .[0:120]), z: $z, ts: ($m.receivedAt // ""), from: (($m.from // [])[0] // {} | if (.name // "") != "" then .name else (.email // "") end)}] | .[0:4]' <<<"$r" 2>/dev/null || echo '[]'
 }
 web_box_more() { # АДРЕС [own — сам пользователь: ещё календарь и вложения]
-  local a="$1" id r inb snt days="" i t0 lg apps
+  local a="$1" id r inb="" snt="" days="" i t0 lg apps="" x1 x2 x3
   id=$(mb_resolve "$a")
   [[ -n "$id" ]] || { werr "Ящика нет"; return; }
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
       ["x:AppPassword/query", {accountId: $i}, "1"],
       ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'
-  inb=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "inbox")][0].id // empty' <<<"$r" 2>/dev/null)
-  snt=$(jq -r '[.methodResponses[0][1].list[]? | select(.role == "sent")][0].id // empty' <<<"$r" 2>/dev/null)
-  apps=$(jq -c '[.methodResponses[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts)' <<<"$r" 2>/dev/null) || apps='[]'
+  { IFS= read -r inb; IFS= read -r snt; IFS= read -r apps; } < <(jq -r '(.methodResponses // []) as $m
+    | def box($r): [$m[0][1].list[]? | select(.role == $r)][0].id // "";
+      box("inbox"), box("sent"), ([$m[2][1].list[]? | {id: .id, desc: (.description // ""), ts: (.createdAt // "")}] | sort_by(.ts) | tojson)' <<<"$r" 2>/dev/null) || true
+  [[ -n "$apps" ]] || apps='[]'
   # Границы суток — по часам сервера
-  for i in 6 5 4 3 2 1 0; do
-    t0=$(date -d "$(date +%F) -$i day" +%s)
-    days+=$(date -d "@$t0" +%d.%m)$'\t'$(date -u -d "@$t0" +%FT%TZ)$'\t'$(date -u -d "@$(( t0 + 86400 ))" +%FT%TZ)$'\n'
-  done
+  printf -v i '%(%F)T' -1
+  while read -r t0; do
+    printf -v x1 '%(%d.%m)T' "$t0"; TZ=UTC0 printf -v x2 '%(%FT%TZ)T' "$t0"; TZ=UTC0 printf -v x3 '%(%FT%TZ)T' "$(( t0 + 86400 ))"
+    days+="$x1"$'\t'"$x2"$'\t'"$x3"$'\n'
+  done < <(for t0 in 6 5 4 3 2 1 0; do echo "$i -$t0 day"; done | command date -f - +%s)
   days=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t"))' <<<"$days")
   # Календарь и вложения — одновременно с остальным; администратору в чужом ящике их не показываем
   local xd='' cal='[]' atts='[]' p1='' p2=''
@@ -1130,6 +1187,15 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
   # «Ждут ответа»: письма людям во «Входящих» за 2–14 дней, на которые не ответили (без рассылок и автописем)
   local wa wb w
   wa=$(date -u -d '-14 day' +%FT%TZ); wb=$(date -u -d '-2 day' +%FT%TZ)
+  # Отдельным запросом (в одном Stalwart принимает не больше 16 вызовов) и одновременно с основным
+  w='{}'; local wfd=""
+  [[ -n "$inb" ]] && exec {wfd}< <(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg wa "$wa" --arg wb "$wb" '
+      [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
+         "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"],
+       # Непрочитанные от людей: рассылки отсеиваем сами — отбор по заголовкам Stalwart не применяет и считает всё подряд
+       ["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$seen"}, sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "pq"],
+       ["Email/get", {accountId: $i, "#ids": {resultOf: "pq", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "pg"]]')" 2>/dev/null)
   [[ -n "$inb" ]] && r=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg sn "$snt" --argjson d "$days" '
       [($d | to_entries[] | .key as $k | .value as $v
         | ["Email/query", {accountId: $i, filter: {inMailbox: $in, after: $v[1], before: $v[2]}, calculateTotal: true, limit: 1}, "i\($k)"],
@@ -1137,19 +1203,11 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
        ["Email/query", {accountId: $i, filter: {inMailbox: $in}, sort: [{property: "receivedAt", isAscending: false}], limit: 25}, "rq"],
        ["Email/get", {accountId: $i, "#ids": {resultOf: "rq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords", "preview",
          "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "rg"]]')" 2>/dev/null) || r='{}'
-  # Отдельным запросом: в одном Stalwart принимает не больше 16 вызовов
-  w='{}'
-  [[ -n "$inb" ]] && w=$(jm "$(jq -cn --arg i "$id" --arg in "$inb" --arg wa "$wa" --arg wb "$wb" '
-      [["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$answered", after: $wa, before: $wb}, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "wq"],
-       ["Email/get", {accountId: $i, "#ids": {resultOf: "wq", name: "Email/query", path: "/ids"}, properties: ["from", "subject", "receivedAt", "keywords",
-         "header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Auto-Submitted:asText", "header:Precedence:asText"]}, "wg"],
-       # Непрочитанные от людей: рассылки отсеиваем сами — отбор по заголовкам Stalwart не применяет и считает всё подряд
-       ["Email/query", {accountId: $i, filter: {inMailbox: $in, notKeyword: "$seen"}, sort: [{property: "receivedAt", isAscending: false}], limit: 500}, "pq"],
-       ["Email/get", {accountId: $i, "#ids": {resultOf: "pq", name: "Email/query", path: "/ids"}, properties: ["header:List-Unsubscribe:asURLs", "header:List-Id:asText", "header:Precedence:asText"]}, "pg"]]')" 2>/dev/null) || w='{}'
   [[ -n "$inb" ]] || r='{}'
   # Входы: имя входа — адрес целиком или его часть до @; служебные входы по ключу API не считаем.
   # Журнал Stalwart за 3 дня — десятки тысяч строк: входы из него запоминаются на минуту для всех ящиков
   lg=$(box_logins "$a")
+  if [[ -n "$wfd" ]]; then IFS= read -r -d '' w <&"$wfd" || true; exec {wfd}<&-; [[ "$w" == \{* ]] || w='{}'; fi
   if [[ -n "$xd" ]]; then wait "$p1" "$p2"; cal=$(<"$xd/c"); atts=$(<"$xd/a"); rm -rf "$xd"; fi
   jq -cn --argjson cal "${cal:-[]}" --argjson atts "${atts:-[]}" --argjson r "$r" --argjson d "$days" --argjson l "${lg:-[]}" --argjson ap "${apps:-[]}" --arg me "${a,,}" --argjson w "$w" "$JQ_BULK"'
     ($r.methodResponses // []) as $m

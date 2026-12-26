@@ -444,11 +444,36 @@ JQ_FROMFIX='def wlen: .captures as $c | ($c[0].string | ascii_downcase | test("^
     (.["header:From:asRaw"] // "") as $r
     | if ($r | test("^\\s*\"\\s*=\\?")) and ((.from // [])[0].name // "") != "" then .from[0].name |= fixname($r) else . end) else . end)'
 jm() {
-  local out e q n x
+  local out q n x
+  # Быстрый путь — без двух запусков jq (каждый по 2–4 мс, а на первый экран таких запросов десяток): вызовов заведомо
+  # не больше JM_MAX, имена отправителей чинить не нужно, а ответ — обычный, без отметок об ошибках.
+  # Кавычки внутри строк JSON всегда с «\», поэтому эти отметки в тексте писем встретиться не могут
+  x="${1:0:4001}"
+  if (( ${#x} <= 4000 )) && [[ "$x" == \[* && "$x" != *$'\n'* ]]; then
+    # Имя отправителя просим ещё и как в письме (см. JQ_FROMFIX). «from» где-то ещё — обычным путём
+    x="${x//\"properties\":[\"from\"/\"properties\":[\"header:From:asRaw\",\"from\"}"
+    x="${x//\"properties\":[\"receivedAt\",\"from\"/\"properties\":[\"header:From:asRaw\",\"receivedAt\",\"from\"}"
+    q="${x//\"header:From:asRaw\",\"from\"/}"; q="${q//\"header:From:asRaw\",\"receivedAt\",\"from\"/}"
+  else q='"from"'; fi
+  if [[ "$q" != *'"from"'* ]]; then
+    n="${x//\],/}"
+    if (( (${#x} - ${#n}) / 2 < ${JM_MAX:-16} )); then
+      out=$(st_jmap "{\"using\":$JMAP_USING,\"methodCalls\":$x}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+      if [[ "$out" == '{"methodResponses":['*'}' && "$out" != *'["error"'* && "$out" != *'"notCreated":{'* && "$out" != *'"notUpdated":{'* && "$out" != *'"notDestroyed":{'* ]]; then
+        jm_from "$out"; return 0
+      fi
+      jm_answer "$out"; return
+    fi
+  fi
   q=$(jq -c --argjson u "$JMAP_USING" 'length, {using: $u, methodCalls: map(if .[0] == "Email/get" and ((.[1].properties // []) | index("from")) != null then .[1].properties += ["header:From:asRaw"] else . end)}' <<<"$1") || q=""
   n="${q%%$'\n'*}"
   if [[ "$n" =~ ^[0-9]+$ ]] && (( n > ${JM_MAX:-16} )); then jm_big "$1"; return; fi
   out=$(st_jmap "${q#*$'\n'}" 2>&1) || { printf 'JMAP: %s\n' "$out" >&2; return 1; }
+  jm_answer "$out"
+}
+# Ответ Stalwart: ошибки — в stderr и код 1, иначе сам ответ (имена отправителей — исправленные)
+jm_answer() {
+  local out="$1" e x
   e=$(jq -r 'if type != "object" or (.methodResponses | type) != "array" then "! " + ((.detail? // .title? // .) | tostring | .[0:300])
     else [.methodResponses[] | select(.[0] == "error") | .[1] | (.type + ": " + (.description // ""))]
       + [.methodResponses[] | .[1] | (.notCreated, .notUpdated, .notDestroyed) // {} | to_entries[]
@@ -460,6 +485,11 @@ jm() {
     [[ "$e" != "! "* ]] || rm -f "$ST_ADDR_FILE"
     printf 'JMAP: %s\n' "${e#! }" >&2; return 1
   fi
+  jm_from "$out"
+}
+# Имена отправителей, записанные с ошибкой, — исправленные; в остальном ответ как есть
+jm_from() {
+  local out="$1" x
   if [[ "$out" =~ \"header:From:asRaw\":\"[^=\<]*=\? ]]; then x=$(jq -c "$JQ_FROMFIX" <<<"$out" 2>/dev/null) && [[ -z "$x" ]] || out="$x"; fi
   printf '%s' "$out"
 }

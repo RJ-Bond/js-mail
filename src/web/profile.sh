@@ -6,7 +6,7 @@ AV_DIR="$BASE_DIR/hook/app/av"        # фото профиля: страниц�
 REC_DIR="$BASE_DIR/recovery"     # коды подтверждения запасного адреса и сброса пароля
 
 prof_line() { tsv_get "$PROF_FILE" 1 "${1,,}" 2>/dev/null; }
-prof_f() { local l; l=$(prof_line "$1") || return 0; cut -f"$2" <<<"$l"; }
+prof_f() { local l; l=$(prof_line "$1") || return 0; tsv_col "$2" "$l"; }
 prof_set() { # АДРЕС КОЛОНКА ЗНАЧЕНИЕ [КОЛОНКА ЗНАЧЕНИЕ…]
   local a="${1,,}" l fd i
   local -a F=()
@@ -50,8 +50,8 @@ prof_dn() { st_acc_get "$(mb_resolve "$1")" 2>/dev/null | jq -r '.description //
 prof_json() { # АДРЕС [ИМЯ]
   local a="${1,,}" l bd="" sx="" tz="" rc="" ro="" pu="" pf="" ask="" cr="" avc="" cov="" since="" ph=""
   l=$(prof_line "$a") || l="$a"
-  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov < <(tr '\t' '\037' <<<"$l"; echo) || true
-  since=$(mu_line_addr "$a" 2>/dev/null | cut -f6); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
+  IFS=$'\x1f' read -r _ bd sx tz rc ro pu pf _ ask cr avc cov <<<"${l//$'\t'/$'\x1f'}" || true
+  since=$(tsv_col 6 "$(mu_line_addr "$a" 2>/dev/null)"); [[ "$since" =~ ^[0-9]+$ ]] || since="$cr"
   [[ -n "$pf" && -s "$AV_DIR/$pf" ]] && ph="av/$pf"
   jq -cn --arg bd "$bd" --arg sx "$sx" --arg tz "$(tz_valid "$tz")" --arg rc "$rc" --arg ro "$ro" --arg ph "$ph" --arg ask "$ask" --arg s "$since" --arg dn "${2:-}" --arg pu "$pu" --arg avc "$avc" --arg cov "$cov" \
     '{bday: $bd, sex: $sx, tz: $tz, rec: $rc, recok: ($ro == "1" and $rc != ""), photo: $ph, asked: ($ask == "1"), since: ($s | tonumber? // 0), dn: $dn,

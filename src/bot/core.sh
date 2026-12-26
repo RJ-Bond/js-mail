@@ -53,7 +53,7 @@ bot_people_set() { # ID ВИД ИМЯ
   { [[ -r "$BOT_PEOPLE" ]] && awk -F'\t' -v i="$1" '$1 != i' "$BOT_PEOPLE"; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } >"$BOT_PEOPLE.tmp"
   mv "$BOT_PEOPLE.tmp" "$BOT_PEOPLE"
 }
-bot_people_name() { [[ -r "$BOT_PEOPLE" ]] || return 0; awk -F'\t' -v i="$1" '$1 == i { print $3; exit }' "$BOT_PEOPLE"; }
+bot_people_name() { local l; l=$(tsv_get "$BOT_PEOPLE" 1 "$1") || return 0; tsv_col 3 "$l"; }
 
 words_add() { local l="$1" w="$2"; [[ " $l " == *" $w "* ]] && { printf '%s' "$l"; return; }; printf '%s' "${l:+$l }$w"; }
 words_del() { local w out=""; for w in $1; do [[ "$w" == "$2" ]] || out="${out:+$out }$w"; done; printf '%s' "$out"; }
