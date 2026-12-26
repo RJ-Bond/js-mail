@@ -26184,7 +26184,7 @@ auth_ban_tiers() {
 # событий (адреса и имя входа, без пароля).
 # Один раз на сервер; не вышло — повтор через час
 st_log_failed() {
-  local st="$BASE_DIR/log-failed-v" now have e add=0; now=$(date +%s)
+  local st="$BASE_DIR/log-failed-v" now have e evnew=0; now=$(date +%s)
   [[ "$(cat "$st" 2>/dev/null)" != 2 ]] || return 0
   (( now - $(stat -c %Y "$st" 2>/dev/null || echo 0) >= 3600 )) || return 0
   st_has_auth || return 0
@@ -26193,9 +26193,9 @@ st_log_failed() {
   for e in auth.failed smtp.mail-from-unauthorized; do
     ! grep -qxF "$e" <<<"$have" || continue
     st_cli create eventtracinglevel --field event="$e" --field level=info >/dev/null 2>&1 || return 0
-    add=1
+    evnew=1
   done
-  (( ! add )) || st_reload || return 0
+  (( ! evnew )) || st_reload || return 0
   echo 2 >"$st"
 }
 login_scan() {
