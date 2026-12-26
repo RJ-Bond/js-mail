@@ -804,6 +804,12 @@ maillog_parse() {
       else if (e == "delivery.delivered")              out = "✅\tдоставлено на " fld("hostname") ": " fld("to") " (" fld("code") ")"
       else if (e ~ /^delivery\./ && e ~ /fail|error|refus|reject|timeout|expired|unavailable|dsn/) out = "⏳\t" desc() ": " fld("to") " — " fld("details")
       else if (e == "smtp.mailbox-does-not-exist")     out = "⛔\tотклонено — нет такого ящика: " fld("to") ip()
+      else if (e == "smtp.mail-from-unauthorized") {
+        o = fld("address"); sub(/, .*/, "", o)
+        out = "⛔\tне отправлено — программа вошла как " o ", а в поле «От» чужой адрес " fld("from") ip()
+      }
+      else if (e == "auth.failed" && who != "" && ln ~ /^(smtp|submission)/)
+                                                       out = "⛔\tне отправлено — неверный пароль для отправки: " fld("accountName") ip()
       else if (e ~ /^smtp\./ && e !~ /^smtp\.(ehlo|mail-from|rcpt-to|(spf|dkim|dmarc|arc|iprev)[a-z-]*|starttls|connection-start|connection-end|helo|data|quit|noop|rset|auth|vrfy|expn|lhlo|request-body|raw-input|raw-output|command)$/ \
                && (ln == "smtp" || who != "") && e ~ /reject|denied|block|dnsbl|rate|greylist|not-allowed|too-many|invalid|fail|spam|limit|loop|relay|unsupported|mismatch|exceed/)
                                                        out = "⛔\t" desc() ": " fld("from") fld("to") fld("reason") ip()
