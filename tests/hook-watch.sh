@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034,SC2329
 # Слежение за webhook бота: ложных тревог нет, настоящий сбой замечен (без Docker и сети — всё подменено)
 cd "$(dirname "$0")/.." || exit 1
 BASE_DIR=$(mktemp -d); trap 'rm -rf "$BASE_DIR"' EXIT
-# shellcheck disable=SC2034,SC2329
 MAIL_HOSTNAME=mail.example.com MAX_HOOK=1 BOT_LOG="$BASE_DIR/log" NPM_DIR="$BASE_DIR" NPM_IMAGE=x
 # shellcheck disable=SC1090
 source <(grep -v '^@@include' src/bot/webhook.sh)
