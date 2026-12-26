@@ -244,17 +244,17 @@ async function mailsPage(fid, acc, f0) {
   let ALL = [], FL = [], FP = {}, showHid = false, cur = fid || "", pos = 0, total = 0, gen = 0, st = { g: "" }, Q = "", qt = 0, busy = false, IO = null;
   const F = { u: false, a: false, fr: "", d: 0, all: false };
   const fAct = () => !!(F.u || F.a || F.fr || F.d || F.all || F.td);
-  // Вкладки над «Входящими»: все, от людей (p), рассылки (n), непрочитанные (u)
-  let TF = f0 && f0.p ? "p" : "", TC = null;
+  // Вкладки над «Входящими»: все, рассылки (n), непрочитанные (u)
+  let TF = f0 && f0.u ? "u" : "", TC = null;
   if (f0 && f0.td) F.td = true;
   const inb = () => frole(fo()) === "inbox";
   const qf = () => (fAct() || (TF && inb()) ? { f: Object.assign({}, F, TF && inb() ? { [TF]: true } : {}) } : {});
   const mtabs = () => {
     const old = box.querySelector(".mtabs");
     if (!inb() || Q) { if (old) old.remove(); return; }
-    const un = (ALL.find((x) => x.role === "inbox") || {}).unread || 0, c = TC === null ? {} : { p: TC, n: Math.max(0, un - TC) };
+    const un = (ALL.find((x) => x.role === "inbox") || {}).unread || 0, nl = TC === null ? 0 : Math.max(0, un - TC);
     const d = document.createElement("div"); d.className = "mtabs"; d.setAttribute("role", "tablist");
-    d.innerHTML = [["", "Все", W3 ? 0 : TF ? fo().total || 0 : total], ["p", "Люди", c.p], ["n", "Рассылки", c.n], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
+    d.innerHTML = [["", "Все", W3 ? 0 : TF ? fo().total || 0 : total], ["n", "Рассылки", nl], ["u", "Непрочитанные", un]].map((x) => '<button role="tab" data-tf="' + x[0] + '" aria-selected="' + (TF === x[0]) + '" class="' + (TF === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? "<i>" + (x[2] > 99 ? "99+" : x[2]) + "</i>" : "") + "</button>").join("");
     // Числа не изменились — вкладки не трогаем
     if (old && old.innerHTML === d.innerHTML) return;
     const sl = old ? old.scrollLeft : 0; if (old) old.replaceWith(d); else box.querySelector("h2").insertAdjacentElement("afterend", d);
@@ -566,7 +566,7 @@ async function mailsPage(fid, acc, f0) {
       total = r.total;
       if (!pos) { box.innerHTML = "<h2></h2>"; box.appendChild(bar); head(); mtabs(); }
       const old = box.querySelector("#mm"); if (old) old.remove();
-      if (!r.list.length && !pos && (Q || fAct() || (TF && inb()))) box.insertAdjacentHTML("beforeend", (TF && inb() && !Q && !fAct() ? empty("check", TF === "u" ? "Всё прочитано" : TF === "p" ? "Писем от людей нет" : "Рассылок нет", "Остальные письма — на вкладке «Все».", "", "empty-inbox") : empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search")));
+      if (!r.list.length && !pos && (Q || fAct() || (TF && inb()))) box.insertAdjacentHTML("beforeend", (TF && inb() && !Q && !fAct() ? empty("check", TF === "u" ? "Всё прочитано" : "Рассылок нет", "Остальные письма — на вкладке «Все».", "", "empty-inbox") : empty("search", "Ничего не найдено", "Попробуйте другое слово или другую папку.", "", "empty-search")));
       else if (!r.list.length && !pos) {
         const rl = frole(f), bn = binOf(rl);
         box.insertAdjacentHTML("beforeend", '<div class="fempty' + (bn ? " clean" : "") + '">' + empty(FICON[rl] || "in", rl === "trash" ? "Корзина пуста" : rl === "junk" ? "Спама нет" : "Здесь пусто",
@@ -615,37 +615,6 @@ async function mailsPage(fid, acc, f0) {
   }) || acts();
   // Кнопки при наведении: ответить, прочитано, в архив, удалить
   const acts = () => { if (W3 && !TOUCH && !["trash", "junk", "sent", "drafts"].includes(frole(fo()))) rowActs(box, { folders: ALL }, () => open(cur), () => { total--; pos--; head(); }); };
-  // Несколько писем одного отправителя за день — одной строкой «ещё N»; раскрывается по нажатию
-  const GO = new Set();
-  let GR = 0;
-  const group = () => {
-    GR = 0; gob.disconnect();
-    box.querySelectorAll(".mgn").forEach((x) => x.remove());
-    box.querySelectorAll(".ml.gh, .ml.gk").forEach((x) => x.classList.remove("gh", "gk"));
-    if (!isTo() && !Q && cur !== "@flagged") {
-      const secs = []; let k = "", s = null;
-      box.querySelectorAll(".mgrp, .ml[data-mid]").forEach((x) => {
-        if (x.classList.contains("mgrp")) { k = x.textContent; s = null; return; }
-        if (x.classList.contains("out") || !x.dataset.fe) return;
-        if (!s) secs.push(s = { k, m: new Map() });
-        s.m.set(x.dataset.fe, (s.m.get(x.dataset.fe) || []).concat(x));
-      });
-      secs.forEach((s2) => s2.m.forEach((L, fe) => {
-        if (L.length < 2) return;
-        const key = s2.k + "|" + fe, on = GO.has(key), top = L[0], un = L.slice(1).filter((x) => x.classList.contains("new")).length;
-        let at = top;
-        L.slice(1).forEach((x) => { at.after(x); at = x; x.classList.add(on ? "gk" : "gh"); });
-        const b = document.createElement("button"); b.className = "mgn" + (un ? " new" : ""); b.type = "button"; b.setAttribute("aria-expanded", String(on));
-        b.innerHTML = (on ? "свернуть" : "ещё " + (L.length - 1)) + ic("chev"); b.title = on ? "Свернуть письма отправителя" : "Показать все письма этого отправителя за день";
-        b.onclick = (ev) => { ev.stopPropagation(); hap("s"); if (on) GO.delete(key); else GO.add(key); group(); };
-        ["pointerdown", "mousedown"].forEach((t) => b.addEventListener(t, (ev) => ev.stopPropagation()));
-        (top.querySelector(".mf>span:first-child") || top).after(b);
-      }));
-    }
-    gob.observe(box, { childList: true });
-  };
-  const gob = new MutationObserver(() => { if (!GR) GR = requestAnimationFrame(group); });
-  gob.observe(box, { childList: true });
   let lastK = "";
   const open = (id) => {
     if (rd && id !== cur) { if (rd.dataset.mid && rd.close) rd.close(); else paneHome(rd); }

@@ -588,7 +588,7 @@ function bindMails(root, onGone, role, o) {
       closed: () => r.classList.remove("sel"),
       pick: o.sel ? () => o.sel.toggle(r) : null,
       // Соседнее письмо в списке: d = 1 — ниже, -1 — выше
-      sib: (d) => { let x = r; do { x = d > 0 ? x.nextElementSibling : x.previousElementSibling; } while (x && !(x.classList.contains("ml") && x.dataset.mid && !x.classList.contains("gh"))); return x && x.isConnected ? x : null; },
+      sib: (d) => { let x = r; do { x = d > 0 ? x.nextElementSibling : x.previousElementSibling; } while (x && !(x.classList.contains("ml") && x.dataset.mid)); return x && x.isConnected ? x : null; },
     };
     // Перетащить на папку (компьютер): выбранные письма или это одно
     if (o.drag) {
@@ -1448,7 +1448,7 @@ async function vMy() {
     $("#mynews").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) newsPage(d.news.id); };
   }
   if ($("#mcgo")) $("#mcgo").onclick = (ev) => { ev.stopPropagation(); mailsPage(); };
-  if ($("#mcun")) $("#mcun").onclick = (ev) => { ev.stopPropagation(); mailsPage("", undefined, { p: true }); };
+  if ($("#mcun")) $("#mcun").onclick = (ev) => { ev.stopPropagation(); mailsPage("", undefined, { u: true }); };
   if ($("#mctdb")) $("#mctdb").onclick = (ev) => { ev.stopPropagation(); mailsPage("", undefined, { td: true }); };
   if ($("#mcsp")) $("#mcsp").onclick = (ev) => { ev.stopPropagation(); spaceSheet(d, f, ax); };
   countUp(M);
