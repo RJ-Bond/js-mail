@@ -80,7 +80,18 @@
 .evt .ev{position:relative}
 .evt .ev>.i::before{content:"";position:absolute;z-index:-1;left:50%;top:-40px;height:40px;width:2px;margin-left:-1px;background:var(--line)}
 .evt{overflow:hidden}.evt .ev:first-child>.i::before{display:none}
-.evgl{margin:6px 0 10px;max-height:260px;overflow:auto}.evgl div{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.evgl time{color:var(--mute);flex:none}.evgl span{min-width:0;overflow-wrap:anywhere}
+.evgl{margin:0 0 10px;max-height:280px;overflow:auto}
+.evgl>div{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.evgl>div:first-child{border-top:0}
+.evgl .t{flex:1;min-width:0}.evgl b{display:block;font-weight:600;overflow-wrap:anywhere}.evgl small{display:block;color:var(--mute);font-size:12.5px}.evgl time{color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+.evgh{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-weight:600;font-size:14px}.evgh .ico{width:17px;height:17px;color:var(--mute)}
+.evfl{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--mute) 12%,var(--card));color:var(--mute);font-size:17px;line-height:1}.evgl .evfl .flg,.evpl .evfl .flg{font-size:1.15em}.evfl .ico{width:18px;height:18px}.evfl .flg{margin:0}
+.evpl{display:flex;align-items:center;gap:14px;padding:13px 14px;margin:14px 0 6px;border-radius:18px;background:color-mix(in srgb,var(--c,var(--in)) 8%,var(--card));border:1px solid var(--line)}
+.evpl .evfl{width:50px;height:50px;font-size:25px;background:var(--card);box-shadow:0 0 0 1px var(--line)}.evpl .evfl>.ico{width:24px;height:24px}
+.evpl .t{flex:1;min-width:0}.evpl b{display:block;font-size:16px;overflow-wrap:anywhere}.evpl small{display:block;color:color-mix(in srgb,var(--mute) 80%,var(--ink));font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}.evpl .lgc{flex:none}
+.evrs .k{display:inline-flex;align-items:center;gap:9px;flex:none}.evrs .k .ico{width:18px;height:18px;color:var(--mute)}
+.evip{display:inline-flex;align-items:center;gap:7px;width:auto;min-height:0;margin:0;padding:5px 9px;border:0;border-radius:9px;box-shadow:none;background:color-mix(in srgb,var(--mute) 12%,transparent);color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}.evip .ico{width:15px;height:15px;color:var(--mute);margin:0}
+.evbt:empty{display:none}
+.flg svg{display:inline-block;width:1.44em;height:.96em;border-radius:.16em;vertical-align:-.1em;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 /* Обложки разделов настроек */
 .cvr,.cftl{--sc:var(--sl)}[data-tone=dark] .cvr,[data-tone=dark] .cftl{--sc:var(--sd)}
 .card.cvr{position:relative;overflow:hidden;display:flex;align-items:center;gap:20px;padding:24px 26px;background:linear-gradient(100deg,color-mix(in srgb,var(--sc) 15%,var(--card)),color-mix(in srgb,var(--sc) 5%,var(--card)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 20%,transparent)}
@@ -186,3 +197,4 @@
 }
 /* Телефон: последние кнопки не прячутся под нижним меню и круглой кнопкой */
 @media (max-width:899px){body.admm #main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}}
+:root[data-theme=dark] .evf button.on .cnt{background:rgba(0,0,0,.45);color:#fff;opacity:1}

@@ -71,6 +71,6 @@ function atkFrom(ips) {
   for (const x of L) { const m = x.cc ? [0, x.cc] : /title="([A-Z]{2})"/.exec(flag(x.org)); if (m) cn[m[1]] = (cn[m[1]] || 0) + 1; else unk++; }
   const A = Object.entries(cn).sort((a, b) => b[1] - a[1]), top = A.slice(0, 5), rest = A.slice(5).reduce((a, x) => a + x[1], 0), mx = Math.max(1, rest, unk, ...top.map((x) => x[1])), vp = L.filter((x) => x.k).length;
   const row = (t, n, mu) => '<div class="crw' + (mu ? " mu" : "") + '"><span>' + t + "</span><b>" + n + '</b><i><u style="width:' + ((n / mx) * 100).toFixed(1) + '%"></u></i></div>';
-  return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flag("a." + x[0].toLowerCase()) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
+  return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flagCc(x[0]) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
     (vp ? '<div class="crv">' + ic("shield") + "<span>VPN и дата-центры: <b>" + vp + " из " + L.length + "</b></span></div>" : "") : '<div class="muted">Никто не заблокирован.</div>') + "</div>";
 }

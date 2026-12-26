@@ -181,7 +181,7 @@ web_events() {
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
     o=$(ip_org_get "$b")
     ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw}')"
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw, via: $v, n: ($n | tonumber? // 1)}')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)
@@ -207,7 +207,21 @@ web_events() {
   # Перезагрузка
   ts=$(( now - $(cut -d. -f1 /proc/uptime) ))
   ev_add "$ts" "🔄" "Сервер запущен" "после перезагрузки" "" info
-  printf '%s' "$ev" | jq -Rnc '[inputs | split("\u001f") | {ts: (.[0] | tonumber), icon: .[1], title: .[2], sub: .[3], go: .[4], kind: .[5]} + ((.[6] // "") | if . == "" then {} else (try fromjson catch {}) end)]
+  # Страна, провайдер и «VPN или дата-центр» — по базе на сервере, одним запросом на все адреса; базы нет — страна из запомненных
+  local geo=""
+  mapfile -t rlip < <(grep -oE '"ip":"[0-9A-Fa-f:.]+"' <<<"$ev" | cut -d'"' -f4 | sort -u | head -n 80)
+  if (( ${#rlip[@]} )); then
+    geo=$(geo_lookup "${rlip[@]}")
+    if [[ -z "$geo" && -r "$IP_CC_CACHE" ]]; then
+      for b in "${rlip[@]}"; do
+        c=$(awk -F'\t' -v n="$(ip_net "$b")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE") || c=""
+        [[ -z "$c" ]] || geo+="$b"$'\t'"$c"$'\t-\t-\t-\n'
+      done
+    fi
+  fi
+  printf '%s' "$ev" | jq -Rnc --arg g "$geo" '[inputs | split("\u001f") | {ts: (.[0] | tonumber), icon: .[1], title: .[2], sub: .[3], go: .[4], kind: .[5]} + ((.[6] // "") | if . == "" then {} else (try fromjson catch {}) end)]
+    | ($g | split("\n") | map(split("\t") | select(length > 4) | map(if . == "-" then "" else . end) | {key: .[0], value: {cc: .[1], k: .[3], org: .[4]}}) | from_entries) as $G
+    | map($G[.ip // ""] as $x | if $x == null then . else . + ({cc: $x.cc, k: $x.k, org: (if (.org // "") != "" then .org else $x.org end)} | with_entries(select(.value != ""))) end)
     | sort_by(-.ts) | .[:60] | {events: .}'
 }
 

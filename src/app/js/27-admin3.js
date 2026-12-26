@@ -109,7 +109,7 @@ function evGroup(list) {
     if (p && p.key === key && !x.nw && !p.nw && day(p.ts) === day(x.ts)) p.grp.push(x); else out.push(Object.assign({}, x, { key: key, ek: x.ts + "|" + x.title, grp: [x] }));
   }
   return out.map((g) => { const n = g.grp.length; if (n < 2) return g;
-    if (g.key === "ban") { g.title = "Заблокировано " + n + " IP"; g.sub = g.grp.map((x) => x.ip || "").filter(Boolean).slice(0, 3).join(", ") + (n > 3 ? " и ещё " + (n - 3) : ""); g.ip = ""; g.org = ""; if (g.grp.some((x) => x.kind === "bad")) g.kind = "bad"; }
+    if (g.key === "ban") { g.title = "Заблокировано " + n + " IP"; g.sub = g.grp.map((x) => x.ip || "").filter(Boolean).slice(0, 3).join(", ") + (n > 3 ? " и ещё " + (n - 3) : ""); g.ip = ""; g.org = ""; g.cc = ""; if (g.grp.some((x) => x.kind === "bad")) g.kind = "bad"; }
     else g.sub = n + " " + plural(n, "раз", "раза", "раз") + (g.sub ? " · " + g.sub : "");
     return g; });
 }

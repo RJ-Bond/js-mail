@@ -24,19 +24,24 @@ function wmSwitch(d) {
 }
 let EVSEL = "", EVH = 0;
 const EVKN = { bad: "Проблема", warn: "Внимание", ok: "Успешно", info: "Сведения", adm: "Действие администратора" };
+const evRow = (i, k, v) => '<div class="row"><span class="k">' + ic(i) + k + '</span><span class="v">' + v + "</span></div>";
 // Подробности события: на компьютере — панелью справа, на телефоне — листом снизу
 function evDetail(x) {
   const dt = new Date(x.ts * 1000);
   return '<div class="evd"><div class="evdh"><span class="tic big" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div><span class="pill ' + (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "") + '">' + e(EVKN[x.kind] || "Событие") + "</span>" +
     (x.nw ? ' <span class="pill warn">новое место</span>' : "") + "<h3>" + e(x.title) + "</h3></div></div>" +
-    (x.sub ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
-    '<div class="row"><span class="k">Когда</span><span class="v">' + String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts) + "</span></div>" +
-    (x.ip ? '<div class="row"><span class="k">IP</span><span class="v mono">' + e(x.ip) + "</span></div>" : "") +
-    (x.org ? '<div class="row"><span class="k">Провайдер</span><span class="v">' + flag(x.org) + e(x.org) + "</span></div>" : "") +
-    (x.grp && x.grp.length > 1 ? '<div class="evgl">' + x.grp.slice(0, 30).map((y) => "<div><time>" + hhmm(new Date(y.ts * 1000)) + "</time><span>" + e(y.ip ? y.ip + (y.org ? " · " + y.org : "") : y.sub || y.title) + "</span></div>").join("") + "</div>" : "") +
+    (x.sub && !x.via ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
+    // Откуда: флаг и страна крупно, под ними провайдер; рядом — если это адрес VPN или дата-центра
+    (x.ip && (x.cc || x.org) ? '<div class="evpl"><span class="evfl">' + (evFlag(x) || ic("globe")) + '</span><div class="t"><b>' + e(ccName(x) || x.org) + "</b>" + (x.org && ccName(x) ? "<small>" + e(x.org) + "</small>" : "") + "</div>" + lgVpn(x) + "</div>" : "") +
+    '<div class="evrs">' + evRow("clock", "Когда", String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts)) +
+    (x.via ? evRow(/IMAP|POP3/.test(x.via) ? "phone" : /SMTP/.test(x.via) ? "send" : "globe", "Чем", e(x.via[0].toUpperCase() + x.via.slice(1))) : "") +
+    (x.n > 1 && !(x.grp && x.grp.length > 1) ? evRow("refresh", "Входов за сутки", String(x.n)) : "") +
+    (x.ip ? evRow("pin", "IP", '<button type="button" class="evip mono" data-cp="' + e(x.ip) + '" aria-label="Скопировать IP" title="Скопировать">' + e(x.ip) + ic("copy") + "</button>") : "") + "</div>" +
+    (x.grp && x.grp.length > 1 ? '<div class="evgh">' + ic("list") + (x.via ? "Все входы" : "Все события") + ' <span class="cnt">' + x.grp.length + '</span></div><div class="evgl">' + x.grp.slice(0, 30).map((y) => {
+      const pl = y.ip ? [ccName(y), y.org].filter(Boolean).join(" · ") : "";
+      return '<div><span class="evfl">' + (evFlag(y) || ic(y.ip ? "globe" : EVI[y.icon] || "more")) + '</span><span class="t"><b>' + e(pl || y.ip || y.sub || y.title) + "</b>" + (pl ? "<small>" + e(y.ip) + "</small>" : "") + "</span><time>" + hhmm(new Date(y.ts * 1000)) + "</time></div>"; }).join("") + "</div>" : "") +
     (x.nw ? '<div class="syh">' + ic("zap") + "<span>С этого места в ящик ещё не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</span></div>" : "") +
-    '<div class="btns">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
-    (x.ip ? '<button class="sec" data-cp="' + e(x.ip) + '">' + ic("copy") + "IP</button>" : "") +
+    '<div class="btns evbt">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
     (x.icon === "🔐" ? '<button class="sec" data-bot="e/logins">' + ic("lock") + "Входы за сутки</button>" : "") +
     (x.icon === "🛡" || x.nw ? '<button class="sec" data-bot="e/unban">' + ic("shield") + "Блокировки</button>" : "") + "</div></div>";
 }
@@ -66,7 +71,7 @@ async function vEvents() {
   GR.forEach((x, i) => {
     const dn = dayName(x.ts);
     if (dn !== cur) { if (cur) f += "</div>"; f += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
-    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
+    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + evFlag(x) + e(evSub(x)) + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
   });
   if (cur) f += "</div>";
   f += '<div class="btns"><button class="sec" id="evrep">' + ic("list") + "Отчёт за месяц</button></div>";
@@ -132,7 +137,7 @@ const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь �
 const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b>" + (k <= 0 ? "" : "<small>" + (k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"); };
 const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
 // Строка входа — две строки: что и откуда; остальное (IP, метки, блокировка) раскрывается нажатием
-const lgFlag = (x) => (x.cc && flag("a." + x.cc.toLowerCase())) || ic(x.inn ? "server" : "globe");
+const lgFlag = (x) => flagCc(x.cc) || ic(x.inn ? "server" : "globe");
 const lgMk = (c, t) => '<i class="lgm ' + c + '">' + t + "</i>";
 const lgMarks = (x) => (x.bl ? lgMk("bad", "в блоке") : "") + (x.nw ? lgMk("warn", "новое") : "") + (x.k ? lgMk("", "VPN") : "") + (x.me ? lgMk("ok", "вы") : "");
 const lgRow = (cls, icn, name, x, right, body) => '<details class="lgd ' + cls + '"><summary><span class="tic">' + icn + '</span><div class="t"><div class="a"><span class="lgnm">' + name + "</span>" + lgMarks(x) + '</div><div class="lgp">' + lgFlag(x) + "<span>" + (x.inn ? "через сам сервер" : lgPlace(x) || e(x.ip)) + '</span></div></div><div class="lgx">' + lgWhen(x) + right + "</div>" + ic("chev", "chev") + '</summary><div class="lgbd">' + body + "</div></details>";

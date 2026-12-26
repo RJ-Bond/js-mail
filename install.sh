@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.88"
+JS_VERSION="1.36.89"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -8617,7 +8617,18 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 .evt .ev{position:relative}
 .evt .ev>.i::before{content:"";position:absolute;z-index:-1;left:50%;top:-40px;height:40px;width:2px;margin-left:-1px;background:var(--line)}
 .evt{overflow:hidden}.evt .ev:first-child>.i::before{display:none}
-.evgl{margin:6px 0 10px;max-height:260px;overflow:auto}.evgl div{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.evgl time{color:var(--mute);flex:none}.evgl span{min-width:0;overflow-wrap:anywhere}
+.evgl{margin:0 0 10px;max-height:280px;overflow:auto}
+.evgl>div{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.evgl>div:first-child{border-top:0}
+.evgl .t{flex:1;min-width:0}.evgl b{display:block;font-weight:600;overflow-wrap:anywhere}.evgl small{display:block;color:var(--mute);font-size:12.5px}.evgl time{color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+.evgh{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-weight:600;font-size:14px}.evgh .ico{width:17px;height:17px;color:var(--mute)}
+.evfl{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--mute) 12%,var(--card));color:var(--mute);font-size:17px;line-height:1}.evgl .evfl .flg,.evpl .evfl .flg{font-size:1.15em}.evfl .ico{width:18px;height:18px}.evfl .flg{margin:0}
+.evpl{display:flex;align-items:center;gap:14px;padding:13px 14px;margin:14px 0 6px;border-radius:18px;background:color-mix(in srgb,var(--c,var(--in)) 8%,var(--card));border:1px solid var(--line)}
+.evpl .evfl{width:50px;height:50px;font-size:25px;background:var(--card);box-shadow:0 0 0 1px var(--line)}.evpl .evfl>.ico{width:24px;height:24px}
+.evpl .t{flex:1;min-width:0}.evpl b{display:block;font-size:16px;overflow-wrap:anywhere}.evpl small{display:block;color:color-mix(in srgb,var(--mute) 80%,var(--ink));font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}.evpl .lgc{flex:none}
+.evrs .k{display:inline-flex;align-items:center;gap:9px;flex:none}.evrs .k .ico{width:18px;height:18px;color:var(--mute)}
+.evip{display:inline-flex;align-items:center;gap:7px;width:auto;min-height:0;margin:0;padding:5px 9px;border:0;border-radius:9px;box-shadow:none;background:color-mix(in srgb,var(--mute) 12%,transparent);color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}.evip .ico{width:15px;height:15px;color:var(--mute);margin:0}
+.evbt:empty{display:none}
+.flg svg{display:inline-block;width:1.44em;height:.96em;border-radius:.16em;vertical-align:-.1em;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 /* Обложки разделов настроек */
 .cvr,.cftl{--sc:var(--sl)}[data-tone=dark] .cvr,[data-tone=dark] .cftl{--sc:var(--sd)}
 .card.cvr{position:relative;overflow:hidden;display:flex;align-items:center;gap:20px;padding:24px 26px;background:linear-gradient(100deg,color-mix(in srgb,var(--sc) 15%,var(--card)),color-mix(in srgb,var(--sc) 5%,var(--card)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 20%,transparent)}
@@ -8723,6 +8734,7 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 }
 /* Телефон: последние кнопки не прячутся под нижним меню и круглой кнопкой */
 @media (max-width:899px){body.admm #main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}}
+:root[data-theme=dark] .evf button.on .cnt{background:rgba(0,0,0,.45);color:#fff;opacity:1}
 /* ---------- Профиль: обложка, плитки, место, график, щит, визитка, достижения ---------- */
 #pzh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 22px;align-items:center;padding:26px 28px}
 #pzh::after{z-index:0}
@@ -10941,7 +10953,9 @@ Object.assign(EN, {
   "Наведите камеру телефона — ваше имя и адрес сохранятся в контактах.": "Point your phone camera — your name and address will be saved to contacts.", "Письма по месяцам": "Mail by month" });
 Object.assign(EN, ENDW);
 Object.assign(EN, { "Как подписывать письма": "Name on your emails", "Новый почтовый ящик": "New mailbox", "Свободны:": "Available:", "У меня уже есть ящик": "I already have a mailbox", "Ящик создастся сразу — логин и пароль покажу здесь и пришлю в бот": "The mailbox is created right away — the sign-in details appear here and in the bot", "Заявку подтвердит администратор — ответ придёт в бот MAX": "An administrator approves the request — the answer arrives in the MAX bot", "привязать его к MAX — подтвердит администратор": "link it to MAX — an administrator confirms", "Ящики выдаются по приглашению": "Mailboxes are by invitation" });
+Object.assign(EN, { "Все входы": "All sign-ins", "Все события": "All events", "Чем": "Via", "Входов за сутки": "Sign-ins in 24 hours", "Скопировать IP": "Copy IP", "Почтовая программа (IMAP)": "Mail app (IMAP)", "Почтовая программа (POP3)": "Mail app (POP3)", "Отправка писем (SMTP)": "Sending mail (SMTP)", "Веб / JMAP": "Web / JMAP", "Фильтры (Sieve)": "Filters (Sieve)" });
 const ENR = [
+  [/^(\d+) раза? · (.+)$/, (m, n, x) => n + " times · " + enTr(x)], [/^Заявка: (.+ → .+)$/, "Request: $1"],
   [/^Здравствуйте, (.+)!$/, "Hello, $1!"], [/^Почта (@.+) — ящик за минуту$/, "Mail $1 — a mailbox in a minute"],
   [/^(\d+) новое место$/, "$1 new place"], [/^Последний бэкап (.+)$/, (m, x) => "Last backup " + enTr(x)], [/^Расписание: каждый день в (.+)\.$/, "Schedule: daily at $1."], [/^(\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б), новых данных (\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б)$/, (m, a, u, b, v) => a + " " + ENU[u] + ", new data " + b + " " + ENU[v]],
   [/^(\d\d\.\d\d): (нет данных|ещё впереди|копии нет|следующая копия в|копия в) ?(\d\d:\d\d)?(?:, (\d+(?:[.,]\d+)?) (ГБ|МБ|КБ|Б))?$/, (m, d, k, t, n, u) => d + ": " + { "нет данных": "no data", "ещё впереди": "still ahead", "копии нет": "no copy", "следующая копия в": "next copy at ", "копия в": "copy at " }[k] + (t || "") + (n ? ", " + n + " " + ENU[u] : "")],
@@ -12347,19 +12361,24 @@ function wmSwitch(d) {
 }
 let EVSEL = "", EVH = 0;
 const EVKN = { bad: "Проблема", warn: "Внимание", ok: "Успешно", info: "Сведения", adm: "Действие администратора" };
+const evRow = (i, k, v) => '<div class="row"><span class="k">' + ic(i) + k + '</span><span class="v">' + v + "</span></div>";
 // Подробности события: на компьютере — панелью справа, на телефоне — листом снизу
 function evDetail(x) {
   const dt = new Date(x.ts * 1000);
   return '<div class="evd"><div class="evdh"><span class="tic big" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div><span class="pill ' + (x.kind === "bad" ? "bad" : x.kind === "warn" ? "warn" : x.kind === "ok" ? "ok" : "") + '">' + e(EVKN[x.kind] || "Событие") + "</span>" +
     (x.nw ? ' <span class="pill warn">новое место</span>' : "") + "<h3>" + e(x.title) + "</h3></div></div>" +
-    (x.sub ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
-    '<div class="row"><span class="k">Когда</span><span class="v">' + String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts) + "</span></div>" +
-    (x.ip ? '<div class="row"><span class="k">IP</span><span class="v mono">' + e(x.ip) + "</span></div>" : "") +
-    (x.org ? '<div class="row"><span class="k">Провайдер</span><span class="v">' + flag(x.org) + e(x.org) + "</span></div>" : "") +
-    (x.grp && x.grp.length > 1 ? '<div class="evgl">' + x.grp.slice(0, 30).map((y) => "<div><time>" + hhmm(new Date(y.ts * 1000)) + "</time><span>" + e(y.ip ? y.ip + (y.org ? " · " + y.org : "") : y.sub || y.title) + "</span></div>").join("") + "</div>" : "") +
+    (x.sub && !x.via ? '<div class="evds">' + e(x.sub) + "</div>" : "") +
+    // Откуда: флаг и страна крупно, под ними провайдер; рядом — если это адрес VPN или дата-центра
+    (x.ip && (x.cc || x.org) ? '<div class="evpl"><span class="evfl">' + (evFlag(x) || ic("globe")) + '</span><div class="t"><b>' + e(ccName(x) || x.org) + "</b>" + (x.org && ccName(x) ? "<small>" + e(x.org) + "</small>" : "") + "</div>" + lgVpn(x) + "</div>" : "") +
+    '<div class="evrs">' + evRow("clock", "Когда", String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0") + " в " + hhmm(dt) + " · " + ago(x.ts)) +
+    (x.via ? evRow(/IMAP|POP3/.test(x.via) ? "phone" : /SMTP/.test(x.via) ? "send" : "globe", "Чем", e(x.via[0].toUpperCase() + x.via.slice(1))) : "") +
+    (x.n > 1 && !(x.grp && x.grp.length > 1) ? evRow("refresh", "Входов за сутки", String(x.n)) : "") +
+    (x.ip ? evRow("pin", "IP", '<button type="button" class="evip mono" data-cp="' + e(x.ip) + '" aria-label="Скопировать IP" title="Скопировать">' + e(x.ip) + ic("copy") + "</button>") : "") + "</div>" +
+    (x.grp && x.grp.length > 1 ? '<div class="evgh">' + ic("list") + (x.via ? "Все входы" : "Все события") + ' <span class="cnt">' + x.grp.length + '</span></div><div class="evgl">' + x.grp.slice(0, 30).map((y) => {
+      const pl = y.ip ? [ccName(y), y.org].filter(Boolean).join(" · ") : "";
+      return '<div><span class="evfl">' + (evFlag(y) || ic(y.ip ? "globe" : EVI[y.icon] || "more")) + '</span><span class="t"><b>' + e(pl || y.ip || y.sub || y.title) + "</b>" + (pl ? "<small>" + e(y.ip) + "</small>" : "") + "</span><time>" + hhmm(new Date(y.ts * 1000)) + "</time></div>"; }).join("") + "</div>" : "") +
     (x.nw ? '<div class="syh">' + ic("zap") + "<span>С этого места в ящик ещё не входили. Если это не владелец ящика — заблокируйте IP и смените пароль.</span></div>" : "") +
-    '<div class="btns">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
-    (x.ip ? '<button class="sec" data-cp="' + e(x.ip) + '">' + ic("copy") + "IP</button>" : "") +
+    '<div class="btns evbt">' + (x.go ? '<button data-eg="' + e(x.go) + '">' + ic("chev") + (x.go === "people" ? "К заявкам" : "Открыть") + "</button>" : "") +
     (x.icon === "🔐" ? '<button class="sec" data-bot="e/logins">' + ic("lock") + "Входы за сутки</button>" : "") +
     (x.icon === "🛡" || x.nw ? '<button class="sec" data-bot="e/unban">' + ic("shield") + "Блокировки</button>" : "") + "</div></div>";
 }
@@ -12389,7 +12408,7 @@ async function vEvents() {
   GR.forEach((x, i) => {
     const dn = dayName(x.ts);
     if (dn !== cur) { if (cur) f += "</div>"; f += '<div class="day">' + dn + '</div><div class="card evt">'; cur = dn; }
-    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + (x.org ? flag(x.org) : "") + (x.sub ? e(x.sub) : "") + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
+    f += '<div class="ev k-' + e(x.kind || "info") + (x.nw ? " nwp" : "") + '" data-ei="' + i + '" tabindex="0"><span class="i ' + e(x.kind) + '" style="--c:' + EVC(x) + '">' + ic(EVI[x.icon] || "more") + '</span><div class="t"><div>' + e(x.title) + (x.nw ? ' <span class="pill warn">новое место</span>' : "") + '</div><div class="muted">' + evFlag(x) + e(evSub(x)) + '</div></div><time>' + hhmm(new Date(x.ts * 1000)) + "</time>" + ic("chev", "chev") + "</div>";
   });
   if (cur) f += "</div>";
   f += '<div class="btns"><button class="sec" id="evrep">' + ic("list") + "Отчёт за месяц</button></div>";
@@ -12455,7 +12474,7 @@ const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь �
 const lgWhen = (x) => { const dt = new Date(x.ts * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0); const k = Math.ceil((t0 - dt) / 864e5); return "<b>" + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") + "</b>" + (k <= 0 ? "" : "<small>" + (k === 1 ? "вчера" : String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0")) + "</small>"); };
 const LGBL = '<span class="lgc bad">' + '%i<b>заблокирован</b></span>';
 // Строка входа — две строки: что и откуда; остальное (IP, метки, блокировка) раскрывается нажатием
-const lgFlag = (x) => (x.cc && flag("a." + x.cc.toLowerCase())) || ic(x.inn ? "server" : "globe");
+const lgFlag = (x) => flagCc(x.cc) || ic(x.inn ? "server" : "globe");
 const lgMk = (c, t) => '<i class="lgm ' + c + '">' + t + "</i>";
 const lgMarks = (x) => (x.bl ? lgMk("bad", "в блоке") : "") + (x.nw ? lgMk("warn", "новое") : "") + (x.k ? lgMk("", "VPN") : "") + (x.me ? lgMk("ok", "вы") : "");
 const lgRow = (cls, icn, name, x, right, body) => '<details class="lgd ' + cls + '"><summary><span class="tic">' + icn + '</span><div class="t"><div class="a"><span class="lgnm">' + name + "</span>" + lgMarks(x) + '</div><div class="lgp">' + lgFlag(x) + "<span>" + (x.inn ? "через сам сервер" : lgPlace(x) || e(x.ip)) + '</span></div></div><div class="lgx">' + lgWhen(x) + right + "</div>" + ic("chev", "chev") + '</summary><div class="lgbd">' + body + "</div></details>";
@@ -13224,7 +13243,7 @@ const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad"
 function evLine(x, fresh) {
   return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ek) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
     // Детали — одной строкой ниже, «новое место» — отдельной меткой
-    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + (x.org ? flag(x.org) : "") + e(x.sub || "") + "</span></div>" : "") + "</div></div>";
+    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
   const ev = evGroup(list).slice(0, n), seen = old ? new Set(old) : null;
@@ -13251,12 +13270,50 @@ function evLive() {
     } catch (x) { /* тихо: попробуем в следующий раз */ }
   }, 30000);
 }
-// Флаг страны по домену провайдера (mts.ru → 🇷🇺); без внешних служб, поэтому не у всех
+// Флаги рисуем сами: в Windows флагов-эмодзи нет, там вместо них буквы. Полосы: h — поперёк, v — вдоль, цифра после цвета — ширина;
+// x — скандинавский крест: поле, крест, [внутренний крест]. Кого здесь нет — эмодзи
+const FLH = { RU: "fff 0039a6 d52b1e", DE: "000 d00 ffce00", NL: "ae1c28 fff 21468b", LU: "ed2939 fff 00a1de", AT: "ed2939 fff ed2939", HU: "cd2a3e fff 436f4d", BG: "fff 00966e d62612", EE: "0072ce 000 fff", LT: "fdb913 006a44 c1272d",
+  LV: "9e3039*2 fff 9e3039*2", AM: "d90012 0033a0 f2a800", UA: "0057b7 ffd700", PL: "fff dc143c", ID: "f00 fff", MC: "ce1126 fff", ES: "aa151b f1bf00*2 aa151b", TH: "a51931 f4f5f8 2d2a4a*2 f4f5f8 a51931" };
+const FLV = { FR: "002395 fff ed2939", IT: "009246 fff ce2b37", IE: "169b62 fff ff883e", BE: "000 fdda24 ef3340", RO: "002b7f fcd116 ce1126", NG: "008751 fff 008751" };
+const FLX = { FI: "fff 003580", SE: "006aa7 fecc00", DK: "c8102e fff", NO: "ba0c2f fff 00205b", IS: "02529c fff dc1e35" };
+const flStar = (x, y, r, c) => '<path fill="' + c + '" d="M' + Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (i / 5 - 0.5), q = i % 2 ? r * 0.382 : r; return (x + q * Math.cos(a)).toFixed(2) + " " + (y + q * Math.sin(a)).toFixed(2); }).join("L") + 'z"/>';
+const FLO = {
+  JP: () => '<path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+  CH: () => '<path fill="#da291c" d="M0 0h30v20H0z"/><path fill="#fff" d="M13 4h4v4h4v4h-4v4h-4v-4H9V8h4z"/>',
+  AE: () => '<path fill="#00732f" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 6.67h30v6.66H0z"/><path d="M0 13.33h30V20H0z"/><path fill="#f00" d="M0 0h7.5v20H0z"/>',
+  CZ: () => '<path fill="#fff" d="M0 0h30v10H0z"/><path fill="#d7141a" d="M0 10h30v10H0z"/><path fill="#11457e" d="M0 0l15 10L0 20z"/>',
+  VN: () => '<path fill="#da251d" d="M0 0h30v20H0z"/>' + flStar(15, 10.4, 6, "#ff0"),
+  CN: () => '<path fill="#de2910" d="M0 0h30v20H0z"/>' + flStar(5, 5, 3, "#ffde00") + [[10, 2], [12, 4], [12, 7], [10, 9]].map((p) => flStar(p[0], p[1], 1, "#ffde00")).join(""),
+  TR: () => '<path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="10.6" cy="10" r="5" fill="#fff"/><circle cx="11.9" cy="10" r="4" fill="#e30a17"/>' + flStar(17, 10, 2.6, "#fff"),
+  GB: () => '<path fill="#012169" d="M0 0h30v20H0z"/><path d="M0 0l30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0l30 20M30 0L0 20" stroke="#c8102e" stroke-width="1.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6.6"/><path d="M15 0v20M0 10h30" stroke="#c8102e" stroke-width="4"/>',
+  US: () => '<path fill="#fff" d="M0 0h30v20H0z"/>' + Array.from({ length: 7 }, (_, i) => '<path fill="#b22234" d="M0 ' + (i * 40 / 13).toFixed(2) + "h30v" + (20 / 13).toFixed(2) + 'H0z"/>').join("") + '<path fill="#3c3b6e" d="M0 0h12.5v10.77H0z"/><g fill="#fff">' + Array.from({ length: 20 }, (_, i) => '<circle cx="' + (1.6 + (i % 5) * 2.3).toFixed(1) + '" cy="' + (1.7 + Math.floor(i / 5) * 2.45).toFixed(2) + '" r=".55"/>').join("") + "</g>",
+};
+function flagArt(c) {
+  const st = (l, v) => { const a = l.split(" ").map((x) => x.split("*")), n = a.reduce((s, x) => s + Number(x[1] || 1), 0), W = v ? 30 : 20; let o = 0;
+    return a.map((x) => { const w = W * Number(x[1] || 1) / n, r = '<rect fill="#' + x[0] + '" ' + (v ? 'x="' + o.toFixed(2) + '" height="20" width="' + (w + 0.1).toFixed(2) : 'y="' + o.toFixed(2) + '" width="30" height="' + (w + 0.1).toFixed(2)) + '"/>'; o += w; return r; }).join(""); };
+  if (FLH[c]) return st(FLH[c], false);
+  if (FLV[c]) return st(FLV[c], true);
+  if (FLX[c]) { const a = FLX[c].split(" "); return '<path fill="#' + a[0] + '" d="M0 0h30v20H0z"/><path stroke="#' + a[1] + '" stroke-width="' + (a[2] ? 5 : 4) + '" d="M10.5 0v20M0 10h30"/>' + (a[2] ? '<path stroke="#' + a[2] + '" stroke-width="2.5" d="M10.5 0v20M0 10h30"/>' : ""); }
+  return FLO[c] ? FLO[c]() : "";
+}
+function flagCc(cc) {
+  const c = String(cc || "").toUpperCase(); if (!/^[A-Z]{2}$/.test(c)) return "";
+  const a = flagArt(c);
+  return '<span class="flg" title="' + c + '">' + (a ? '<svg viewBox="0 0 30 20" aria-hidden="true">' + a + "</svg>" : String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0)))) + "</span> ";
+}
+// Флаг по домену провайдера (mts.ru → Россия), когда страна адреса неизвестна
 function flag(org) {
   const t = String(org || "").toLowerCase().split(".").pop();
   if (!/^[a-z]{2}$/.test(t) || ["io", "me", "tv", "co", "cc", "ai", "fm", "ws", "su", "to", "ly", "gg", "eu"].includes(t)) return "";
-  const c = (t === "uk" ? "gb" : t).toUpperCase();
-  return '<span class="flg" title="' + e(c) + '">' + String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0))) + "</span> ";
+  return flagCc(t === "uk" ? "gb" : t);
+}
+const evFlag = (x) => flagCc(x.cc) || flag(x.org);
+// Событие одной строкой: у входа — сколько раз, страна, провайдер и чем; IP — в подробностях
+const evVia = (v) => (/\((\w+)\)$/.exec(v || "") || [])[1] || v || "";
+function evSub(x) {
+  if (!x.via) return x.sub || "";
+  const n = (x.grp || []).length;
+  return [n > 1 ? n + " " + plural(n, "раз", "раза", "раз") : "", ccName(x), x.org || "", x.cc || x.org ? "" : x.ip, evVia(x.via)].filter(Boolean).join(" · ");
 }
 // Столбики с подсказкой: pts — [[подпись, значение]], fmt — как показать значение
 function barChart(pts, color, fmt) {
@@ -14334,7 +14391,7 @@ function evGroup(list) {
     if (p && p.key === key && !x.nw && !p.nw && day(p.ts) === day(x.ts)) p.grp.push(x); else out.push(Object.assign({}, x, { key: key, ek: x.ts + "|" + x.title, grp: [x] }));
   }
   return out.map((g) => { const n = g.grp.length; if (n < 2) return g;
-    if (g.key === "ban") { g.title = "Заблокировано " + n + " IP"; g.sub = g.grp.map((x) => x.ip || "").filter(Boolean).slice(0, 3).join(", ") + (n > 3 ? " и ещё " + (n - 3) : ""); g.ip = ""; g.org = ""; if (g.grp.some((x) => x.kind === "bad")) g.kind = "bad"; }
+    if (g.key === "ban") { g.title = "Заблокировано " + n + " IP"; g.sub = g.grp.map((x) => x.ip || "").filter(Boolean).slice(0, 3).join(", ") + (n > 3 ? " и ещё " + (n - 3) : ""); g.ip = ""; g.org = ""; g.cc = ""; if (g.grp.some((x) => x.kind === "bad")) g.kind = "bad"; }
     else g.sub = n + " " + plural(n, "раз", "раза", "раз") + (g.sub ? " · " + g.sub : "");
     return g; });
 }
@@ -14594,7 +14651,7 @@ function atkFrom(ips) {
   for (const x of L) { const m = x.cc ? [0, x.cc] : /title="([A-Z]{2})"/.exec(flag(x.org)); if (m) cn[m[1]] = (cn[m[1]] || 0) + 1; else unk++; }
   const A = Object.entries(cn).sort((a, b) => b[1] - a[1]), top = A.slice(0, 5), rest = A.slice(5).reduce((a, x) => a + x[1], 0), mx = Math.max(1, rest, unk, ...top.map((x) => x[1])), vp = L.filter((x) => x.k).length;
   const row = (t, n, mu) => '<div class="crw' + (mu ? " mu" : "") + '"><span>' + t + "</span><b>" + n + '</b><i><u style="width:' + ((n / mx) * 100).toFixed(1) + '%"></u></i></div>';
-  return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flag("a." + x[0].toLowerCase()) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
+  return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flagCc(x[0]) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
     (vp ? '<div class="crv">' + ic("shield") + "<span>VPN и дата-центры: <b>" + vp + " из " + L.length + "</b></span></div>" : "") : '<div class="muted">Никто не заблокирован.</div>') + "</div>";
 }
 // ---------- Мой ящик
@@ -25442,7 +25499,7 @@ web_events() {
     (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
     o=$(ip_org_get "$b")
     ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw}')"
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --argjson nw "$(grep -qxF -- "$b" <<<"$nlip" && echo true || echo false)" '{ip: $ip, org: $o, nw: $nw, via: $v, n: ($n | tonumber? // 1)}')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)
@@ -25468,7 +25525,21 @@ web_events() {
   # Перезагрузка
   ts=$(( now - $(cut -d. -f1 /proc/uptime) ))
   ev_add "$ts" "🔄" "Сервер запущен" "после перезагрузки" "" info
-  printf '%s' "$ev" | jq -Rnc '[inputs | split("\u001f") | {ts: (.[0] | tonumber), icon: .[1], title: .[2], sub: .[3], go: .[4], kind: .[5]} + ((.[6] // "") | if . == "" then {} else (try fromjson catch {}) end)]
+  # Страна, провайдер и «VPN или дата-центр» — по базе на сервере, одним запросом на все адреса; базы нет — страна из запомненных
+  local geo=""
+  mapfile -t rlip < <(grep -oE '"ip":"[0-9A-Fa-f:.]+"' <<<"$ev" | cut -d'"' -f4 | sort -u | head -n 80)
+  if (( ${#rlip[@]} )); then
+    geo=$(geo_lookup "${rlip[@]}")
+    if [[ -z "$geo" && -r "$IP_CC_CACHE" ]]; then
+      for b in "${rlip[@]}"; do
+        c=$(awk -F'\t' -v n="$(ip_net "$b")" '$1 == n { c = $2 } END { print c }' "$IP_CC_CACHE") || c=""
+        [[ -z "$c" ]] || geo+="$b"$'\t'"$c"$'\t-\t-\t-\n'
+      done
+    fi
+  fi
+  printf '%s' "$ev" | jq -Rnc --arg g "$geo" '[inputs | split("\u001f") | {ts: (.[0] | tonumber), icon: .[1], title: .[2], sub: .[3], go: .[4], kind: .[5]} + ((.[6] // "") | if . == "" then {} else (try fromjson catch {}) end)]
+    | ($g | split("\n") | map(split("\t") | select(length > 4) | map(if . == "-" then "" else . end) | {key: .[0], value: {cc: .[1], k: .[3], org: .[4]}}) | from_entries) as $G
+    | map($G[.ip // ""] as $x | if $x == null then . else . + ({cc: $x.cc, k: $x.k, org: (if (.org // "") != "" then .org else $x.org end)} | with_entries(select(.value != ""))) end)
     | sort_by(-.ts) | .[:60] | {events: .}'
 }
 

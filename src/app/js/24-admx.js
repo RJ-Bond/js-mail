@@ -48,7 +48,7 @@ const EVC = (x) => (x.nw || x.kind === "warn" ? "var(--warn)" : x.kind === "bad"
 function evLine(x, fresh) {
   return '<div class="li evl' + (fresh ? " fresh" : "") + (x.nw ? " nwp" : "") + '" data-ek="' + e(x.ek) + '"><span class="tic" style="--c:' + EVC(x) + '"' + (x.nw ? ' title="Вход с нового места"' : "") + ">" + ic(EVI[x.icon] || "more") + '</span><div class="t"><div class="evh"><span class="a">' + e(x.title) + "</span><time>" + ago(x.ts) + "</time></div>" +
     // Детали — одной строкой ниже, «новое место» — отдельной меткой
-    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + (x.org ? flag(x.org) : "") + e(x.sub || "") + "</span></div>" : "") + "</div></div>";
+    (x.nw || x.sub || x.org ? '<div class="muted evd">' + (x.nw ? '<span class="nwm">новое место</span>' : "") + "<span>" + evFlag(x) + e(evSub(x)) + "</span></div>" : "") + "</div></div>";
 }
 function evFeed(list, n, old) {
   const ev = evGroup(list).slice(0, n), seen = old ? new Set(old) : null;
@@ -75,12 +75,50 @@ function evLive() {
     } catch (x) { /* тихо: попробуем в следующий раз */ }
   }, 30000);
 }
-// Флаг страны по домену провайдера (mts.ru → 🇷🇺); без внешних служб, поэтому не у всех
+// Флаги рисуем сами: в Windows флагов-эмодзи нет, там вместо них буквы. Полосы: h — поперёк, v — вдоль, цифра после цвета — ширина;
+// x — скандинавский крест: поле, крест, [внутренний крест]. Кого здесь нет — эмодзи
+const FLH = { RU: "fff 0039a6 d52b1e", DE: "000 d00 ffce00", NL: "ae1c28 fff 21468b", LU: "ed2939 fff 00a1de", AT: "ed2939 fff ed2939", HU: "cd2a3e fff 436f4d", BG: "fff 00966e d62612", EE: "0072ce 000 fff", LT: "fdb913 006a44 c1272d",
+  LV: "9e3039*2 fff 9e3039*2", AM: "d90012 0033a0 f2a800", UA: "0057b7 ffd700", PL: "fff dc143c", ID: "f00 fff", MC: "ce1126 fff", ES: "aa151b f1bf00*2 aa151b", TH: "a51931 f4f5f8 2d2a4a*2 f4f5f8 a51931" };
+const FLV = { FR: "002395 fff ed2939", IT: "009246 fff ce2b37", IE: "169b62 fff ff883e", BE: "000 fdda24 ef3340", RO: "002b7f fcd116 ce1126", NG: "008751 fff 008751" };
+const FLX = { FI: "fff 003580", SE: "006aa7 fecc00", DK: "c8102e fff", NO: "ba0c2f fff 00205b", IS: "02529c fff dc1e35" };
+const flStar = (x, y, r, c) => '<path fill="' + c + '" d="M' + Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (i / 5 - 0.5), q = i % 2 ? r * 0.382 : r; return (x + q * Math.cos(a)).toFixed(2) + " " + (y + q * Math.sin(a)).toFixed(2); }).join("L") + 'z"/>';
+const FLO = {
+  JP: () => '<path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+  CH: () => '<path fill="#da291c" d="M0 0h30v20H0z"/><path fill="#fff" d="M13 4h4v4h4v4h-4v4h-4v-4H9V8h4z"/>',
+  AE: () => '<path fill="#00732f" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 6.67h30v6.66H0z"/><path d="M0 13.33h30V20H0z"/><path fill="#f00" d="M0 0h7.5v20H0z"/>',
+  CZ: () => '<path fill="#fff" d="M0 0h30v10H0z"/><path fill="#d7141a" d="M0 10h30v10H0z"/><path fill="#11457e" d="M0 0l15 10L0 20z"/>',
+  VN: () => '<path fill="#da251d" d="M0 0h30v20H0z"/>' + flStar(15, 10.4, 6, "#ff0"),
+  CN: () => '<path fill="#de2910" d="M0 0h30v20H0z"/>' + flStar(5, 5, 3, "#ffde00") + [[10, 2], [12, 4], [12, 7], [10, 9]].map((p) => flStar(p[0], p[1], 1, "#ffde00")).join(""),
+  TR: () => '<path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="10.6" cy="10" r="5" fill="#fff"/><circle cx="11.9" cy="10" r="4" fill="#e30a17"/>' + flStar(17, 10, 2.6, "#fff"),
+  GB: () => '<path fill="#012169" d="M0 0h30v20H0z"/><path d="M0 0l30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0l30 20M30 0L0 20" stroke="#c8102e" stroke-width="1.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6.6"/><path d="M15 0v20M0 10h30" stroke="#c8102e" stroke-width="4"/>',
+  US: () => '<path fill="#fff" d="M0 0h30v20H0z"/>' + Array.from({ length: 7 }, (_, i) => '<path fill="#b22234" d="M0 ' + (i * 40 / 13).toFixed(2) + "h30v" + (20 / 13).toFixed(2) + 'H0z"/>').join("") + '<path fill="#3c3b6e" d="M0 0h12.5v10.77H0z"/><g fill="#fff">' + Array.from({ length: 20 }, (_, i) => '<circle cx="' + (1.6 + (i % 5) * 2.3).toFixed(1) + '" cy="' + (1.7 + Math.floor(i / 5) * 2.45).toFixed(2) + '" r=".55"/>').join("") + "</g>",
+};
+function flagArt(c) {
+  const st = (l, v) => { const a = l.split(" ").map((x) => x.split("*")), n = a.reduce((s, x) => s + Number(x[1] || 1), 0), W = v ? 30 : 20; let o = 0;
+    return a.map((x) => { const w = W * Number(x[1] || 1) / n, r = '<rect fill="#' + x[0] + '" ' + (v ? 'x="' + o.toFixed(2) + '" height="20" width="' + (w + 0.1).toFixed(2) : 'y="' + o.toFixed(2) + '" width="30" height="' + (w + 0.1).toFixed(2)) + '"/>'; o += w; return r; }).join(""); };
+  if (FLH[c]) return st(FLH[c], false);
+  if (FLV[c]) return st(FLV[c], true);
+  if (FLX[c]) { const a = FLX[c].split(" "); return '<path fill="#' + a[0] + '" d="M0 0h30v20H0z"/><path stroke="#' + a[1] + '" stroke-width="' + (a[2] ? 5 : 4) + '" d="M10.5 0v20M0 10h30"/>' + (a[2] ? '<path stroke="#' + a[2] + '" stroke-width="2.5" d="M10.5 0v20M0 10h30"/>' : ""); }
+  return FLO[c] ? FLO[c]() : "";
+}
+function flagCc(cc) {
+  const c = String(cc || "").toUpperCase(); if (!/^[A-Z]{2}$/.test(c)) return "";
+  const a = flagArt(c);
+  return '<span class="flg" title="' + c + '">' + (a ? '<svg viewBox="0 0 30 20" aria-hidden="true">' + a + "</svg>" : String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0)))) + "</span> ";
+}
+// Флаг по домену провайдера (mts.ru → Россия), когда страна адреса неизвестна
 function flag(org) {
   const t = String(org || "").toLowerCase().split(".").pop();
   if (!/^[a-z]{2}$/.test(t) || ["io", "me", "tv", "co", "cc", "ai", "fm", "ws", "su", "to", "ly", "gg", "eu"].includes(t)) return "";
-  const c = (t === "uk" ? "gb" : t).toUpperCase();
-  return '<span class="flg" title="' + e(c) + '">' + String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0))) + "</span> ";
+  return flagCc(t === "uk" ? "gb" : t);
+}
+const evFlag = (x) => flagCc(x.cc) || flag(x.org);
+// Событие одной строкой: у входа — сколько раз, страна, провайдер и чем; IP — в подробностях
+const evVia = (v) => (/\((\w+)\)$/.exec(v || "") || [])[1] || v || "";
+function evSub(x) {
+  if (!x.via) return x.sub || "";
+  const n = (x.grp || []).length;
+  return [n > 1 ? n + " " + plural(n, "раз", "раза", "раз") : "", ccName(x), x.org || "", x.cc || x.org ? "" : x.ip, evVia(x.via)].filter(Boolean).join(" · ");
 }
 // Столбики с подсказкой: pts — [[подпись, значение]], fmt — как показать значение
 function barChart(pts, color, fmt) {
