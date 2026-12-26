@@ -97,7 +97,7 @@ bot_screen_section() {
             "$(kb_row "🚀 Применить настройки|e/ask:install" "⚠️ Перезагрузка|e/ask:reboot")") ;;
     notify) t="🔔 Оповещения"
       d="🌙 Тихие часы: ${MAX_QUIET:-выключены} · 📩 письма в MAX: ${MAX_WATCH:-нет}"
-      if [[ "${MAX_HOOK:-0}" == "1" ]]; then d+=$'\n'"⚡ События: webhook$([[ -f "$HOOK_DOWN" ]] && echo " (не работает — сейчас опрос)")"
+      if [[ "${MAX_HOOK:-0}" == "1" ]]; then d+=$'\n'"⚡ События: webhook$([[ -f "$HOOK_DOWN" ]] && echo " не работает, сейчас опрос: $(h "$(<"$HOOK_DOWN")")")"
       else d+=$'\n'"📡 События: опрос (long polling)"; fi
       rows=("$(kb_row "📩 Письма в MAX|e/watch" "🌙 Тихие часы|e/quiet")"
             "$(kb_row "🧪 Пример сообщения|job:notifytest" "$([[ "${MAX_HOOK:-0}" == "1" ]] && echo "📡 Webhook: выключить|job:hookoff" || echo "⚡ Webhook: включить|job:hookon")")") ;;

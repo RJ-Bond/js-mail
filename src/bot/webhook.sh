@@ -7,6 +7,7 @@ HOOK_ENV="$BASE_DIR/hook.env"
 HOOK_DIR="$BASE_DIR/hook"
 HOOK_NAME="js-mail-hook"
 HOOK_DOWN="$BASE_DIR/hook-down"
+HOOK_BAD="$BASE_DIR/hook-bad"     # сколько проверок подряд не прошло
 HOOK_TYPES='["message_created","message_callback","bot_started","bot_added","bot_removed","bot_stopped"]'
 
 hook_load() {
@@ -112,17 +113,39 @@ npm_hook_location() { # on|off — ошибка текстом в stdout
 }
 
 # Проверка изнутри: HTTPS (сертификат), NPM и приёмник отвечают на тестовое событие
+HOOK_WHY=""   # почему не прошла: простыми словами, для сообщения администратору
 hook_selftest() {
-  local code kopt=()
+  local code rc=0 kopt=()
   [[ "${JS_HOOK_INSECURE:-0}" == "1" ]] && kopt=(-k)
   code=$(printf 'header = "X-Max-Bot-Api-Secret: %s"\n' "$HOOK_SECRET" \
     | curl -K - -sS -m 10 "${kopt[@]}" -o /dev/null -w '%{http_code}' --resolve "$MAIL_HOSTNAME:443:127.0.0.1" \
-      -H 'Content-Type: application/json' --data '{"update_type":"js_ping"}' "$(hook_url)" 2>/dev/null || true)
-  [[ "$code" == "200" ]]
+      -H 'Content-Type: application/json' --data '{"update_type":"js_ping"}' "$(hook_url)" 2>/dev/null) || rc=$?
+  HOOK_WHY=""
+  [[ "$code" == "200" ]] && return 0
+  case "$rc:$code" in
+    60:*|51:*|35:*) HOOK_WHY="сертификат $MAIL_HOSTNAME недействителен или не выпущен" ;;
+    7:*)            HOOK_WHY="NPM не отвечает на порту 443" ;;
+    28:*)           HOOK_WHY="сервер не ответил за 10 секунд" ;;
+    0:404)          HOOK_WHY="в NPM нет пути для webhook" ;;
+    0:502|0:503|0:504) HOOK_WHY="приёмник $HOOK_NAME не отвечает" ;;
+    *)              HOOK_WHY="не отвечает https://$MAIL_HOSTNAME/js-mail-max/… (код ${code:-нет}, curl $rc)" ;;
+  esac
+  return 1
 }
 
 hook_subs() { bot_api GET /subscriptions | jq -r '.subscriptions[]?.url // empty' 2>/dev/null; }
-hook_subscribed() { grep -qxF "$(hook_url)" < <(hook_subs); }
+# Подписан ли бот: 0 — да, 1 — точно нет, 2 — MAX не ответил. Сбой запроса — не повод считать, что подписку сняли
+hook_sub_state() {
+  local r i
+  for i in 1 2; do
+    r=$(bot_api GET /subscriptions) || r=""
+    if jq -e '.subscriptions | type == "array"' >/dev/null 2>&1 <<<"$r"; then
+      jq -e --arg u "$(hook_url)" 'any(.subscriptions[]; .url == $u)' >/dev/null 2>&1 <<<"$r"; return
+    fi
+    (( i == 2 )) || sleep 2
+  done
+  return 2
+}
 hook_subscribe() {
   bot_api POST /subscriptions "$(jq -cn --arg u "$(hook_url)" --arg s "$HOOK_SECRET" --argjson t "$HOOK_TYPES" \
     '{url:$u, secret:$s, update_types:$t}')" | jq -e '.success == true' >/dev/null 2>&1
@@ -158,7 +181,7 @@ hook_disable() {
 
 # Раз в 5 минут из цикла бота: 0 — работаем через webhook, 1 — опросом
 hook_watch() {
-  local why=""
+  local why="" sst=0 nb=0
   if [[ "${MAX_HOOK:-0}" != "1" ]]; then
     [[ -z "$(hook_subs)" ]] || hook_unsubscribe_all
     return 1
@@ -171,9 +194,15 @@ hook_watch() {
   if ! hook_container; then why="контейнер $HOOK_NAME не запускается"
   elif ! hook_selftest; then
     npm_hook_location on >/dev/null 2>&1 || true; sleep 3
-    hook_selftest || why="https://$MAIL_HOSTNAME/js-mail-max/… не отвечает (сертификат или NPM)"
+    hook_selftest || why="$HOOK_WHY"
   fi
-  if [[ -z "$why" ]] && ! hook_subscribed; then
+  hook_sub_state; sst=$?
+  # MAX не ответил на вопрос о подписке — оставляем как было, спросим через минуту
+  if [[ -z "$why" ]] && (( sst == 2 )); then
+    printf '%s webhook: MAX не ответил на проверку подписки\n' "$(date -Is)"
+    [[ ! -f "$HOOK_DOWN" ]]; return
+  fi
+  if [[ -z "$why" ]] && (( sst == 1 )); then
     if [[ -f "$HOOK_DOWN" ]] || ! [[ -f "$BASE_DIR/hook-sub" ]]; then
       hook_subscribe || why="MAX не принимает адрес webhook"
     elif [[ -f "$BASE_DIR/hook-resub" ]] && (( $(date +%s) - $(stat -c %Y "$BASE_DIR/hook-resub") < 6 * 3600 )); then
@@ -187,13 +216,24 @@ hook_watch() {
     fi
   fi
   if [[ -z "$why" ]]; then
-    touch "$BASE_DIR/hook-sub"
+    touch "$BASE_DIR/hook-sub"; rm -f "$HOOK_BAD"
     if [[ -f "$HOOK_DOWN" ]]; then
       rm -f "$HOOK_DOWN"
       ( notify_info "$(mx_msg "⚡" "Webhook снова работает" "Бот получает нажатия мгновенно.")" ) >/dev/null 2>&1
     fi
     return 0
   fi
+  # Короткий сбой (обновление, перезапуск NPM, бэкап) проходит сам: тревога — только с третьей проверки подряд.
+  # Без подписки события пока забираем опросом
+  if [[ ! -f "$HOOK_DOWN" && "$why" != "MAX снова снял"* ]]; then
+    [[ -r "$HOOK_BAD" ]] && nb=$(<"$HOOK_BAD"); [[ "$nb" =~ ^[0-9]+$ ]] || nb=0
+    nb=$(( nb + 1 )); echo "$nb" >"$HOOK_BAD"
+    if (( nb < 3 )); then
+      printf '%s webhook: сбой %s из 3 — %s\n' "$(date -Is)" "$nb" "$why"
+      (( sst != 1 )); return
+    fi
+  fi
+  rm -f "$HOOK_BAD"
   hook_unsubscribe_all
   rm -f "$BASE_DIR/hook-sub"
   if [[ ! -f "$HOOK_DOWN" ]]; then
@@ -239,7 +279,10 @@ do_bot_webhook() {
       hook_load
       if [[ "${MAX_HOOK:-0}" != "1" ]]; then kv "📡" "События" "опрос (long polling) · webhook: js-mail bot webhook on"
       elif [[ -f "$HOOK_DOWN" ]]; then kv "⚠️ " "Webhook" "не работает: $(<"$HOOK_DOWN") — бот работает опросом"
-      else kv "⚡" "Webhook" "$(hook_url | sed 's|/js-mail-max/.*|/js-mail-max/…|')$(container_running "$HOOK_NAME" && echo " · приёмник работает" || echo " · приёмник не запущен")"; fi ;;
+      else kv "⚡" "Webhook" "$(hook_url | sed 's|/js-mail-max/.*|/js-mail-max/…|')$(container_running "$HOOK_NAME" && echo " · приёмник работает" || echo " · приёмник не запущен")"; fi
+      # Последние сбои — из журнала бота
+      sub=$(grep -aE ' webhook(:| не работает)' "$BOT_LOG" 2>/dev/null | tail -n 5 | cut -c1-200)
+      [[ -z "$sub" ]] || { note "Последние сбои:"; while IFS= read -r err; do note "  $err"; done <<<"$sub"; } ;;
     *) die "Использование: js-mail bot webhook on|off|status" ;;
   esac
 }
@@ -257,6 +300,8 @@ bot_run() {
       sys_history_add 2>/dev/null || true
       ( bot_img_sync ) >/dev/null 2>&1 &
       hook_watch && hook=1
+      # Не прошло — перепроверим через минуту, а не через пять
+      [[ ! -f "$HOOK_BAD" ]] || htick=$(( htick - 240 ))
       printf '%s события: %s\n' "$(date -Is)" "$( (( hook )) && echo webhook || echo опрос)" >"$BASE_DIR/bot-mode"
     fi
     hook_drain

@@ -65,8 +65,11 @@ if bash tests/security.sh >/tmp/js-mail-sec.$$ 2>&1; then ok "защита вх�
 else bad "защита входа (tests/security.sh):"$'\n'"$(grep -E '✖|: line' /tmp/js-mail-sec.$$ | head -n 8)"; fi
 rm -f /tmp/js-mail-sec.$$
 
+if hw=$(bash tests/hook-watch.sh 2>&1); then ok "webhook бота: $(tail -n 1 <<<"$hw")"
+else bad "webhook бота (tests/hook-watch.sh):"$'\n'"$(head -n 8 <<<"$hw")"; fi
+
 if command -v shellcheck >/dev/null 2>&1; then
-  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/security.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
+  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/security.sh tests/hook-watch.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
 else
   skip "shellcheck не установлен"
 fi
