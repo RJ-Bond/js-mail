@@ -296,15 +296,18 @@ bot_screen_status() {
 }
 
 bot_screen_queue() {
-  local q n lines
-  q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
+  local q n lines au
+  q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
+  au=$(jq -s "$JQ_QAUTO"' map(select(auto)) | length' <<<"$q" 2>/dev/null || echo 0)
+  q=$(jq -c "$JQ_QAUTO"' select(auto | not)' <<<"$q" 2>/dev/null || true)
   n=$(grep -c . <<<"$q" || true)
+  [[ "${au:-0}" == 0 ]] && au="" || au="⚙️ Служебных отчётов: $au — ждут чужой сервер, на вашу почту не влияют."
   lines=$(jq -r '.recipients | to_entries[] | "• \(.key) — \(.value.status["@type"] // "?")\(if .value.status.errorMessage then ": " + .value.status.errorMessage else "" end)"' <<<"$q" 2>/dev/null | head -n 10 | cut -c1-160)
   if (( ${n:-0} > 0 )); then
-    scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "$lines")" "" "Stalwart повторяет отправку сам, но после нескольких неудач — всё реже, до суток. Если причина устранена, отправьте сейчас.")" \
+    scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "$lines")" "$au" "" "Stalwart повторяет отправку сам, но после нескольких неудач — всё реже, до суток. Если причина устранена, отправьте сейчас.")" \
       "$(kb "$(kb_row "🔁 Отправить сейчас|e/qretry")" "$(back_row queue)")"
   else
-    scr "$(mx_msg "📬" "Очередь отправки: 0" "Пусто — все письма ушли.")" "$(kb "$(back_row queue)")"
+    scr "$(mx_msg "📬" "Очередь отправки: 0" "Пусто — все письма ушли." "$au")" "$(kb "$(back_row queue)")"
   fi
 }
 

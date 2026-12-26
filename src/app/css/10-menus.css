@@ -264,3 +264,7 @@ button.lgall{width:100%;margin-top:10px}
 .mua{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}.mua .muted{font-size:12.5px}
 #bmua .mua{margin:10px 0 12px}
 button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-weight:600;color:var(--ink);cursor:pointer}.muab .ico{color:var(--acc)}.muap{margin:12px 0 4px;gap:7px}.muap button.lgc{padding:7px 12px;font-size:13px}
+/* Служебные письма сервера в очереди — отдельно и свёрнуты */
+.qsv{margin-top:12px;border-radius:14px;background:rgba(127,127,127,.09);padding:0 12px}.qsv summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}.qsv summary::-webkit-details-marker{display:none}
+.qsv summary>.ico{width:18px;height:18px;margin:0;color:var(--mute);flex:none}.qsv summary>span{flex:1;min-width:0}.qsv summary b,.qsv summary small{display:block}.qsv summary small{color:var(--mute);font-size:12.5px}
+.qsv .chev{transition:transform .2s}.qsv[open] .chev{transform:rotate(90deg)}.qsv>button{margin:4px 0 12px}

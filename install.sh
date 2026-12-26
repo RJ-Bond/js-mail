@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.77"
+JS_VERSION="1.36.78"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7410,6 +7410,10 @@ button.lgall{width:100%;margin-top:10px}
 .mua{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}.mua .muted{font-size:12.5px}
 #bmua .mua{margin:10px 0 12px}
 button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-weight:600;color:var(--ink);cursor:pointer}.muab .ico{color:var(--acc)}.muap{margin:12px 0 4px;gap:7px}.muap button.lgc{padding:7px 12px;font-size:13px}
+/* Служебные письма сервера в очереди — отдельно и свёрнуты */
+.qsv{margin-top:12px;border-radius:14px;background:rgba(127,127,127,.09);padding:0 12px}.qsv summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}.qsv summary::-webkit-details-marker{display:none}
+.qsv summary>.ico{width:18px;height:18px;margin:0;color:var(--mute);flex:none}.qsv summary>span{flex:1;min-width:0}.qsv summary b,.qsv summary small{display:block}.qsv summary small{color:var(--mute);font-size:12.5px}
+.qsv .chev{transition:transform .2s}.qsv[open] .chev{transform:rotate(90deg)}.qsv>button{margin:4px 0 12px}
 /* Админка: группы плиток на «Обзоре» */
 /* «Что не так?» — цветная шапка по серьёзности */
 .whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
@@ -10339,7 +10343,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "на вашу почту не влияют": "do not affect your mail", "Удалить отчёты": "Delete reports", "Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.": "The server sends DMARC reports to owners of other domains by itself. Their servers are not responding now: Stalwart will try a few more times and then drop the reports.", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -10823,7 +10827,7 @@ const ENR = [
   [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
   [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
   [/^Страны и провайдеры — по базе от (.+)\. Поиск идёт на вашем сервере, адреса наружу не отправляются\.$/, "Countries and providers: database of $1. Lookups run on your server, addresses are not sent anywhere."],
-  [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
+  [/^Служебные отчёты: (\d+)$/, "Service reports: $1"], [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
   [/^Доступны обновления: (\d+)$/, "Updates available: $1"], [/^Требуют внимания: (\d+)$/, "Need attention: $1"], [/^Остановлено: (\d+)$/, "Stopped: $1"], [/^Ждут решения: (\d+)$/, "Awaiting decision: $1"],
@@ -11593,7 +11597,8 @@ function botView(box, p, o) {
     const lines = String(sc.text || "").split("\n").filter((l) => !/━━/.test(l));
     const crumb = /^<i>[^<]*›[^<]*<\/i>$/.test(lines[0] || "") ? lines.shift() : "";
     const head = lines.shift() || "";
-    const rows = ((sc.attachments || [])[0] || { payload: { buttons: [] } }).payload.buttons || [];
+    // Первой может идти картинка-шапка — кнопки ищем по виду вложения, а не по месту
+    const kbd = (sc.attachments || []).find((x) => x && x.payload && Array.isArray(x.payload.buttons)), rows = kbd ? kbd.payload.buttons : [];
     // Кнопки бота — обычные кнопки панели: значок вместо эмодзи, первая — главная, навигация — тихая
     let first = true;
     const hm = /^([^\p{L}\p{N}<]+)\s*/u.exec(head), hi = hm && BTI[hm[1].trim().replace(/\uFE0F/g, "")];
@@ -11613,6 +11618,7 @@ function botView(box, p, o) {
       const desc = (p) => ((o.rows || []).find((x) => x[0].test(p)) || [0, ""])[1];
       const row = (L) => o.rows ? L.map((b) => btn(b).replace(/class="[^"]*"/, 'class="brw"').replace("</button>", (desc(b.payload || "") ? "<small>" + desc(b.payload || "") + "</small>" : "") + ic("chev", "chev") + "</button>")).join("") : L.map((b) => btn(b).replace('class=""', 'class="sec"')).join(""), left = new Set(k);
       const gr = (o.grp || []).map(([t, re]) => { const L = k.filter((b) => left.has(b) && re.test(b.payload || "")); L.forEach((b) => left.delete(b)); return L.length ? '<div class="bbg"><small>' + t + "</small><div>" + row(L) + "</div></div>" : ""; }).join("");
+      if (!gr && !k.length) { box.innerHTML = ""; return; }
       box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar") + '">' + (gr || row(k)) + "</div>";
       box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
       return;
@@ -13630,13 +13636,14 @@ async function webHostCard(el) {
 async function queueCard(el) {
   el.innerHTML = SK.card(2);
   let r; try { r = await call("adm_queue", {}); } catch (x) { el.innerHTML = ""; return; }
-  const L = r.list || [];
-  const row = (m) => '<div class="li qli" style="cursor:default"><span class="tic" style="--c:var(--warn)">' + ic("clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + "</div>" +
+  const A = (r.list || []).filter((m) => m.auto), L = (r.list || []).filter((m) => !m.auto);
+  const row = (m) => '<div class="li qli' + (m.auto ? " qau" : "") + '" style="cursor:default"><span class="tic" style="--c:var(' + (m.auto ? "--mute" : "--warn") + ')">' + ic(m.auto ? "server" : "clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + "</div>" +
     '<div class="muted">от ' + e(m.from || "—") + " · " + fmtB(m.size) + " · в очереди с " + fmtTs(m.ts) + (m.next ? " · следующая попытка " + fmtTs(m.next) : "") + "</div>" +
     m.rc.filter((x) => x.err).map((x) => '<div class="qerr"><b>' + e(whyErr(x.err) || "Ошибка доставки") + '</b><span class="muted">' + e(x.err) + "</span></div>").join("") + "</div>" +
     '<button class="sec ib" data-qr="' + e(m.id) + '" title="Отправить сейчас" aria-label="Отправить сейчас">' + ic("refresh") + '</button><button class="sec ib rdz" data-qd="' + e(m.id) + '" title="Убрать из очереди" aria-label="Убрать из очереди">' + ic("trash") + "</button></div>";
   el.innerHTML = '<div class="card" id="qcard"><div class="chead"><h2>' + ic("send") + " Очередь отправки: " + L.length + "</h2>" + (L.length ? '<button class="sec" id="qall">' + ic("refresh") + "Отправить все сейчас</button>" : "") + "</div>" +
     (L.length ? '<div class="list">' + L.map(row).join("") + "</div>" : '<div class="muted">Пусто — все письма ушли.</div>') +
+    (A.length ? '<details class="qsv"><summary>' + ic("server") + '<span><b>Служебные отчёты: ' + A.length + "</b><small>на вашу почту не влияют</small></span>" + ic("chev", "chev") + '</summary><div class="muted">Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.</div><div class="list">' + A.map(row).join("") + '</div><button class="sec" id="qda">' + ic("trash") + "Удалить отчёты</button></details>" : "") +
     '<div class="btns"><button class="sec" id="qtr">' + ic("search") + "Где письмо? — поиск по журналу</button></div></div>";
   const again = () => queueCard(el);
   if (el.querySelector("#qall")) el.querySelector("#qall").onclick = () => call("adm_queue", { op: "retry", id: "all" }).then((x) => { toast(x.message); setTimeout(again, 2500); }, fail);
@@ -13645,6 +13652,10 @@ async function queueCard(el) {
     if (!(await ask("Убрать письмо из очереди? Оно не будет отправлено, отправителю придёт уведомление о недоставке."))) return;
     call("adm_queue", { op: "del", id: b.dataset.qd }).then((x) => { toast(x.message); again(); }, fail);
   }));
+  if (el.querySelector("#qda")) el.querySelector("#qda").onclick = async (ev) => {
+    if (!(await ask("Удалить служебные отчёты из очереди? Письма людей останутся."))) return;
+    ev.target.disabled = true; call("adm_queue", { op: "del", id: "auto" }).then((x) => { toast(x.message); again(); }, (x) => { fail(x); again(); });
+  };
   el.querySelector("#qtr").onclick = () => go("r_trace");
 }
 
@@ -22770,7 +22781,7 @@ web_dash() {
   # Долгое (Docker, очередь) — одновременно с остальным
   local fsys fq
   exec {fsys}< <(sys_json 2>/dev/null || echo null)
-  exec {fq}< <(st_count QueuedMessage)
+  exec {fq}< <(st_queue_people)
   # Все контейнеры — одним вопросом к Docker: каждый отдельный стоит около 40 мс
   local wbc ins
   wbc=$(web_cont)
@@ -24941,8 +24952,8 @@ web_queue() {
   op=$(jq -r '.op // "list"' <<<"$1"); id=$(jq -r '.id // "" | tostring' <<<"$1")
   case "$op" in
     list)
-      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients \
-        | jq -sc "$JQ_TS"'[.[] | select(.id) | {id, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
+      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients,flags \
+        | jq -sc "$JQ_TS$JQ_QAUTO"'[.[] | select(.id) | {id, auto: auto, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
             rc: [(.recipients // {}) | to_entries[] | {a: .key, st: (.value.status["@type"] // "?"),
               err: ((.value.status.errorMessage // .value.status.responseMessage // .value.status.reason // .value.status.details // "") | tostring | .[0:400]),
               n: (.value.retryNum // .value.retryCount // 0)}]}] | sort_by(-.ts) | .[0:200] | {list: .}' 2>/dev/null \
@@ -24956,6 +24967,15 @@ web_queue() {
       fi
       jq -cn --argjson n "${n:-0}" '{ok: true, message: (if $n == 0 then "Очередь пуста" else "Отправляю снова: \($n)" end)}' ;;
     del)
+      # auto — все служебные разом; письма людей так не удалить
+      if [[ "$id" == auto ]]; then
+        n=0
+        for id in $(st_list QueuedMessage id,flags,returnPath,recipients | jq -r "$JQ_QAUTO"' select(auto) | .id // empty' 2>/dev/null); do
+          [[ "$id" =~ ^[A-Za-z0-9]{1,40}$ ]] || continue
+          st_cli delete queuedmessage --ids "$id" >/dev/null 2>&1 && n=$(( n + 1 ))
+        done
+        jq -cn --argjson n "$n" '{ok: true, message: (if $n == 0 then "Служебных писем в очереди нет" else "Удалено служебных писем: \($n)" end)}'; return
+      fi
       [[ "$id" =~ ^[A-Za-z0-9]{1,40}$ ]] || { werr "Нет такого письма"; return; }
       st_cli delete queuedmessage --ids "$id" >/dev/null 2>&1 || { werr "Письмо уже ушло или удалено"; return; }
       jq -cn '{ok: true, message: "Письмо убрано из очереди — отправитель получит уведомление о недоставке"}' ;;
@@ -26867,15 +26887,18 @@ bot_screen_status() {
 }
 
 bot_screen_queue() {
-  local q n lines
-  q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
+  local q n lines au
+  q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
+  au=$(jq -s "$JQ_QAUTO"' map(select(auto)) | length' <<<"$q" 2>/dev/null || echo 0)
+  q=$(jq -c "$JQ_QAUTO"' select(auto | not)' <<<"$q" 2>/dev/null || true)
   n=$(grep -c . <<<"$q" || true)
+  [[ "${au:-0}" == 0 ]] && au="" || au="⚙️ Служебных отчётов: $au — ждут чужой сервер, на вашу почту не влияют."
   lines=$(jq -r '.recipients | to_entries[] | "• \(.key) — \(.value.status["@type"] // "?")\(if .value.status.errorMessage then ": " + .value.status.errorMessage else "" end)"' <<<"$q" 2>/dev/null | head -n 10 | cut -c1-160)
   if (( ${n:-0} > 0 )); then
-    scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "$lines")" "" "Stalwart повторяет отправку сам, но после нескольких неудач — всё реже, до суток. Если причина устранена, отправьте сейчас.")" \
+    scr "$(mx_msg "📬" "Очередь отправки: ${n:-0}" "$(h "$lines")" "$au" "" "Stalwart повторяет отправку сам, но после нескольких неудач — всё реже, до суток. Если причина устранена, отправьте сейчас.")" \
       "$(kb "$(kb_row "🔁 Отправить сейчас|e/qretry")" "$(back_row queue)")"
   else
-    scr "$(mx_msg "📬" "Очередь отправки: 0" "Пусто — все письма ушли.")" "$(kb "$(back_row queue)")"
+    scr "$(mx_msg "📬" "Очередь отправки: 0" "Пусто — все письма ушли." "$au")" "$(kb "$(back_row queue)")"
   fi
 }
 
@@ -30695,7 +30718,7 @@ post_update_notice() {
     total=$((total + 1))
     if systemctl is-active --quiet fail2ban; then up=$((up + 1)); else bad+="${bad:+, }Fail2ban"; fi
   fi
-  if st_has_auth 2>/dev/null; then q=$(st_count QueuedMessage 2>/dev/null || true); fi
+  if st_has_auth 2>/dev/null; then q=$(st_queue_people 2>/dev/null || true); fi
   lines+=("🏷️ <b>${prev:+$prev → }$cur</b>" "")
   if [[ -z "$bad" ]]; then lines+=("✅ Службы работают: $up из $total"); else lines+=("🛑 Не работают: <b>$(h "$bad")</b>"); fi
   [[ ! "$q" =~ ^[0-9]+$ ]] || lines+=("📬 Очередь отправки: $q")
@@ -31445,7 +31468,7 @@ do_report() (
     accounts=$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null)
     n=$(jq -s 'length' <<<"$accounts" 2>/dev/null)
     used=$(jq -s 'map(.usedDiskQuota // 0) | add // 0' <<<"$accounts" 2>/dev/null)
-    q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . )
+    q=$(st_queue_people 2>/dev/null)
     blocked=$(st_cli query blockedip --fields id --json 2>/dev/null | grep -c . )
     L+=("<b>📮 Почта</b>")
     L+=("Ящиков: <b>${n:-0}</b> · занято $(human_bytes "${used:-0}")")
@@ -32418,6 +32441,18 @@ st_list() { # ОБЪЕКТ (Account, Domain, BlockedIp, AllowedIp, QueuedMessage
   st_cli query "${o,,}" --fields "$f" --json 2>/dev/null
 }
 st_acc_list() { st_list Account "$1"; }
+# Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке. Кому отчёт, решает владелец чужого домена,
+# адрес бывает любым, поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак.
+# Нужны поля flags, returnPath, recipients
+JQ_QAUTO='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
+  def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or ((.recipients // {} | keys) as $k | ($k | length) > 0 and all($k[]; split("@")[0] | test("dmarc|rua"; "i")));'
+# Сколько в очереди писем людей (без служебных); не вышло — всего
+st_queue_people() {
+  local r n
+  r=$(st_list QueuedMessage id,flags,returnPath,recipients) || r=""
+  n=$(jq -s "$JQ_QAUTO"' map(select(auto | not)) | length' <<<"$r" 2>/dev/null)
+  if [[ "$n" =~ ^[0-9]+$ ]]; then printf '%s' "$n"; else st_count QueuedMessage; fi
+}
 # Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
 st_count() { # ОБЪЕКТ
   local r n
@@ -33901,11 +33936,8 @@ do_health() (
   if container_running stalwart-mail && st_has_auth; then
     local q qn qold qerr qwho qdm qdmw
     q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
-    # Считаем сообщения (а не строки вывода). Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке —
-    # отдельно: их ждёт чужой сервер, на почту людей это не влияет. Кому отчёт, решает владелец чужого домена, адрес бывает любым,
-    # поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак
-    local jqs='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
-      def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"));
+    # Считаем сообщения (а не строки вывода). Служебные письма сервера — отдельно: их ждёт чужой сервер, на почту людей это не влияет
+    local jqs="$JQ_QAUTO"'
       def old: (now - (.createdAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) > 7200;'
     qn=$(jq -s 'length' <<<"$q" 2>/dev/null || echo 0)
     qold=$(jq -rs "$jqs"' map(select(old and (auto | not))) | length' <<<"$q" 2>/dev/null || echo 0)

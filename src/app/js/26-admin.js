@@ -119,13 +119,14 @@ async function webHostCard(el) {
 async function queueCard(el) {
   el.innerHTML = SK.card(2);
   let r; try { r = await call("adm_queue", {}); } catch (x) { el.innerHTML = ""; return; }
-  const L = r.list || [];
-  const row = (m) => '<div class="li qli" style="cursor:default"><span class="tic" style="--c:var(--warn)">' + ic("clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + "</div>" +
+  const A = (r.list || []).filter((m) => m.auto), L = (r.list || []).filter((m) => !m.auto);
+  const row = (m) => '<div class="li qli' + (m.auto ? " qau" : "") + '" style="cursor:default"><span class="tic" style="--c:var(' + (m.auto ? "--mute" : "--warn") + ')">' + ic(m.auto ? "server" : "clock") + '</span><div class="t"><div class="a">' + m.rc.map((x) => e(x.a)).join(", ") + "</div>" +
     '<div class="muted">от ' + e(m.from || "—") + " · " + fmtB(m.size) + " · в очереди с " + fmtTs(m.ts) + (m.next ? " · следующая попытка " + fmtTs(m.next) : "") + "</div>" +
     m.rc.filter((x) => x.err).map((x) => '<div class="qerr"><b>' + e(whyErr(x.err) || "Ошибка доставки") + '</b><span class="muted">' + e(x.err) + "</span></div>").join("") + "</div>" +
     '<button class="sec ib" data-qr="' + e(m.id) + '" title="Отправить сейчас" aria-label="Отправить сейчас">' + ic("refresh") + '</button><button class="sec ib rdz" data-qd="' + e(m.id) + '" title="Убрать из очереди" aria-label="Убрать из очереди">' + ic("trash") + "</button></div>";
   el.innerHTML = '<div class="card" id="qcard"><div class="chead"><h2>' + ic("send") + " Очередь отправки: " + L.length + "</h2>" + (L.length ? '<button class="sec" id="qall">' + ic("refresh") + "Отправить все сейчас</button>" : "") + "</div>" +
     (L.length ? '<div class="list">' + L.map(row).join("") + "</div>" : '<div class="muted">Пусто — все письма ушли.</div>') +
+    (A.length ? '<details class="qsv"><summary>' + ic("server") + '<span><b>Служебные отчёты: ' + A.length + "</b><small>на вашу почту не влияют</small></span>" + ic("chev", "chev") + '</summary><div class="muted">Сервер сам рассылает владельцам других доменов отчёты DMARC. Сейчас их серверы не отвечают: Stalwart попробует ещё несколько раз и удалит отчёты сам.</div><div class="list">' + A.map(row).join("") + '</div><button class="sec" id="qda">' + ic("trash") + "Удалить отчёты</button></details>" : "") +
     '<div class="btns"><button class="sec" id="qtr">' + ic("search") + "Где письмо? — поиск по журналу</button></div></div>";
   const again = () => queueCard(el);
   if (el.querySelector("#qall")) el.querySelector("#qall").onclick = () => call("adm_queue", { op: "retry", id: "all" }).then((x) => { toast(x.message); setTimeout(again, 2500); }, fail);
@@ -134,6 +135,10 @@ async function queueCard(el) {
     if (!(await ask("Убрать письмо из очереди? Оно не будет отправлено, отправителю придёт уведомление о недоставке."))) return;
     call("adm_queue", { op: "del", id: b.dataset.qd }).then((x) => { toast(x.message); again(); }, fail);
   }));
+  if (el.querySelector("#qda")) el.querySelector("#qda").onclick = async (ev) => {
+    if (!(await ask("Удалить служебные отчёты из очереди? Письма людей останутся."))) return;
+    ev.target.disabled = true; call("adm_queue", { op: "del", id: "auto" }).then((x) => { toast(x.message); again(); }, (x) => { fail(x); again(); });
+  };
   el.querySelector("#qtr").onclick = () => go("r_trace");
 }
 

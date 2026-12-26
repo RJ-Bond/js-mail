@@ -18,8 +18,8 @@ web_queue() {
   op=$(jq -r '.op // "list"' <<<"$1"); id=$(jq -r '.id // "" | tostring' <<<"$1")
   case "$op" in
     list)
-      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients \
-        | jq -sc "$JQ_TS"'[.[] | select(.id) | {id, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
+      st_list QueuedMessage id,createdAt,nextRetry,returnPath,size,recipients,flags \
+        | jq -sc "$JQ_TS$JQ_QAUTO"'[.[] | select(.id) | {id, auto: auto, ts: (.createdAt | ts), next: (.nextRetry | ts), from: (.returnPath // ""), size: (.size // 0),
             rc: [(.recipients // {}) | to_entries[] | {a: .key, st: (.value.status["@type"] // "?"),
               err: ((.value.status.errorMessage // .value.status.responseMessage // .value.status.reason // .value.status.details // "") | tostring | .[0:400]),
               n: (.value.retryNum // .value.retryCount // 0)}]}] | sort_by(-.ts) | .[0:200] | {list: .}' 2>/dev/null \
@@ -33,6 +33,15 @@ web_queue() {
       fi
       jq -cn --argjson n "${n:-0}" '{ok: true, message: (if $n == 0 then "Очередь пуста" else "Отправляю снова: \($n)" end)}' ;;
     del)
+      # auto — все служебные разом; письма людей так не удалить
+      if [[ "$id" == auto ]]; then
+        n=0
+        for id in $(st_list QueuedMessage id,flags,returnPath,recipients | jq -r "$JQ_QAUTO"' select(auto) | .id // empty' 2>/dev/null); do
+          [[ "$id" =~ ^[A-Za-z0-9]{1,40}$ ]] || continue
+          st_cli delete queuedmessage --ids "$id" >/dev/null 2>&1 && n=$(( n + 1 ))
+        done
+        jq -cn --argjson n "$n" '{ok: true, message: (if $n == 0 then "Служебных писем в очереди нет" else "Удалено служебных писем: \($n)" end)}'; return
+      fi
       [[ "$id" =~ ^[A-Za-z0-9]{1,40}$ ]] || { werr "Нет такого письма"; return; }
       st_cli delete queuedmessage --ids "$id" >/dev/null 2>&1 || { werr "Письмо уже ушло или удалено"; return; }
       jq -cn '{ok: true, message: "Письмо убрано из очереди — отправитель получит уведомление о недоставке"}' ;;

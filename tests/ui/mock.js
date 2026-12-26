@@ -155,7 +155,7 @@
     "e/sec:notify": ["🔔", "Оповещения", "Присылаю в MAX: проблемы, бэкапы, входы с новых мест.", [["✏️ Что присылать", "e/ntf"]]],
     "e/sec:server": ["🖥", "Сервер", "Работает 20 ч 8 мин · диск занят на 35%.", [["🔁 Перезагрузить", "e/reboot"], ["📄 Состояние", "e/st"]]] };
   R.adm_bot = (a) => { if (/people/.test(a.p || "")) return PEOPLE; const b = BOTS[a.p];
-    if (b) return { scr: { text: "<i>Панель › " + b[1] + "</i>\n" + b[0] + " <b>" + b[1] + "</b>\n\n" + b[2], attachments: [{ type: "inline_keyboard", payload: { buttons: [b[3].map((x) => ({ type: "callback", text: x[0], payload: x[1] })), [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
+    if (b) return { scr: { text: "<i>Панель › " + b[1] + "</i>\n" + b[0] + " <b>" + b[1] + "</b>\n\n" + b[2], attachments: [{ type: "image", payload: { token: "x" } }, { type: "inline_keyboard", payload: { buttons: [b[3].map((x) => ({ type: "callback", text: x[0], payload: x[1] })), [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } };
     return ({ scr: { text: "<i>Панель › Бэкапы</i>\n💾 <b>Бэкапы</b>\n\nКопии почты в хранилище S3: ящики, настройки и сертификаты.\nРасписание: каждый день в 03:30.", attachments: [{ type: "inline_keyboard", payload: { buttons: [[{ type: "callback", text: "💾 Бэкап сейчас", payload: "e/ask:backup" }, { type: "callback", text: "🔎 Проверить бэкапы", payload: "e/bk:chk" }], [{ type: "callback", text: "🗂️ Снимки", payload: "e/bk:list" }], [{ type: "callback", text: "🏠 Панель", payload: "e/menu" }]] } }] } }); };
   R.mysigtpl = { tpl: { text: "С уважением,\nАдмин\nООО «Пример»", logo: "" } };
   R.adm_shared = (a) => (a.op === "list" || !a.op ? { list: [{ id: "g1", a: "sales@example.com", name: "Отдел продаж", used: 3.1e8, mem: ["anna@example.com", "ivan@example.com"] }, { id: "g2", a: "support@example.com", name: "", used: 0, mem: [] }], domains: ["example.com"] } : { ok: true, message: "Готово" });
@@ -164,7 +164,8 @@
   // Админка: очередь, «Где письмо?», IP, восстановление, что нового, статистика, журнал, уведомления, помощники, шаблоны
   R.adm_queue = (a) => (a.op ? { ok: true, message: "Готово" } : { list: [
     { id: "q1", ts: now - 7200, next: now + 900, from: "ivan@example.com", size: 48213, rc: [{ a: "client@example.net", st: "TemporaryFailure", err: "550 5.7.1 Message rejected: DKIM signature verification failed", n: 3 }] },
-    { id: "q2", ts: now - 1800, next: now + 300, from: "anna@example.com", size: 912345, rc: [{ a: "boss@example.org", st: "TemporaryFailure", err: "Connection timed out", n: 1 }] }] });
+    { id: "q2", ts: now - 1800, next: now + 300, from: "anna@example.com", size: 912345, rc: [{ a: "boss@example.org", st: "TemporaryFailure", err: "Connection timed out", n: 1 }] },
+    { id: "q3", auto: true, ts: now - 12000, next: now + 300, from: "noreply-dmarc@example.com", size: 2700, rc: [{ a: "dmarc_agg@example.net", st: "TemporaryFailure", err: "Timeout while reading greeting", n: 5 }] }] });
   R.adm_trace = (a) => ({ q: a.q, h: a.h, list: [
     { t: now - 300, ic: "⏳", tx: "не доставлено: " + a.q + " — 550 5.7.1 DKIM signature verification failed" },
     { t: now - 310, ic: "📤", tx: "отправлено: ivan@example.com → " + a.q },

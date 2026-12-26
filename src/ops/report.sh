@@ -24,7 +24,7 @@ do_report() (
     accounts=$(st_cli query account --fields emailAddress,usedDiskQuota --json 2>/dev/null)
     n=$(jq -s 'length' <<<"$accounts" 2>/dev/null)
     used=$(jq -s 'map(.usedDiskQuota // 0) | add // 0' <<<"$accounts" 2>/dev/null)
-    q=$(st_cli query queuedmessage --fields id --json 2>/dev/null | grep -c . )
+    q=$(st_queue_people 2>/dev/null)
     blocked=$(st_cli query blockedip --fields id --json 2>/dev/null | grep -c . )
     L+=("<b>📮 Почта</b>")
     L+=("Ящиков: <b>${n:-0}</b> · занято $(human_bytes "${used:-0}")")

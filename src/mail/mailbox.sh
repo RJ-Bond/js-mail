@@ -405,6 +405,18 @@ st_list() { # ОБЪЕКТ (Account, Domain, BlockedIp, AllowedIp, QueuedMessage
   st_cli query "${o,,}" --fields "$f" --json 2>/dev/null
 }
 st_acc_list() { st_list Account "$1"; }
+# Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке. Кому отчёт, решает владелец чужого домена,
+# адрес бывает любым, поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак.
+# Нужны поля flags, returnPath, recipients
+JQ_QAUTO='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
+  def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or ((.recipients // {} | keys) as $k | ($k | length) > 0 and all($k[]; split("@")[0] | test("dmarc|rua"; "i")));'
+# Сколько в очереди писем людей (без служебных); не вышло — всего
+st_queue_people() {
+  local r n
+  r=$(st_list QueuedMessage id,flags,returnPath,recipients) || r=""
+  n=$(jq -s "$JQ_QAUTO"' map(select(auto | not)) | length' <<<"$r" 2>/dev/null)
+  if [[ "$n" =~ ^[0-9]+$ ]]; then printf '%s' "$n"; else st_count QueuedMessage; fi
+}
 # Сколько объектов (QueuedMessage, BlockedIp…) — JMAP, а если не вышло — stalwart-cli
 st_count() { # ОБЪЕКТ
   local r n

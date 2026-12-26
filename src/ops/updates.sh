@@ -527,7 +527,7 @@ post_update_notice() {
     total=$((total + 1))
     if systemctl is-active --quiet fail2ban; then up=$((up + 1)); else bad+="${bad:+, }Fail2ban"; fi
   fi
-  if st_has_auth 2>/dev/null; then q=$(st_count QueuedMessage 2>/dev/null || true); fi
+  if st_has_auth 2>/dev/null; then q=$(st_queue_people 2>/dev/null || true); fi
   lines+=("🏷️ <b>${prev:+$prev → }$cur</b>" "")
   if [[ -z "$bad" ]]; then lines+=("✅ Службы работают: $up из $total"); else lines+=("🛑 Не работают: <b>$(h "$bad")</b>"); fi
   [[ ! "$q" =~ ^[0-9]+$ ]] || lines+=("📬 Очередь отправки: $q")

@@ -507,7 +507,7 @@ web_dash() {
   # Долгое (Docker, очередь) — одновременно с остальным
   local fsys fq
   exec {fsys}< <(sys_json 2>/dev/null || echo null)
-  exec {fq}< <(st_count QueuedMessage)
+  exec {fq}< <(st_queue_people)
   # Все контейнеры — одним вопросом к Docker: каждый отдельный стоит около 40 мс
   local wbc ins
   wbc=$(web_cont)

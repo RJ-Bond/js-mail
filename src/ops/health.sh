@@ -284,11 +284,8 @@ do_health() (
   if container_running stalwart-mail && st_has_auth; then
     local q qn qold qerr qwho qdm qdmw
     q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
-    # Считаем сообщения (а не строки вывода). Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке —
-    # отдельно: их ждёт чужой сервер, на почту людей это не влияет. Кому отчёт, решает владелец чужого домена, адрес бывает любым,
-    # поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак
-    local jqs='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
-      def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"));
+    # Считаем сообщения (а не строки вывода). Служебные письма сервера — отдельно: их ждёт чужой сервер, на почту людей это не влияет
+    local jqs="$JQ_QAUTO"'
       def old: (now - (.createdAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) > 7200;'
     qn=$(jq -s 'length' <<<"$q" 2>/dev/null || echo 0)
     qold=$(jq -rs "$jqs"' map(select(old and (auto | not))) | length' <<<"$q" 2>/dev/null || echo 0)

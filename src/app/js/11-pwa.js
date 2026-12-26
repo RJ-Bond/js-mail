@@ -125,7 +125,8 @@ function botView(box, p, o) {
     const lines = String(sc.text || "").split("\n").filter((l) => !/━━/.test(l));
     const crumb = /^<i>[^<]*›[^<]*<\/i>$/.test(lines[0] || "") ? lines.shift() : "";
     const head = lines.shift() || "";
-    const rows = ((sc.attachments || [])[0] || { payload: { buttons: [] } }).payload.buttons || [];
+    // Первой может идти картинка-шапка — кнопки ищем по виду вложения, а не по месту
+    const kbd = (sc.attachments || []).find((x) => x && x.payload && Array.isArray(x.payload.buttons)), rows = kbd ? kbd.payload.buttons : [];
     // Кнопки бота — обычные кнопки панели: значок вместо эмодзи, первая — главная, навигация — тихая
     let first = true;
     const hm = /^([^\p{L}\p{N}<]+)\s*/u.exec(head), hi = hm && BTI[hm[1].trim().replace(/\uFE0F/g, "")];
@@ -145,6 +146,7 @@ function botView(box, p, o) {
       const desc = (p) => ((o.rows || []).find((x) => x[0].test(p)) || [0, ""])[1];
       const row = (L) => o.rows ? L.map((b) => btn(b).replace(/class="[^"]*"/, 'class="brw"').replace("</button>", (desc(b.payload || "") ? "<small>" + desc(b.payload || "") + "</small>" : "") + ic("chev", "chev") + "</button>")).join("") : L.map((b) => btn(b).replace('class=""', 'class="sec"')).join(""), left = new Set(k);
       const gr = (o.grp || []).map(([t, re]) => { const L = k.filter((b) => left.has(b) && re.test(b.payload || "")); L.forEach((b) => left.delete(b)); return L.length ? '<div class="bbg"><small>' + t + "</small><div>" + row(L) + "</div></div>" : ""; }).join("");
+      if (!gr && !k.length) { box.innerHTML = ""; return; }
       box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar") + '">' + (gr || row(k)) + "</div>";
       box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
       return;
