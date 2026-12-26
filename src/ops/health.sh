@@ -283,26 +283,28 @@ do_health() (
   section "📬 Почтовая очередь"
   if container_running stalwart-mail && st_has_auth; then
     local q qn qold qerr qwho qdm qdmw
-    q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
-    # Считаем сообщения (а не строки вывода) и отделяем автоматические DMARC-отчёты: их ждёт чужой сервер, на почту это не влияет
+    q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
+    # Считаем сообщения (а не строки вывода). Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке —
+    # отдельно: их ждёт чужой сервер, на почту людей это не влияет. Кому отчёт, решает владелец чужого домена, адрес бывает любым,
+    # поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак
+    local jqs='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
+      def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"));
+      def old: (now - (.createdAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) > 7200;'
     qn=$(jq -s 'length' <<<"$q" 2>/dev/null || echo 0)
-    qold=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
-        | select(any(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i") | not))] | length' <<<"$q" 2>/dev/null || echo 0)
-    qwho=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200) | .recipients | keys[]
-        | select(split("@")[0] | test("dmarc|rua"; "i") | not)] | .[0:2] | join(", ")' <<<"$q" 2>/dev/null || true)
-    qdm=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
-        | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i")))] | length' <<<"$q" 2>/dev/null || echo 0)
-    qdmw=$(jq -rs '[.[] | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"))) | .recipients | keys[]] | .[0]' <<<"$q" 2>/dev/null || true)
-    qerr=$(jq -r '.recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
+    qold=$(jq -rs "$jqs"' map(select(old and (auto | not))) | length' <<<"$q" 2>/dev/null || echo 0)
+    qwho=$(jq -rs "$jqs"' [.[] | select(old and (auto | not)) | .recipients | keys[]] | unique | .[0:2] | join(", ")' <<<"$q" 2>/dev/null || true)
+    qdm=$(jq -rs "$jqs"' map(select(old and auto)) | length' <<<"$q" 2>/dev/null || echo 0)
+    qdmw=$(jq -rs "$jqs"' [.[] | select(old and auto) | .recipients | keys[]] | .[0] // ""' <<<"$q" 2>/dev/null || true)
+    qerr=$(jq -r "$jqs"' select(auto | not) | .recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
         | "\(.key): \(.value.status.errorMessage // .value.status.reason // (.value.status | del(.["@type"]) | tostring))"' <<<"$q" 2>/dev/null | head -n 3 | cut -c1-160 || true)
     if (( ${qold:-0} > 0 )); then
-      bad queue "В очереди $qold писем ждут отправки дольше 2 часов${qwho:+ (кому: $qwho)}${qerr:+: $(head -n 1 <<<"$qerr")}"
+      bad queue "Писем в очереди дольше 2 часов: $qold${qwho:+ (кому: $qwho)}${qerr:+: $(head -n 1 <<<"$qerr")}"
     elif (( ${qn:-0} > 50 )); then
       bad queue "В очереди $qn писем"
     else
       good "Очередь отправки: писем — ${qn:-0}"
       if (( ${qdm:-0} > 0 )); then
-        warn "DMARC-отчёт для ${qdmw:-получателя} не уходит: сервер получателя не отвечает. На вашу почту это не влияет — можно удалить письмо из очереди"
+        warn "Служебное письмо сервера (отчёт DMARC или уведомление о недоставке) для ${qdmw:-получателя} не уходит: чужой сервер не отвечает. На вашу почту это не влияет — можно удалить его из очереди"
       fi
     fi
     hq="${qn:-0}"

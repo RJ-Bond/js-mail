@@ -95,8 +95,37 @@ const lgProto = (v) => (/^imap/.test(v) ? "IMAP" : /^pop3/.test(v) ? "POP3" : /^
 const lgBtn = (x, a) => (x.inn || x.me ? "" : x.bl ? '<button type="button" class="sec lgq1" data-lub="' + e(x.ip) + '">' + ic("lock") + "Разблокировать</button>" : '<button type="button" class="sec dng lgq1" data-lbl="' + e(x.ip) + '" data-la="' + e(a || "") + '">' + ic("ban") + "Заблокировать IP</button>");
 // Страна по коду — словами браузера на языке приложения; не умеет — как прислал сервер
 const ccName = (x) => { try { return x.cc && (new Intl.DisplayNames([LANG === "en" ? "en" : "ru"], { type: "region" }).of(x.cc) || x.cn); } catch (y) { return x.cn; } };
-// Чем пишут из ящика (по отправленным письмам): значок, программа, система, когда
-const muaChips = (l) => ((l || []).length ? '<div class="mua"><span class="muted">Пишет из</span>' + l.map((x) => '<span class="lgc" title="Последнее письмо из этой программы — ' + ago(x.ts) + '">' + ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail") + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>").join("") + "</div>" : "");
+// Почтовая программа ящика: указанная вручную, затем найденные по письмам; ни той ни другой — кнопка «Указать программу»
+const muaIc = (x) => ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail");
+const muaChip = (x, t) => '<span class="lgc" title="' + t + '">' + muaIc(x) + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>";
+function muaChips(v, a) {
+  v = v || {};
+  const l = (v.l || []).filter((x) => !v.set || x.n !== v.set.n);
+  const b = (t, i) => '<button type="button" class="lgc muab" data-mua="' + e(a) + '" data-mv="' + e(JSON.stringify(v.set || {})) + '" title="Указать программу" aria-label="Указать программу">' + ic(i) + (t ? "<span>" + t + "</span>" : "") + "</button>";
+  return '<div class="mua">' + (v.set ? '<span class="muted">Программа</span>' + muaChip(v.set, "Указано вручную") + b("", "pen") : "") +
+    (l.length ? '<span class="muted">Пишет из</span>' + l.map((x) => muaChip(x, "Последнее письмо из этой программы — " + ago(x.ts))).join("") : "") +
+    (!v.set && !l.length ? b("Указать программу", "plus") + (v.c === 0 ? '<span class="muted">отправленных писем нет</span>' : v.c ? '<span class="muted">писем без подписи: ' + v.c + "</span>" : "") : "") + "</div>";
+}
+// Единственная известная программа ящика — ею и называем вход; известно несколько — не гадаем
+const muaOne = (v) => { const l = v ? (v.set ? [v.set] : (v.l || []).filter((x) => x.k !== "web")) : []; return l.length === 1 ? l[0] : null; };
+const muaBind = (el, done) => el.querySelectorAll("[data-mua]").forEach((b) => (b.onclick = () => { hap("s"); let v = {}; try { v = JSON.parse(b.dataset.mv) || {}; } catch (x) { /* пусто */ } muaSheet(b.dataset.mua, v, done); }));
+function muaSheet(a, v, done) {
+  const P = ["Thunderbird", "Apple Mail", "Outlook", "Gmail", "Samsung Email", "FairEmail", "Spark"], O = ["iPhone", "iPad", "Android", "Windows", "Mac", "Linux"];
+  const m = sheet("<h3>" + ic("mail") + ' Почтовая программа</h3><div class="muted">' + e(a) + '</div><div class="muted">Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.</div>' +
+    '<div class="mua muap">' + P.map((x) => '<button type="button" class="lgc muab" data-mp="' + x + '">' + x + "</button>").join("") + "</div>" +
+    '<div class="lbl">Название</div><input id="mun" maxlength="32" value="' + e(v.n || "") + '" placeholder="Например, Thunderbird">' +
+    '<div class="lbl">Устройство</div><select id="muo" data-t="Устройство"><option value="">не указано</option>' + O.map((x) => '<option value="' + x + '"' + (v.os === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select>" +
+    '<div class="btns"><button id="mus">' + ic("check") + "Сохранить</button>" + (v.n ? '<button class="sec" id="mud">' + ic("x") + "Убрать</button>" : "") + "</div>");
+  const n = m.querySelector("#mun");
+  m.querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { hap("s"); n.value = b.dataset.mp; }));
+  const save = async (b, nm) => {
+    b.disabled = true;
+    try { const r = await call("adm_mua", { addr: a, n: nm, os: m.querySelector("#muo").value }); m.close(); hap("n", "success"); toast(r.message); done(); }
+    catch (x) { b.disabled = false; fail(x); }
+  };
+  m.querySelector("#mus").onclick = (ev) => { if (!n.value.trim()) { n.focus(); return; } save(ev.currentTarget, n.value.trim()); };
+  if (m.querySelector("#mud")) m.querySelector("#mud").onclick = (ev) => save(ev.currentTarget, "");
+}
 const lgPlace = (x) => [ccName(x), x.org].filter(Boolean).map(e).join(" · ");
 // Адрес VPN или дата-центра: страна такого адреса — где стоит сервер, а не где человек
 const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь — где стоит сервер, а не где находится человек">' + ic("shield") + "<b>" + (x.k === "vpn" ? "VPN" : "VPN или хостинг") + "</b></span>" : "");
@@ -117,7 +146,7 @@ function loginsHtml(d, f) {
   const row = (x) => {
     const v = lgVia(x.via), pr = lgProto(x.via);
     const place = x.inn ? "через сам сервер" : lgPlace(x);
-    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
+    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + (v[0] === "phone" && !x.pw && muaOne((d.mua || {})[x.a]) ? muaIc(muaOne((d.mua || {})[x.a])) : ic(v[0])) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[0] === "phone" && muaOne((d.mua || {})[x.a]) ? e(muaOne((d.mua || {})[x.a]).n) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
       (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
       (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
       (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
@@ -133,11 +162,11 @@ function loginsHtml(d, f) {
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
   return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lgsm">' + nb + " " + plural(nb, "ящик", "ящика", "ящиков") + " · " + na + " " + plural(na, "адрес", "адреса", "адресов") + (nw.length ? ' · <b>' + nw.length + " " + plural(nw.length, "новое место", "новых места", "новых мест") + "</b>" : " · новых мест нет") + "</div>" + lgChart(d) +
     (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
-    (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + muaChips((d.mua || {})[a]) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
+    (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + (l.every((x) => x.inn) ? "" : muaChips((d.mua || {})[a], a)) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
-    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !((d.mua || {})[x.a] || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.</span></div>" : "") +
+    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !muaOne((d.mua || {})[x.a]) && !(((d.mua || {})[x.a] || {}).l || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.</span></div>" : "") +
     (d.geo ? '<div class="muted lgq">' + ic("globe") + "<span>Страны и провайдеры — по базе от " + new Date(d.geo * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU") + ". Поиск идёт на вашем сервере, адреса наружу не отправляются.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }
@@ -163,6 +192,7 @@ function loginsInto(box, ok) {
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
     box.querySelectorAll("[data-ld]").forEach((b) => (b.onclick = () => { if (Number(b.dataset.ld) === d.d) return; hap("s"); days = Number(b.dataset.ld); box.querySelectorAll("[data-ld]").forEach((y) => y.classList.toggle("on", y === b)); load().catch(fail); }));
+    muaBind(box, () => load().catch(fail));
     box.querySelectorAll("[data-lbl]").forEach((b) => (b.onclick = () => lgBlock(b.dataset.lbl, b.dataset.la, load)));
     box.querySelectorAll("[data-lub]").forEach((b) => (b.onclick = () => { b.disabled = true; call("adm_ips", { op: "unban", ip: b.dataset.lub }).then((r) => { toast(r.message); return load(); }, (x) => { b.disabled = false; fail(x); }); }));
     box.querySelector("#lgr").onclick = (ev) => { ev.currentTarget.disabled = true; load(); };

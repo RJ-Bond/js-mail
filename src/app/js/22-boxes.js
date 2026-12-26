@@ -143,7 +143,7 @@ async function boxSheet(a, quiet) {
       : ME.box && ME.box.toLowerCase() !== a.toLowerCase() ? '<div class="btns"><button class="sec" id="blnk">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
-  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } const mu = m.querySelector("#bmua"); if (mu) mu.innerHTML = muaChips(d.mua); },
+  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } const mu = m.querySelector("#bmua"); if (mu) { mu.innerHTML = muaChips(d.mua, a); muaBind(mu, again); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
   if (m.querySelector("#blnk")) m.querySelector("#blnk").onclick = async () => { try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };

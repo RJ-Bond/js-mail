@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.76"
+JS_VERSION="1.36.77"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -7409,6 +7409,7 @@ button.lgall{width:100%;margin-top:10px}
 .lgwn{display:flex;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 13%,var(--card));font-size:13.5px}.lgwn .ico{flex:none;color:var(--warn);margin:2px 0 0;width:16px;height:16px}
 .mua{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}.mua .muted{font-size:12.5px}
 #bmua .mua{margin:10px 0 12px}
+button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-weight:600;color:var(--ink);cursor:pointer}.muab .ico{color:var(--acc)}.muap{margin:12px 0 4px;gap:7px}.muap button.lgc{padding:7px 12px;font-size:13px}
 /* Админка: группы плиток на «Обзоре» */
 /* «Что не так?» — цветная шапка по серьёзности */
 .whyh{display:flex;align-items:center;gap:12px;margin:-4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 10%,transparent)}
@@ -10338,7 +10339,7 @@ const EN = {
   "Фото из MAX": "Photo from MAX", "Цвет кружка с инициалами": "Initials circle color", "Фото обновлено": "Photo updated", "Фото убрано — теперь инициалы": "Photo removed — initials now",
   "Фото из MAX появится при следующем открытии": "Your MAX photo will appear next time you open the app", "Картинка не открылась — выберите другую": "The image didn't open — choose another one",
   "Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.": "The photo is stored on the mail server: you and the administrator see it. JPEG, PNG or WebP — the page resizes it for you.",
-  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.": "The app is not named if it does not sign its emails. To see it for sure, give the device its own password: Mailboxes → mailbox → Apps. Its name will show up here.", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
+  "писем за месяц": "emails this month", "писем/мес": "mail/mo", "VPN или хостинг": "VPN or hosting", "пароль приложения": "app password", "Почта Mail": "Mail.ru", "Яндекс Почта": "Yandex Mail", "Почта Android": "Android Mail", "Страна здесь — где стоит сервер, а не где находится человек": "The country is where the server is, not the person", "Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.": "The app shows up once it has sent signed emails. You can set it by hand or give the device its own password: Mailboxes → mailbox → Apps, then every sign-in is exact.", "Указать программу": "Set the app", "Указано вручную": "Set by hand", "отправленных писем нет": "no sent emails", "Почтовая программа ": "Mail app", "Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.": "For apps that do not sign their emails. This is your own note: it does not affect sign-in or mail.", "Например, Thunderbird": "For example, Thunderbird", "не указано": "not set", "Панель сервера": "Server panel", "Пишет из": "Writes from", "Почта Windows": "Windows Mail", "Неудачные": "Failed", "Неудачные попытки": "Failed attempts", "Неверный пароль или имя. После пяти ошибок за 10 минут сервер блокирует адрес сам.": "Wrong password or name. After five errors in 10 minutes the server blocks the address by itself.", "имя не указано": "no name given", "заблокирован": "blocked", "Такой ящик есть": "This mailbox exists", "Такого ящика нет": "No such mailbox", "Неудачных попыток": "Failed attempts", "Сколько раз входили": "Number of sign-ins", "Период": "Period", "Сутки": "24 h", "Китай": "China", "США": "USA", "ящика": "mailboxes", "адреса": "addresses", "Входов за сутки": "Sign-ins in 24 hours", "Отправка писем": "Sending mail", "Фильтры и автоответ": "Filters and auto-reply", "через сам сервер": "via the server itself", "вы сейчас здесь": "you are here now", "вчера": "yesterday", "Снаружи": "External", "Новые": "New", "Сам сервер": "The server itself", "Входы в ящики": "Mailbox sign-ins", "кто и откуда входил": "who signed in and from where", "Россия": "Russia", "Нидерланды": "Netherlands", "Входы": "Sign-ins", "новое место": "new place", "Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.": "Many sign-ins from one address are normal: the mail app checks for new mail by itself.", "Ответы и подпись": "Replies and signature", "Порядок во входящих": "Inbox order", "Ящики и перенос": "Mailboxes and import", "Тема и цвет": "Theme and color", "Прочее": "Other", "Бот поздравит": "The bot will greet you", "Нужен, если забудете пароль": "Needed if you forget your password", "Сейчас как у сервера": "Currently same as server", "занято": "used", "без лимита": "no limit", "без ограничения": "no limit", "пояс не выбран": "time zone not set", "с нами": "with us", "Принято": "Received", "день с нами": "day with us", "дня с нами": "days with us", "дней с нами": "days with us",
   "Уровень защиты": "Protection level", "Отличная": "Excellent", "Хорошая": "Good", "Слабая": "Weak", "Второй фактор включён": "Two-factor is on", "Второй фактор выключен": "Two-factor is off",
   "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.": "An app code protects website sign-in even if someone learns your password.", "это вы": "this is you",
   "По папкам": "By folder", "Место по папкам": "Space by folder", "Папки пока пустые.": "Folders are empty for now.", "Цвет": "Color", "Цвет ·": "Color ·", "День": "Day", "Месяц": "Month", "Год": "Year", "Год — не важно": "Year — optional",
@@ -10822,7 +10823,7 @@ const ENR = [
   [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
   [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
   [/^Страны и провайдеры — по базе от (.+)\. Поиск идёт на вашем сервере, адреса наружу не отправляются\.$/, "Countries and providers: database of $1. Lookups run on your server, addresses are not sent anywhere."],
-  [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
+  [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
   [/^Доступны обновления: (\d+)$/, "Updates available: $1"], [/^Требуют внимания: (\d+)$/, "Need attention: $1"], [/^Остановлено: (\d+)$/, "Stopped: $1"], [/^Ждут решения: (\d+)$/, "Awaiting decision: $1"],
@@ -12276,8 +12277,37 @@ const lgProto = (v) => (/^imap/.test(v) ? "IMAP" : /^pop3/.test(v) ? "POP3" : /^
 const lgBtn = (x, a) => (x.inn || x.me ? "" : x.bl ? '<button type="button" class="sec lgq1" data-lub="' + e(x.ip) + '">' + ic("lock") + "Разблокировать</button>" : '<button type="button" class="sec dng lgq1" data-lbl="' + e(x.ip) + '" data-la="' + e(a || "") + '">' + ic("ban") + "Заблокировать IP</button>");
 // Страна по коду — словами браузера на языке приложения; не умеет — как прислал сервер
 const ccName = (x) => { try { return x.cc && (new Intl.DisplayNames([LANG === "en" ? "en" : "ru"], { type: "region" }).of(x.cc) || x.cn); } catch (y) { return x.cn; } };
-// Чем пишут из ящика (по отправленным письмам): значок, программа, система, когда
-const muaChips = (l) => ((l || []).length ? '<div class="mua"><span class="muted">Пишет из</span>' + l.map((x) => '<span class="lgc" title="Последнее письмо из этой программы — ' + ago(x.ts) + '">' + ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail") + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>").join("") + "</div>" : "");
+// Почтовая программа ящика: указанная вручную, затем найденные по письмам; ни той ни другой — кнопка «Указать программу»
+const muaIc = (x) => ic(x.k === "phone" ? "phone" : x.k === "pc" ? "laptop" : x.k === "web" ? "cloud" : "mail");
+const muaChip = (x, t) => '<span class="lgc" title="' + t + '">' + muaIc(x) + "<b>" + e(x.n) + "</b>" + (x.os ? "<span>" + e(x.os) + "</span>" : "") + "</span>";
+function muaChips(v, a) {
+  v = v || {};
+  const l = (v.l || []).filter((x) => !v.set || x.n !== v.set.n);
+  const b = (t, i) => '<button type="button" class="lgc muab" data-mua="' + e(a) + '" data-mv="' + e(JSON.stringify(v.set || {})) + '" title="Указать программу" aria-label="Указать программу">' + ic(i) + (t ? "<span>" + t + "</span>" : "") + "</button>";
+  return '<div class="mua">' + (v.set ? '<span class="muted">Программа</span>' + muaChip(v.set, "Указано вручную") + b("", "pen") : "") +
+    (l.length ? '<span class="muted">Пишет из</span>' + l.map((x) => muaChip(x, "Последнее письмо из этой программы — " + ago(x.ts))).join("") : "") +
+    (!v.set && !l.length ? b("Указать программу", "plus") + (v.c === 0 ? '<span class="muted">отправленных писем нет</span>' : v.c ? '<span class="muted">писем без подписи: ' + v.c + "</span>" : "") : "") + "</div>";
+}
+// Единственная известная программа ящика — ею и называем вход; известно несколько — не гадаем
+const muaOne = (v) => { const l = v ? (v.set ? [v.set] : (v.l || []).filter((x) => x.k !== "web")) : []; return l.length === 1 ? l[0] : null; };
+const muaBind = (el, done) => el.querySelectorAll("[data-mua]").forEach((b) => (b.onclick = () => { hap("s"); let v = {}; try { v = JSON.parse(b.dataset.mv) || {}; } catch (x) { /* пусто */ } muaSheet(b.dataset.mua, v, done); }));
+function muaSheet(a, v, done) {
+  const P = ["Thunderbird", "Apple Mail", "Outlook", "Gmail", "Samsung Email", "FairEmail", "Spark"], O = ["iPhone", "iPad", "Android", "Windows", "Mac", "Linux"];
+  const m = sheet("<h3>" + ic("mail") + ' Почтовая программа</h3><div class="muted">' + e(a) + '</div><div class="muted">Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.</div>' +
+    '<div class="mua muap">' + P.map((x) => '<button type="button" class="lgc muab" data-mp="' + x + '">' + x + "</button>").join("") + "</div>" +
+    '<div class="lbl">Название</div><input id="mun" maxlength="32" value="' + e(v.n || "") + '" placeholder="Например, Thunderbird">' +
+    '<div class="lbl">Устройство</div><select id="muo" data-t="Устройство"><option value="">не указано</option>' + O.map((x) => '<option value="' + x + '"' + (v.os === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select>" +
+    '<div class="btns"><button id="mus">' + ic("check") + "Сохранить</button>" + (v.n ? '<button class="sec" id="mud">' + ic("x") + "Убрать</button>" : "") + "</div>");
+  const n = m.querySelector("#mun");
+  m.querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { hap("s"); n.value = b.dataset.mp; }));
+  const save = async (b, nm) => {
+    b.disabled = true;
+    try { const r = await call("adm_mua", { addr: a, n: nm, os: m.querySelector("#muo").value }); m.close(); hap("n", "success"); toast(r.message); done(); }
+    catch (x) { b.disabled = false; fail(x); }
+  };
+  m.querySelector("#mus").onclick = (ev) => { if (!n.value.trim()) { n.focus(); return; } save(ev.currentTarget, n.value.trim()); };
+  if (m.querySelector("#mud")) m.querySelector("#mud").onclick = (ev) => save(ev.currentTarget, "");
+}
 const lgPlace = (x) => [ccName(x), x.org].filter(Boolean).map(e).join(" · ");
 // Адрес VPN или дата-центра: страна такого адреса — где стоит сервер, а не где человек
 const lgVpn = (x) => (x.k ? '<span class="lgc" title="Страна здесь — где стоит сервер, а не где находится человек">' + ic("shield") + "<b>" + (x.k === "vpn" ? "VPN" : "VPN или хостинг") + "</b></span>" : "");
@@ -12298,7 +12328,7 @@ function loginsHtml(d, f) {
   const row = (x) => {
     const v = lgVia(x.via), pr = lgProto(x.via);
     const place = x.inn ? "через сам сервер" : lgPlace(x);
-    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + ic(v[0]) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
+    return '<div class="lgd' + (x.nw ? " nw" : "") + '"><span class="tic">' + (v[0] === "phone" && !x.pw && muaOne((d.mua || {})[x.a]) ? muaIc(muaOne((d.mua || {})[x.a])) : ic(v[0])) + '</span><div class="t"><div class="a">' + (x.pw ? e(x.pw) : v[0] === "phone" && muaOne((d.mua || {})[x.a]) ? e(muaOne((d.mua || {})[x.a]).n) : v[1]) + (pr ? ' <span class="muted">' + pr + "</span>" : "") + "</div>" + (x.pw !== undefined ? '<div class="lgp">' + ic("key") + "<span>пароль приложения</span></div>" : "") +
       (place ? '<div class="lgp">' + ic(x.inn ? "server" : "globe") + "<span>" + place + "</span></div>" : "") +
       (x.inn ? "" : '<div class="lgp">' + ic("link") + "<span>" + e(x.ip) + "</span></div>") +
       (x.nw || x.me || x.bl || x.k ? '<div class="lgt">' + lgVpn(x) + (x.bl ? LGBL.replace("%i", ic("ban")) : "") + (x.nw ? '<span class="lgc old">' + ic("pin") + "<b>новое место</b></span>" : "") + (x.me ? '<span class="lgc on">' + ic("check") + "<b>вы сейчас здесь</b></span>" : "") + "</div>" : "") +
@@ -12314,11 +12344,11 @@ function loginsHtml(d, f) {
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
   return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lgsm">' + nb + " " + plural(nb, "ящик", "ящика", "ящиков") + " · " + na + " " + plural(na, "адрес", "адреса", "адресов") + (nw.length ? ' · <b>' + nw.length + " " + plural(nw.length, "новое место", "новых места", "новых мест") + "</b>" : " · новых мест нет") + "</div>" + lgChart(d) +
     (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
-    (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + muaChips((d.mua || {})[a]) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
+    (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + (l.every((x) => x.inn) ? "" : muaChips((d.mua || {})[a], a)) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
     (L.some((x) => x.n >= 50) ? '<div class="muted lgq">' + ic("refresh") + "<span>Много входов с одного адреса — это нормально: почтовая программа сама проверяет новые письма.</span></div>" : "") +
-    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !((d.mua || {})[x.a] || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа не названа, если она не подписывает свои письма. Чтобы видеть её точно, дайте устройству отдельный пароль: «Ящики» → ящик → «Приложения». Его название появится здесь.</span></div>" : "") +
+    (L.some((x) => lgVia(x.via)[0] === "phone" && !x.pw && !muaOne((d.mua || {})[x.a]) && !(((d.mua || {})[x.a] || {}).l || []).length) ? '<div class="muted lgq">' + ic("key") + "<span>Программа видна, если с неё отправляли письма и она их подписывает. Можно указать её вручную или дать устройству отдельный пароль: «Ящики» → ящик → «Приложения» — тогда каждый вход виден точно.</span></div>" : "") +
     (d.geo ? '<div class="muted lgq">' + ic("globe") + "<span>Страны и провайдеры — по базе от " + new Date(d.geo * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU") + ". Поиск идёт на вашем сервере, адреса наружу не отправляются.</span></div>" : "") +
     '<div class="btns"><button id="lgr">' + ic("refresh") + 'Обновить</button><button class="sec" id="lgu">' + ic("shield") + "Блокировки</button></div>";
 }
@@ -12344,6 +12374,7 @@ function loginsInto(box, ok) {
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
     box.querySelectorAll("[data-ld]").forEach((b) => (b.onclick = () => { if (Number(b.dataset.ld) === d.d) return; hap("s"); days = Number(b.dataset.ld); box.querySelectorAll("[data-ld]").forEach((y) => y.classList.toggle("on", y === b)); load().catch(fail); }));
+    muaBind(box, () => load().catch(fail));
     box.querySelectorAll("[data-lbl]").forEach((b) => (b.onclick = () => lgBlock(b.dataset.lbl, b.dataset.la, load)));
     box.querySelectorAll("[data-lub]").forEach((b) => (b.onclick = () => { b.disabled = true; call("adm_ips", { op: "unban", ip: b.dataset.lub }).then((r) => { toast(r.message); return load(); }, (x) => { b.disabled = false; fail(x); }); }));
     box.querySelector("#lgr").onclick = (ev) => { ev.currentTarget.disabled = true; load(); };
@@ -12513,7 +12544,7 @@ async function boxSheet(a, quiet) {
       : ME.box && ME.box.toLowerCase() !== a.toLowerCase() ? '<div class="btns"><button class="sec" id="blnk">' + ic("userp") + "Привязать к моему профилю</button></div>" : "") +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : '<div class="btns bxdz"><button class="sec dng" id="bdel">' + ic("trash") + "Удалить ящик</button></div>") + "</div>" +
     '<div id="bmore">' + SK.card(3) + SK.card(2) + "</div>", "Ящик", quiet);
-  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } const mu = m.querySelector("#bmua"); if (mu) mu.innerHTML = muaChips(d.mua); },
+  call("box_more", { addr: a }).then((d) => { const el = m.querySelector("#bmore"); if (el) { el.innerHTML = moreHtml(d, true); bindMore(el, d); } const mu = m.querySelector("#bmua"); if (mu) { mu.innerHTML = muaChips(d.mua, a); muaBind(mu, again); } },
     (x) => { const el = m.querySelector("#bmore"); if (el) el.innerHTML = '<div class="card muted">Подробности не загрузились: ' + e(x.message) + "</div>"; });
   m.querySelector("#pvo").onclick = () => { m.close(); previewStart(a, b.user || b.name); };
   if (m.querySelector("#blnk")) m.querySelector("#blnk").onclick = async () => { try { const z = await call("adm_mb", { addr: a, op: "link" }); hap("n", "success"); toast(z.message); again(); if (TAB === "boxes") vBoxes(); } catch (x) { fail(x); } };
@@ -19993,6 +20024,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
+    adm_mua*) echo "указал почтовую программу" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
@@ -20133,7 +20165,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_mua|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
@@ -20152,6 +20184,7 @@ web_api() {
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
     adm_logins) web_logins "$args" ;;
+    adm_mua) web_mua "$args" ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
@@ -20366,7 +20399,7 @@ web_api() {
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
-      web_box_more "$a" | jq -c --argjson m "$(mua_load "$a" 2>/dev/null || echo '{}')" --arg a "${a,,}" 'if type == "object" and (has("error") | not) then .mua = ($m[$a] // []) else . end' ;;
+      web_box_more "$a" | jq -c --argjson m "$(mua_load "$a" 2>/dev/null || echo '{}')" --arg a "${a,,}" 'if type == "object" and (has("error") | not) then .mua = ($m[$a] // {}) else . end' ;;
     adm_qr)
       a=$(jq -r '.text // ""' <<<"$args")
       [[ "$a" =~ ^https://max\.ru/[A-Za-z0-9_]+\?start=[A-Za-z0-9]+$ ]] || { werr "QR-код делается только для ссылок-приглашений"; return; }
@@ -20800,8 +20833,20 @@ JQ_MARK='def mark: ((.messageId // [])[0] // "" | ascii_downcase) as $m | (.["he
       elif ($m | test("@[a-z0-9.-]*outlook\\.com$")) then "Outlook" else "" end;'
 # Номер объекта Stalwart (в журнале — число) → его запись в JMAP
 JQ_STID='def stid: if . < 32 then "abcdefghijklmnopqrstuvwxyz792013"[.:. + 1] else ((. / 32 | floor) | stid) + (. % 32 | stid) end;'
-mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}]}
-  local f="$BASE_DIR/cache/mua2.json" now cur ids a id s r l new='{}'
+# Программа, указанная администратором: {"адрес": {n, os, k}}
+MUA_SET="$BASE_DIR/mua-set.json"
+web_mua() { # {"addr": АДРЕС, "n": НАЗВАНИЕ или "" — убрать, "os": СИСТЕМА}
+  local a n mua_os cur
+  a=$(jq -r '.addr // "" | tostring | ascii_downcase' <<<"$1"); n=$(jq -r '.n // "" | tostring | gsub("[[:cntrl:]<>]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "")' <<<"$1"); mua_os=$(jq -r '.os // "" | tostring' <<<"$1")
+  valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+  [[ "$mua_os" =~ ^(iPhone|iPad|Android|Windows|Mac|Linux)?$ ]] || { werr "Неизвестное устройство"; return; }
+  cur=$(jq -c 'if type == "object" then . else {} end' "$MUA_SET" 2>/dev/null) || cur='{}'
+  cur=$(jq -c --arg a "$a" --arg n "$n" --arg os "$mua_os" 'if $n == "" then del(.[$a]) else .[$a] = {n: $n, os: $os, k: (if ($os | test("iPhone|iPad|Android")) then "phone" elif $os != "" then "pc" else "" end)} end' <<<"${cur:-{\}}") || { werr "Не получилось сохранить"; return; }
+  ( umask 077; printf '%s\n' "$cur" >"$MUA_SET.$BASHPID" && mv -f "$MUA_SET.$BASHPID" "$MUA_SET" ) || { werr "Не получилось сохранить"; return; }
+  jq -cn --arg m "$([[ -n "$n" ]] && echo "Программа указана" || echo "Убрали, определяем сами")" '{ok: true, message: $m}'
+}
+mua_load() { # АДРЕС… → {"адрес": {l: [{n, os, k: phone|pc|web|"", ts}], c: просмотрено писем, set: {n, os, k}}}
+  local f="$BASE_DIR/cache/mua3.json" now cur ids a id s r l c mua_hand new='{}'
   now=$(date +%s)
   cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
   [[ -n "$cur" ]] || cur='{}'
@@ -20813,24 +20858,28 @@ mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}
     for a in "${todo[@]}"; do
       id=$(awk -F'\t' -v a="$a" '$1 == a { print $2; exit }' <<<"$ids")
       [[ -n "$id" ]] || continue
-      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c '[.methodResponses[0][1].list[] | select(.role == "sent" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|отправленные|исходящие)$"; "i"))) | .id] | .[:4]' 2>/dev/null) || continue
-      l='[]'
+      # Где искать: «Отправленные» (и такие же папки, созданные программой), «Черновики» и письма от самого ящика в остальных папках.
+      # Кроме «Входящих» и «Спама»: туда чужой может прислать письмо с вашим адресом в «От»
+      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c --arg a "$a" '.methodResponses[0][1].list
+        | (map(select(.role == "sent" or .role == "drafts" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|drafts|отправленные|исходящие|черновики)$"; "i"))) | {inMailbox: .id}) | .[:8]) as $in
+        | {operator: "OR", conditions: ($in + [{operator: "AND", conditions: [{from: $a}, {inMailboxOtherThan: map(select(.role == "inbox" or .role == "junk") | .id)}]}])}' 2>/dev/null) || continue
+      l='[]'; c=0
       [[ -n "$s" ]] || continue
-      if [[ "$s" != '[]' ]]; then
-        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: (if ($s | length) == 1 then {inMailbox: $s[0]} else {operator: "OR", conditions: ($s | map({inMailbox: .}))} end), sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
+        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: $s, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
             ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "messageId", "header:X-Mailer:asText", "header:User-Agent:asText", "header:Content-Type:asRaw"]}, "1"]]')" 2>/dev/null) || continue
+        c=$(jq '[.methodResponses[1][1].list[]?] | length' <<<"$r" 2>/dev/null) || c=0
         l=$(jq -c "$JQ_MUA$JQ_MARK"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x elif (.["header:User-Agent:asText"] // "" | test("\\S")) then .["header:User-Agent:asText"] else mark end | .[:200]) as $h
               | select($h | test("\\S")) | (.receivedAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0) as $t | ($h | mua) + {ts: $t} | select(.n != "")]
             | group_by([.n, .os]) | map(max_by(.ts)) | sort_by(-.ts) | .[:3]' <<<"$r" 2>/dev/null) || continue
-      fi
-      new=$(jq -c --arg a "$a" --argjson t "$now" --argjson l "${l:-[]}" '.[$a] = {t: $t, l: $l}' <<<"$new")
+      new=$(jq -c --arg a "$a" --argjson t "$now" --argjson l "${l:-[]}" --argjson c "${c:-0}" '.[$a] = {t: $t, l: $l, c: $c}' <<<"$new")
     done
     if [[ "$new" != '{}' ]]; then
       cur=$(jq -cn --argjson c "$cur" --argjson n "$new" --argjson t "$now" '$c + $n | with_entries(select(.value.t > $t - 2592000))')
       ( umask 077; mkdir -p "$BASE_DIR/cache"; printf '%s\n' "$cur" >"$f.$BASHPID" && mv -f "$f.$BASHPID" "$f" ) 2>/dev/null || true
     fi
   fi
-  printf '%s\n' "$@" | jq -Rnc --argjson c "$cur" '[inputs | ascii_downcase | select(length > 0) | {key: ., value: ($c[.].l // [])} | select(.value | length > 0)] | from_entries'
+  mua_hand=$(jq -c 'if type == "object" then . else {} end' "$MUA_SET" 2>/dev/null) || mua_hand='{}'
+  printf '%s\n' "$@" | jq -Rnc --argjson c "$cur" --argjson s "${mua_hand:-{\}}" '[inputs | ascii_downcase | select(length > 0) | {key: ., value: (({l: ($c[.].l // [])} + (if $c[.] then {c: ($c[.].c // 0)} else {} end)) + (if $s[.] then {set: $s[.]} else {} end))}] | from_entries'
 }
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src
@@ -33851,26 +33900,28 @@ do_health() (
   section "📬 Почтовая очередь"
   if container_running stalwart-mail && st_has_auth; then
     local q qn qold qerr qwho qdm qdmw
-    q=$(st_cli query queuedmessage --fields id,createdAt,recipients --json 2>/dev/null || true)
-    # Считаем сообщения (а не строки вывода) и отделяем автоматические DMARC-отчёты: их ждёт чужой сервер, на почту это не влияет
+    q=$(st_cli query queuedmessage --fields id,createdAt,recipients,flags,returnPath --json 2>/dev/null || true)
+    # Считаем сообщения (а не строки вывода). Служебные письма самого сервера — отчёты DMARC и TLS, уведомления о недоставке —
+    # отдельно: их ждёт чужой сервер, на почту людей это не влияет. Кому отчёт, решает владелец чужого домена, адрес бывает любым,
+    # поэтому смотрим на пометку Stalwart и отправителя, а имя получателя — только запасной признак
+    local jqs='def flag($f): (.flags | if type == "object" then .[$f] == true elif type == "array" then index($f) != null else false end);
+      def auto: flag("report") or flag("dsn") or ((.returnPath // "") | test("^noreply-(dmarc|tls)@"; "i")) or all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"));
+      def old: (now - (.createdAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) > 7200;'
     qn=$(jq -s 'length' <<<"$q" 2>/dev/null || echo 0)
-    qold=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
-        | select(any(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i") | not))] | length' <<<"$q" 2>/dev/null || echo 0)
-    qwho=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200) | .recipients | keys[]
-        | select(split("@")[0] | test("dmarc|rua"; "i") | not)] | .[0:2] | join(", ")' <<<"$q" 2>/dev/null || true)
-    qdm=$(jq -rs '[.[] | select((now - (.createdAt | fromdateiso8601)) > 7200)
-        | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i")))] | length' <<<"$q" 2>/dev/null || echo 0)
-    qdmw=$(jq -rs '[.[] | select(all(.recipients | keys[]; split("@")[0] | test("dmarc|rua"; "i"))) | .recipients | keys[]] | .[0]' <<<"$q" 2>/dev/null || true)
-    qerr=$(jq -r '.recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
+    qold=$(jq -rs "$jqs"' map(select(old and (auto | not))) | length' <<<"$q" 2>/dev/null || echo 0)
+    qwho=$(jq -rs "$jqs"' [.[] | select(old and (auto | not)) | .recipients | keys[]] | unique | .[0:2] | join(", ")' <<<"$q" 2>/dev/null || true)
+    qdm=$(jq -rs "$jqs"' map(select(old and auto)) | length' <<<"$q" 2>/dev/null || echo 0)
+    qdmw=$(jq -rs "$jqs"' [.[] | select(old and auto) | .recipients | keys[]] | .[0] // ""' <<<"$q" 2>/dev/null || true)
+    qerr=$(jq -r "$jqs"' select(auto | not) | .recipients | to_entries[] | select(.value.status["@type"] != "Scheduled")
         | "\(.key): \(.value.status.errorMessage // .value.status.reason // (.value.status | del(.["@type"]) | tostring))"' <<<"$q" 2>/dev/null | head -n 3 | cut -c1-160 || true)
     if (( ${qold:-0} > 0 )); then
-      bad queue "В очереди $qold писем ждут отправки дольше 2 часов${qwho:+ (кому: $qwho)}${qerr:+: $(head -n 1 <<<"$qerr")}"
+      bad queue "Писем в очереди дольше 2 часов: $qold${qwho:+ (кому: $qwho)}${qerr:+: $(head -n 1 <<<"$qerr")}"
     elif (( ${qn:-0} > 50 )); then
       bad queue "В очереди $qn писем"
     else
       good "Очередь отправки: писем — ${qn:-0}"
       if (( ${qdm:-0} > 0 )); then
-        warn "DMARC-отчёт для ${qdmw:-получателя} не уходит: сервер получателя не отвечает. На вашу почту это не влияет — можно удалить письмо из очереди"
+        warn "Служебное письмо сервера (отчёт DMARC или уведомление о недоставке) для ${qdmw:-получателя} не уходит: чужой сервер не отвечает. На вашу почту это не влияет — можно удалить его из очереди"
       fi
     fi
     hq="${qn:-0}"

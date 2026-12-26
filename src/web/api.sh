@@ -180,6 +180,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
     adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
+    adm_mua*) echo "указал почтовую программу" ;;
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
@@ -320,7 +321,7 @@ web_api() {
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_mua|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
@@ -339,6 +340,7 @@ web_api() {
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
     adm_logins) web_logins "$args" ;;
+    adm_mua) web_mua "$args" ;;
     adm_whatsnew) web_whatsnew ;;
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
@@ -553,7 +555,7 @@ web_api() {
     box_more)
       a=$(jq -r '.addr // ""' <<<"$args"); a="${a,,}"
       valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
-      web_box_more "$a" | jq -c --argjson m "$(mua_load "$a" 2>/dev/null || echo '{}')" --arg a "${a,,}" 'if type == "object" and (has("error") | not) then .mua = ($m[$a] // []) else . end' ;;
+      web_box_more "$a" | jq -c --argjson m "$(mua_load "$a" 2>/dev/null || echo '{}')" --arg a "${a,,}" 'if type == "object" and (has("error") | not) then .mua = ($m[$a] // {}) else . end' ;;
     adm_qr)
       a=$(jq -r '.text // ""' <<<"$args")
       [[ "$a" =~ ^https://max\.ru/[A-Za-z0-9_]+\?start=[A-Za-z0-9]+$ ]] || { werr "QR-код делается только для ссылок-приглашений"; return; }
@@ -987,8 +989,20 @@ JQ_MARK='def mark: ((.messageId // [])[0] // "" | ascii_downcase) as $m | (.["he
       elif ($m | test("@[a-z0-9.-]*outlook\\.com$")) then "Outlook" else "" end;'
 # Номер объекта Stalwart (в журнале — число) → его запись в JMAP
 JQ_STID='def stid: if . < 32 then "abcdefghijklmnopqrstuvwxyz792013"[.:. + 1] else ((. / 32 | floor) | stid) + (. % 32 | stid) end;'
-mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}]}
-  local f="$BASE_DIR/cache/mua2.json" now cur ids a id s r l new='{}'
+# Программа, указанная администратором: {"адрес": {n, os, k}}
+MUA_SET="$BASE_DIR/mua-set.json"
+web_mua() { # {"addr": АДРЕС, "n": НАЗВАНИЕ или "" — убрать, "os": СИСТЕМА}
+  local a n mua_os cur
+  a=$(jq -r '.addr // "" | tostring | ascii_downcase' <<<"$1"); n=$(jq -r '.n // "" | tostring | gsub("[[:cntrl:]<>]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "")' <<<"$1"); mua_os=$(jq -r '.os // "" | tostring' <<<"$1")
+  valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
+  [[ "$mua_os" =~ ^(iPhone|iPad|Android|Windows|Mac|Linux)?$ ]] || { werr "Неизвестное устройство"; return; }
+  cur=$(jq -c 'if type == "object" then . else {} end' "$MUA_SET" 2>/dev/null) || cur='{}'
+  cur=$(jq -c --arg a "$a" --arg n "$n" --arg os "$mua_os" 'if $n == "" then del(.[$a]) else .[$a] = {n: $n, os: $os, k: (if ($os | test("iPhone|iPad|Android")) then "phone" elif $os != "" then "pc" else "" end)} end' <<<"${cur:-{\}}") || { werr "Не получилось сохранить"; return; }
+  ( umask 077; printf '%s\n' "$cur" >"$MUA_SET.$BASHPID" && mv -f "$MUA_SET.$BASHPID" "$MUA_SET" ) || { werr "Не получилось сохранить"; return; }
+  jq -cn --arg m "$([[ -n "$n" ]] && echo "Программа указана" || echo "Убрали, определяем сами")" '{ok: true, message: $m}'
+}
+mua_load() { # АДРЕС… → {"адрес": {l: [{n, os, k: phone|pc|web|"", ts}], c: просмотрено писем, set: {n, os, k}}}
+  local f="$BASE_DIR/cache/mua3.json" now cur ids a id s r l c mua_hand new='{}'
   now=$(date +%s)
   cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
   [[ -n "$cur" ]] || cur='{}'
@@ -1000,24 +1014,28 @@ mua_load() { # АДРЕС… → {"адрес": [{n, os, k: phone|pc|web|"", ts}
     for a in "${todo[@]}"; do
       id=$(awk -F'\t' -v a="$a" '$1 == a { print $2; exit }' <<<"$ids")
       [[ -n "$id" ]] || continue
-      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c '[.methodResponses[0][1].list[] | select(.role == "sent" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|отправленные|исходящие)$"; "i"))) | .id] | .[:4]' 2>/dev/null) || continue
-      l='[]'
+      # Где искать: «Отправленные» (и такие же папки, созданные программой), «Черновики» и письма от самого ящика в остальных папках.
+      # Кроме «Входящих» и «Спама»: туда чужой может прислать письмо с вашим адресом в «От»
+      s=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role", "name"]}, "0"]]')" 2>/dev/null | jq -c --arg a "$a" '.methodResponses[0][1].list
+        | (map(select(.role == "sent" or .role == "drafts" or (.name // "" | test("^(sent|sent items|sent messages|sent mail|drafts|отправленные|исходящие|черновики)$"; "i"))) | {inMailbox: .id}) | .[:8]) as $in
+        | {operator: "OR", conditions: ($in + [{operator: "AND", conditions: [{from: $a}, {inMailboxOtherThan: map(select(.role == "inbox" or .role == "junk") | .id)}]}])}' 2>/dev/null) || continue
+      l='[]'; c=0
       [[ -n "$s" ]] || continue
-      if [[ "$s" != '[]' ]]; then
-        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: (if ($s | length) == 1 then {inMailbox: $s[0]} else {operator: "OR", conditions: ($s | map({inMailbox: .}))} end), sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
+        r=$(jm "$(jq -cn --arg i "$id" --argjson s "$s" '[["Email/query", {accountId: $i, filter: $s, sort: [{property: "receivedAt", isAscending: false}], limit: 60}, "0"],
             ["Email/get", {accountId: $i, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["receivedAt", "messageId", "header:X-Mailer:asText", "header:User-Agent:asText", "header:Content-Type:asRaw"]}, "1"]]')" 2>/dev/null) || continue
+        c=$(jq '[.methodResponses[1][1].list[]?] | length' <<<"$r" 2>/dev/null) || c=0
         l=$(jq -c "$JQ_MUA$JQ_MARK"' [.methodResponses[1][1].list[]? | ((.["header:X-Mailer:asText"] // "") as $x | if ($x | test("\\S")) then $x elif (.["header:User-Agent:asText"] // "" | test("\\S")) then .["header:User-Agent:asText"] else mark end | .[:200]) as $h
               | select($h | test("\\S")) | (.receivedAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0) as $t | ($h | mua) + {ts: $t} | select(.n != "")]
             | group_by([.n, .os]) | map(max_by(.ts)) | sort_by(-.ts) | .[:3]' <<<"$r" 2>/dev/null) || continue
-      fi
-      new=$(jq -c --arg a "$a" --argjson t "$now" --argjson l "${l:-[]}" '.[$a] = {t: $t, l: $l}' <<<"$new")
+      new=$(jq -c --arg a "$a" --argjson t "$now" --argjson l "${l:-[]}" --argjson c "${c:-0}" '.[$a] = {t: $t, l: $l, c: $c}' <<<"$new")
     done
     if [[ "$new" != '{}' ]]; then
       cur=$(jq -cn --argjson c "$cur" --argjson n "$new" --argjson t "$now" '$c + $n | with_entries(select(.value.t > $t - 2592000))')
       ( umask 077; mkdir -p "$BASE_DIR/cache"; printf '%s\n' "$cur" >"$f.$BASHPID" && mv -f "$f.$BASHPID" "$f" ) 2>/dev/null || true
     fi
   fi
-  printf '%s\n' "$@" | jq -Rnc --argjson c "$cur" '[inputs | ascii_downcase | select(length > 0) | {key: ., value: ($c[.].l // [])} | select(.value | length > 0)] | from_entries'
+  mua_hand=$(jq -c 'if type == "object" then . else {} end' "$MUA_SET" 2>/dev/null) || mua_hand='{}'
+  printf '%s\n' "$@" | jq -Rnc --argjson c "$cur" --argjson s "${mua_hand:-{\}}" '[inputs | ascii_downcase | select(length > 0) | {key: ., value: (({l: ($c[.].l // [])} + (if $c[.] then {c: ($c[.].c // 0)} else {} end)) + (if $s[.] then {set: $s[.]} else {} end))}] | from_entries'
 }
 box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — свежий журнал без кэша]
   local a="$1" lg src

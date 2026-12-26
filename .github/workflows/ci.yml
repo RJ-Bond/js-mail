@@ -67,7 +67,7 @@ jobs:
           id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success -L 1 --json databaseId --jq '.[0].databaseId // empty')
           [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'ui-screens*' -D /tmp/ui-dl || echo "Эталона нет"
           # Части эталона — в один каталог: экран мог перейти в другую часть
-          if [ -d /tmp/ui-dl ]; then mkdir -p /tmp/ui-base; find /tmp/ui-dl -name '*.png' -exec cp -t /tmp/ui-base {} +; fi
+          if [ -d /tmp/ui-dl ]; then mkdir -p /tmp/ui-base; find /tmp/ui-dl -name '*.png' -exec cp {} /tmp/ui-base/ \;; fi
       - name: Сравнение с эталоном
         # Намеренная переделка экранов: [ui-new] в сообщении коммита
         if: ${{ !contains(github.event.head_commit.message, '[ui-new]') }}

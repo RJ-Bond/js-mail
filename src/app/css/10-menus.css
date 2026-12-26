@@ -263,3 +263,4 @@ button.lgall{width:100%;margin-top:10px}
 .lgwn{display:flex;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 13%,var(--card));font-size:13.5px}.lgwn .ico{flex:none;color:var(--warn);margin:2px 0 0;width:16px;height:16px}
 .mua{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}.mua .muted{font-size:12.5px}
 #bmua .mua{margin:10px 0 12px}
+button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-weight:600;color:var(--ink);cursor:pointer}.muab .ico{color:var(--acc)}.muap{margin:12px 0 4px;gap:7px}.muap button.lgc{padding:7px 12px;font-size:13px}
