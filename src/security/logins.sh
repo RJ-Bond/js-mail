@@ -291,19 +291,23 @@ auth_ban_tiers() {
   return 0
 }
 
-# Неудачные входы Stalwart по умолчанию в журнал не пишет — включаем запись одного этого события (адрес и имя входа, без пароля).
+# Неудачные входы и отказ «чужой адрес в поле «От»» Stalwart по умолчанию в журнал не пишет — включаем запись этих двух
+# событий (адреса и имя входа, без пароля).
 # Один раз на сервер; не вышло — повтор через час
 st_log_failed() {
-  local st="$BASE_DIR/log-failed-v" now; now=$(date +%s)
-  [[ "$(cat "$st" 2>/dev/null)" != 1 ]] || return 0
+  local st="$BASE_DIR/log-failed-v" now have e add=0; now=$(date +%s)
+  [[ "$(cat "$st" 2>/dev/null)" != 2 ]] || return 0
   (( now - $(stat -c %Y "$st" 2>/dev/null || echo 0) >= 3600 )) || return 0
   st_has_auth || return 0
   echo 0 >"$st"
-  if ! st_cli query eventtracinglevel --json 2>/dev/null | jq -e 'select(.event == "auth.failed")' >/dev/null 2>&1; then
-    st_cli create eventtracinglevel --field event=auth.failed --field level=info >/dev/null 2>&1 || return 0
-    st_reload || return 0
-  fi
-  echo 1 >"$st"
+  have=$(st_cli query eventtracinglevel --json 2>/dev/null | jq -r '.event // empty' 2>/dev/null) || have=""
+  for e in auth.failed smtp.mail-from-unauthorized; do
+    ! grep -qxF "$e" <<<"$have" || continue
+    st_cli create eventtracinglevel --field event="$e" --field level=info >/dev/null 2>&1 || return 0
+    add=1
+  done
+  (( ! add )) || st_reload || return 0
+  echo 2 >"$st"
 }
 login_scan() {
   local since now lines l acct ip lst net org first=0 key email ccnew cc
