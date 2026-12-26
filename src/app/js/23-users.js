@@ -9,7 +9,7 @@ async function vPeople() {
     req: ["По заявкам", "Человек просит ящик в боте, вы создаёте или отклоняете — здесь и на «Обзоре»."], off: ["Закрыта", "Ящики через бота — только по приглашениям."] };
   const mode = d.reg.mode || (d.reg.on ? "req" : "off");
   // Вкладки внутри страницы: заявки, приглашения, пользователи MAX, новости, регистрация
-  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи MAX", d.users.length], ["reg", "sliders", "Регистрация", 0]];
+  const PT = [["req", "userp", "Заявки", d.requests.length], ["inv", "ticket", "Приглашения", d.invites.length], ["users", "user", "Пользователи", d.users.length + (d.others || []).length], ["reg", "sliders", "Регистрация", 0]];
   if (!PT.some((x) => x[0] === PTAB)) PTAB = d.requests.length ? "req" : "users";
   let h = '<div class="seg ptabs" role="tablist">' + PT.map((x) => '<button role="tab" data-pt="' + x[0] + '" class="' + (x[0] === PTAB ? "on" : "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span>" + (x[3] ? ' <span class="cnt' + (x[0] === "req" ? " bad" : "") + '">' + x[3] + "</span>" : "") + "</button>").join("") + "</div>";
   const sec = (k, html) => '<div class="ptp" data-pp="' + k + '"' + (k === PTAB ? "" : " hidden") + ">" + html + "</div>";
@@ -32,12 +32,18 @@ async function vPeople() {
   ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div id="invform">' + invForm(d.domains) + "</div>" +
     '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
   h += sec("inv", ih);
-  let uh = '<div class="card"><div class="chead"><h2>Пользователи MAX' + (d.users.length ? ": " + d.users.length : "") + "</h2>" + (touch && d.users.length ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
-  if (!d.users.length) uh += empty("user", "Пока никого", "Люди появятся здесь, когда получат ящик через бота.");
+  // Все, у кого есть ящик: привязанные к MAX, с сайта и созданные вручную
+  const OT = d.others || [], SRC = { web: ["globe", "с сайта", "Зарегистрирован на сайте, без MAX"], bot: ["zap", "через бота", "Ящик получен через бота, сейчас к MAX не привязан"], adm: ["pen", "создан вручную", "Ящик создал администратор"] };
+  const uinf = (u) => (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "");
+  let uh = '<div class="card"><div class="chead"><h2>Пользователи' + (d.users.length + OT.length ? hcnt(d.users.length + OT.length) : "") + "</h2>" + (touch && d.users.length && hintOn("ussw") ? '<span class="muted">← смахните строку</span>' : "") + '</div><div class="list">';
+  if (!d.users.length && !OT.length) uh += empty("user", "Пока никого", "Пользователи появятся здесь, когда получат ящик: через бота, на сайте или от вас.");
   for (const u of d.users)
     uh += '<div class="swr"><div class="swa"><button class="sa1" data-ul="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '">' + ic("x") + 'Отвязать</button><button class="sa2 sdel" data-ud="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + ic("trash") + "Удалить</button></div>" +
-      '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + (u.bday ? ' · <span class="nw">🎂 ' + e(fmtBday(u.bday).replace(/ \d{4}$/, "")) + "</span>" : "") + (u.sex ? ' · <span class="nw">' + SEXN[u.sex] + "</span>" : "") + "</div></div>" + ic("chev", "chev") + "</div></div>";
-  h += sec("users", uh + "</div></div>") + '</div><aside class="ppa">' + peopleInv(d) + "</aside></div>";
+      '<div class="li swc" data-uu="' + e(u.uid) + '" data-un="' + e(u.name || u.addr) + '" data-ua="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + " " + MXI(u.name) + (u.watch ? ' <span class="pill">уведомления</span>' : "") + '</div><div class="muted">' + e(u.addr) + " · с " + fmtD(u.ts) + uinf(u) + "</div></div>" + ic("chev", "chev") + "</div></div>";
+  for (const u of OT) { const k = SRC[u.src] || SRC.adm;
+    uh += '<div class="swr"><div class="li" data-ob="' + e(u.addr) + '">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || u.addr.split("@")[0]) + ' <span class="lnkc ' + (u.src === "web" ? "webc" : "") + '" title="' + k[2] + '">' + ic(k[0]) + k[1] + '</span></div><div class="muted">' + e(u.addr) + (u.ts ? " · с " + fmtD(u.ts) : "") + uinf(u) + "</div></div>" + ic("chev", "chev") + "</div></div>"; }
+  uh += "</div>" + (d.svcn ? '<div class="muted uhn">Служебные ящики (' + d.svcn + ") не показаны — они во вкладке «Ящики».</div>" : "");
+  h += sec("users", uh + "</div>") + '</div><aside class="ppa">' + peopleInv(d) + "</aside></div>";
   $("#main").innerHTML = h;
   invQrs($("#main"));
   $("#main").querySelectorAll("[data-ptgo]").forEach((b) => (b.onclick = () => { const t = $('#main [data-pt="' + b.dataset.ptgo + '"]'); if (t) t.click(); window.scrollTo(0, 0); }));
@@ -48,6 +54,7 @@ async function vPeople() {
   }));
   const M = $("#main"), busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (x) { fail(x); b.disabled = false; } };
   const unlink = async (uid, name) => { if ((await ask("Отвязать " + name + " от MAX? Сам ящик останется."))) call("adm_unlink", { uid: uid }).then(() => { toast("Отвязано"); vPeople(); }, fail); };
+  M.querySelectorAll("[data-ob]").forEach((b) => (b.onclick = () => { hap("s"); boxSheet(b.dataset.ob); }));
   M.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => {
     const k = b.dataset.rm; if (k === mode) return;
     if (k === "open" && !(await ask("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик."))) return;

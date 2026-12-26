@@ -264,8 +264,8 @@ function bindBoxCards(M) {
 
 // ---------- «Пользователи», вкладка «Заявки»: недавно принятые и приглашение с QR
 function peopleMore(d) {
-  const U = d.users.slice().sort((a, b) => b.ts - a.ts).slice(0, 5);
-  return '<div class="card pmr"><div class="chead"><h2>' + ic("check") + " Недавно приняты</h2>" + (d.users.length > 5 ? '<button type="button" class="lnkb" data-ptgo="users">Все ' + d.users.length + ic("chev") + "</button>" : "") + '</div><div class="list">' +
+  const A = d.users.concat((d.others || []).filter((x) => x.src !== "adm")), U = A.sort((a, b) => b.ts - a.ts).slice(0, 5);
+  return '<div class="card pmr"><div class="chead"><h2>' + ic("check") + " Недавно приняты</h2>" + (A.length > 5 ? '<button type="button" class="lnkb" data-ptgo="users">Все ' + A.length + ic("chev") + "</button>" : "") + '</div><div class="list">' +
     (U.length ? U.map((u) => '<div class="li" data-ptgo="users">' + avatar(u.name, u.addr, u.ph) + '<div class="t"><div class="a">' + e(u.name || "без имени") + '</div><div class="muted">' + e(u.addr) + "</div></div><time class=\"muted\">" + ago(u.ts) + "</time></div>").join("") : '<div class="muted">Когда вы примете первую заявку, человек появится здесь.</div>') + "</div></div>";
 }
 // Приглашение с QR: на компьютере всегда справа

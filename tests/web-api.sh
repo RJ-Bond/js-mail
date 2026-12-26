@@ -179,6 +179,10 @@ D2=$(mail_domains | head -n 1); B2="jsmt-ci2@$D2"
 r=$(web_api "$(qa adm_boxadd "$(jq -cn --arg d "$D2" '{local: "jsmt-ci2", domain: $d, q: 1}')")" 2>/dev/null)
 check "второй ящик создан" '.ok == true and (.password | length) > 8' "$r"
 P2=$(jq -r '.password // ""' <<<"$r")
+r=$(web_api "$(qa adm_users)" 2>/dev/null); check "пользователи: ящик, созданный вручную" "[.others[] | select(.addr == \"$B2\") | .src] == [\"adm\"] and (.others[0].ts > 0)" "$r"
+printf '%s web 203.0.113.9 %s\n' "$(date +%F)" "$B2" >>"$BASE_DIR/reg-open.log"
+r=$(web_api "$(qa adm_users)" 2>/dev/null); check "пользователи: зарегистрирован на сайте" "[.others[] | select(.addr == \"$B2\") | .src] == [\"web\"]" "$r"
+sed -i '$d' "$BASE_DIR/reg-open.log"
 r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "add", addr: $a, pass: "wrong-pass-123"}')"); check "привязка с неверным паролем — отказ" '.error | test("Неверный")' "$r"
 r=$(api mylinks "$(jq -cn --arg a "$B2" --arg p "$P2" '{op: "add", addr: $a, pass: $p}')"); check "привязка с паролем ящика" ".ok == true and ([.list[].a] | index(\"$B2\")) != null" "$r"
 r=$(api mylinks "$(jq -cn --arg a "$B2" '{op: "main", addr: $a}')"); check "второй ящик — основной" ".ok == true and .main == \"$B2\"" "$r"

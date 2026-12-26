@@ -57,7 +57,7 @@ function cfgInfo(k, d) {
     case "c_notify": return ["acc", "Уведомления о проблемах, входах и письмах приходят в бот MAX", 0, ""];
     case "c_access": {
       const pp = d.people || {};
-      return [pp.requests ? "warn" : "acc", "Пользователей: " + (pp.users || 0) + (pp.requests ? " · ждут решения: " + pp.requests : ""), 0, ""];
+      return [pp.requests ? "warn" : "acc", "Пользователей MAX: " + (pp.users || 0) + (pp.requests ? " · ждут решения: " + pp.requests : ""), 0, ""];
     }
     case "c_wm": {
       if (!d.wm || !d.wm.url) return ["mute", "Веб-почта не установлена", 0, ""];

@@ -392,14 +392,27 @@ web_users() {
   users=$( { [[ -r "$MU_FILE" ]] && cat "$MU_FILE"; } | jq -Rsc --argjson pf "$pf" --argjson ph "$(prof_photos)" 'split("\n") | map(select(length > 0) | split("\t")
       | {uid: .[0], addr: .[2], name: (if .[3] == "-" then "" else .[3] end), watch: (.[4] == "1"), ts: (.[5] | tonumber? // 0),
          bday: ($pf[.[2]].bday // ""), sex: ($pf[.[2]].sex // ""), ph: ($ph[.[2]] // "")})')
+  # Ящики без привязки к MAX: сам зарегистрировался на сайте (web), через бота, но сейчас отвязан (bot) или создан вручную (adm).
+  # Не показываем: общие, вторые ящики того же человека, служебные имена (postmaster, info…) — их число отдельно
+  local oth
+  oth=$(st_acc_list 'emailAddress,description,createdAt,@type' 2>/dev/null | jq -sc --argjson u "${users:-[]}" --argjson pf "${pf:-{\}}" --argjson ph "$(prof_photos)" --arg sys "${STALWART_ADMIN_USER,,}" --arg rs "${REG_RESERVED_BASE,,}" \
+    --arg rg "$(cat "$BASE_DIR/reg-open.log" 2>/dev/null)" --arg lk "$( [[ -r "$BOX_LINKS" ]] && cut -f2 "$BOX_LINKS")" '
+    ([$u[].addr | ascii_downcase] + [$sys] + ($lk | ascii_downcase | split("\n"))) as $skip
+    | ([$rg | split("\n")[] | split(" ") | select(.[1] == "web" and length > 3) | {(.[3] | ascii_downcase): "web"}] | add // {}) as $web
+    | ([$rg | split("\n")[] | split(" ") | select(.[1] != "web" and length == 3) | {(.[2] | ascii_downcase): "bot"}] | add // {}) as $bot
+    | [.[] | select(.emailAddress and ."@type" != "Group") | .emailAddress as $a | ($a | ascii_downcase) as $l | select($skip | index($l) | not)
+        | {addr: $a, name: (.description // ""), src: ($web[$l] // $bot[$l] // "adm"), ts: (.createdAt // "" | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0),
+           bday: ($pf[$a].bday // ""), sex: ($pf[$a].sex // ""), ph: ($ph[$a] // "")}]
+    | map(select(.src == "adm" and ((.addr | split("@")[0] | ascii_downcase) as $n | $rs | split(" ") | index($n)))) as $svc
+    | {l: ((. - $svc) | sort_by(-.ts)), n: ($svc | length)}' 2>/dev/null) || oth=""
   invs=$( { [[ -r "$INV_FILE" ]] && cat "$INV_FILE"; } | jq -Rsc --arg bu "$bu" --arg wu "$(web_url)" 'split("\n") | map(select(length > 0) | split("\t")
       | {code: .[0], domain: (.[1] | split(" ")[0]), domains: (.[1] | split(" ")), left: (.[2] | tonumber? // 0), exp: (.[3] | tonumber? // 0), ts: (.[4] | tonumber? // 0), n: (.[5] | tonumber? // null),
          link: (if $bu != "" then "https://max.ru/\($bu)?start=\(.[0])" else "" end), web: ($wu + "?inv=" + .[0])})')
   jq -cn --arg on "$REG_ON" --arg mode "$(reg_mode)" --arg today "$(reg_open_today)" --arg dmax "$REG_OPEN_DAY_MAX" --arg rd "$REG_DOMAINS" --arg q "$REG_QUOTA" --argjson d "${doms:-[]}" \
-    --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --arg bot "$bu" \
+    --argjson r "${reqs:-[]}" --argjson u "${users:-[]}" --argjson i "${invs:-[]}" --argjson o "${oth:-null}" --arg bot "$bu" \
     --arg web "$REG_WEB" --arg url "$(web_url 2>/dev/null)" \
     '{reg: {on: ($on == "1"), web: ($web == "1"), url: $url, mode: $mode, today: ($today | tonumber? // 0), dmax: ($dmax | tonumber? // 0), domains: ($rd | split(" ") | map(select(length > 0))), quota: ($q | tonumber? // 0)},
-      domains: $d, requests: $r, users: $u, invites: $i, bot: $bot}'
+      domains: $d, requests: $r, users: $u, others: ($o.l // []), svcn: ($o.n // 0), invites: $i, bot: $bot}'
 }
 
 # Что занимает диск: почта, облако, Docker, логи. du на больших дисках небыстрый — считаем в фоне

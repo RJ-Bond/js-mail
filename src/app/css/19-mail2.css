@@ -136,3 +136,4 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 @media (max-width:899px){.auf{flex-wrap:wrap}.auf .fsel,.auf select{flex:1 1 0;min-width:0;width:auto}.auf input{order:9;flex:1 1 100%}.auf:not(.sq) input{display:none}#auc span{display:none}#auc,#aus{flex:none;width:44px;padding:0;justify-content:center}#auc .ico,#aus .ico{margin:0}.auf.sq #aus{background:var(--acc);color:#fff}}
 .ubb .ico{width:15px;height:15px}@media (max-width:899px){.ubb{flex:none;width:40px;height:40px;padding:0;justify-content:center}.ubb .ico{margin:0}.ubb span{display:none}}
 @media (max-width:899px){.lgd>summary,.qli>summary{gap:9px}.lgbd,.qbd{margin-left:39px}}
+.uhn{margin-top:10px;font-size:13px}
