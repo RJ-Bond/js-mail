@@ -1024,6 +1024,8 @@ web_logins() { # {"d": 1|3}
 # Чем пишут: почтовая программа по служебной строке (X-Mailer, User-Agent) последних писем в «Отправленных».
 # Из писем берём только технические заголовки (ещё Message-ID и Content-Type: по ним видны программы без подписи) и дату — ни темы, ни адресатов, ни текста. Stalwart в журнал программу не пишет
 # (название из IMAP ID он принимает, но не выводит). Строку мог вписать кто угодно: незнакомую чистим и укорачиваем.
+# Программа, которая только читает почту и ничего не отправляла, так не видна. Команду IMAP ID Stalwart отмечает (событие
+# imap.id), но без содержимого; содержимое есть лишь в «сыром» журнале вместе с паролями и письмами — его не включаем.
 # Хранится только итог: название, система, дата; обновляется раз в 6 часов
 JQ_MUA='def clean: gsub("[^\\p{L}\\p{N} .!&+_-]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | .[:32] | sub(" $"; "");
   def os: if test("iphone|ipad|\\bios\\b"; "i") then (if test("ipad"; "i") then "iPad" else "iPhone" end) elif test("android"; "i") then "Android"
@@ -1063,9 +1065,10 @@ mua_load() { # АДРЕС… → {"адрес": {l: [{n, os, k: phone|pc|web|"",
   now=$(date +%s)
   cur=$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null) || cur='{}'
   [[ -n "$cur" ]] || cur='{}'
+  # Найденные обновляем раз в 6 часов; где не нашли — через 2 минуты: человек отправил письмо и ждёт, что программа появится
   # Устаревшие — не больше 12 ящиков за раз, остальные дойдут в следующий раз
   local -a todo=()
-  mapfile -t todo < <(printf '%s\n' "$@" | jq -Rr --argjson c "$cur" --argjson n "$now" 'ascii_downcase | select(test("^[^@\\s]+@[^@\\s]+$")) | select((($c[.].t // 0) + 21600) < $n)' | awk '!s[$0]++' | head -n 12)
+  mapfile -t todo < <(printf '%s\n' "$@" | jq -Rr --argjson c "$cur" --argjson n "$now" 'ascii_downcase | select(test("^[^@\\s]+@[^@\\s]+$")) | select((($c[.].t // 0) + (if ($c[.].l // [] | length) == 0 then 120 else 21600 end)) < $n)' | awk '!s[$0]++' | head -n 12)
   if (( ${#todo[@]} )); then
     ids=$(st_acc_list id,emailAddress 2>/dev/null | jq -r '[(.emailAddress // "" | ascii_downcase), .id] | @tsv' 2>/dev/null) || ids=""
     for a in "${todo[@]}"; do

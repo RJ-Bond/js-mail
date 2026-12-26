@@ -104,20 +104,20 @@ function muaChips(v, a) {
   const b = (t, i) => '<button type="button" class="lgc muab" data-mua="' + e(a) + '" data-mv="' + e(JSON.stringify(v.set || {})) + '" title="Указать программу" aria-label="Указать программу">' + ic(i) + (t ? "<span>" + t + "</span>" : "") + "</button>";
   return '<div class="mua">' + (v.set ? '<span class="muted">Программа</span>' + muaChip(v.set, "Указано вручную") + b("", "pen") : "") +
     (l.length ? '<span class="muted">Пишет из</span>' + l.map((x) => muaChip(x, "Последнее письмо из этой программы — " + ago(x.ts))).join("") : "") +
-    (!v.set && !l.length ? b("Указать программу", "plus") + (v.c === 0 ? '<span class="muted">отправленных писем нет</span>' : v.c ? '<span class="muted">писем без подписи: ' + v.c + "</span>" : "") : "") + "</div>";
+    (!v.set && !l.length ? b("Указать программу", "plus") + (v.c === 0 ? '<span class="muted">или отправьте из неё любое письмо — определится сама</span>' : v.c ? '<span class="muted">писем без подписи: ' + v.c + "</span>" : "") : "") + "</div>";
 }
 // Единственная известная программа ящика — ею и называем вход; известно несколько — не гадаем
 const muaOne = (v) => { const l = v ? (v.set ? [v.set] : (v.l || []).filter((x) => x.k !== "web")) : []; return l.length === 1 ? l[0] : null; };
 const muaBind = (el, done) => el.querySelectorAll("[data-mua]").forEach((b) => (b.onclick = () => { hap("s"); let v = {}; try { v = JSON.parse(b.dataset.mv) || {}; } catch (x) { /* пусто */ } muaSheet(b.dataset.mua, v, done); }));
 function muaSheet(a, v, done) {
   const P = ["Thunderbird", "Apple Mail", "Outlook", "Gmail", "Samsung Email", "FairEmail", "Spark"], O = ["iPhone", "iPad", "Android", "Windows", "Mac", "Linux"];
-  const m = sheet("<h3>" + ic("mail") + ' Почтовая программа</h3><div class="muted">' + e(a) + '</div><div class="muted">Для программ, которые не подписывают письма. Это ваша пометка: на вход и почту она не влияет.</div>' +
+  const m = sheet("<h3>" + ic("mail") + ' Почтовая программа</h3><div class="muted">' + e(a) + '</div><div class="muted">Программу видно по отправленному письму. Если из неё только читают, определить её нельзя — укажите сами. Это ваша пометка: на вход и почту она не влияет.</div>' +
     '<div class="mua muap">' + P.map((x) => '<button type="button" class="lgc muab" data-mp="' + x + '">' + x + "</button>").join("") + "</div>" +
     '<div class="lbl">Название</div><input id="mun" maxlength="32" value="' + e(v.n || "") + '" placeholder="Например, Thunderbird">' +
     '<div class="lbl">Устройство</div><select id="muo" data-t="Устройство"><option value="">не указано</option>' + O.map((x) => '<option value="' + x + '"' + (v.os === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select>" +
     '<div class="btns"><button id="mus">' + ic("check") + "Сохранить</button>" + (v.n ? '<button class="sec" id="mud">' + ic("x") + "Убрать</button>" : "") + "</div>");
   const n = m.querySelector("#mun");
-  m.querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { hap("s"); n.value = b.dataset.mp; }));
+  m.querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { hap("s"); n.value = b.dataset.mp; m.querySelectorAll("[data-mp]").forEach((y) => y.classList.toggle("on", y === b)); }));
   const save = async (b, nm) => {
     b.disabled = true;
     try { const r = await call("adm_mua", { addr: a, n: nm, os: m.querySelector("#muo").value }); m.close(); hap("n", "success"); toast(r.message); done(); }
