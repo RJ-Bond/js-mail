@@ -52,7 +52,9 @@ ROLLBACK_NPM="js-mail-rollback:npm"
 ROLLBACK_STALWART="js-mail-rollback:stalwart"
 
 # Порты, которые снаружи могут достучаться до контейнеров (остальное режет js-mail-docker-fw)
-PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080 3478"
+PUBLIC_CONTAINER_PORTS="80 443 25 465 587 2465 993 4190 8080 3478"
+# Запасной порт отправки (ведёт на тот же 465, SSL/TLS): VPN и некоторые сети режут 25, 465 и 587
+SMTP_ALT_PORT=2465
 # UDP-порты контейнеров (3478 — звонки Nextcloud Talk)
 PUBLIC_UDP_PORTS="3478"
 
