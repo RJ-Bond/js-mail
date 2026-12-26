@@ -19,6 +19,7 @@ check() { # ОПИСАНИЕ JQ-УСЛОВИЕ JSON
   if jq -e "$2" >/dev/null 2>&1 <<<"$3"; then echo "  ✔ $1"; else echo "  ✖ $1: $(head -c 300 <<<"$3")"; FAILS=$(( FAILS + 1 )); fi
 }
 echo "Веб-панель: $A"
+r=$(timeout 10 openssl s_client -quiet -connect "127.0.0.1:$SMTP_ALT_PORT" </dev/null 2>/dev/null | head -n 1); check "запасной порт отправки $SMTP_ALT_PORT отвечает по SSL" '.r | startswith("220 ")' "$(jq -cn --arg r "$r" '{r: $r}')"
 
 a1=$(st_acc_get "$(mb_resolve "$A")"); check "st_acc_get: учётная запись ящика" 'has("name")' "$a1"
 # Прямой путь к Stalwart (без docker exec): работает, данные те же, что у stalwart-cli; адрес умер — запрос всё равно проходит

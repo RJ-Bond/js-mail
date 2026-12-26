@@ -72,7 +72,9 @@ ROLLBACK_NPM="js-mail-rollback:npm"
 ROLLBACK_STALWART="js-mail-rollback:stalwart"
 
 # Порты, которые снаружи могут достучаться до контейнеров (остальное режет js-mail-docker-fw)
-PUBLIC_CONTAINER_PORTS="80 443 25 465 587 993 4190 8080 3478"
+PUBLIC_CONTAINER_PORTS="80 443 25 465 587 2465 993 4190 8080 3478"
+# Запасной порт отправки (ведёт на тот же 465, SSL/TLS): VPN и некоторые сети режут 25, 465 и 587
+SMTP_ALT_PORT=2465
 # UDP-порты контейнеров (3478 — звонки Nextcloud Talk)
 PUBLIC_UDP_PORTS="3478"
 
@@ -741,6 +743,7 @@ do_post_update() {
   docker_dns_guard >/dev/null 2>&1 || true
   ( setup_cron_jobs ) || pfails+=("задания cron и служба бота")
   if container_running stalwart-mail; then
+    ( st_alt_port ) >/dev/null 2>&1 || pfails+=("запасной порт отправки")
     ( st_spam_threshold ) >/dev/null 2>&1 || true
     ( postmaster_ensure ) >/dev/null 2>&1 || pfails+=("адрес postmaster")
   fi
@@ -799,6 +802,7 @@ PORT_TABLE=(
   "TCP|25|1|приём почты от других почтовых серверов"
   "TCP|465|1|отправка почты из программ (SSL/TLS)"
   "TCP|587|0|отправка почты из программ (STARTTLS)"
+  "TCP|2465|0|отправка почты через VPN (SSL/TLS, запасной)"
   "TCP|993|1|IMAP — чтение почты в программах"
   "TCP|4190|0|фильтры и автоответы (ManageSieve)"
   "TCP|8080|0|мастер Nextcloud AIO — только на время настройки"
@@ -1423,8 +1427,16 @@ npm_cleanup_domain() {
 # ============================================================================
 # Stalwart Mail Server
 # ============================================================================
+# Запасной порт можно открыть: он свободен или уже наш. Занятый порт не трогаем — иначе почта не запустится
+st_alt_free() {
+  local who
+  who=$(docker ps --filter "publish=$SMTP_ALT_PORT" --format '{{.Names}}' 2>/dev/null) || return 1
+  [[ "$who" != stalwart-mail ]] || return 0
+  [[ -z "$who" && -z "$(ss -H -ltn "sport = :$SMTP_ALT_PORT" 2>/dev/null)" ]]
+}
 write_stalwart_compose() {
-  local recovery="${1:-}" extra=""
+  local recovery="${1:-}" extra="" altp=""
+  [[ "${2:-}" == noalt ]] || ! st_alt_free || altp=$'\n'"      - \"$SMTP_ALT_PORT:465\""
   if [[ -n "$recovery" ]]; then
     extra="      STALWART_RECOVERY_ADMIN: $(yaml_q "admin:$recovery")"
   fi
@@ -1440,7 +1452,7 @@ services:
 ${extra}
     ports:
       - "25:25"
-      - "465:465"
+      - "465:465"${altp}
       - "587:587"
       - "993:993"
       - "4190:4190"
@@ -1461,6 +1473,20 @@ networks:
     external: true
 EOF
   chmod 600 "$STALWART_DIR/compose.yaml"
+}
+
+# Сервер установлен до появления запасного порта: открываем его один раз (почта перезапускается, это секунды).
+# Не запустилась с новым портом — возвращаем как было
+st_alt_port() {
+  [[ -f "$STALWART_DIR/compose.yaml" ]] && ! grep -qF "\"$SMTP_ALT_PORT:465\"" "$STALWART_DIR/compose.yaml" || return 0
+  st_alt_free || return 0
+  write_stalwart_compose ""
+  if ! compose "$STALWART_DIR" up -d >/dev/null 2>&1 || ! stalwart_wait soft; then
+    write_stalwart_compose "" noalt
+    compose "$STALWART_DIR" up -d >/dev/null 2>&1; stalwart_wait soft
+    return 1
+  fi
+  setup_docker_firewall >/dev/null 2>&1 || true
 }
 
 # stalwart_wait [soft]
@@ -4849,6 +4875,7 @@ help_text() { # ПЛАТФОРМА [АДРЕС] → сообщение
          "📥 Входящие, IMAP: <code>$(h "$MAIL_HOSTNAME")</code> · порт <b>993</b> · SSL/TLS"
          "📤 Исходящие, SMTP: <code>$(h "$MAIL_HOSTNAME")</code> · порт <b>465</b> · SSL/TLS"
          "     или порт 587 · STARTTLS; вход с тем же логином и паролем"
+         "     через VPN не отправляет — порт <b>$SMTP_ALT_PORT</b> · SSL/TLS"
          "" "💡 Для каждой программы лучше завести отдельный пароль приложения («🔑 Пароль приложения» в «Мой ящик»): потеряли телефон — отключите только его пароль.") ;;
     *) return 1 ;;
   esac
@@ -10704,7 +10731,7 @@ Object.assign(EN, {
   "Заблокировать": "Block",
   "Закончится": "Runs out",
   "Занято ящиками": "Used by mailboxes",
-  "Исходящий сервер: порт 465 и SSL/TLS, логин — тот же полный адрес, «Обычный пароль». Если сеть не пропускает 465 (бывает у мобильных операторов и в офисах) — порт 587 и STARTTLS.": "Outgoing server: port 465 with SSL/TLS, the login is the same full address, “Normal password”. If the network blocks 465 (some mobile carriers and offices do), use port 587 with STARTTLS.",
+  "Исходящий сервер: порт 465 и SSL/TLS, логин — тот же полный адрес, «Обычный пароль». Если сеть не пропускает 465 (бывает у мобильных операторов и в офисах) — порт 587 и STARTTLS. Включён VPN — порт 2465 и SSL/TLS: многие VPN закрывают обычные порты отправки.": "Outgoing server: port 465 with SSL/TLS, the login is the same full address, “Normal password”. If the network blocks 465 (some mobile carriers and offices do), use port 587 with STARTTLS. On a VPN, use port 2465 with SSL/TLS: many VPNs block the usual sending ports.",
   "Как выбраться: найдите причину (взломанный ящик, рассылка без отписки), подайте заявку на сайте списка. Пока адрес в списке, отправляйте через SMTP-релей (js-mail relay).": "How to get delisted: find the cause (a hacked mailbox, bulk mail without unsubscribe) and submit a request on the list's site. While the address is listed, send through an SMTP relay (js-mail relay).",
   "Как приложение": "As an app",
   "Картинки в письмах": "Images in emails",
@@ -10721,6 +10748,7 @@ Object.assign(EN, {
   "Не заходили": "Never signed in",
   "Не надо": "No thanks",
   "Не отправляет? Порт 587 и STARTTLS": "Not sending? Port 587 and STARTTLS",
+  "Не отправляет через VPN? Порт 2465 и SSL/TLS": "Not sending over a VPN? Port 2465 and SSL/TLS",
   "Не отправляют": "Cannot send",
   "Не подключается?": "Not connecting?",
   "Не работает только дома или в офисе": "Fails only at home or at the office",
@@ -16784,6 +16812,7 @@ function vSetup() {
     '<div class="cdl">' + cp("Сервер — для входящей и исходящей", ME.host, true) + cp("Логин", login, !!myBox()) + "</div>" +
     '<table class="cdt"><thead><tr><td></td><th scope="col">Входящая<small>IMAP</small></th><th scope="col">Исходящая<small>SMTP</small></th></tr></thead><tbody>' + row("Порт", "993", "465") + row("Защита", "SSL/TLS", "SSL/TLS") + "</tbody></table>" +
     '<div class="muted cdalt">Не отправляет? Порт 587 и STARTTLS</div>' +
+    '<div class="muted cdalt">Не отправляет через VPN? Порт 2465 и SSL/TLS</div>' +
     '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
   h += troubleHtml() + "</div></div>";
   if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
@@ -16838,7 +16867,7 @@ function troubleHtml() {
       (myBox() && !PREVIEW ? '<div class="ipst" id="ipst"></div><div class="btns"><button class="sec" id="ipck">' + ic("shield") + "Проверить мой IP</button></div>" : " Если нет — попросите администратора снять её в «Защите».")],
     ["Неверный пароль", "Проверьте раскладку и Caps Lock. Если программа не принимает пароль ящика — создайте отдельный «Свой пароль для телефона» и введите его."],
     ["Программа не нашла серверы сама", "Выберите ручную настройку, тип — <b>IMAP</b> (не POP и не Exchange), и введите данные из карточки «Данные для подключения»."],
-    ["Получает, но не отправляет", "Исходящий сервер: порт 465 и SSL/TLS, логин — тот же полный адрес, «Обычный пароль». Если сеть не пропускает 465 (бывает у мобильных операторов и в офисах) — порт 587 и STARTTLS."],
+    ["Получает, но не отправляет", "Исходящий сервер: порт 465 и SSL/TLS, логин — тот же полный адрес, «Обычный пароль». Если сеть не пропускает 465 (бывает у мобильных операторов и в офисах) — порт 587 и STARTTLS. Включён VPN — порт 2465 и SSL/TLS: многие VPN закрывают обычные порты отправки."],
     ["Не работает только дома или в офисе", "Если почтовый сервер стоит в той же сети, что и телефон, роутер может не пропускать соединение на внешний адрес. Выключите Wi-Fi и попробуйте через мобильный интернет. Администратору — добавить в роутере DNS-запись имени сервера на его локальный адрес."],
   ];
   return '<div class="card trb" id="trb"><h2>' + ic("help") + " Не подключается?</h2>" + it.map((x) => "<details><summary>" + x[0] + '</summary><div class="muted">' + x[1] + "</div></details>").join("") + "</div>";

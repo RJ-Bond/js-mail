@@ -1,8 +1,16 @@
 # ============================================================================
 # Stalwart Mail Server
 # ============================================================================
+# Запасной порт можно открыть: он свободен или уже наш. Занятый порт не трогаем — иначе почта не запустится
+st_alt_free() {
+  local who
+  who=$(docker ps --filter "publish=$SMTP_ALT_PORT" --format '{{.Names}}' 2>/dev/null) || return 1
+  [[ "$who" != stalwart-mail ]] || return 0
+  [[ -z "$who" && -z "$(ss -H -ltn "sport = :$SMTP_ALT_PORT" 2>/dev/null)" ]]
+}
 write_stalwart_compose() {
-  local recovery="${1:-}" extra=""
+  local recovery="${1:-}" extra="" altp=""
+  [[ "${2:-}" == noalt ]] || ! st_alt_free || altp=$'\n'"      - \"$SMTP_ALT_PORT:465\""
   if [[ -n "$recovery" ]]; then
     extra="      STALWART_RECOVERY_ADMIN: $(yaml_q "admin:$recovery")"
   fi
@@ -18,7 +26,7 @@ services:
 ${extra}
     ports:
       - "25:25"
-      - "465:465"
+      - "465:465"${altp}
       - "587:587"
       - "993:993"
       - "4190:4190"
@@ -39,6 +47,20 @@ networks:
     external: true
 EOF
   chmod 600 "$STALWART_DIR/compose.yaml"
+}
+
+# Сервер установлен до появления запасного порта: открываем его один раз (почта перезапускается, это секунды).
+# Не запустилась с новым портом — возвращаем как было
+st_alt_port() {
+  [[ -f "$STALWART_DIR/compose.yaml" ]] && ! grep -qF "\"$SMTP_ALT_PORT:465\"" "$STALWART_DIR/compose.yaml" || return 0
+  st_alt_free || return 0
+  write_stalwart_compose ""
+  if ! compose "$STALWART_DIR" up -d >/dev/null 2>&1 || ! stalwart_wait soft; then
+    write_stalwart_compose "" noalt
+    compose "$STALWART_DIR" up -d >/dev/null 2>&1; stalwart_wait soft
+    return 1
+  fi
+  setup_docker_firewall >/dev/null 2>&1 || true
 }
 
 # stalwart_wait [soft]

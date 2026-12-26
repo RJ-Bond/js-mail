@@ -231,6 +231,7 @@ do_post_update() {
   docker_dns_guard >/dev/null 2>&1 || true
   ( setup_cron_jobs ) || pfails+=("задания cron и служба бота")
   if container_running stalwart-mail; then
+    ( st_alt_port ) >/dev/null 2>&1 || pfails+=("запасной порт отправки")
     ( st_spam_threshold ) >/dev/null 2>&1 || true
     ( postmaster_ensure ) >/dev/null 2>&1 || pfails+=("адрес postmaster")
   fi
@@ -289,6 +290,7 @@ PORT_TABLE=(
   "TCP|25|1|приём почты от других почтовых серверов"
   "TCP|465|1|отправка почты из программ (SSL/TLS)"
   "TCP|587|0|отправка почты из программ (STARTTLS)"
+  "TCP|2465|0|отправка почты через VPN (SSL/TLS, запасной)"
   "TCP|993|1|IMAP — чтение почты в программах"
   "TCP|4190|0|фильтры и автоответы (ManageSieve)"
   "TCP|8080|0|мастер Nextcloud AIO — только на время настройки"
