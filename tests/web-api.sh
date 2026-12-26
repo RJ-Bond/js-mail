@@ -166,12 +166,11 @@ c=$(inv_new "$(mail_domains | head -n 1)" 3 1)
 r=$(web_api "$(qa adm_users)" 2>/dev/null); tsv_del "$INV_FILE" 1 "$c"
 check "приглашение: всего мест" "[.invites[] | select(.code == \"$c\") | .n] == [3]" "$r"
 # Быстрый читатель почты: работает, ключ — только на чтение, ответы те же, что прежним способом
-if web_on; then rd_container >/dev/null 2>&1; rd_ping; else WEB_ON=1; rd_container >/dev/null 2>&1; rd_ping; fi
+rd_container >/dev/null 2>&1; rd_ping
 check "читатель почты отвечает" '.rc == 0' "$(jq -cn --arg r "$?" --arg l "$(docker logs --tail 5 "$RD_NAME" 2>&1)" '{rc: ($r | tonumber), log: $l}')"
 check "читатель: без портов, только чтение диска, не root" '.[0] | .HostConfig.ReadonlyRootfs and (.HostConfig.PortBindings // {} | length) == 0 and (.HostConfig.CapDrop | index("ALL")) != null and .Config.User == "65534:65534"' "$(docker inspect "$RD_NAME" 2>/dev/null)"
 r=$(STALWART_API_KEY=$(<"$RD_DIR/key") ST_ADDR_FILE=/dev/null st_jmap "$(jq -cn --arg i "$(mb_resolve "$A")" --argjson u "$JMAP_USING" '{using: $u, methodCalls: [["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"], ["Mailbox/set", {accountId: $i, create: {x: {name: "ci-ro"}}}, "1"], ["x:Account/set", {update: {($i): {description: "x"}}}, "2"], ["x:ApiKey/get", {ids: null}, "3"]]}')" 2>/dev/null)
 check "ключ читателя: читает, но не меняет" '[.methodResponses[] | .[1].type // "ok"] == ["ok", "forbidden", "forbidden", "forbidden"]' "$r"
-n=$(jq -r '.unread' <<<"$(api me)")
 for x in me my my_more myfolders myboxes; do
   wc_drop "$A"; r=$(api "$x"); wc_drop "$A"
   r=$(jq -cn --argjson a "${r:-null}" --argjson b "$(JS_READER=0 api "$x" || echo null)" 'def z: walk(if type == "object" then del(.app, .web, .mail) else . end); {same: (($a | z) == ($b | z)), a: $a, b: $b}')
