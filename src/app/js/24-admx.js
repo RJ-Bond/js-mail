@@ -1,7 +1,7 @@
 // ---------- Админка: общие части «Обзора», «Событий», «Ящиков» и «Пользователей»
 // Понятное имя контейнера JS Mail
 function CNM(n) {
-  const k = { npm: "NPM — сайты и сертификаты", "stalwart-mail": "Почта (Stalwart)", "js-mail-roundcube": "Roundcube", "js-mail-hook": "Приём запросов панели", "nextcloud-aio-mastercontainer": "Nextcloud — мастер AIO" };
+  const k = { npm: "NPM — сайты и сертификаты", "stalwart-mail": "Почта (Stalwart)", "js-mail-roundcube": "Roundcube", "js-mail-hook": "Приём запросов панели", "js-mail-read": "Быстрое чтение почты", "nextcloud-aio-mastercontainer": "Nextcloud — мастер AIO" };
   if (k[n]) return k[n];
   if (/^nextcloud-aio-/.test(n)) return "Nextcloud · " + n.replace("nextcloud-aio-", "");
   return n;

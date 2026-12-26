@@ -194,7 +194,7 @@ EOF
   if [[ -f "$RC_DIR/compose.yaml" ]]; then compose "$RC_DIR" down || true; fi
   mapfile -t children < <(docker ps -a --format '{{.Names}}' 2>/dev/null | grep '^nextcloud-aio-' || true)
   if [[ ${#children[@]} -gt 0 ]]; then docker rm -f "${children[@]}" >/dev/null; fi
-  docker rm -f "$HOOK_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$HOOK_NAME" "$RD_NAME" >/dev/null 2>&1 || true
 
   step "Удаление заданий и служб"
   rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail

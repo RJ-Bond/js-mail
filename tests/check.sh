@@ -25,7 +25,7 @@ if [[ -z "$dup" ]]; then ok "имена функций не повторяютс
 if command -v node >/dev/null 2>&1; then
   # Мини-приложение — части из src/app/js/, склеенные как в build.sh
   sed -n 's|^@@include |src/app/|p' src/app/app.js | xargs cat >/tmp/js-mail-app.$$.js
-  for f in /tmp/js-mail-app.$$.js src/hook/hook.js; do
+  for f in /tmp/js-mail-app.$$.js src/hook/hook.js src/reader/reader.js; do
     n=$f; [[ "$f" == /tmp/* ]] && n="src/app/app.js (склеенный)"
     if node --check "$f" 2>/tmp/js-mail-check.$$; then ok "синтаксис $n"; else bad "синтаксис $n: $(head -n 5 /tmp/js-mail-check.$$)"; fi
   done

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.84"
+JS_VERSION="1.36.85"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1977,6 +1977,21 @@ web_label() { if wm_rc; then printf Roundcube; else printf Nextcloud; fi; }
 wm_ready() {
   if wm_rc; then command -v docker >/dev/null 2>&1 && container_running "$RC_NAME"; else nc_ready; fi
 }
+# То же для панели: ответ помним минуту, дальше обновляем в фоне (docker отвечает десятки мс, Nextcloud — до секунды)
+wm_ready_c() {
+  local f="$BASE_DIR/cache/wm-ready" t=0 v="" w="${WEBMAIL:-}"
+  [[ -r "$f" ]] && IFS=' ' read -r t v _ <"$f"
+  if [[ "$t" =~ ^[0-9]+$ && "$v" == [01]"$w" ]] && (( EPOCHSECONDS >= t && EPOCHSECONDS - t < 3600 )); then
+    (( EPOCHSECONDS - t < 60 )) || ( flock -n 8 && wm_ready_put ) 8>"$f.lock" </dev/null >/dev/null 2>&1 &
+    [[ "$v" == 1* ]]; return
+  fi
+  wm_ready_put
+}
+wm_ready_put() {
+  local v=0; wm_ready && v=1
+  mkdir -p "$BASE_DIR/cache"; printf '%s %s\n' "$EPOCHSECONDS" "$v${WEBMAIL:-}" >"$BASE_DIR/cache/wm-ready.$BASHPID" 2>/dev/null && mv -f "$BASE_DIR/cache/wm-ready.$BASHPID" "$BASE_DIR/cache/wm-ready"
+  (( v ))
+}
 public_udp_ports() { if wm_rc; then return 0; fi; printf '%s' "$PUBLIC_UDP_PORTS"; }
 # Строка-подсказка о веб-почте для писем и сообщений (пусто, если веб-почты нет)
 wm_hint() {
@@ -3472,13 +3487,13 @@ send_auto_exempt() { # АДРЕС
   [[ -n "$t" ]] && (( $(date +%s) - t < 86400 ))
 }
 send_limit() {
-  local v
-  v=$(cat "$SEND_LIMIT_FILE" 2>/dev/null || true)
+  local v=""
+  [[ -r "$SEND_LIMIT_FILE" ]] && read -r v <"$SEND_LIMIT_FILE" || true
   if [[ "$v" =~ ^[0-9]+$ ]]; then printf '%s' "$v"; else printf '100'; fi
 }
 # Свой порог у ящика (рассылки отдела продаж — больше, у стажёра — меньше): «адрес писем_в_час»
 SEND_LIMITS="$BASE_DIR/send-limits"
-send_limit_box() { awk -v a="${1,,}" '$1 == a { v = $2 } END { if (v != "") print v }' "$SEND_LIMITS" 2>/dev/null; }
+send_limit_box() { [[ -s "$SEND_LIMITS" ]] || return 0; awk -v a="${1,,}" '$1 == a { v = $2 } END { if (v != "") print v }' "$SEND_LIMITS" 2>/dev/null; }
 send_limit_for() { local v; v=$(send_limit_box "$1"); [[ "$v" =~ ^[0-9]+$ ]] && printf '%s' "$v" || send_limit; }
 send_limit_set() { # АДРЕС ЧИСЛО|"" (пусто — общий порог)
   { [[ -r "$SEND_LIMITS" ]] && awk -v a="${1,,}" '$1 != a' "$SEND_LIMITS"; [[ -z "$2" ]] || printf '%s %s\n' "${1,,}" "$2"; } >"$SEND_LIMITS.tmp"
@@ -13127,7 +13142,7 @@ function setBadge(n, t, cls) {
 // ---------- Админка: общие части «Обзора», «Событий», «Ящиков» и «Пользователей»
 // Понятное имя контейнера JS Mail
 function CNM(n) {
-  const k = { npm: "NPM — сайты и сертификаты", "stalwart-mail": "Почта (Stalwart)", "js-mail-roundcube": "Roundcube", "js-mail-hook": "Приём запросов панели", "nextcloud-aio-mastercontainer": "Nextcloud — мастер AIO" };
+  const k = { npm: "NPM — сайты и сертификаты", "stalwart-mail": "Почта (Stalwart)", "js-mail-roundcube": "Roundcube", "js-mail-hook": "Приём запросов панели", "js-mail-read": "Быстрое чтение почты", "nextcloud-aio-mastercontainer": "Nextcloud — мастер AIO" };
   if (k[n]) return k[n];
   if (/^nextcloud-aio-/.test(n)) return "Nextcloud · " + n.replace("nextcloud-aio-", "");
   return n;
@@ -19767,6 +19782,8 @@ web_watch() {
     if [[ -f "$WEB_SVC" ]] && grep -q 'web serve' "$WEB_SVC"; then systemctl restart js-mail-web.service >/dev/null 2>&1 || true; else web_units >/dev/null 2>&1 || true; fi
   fi
   container_running npm || return 0
+  # Быстрый читатель почты: пропал или не читает — поднимаем заново (без него панель работает, но медленнее)
+  if rd_on && ! rd_ping; then rd_container >/dev/null 2>&1 && printf '%s панель: быстрый читатель почты запущен\n' "$(date -Is)"; fi
   hook_load
   local was="" why=""
   [[ -s "$WEB_WATCH_STATE" ]] && was=$(cut -d' ' -f1 "$WEB_WATCH_STATE")
@@ -19908,12 +19925,14 @@ web_enable() {
   hook_container || { echo "не запустился контейнер $HOOK_NAME (нет образа $NPM_IMAGE?)"; return 1; }
   local e; e=$(npm_hook_location on) || { echo "${e:-не удалось добавить путь в NPM для $MAIL_HOSTNAME}"; return 1; }
   web_units
+  rd_container >/dev/null 2>&1 || true
   for i in 1 2 3 4 5 6 7 8 9 10; do web_selftest && break; sleep 2; done
   web_selftest || { echo "$(web_url) не открывается: нужен действующий сертификат Let's Encrypt для $MAIL_HOSTNAME"; return 1; }
 }
 
 web_disable() {
   WEB_ON=0
+  rd_remove
   systemctl disable --now js-mail-web.service js-mail-web.path >/dev/null 2>&1 || true
   rm -f "$WEB_SVC" "$WEB_PATHU"; systemctl daemon-reload 2>/dev/null || true
   hook_load
@@ -19931,6 +19950,7 @@ web_sync() {
   hook_load
   web_write_app
   hook_container >/dev/null 2>&1 || true
+  rd_container >/dev/null 2>&1 || true
   # Блок путей в NPM — всегда по текущей версии (меняется только при отличии, с проверкой nginx -t)
   npm_hook_location on >/dev/null 2>&1 || true
   web_selftest || { sleep 3; npm_hook_location on >/dev/null 2>&1 || true; }
@@ -19983,6 +20003,263 @@ web_button() { # UID → «текст|действие» для kb_row
   else printf '📊 Панель|u/web'; fi
 }
 
+# ---- Быстрый читатель почты (контейнер js-mail-read) ---------------------------------
+# Первый экран панели — это десяток запросов к Stalwart и разбор ответов. В bash на каждый шаг запускается программа,
+# и экран собирался сотни миллисекунд; тот же разбор в одном работающем процессе Node — единицы.
+# Права здесь прежние: кто и какой ящик может открыть, проверяет web_api, читатель получает готовый номер ящика.
+#   • у контейнера нет сетевых портов — только unix-сокет в папке, доступной root;
+#   • ключ Stalwart отдельный и только на чтение: изменить, удалить или отправить письмо им нельзя;
+#   • не ответил — запрос выполняется прежним способом, человек этого не заметит.
+# JS_READER=0 в окружении — не пользоваться читателем (так tests/web-api.sh сравнивает оба пути).
+RD_NAME="js-mail-read"
+RD_DIR="$BASE_DIR/reader"
+RD_SOCK="$RD_DIR/sock/read.sock"
+RD_UID=65534
+RD_PERMS="authenticate impersonate jmapMailboxGet jmapEmailGet jmapEmailQuery jmapIdentityGet jmapVacationResponseGet jmapCalendarEventGet jmapCalendarEventQuery sysMailRuleGet sysAppPasswordGet sysAppPasswordQuery sysAccountGet sysAccountQuery sysDomainGet sysDomainQuery"
+rd_on() { [[ "${JS_READER:-1}" != 0 ]] && web_on; }
+
+rd_write_js() {
+  cat >"$RD_DIR/reader.js.tmp" <<'RDEOF'
+// JS Mail: быстрый читатель почты для первого экрана панели.
+// Отдельный контейнер без сетевых портов: отвечает только через unix-сокет в папке, куда есть доступ у root на сервере.
+// Кто и чей ящик может смотреть, решает js-mail ДО обращения сюда; у этого контейнера ключ Stalwart только на чтение.
+// Формулы — те же, что в src/web/api.sh, mail.sh и shared.sh (их сравнивает tests/web-api.sh). Любая неудача — код 502,
+// и js-mail выполняет запрос прежним способом.
+const http = require('http'), fs = require('fs');
+const DIR = process.env.JSM_RD || '/rd', URL0 = new URL(process.env.JSM_ST || 'http://stalwart-mail:8080/jmap');
+const SOCK = DIR + '/sock/read.sock', agent = new http.Agent({ keepAlive: true, maxSockets: 16, keepAliveMsecs: 30000 });
+const USING = ['core', 'mail', 'submission', 'vacationresponse'].map((x) => 'urn:ietf:params:jmap:' + x).concat('urn:stalwart:jmap');
+const key = () => fs.readFileSync(DIR + '/key', 'utf8').trim();
+
+// Правила jq: false и null — «пусто», строчные — только латиница, длина и срезы — по символам, а не по половинкам эмодзи
+const or = (x, d) => (x === undefined || x === null || x === false ? d : x);
+const low = (s) => String(s).replace(/[A-Z]/g, (c) => c.toLowerCase());
+const cut = (s, n) => (s.length <= n ? s : Array.from(s).slice(0, n).join(''));
+const cmp = (a, b) => { if (a === b) return 0; if (a === undefined || a === null) return -1; if (b === undefined || b === null) return 1; return typeof a === 'string' ? Buffer.compare(Buffer.from(a), Buffer.from(b)) : a < b ? -1 : 1; };
+const by = (l, f) => l.map((x) => [f(x), x]).sort((p, q) => { for (let i = 0; i < p[0].length; i++) { const c = cmp(p[0][i], q[0][i]); if (c) return c; } return 0; }).map((x) => x[1]);
+const list = (m, i) => (m[i] && Array.isArray(m[i][1].list) ? m[i][1].list : []);
+const tag = (m, t) => (m.find((x) => x[2] === t) || [])[1];
+
+function post(calls, cal) {
+  return new Promise((ok, no) => {
+    const b = Buffer.from(JSON.stringify({ using: cal ? USING.concat('urn:ietf:params:jmap:calendars') : USING, methodCalls: calls }));
+    const q = http.request({ agent, host: URL0.hostname, port: URL0.port, path: URL0.pathname, method: 'POST', timeout: 8000,
+      headers: { Authorization: 'Bearer ' + key(), 'Content-Type': 'application/json', 'Content-Length': b.length } }, (r) => {
+      const p = []; let z = 0;
+      r.on('data', (c) => { z += c.length; if (z > 67108864) q.destroy(new Error('ответ слишком большой')); else p.push(c); });
+      r.on('end', () => {
+        if (r.statusCode !== 200) return no(new Error('Stalwart: код ' + r.statusCode));
+        let o; try { o = JSON.parse(Buffer.concat(p)); } catch (e) { return no(new Error('Stalwart: не JSON')); }
+        const m = o.methodResponses; if (!Array.isArray(m)) return no(new Error('Stalwart: нет ответов'));
+        const e = m.find((x) => x[0] === 'error'); if (e) return no(new Error('Stalwart: ' + e[1].type));
+        for (const x of m) if (x[0] === 'Email/get') for (const y of list([x], 0)) fromFix(y);
+        ok(m);
+      });
+      r.on('error', no);
+    });
+    q.on('timeout', () => q.destroy(new Error('Stalwart не ответил')));
+    q.on('error', no); q.end(b);
+  });
+}
+// Соединение, которое Stalwart закрыл, пока оно простаивало, — один повтор: запросы только читают
+const jm = (c, cal) => post(c, cal).catch((e) => { if (e.code === 'ECONNRESET' || e.code === 'EPIPE') return post(c, cal); throw e; });
+
+// Имя отправителя по частям в кавычках: лишние пробелы на стыках (см. JQ_FROMFIX в src/mail/mailbox.sh)
+function fromFix(m) {
+  const raw = or(m['header:From:asRaw'], ''), f = (m.from || [])[0];
+  delete m['header:From:asRaw'];
+  if (!/^\s*"\s*=\?/.test(raw) || !f || !f.name) return;
+  const w = [...raw.matchAll(/=\?([^?\s]+)\?([BbQq])\?([^?]*)\?=(\s*)/g)]; if (w.length < 2) return;
+  const len = (x) => { const u = /^utf-?8/.test(low(x[1])); let t = x[3];
+    if (low(x[2]) === 'b') return u ? Array.from(Buffer.from(t, 'base64').toString('utf8')).length : Math.floor((t.replace(/=/g, '').length * 3) / 4);
+    if (u) t = t.replace(/=[89ABab][0-9A-Fa-f]/g, ''); return Array.from(t.replace(/=[0-9A-Fa-f]{2}/g, 'x')).length; };
+  const n = Array.from(f.name); let p = raw.slice(0, w[0].index).replace(/^ /, '').replace(/^"/, '').length;
+  for (let i = 0; i < w.length - 1; i++) {
+    p += len(w[i]);
+    if (w[i][4].length > 0 && w[i].index + w[i][0].length === w[i + 1].index) { if (n[p] !== ' ') return; n.splice(p, 1); }
+  }
+  f.name = n.join('');
+}
+const FR = 'header:From:asRaw', LU = 'header:List-Unsubscribe:asURLs', LI = 'header:List-Id:asText', PR = 'header:Precedence:asText', AS = 'header:Auto-Submitted:asText';
+const bulk = (m) => or(m[LU], []).length > 0 || or(m[LI], '') !== '' || /bulk|list/.test(low(or(m[PR], '')));
+const who = (m) => { const f = (m.from || [])[0] || {}; return or(f.name, '') !== '' ? f.name : or(f.email, ''); };
+const mail = (m) => low(or(((m.from || [])[0] || {}).email, ''));
+const seen = (m) => or((m.keywords || {}).$seen, false);
+const iso = (t) => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z');
+const q = (id, f, limit, t, x) => ['Email/query', Object.assign({ accountId: id, filter: f, sort: [{ property: 'receivedAt', isAscending: false }], limit }, x), t];
+const g = (id, from, t, properties) => ['Email/get', { accountId: id, '#ids': { resultOf: from, name: 'Email/query', path: '/ids' }, properties }, t];
+const acc = (a) => (a && typeof a === 'object' && 'name' in a ? a : null);
+
+const OPS = {
+  // «Мой ящик»: дни недели, последние письма, «Ждут ответа», пароли приложений, календарь, вложения (web_box_more)
+  async more({ id, a, logins }) {
+    const m1 = await jm([['Mailbox/get', { accountId: id, properties: ['role'] }, '0'], ['x:AppPassword/query', { accountId: id }, '1'],
+      ['x:AppPassword/get', { accountId: id, '#ids': { resultOf: '1', name: 'x:AppPassword/query', path: '/ids' } }, '2']]);
+    const box = (r) => or((list(m1, 0).find((x) => x.role === r) || {}).id, ''), inb = box('inbox'), snt = box('sent');
+    const apps = by(list(m1, 2).map((x) => ({ id: x.id, desc: or(x.description, ''), ts: or(x.createdAt, '') })), (x) => [x.ts]);
+    const d0 = new Date(), days = [6, 5, 4, 3, 2, 1, 0].map((i) => { const t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - i); return { d: String(t.getDate()).padStart(2, '0') + '.' + String(t.getMonth() + 1).padStart(2, '0'), a: iso(t), b: iso(+t + 864e5) }; });
+    let r = [], w = [], cal = [], atts = [];
+    if (inb) {
+      const now = Date.now(), one = (f, t) => ['Email/query', { accountId: id, filter: f, calculateTotal: true, limit: 1 }, t];
+      [r, w, cal, atts] = await Promise.all([
+        jm(days.flatMap((x, k) => [one({ inMailbox: inb, after: x.a, before: x.b }, 'i' + k)].concat(snt ? [one({ inMailbox: snt, after: x.a, before: x.b }, 'o' + k)] : []))
+          .concat([q(id, { inMailbox: inb }, 25, 'rq'), g(id, 'rq', 'rg', ['from', FR, 'subject', 'receivedAt', 'keywords', 'preview', LU, LI, PR])])),
+        jm([q(id, { inMailbox: inb, notKeyword: '$answered', after: iso(now - 14 * 864e5), before: iso(now - 2 * 864e5) }, 60, 'wq'), g(id, 'wq', 'wg', ['from', FR, 'subject', 'receivedAt', 'keywords', LU, LI, AS, PR]),
+          q(id, { inMailbox: inb, notKeyword: '$seen' }, 500, 'pq'), g(id, 'pq', 'pg', [LU, LI, PR])]),
+        agenda(id).catch(() => []), lastAtt(id, inb).catch(() => [])]);
+    }
+    const tot = (t) => or((tag(r, t) || {}).total, 0), rg = tag(r, 'rg'), pg = tag(w, 'pg'), wg = tag(w, 'wg');
+    return { days: days.map((x, k) => ({ d: x.d, in: tot('i' + k), out: tot('o' + k) })),
+      recent: by(((rg && rg.list) || []).map((m) => ({ id: m.id, from: who(m), fe: mail(m), subj: or(m.subject, ''), ts: or(m.receivedAt, ''), seen: seen(m), bulk: bulk(m), prev: cut(or(m.preview, ''), 140) })), (x) => [x.ts]).reverse(),
+      ppl: pg && pg.list ? pg.list.filter((m) => !bulk(m)).length : null,
+      wait: ((wg && wg.list) || []).filter((m) => { const fe = mail(m);
+        return fe !== '' && fe !== a && !/(^|[.+_-])(no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|notifications?|newsletter|news|info|support|robot|bounce)[@.+_-]|@(noreply|bounce|news)\./i.test(fe)
+          && or(m[LU], []).length === 0 && or(m[LI], '') === '' && low(or(m[AS], 'no')).replace(/^ /, '') === 'no' && !/bulk|list|junk|auto/.test(low(or(m[PR], ''))); })
+        .map((m) => { const f = m.from[0]; return { id: m.id, from: or(f.name, '') !== '' ? f.name : mail(m), fe: mail(m), subj: or(m.subject, ''), ts: or(m.receivedAt, ''), seen: seen(m) }; }).slice(0, 5),
+      logins, apps, cal, atts };
+  },
+  // Папки с размерами корзины и спама (web_folders)
+  async folders({ id }) {
+    const b = list(await jm([['Mailbox/get', { accountId: id, properties: ['name', 'role', 'totalEmails', 'unreadEmails', 'sortOrder', 'parentId'] }, '0']]), 0);
+    const of = (r) => or((b.find((x) => x.role === r) || {}).id, ''), sz = [['t', of('trash')], ['j', of('junk')]].filter((x) => x[1]);
+    const r = sz.length ? await jm(sz.flatMap(([k, i]) => [['Email/query', { accountId: id, filter: { inMailbox: i }, limit: 2000 }, k + 'q'], g(id, k + 'q', k + 'g', ['size'])])) : [];
+    const S = (k) => { const l = (tag(r, k + 'g') || {}).list || []; return { n: l.length, size: l.reduce((s, x) => s + or(x.size, 0), 0) }; };
+    const O = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
+    return { folders: by(b.map((x) => ({ id: x.id, name: or(x.name, ''), role: or(x.role, ''), total: or(x.totalEmails, 0), unread: or(x.unreadEmails, 0), sub: x.parentId !== null && x.parentId !== undefined, parent: or(x.parentId, '') })),
+      (x) => { const i = O.indexOf(x.role); return [i < 0 ? 50 : i, x.name]; }), trash: S('t'), junk: S('j') };
+  },
+  // Лента ящиков: числа и последние письма каждого, имена (box_lite, bl_json)
+  async lite({ boxes }) {
+    const cnt = {}, names = {};
+    await Promise.all(boxes.map(async ({ a, id }) => {
+      const r = await jm([['Mailbox/get', { accountId: id, properties: ['role', 'unreadEmails'] }, '0'], ['x:Account/get', { ids: [id] }, '1']]);
+      const c = acc(list(r, 1)[0]); if (!c) throw new Error('нет учётной записи');
+      const b = list(r, 0).find((x) => x.role === 'inbox') || {};
+      const m = b.id ? list(await jm([q(id, { inMailbox: b.id }, 3, 'q'), g(id, 'q', 'g', ['receivedAt', 'from', FR, 'subject', 'keywords'])]), 1) : [];
+      const lms = by(m.map((x) => ({ id: x.id, ts: or(x.receivedAt, ''), subj: or(x.subject, ''), seen: seen(x), fe: mail(x), from: who(x) })), (x) => [x.ts]).reverse();
+      cnt[a] = { un: or(b.unreadEmails, 0), used: or(c.usedDiskQuota, 0), q: or((c.quotas || {}).maxDiskQuota, 0), lms, lm: lms[0] || null };
+      names[a] = or(c.description, '');
+    }));
+    return { cnt, names };
+  },
+  // Почтовая часть карточки ящика (web_box): строками — учётная запись, поля, логотип подписи, счётчики «Входящих»
+  async box({ id, a, rule }) {
+    const [m, st] = await Promise.all([jm([['x:MailRule/get', { accountId: id }, '0'], ['VacationResponse/get', { accountId: id }, '1'], ['x:AppPassword/query', { accountId: id }, '2'],
+      ['Identity/get', { accountId: id }, '3'], ['x:Account/get', { ids: [id] }, '4']]), stats(id)]);
+    const c = acc(list(m, 4)[0]); if (!c) throw new Error('нет учётной записи');
+    const I = list(m, 3), ids = I.filter((x) => x.email === a).concat(I), first = (k) => ids.map((x) => or(x[k], '')).find((x) => x.length > 0) || '', v = list(m, 1)[0] || {};
+    const bi = { fw: list(m, 0).filter((x) => x.name === rule).flatMap((x) => Object.keys(((x.actions || {}).redirect || {}).addresses || {}).sort(cmp)).join(', '),
+      vac: or(v.isEnabled, false), vt: or(v.textBody, '').replace(/\n+$/, ''), n: (m[2][1].ids || []).length, sig: first('textSignature').replace(/\n+$/, '') };
+    const logo = /https:\/\/[^"]*\/js-mail-app\/sig\/[a-f0-9]{24}\.png/.exec(first('htmlSignature').replace(/[\r\n]/g, ' '));
+    return [JSON.stringify(c), JSON.stringify(bi), logo ? logo[0] : '', st].join('\n');
+  },
+  // «me»: непрочитанные и имя ящика
+  async me({ id }) {
+    const m = await jm([['Mailbox/get', { accountId: id, properties: ['role', 'unreadEmails'] }, '0'], ['x:Account/get', { ids: [id] }, '1']]), c = acc(list(m, 1)[0]);
+    if (!c) throw new Error('нет учётной записи');
+    return or((list(m, 0).find((x) => x.role === 'inbox') || {}).unreadEmails, 0) + '\n' + or(c.description, '').replace(/[\r\n]/g, ' ') + '\n.';
+  },
+  async ping() { await jm([['x:Domain/query', {}, '0']]); return { ok: true }; },
+};
+// Непрочитано, всего, время и отправитель последнего письма — через табуляцию (box_stats)
+async function stats(id) {
+  const b = list(await jm([['Mailbox/get', { accountId: id, properties: ['role', 'unreadEmails', 'totalEmails'] }, '0']]), 0).find((x) => x.role === 'inbox');
+  if (!b) return '';
+  const m = list(await jm([q(id, { inMailbox: b.id }, 1, 'q'), g(id, 'q', 'g', ['receivedAt', 'from', FR])]), 1)[0];
+  return [or(b.unreadEmails, 0), or(b.totalEmails, 0), m ? Math.floor(Date.parse(m.receivedAt) / 1000) || 0 : 0, m ? who(m).replace(/[\t\r\n]/g, ' ') : ''].join('\t');
+}
+async function agenda(id) {
+  const now = Date.now(), t = (x) => iso(x).slice(0, -1);
+  const m = await jm([['CalendarEvent/query', { accountId: id, filter: { after: t(now), before: t(now + 7 * 864e5) }, timeZone: 'Etc/UTC', expandRecurrences: true, sort: [{ property: 'start', isAscending: true }], limit: 12 }, 'q'],
+    ['CalendarEvent/get', { accountId: id, '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' }, properties: ['title', 'start', 'timeZone', 'showWithoutTime', 'utcStart', 'utcEnd', 'locations', 'status'] }, 'g']], true);
+  return by(list(m, 1).filter((x) => or(x.status, '') !== 'cancelled').map((x) => { const f = or(x.timeZone, '') === '';
+    return { t: cut(or(x.title, ''), 120), s: or(f ? x.start : x.utcStart, null), e: f ? or(x.utcEnd, '').replace(/Z$/, '') : or(x.utcEnd, null), ad: or(x.showWithoutTime, false),
+      l: cut(Object.keys(x.locations || {}).map((k) => or(x.locations[k].name, '')).find((y) => y) || '', 80) }; }), (x) => [x.s]).slice(0, 5);
+}
+async function lastAtt(id, inb) {
+  const m = await jm([q(id, { inMailbox: inb, hasAttachment: true, after: iso(Date.now() - 30 * 864e5) }, 12, 'q'), g(id, 'q', 'g', ['from', FR, 'receivedAt', 'attachments'])]);
+  return by(list(m, 1), (x) => [x.receivedAt]).reverse().flatMap((x) => (x.attachments || []).filter((p) => { const n = or(p.name, '');
+    return n !== '' && or(p.disposition, 'attachment') === 'attachment' && !/\.(ics|asc|sig|p7s|p7m)$/i.test(n) && !(or(p.type, '').startsWith('image/') && or(p.size, 0) < 20480); })
+    .map((p) => ({ id: x.id, n: cut(p.name, 120), z: or(p.size, 0), ts: or(x.receivedAt, ''), from: who(x) }))).slice(0, 4);
+}
+
+if (require.main !== module) module.exports = { OPS, fromFix };
+else {
+  try { fs.unlinkSync(SOCK); } catch (e) { /* не было */ }
+  process.umask(0o177);
+  http.createServer((req, res) => {
+    const p = []; let z = 0;
+    req.on('data', (c) => { z += c.length; if (z > 1048576) req.destroy(); else p.push(c); });
+    req.on('end', async () => {
+      try {
+        const o = JSON.parse(Buffer.concat(p)), ID = (x) => /^[A-Za-z0-9]{1,40}$/.test(String(x || ''));
+        if (!Object.prototype.hasOwnProperty.call(OPS, o.op)) throw new Error('неизвестный запрос');
+        if (o.op === 'lite' ? !Array.isArray(o.boxes) || o.boxes.length > 60 || !o.boxes.every((x) => ID(x.id)) : o.op !== 'ping' && !ID(o.id)) throw new Error('неверный ящик');
+        const r = await OPS[o.op](o); res.writeHead(200); res.end(typeof r === 'string' ? r : JSON.stringify(r));
+      } catch (e) { console.error(new Date().toISOString(), e.message); res.writeHead(502); res.end(); }
+    });
+  }).listen(SOCK, () => console.log('js-mail-read: готов'));
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
+}
+RDEOF
+  mv -f "$RD_DIR/reader.js.tmp" "$RD_DIR/reader.js"
+}
+# Ключ только на чтение; прежние ключи читателя удаляются. Чаще раза в час не пробуем
+rd_key() {
+  local r k old
+  [[ -n "$STALWART_API_KEY" ]] || return 1
+  [[ ! -e "$RD_DIR/key-try" ]] || (( $(date +%s) - $(stat -c %Y "$RD_DIR/key-try") >= 3600 )) || return 1
+  touch "$RD_DIR/key-try"
+  old=$(jm '[["x:ApiKey/get",{"ids":null},"0"]]' 2>/dev/null | jq -c '[.methodResponses[0][1].list[]? | select(.description == "js-mail reader") | .id]' 2>/dev/null) || old='[]'
+  r=$(jm "$(jq -cn --arg p "$RD_PERMS" '[["x:ApiKey/set", {create: {r: {description: "js-mail reader", allowedIps: {"10.0.0.0/8": true, "172.16.0.0/12": true, "192.168.0.0/16": true},
+        permissions: {"@type": "Replace", permissions: ($p | split(" ") | map({(.): true}) | add)}}}}, "0"]]')" 2>/dev/null) || return 1
+  k=$(jq -r '.methodResponses[0][1].created.r.secret // empty' <<<"$r" 2>/dev/null)
+  [[ "$k" =~ ^[A-Za-z0-9._=+/-]{20,200}$ ]] || return 1
+  ( umask 077; printf '%s\n' "$k" >"$RD_DIR/key.tmp" ) && chown "0:$RD_UID" "$RD_DIR/key.tmp" && chmod 640 "$RD_DIR/key.tmp" && mv -f "$RD_DIR/key.tmp" "$RD_DIR/key" || return 1
+  [[ "${old:-[]}" == '[]' ]] || jm "$(jq -cn --argjson o "$old" '[["x:ApiKey/set", {destroy: $o}, "0"]]')" >/dev/null 2>&1 || true
+  rm -f "$RD_DIR/key-try"
+}
+# Запрос читателю: тело — JSON на stdin; ответ — в stdout, код 1 — выполнять прежним способом.
+# Не ответил вовсе — полминуты не спрашиваем: зависший читатель не должен задерживать каждый экран
+rd_call() {
+  local t=0
+  [[ -S "$RD_SOCK" && "${JS_READER:-1}" != 0 ]] || return 1
+  [[ -r "$RD_DIR/skip" ]] && read -r t <"$RD_DIR/skip"
+  [[ "$t" =~ ^[0-9]+$ ]] && (( EPOCHSECONDS - t < 30 && EPOCHSECONDS >= t )) && return 1
+  curl -q -sS -f -m 6 --connect-timeout 1 --unix-socket "$RD_SOCK" -H 'Content-Type: application/json' -H 'Expect:' --data-binary @- http://reader/ 2>/dev/null && return 0
+  # 22 — читатель ответил отказом по этому запросу: он жив, остальные запросы ему по силам
+  (( $? != 22 )) || return 1
+  printf '%s\n' "$EPOCHSECONDS" >"$RD_DIR/skip" 2>/dev/null
+  return 1
+}
+rd_ping() { rm -f "$RD_DIR/skip"; [[ "$(rd_call <<<'{"op":"ping"}')" == '{"ok":true}' ]]; }
+
+# Контейнер запущен на текущем образе и с текущими настройками — иначе пересоздаётся
+rd_container() {
+  local want cfg tz i
+  rd_on || { rd_remove; return 0; }
+  want=$(docker image inspect -f '{{.Id}}' "$NPM_IMAGE" 2>/dev/null) || return 1
+  mkdir -p "$RD_DIR/sock"; chown "0:$RD_UID" "$RD_DIR"; chmod 750 "$RD_DIR"; chown "$RD_UID:0" "$RD_DIR/sock"; chmod 700 "$RD_DIR/sock"
+  rd_write_js; chmod 644 "$RD_DIR/reader.js"
+  [[ -s "$RD_DIR/key" ]] || rd_key || return 1
+  # Дни в «письмах за неделю» — по часам сервера
+  tz=$(readlink -f /etc/localtime 2>/dev/null); tz="${tz#*/zoneinfo/}"; [[ "$tz" =~ ^[A-Za-z0-9_+/-]{1,60}$ ]] || tz=UTC
+  cfg=$( { printf '%s\n' "$want" "$tz" 1; cat "$RD_DIR/reader.js"; } | sha256sum | cut -c1-16)
+  if [[ "$(docker inspect -f '{{index .Config.Labels "js.cfg"}}' "$RD_NAME" 2>/dev/null)" != "$cfg" ]] || ! container_running "$RD_NAME"; then
+    docker rm -f "$RD_NAME" >/dev/null 2>&1 || true
+    docker run -d --name "$RD_NAME" --network proxy-net --restart unless-stopped --user "$RD_UID:$RD_UID" \
+      --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 160m \
+      --log-opt max-size=1m --log-opt max-file=2 --label "js.cfg=$cfg" -e "TZ=$tz" \
+      -v "$RD_DIR:/rd:ro" -v "$RD_DIR/sock:/rd/sock" --entrypoint node "$NPM_IMAGE" /rd/reader.js >/dev/null || return 1
+  fi
+  for i in 1 2 3 4 5 6; do rd_ping && return 0; sleep 0.5; done
+  # Работает, но почту не читает — ключ отозван: делаем новый
+  rd_key && { sleep 0.2; rd_ping; }
+}
+rd_remove() {
+  docker rm -f "$RD_NAME" >/dev/null 2>&1 || true
+  rm -f "$RD_SOCK"
+}
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
@@ -20311,12 +20588,12 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     me)
       [[ -z "$box" ]] || seen_mark "$box" "$(if [[ -n "$wbox" ]]; then echo web; else echo app; fi)" 2>/dev/null || true
       local ncu=""
-      wm_ready && ncu="https://$NC_DOMAIN"
+      wm_ready_c && ncu="https://$NC_DOMAIN"
       local mrq=0
       [[ "$role" == "admin" ]] && mrq=$(req_count)
       local mun=0 mid mdn="" mdk=0
       if [[ -n "$box" ]] && mid=$(mb_resolve "$box") && [[ -n "$mid" ]]; then
-        out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
+        out=$(rd_call <<<"{\"op\":\"me\",\"id\":\"$mid\"}") || out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
           | jq -r '.methodResponses as $m | ([$m[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0),
               ($m[1][1].list[0] | select(type == "object" and has("name")) | .description // "" | gsub("[\\r\\n]"; " ")), "."' 2>/dev/null) || out=""
         # Строки: непрочитанные, имя ящика (может быть пустым), точка. Учётной записи в ответе нет — имя спросим отдельно
@@ -20865,31 +21142,39 @@ web_box() {
   local a="$1" id acc="" info user="" ul
   local bsf
   id=$(mb_resolve "$a")
-  # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
-  exec {bsf}< <(box_stats "$id"; echo)
-  info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
-      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
   local w="" doms un="" tot="" lts="" lfrom="" pts sigl bi="" shtml=""
-  { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
-    | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
-    | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
-      ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
-      ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
-        vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
-        sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
-  [[ "$bi" == \{* ]] || bi='{}'
-  [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
-  sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+  local rb="" cnt=""
+  if [[ -n "$id" ]] && rb=$(rd_call <<<"{\"op\":\"box\",\"id\":\"$id\",\"a\":\"$a\",\"rule\":\"$FWD_RULE\"}"); then
+    { IFS= read -r acc; IFS= read -r bi; IFS= read -r sigl; IFS= read -r cnt; } <<<"$rb"
+  else
+    # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
+    exec {bsf}< <(box_stats "$id"; echo)
+    info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
+        ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
+    { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
+      | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
+      | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+        ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
+        ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
+          vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
+          sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
+    [[ "$bi" == \{* ]] || bi='{}'
+    [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
+    sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+    IFS= read -r cnt <&"$bsf" || true
+    exec {bsf}<&-
+  fi
+  IFS=$'\t' read -r un tot lts lfrom <<<"$cnt" || true
   if ul=$(mu_line_addr "$a"); then user=$(tsv_col 4 "$ul"); w=$(tsv_col 5 "$ul"); fi
-  IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
-  exec {bsf}<&-
-  doms=$(st_domains | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  [[ -n "$doms" ]] || doms='{}'
+  doms=$(st_domains)
+  local sf=/dev/null lk=""; [[ ! -r "$SEEN_FILE" ]] || sf="$SEEN_FILE"
+  lk=$(tsv_get "$BOX_LINKS" 2 "$a") && lk="${lk%%$'\t'*}"
   pts=$(pass_ts_get "$a")
   jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --argjson bi "$bi" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
-    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --arg dt "$doms" --arg lk "$lk" \
     --arg rw "$(awk -v b="${a,,}" '$2 == "web" && tolower($4) == b {print 1; exit}' "$BASE_DIR/reg-open.log" 2>/dev/null)" \
-    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
+    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --rawfile st "$sf" "$JQ_SEEN$JQ_SEENS"'
+    ($st | seens) as $s | ([$dt | split("\n")[] | select(length > 0) | split("\t") | {(.[0]): .[1]}] | add // {}) as $d |
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: ($bi.fw // ""), vac: {on: ($bi.vac // false), text: ($bi.vt // "")}, napp: ($bi.n // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: ($bi.sig // ""), sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
@@ -20902,7 +21187,15 @@ web_box() {
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
 # Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
 auth72_load() { # журнал входов за 3 дня, не старше минуты: удачные — auth72.cache, неудачные — auth72f.cache
-  local lf="$BASE_DIR/auth72.cache" ff="$BASE_DIR/auth72f.cache"
+  local lf="$BASE_DIR/auth72.cache" ff="$BASE_DIR/auth72f.cache" age
+  # Разбор журнала Docker — сотни мс: «Мой ящик» показывает запомненный (не старше часа), а новый готовится в фоне
+  if [[ "${A72_BG:-0}" == 1 && -s "$lf" && -e "$ff" ]]; then
+    age=$(( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) ))
+    if (( age >= 0 && age < 3600 )); then
+      (( age < 60 )) || ( flock -n 8 && A72_BG=0 auth72_load ) 8>"$lf.lock" </dev/null >/dev/null 2>&1 &
+      return 0
+    fi
+  fi
   [[ ! -s "$lf" || ! -e "$ff" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
   # Вид события — до первой кавычки: дальше идёт имя, которое мог придумать подбирающий пароль
   ( umask 077; : >"$lf.$$"; : >"$ff.$$"
@@ -21152,6 +21445,10 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
   local a="$1" id r inb="" snt="" days="" i t0 lg apps="" x1 x2 x3
   id=$(mb_resolve "$a")
   [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  if [[ "${2:-}" == own ]]; then
+    lg=$(A72_BG=1 box_logins "$a"); [[ "$lg" == \[* ]] || lg='[]'
+    rd_call <<<"{\"op\":\"more\",\"id\":\"$id\",\"a\":\"${a,,}\",\"logins\":$lg}" && return 0
+  fi
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
       ["x:AppPassword/query", {accountId: $i}, "1"],
       ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'
@@ -21379,6 +21676,7 @@ web_myspace() {
 web_folders() {
   local id r bx tr jk q
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  if r=$(rd_call <<<"{\"op\":\"folders\",\"id\":\"$id\"}") && [[ "$r" == \{*\} ]]; then printf '%s,"fp":%s}\n' "${r%\}}" "$(fp_get "$1")"; return; fi
   bx=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "totalEmails", "unreadEmails", "sortOrder", "parentId"]}, "0"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
   bx=$(jq -c '.methodResponses[0][1].list // []' <<<"$bx")
@@ -21811,7 +22109,7 @@ do_mail_autoclean() {
 
 # Вид папок (цвет, значок, порядок, скрытые) — на сервере, одинаковый на всех устройствах
 fp_file() { printf '%s/fprefs/%s' "$BASE_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-16)"; }
-fp_get() { local f; f=$(fp_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null; } || echo '{}'; }
+fp_get() { local f; [[ -d "$BASE_DIR/fprefs" ]] || { echo "{}"; return; }; f=$(fp_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null; } || echo '{}'; }
 web_fpref() { # АДРЕС ARGS{op:set|order|hide, id, c, i, o, on}
   local f cur
   f=$(fp_file "$1")
@@ -23139,6 +23437,7 @@ do_web() (
       hdr "🌐 ВЕБ-ПАНЕЛЬ И МИНИ-ПРИЛОЖЕНИЕ MAX"
       if ! web_on; then kv "⏸️ " "Панель" "выключена · включить: js-mail web on"; return 0; fi
       if web_selftest; then ok "Панель работает: $(web_app_url)"; else warn "$(web_app_url) не открывается (сертификат, NPM или контейнер $HOOK_NAME)"; fi
+      if rd_on; then if rd_ping; then ok "Быстрый читатель почты работает."; else note "Быстрый читатель почты не отвечает — панель читает почту обычным способом. Исправить: js-mail web on"; fi; fi
       if [[ -n "$WEB_HOST" ]]; then if web_host_test "$WEB_HOST"; then ok "Свой адрес: https://$WEB_HOST"; else warn "https://$WEB_HOST не открывается — js-mail web host $WEB_HOST"; fi; fi
       if web_svc_ok; then ok "Служба запросов работает"; else warn "Служба js-mail-web.path не запущена — js-mail web on"; fi
       local stuck
@@ -23164,7 +23463,7 @@ WEB_REVOKED="$BASE_DIR/web-revoked"   # ящик<TAB>время входа: од
 ADM_WEB_TTL=86400                 # вход администратора паролем на сайте — на сутки
 totp_file() { printf '%s/%s' "$TOTP_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-24)"; }
 totp_line() { local f; f=$(totp_file "$1"); [[ -r "$f" ]] && head -n1 "$f"; }
-totp_on() { [[ "$(totp_line "$1" | cut -f2)" == on ]]; }
+totp_on() { [[ -d "$TOTP_DIR" ]] && compgen -G "$TOTP_DIR/*" >/dev/null || return 1; [[ "$(totp_line "$1" | cut -f2)" == on ]]; }
 totp_save() { # ЯЩИК СТРОКА
   mkdir -p "$TOTP_DIR"; chmod 700 "$TOTP_DIR"
   local f; f=$(totp_file "$1")
@@ -23402,7 +23701,8 @@ BOX_LINKS="$BASE_DIR/box-links"
 BOX_MAIN="$BASE_DIR/box-main"
 bm_get() { # ВЛАДЕЛЕЦ → основной привязанный ящик (пусто — ящик входа)
   local m
-  m=$(awk -F'\t' -v o="${1,,}" '$1 == o {print $2; exit}' "$BOX_MAIN" 2>/dev/null || true)
+  m=$(tsv_get "$BOX_MAIN" 1 "${1,,}" 2>/dev/null) || return 0
+  m=$(tsv_col 2 "$m")
   [[ -n "$m" ]] && bl_is "$1" "$m" && echo "$m"
   return 0
 }
@@ -23481,6 +23781,15 @@ box_lite() {
 # подсказки и числа по каждому ящику (считаются одновременно)
 web_myboxes() { # ВЛАДЕЛЕЦ РОЛЬ
   local o="${1,,}" x t d cnt='{}'
+  # Числа и имена всех ящиков — одним запросом к читателю; не вышло — по-старому, каждый отдельно
+  local rb="" id bls; bls=$(bl_list "$o")
+  for x in "$o" $bls; do id=$(mb_resolve "$x"); [[ -z "$id" ]] || rb+="${rb:+,}{\"a\":\"$x\",\"id\":\"$id\"}"; done
+  if [[ -n "$rb" ]] && rb=$(rd_call <<<"{\"op\":\"lite\",\"boxes\":[$rb]}"); then
+    t=$(bl_suggest_c "$o" "${2:-}")
+    jq -cn --argjson r "$rb" --arg l "$bls" --argjson s "${t:-[]}" --argjson adm "$([[ "${2:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" \
+      '{list: [$l | split("\n")[] | select(length > 0) | {a: ., name: ($r.names[.] // ""), own: true}], sug: $s, adm: $adm, main: $m, cnt: $r.cnt}'
+    return
+  fi
   d=$(mktemp -d)
   for x in "$o" $(bl_list "$o"); do
     [[ -n "$x" ]] || continue
@@ -25946,9 +26255,10 @@ seen_mark() { # АДРЕС app|web — вход в мини-приложение
   { mkdir -p "${mf%/*}" && printf '%s\n' "$EPOCHSECONDS" >"$mf"; } 2>/dev/null || true
   printf '=%s#%s\t%s\t%s\t\n' "${1,,}" "$2" "$(date -u +%FT%TZ)" "$2" | seen_merge
 }
+JQ_SEENS='def seens: split("\n") | map(select(length > 0) | split("\t") | {k: .[0], ts: (.[1] | fromdateiso8601? // 0), via: (.[2] // ""), ip: (.[3] // "")});'
 seen_all() { # все входы JSON-массивом [{k, ts, via, ip}]
   if [[ -r "$SEEN_FILE" ]]; then
-    jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {k: .[0], ts: (.[1] | fromdateiso8601? // 0), via: (.[2] // ""), ip: (.[3] // "")})' "$SEEN_FILE" 2>/dev/null || echo '[]'
+    jq -Rsc "$JQ_SEENS"' seens' "$SEEN_FILE" 2>/dev/null || echo '[]'
   else echo '[]'; fi
 }
 # jq: последний вход для адреса — {mail: {ts, via, ip} | null, app: ts, web: ts}
@@ -30653,7 +30963,7 @@ EOF
   if [[ -f "$RC_DIR/compose.yaml" ]]; then compose "$RC_DIR" down || true; fi
   mapfile -t children < <(docker ps -a --format '{{.Names}}' 2>/dev/null | grep '^nextcloud-aio-' || true)
   if [[ ${#children[@]} -gt 0 ]]; then docker rm -f "${children[@]}" >/dev/null; fi
-  docker rm -f "$HOOK_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$HOOK_NAME" "$RD_NAME" >/dev/null 2>&1 || true
 
   step "Удаление заданий и служб"
   rm -f /etc/cron.d/js-mail /etc/cron.d/js-mail-backup /etc/cron.d/js-mail-autoupdate /etc/logrotate.d/js-mail

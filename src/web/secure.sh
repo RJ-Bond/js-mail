@@ -8,7 +8,7 @@ WEB_REVOKED="$BASE_DIR/web-revoked"   # ящик<TAB>время входа: од
 ADM_WEB_TTL=86400                 # вход администратора паролем на сайте — на сутки
 totp_file() { printf '%s/%s' "$TOTP_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-24)"; }
 totp_line() { local f; f=$(totp_file "$1"); [[ -r "$f" ]] && head -n1 "$f"; }
-totp_on() { [[ "$(totp_line "$1" | cut -f2)" == on ]]; }
+totp_on() { [[ -d "$TOTP_DIR" ]] && compgen -G "$TOTP_DIR/*" >/dev/null || return 1; [[ "$(totp_line "$1" | cut -f2)" == on ]]; }
 totp_save() { # ЯЩИК СТРОКА
   mkdir -p "$TOTP_DIR"; chmod 700 "$TOTP_DIR"
   local f; f=$(totp_file "$1")

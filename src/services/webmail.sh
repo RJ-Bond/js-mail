@@ -9,6 +9,21 @@ web_label() { if wm_rc; then printf Roundcube; else printf Nextcloud; fi; }
 wm_ready() {
   if wm_rc; then command -v docker >/dev/null 2>&1 && container_running "$RC_NAME"; else nc_ready; fi
 }
+# То же для панели: ответ помним минуту, дальше обновляем в фоне (docker отвечает десятки мс, Nextcloud — до секунды)
+wm_ready_c() {
+  local f="$BASE_DIR/cache/wm-ready" t=0 v="" w="${WEBMAIL:-}"
+  [[ -r "$f" ]] && IFS=' ' read -r t v _ <"$f"
+  if [[ "$t" =~ ^[0-9]+$ && "$v" == [01]"$w" ]] && (( EPOCHSECONDS >= t && EPOCHSECONDS - t < 3600 )); then
+    (( EPOCHSECONDS - t < 60 )) || ( flock -n 8 && wm_ready_put ) 8>"$f.lock" </dev/null >/dev/null 2>&1 &
+    [[ "$v" == 1* ]]; return
+  fi
+  wm_ready_put
+}
+wm_ready_put() {
+  local v=0; wm_ready && v=1
+  mkdir -p "$BASE_DIR/cache"; printf '%s %s\n' "$EPOCHSECONDS" "$v${WEBMAIL:-}" >"$BASE_DIR/cache/wm-ready.$BASHPID" 2>/dev/null && mv -f "$BASE_DIR/cache/wm-ready.$BASHPID" "$BASE_DIR/cache/wm-ready"
+  (( v ))
+}
 public_udp_ports() { if wm_rc; then return 0; fi; printf '%s' "$PUBLIC_UDP_PORTS"; }
 # Строка-подсказка о веб-почте для писем и сообщений (пусто, если веб-почты нет)
 wm_hint() {

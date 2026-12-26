@@ -326,12 +326,12 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     me)
       [[ -z "$box" ]] || seen_mark "$box" "$(if [[ -n "$wbox" ]]; then echo web; else echo app; fi)" 2>/dev/null || true
       local ncu=""
-      wm_ready && ncu="https://$NC_DOMAIN"
+      wm_ready_c && ncu="https://$NC_DOMAIN"
       local mrq=0
       [[ "$role" == "admin" ]] && mrq=$(req_count)
       local mun=0 mid mdn="" mdk=0
       if [[ -n "$box" ]] && mid=$(mb_resolve "$box") && [[ -n "$mid" ]]; then
-        out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
+        out=$(rd_call <<<"{\"op\":\"me\",\"id\":\"$mid\"}") || out=$(jm "[[\"Mailbox/get\",{\"accountId\":\"$mid\",\"properties\":[\"role\",\"unreadEmails\"]},\"0\"],[\"x:Account/get\",{\"ids\":[\"$mid\"]},\"1\"]]" 2>/dev/null \
           | jq -r '.methodResponses as $m | ([$m[0][1].list[] | select(.role == "inbox") | .unreadEmails][0] // 0),
               ($m[1][1].list[0] | select(type == "object" and has("name")) | .description // "" | gsub("[\\r\\n]"; " ")), "."' 2>/dev/null) || out=""
         # Строки: непрочитанные, имя ящика (может быть пустым), точка. Учётной записи в ответе нет — имя спросим отдельно
@@ -880,31 +880,39 @@ web_box() {
   local a="$1" id acc="" info user="" ul
   local bsf
   id=$(mb_resolve "$a")
-  # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
-  exec {bsf}< <(box_stats "$id"; echo)
-  info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
-      ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
   local w="" doms un="" tot="" lts="" lfrom="" pts sigl bi="" shtml=""
-  { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
-    | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
-    | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
-      ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
-      ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
-        vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
-        sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
-  [[ "$bi" == \{* ]] || bi='{}'
-  [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
-  sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+  local rb="" cnt=""
+  if [[ -n "$id" ]] && rb=$(rd_call <<<"{\"op\":\"box\",\"id\":\"$id\",\"a\":\"$a\",\"rule\":\"$FWD_RULE\"}"); then
+    { IFS= read -r acc; IFS= read -r bi; IFS= read -r sigl; IFS= read -r cnt; } <<<"$rb"
+  else
+    # Счётчики «Входящих» считаются, пока идёт остальное; учётная запись — тем же запросом, что правила и подписи
+    exec {bsf}< <(box_stats "$id"; echo)
+    info=$(jm "$(jq -cn --arg i "$id" '[["x:MailRule/get", {accountId: $i}, "0"], ["VacationResponse/get", {accountId: $i}, "1"],
+        ["x:AppPassword/query", {accountId: $i}, "2"], ["Identity/get", {accountId: $i}, "3"], ["x:Account/get", {ids: [$i]}, "4"]]')" 2>/dev/null || echo '{}')
+    { IFS= read -r acc; IFS= read -r shtml; IFS= read -r bi; } < <(jq -r --arg n "$FWD_RULE" --arg a "$a" '(.methodResponses // []) as $m
+      | (($m[3][1].list // []) | ([.[] | select(.email == $a)] + .)) as $ids
+      | (($m[4][1].list // [])[0] | if type == "object" and has("name") then tojson else "" end),
+        ([$ids[].htmlSignature // "" | select(length > 0)][0] // "" | gsub("[\\r\\n]"; " ")),
+        ({fw: ([$m[0][1].list[]? | select(.name == $n) | .actions.redirect.addresses | keys[]] | join(", ")),
+          vac: ($m[1][1].list[0].isEnabled // false), vt: ($m[1][1].list[0].textBody // "" | sub("\n+$"; "")), n: ($m[2][1].ids | length),
+          sig: ([$ids[].textSignature // "" | select(length > 0)][0] // "" | sub("\n+$"; ""))} | tojson)' <<<"$info" 2>/dev/null) || true
+    [[ "$bi" == \{* ]] || bi='{}'
+    [[ -n "$acc" ]] || acc=$(st_acc_get "$id" || echo '{}')
+    sigl=""; [[ "$shtml" != */js-mail-app/sig/* ]] || sigl=$(sig_logo_of "$shtml")
+    IFS= read -r cnt <&"$bsf" || true
+    exec {bsf}<&-
+  fi
+  IFS=$'\t' read -r un tot lts lfrom <<<"$cnt" || true
   if ul=$(mu_line_addr "$a"); then user=$(tsv_col 4 "$ul"); w=$(tsv_col 5 "$ul"); fi
-  IFS=$'\t' read -r un tot lts lfrom <&"$bsf" || true
-  exec {bsf}<&-
-  doms=$(st_domains | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-  [[ -n "$doms" ]] || doms='{}'
+  doms=$(st_domains)
+  local sf=/dev/null lk=""; [[ ! -r "$SEEN_FILE" ]] || sf="$SEEN_FILE"
+  lk=$(tsv_get "$BOX_LINKS" 2 "$a") && lk="${lk%%$'\t'*}"
   pts=$(pass_ts_get "$a")
   jq -cn --argjson gh "$( [[ -n "${2:-}" ]] && boxes_hist_json || echo '{}')" --arg pm "$(pass_must "$a" && echo 1)" --arg pts "${pts:-0}" --arg a "$a" --argjson acc "$acc" --argjson bi "$bi" --arg sigl "$sigl" --arg slim "$(send_limit_box "$a")" --arg slg "$(send_limit)" --argjson tfa "$(totp_on "$a" && echo true || echo false)" \
-    --arg u "$user" --arg w "$w" --arg full "${2:-}" --argjson d "$doms" --arg lk "$(awk -F'\t' -v b="${a,,}" '$2 == b {print $1; exit}' "$BOX_LINKS" 2>/dev/null)" \
+    --arg u "$user" --arg w "$w" --arg full "${2:-}" --arg dt "$doms" --arg lk "$lk" \
     --arg rw "$(awk -v b="${a,,}" '$2 == "web" && tolower($4) == b {print 1; exit}' "$BASE_DIR/reg-open.log" 2>/dev/null)" \
-    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --argjson s "$(seen_all)" "$JQ_SEEN"'
+    --arg un "$un" --arg tot "$tot" --arg lts "$lts" --arg lfrom "$lfrom" --rawfile st "$sf" "$JQ_SEEN$JQ_SEENS"'
+    ($st | seens) as $s | ([$dt | split("\n")[] | select(length > 0) | split("\t") | {(.[0]): .[1]}] | add // {}) as $d |
     {a: $a, seen: seen($s; $a), name: ($acc.description // ""), used: ($acc.usedDiskQuota // 0), q: ($acc.quotas.maxDiskQuota // 0),
      fw: ($bi.fw // ""), vac: {on: ($bi.vac // false), text: ($bi.vt // "")}, napp: ($bi.n // 0), watch: ($w == "1"),
      unread: ($un | tonumber? // null), total: ($tot | tonumber? // null), last: ($lts | tonumber? // 0), lfrom: $lfrom, sig: ($bi.sig // ""), sigl: $sigl, slim: ($slim | tonumber? // null), slg: ($slg | tonumber? // 100), tfa: $tfa,
@@ -917,7 +925,15 @@ web_box() {
 # Подробности ящика для панели: письма по дням за неделю, 5 последних писем, входы за 3 дня, пароли приложений
 # Последние входы ящика (журнал Stalwart за 3 дня, кэш на минуту для всех ящиков): JSON [{ts, ip, via, n}]
 auth72_load() { # журнал входов за 3 дня, не старше минуты: удачные — auth72.cache, неудачные — auth72f.cache
-  local lf="$BASE_DIR/auth72.cache" ff="$BASE_DIR/auth72f.cache"
+  local lf="$BASE_DIR/auth72.cache" ff="$BASE_DIR/auth72f.cache" age
+  # Разбор журнала Docker — сотни мс: «Мой ящик» показывает запомненный (не старше часа), а новый готовится в фоне
+  if [[ "${A72_BG:-0}" == 1 && -s "$lf" && -e "$ff" ]]; then
+    age=$(( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) ))
+    if (( age >= 0 && age < 3600 )); then
+      (( age < 60 )) || ( flock -n 8 && A72_BG=0 auth72_load ) 8>"$lf.lock" </dev/null >/dev/null 2>&1 &
+      return 0
+    fi
+  fi
   [[ ! -s "$lf" || ! -e "$ff" ]] || (( $(date +%s) - $(stat -c %Y "$lf" 2>/dev/null || echo 0) >= 60 )) || return 0
   # Вид события — до первой кавычки: дальше идёт имя, которое мог придумать подбирающий пароль
   ( umask 077; : >"$lf.$$"; : >"$ff.$$"
@@ -1167,6 +1183,10 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
   local a="$1" id r inb="" snt="" days="" i t0 lg apps="" x1 x2 x3
   id=$(mb_resolve "$a")
   [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  if [[ "${2:-}" == own ]]; then
+    lg=$(A72_BG=1 box_logins "$a"); [[ "$lg" == \[* ]] || lg='[]'
+    rd_call <<<"{\"op\":\"more\",\"id\":\"$id\",\"a\":\"${a,,}\",\"logins\":$lg}" && return 0
+  fi
   r=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["role"]}, "0"],
       ["x:AppPassword/query", {accountId: $i}, "1"],
       ["x:AppPassword/get", {accountId: $i, "#ids": {resultOf: "1", name: "x:AppPassword/query", path: "/ids"}}, "2"]]')" 2>/dev/null) || r='{}'

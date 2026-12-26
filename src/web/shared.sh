@@ -70,7 +70,8 @@ BOX_LINKS="$BASE_DIR/box-links"
 BOX_MAIN="$BASE_DIR/box-main"
 bm_get() { # ВЛАДЕЛЕЦ → основной привязанный ящик (пусто — ящик входа)
   local m
-  m=$(awk -F'\t' -v o="${1,,}" '$1 == o {print $2; exit}' "$BOX_MAIN" 2>/dev/null || true)
+  m=$(tsv_get "$BOX_MAIN" 1 "${1,,}" 2>/dev/null) || return 0
+  m=$(tsv_col 2 "$m")
   [[ -n "$m" ]] && bl_is "$1" "$m" && echo "$m"
   return 0
 }
@@ -149,6 +150,15 @@ box_lite() {
 # подсказки и числа по каждому ящику (считаются одновременно)
 web_myboxes() { # ВЛАДЕЛЕЦ РОЛЬ
   local o="${1,,}" x t d cnt='{}'
+  # Числа и имена всех ящиков — одним запросом к читателю; не вышло — по-старому, каждый отдельно
+  local rb="" id bls; bls=$(bl_list "$o")
+  for x in "$o" $bls; do id=$(mb_resolve "$x"); [[ -z "$id" ]] || rb+="${rb:+,}{\"a\":\"$x\",\"id\":\"$id\"}"; done
+  if [[ -n "$rb" ]] && rb=$(rd_call <<<"{\"op\":\"lite\",\"boxes\":[$rb]}"); then
+    t=$(bl_suggest_c "$o" "${2:-}")
+    jq -cn --argjson r "$rb" --arg l "$bls" --argjson s "${t:-[]}" --argjson adm "$([[ "${2:-}" == admin ]] && echo true || echo false)" --arg m "$(bm_get "$o")" \
+      '{list: [$l | split("\n")[] | select(length > 0) | {a: ., name: ($r.names[.] // ""), own: true}], sug: $s, adm: $adm, main: $m, cnt: $r.cnt}'
+    return
+  fi
   d=$(mktemp -d)
   for x in "$o" $(bl_list "$o"); do
     [[ -n "$x" ]] || continue

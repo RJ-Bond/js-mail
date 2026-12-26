@@ -162,7 +162,7 @@ do_mail_autoclean() {
 
 # Вид папок (цвет, значок, порядок, скрытые) — на сервере, одинаковый на всех устройствах
 fp_file() { printf '%s/fprefs/%s' "$BASE_DIR" "$(printf '%s' "${1,,}" | sha256sum | cut -c1-16)"; }
-fp_get() { local f; f=$(fp_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null; } || echo '{}'; }
+fp_get() { local f; [[ -d "$BASE_DIR/fprefs" ]] || { echo "{}"; return; }; f=$(fp_file "$1"); { [[ -s "$f" ]] && jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null; } || echo '{}'; }
 web_fpref() { # АДРЕС ARGS{op:set|order|hide, id, c, i, o, on}
   local f cur
   f=$(fp_file "$1")

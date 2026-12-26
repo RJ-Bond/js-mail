@@ -105,6 +105,8 @@ web_watch() {
     if [[ -f "$WEB_SVC" ]] && grep -q 'web serve' "$WEB_SVC"; then systemctl restart js-mail-web.service >/dev/null 2>&1 || true; else web_units >/dev/null 2>&1 || true; fi
   fi
   container_running npm || return 0
+  # Быстрый читатель почты: пропал или не читает — поднимаем заново (без него панель работает, но медленнее)
+  if rd_on && ! rd_ping; then rd_container >/dev/null 2>&1 && printf '%s панель: быстрый читатель почты запущен\n' "$(date -Is)"; fi
   hook_load
   local was="" why=""
   [[ -s "$WEB_WATCH_STATE" ]] && was=$(cut -d' ' -f1 "$WEB_WATCH_STATE")
@@ -246,12 +248,14 @@ web_enable() {
   hook_container || { echo "не запустился контейнер $HOOK_NAME (нет образа $NPM_IMAGE?)"; return 1; }
   local e; e=$(npm_hook_location on) || { echo "${e:-не удалось добавить путь в NPM для $MAIL_HOSTNAME}"; return 1; }
   web_units
+  rd_container >/dev/null 2>&1 || true
   for i in 1 2 3 4 5 6 7 8 9 10; do web_selftest && break; sleep 2; done
   web_selftest || { echo "$(web_url) не открывается: нужен действующий сертификат Let's Encrypt для $MAIL_HOSTNAME"; return 1; }
 }
 
 web_disable() {
   WEB_ON=0
+  rd_remove
   systemctl disable --now js-mail-web.service js-mail-web.path >/dev/null 2>&1 || true
   rm -f "$WEB_SVC" "$WEB_PATHU"; systemctl daemon-reload 2>/dev/null || true
   hook_load
@@ -269,6 +273,7 @@ web_sync() {
   hook_load
   web_write_app
   hook_container >/dev/null 2>&1 || true
+  rd_container >/dev/null 2>&1 || true
   # Блок путей в NPM — всегда по текущей версии (меняется только при отличии, с проверкой nginx -t)
   npm_hook_location on >/dev/null 2>&1 || true
   web_selftest || { sleep 3; npm_hook_location on >/dev/null 2>&1 || true; }

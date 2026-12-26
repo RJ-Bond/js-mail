@@ -160,6 +160,7 @@ web_myspace() {
 web_folders() {
   local id r bx tr jk q
   id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  if r=$(rd_call <<<"{\"op\":\"folders\",\"id\":\"$id\"}") && [[ "$r" == \{*\} ]]; then printf '%s,"fp":%s}\n' "${r%\}}" "$(fp_get "$1")"; return; fi
   bx=$(jm "$(jq -cn --arg i "$id" '[["Mailbox/get", {accountId: $i, properties: ["name", "role", "totalEmails", "unreadEmails", "sortOrder", "parentId"]}, "0"]]')" 2>/dev/null) \
     || { werr "Почтовый сервер не ответил"; return; }
   bx=$(jq -c '.methodResponses[0][1].list // []' <<<"$bx")

@@ -56,9 +56,10 @@ seen_mark() { # АДРЕС app|web — вход в мини-приложение
   { mkdir -p "${mf%/*}" && printf '%s\n' "$EPOCHSECONDS" >"$mf"; } 2>/dev/null || true
   printf '=%s#%s\t%s\t%s\t\n' "${1,,}" "$2" "$(date -u +%FT%TZ)" "$2" | seen_merge
 }
+JQ_SEENS='def seens: split("\n") | map(select(length > 0) | split("\t") | {k: .[0], ts: (.[1] | fromdateiso8601? // 0), via: (.[2] // ""), ip: (.[3] // "")});'
 seen_all() { # все входы JSON-массивом [{k, ts, via, ip}]
   if [[ -r "$SEEN_FILE" ]]; then
-    jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {k: .[0], ts: (.[1] | fromdateiso8601? // 0), via: (.[2] // ""), ip: (.[3] // "")})' "$SEEN_FILE" 2>/dev/null || echo '[]'
+    jq -Rsc "$JQ_SEENS"' seens' "$SEEN_FILE" 2>/dev/null || echo '[]'
   else echo '[]'; fi
 }
 # jq: последний вход для адреса — {mail: {ts, via, ip} | null, app: ts, web: ts}

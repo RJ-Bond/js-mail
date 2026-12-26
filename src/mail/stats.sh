@@ -14,13 +14,13 @@ send_auto_exempt() { # АДРЕС
   [[ -n "$t" ]] && (( $(date +%s) - t < 86400 ))
 }
 send_limit() {
-  local v
-  v=$(cat "$SEND_LIMIT_FILE" 2>/dev/null || true)
+  local v=""
+  [[ -r "$SEND_LIMIT_FILE" ]] && read -r v <"$SEND_LIMIT_FILE" || true
   if [[ "$v" =~ ^[0-9]+$ ]]; then printf '%s' "$v"; else printf '100'; fi
 }
 # Свой порог у ящика (рассылки отдела продаж — больше, у стажёра — меньше): «адрес писем_в_час»
 SEND_LIMITS="$BASE_DIR/send-limits"
-send_limit_box() { awk -v a="${1,,}" '$1 == a { v = $2 } END { if (v != "") print v }' "$SEND_LIMITS" 2>/dev/null; }
+send_limit_box() { [[ -s "$SEND_LIMITS" ]] || return 0; awk -v a="${1,,}" '$1 == a { v = $2 } END { if (v != "") print v }' "$SEND_LIMITS" 2>/dev/null; }
 send_limit_for() { local v; v=$(send_limit_box "$1"); [[ "$v" =~ ^[0-9]+$ ]] && printf '%s' "$v" || send_limit; }
 send_limit_set() { # АДРЕС ЧИСЛО|"" (пусто — общий порог)
   { [[ -r "$SEND_LIMITS" ]] && awk -v a="${1,,}" '$1 != a' "$SEND_LIMITS"; [[ -z "$2" ]] || printf '%s %s\n' "${1,,}" "$2"; } >"$SEND_LIMITS.tmp"

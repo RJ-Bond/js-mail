@@ -26,6 +26,7 @@
 @@include mail/rename.sh
 @@include mail/client-help.sh
 @@include web/panel.sh
+@@include web/reader.sh
 @@include web/api.sh
 @@include web/mail.sh
 @@include web/compose.sh
