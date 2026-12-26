@@ -24,6 +24,7 @@ async function vReg() {
   } else if (r.mode === "off") {
     h += '<div class="card">' + empty("lock", "Ящики выдаются по приглашению", "Попросите у администратора ссылку-приглашение: по ней ящик создастся сразу, без ожидания.") + "</div>";
   } else {
+    if (r.inv) h += '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту " + invDomsH({ domains: r.domains }) + "</b><small>" + (r.domains.length > 1 ? "Выберите домен ниже · ящик создастся" : "Ящик создастся") + " сразу, без ожидания · мест: " + r.inv.left + " · до " + fmtD(r.inv.exp).slice(0, 5) + "</small></div></div>";
     h += '<div class="card rgf"><div class="rsteps"><span class="on">1</span><i></i><span>2</span><i></i><span>3</span></div><h2>Новый почтовый ящик</h2>' +
       (r.domains.length > 1 ? '<div class="lbl">Домен</div><div class="seg" id="rd">' + r.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
       '<div class="lbl">Адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom) + "</span></label>" +

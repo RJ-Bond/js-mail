@@ -82,7 +82,7 @@ bot_handle() {
         if bot_user_wait "$chat" "$uid" "$nm" "$text"; then return 0; fi
         # Код приглашения, присланный текстом
         if [[ "$text" =~ ^[[:space:]]*(j[0-9a-f]{10})[[:space:]]*$ ]] && inv_valid "${BASH_REMATCH[1]}" >/dev/null; then
-          echo "${BASH_REMATCH[1]}" >"$BASE_DIR/bot-inv-$chat"
+          bot_inv_mark "$uid" "$chat" "${BASH_REMATCH[1]}"
         fi
         BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
@@ -96,7 +96,7 @@ bot_handle() {
       elif [[ -n "$chat" ]]; then
         bot_lang_auto "$uid" "$chat" "$(jq -r '.user_locale // .user.locale // empty' <<<"$up")"
         # Пришёл по ссылке-приглашению max.ru/<бот>?start=<код>
-        if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then echo "$payload" >"$BASE_DIR/bot-inv-$chat"; fi
+        if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then bot_inv_mark "$uid" "$chat" "$payload"; fi
         BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
     bot_added)

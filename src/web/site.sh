@@ -143,17 +143,22 @@ bot_wl_answer() { # CB ok|no КОД UID ИМЯ
 
 # Регистрация в мини-приложении: те же правила, что в боте; сообщения бот шлёт по user_id
 web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
-  local act="$1" uid="$2" nm="$3" args="$4" l d login dom name pend="" pk=""
+  local act="$1" uid="$2" nm="$3" args="$4" l d login dom name pend="" pk="" code="" iv=""
   reg_load
   d="${REG_DOMAINS:-$MAIL_DOMAIN}"
+  # Пришёл по приглашению — его домены, и ящик сразу, как в боте и на сайте (администратор на просмотре — без него)
+  if ! jq -e '.pv == true' >/dev/null 2>&1 <<<"$args" && code=$(bot_inv_code "u$uid") && l=$(inv_doms "$code"); then
+    d="$l"; iv=$(inv_valid "$code" | cut -f3,4)
+  else code=""; fi
   login=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); login="${login%%@*}"
   dom=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
   case "$act" in
     regmeta)
       if ! jq -e '.pv == true' >/dev/null 2>&1 <<<"$args" && l=$(req_of_uid "$uid"); then pk=$(cut -f2 <<<"$l"); pend=$(cut -f5 <<<"$l"); fi
-      jq -cn --arg m "$(reg_mode)" --arg d "$d" --arg q "$REG_QUOTA" --arg p "$pend" --arg pk "$pk" --arg n "$nm" \
+      jq -cn --arg m "$( [[ -n "$code" ]] && echo open || reg_mode)" --arg iv "$iv" --arg d "$d" --arg q "$REG_QUOTA" --arg p "$pend" --arg pk "$pk" --arg n "$nm" \
         --arg s "$(reg_suggest "$nm" "${d%% *}" | paste -sd' ' -)" --arg nc "$(wm_ready && echo 1)" \
         '{mode: $m, domains: ($d | split(" ") | map(select(. != ""))), quota: ($q | tonumber? // 0), pend: $p, pkind: $pk, name: $n,
+          inv: (if $iv == "" then null else ($iv | split("\t") | {left: (.[0] | tonumber? // 0), exp: (.[1] | tonumber? // 0)}) end),
           sug: ($s | split(" ") | map(select(. != ""))), nc: ($nc == "1")}' ;;
     regsug)
       [[ " $d " == *" $dom "* ]] || { werr "В этом домене ящики не выдаются"; return; }
@@ -164,7 +169,7 @@ web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
       jq -cn --arg m "${l^}" --arg a "$login@$dom" '{ok: ($m == ""), msg: $m, addr: $a}' ;;
     regdo)
       name=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | .[0:60]' <<<"$args"); [[ -n "${name// /}" ]] || name="$nm"
-      reg_apply "$uid" "u$uid" "$login" "$dom" "$name" "" || { werr "$RA_MSG"; return; }
+      reg_apply "$uid" "u$uid" "$login" "$dom" "$name" "$code" || { werr "$RA_MSG"; return; }
       reg_prof "$RA_ADDR" "$args"
       if [[ "$RA_ST" == new ]]; then
         bot_send "u$uid" "$(reg_creds_text "$RA_ADDR" "$RA_PASS")" "$(reg_creds_kb)"

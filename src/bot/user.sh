@@ -6,9 +6,11 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   reg_load
   local idoms=""
   if inv=$(bot_inv_code "$chat"); then idoms=$(inv_doms "$inv") || inv=""; else inv=""; fi
+  # Пришёл по ссылке до обновления: приглашение записано только за чатом
+  [[ -z "$inv" || ! "$uid" =~ ^[0-9]+$ || "$(cat "$BASE_DIR/bot-inv-u$uid" 2>/dev/null)" == "$inv" ]] || cp -p "$BASE_DIR/bot-inv-$chat" "$BASE_DIR/bot-inv-u$uid"
   first="${first%% *}"
   [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
-  for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
+  for dom in ${idoms:-${REG_DOMAINS:-$MAIL_DOMAIN}}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
   L=("Это почта <b>$doms</b>." "Здесь можно получить ящик, настроить почту на телефоне и компьютере, сменить пароль.")
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")

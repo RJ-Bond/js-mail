@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.87"
+JS_VERSION="1.36.88"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -4307,7 +4307,13 @@ bot_username() {
   printf '%s' "$u"
 }
 inv_link() { local u; u=$(bot_username); [[ -n "$u" ]] && printf 'https://max.ru/%s?start=%s' "$u" "$1"; }
-# Приглашение, по которому человек пришёл в бота (действует сутки)
+# Приглашение, по которому человек пришёл в бота, — и для чата, и для человека: мини-приложение знает только user_id
+bot_inv_mark() { # UID ЧАТ КОД
+  local f="$BASE_DIR/bot-inv-"
+  echo "$3" >"$f$2"
+  [[ ! "$1" =~ ^[0-9]+$ ]] || cp -p "$f$2" "${f}u$1"
+}
+# Приглашение чата или человека («u<user_id>»), действует сутки
 bot_inv_code() {
   local f="$BASE_DIR/bot-inv-$1" c
   [[ -r "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < 86400 )) || return 1
@@ -4412,7 +4418,7 @@ reg_apply() {
   if [[ -n "$code" ]]; then
     l=$(inv_doms "$code") && [[ " $l " == *" $dom "* ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
     RA_PASS=$(reg_create "$uid" "$chat" "$RA_ADDR" "$name") || { RA_MSG="Ящик не создан: $RA_PASS"; RA_PASS=""; return 1; }
-    inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat"
+    inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat" "$BASE_DIR/bot-inv-u$uid"
     notify_info "$(mx_msg "🆕" "Ящик по приглашению" "📮 $(h "$(nolink "$RA_ADDR")") · 👤 $(h "$name")")"
     RA_ST=new; return 0
   fi
@@ -19430,6 +19436,7 @@ async function vReg() {
   } else if (r.mode === "off") {
     h += '<div class="card">' + empty("lock", "Ящики выдаются по приглашению", "Попросите у администратора ссылку-приглашение: по ней ящик создастся сразу, без ожидания.") + "</div>";
   } else {
+    if (r.inv) h += '<div class="invb">' + ic("ticket") + "<div><b>Вас пригласили в почту " + invDomsH({ domains: r.domains }) + "</b><small>" + (r.domains.length > 1 ? "Выберите домен ниже · ящик создастся" : "Ящик создастся") + " сразу, без ожидания · мест: " + r.inv.left + " · до " + fmtD(r.inv.exp).slice(0, 5) + "</small></div></div>";
     h += '<div class="card rgf"><div class="rsteps"><span class="on">1</span><i></i><span>2</span><i></i><span>3</span></div><h2>Новый почтовый ящик</h2>' +
       (r.domains.length > 1 ? '<div class="lbl">Домен</div><div class="seg" id="rd">' + r.domains.map((d, i) => '<button data-d="' + e(d) + '" class="' + (i ? "" : "on") + '">@' + e(d) + "</button>").join("") + "</div>" : "") +
       '<div class="lbl">Адрес</div><label class="rgin"><input id="rl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ivan.petrov"><span class="rdom">@' + e(dom) + "</span></label>" +
@@ -23020,17 +23027,22 @@ bot_wl_answer() { # CB ok|no КОД UID ИМЯ
 
 # Регистрация в мини-приложении: те же правила, что в боте; сообщения бот шлёт по user_id
 web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
-  local act="$1" uid="$2" nm="$3" args="$4" l d login dom name pend="" pk=""
+  local act="$1" uid="$2" nm="$3" args="$4" l d login dom name pend="" pk="" code="" iv=""
   reg_load
   d="${REG_DOMAINS:-$MAIL_DOMAIN}"
+  # Пришёл по приглашению — его домены, и ящик сразу, как в боте и на сайте (администратор на просмотре — без него)
+  if ! jq -e '.pv == true' >/dev/null 2>&1 <<<"$args" && code=$(bot_inv_code "u$uid") && l=$(inv_doms "$code"); then
+    d="$l"; iv=$(inv_valid "$code" | cut -f3,4)
+  else code=""; fi
   login=$(jq -r '.login // "" | ascii_downcase | gsub("^\\s+|\\s+$"; "")' <<<"$args"); login="${login%%@*}"
   dom=$(jq -r '.dom // "" | ascii_downcase' <<<"$args")
   case "$act" in
     regmeta)
       if ! jq -e '.pv == true' >/dev/null 2>&1 <<<"$args" && l=$(req_of_uid "$uid"); then pk=$(cut -f2 <<<"$l"); pend=$(cut -f5 <<<"$l"); fi
-      jq -cn --arg m "$(reg_mode)" --arg d "$d" --arg q "$REG_QUOTA" --arg p "$pend" --arg pk "$pk" --arg n "$nm" \
+      jq -cn --arg m "$( [[ -n "$code" ]] && echo open || reg_mode)" --arg iv "$iv" --arg d "$d" --arg q "$REG_QUOTA" --arg p "$pend" --arg pk "$pk" --arg n "$nm" \
         --arg s "$(reg_suggest "$nm" "${d%% *}" | paste -sd' ' -)" --arg nc "$(wm_ready && echo 1)" \
         '{mode: $m, domains: ($d | split(" ") | map(select(. != ""))), quota: ($q | tonumber? // 0), pend: $p, pkind: $pk, name: $n,
+          inv: (if $iv == "" then null else ($iv | split("\t") | {left: (.[0] | tonumber? // 0), exp: (.[1] | tonumber? // 0)}) end),
           sug: ($s | split(" ") | map(select(. != ""))), nc: ($nc == "1")}' ;;
     regsug)
       [[ " $d " == *" $dom "* ]] || { werr "В этом домене ящики не выдаются"; return; }
@@ -23041,7 +23053,7 @@ web_reg() { # ДЕЙСТВИЕ UID ИМЯ ARGS
       jq -cn --arg m "${l^}" --arg a "$login@$dom" '{ok: ($m == ""), msg: $m, addr: $a}' ;;
     regdo)
       name=$(jq -r '.name // "" | gsub("[\\t\\r\\n|]"; " ") | .[0:60]' <<<"$args"); [[ -n "${name// /}" ]] || name="$nm"
-      reg_apply "$uid" "u$uid" "$login" "$dom" "$name" "" || { werr "$RA_MSG"; return; }
+      reg_apply "$uid" "u$uid" "$login" "$dom" "$name" "$code" || { werr "$RA_MSG"; return; }
       reg_prof "$RA_ADDR" "$args"
       if [[ "$RA_ST" == new ]]; then
         bot_send "u$uid" "$(reg_creds_text "$RA_ADDR" "$RA_PASS")" "$(reg_creds_kb)"
@@ -24423,9 +24435,11 @@ bot_user_welcome() { # UID ЧАТ (имя — в BU_NAME)
   reg_load
   local idoms=""
   if inv=$(bot_inv_code "$chat"); then idoms=$(inv_doms "$inv") || inv=""; else inv=""; fi
+  # Пришёл по ссылке до обновления: приглашение записано только за чатом
+  [[ -z "$inv" || ! "$uid" =~ ^[0-9]+$ || "$(cat "$BASE_DIR/bot-inv-u$uid" 2>/dev/null)" == "$inv" ]] || cp -p "$BASE_DIR/bot-inv-$chat" "$BASE_DIR/bot-inv-u$uid"
   first="${first%% *}"
   [[ -n "$first" ]] && title="Здравствуйте, ${first:0:30}!"
-  for dom in ${REG_DOMAINS:-$MAIL_DOMAIN}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
+  for dom in ${idoms:-${REG_DOMAINS:-$MAIL_DOMAIN}}; do doms+="${doms:+, }<a href=\"https://$(h "$dom")\">@$(h "$dom")</a>"; done
   L=("Это почта <b>$doms</b>." "Здесь можно получить ящик, настроить почту на телефоне и компьютере, сменить пароль.")
   if l=$(req_of_uid "$uid"); then
     L+=("" "⏳ Ваша заявка на <b>$(h "$(cut -f5 <<<"$l")")</b> ждёт решения администратора.")
@@ -28585,7 +28599,7 @@ bot_handle() {
         if bot_user_wait "$chat" "$uid" "$nm" "$text"; then return 0; fi
         # Код приглашения, присланный текстом
         if [[ "$text" =~ ^[[:space:]]*(j[0-9a-f]{10})[[:space:]]*$ ]] && inv_valid "${BASH_REMATCH[1]}" >/dev/null; then
-          echo "${BASH_REMATCH[1]}" >"$BASE_DIR/bot-inv-$chat"
+          bot_inv_mark "$uid" "$chat" "${BASH_REMATCH[1]}"
         fi
         BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
@@ -28599,7 +28613,7 @@ bot_handle() {
       elif [[ -n "$chat" ]]; then
         bot_lang_auto "$uid" "$chat" "$(jq -r '.user_locale // .user.locale // empty' <<<"$up")"
         # Пришёл по ссылке-приглашению max.ru/<бот>?start=<код>
-        if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then echo "$payload" >"$BASE_DIR/bot-inv-$chat"; fi
+        if [[ "$payload" =~ ^j[0-9a-f]{10}$ ]] && inv_valid "$payload" >/dev/null; then bot_inv_mark "$uid" "$chat" "$payload"; fi
         BU_NAME="$nm" bot_user_panel "$chat" "$uid"
       fi ;;
     bot_added)

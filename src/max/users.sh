@@ -170,7 +170,13 @@ bot_username() {
   printf '%s' "$u"
 }
 inv_link() { local u; u=$(bot_username); [[ -n "$u" ]] && printf 'https://max.ru/%s?start=%s' "$u" "$1"; }
-# Приглашение, по которому человек пришёл в бота (действует сутки)
+# Приглашение, по которому человек пришёл в бота, — и для чата, и для человека: мини-приложение знает только user_id
+bot_inv_mark() { # UID ЧАТ КОД
+  local f="$BASE_DIR/bot-inv-"
+  echo "$3" >"$f$2"
+  [[ ! "$1" =~ ^[0-9]+$ ]] || cp -p "$f$2" "${f}u$1"
+}
+# Приглашение чата или человека («u<user_id>»), действует сутки
 bot_inv_code() {
   local f="$BASE_DIR/bot-inv-$1" c
   [[ -r "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < 86400 )) || return 1
@@ -275,7 +281,7 @@ reg_apply() {
   if [[ -n "$code" ]]; then
     l=$(inv_doms "$code") && [[ " $l " == *" $dom "* ]] || { RA_MSG="Приглашение больше не действует — попросите у администратора новую ссылку"; return 1; }
     RA_PASS=$(reg_create "$uid" "$chat" "$RA_ADDR" "$name") || { RA_MSG="Ящик не создан: $RA_PASS"; RA_PASS=""; return 1; }
-    inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat"
+    inv_use "$code"; rm -f "$BASE_DIR/bot-inv-$chat" "$BASE_DIR/bot-inv-u$uid"
     notify_info "$(mx_msg "🆕" "Ящик по приглашению" "📮 $(h "$(nolink "$RA_ADDR")") · 👤 $(h "$name")")"
     RA_ST=new; return 0
   fi
