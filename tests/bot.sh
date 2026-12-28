@@ -94,7 +94,7 @@ check "место в приглашении занято" "^1$" "$(tsv_get "$INV
 
 # Недоставка: служебные отчёты DMARC не беспокоят, блокировка IP у Proofpoint — отдельно и один раз, обычное письмо — понятно
 bn() { # СТРОКИ ЖУРНАЛА → что ушло в MAX
-  ( BOUNCE_STATE="$BD/bounce-since"; BASE_DIR="$BD"; echo x >"$BOUNCE_STATE"; container_running() { return 0; }; docker() { printf '%s\n' "$DL"; }; quiet_now() { return 1; }
+  ( BOUNCE_STATE="$BD/bounce-since"; BASE_DIR="$BD"; echo x >"$BOUNCE_STATE"; container_running() { return 0; }; docker() { printf '%s\n' "$DL"; }; quiet_now() { return 1; }; bot_active() { return 0; }
     : >"$LOG"; bounce_scan >/dev/null 2>&1; cat "$LOG" )
 }
 BD=$(mktemp -d)
@@ -102,12 +102,13 @@ dsnl() { printf '2026-12-28T00:40:00Z INFO DSN (delivery.dsn-perm-fail) queueId 
 DL=$(dsnl 1 noreply-dmarc@just.example bounce@zoom.example); r=$(bn)
 nocheck "отчёт DMARC не дошёл — без сообщения о недоставке" "Письмо не доставлено" "$r"
 check "но IP в списке Proofpoint — сообщаем со ссылкой" "заблокирован у Proofpoint.*ipcheck[.]proofpoint[.]com/.ip=77[.]50[.]203[.]175" "$r"
+check "и кнопка-ссылка для заявки" '"type":"link".*"url":"https://ipcheck' "$r"
 DL=$(dsnl 2 anna@just.example bob@zoom.example); r=$(bn)
 check "письмо пользователя не дошло — сообщаем, ответ короче" "Письмо не доставлено.*554: Blocked" "$r"
 nocheck "про Proofpoint — не чаще раза в месяц" "заблокирован у Proofpoint" "$r"
 # Тест доставки: одна неудача — не провал; провал хранит причину; прошёл — проблема снята
 at() { # С КАКОЙ ПОПЫТКИ УДАСТСЯ
-  ( BASE_DIR="$BD"; JS_TEST_WAIT=0; JS_TEST_NOW=1; OKAT="$1"
+  ( BASE_DIR="$BD"; JS_TEST_WAIT=0; JS_TEST_NOW=1; OKAT="$1"; quiet_now() { return 1; }
     do_test_send() { echo x >>"$BD/tries"; (( $(wc -l <"$BD/tries") < OKAT )) || return 0; echo "Яндекс: нет соединения с портом 25" >>"$TEST_WHY"; return 1; }
     : >"$LOG"; rm -f "$BD/tries"; delivery_autotest >/dev/null 2>&1; cat "$BD/deltest" "$LOG" )
 }

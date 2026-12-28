@@ -28752,7 +28752,7 @@ bounce_proofpoint() { # ОТВЕТ СЕРВЕРА ПОЛУЧАТЕЛЬ
   date +%s >"$f"
   max_info "$(mx_msg "🛡" "IP сервера заблокирован у Proofpoint" "🌐 IP <code>$(h "$ip")</code> · отказ пришёл от <b>$(h "${2#*@}")</b>" "" \
     "Proofpoint защищает почту многих компаний — письма к ним не дойдут, пока IP в списке. У Яндекса, Mail.ru и Gmail списки свои." \
-    "Проверить IP и подать заявку на разблокировку — по кнопке. Не помогло — отправляйте через SMTP-релей: <code>js-mail relay</code>.")" \
+    "Проверить IP и подать заявку на разблокировку: https://ipcheck.proofpoint.com/?ip=$ip" "Не помогло — отправляйте через SMTP-релей: <code>js-mail relay</code>.")" \
     "$(kb "$(kb_row "🔎 Проверить и подать заявку|https://ipcheck.proofpoint.com/?ip=$ip")")" >/dev/null || true
 }
 
