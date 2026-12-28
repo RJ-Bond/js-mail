@@ -264,7 +264,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 50 3 * * * root /usr/local/bin/js-mail dkim cron >> /var/log/js-mail-report.log 2>&1
 20 5 3 * * root /usr/local/bin/js-mail restore-drill --cron >> /var/log/js-mail-backup.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
-10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
+10 6 * * * root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
 5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1
 10 9 1 * * root /usr/local/bin/js-mail report month >> /var/log/js-mail-report.log 2>&1
 EOF

@@ -2,6 +2,20 @@
 BOUNCE_STATE="$BASE_DIR/bounce-since"
 log_field() { sed -n "s/.*[ ,]$1 = \"\\([^\"]*\\)\".*/\\1/p" <<<"$2" | head -n 1; }
 
+# IP сервера в списке Proofpoint: через него получают почту многие компании, и письма к ним не дойдут, пока IP не уберут.
+# Сообщаем отдельно и не чаще раза в 30 дней
+bounce_proofpoint() { # ОТВЕТ СЕРВЕРА ПОЛУЧАТЕЛЬ
+  local ip f="$BASE_DIR/bounce-proofpoint"
+  [[ "$1" =~ ipcheck\.proofpoint\.com/\?ip=([0-9A-Fa-f.:]+) ]] || return 0
+  ip="${BASH_REMATCH[1]%.}"
+  (( $(date +%s) - $(cat "$f" 2>/dev/null || echo 0) >= 2592000 )) || return 0
+  date +%s >"$f"
+  max_info "$(mx_msg "🛡" "IP сервера заблокирован у Proofpoint" "🌐 IP <code>$(h "$ip")</code> · отказ пришёл от <b>$(h "${2#*@}")</b>" "" \
+    "Proofpoint защищает почту многих компаний — письма к ним не дойдут, пока IP в списке. У Яндекса, Mail.ru и Gmail списки свои." \
+    "Проверить IP и подать заявку на разблокировку — по кнопке. Не помогло — отправляйте через SMTP-релей: <code>js-mail relay</code>.")" \
+    "$(kb "$(kb_row "🔎 Проверить и подать заявку|https://ipcheck.proofpoint.com/?ip=$ip")")" >/dev/null || true
+}
+
 bounce_scan() {
   local since now lines l from to host det key n=0
   local -a L=()
@@ -21,6 +35,10 @@ bounce_scan() {
     key="$(log_field queueId "$l" || true)$to"
     [[ -z "$key" ]] || ! grep -qxF -- "$key" "$BASE_DIR/bounce-seen" 2>/dev/null || continue
     echo "$key" >>"$BASE_DIR/bounce-seen"
+    bounce_proofpoint "$det" "$to"
+    # Отчёты DMARC и TLS сервер шлёт сам: не принял получатель отчёт — пользователям это не важно
+    [[ ! "${from,,}" =~ ^noreply-(dmarc|tls)@ ]] || continue
+    det=$(sed 's/^Unexpected response.*Code: \([0-9]*\),.*Message: /\1: /' <<<"$det")
     n=$(( n + 1 ))
     if (( n <= 5 )); then
       L+=("" "📤 $(h "$from") → 📮 <b>$(h "$to")</b>" "❗ $(h "${det:-отказ}")${host:+ <i>($(h "$host"))</i>}")

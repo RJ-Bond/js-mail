@@ -47,12 +47,17 @@ smtp_probe() { # MX HELO ОТ КОМУ → строки «шаг код текс
   exec {fd}>&-
   return "$rc"
 }
+# Ошибка теста: предупреждение на экран, bad вызывающего и — если задан TEST_WHY — причина в файл для проверки здоровья
+test_bad() { # ТЕКСТ [ЧТО — почта или домен, для причины]
+  bad=1; warn "$1"
+  [[ -z "${TEST_WHY:-}" ]] || printf '%s\n' "${2:+$2: }$1" >>"$TEST_WHY"
+}
 # test_dns_dom ДОМЕН — SPF, DKIM (все ключи, сверка значения), DMARC; поднимает bad/soft вызывающего
 test_dns_dom() {
   local dom="$1" res p n t v exp cur kt nk=0
   res=$(dnsq +short TXT "$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=spf1' | head -n 1)
-  if [[ -z "$res" ]]; then warn "SPF для $dom нет — письма попадут в спам"; bad=1
-  elif [[ "$res" == *"+all"* ]]; then warn "SPF $dom разрешает отправку всем (+all) — замените на -all"; bad=1
+  if [[ -z "$res" ]]; then test_bad "SPF для $dom нет — письма попадут в спам"
+  elif [[ "$res" == *"+all"* ]]; then test_bad "SPF $dom разрешает отправку всем (+all) — замените на -all"
   else ok "SPF: $res"; fi
   [[ -s "$DNS_DIR/$dom.zone" ]] || st_export_dns >/dev/null 2>&1 || true
   while IFS=$'\t' read -r n t v; do
@@ -62,12 +67,12 @@ test_dns_dom() {
     exp=$(tr -d ' ' <<<"$v")
     cur=$(dnsq +short TXT "$n" 2>/dev/null | sed 's/" "//g; s/"//g' | tr -d ' ' | grep -i 'DKIM1' | head -n 1 || true)
     if [[ "$cur" == "$exp" ]]; then ok "DKIM $kt: $n"
-    elif [[ -z "$cur" ]]; then bad=1; warn "DKIM $kt: нет записи $n — без подписи письма уходят в спам"
+    elif [[ -z "$cur" ]]; then test_bad "DKIM $kt: нет записи $n — без подписи письма уходят в спам"
     elif (( ${#cur} < ${#exp} )) && [[ "${exp:0:${#cur}}" == "$cur" ]]; then
-      bad=1; warn "DKIM $kt: запись $n обрезана — в DNS ${#cur} символов из ${#exp}."
+      test_bad "DKIM $kt: запись $n обрезана — в DNS ${#cur} символов из ${#exp}."
       note "   Регистратор сократил длинное значение, подпись не сходится — Gmail кладёт письма в спам."
       note "   Добавьте запись заново частями по 255 символов: мини-приложение → «Домены и DNS» → «DNS» → «Частями»."
-    else bad=1; warn "DKIM $kt: в DNS другой ключ ($n) — замените значением из «Домены и DNS»"; fi
+    else test_bad "DKIM $kt: в DNS другой ключ ($n) — замените значением из «Домены и DNS»"; fi
     [[ "$kt" == RSA && "$cur" != "$exp" ]] && note "   Gmail проверяет именно RSA-подпись: пока она не сходится, письма в Gmail попадают в спам."
   done < <(zone_records "$DNS_DIR/$dom.zone" 2>/dev/null)
   (( nk )) || note "DKIM: не знаю ключей домена — записи покажет «Домены и DNS»"
@@ -89,7 +94,7 @@ test_doms() {
 }
 
 do_test_ru() {
-  local ip ptr bad=0 soft=0 name mxd rcpt out step code txt d doms=()
+  local ip ptr bad=0 soft=0 name mxd rcpt out step="" code="" txt="" d doms=() mxs=() who prc=0 c25=0 tmp
   dns_init
   mapfile -t doms < <(test_doms "${1:-}")
   (( ${#doms[@]} )) || die "Нет почтовых доменов"
@@ -117,27 +122,37 @@ do_test_ru() {
     note "Прямой разговор с их серверами пропускаю."
   else
     for name in yandex.ru mail.ru gmail.com; do
-      mxd=$(dnsq +short MX "$name" 2>/dev/null | sort -n | awk '{print $2; exit}' | sed 's/\.$//')
-      [[ -n "$mxd" ]] || case "$name" in yandex.ru) mxd=mx.yandex.ru ;; mail.ru) mxd=mxs.mail.ru ;; *) mxd=gmail-smtp-in.l.google.com ;; esac
+      mapfile -t mxs < <(dnsq +short MX "$name" 2>/dev/null | sort -n | awk '{print $2}' | sed 's/\.$//' | grep . | head -n 2)
+      (( ${#mxs[@]} )) || case "$name" in yandex.ru) mxs=(mx.yandex.ru) ;; mail.ru) mxs=(mxs.mail.ru) ;; *) mxs=(gmail-smtp-in.l.google.com) ;; esac
       rcpt="postmaster@$name"
-      echo " $(case "$name" in yandex.ru) echo Яндекс ;; mail.ru) echo Mail.ru ;; *) echo Gmail ;; esac) ($mxd):"
+      who=$(case "$name" in yandex.ru) echo Яндекс ;; mail.ru) echo Mail.ru ;; *) echo Gmail ;; esac)
+      echo " $who (${mxs[0]}):"
       for d in "${doms[@]}"; do
-        if out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt"); then
+        # Не ответил или отказал временно (4xx) — пробуем запасной сервер той же почты, как это делает сама отправка
+        for mxd in "${mxs[@]}"; do
+          prc=0; out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt") || prc=1
+          read -r step code txt < <(tail -n 1 <<<"$out")
+          [[ "$step:$code" == conn:000 ]] || c25=1
+          (( prc )) && [[ "$code" == 000 || "$code" == 4* ]] || break
+        done
+        if (( ! prc )); then
           ok "$d: сервер готов принять письмо (EHLO, MAIL FROM, RCPT — 250)"
         else
-          read -r step code txt < <(tail -n 1 <<<"$out")
+          tmp=""; [[ "$code" != 4* ]] || tmp="временно "
           case "$step:$code" in
-            conn:000) bad=1; warn "нет соединения с портом 25 — похоже, провайдер закрыл исходящий порт 25; подключите SMTP-релей (js-mail relay)"; break ;;
-            conn:*)   bad=1; warn "сервер отказал сразу при подключении ($code): ${txt:0:220}"; break ;;
-            EHLO:*)   bad=1; warn "не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}"; break ;;
-            MAIL:*)   bad=1; warn "$d: отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" ;;
-            RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then bad=1; warn "$d: отказал получателю ($code): ${txt:0:220}"
+            conn:000) test_bad "нет соединения с портом 25" "$who"; break ;;
+            conn:*)   test_bad "сервер ${tmp}отказал сразу при подключении ($code): ${txt:0:220}" "$who"; break ;;
+            EHLO:*)   test_bad "${tmp}не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}" "$who"; break ;;
+            MAIL:4*)  test_bad "$d: временно отказал отправителю ($code): ${txt:0:220}" "$who" ;;
+            MAIL:*)   test_bad "$d: отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" "$who" ;;
+            RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then test_bad "$d: ${tmp}отказал получателю ($code): ${txt:0:220}" "$who"
                       else ok "$d: отправителя принял; получатель $rcpt отклонён ($code) — для проверки это не важно"; fi ;;
-            *)        bad=1; warn "$d: ошибка ($code): ${txt:0:220}" ;;
+            *)        test_bad "$d: ошибка ($code): ${txt:0:220}" "$who" ;;
           esac
         fi
       done
     done
+    (( c25 )) || note "Порт 25 не ответил ни у кого — похоже, провайдер закрыл его для исходящих; подключите SMTP-релей (js-mail relay)."
   fi
   echo
   if (( bad )); then warn "Письма могут не доходить или попадать в спам — исправьте то, что отмечено выше."; return 1; fi

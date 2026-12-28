@@ -339,11 +339,11 @@ do_health() (
     fi
   fi
 
-  # Еженедельный тест доставки (воскресенье 06:10): письмо в port25.com и проверка SPF/DKIM/DMARC
-  local dts=0 dst=""
-  [[ -r "$BASE_DIR/deltest" ]] && read -r dts dst <"$BASE_DIR/deltest"
+  # Тест доставки (воскресенье 06:10, после провала — каждый день): Яндекс, Mail.ru, Gmail и записи DNS
+  local dts=0 dst="" dwhy=""
+  [[ -r "$BASE_DIR/deltest" ]] && read -r dts dst dwhy <"$BASE_DIR/deltest"
   if [[ "$dst" == "FAIL" ]]; then
-    bad deltest "Тест доставки $(when "$dts") не пройден — js-mail test-send"
+    bad deltest "Тест доставки $(when "$dts") не пройден$( [[ -n "$dwhy" ]] && echo ": $dwhy" || echo " — js-mail test-send")"
   elif [[ "$dst" == "OK" ]]; then
     good "Тест доставки $(when "$dts"): SPF, DKIM, DMARC в порядке"
   fi

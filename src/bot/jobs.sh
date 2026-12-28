@@ -214,7 +214,7 @@ bot_done() {
 }
 
 bot_job() {
-  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2
+  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2 wf
   BOT_CHAT="$chat"
   exec 9>"$BASE_DIR/bot-job.lock"
   if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
@@ -236,12 +236,14 @@ bot_job() {
     health)
       HEALTH_QUIET=1 do_health >/dev/null 2>&1 || true
       bot_progress_end
-      BOT_HDR=check bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "🏠 Панель|menu")")"
+      BOT_HDR=check bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "🏠 Панель|menu")" "$(! grep -q '^Тест доставки' "$BASE_DIR/health-problems" 2>/dev/null || kb_row "✉️ Повторить тест доставки|job:testsend")")"
       return 0 ;;
     testsend|sendto)
       read -r a1 a2 _ <<<"$arg"
-      out=$(do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
-      [[ -n "$arg" ]] || echo "$(date +%s) $( (( rc == 0 )) && echo OK || echo FAIL)" >"$BASE_DIR/deltest"
+      wf=$(mktemp)
+      out=$(TEST_WHY="$wf" do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
+      [[ -n "$arg" ]] || deltest_save "$rc" "$wf"
+      rm -f "$wf"
       bot_send_out "✉️" "Тест доставки${arg:+ на ${arg%% *}}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 45
       return 0 ;;
     report)     out=$(do_report 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📈" "Сводка" "$rc" "$out"; fi; return 0 ;;

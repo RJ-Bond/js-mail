@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.90"
+JS_VERSION="1.36.91"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -776,7 +776,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 50 3 * * * root /usr/local/bin/js-mail dkim cron >> /var/log/js-mail-report.log 2>&1
 20 5 3 * * root /usr/local/bin/js-mail restore-drill --cron >> /var/log/js-mail-backup.log 2>&1
 0 9 * * 1 root /usr/local/bin/js-mail report >> /var/log/js-mail-report.log 2>&1
-10 6 * * 0 root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
+10 6 * * * root /usr/local/bin/js-mail test-send --auto >> /var/log/js-mail-testsend.log 2>&1
 5 9 * * 1 root /usr/local/bin/js-mail dmarc --cron >> /var/log/js-mail-report.log 2>&1
 10 9 1 * * root /usr/local/bin/js-mail report month >> /var/log/js-mail-report.log 2>&1
 EOF
@@ -25379,7 +25379,7 @@ health_fix() {
     bl-*)    url=$(rbl_url "${k#bl-}")
              fix="IP сервера в спам-листе ${k#bl-}. Найдите причину (взломанный ящик — смотрите «Подозрительную рассылку»), затем подайте заявку на удаление${url:+: $url}. Пока IP в списке, отправляйте через SMTP-релей (js-mail relay)." ;;
     mtu)     fix="Большие пакеты теряются: включите на роутере MSS clamping (в MikroTik — правило change-mss в mangle)." ;;
-    deltest) fix="Почта Яндекса или Mail.ru не готова принимать письма с сервера или не настроены SPF/DKIM. Запустите тест ещё раз — подробности придут в MAX."; job=testsend ;;
+    deltest) fix="Почта Яндекса или Mail.ru не готова принимать письма с сервера или не настроены SPF/DKIM. Сбой бывает временным: сервер сам повторяет тест каждый день, пока он не пройдёт. Можно запустить сейчас — подробности придут в MAX."; job=testsend ;;
     quota-*) fix="Ящик почти заполнен: увеличьте квоту или попросите владельца удалить старые письма."; box="${k#quota-}" ;;
     backup)  fix="Бэкап давно не выполнялся. Запустите его вручную и проверьте настройки S3."; job=backup ;;
     bcheck)  fix="Проверка бэкапов не пройдена или давно не выполнялась: js-mail backup-check." ;;
@@ -25470,8 +25470,8 @@ web_events() {
       OK)   ev_add "$ts" "🧪" "Репетиция восстановления пройдена" "${b:0:120}" "" ok ;;
       FAIL) ev_add "$ts" "🧪" "Репетиция восстановления не пройдена" "${b:0:120}" "" bad ;;
     esac; fi
-  if [[ -r "$BASE_DIR/deltest" ]]; then read -r ts a <"$BASE_DIR/deltest" || true
-    if [[ "$a" == "OK" ]]; then ev_add "$ts" "✉️" "Тест доставки пройден" "SPF, DKIM, DMARC в порядке" "" ok; else ev_add "$ts" "✉️" "Тест доставки не пройден" "" "" bad; fi; fi
+  if [[ -r "$BASE_DIR/deltest" ]]; then read -r ts a b <"$BASE_DIR/deltest" || true
+    if [[ "$a" == "OK" ]]; then ev_add "$ts" "✉️" "Тест доставки пройден" "SPF, DKIM, DMARC в порядке" "" ok; else ev_add "$ts" "✉️" "Тест доставки не пройден" "${b:0:160}" "" bad; fi; fi
   if [[ -s "$REG_REQ" ]]; then
     while IFS=$'\t' read -r _ a _ _ d e ts; do
       [[ -n "$ts" ]] && ev_add "$ts" "🙋" "Заявка: $e → $d" "$( [[ "$a" == link ]] && echo "привязать свой ящик" || echo "новый ящик") · ждёт решения" people info
@@ -26229,24 +26229,39 @@ web_tpl() {
   esac
   jq -cn --argjson l "$(tpl_list)" --argjson s "$(sh_groups_json | jq -c '[.[].a]')" '{ok: true, list: $l, shared: $s}'
 }
-# ---- Еженедельный тест доставки ---------------------------------------------
+# ---- Автоматический тест доставки -------------------------------------------
+# $BASE_DIR/deltest: КОГДА OK|FAIL [причина первой ошибки]
+deltest_save() { # КОД_ВОЗВРАТА [ФАЙЛ ПРИЧИН]
+  local why=""
+  if (( $1 == 0 )); then echo "$(date +%s) OK" >"$BASE_DIR/deltest"; return 0; fi
+  [[ ! -s "${2:-}" ]] || why=$(head -n 1 "$2" | tr '\t\r' '  ' | cut -c1-220)
+  echo "$(date +%s) FAIL${why:+ $why}" >"$BASE_DIR/deltest"
+}
+# По воскресеньям, а пока последний тест не пройден — каждый день. Почта Яндекса, Mail.ru и Gmail иногда не отвечает
+# или отказывает временно, поэтому провал — это три неудачи подряд с паузой в 10 минут
 delivery_autotest() {
-  local out rc=0 prev=""
+  local out rc=0 prev="" wf i wait="${JS_TEST_WAIT:-600}"
+  [[ -r "$BASE_DIR/deltest" ]] && read -r _ prev _ <"$BASE_DIR/deltest"
+  [[ "$(date +%u)" == 7 || "$prev" == "FAIL" || -n "${JS_TEST_NOW:-}" ]] || return 0
   printf '\n===== %s тест доставки =====\n' "$(date -Is)"
-  [[ -r "$BASE_DIR/deltest" ]] && read -r _ prev <"$BASE_DIR/deltest"
-  out=$(do_test_send 2>&1) || rc=$?
-  strip_ansi <<<"$out"
+  wf=$(mktemp)
+  for i in 1 2 3; do
+    : >"$wf"; rc=0
+    out=$(TEST_WHY="$wf" do_test_send 2>&1) || rc=$?
+    strip_ansi <<<"$out"
+    (( rc != 0 && i < 3 )) || break
+    echo "Попытка $i не удалась — повтор через $wait с"; sleep "$wait"
+  done
+  deltest_save "$rc" "$wf"; rm -f "$wf"
   if (( rc == 0 )); then
-    echo "$(date +%s) OK" >"$BASE_DIR/deltest"
     [[ "$prev" != "FAIL" ]] || notify_info "$(mx_msg "✅" "Тест доставки снова проходит" "📬 Яндекс, Mail.ru и Gmail принимают письма, SPF и DKIM в порядке")"
-  else
-    echo "$(date +%s) FAIL" >"$BASE_DIR/deltest"
-    notify "$(mx_msg "📭" "Тест доставки не пройден" "Еженедельная проверка: почта Яндекса, Mail.ru и Gmail, PTR, SPF, DKIM, DMARC." "" \
+  elif [[ "$prev" != "FAIL" ]]; then
+    notify "$(mx_msg "📭" "Тест доставки не пройден" "Три попытки подряд: почта Яндекса, Mail.ru и Gmail, PTR, SPF, DKIM, DMARC. Повторю завтра сам." "" \
       "$(pre "$(strip_ansi <<<"$out" | grep -v '^[[:space:]]*$' | tail -n 10 | cut -c1-160)")")" \
       "$(kb "$(kb_row "✉️ Повторить тест|job:testsend" "🌍 DNS-записи|job:dns")")"
   fi
+  return 0
 }
-
 # ---- База адресов: страна, провайдер, VPN и дата-центры ------------------------------------
 # Файлы лежат на сервере, поиск — локальный: адреса пользователей никуда не отправляются. Обновление раз в сутки:
 #   country.mmdb, asn.mmdb — github.com/sapics/ip-location-db (user-country, origin-asn; PDDL, общественное достояние)
@@ -28049,7 +28064,7 @@ bot_done() {
 }
 
 bot_job() {
-  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2
+  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2 wf
   BOT_CHAT="$chat"
   exec 9>"$BASE_DIR/bot-job.lock"
   if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
@@ -28071,12 +28086,14 @@ bot_job() {
     health)
       HEALTH_QUIET=1 do_health >/dev/null 2>&1 || true
       bot_progress_end
-      BOT_HDR=check bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "🏠 Панель|menu")")"
+      BOT_HDR=check bot_done "$chat" "${BOT_PMID:-}" "$(bot_health_text)" "$(kb "$(kb_row "🩺 Ещё раз|health" "🏠 Панель|menu")" "$(! grep -q '^Тест доставки' "$BASE_DIR/health-problems" 2>/dev/null || kb_row "✉️ Повторить тест доставки|job:testsend")")"
       return 0 ;;
     testsend|sendto)
       read -r a1 a2 _ <<<"$arg"
-      out=$(do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
-      [[ -n "$arg" ]] || echo "$(date +%s) $( (( rc == 0 )) && echo OK || echo FAIL)" >"$BASE_DIR/deltest"
+      wf=$(mktemp)
+      out=$(TEST_WHY="$wf" do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
+      [[ -n "$arg" ]] || deltest_save "$rc" "$wf"
+      rm -f "$wf"
       bot_send_out "✉️" "Тест доставки${arg:+ на ${arg%% *}}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 45
       return 0 ;;
     report)     out=$(do_report 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📈" "Сводка" "$rc" "$out"; fi; return 0 ;;
@@ -28725,6 +28742,20 @@ bot_handle() {
 BOUNCE_STATE="$BASE_DIR/bounce-since"
 log_field() { sed -n "s/.*[ ,]$1 = \"\\([^\"]*\\)\".*/\\1/p" <<<"$2" | head -n 1; }
 
+# IP сервера в списке Proofpoint: через него получают почту многие компании, и письма к ним не дойдут, пока IP не уберут.
+# Сообщаем отдельно и не чаще раза в 30 дней
+bounce_proofpoint() { # ОТВЕТ СЕРВЕРА ПОЛУЧАТЕЛЬ
+  local ip f="$BASE_DIR/bounce-proofpoint"
+  [[ "$1" =~ ipcheck\.proofpoint\.com/\?ip=([0-9A-Fa-f.:]+) ]] || return 0
+  ip="${BASH_REMATCH[1]%.}"
+  (( $(date +%s) - $(cat "$f" 2>/dev/null || echo 0) >= 2592000 )) || return 0
+  date +%s >"$f"
+  max_info "$(mx_msg "🛡" "IP сервера заблокирован у Proofpoint" "🌐 IP <code>$(h "$ip")</code> · отказ пришёл от <b>$(h "${2#*@}")</b>" "" \
+    "Proofpoint защищает почту многих компаний — письма к ним не дойдут, пока IP в списке. У Яндекса, Mail.ru и Gmail списки свои." \
+    "Проверить IP и подать заявку на разблокировку — по кнопке. Не помогло — отправляйте через SMTP-релей: <code>js-mail relay</code>.")" \
+    "$(kb "$(kb_row "🔎 Проверить и подать заявку|https://ipcheck.proofpoint.com/?ip=$ip")")" >/dev/null || true
+}
+
 bounce_scan() {
   local since now lines l from to host det key n=0
   local -a L=()
@@ -28744,6 +28775,10 @@ bounce_scan() {
     key="$(log_field queueId "$l" || true)$to"
     [[ -z "$key" ]] || ! grep -qxF -- "$key" "$BASE_DIR/bounce-seen" 2>/dev/null || continue
     echo "$key" >>"$BASE_DIR/bounce-seen"
+    bounce_proofpoint "$det" "$to"
+    # Отчёты DMARC и TLS сервер шлёт сам: не принял получатель отчёт — пользователям это не важно
+    [[ ! "${from,,}" =~ ^noreply-(dmarc|tls)@ ]] || continue
+    det=$(sed 's/^Unexpected response.*Code: \([0-9]*\),.*Message: /\1: /' <<<"$det")
     n=$(( n + 1 ))
     if (( n <= 5 )); then
       L+=("" "📤 $(h "$from") → 📮 <b>$(h "$to")</b>" "❗ $(h "${det:-отказ}")${host:+ <i>($(h "$host"))</i>}")
@@ -34166,12 +34201,17 @@ smtp_probe() { # MX HELO ОТ КОМУ → строки «шаг код текс
   exec {fd}>&-
   return "$rc"
 }
+# Ошибка теста: предупреждение на экран, bad вызывающего и — если задан TEST_WHY — причина в файл для проверки здоровья
+test_bad() { # ТЕКСТ [ЧТО — почта или домен, для причины]
+  bad=1; warn "$1"
+  [[ -z "${TEST_WHY:-}" ]] || printf '%s\n' "${2:+$2: }$1" >>"$TEST_WHY"
+}
 # test_dns_dom ДОМЕН — SPF, DKIM (все ключи, сверка значения), DMARC; поднимает bad/soft вызывающего
 test_dns_dom() {
   local dom="$1" res p n t v exp cur kt nk=0
   res=$(dnsq +short TXT "$dom" 2>/dev/null | sed 's/" "//g; s/"//g' | grep -i 'v=spf1' | head -n 1)
-  if [[ -z "$res" ]]; then warn "SPF для $dom нет — письма попадут в спам"; bad=1
-  elif [[ "$res" == *"+all"* ]]; then warn "SPF $dom разрешает отправку всем (+all) — замените на -all"; bad=1
+  if [[ -z "$res" ]]; then test_bad "SPF для $dom нет — письма попадут в спам"
+  elif [[ "$res" == *"+all"* ]]; then test_bad "SPF $dom разрешает отправку всем (+all) — замените на -all"
   else ok "SPF: $res"; fi
   [[ -s "$DNS_DIR/$dom.zone" ]] || st_export_dns >/dev/null 2>&1 || true
   while IFS=$'\t' read -r n t v; do
@@ -34181,12 +34221,12 @@ test_dns_dom() {
     exp=$(tr -d ' ' <<<"$v")
     cur=$(dnsq +short TXT "$n" 2>/dev/null | sed 's/" "//g; s/"//g' | tr -d ' ' | grep -i 'DKIM1' | head -n 1 || true)
     if [[ "$cur" == "$exp" ]]; then ok "DKIM $kt: $n"
-    elif [[ -z "$cur" ]]; then bad=1; warn "DKIM $kt: нет записи $n — без подписи письма уходят в спам"
+    elif [[ -z "$cur" ]]; then test_bad "DKIM $kt: нет записи $n — без подписи письма уходят в спам"
     elif (( ${#cur} < ${#exp} )) && [[ "${exp:0:${#cur}}" == "$cur" ]]; then
-      bad=1; warn "DKIM $kt: запись $n обрезана — в DNS ${#cur} символов из ${#exp}."
+      test_bad "DKIM $kt: запись $n обрезана — в DNS ${#cur} символов из ${#exp}."
       note "   Регистратор сократил длинное значение, подпись не сходится — Gmail кладёт письма в спам."
       note "   Добавьте запись заново частями по 255 символов: мини-приложение → «Домены и DNS» → «DNS» → «Частями»."
-    else bad=1; warn "DKIM $kt: в DNS другой ключ ($n) — замените значением из «Домены и DNS»"; fi
+    else test_bad "DKIM $kt: в DNS другой ключ ($n) — замените значением из «Домены и DNS»"; fi
     [[ "$kt" == RSA && "$cur" != "$exp" ]] && note "   Gmail проверяет именно RSA-подпись: пока она не сходится, письма в Gmail попадают в спам."
   done < <(zone_records "$DNS_DIR/$dom.zone" 2>/dev/null)
   (( nk )) || note "DKIM: не знаю ключей домена — записи покажет «Домены и DNS»"
@@ -34208,7 +34248,7 @@ test_doms() {
 }
 
 do_test_ru() {
-  local ip ptr bad=0 soft=0 name mxd rcpt out step code txt d doms=()
+  local ip ptr bad=0 soft=0 name mxd rcpt out step="" code="" txt="" d doms=() mxs=() who prc=0 c25=0 tmp
   dns_init
   mapfile -t doms < <(test_doms "${1:-}")
   (( ${#doms[@]} )) || die "Нет почтовых доменов"
@@ -34236,27 +34276,37 @@ do_test_ru() {
     note "Прямой разговор с их серверами пропускаю."
   else
     for name in yandex.ru mail.ru gmail.com; do
-      mxd=$(dnsq +short MX "$name" 2>/dev/null | sort -n | awk '{print $2; exit}' | sed 's/\.$//')
-      [[ -n "$mxd" ]] || case "$name" in yandex.ru) mxd=mx.yandex.ru ;; mail.ru) mxd=mxs.mail.ru ;; *) mxd=gmail-smtp-in.l.google.com ;; esac
+      mapfile -t mxs < <(dnsq +short MX "$name" 2>/dev/null | sort -n | awk '{print $2}' | sed 's/\.$//' | grep . | head -n 2)
+      (( ${#mxs[@]} )) || case "$name" in yandex.ru) mxs=(mx.yandex.ru) ;; mail.ru) mxs=(mxs.mail.ru) ;; *) mxs=(gmail-smtp-in.l.google.com) ;; esac
       rcpt="postmaster@$name"
-      echo " $(case "$name" in yandex.ru) echo Яндекс ;; mail.ru) echo Mail.ru ;; *) echo Gmail ;; esac) ($mxd):"
+      who=$(case "$name" in yandex.ru) echo Яндекс ;; mail.ru) echo Mail.ru ;; *) echo Gmail ;; esac)
+      echo " $who (${mxs[0]}):"
       for d in "${doms[@]}"; do
-        if out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt"); then
+        # Не ответил или отказал временно (4xx) — пробуем запасной сервер той же почты, как это делает сама отправка
+        for mxd in "${mxs[@]}"; do
+          prc=0; out=$(smtp_probe "$mxd" "$MAIL_HOSTNAME" "postmaster@$d" "$rcpt") || prc=1
+          read -r step code txt < <(tail -n 1 <<<"$out")
+          [[ "$step:$code" == conn:000 ]] || c25=1
+          (( prc )) && [[ "$code" == 000 || "$code" == 4* ]] || break
+        done
+        if (( ! prc )); then
           ok "$d: сервер готов принять письмо (EHLO, MAIL FROM, RCPT — 250)"
         else
-          read -r step code txt < <(tail -n 1 <<<"$out")
+          tmp=""; [[ "$code" != 4* ]] || tmp="временно "
           case "$step:$code" in
-            conn:000) bad=1; warn "нет соединения с портом 25 — похоже, провайдер закрыл исходящий порт 25; подключите SMTP-релей (js-mail relay)"; break ;;
-            conn:*)   bad=1; warn "сервер отказал сразу при подключении ($code): ${txt:0:220}"; break ;;
-            EHLO:*)   bad=1; warn "не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}"; break ;;
-            MAIL:*)   bad=1; warn "$d: отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" ;;
-            RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then bad=1; warn "$d: отказал получателю ($code): ${txt:0:220}"
+            conn:000) test_bad "нет соединения с портом 25" "$who"; break ;;
+            conn:*)   test_bad "сервер ${tmp}отказал сразу при подключении ($code): ${txt:0:220}" "$who"; break ;;
+            EHLO:*)   test_bad "${tmp}не принял приветствие $MAIL_HOSTNAME ($code): ${txt:0:220}" "$who"; break ;;
+            MAIL:4*)  test_bad "$d: временно отказал отправителю ($code): ${txt:0:220}" "$who" ;;
+            MAIL:*)   test_bad "$d: отказал отправителю — вероятно, IP или домен в чёрном списке ($code): ${txt:0:220}" "$who" ;;
+            RCPT:*)   if [[ "$txt" =~ [Ss]pam|[Bb]lock|[Rr]eject|[Pp]olicy|blacklist ]]; then test_bad "$d: ${tmp}отказал получателю ($code): ${txt:0:220}" "$who"
                       else ok "$d: отправителя принял; получатель $rcpt отклонён ($code) — для проверки это не важно"; fi ;;
-            *)        bad=1; warn "$d: ошибка ($code): ${txt:0:220}" ;;
+            *)        test_bad "$d: ошибка ($code): ${txt:0:220}" "$who" ;;
           esac
         fi
       done
     done
+    (( c25 )) || note "Порт 25 не ответил ни у кого — похоже, провайдер закрыл его для исходящих; подключите SMTP-релей (js-mail relay)."
   fi
   echo
   if (( bad )); then warn "Письма могут не доходить или попадать в спам — исправьте то, что отмечено выше."; return 1; fi
@@ -34835,11 +34885,11 @@ do_health() (
     fi
   fi
 
-  # Еженедельный тест доставки (воскресенье 06:10): письмо в port25.com и проверка SPF/DKIM/DMARC
-  local dts=0 dst=""
-  [[ -r "$BASE_DIR/deltest" ]] && read -r dts dst <"$BASE_DIR/deltest"
+  # Тест доставки (воскресенье 06:10, после провала — каждый день): Яндекс, Mail.ru, Gmail и записи DNS
+  local dts=0 dst="" dwhy=""
+  [[ -r "$BASE_DIR/deltest" ]] && read -r dts dst dwhy <"$BASE_DIR/deltest"
   if [[ "$dst" == "FAIL" ]]; then
-    bad deltest "Тест доставки $(when "$dts") не пройден — js-mail test-send"
+    bad deltest "Тест доставки $(when "$dts") не пройден$( [[ -n "$dwhy" ]] && echo ": $dwhy" || echo " — js-mail test-send")"
   elif [[ "$dst" == "OK" ]]; then
     good "Тест доставки $(when "$dts"): SPF, DKIM, DMARC в порядке"
   fi
