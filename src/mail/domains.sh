@@ -130,11 +130,34 @@ web_bimi() {
   esac
 }
 
+# Мини-приложение: записи домена. {dom, op}: "" — прошлый результат сразу, старше 10 минут обновляется в фоне;
+# peek — прошлый без обновления (страница домена следом сама спросит now); now — проверить заново
+web_domdns() {
+  local d op f key age
+  d=$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$1"); op=$(jq -r '.op // "" | tostring' <<<"$1")
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+  f="$BASE_DIR/cache/dns/$d.json"
+  # Сменились настройки, от которых зависят сами записи, — прошлый результат не годится
+  key="$JS_VERSION|$MAIL_DOMAIN|$MAIL_HOSTNAME|$NC_DOMAIN|$NPM_DOMAIN|${BACKUP_MX:-}|$(spf_value)"
+  if [[ "$op" != now && -s "$f" && "$(cat "$f.key" 2>/dev/null)" == "$key" ]]; then
+    age=$(( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ))
+    if (( age >= 0 && age < 86400 )); then
+      jq -c --argjson a "$age" '. + {age: $a}' "$f" 2>/dev/null && {
+        if (( age >= 600 )) && [[ "$op" != peek ]]; then
+          ( exec 7>&-; flock -n 8 && domdns_calc "$d" "$f" "$key" ) 8>"$f.lock" </dev/null >/dev/null 2>&1 &
+        fi
+        return 0
+      }
+    fi
+  fi
+  domdns_calc "$d" "$f" "$key"
+}
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
 # ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
-web_domdns() {
-  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0 cut c1 v1
-  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+domdns_calc() { # ДОМЕН ФАЙЛ_КЭША КЛЮЧ
+  local d="$1" cf="$2" key="$3" nores=0 res DNS_MEMO="" x ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0 cut c1 v1
+  local -a pq=()
+  DNS_MEMO=$(mktemp -d) || DNS_MEMO=""
   dns_init
   [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
   DNS_ROWS=(); DNS_ZONES=(); declare -gA DNS_SEEN=()
@@ -145,6 +168,22 @@ web_domdns() {
     for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
   fi
   dns_domain_rows "$d"
+  # Все запросы к DNS — разом: по одному они складывались в секунды, а с неответившим сервером — в десятки секунд
+  declare -A pseen=()
+  for row in "${DNS_ROWS[@]}"; do
+    IFS=$'\t' read -r _ _ n t _ <<<"$row"
+    x="+short $t $n"; [[ -z "${pseen[$x]:-}" ]] || continue
+    pseen[$x]=1; pq+=("$x")
+  done
+  (( ! own )) || pq+=("+short -x $ip")
+  nores=${#pq[@]}
+  for x in "+short NS $zone" "+short DS $zone" "+short DNSKEY $zone" "+short TXT default._bimi.$d" "+short TXT _dmarc.$d"; do
+    [[ -n "${pseen[$x]:-}" ]] || pq+=("$x")
+  done
+  dns_prefetch "${pq[@]}"
+  # Сколько записей проверить не вышло (не ответил ни один DNS-сервер): «не ответил» — не то же, что «записи нет»
+  local i un=0
+  for (( i = 0; i < nores; i++ )); do x="${pq[i]}"; [[ ! -f "$DNS_MEMO/${x//[^A-Za-z0-9._+-]/_}.x" ]] || un=$(( un + 1 )); done
   # Ключи DKIM: новые («ожидают») и уходящие помечаем; уходящие — не обязательны
   local dkk="" dk did; did=$(st_domain_id "$d" 2>/dev/null || true)
   [[ -z "$did" ]] || dkk=$(dkim_keys "$did" 2>/dev/null || true)
@@ -192,6 +231,13 @@ web_domdns() {
   ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
   local ex; ex=$(dns_extra "$d" 2>/dev/null) && [[ -n "$ex" ]] || ex='{}'
   [[ -z "$dkk" ]] || ex=$(jq -c --argjson k "$(dkim_status_json "$d" "$dkk" 2>/dev/null || echo null)" '. + {dkim: $k}' <<<"$ex")
-  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
-    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex}'
+  [[ -z "$DNS_MEMO" ]] || rm -rf "$DNS_MEMO"
+  res=$(jq -cn --argjson un "$un" --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex, un: $un, age: 0}')
+  [[ "$res" == \{* ]] || { werr "Не удалось проверить записи — попробуйте ещё раз"; return; }
+  # Неполную проверку не запоминаем: иначе сбой связи висел бы как «записей нет»
+  if (( un == 0 )) && mkdir -p "${cf%/*}" 2>/dev/null; then
+    printf '%s\n' "$res" >"$cf.$BASHPID" 2>/dev/null && printf '%s\n' "$key" >"$cf.key" && mv -f "$cf.$BASHPID" "$cf"
+  fi
+  printf '%s\n' "$res"
 }

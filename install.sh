@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.98"
+JS_VERSION="1.36.99"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -1269,25 +1269,52 @@ DNS_LIVE=""
 dns_init() {
   local s
   [[ -z "$DNS_LIVE" ]] || return 0
-  for s in $DNS_SERVERS; do
-    if dig +short +time=2 +tries=2 NS . "@$s" >/dev/null 2>&1; then DNS_LIVE="$s"; return 0; fi
-  done
-  DNS_LIVE="system"
+  # Спрашиваем всех сразу и берём первого ответившего: недоступный сервер не задерживает остальных
+  s=""
+  read -r s < <(exec 7>&-; for s in $DNS_SERVERS; do
+    { dig +short +time=2 +tries=2 NS . "@$s" >/dev/null 2>&1 && echo "$s" 2>/dev/null; } &
+  done; wait) || true
+  DNS_LIVE="${s:-system}"
 }
 
 # dnsq аргументы_dig... — ответ без служебных строк; код 1, если не ответил ни один сервер
+# Задана папка DNS_MEMO — готовый ответ берётся оттуда (см. dns_prefetch)
+DNS_MEMO=""
 dnsq() {
-  local s out
+  local s out k="" seen=" "
+  if [[ -n "$DNS_MEMO" ]]; then
+    k="$*"; k="$DNS_MEMO/${k//[^A-Za-z0-9._+-]/_}"
+    if [[ -f "$k" ]]; then cat "$k"; return 0; fi
+    [[ ! -f "$k.x" ]] || return 1
+  fi
   for s in $DNS_LIVE $DNS_SERVERS system; do
+    [[ "$seen" != *" $s "* ]] || continue
+    seen+="$s "
     if [[ "$s" == "system" ]]; then
       out=$(dig +time=2 +tries=1 "$@" 2>/dev/null) || continue
     else
       out=$(dig +time=2 +tries=1 "$@" "@$s" 2>/dev/null) || continue
     fi
-    grep -v '^;' <<<"$out" | sed '/^[[:space:]]*$/d' || true
+    out=$(grep -v '^;' <<<"$out" | sed '/^[[:space:]]*$/d' || true)
+    [[ -z "$k" ]] || printf '%s' "${out:+$out$'\n'}" >"$k" 2>/dev/null || true
+    [[ -z "$out" ]] || printf '%s\n' "$out"
     return 0
   done
+  [[ -z "$k" ]] || : >"$k.x" 2>/dev/null || true
   return 1
+}
+# Все запросы экрана — одновременно (по 12), ответы — в DNS_MEMO: дальше dnsq отвечает из неё.
+# На входе строки «аргументы dig», повторы пропускаются
+dns_prefetch() {
+  [[ -n "$DNS_MEMO" ]] || return 0
+  ( exec 7>&- </dev/null
+    n=0
+    for l in "$@"; do
+      read -r -a A <<<"$l"
+      dnsq "${A[@]}" >/dev/null 2>&1 &
+      n=$(( n + 1 )); (( n % 12 )) || wait
+    done
+    wait ) || true
 }
 
 domain_points_here() {
@@ -11381,6 +11408,7 @@ Object.assign(EN, {"Свернуть окно": "Minimize", "Письмо в у�
 { const MW = (w) => (w === "больше" ? "more" : "less"), MD = { января: "January", февраля: "February", марта: "March", апреля: "April", мая: "May", июня: "June", июля: "July", августа: "August", сентября: "September", октября: "October", ноября: "November", декабря: "December" };
   ENR.push([/^Писем на (\d+)% (больше|меньше), чем в прошлом месяце$/, (m, n, w) => n + "% " + MW(w) + " mail than last month"],
     [/^(?:Спама (?:столько же|на (\d+)% (больше|меньше))( — загляните в «Защиту»)?\. )?Самый загруженный день — (\d+) ([а-я]+)\.$/, (m, n, w, g, d, mo) => (/^Спама/.test(m) ? (n ? n + "% " + MW(w) + " spam" + (g ? ", check Protection" : "") + ". " : "As much spam. ") : "") + "Busiest day: " + MD[mo] + " " + d + "."]); }
+ENR.push([/^DNS-серверы не ответили на часть запросов \((\d+)\)\..*$/, "DNS servers did not answer some queries ($1). \"Missing\" marks may be wrong; check again in a minute."]);
 Object.assign(EN, {"Скачать все": "Download all", "Нужно исправить": "To fix", "Принято": "Received", "Отправлено": "Sent", "Переслано": "Forwarded", "Проверено": "Checked", "Проверка": "Checking", "Похоже на спам": "Looks like spam", "Во «Входящих»": "In Inbox", "Доставлено": "Delivered", "В «Спаме»": "In Spam", "Не отправлено": "Not sent", "Отклонено": "Rejected", "Ждёт повтора": "Will retry", "Не доставлено": "Not delivered", "Ещё в пути": "On its way",
   "сервер, доставка писем, бэкап": "server, mail delivery, backup", "адрес, имя и квота — пароль сразу": "address, name and quota; password right away", "ссылка или QR-код для пользователей": "a link or QR code for users", "итог придёт в MAX": "the result will arrive in MAX", "примут ли Яндекс, Mail.ru и Gmail": "will Yandex, Mail.ru and Gmail accept", "письмо на ваш Gmail или Яндекс с каждого домена": "a message to your Gmail or Yandex from each domain", "почта остановится примерно на минуту": "mail will pause for about a minute", "Приглашение": "Invitation", "Где вписывать": "Where to enter them"});
 ENR.push([/^(\d+) (?:вложение|вложения|вложений)$/, "Attachments: $1"], [/^Писем: (\d+)$/, "Messages: $1"], [/^Записи журнала: (\d+)$/, "Log entries: $1"], [/^Нужно исправить: (\d+)$/, "To fix: $1"], [/^Уже работают: (\d+)$/, "Already working: $1"]);
@@ -13470,7 +13498,7 @@ async function domDnsPage(dom, o) {
     const zones = [...new Set(req.filter((r) => !r.ptr).map((r) => r.zone))];
     w.innerHTML = '<div class="card ddh' + (done ? " st-ok" : "") + '"><div class="ddt"><div class="ddr" style="--p:' + Math.round((okN / Math.max(1, req.length)) * 100) + '"><b>' + okN + "</b><small>из " + req.length + "</small></div><div>" +
       "<h3>" + (done ? "Домен готов к почте" : "Готово " + okN + " из " + req.length + " записей") + '</h3><div class="muted">' + (done ? "Все обязательные записи на месте — письма с @" + e(dom) + " будут доходить и не попадать в спам." : "Добавьте записи у регистратора домена " + e(zones.join(", ") || R.zone) + ". Статус обновляется сам, пока страница открыта.") + "</div>" +
-      '<div class="muted ddc" id="ddc"></div></div></div><div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
+      '<div class="muted ddc" id="ddc"></div></div></div>' + (R.un ? '<div class="tcy">DNS-серверы не ответили на часть запросов (" + R.un + "). Отметки «нет записи» могут быть неверными — проверьте ещё раз через минуту.</div>' : "") + '<div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
       '<details class="card ddi" data-op="how"' + (OP.how ? " open" : "") + "><summary><h2>" + ic("help") + " Где вписывать" + (reg ? '<small class="muted">' + e(reg.n) + "</small>" : "") + ic("chev", "chev") + "</h2></summary>" + (reg ? '<p><b>' + e(reg.n) + ":</b> " + e(reg.h) + "</p>" : "<p>В панели компании, где куплен домен: раздел «DNS», «Управление зоной» или «DNS-записи» → «Добавить запись».</p>") +
       '<ul class="ddl"><li><b>Имя</b> (хост, поддомен) — как в карточке; <b>@</b> — сам домен. Домен к имени дописывать не нужно.</li><li><b>Значение</b> — целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).</li><li>У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.</li><li>Новые записи видны через 5–60 минут, иногда до суток.</li></ul>' +
       (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</details>" +
@@ -13489,14 +13517,15 @@ async function domDnsPage(dom, o) {
     tick();
   };
   const tick = () => { const c = pg.querySelector("#ddc"); if (c) { const s = Math.round((Date.now() - t0) / 1000); c.textContent = "Проверено " + (s < 10 ? "только что" : s < 60 ? s + " с назад" : Math.round(s / 60) + " мин назад") + (busy ? " · проверяю…" : ""); } };
-  const load = async (loud) => {
+  // first — открытие страницы: прошлый результат сразу, следом свежая проверка
+  const load = async (loud, first) => {
     if (busy || !pg.isConnected) return;
     busy = true; tick();
     const b = pg.querySelector("#ddr"); if (b) b.disabled = true;
     try {
-      const r = await call0("adm_domdns", { dom: dom });
+      const r = await call0("adm_domdns", { dom: dom, op: first ? "peek" : "now" });
       const was = R ? R.rows.filter((x) => x.req && x.st === "ok").length : -1;
-      R = r; t0 = Date.now(); busy = false; draw();
+      R = r; t0 = Date.now() - (r.age || 0) * 1000; busy = false; draw();
       const now = R.rows.filter((x) => x.req && x.st === "ok").length;
       if (was >= 0 && now > was) { hap("n", "success"); toast("Новая запись заработала: " + now + " из " + R.rows.filter((x) => x.req).length); }
       else if (loud) toast(R.need ? "Не хватает записей: " + R.need : "Все записи на месте");
@@ -13512,7 +13541,7 @@ async function domDnsPage(dom, o) {
   const next = () => { clearTimeout(tm); tm = setTimeout(async () => { if (!pg.isConnected) return; if (!document.hidden && (!R || R.need)) await load(false); next(); }, R ? 30000 : 8000); };
   const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); tick(); }, 5000);
   pg.refresh = () => load(true);
-  load(false).then(next);
+  load(false, true).then(() => { next(); if (R && R.age > 5) load(false); });
 }
 // ---------- Пользователи: заявки, приглашения, пользователи MAX (администратор)
 const fmtD = (ts) => { const d = new Date(ts * 1000); return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear(); };
@@ -14185,7 +14214,7 @@ async function slowCard(el) {
   el.innerHTML = '<div class="chead"><h2>' + ic("zap") + ' Скорость панели <span class="muted" style="font-weight:400">· сутки</span></h2></div>' +
     '<div class="slwk"><div><b class="' + cls(r.p50) + '">' + sec(r.p50) + '</b><small>обычный ответ</small></div><div><b class="' + cls(r.p95) + '">' + sec(r.p95) + '</b><small>95 из 100 быстрее</small></div><div><b>' + r.n + "</b><small>" + plural(r.n, "запрос", "запроса", "запросов") + "</small></div></div>" +
     '<div class="slwl">' + r.top.map((x) => '<div class="slwr"><div class="t"><b>' + e(SLOWN[x.a] || x.a) + '</b><small>' + x.n + " " + plural(x.n, "раз", "раза", "раз") + " · обычно " + sec(x.p50) + " · дольше всего " + sec(x.max) + '</small></div><span class="pill ' + cls(x.p95) + '">' + sec(x.p95) + "</span></div>").join("") + "</div>" +
-    '<div class="muted slwh">Справа — время, быстрее которого отвечают 95 запросов из 100. Больше 3 секунд — повод проверить нагрузку сервера («Процессор», «Память» выше).</div>';
+    '<div class="muted slwh">Справа — время, быстрее которого отвечают 95 запросов из 100. Больше 3 секунд — повод проверить нагрузку сервера («Процессор», «Память» выше).' + (r.top.some((x) => x.a === "adm_domdns") ? " «Записи DNS» зависят не от неё: там панель ждёт ответа чужих DNS-серверов." : "") + "</div>";
 }
 // Главная «Настроек»: все разделы плитками, у каждой — состояние
 async function vCfgMore() {
@@ -21203,7 +21232,7 @@ rd_remove() {
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymatts mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymatts mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box box_more adm_slow adm_domdns adm_trace adm_stats adm_audit adm_report adm_whatsnew adm_jobst adm_qr pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -21963,7 +21992,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     adm_dkim) web_dkim "$args" ;;
     adm_av) web_av "$args" ;;
     adm_bimi) web_bimi "$args" ;;
-    adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
+    adm_domdns) web_domdns "$args" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)
       a=$(jq -r '.id // ""' <<<"$args")
@@ -26332,7 +26361,7 @@ ip_org_fill() { # IP… — узнать недостающие параллел
 
 # Лента событий за 3 дня: время, значок, заголовок, подробности, переход
 web_events() {
-  local since now ev="" ts l a b c d e n
+  local since now ev="" ts l a b c d e n i yr
   now=$(date +%s); since=$(( now - 3 * 86400 ))
   # Строка на событие через \037, весь JSON — одним jq в конце: по jq на событие — это треть секунды
   ev_add() {
@@ -26364,11 +26393,18 @@ web_events() {
     while IFS=$'\t' read -r _ _ a b _ ts; do [[ -n "$ts" ]] && ev_add "$ts" "👤" "${b/#-/Без имени} — ящик в MAX" "$a" "" ok; done <"$MU_FILE"
   fi
   # Блокировки Fail2ban
-  while read -r d e a b; do
-    ts=$(date -d "$d ${e%%,*}" +%s 2>/dev/null) || continue
-    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
-  done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
-    | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
+  # Время всех строк — одним запуском date: по программе на строку список собирался вдвое дольше
+  local -a bl=() bt=()
+  mapfile -t bl < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
+    | awk '/ Ban / && $1 ~ /^[0-9]+-[0-9][0-9]-[0-9][0-9]$/ && $2 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]/ && $NF ~ /^[0-9A-Fa-f:.\/]+$/ {
+        j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1 " " substr($2, 1, 8) "\t" j "\t" $NF }' | tail -n 15)
+  (( ${#bl[@]} == 0 )) || mapfile -t bt < <(printf '%s\n' "${bl[@]%%$'\t'*}" | command date -f - +%s 2>/dev/null)
+  if (( ${#bl[@]} == ${#bt[@]} )); then
+    for i in "${!bl[@]}"; do
+      IFS=$'\t' read -r _ a <<<"${bl[i]}"; b="${a##*$'\t'}"; a="${a%$'\t'*}"
+      ev_add "${bt[i]}" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "{\"ip\":\"$b\"}"
+    done
+  fi
   # Баны за «сканирование» у почтовых программ: снятые сами и те, где решает администратор
   if [[ -r "$SCAN_BANS" ]]; then
     while IFS=$'\t' read -r ts b a c d; do
@@ -26387,19 +26423,21 @@ web_events() {
   local -a rlip=()
   mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
   ip_org_fill "${rlip[@]}"
+  printf -v yr '%(%Y)T' -1
   while read -r d e a b c n; do
     [[ -n "$a" && "$a" != admin ]] || continue
     ! ip_private "$b" || continue
-    ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
-    (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
+    ts=$(date -d "$yr-$d $e" +%s 2>/dev/null) || continue
+    (( ts <= now + 300 )) || ts=$(date -d "$(( yr - 1 ))-$d $e" +%s)
+    c=$(listener_name "$c")
     o=$(ip_org_get "$b")
     # Место для этого ящика: new — первый вход с него был за последние сутки, known — отсюда или через этого провайдера уже входили,
     # wait — проверка новых мест до этого входа ещё не дошла
     nts=$(awk -F'\t' -v a="$a" -v ip="$b" '$1 == a && $2 == ip { t = $3 } END { print t + 0 }' <<<"$nlip")
     if (( nts >= now - 86400 )); then pl="new"
     elif grep -qxF -- "$a net:$(ip_net "$b")" "$KNOWN_LOGINS" 2>/dev/null; then pl="known"; else pl="wait"; fi
-    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $c · $n" "" info \
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$c" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)
@@ -32940,11 +32978,34 @@ web_bimi() {
   esac
 }
 
+# Мини-приложение: записи домена. {dom, op}: "" — прошлый результат сразу, старше 10 минут обновляется в фоне;
+# peek — прошлый без обновления (страница домена следом сама спросит now); now — проверить заново
+web_domdns() {
+  local d op f key age
+  d=$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$1"); op=$(jq -r '.op // "" | tostring' <<<"$1")
+  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+  f="$BASE_DIR/cache/dns/$d.json"
+  # Сменились настройки, от которых зависят сами записи, — прошлый результат не годится
+  key="$JS_VERSION|$MAIL_DOMAIN|$MAIL_HOSTNAME|$NC_DOMAIN|$NPM_DOMAIN|${BACKUP_MX:-}|$(spf_value)"
+  if [[ "$op" != now && -s "$f" && "$(cat "$f.key" 2>/dev/null)" == "$key" ]]; then
+    age=$(( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ))
+    if (( age >= 0 && age < 86400 )); then
+      jq -c --argjson a "$age" '. + {age: $a}' "$f" 2>/dev/null && {
+        if (( age >= 600 )) && [[ "$op" != peek ]]; then
+          ( exec 7>&-; flock -n 8 && domdns_calc "$d" "$f" "$key" ) 8>"$f.lock" </dev/null >/dev/null 2>&1 &
+        fi
+        return 0
+      }
+    fi
+  fi
+  domdns_calc "$d" "$f" "$key"
+}
 # Мини-приложение: DNS-записи домена с проверкой — что вписать у регистратора и что уже работает.
 # ДОМЕН → {dom, zone, rows:[{req, t, n, full, v, pr, w, port, st: ok|miss|diff, cur}], ok, need, ns, dns}
-web_domdns() {
-  local d="$1" ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0 cut c1 v1
-  valid_domain "$d" && is_mail_domain "$d" || { werr "Домен $d ещё не подключён к почте"; return; }
+domdns_calc() { # ДОМЕН ФАЙЛ_КЭША КЛЮЧ
+  local d="$1" cf="$2" key="$3" nores=0 res DNS_MEMO="" x ip row req z n t v rel st cur exp p w port val zone out='[]' ns ok=0 need=0 own=0 cut c1 v1
+  local -a pq=()
+  DNS_MEMO=$(mktemp -d) || DNS_MEMO=""
   dns_init
   [[ -s "$DNS_DIR/$d.zone" ]] || st_export_dns >/dev/null 2>&1 || true
   DNS_ROWS=(); DNS_ZONES=(); declare -gA DNS_SEEN=()
@@ -32955,6 +33016,22 @@ web_domdns() {
     for n in "$MAIL_HOSTNAME" "$NC_DOMAIN" "$NPM_DOMAIN"; do [[ -z "$n" ]] || dns_add 1 A "$n" "$ip"; done
   fi
   dns_domain_rows "$d"
+  # Все запросы к DNS — разом: по одному они складывались в секунды, а с неответившим сервером — в десятки секунд
+  declare -A pseen=()
+  for row in "${DNS_ROWS[@]}"; do
+    IFS=$'\t' read -r _ _ n t _ <<<"$row"
+    x="+short $t $n"; [[ -z "${pseen[$x]:-}" ]] || continue
+    pseen[$x]=1; pq+=("$x")
+  done
+  (( ! own )) || pq+=("+short -x $ip")
+  nores=${#pq[@]}
+  for x in "+short NS $zone" "+short DS $zone" "+short DNSKEY $zone" "+short TXT default._bimi.$d" "+short TXT _dmarc.$d"; do
+    [[ -n "${pseen[$x]:-}" ]] || pq+=("$x")
+  done
+  dns_prefetch "${pq[@]}"
+  # Сколько записей проверить не вышло (не ответил ни один DNS-сервер): «не ответил» — не то же, что «записи нет»
+  local i un=0
+  for (( i = 0; i < nores; i++ )); do x="${pq[i]}"; [[ ! -f "$DNS_MEMO/${x//[^A-Za-z0-9._+-]/_}.x" ]] || un=$(( un + 1 )); done
   # Ключи DKIM: новые («ожидают») и уходящие помечаем; уходящие — не обязательны
   local dkk="" dk did; did=$(st_domain_id "$d" 2>/dev/null || true)
   [[ -z "$did" ]] || dkk=$(dkim_keys "$did" 2>/dev/null || true)
@@ -33002,8 +33079,15 @@ web_domdns() {
   ns=$(dnsq +short NS "$zone" 2>/dev/null | sed 's/\.$//' | sort | head -n 4 || true)
   local ex; ex=$(dns_extra "$d" 2>/dev/null) && [[ -n "$ex" ]] || ex='{}'
   [[ -z "$dkk" ]] || ex=$(jq -c --argjson k "$(dkim_status_json "$d" "$dkk" 2>/dev/null || echo null)" '. + {dkim: $k}' <<<"$ex")
-  jq -cn --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
-    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex}'
+  [[ -z "$DNS_MEMO" ]] || rm -rf "$DNS_MEMO"
+  res=$(jq -cn --argjson un "$un" --arg d "$d" --arg z "$zone" --argjson r "$out" --argjson ok "$ok" --argjson need "$need" --arg ns "$ns" --arg dl "${DNS_LIVE:-system}" --arg h "$MAIL_HOSTNAME" --argjson ex "$ex" \
+    '{dom: $d, zone: $z, host: $h, rows: $r, ok: $ok, need: $need, ns: ($ns | split("\n") | map(select(. != ""))), dns: $dl, ex: $ex, un: $un, age: 0}')
+  [[ "$res" == \{* ]] || { werr "Не удалось проверить записи — попробуйте ещё раз"; return; }
+  # Неполную проверку не запоминаем: иначе сбой связи висел бы как «записей нет»
+  if (( un == 0 )) && mkdir -p "${cf%/*}" 2>/dev/null; then
+    printf '%s\n' "$res" >"$cf.$BASHPID" 2>/dev/null && printf '%s\n' "$key" >"$cf.key" && mv -f "$cf.$BASHPID" "$cf"
+  fi
+  printf '%s\n' "$res"
 }
 # Смена ключей подписи DKIM.
 # Stalwart подписывает письма «активными» ключами, а записи DNS у регистратора правятся вручную,

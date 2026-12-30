@@ -457,7 +457,7 @@ async function domDnsPage(dom, o) {
     const zones = [...new Set(req.filter((r) => !r.ptr).map((r) => r.zone))];
     w.innerHTML = '<div class="card ddh' + (done ? " st-ok" : "") + '"><div class="ddt"><div class="ddr" style="--p:' + Math.round((okN / Math.max(1, req.length)) * 100) + '"><b>' + okN + "</b><small>из " + req.length + "</small></div><div>" +
       "<h3>" + (done ? "Домен готов к почте" : "Готово " + okN + " из " + req.length + " записей") + '</h3><div class="muted">' + (done ? "Все обязательные записи на месте — письма с @" + e(dom) + " будут доходить и не попадать в спам." : "Добавьте записи у регистратора домена " + e(zones.join(", ") || R.zone) + ". Статус обновляется сам, пока страница открыта.") + "</div>" +
-      '<div class="muted ddc" id="ddc"></div></div></div><div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
+      '<div class="muted ddc" id="ddc"></div></div></div>' + (R.un ? '<div class="tcy">DNS-серверы не ответили на часть запросов (" + R.un + "). Отметки «нет записи» могут быть неверными — проверьте ещё раз через минуту.</div>' : "") + '<div class="btns"><button id="ddr">' + ic("refresh") + 'Проверить сейчас</button><button class="sec" id="ddz">' + ic("copy") + "Всё одним текстом</button></div></div>" +
       '<details class="card ddi" data-op="how"' + (OP.how ? " open" : "") + "><summary><h2>" + ic("help") + " Где вписывать" + (reg ? '<small class="muted">' + e(reg.n) + "</small>" : "") + ic("chev", "chev") + "</h2></summary>" + (reg ? '<p><b>' + e(reg.n) + ":</b> " + e(reg.h) + "</p>" : "<p>В панели компании, где куплен домен: раздел «DNS», «Управление зоной» или «DNS-записи» → «Добавить запись».</p>") +
       '<ul class="ddl"><li><b>Имя</b> (хост, поддомен) — как в карточке; <b>@</b> — сам домен. Домен к имени дописывать не нужно.</li><li><b>Значение</b> — целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).</li><li>У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.</li><li>Новые записи видны через 5–60 минут, иногда до суток.</li></ul>' +
       (R.ns.length ? '<div class="muted">DNS-серверы зоны: ' + R.ns.map(e).join(", ") + "</div>" : "") + "</details>" +
@@ -476,14 +476,15 @@ async function domDnsPage(dom, o) {
     tick();
   };
   const tick = () => { const c = pg.querySelector("#ddc"); if (c) { const s = Math.round((Date.now() - t0) / 1000); c.textContent = "Проверено " + (s < 10 ? "только что" : s < 60 ? s + " с назад" : Math.round(s / 60) + " мин назад") + (busy ? " · проверяю…" : ""); } };
-  const load = async (loud) => {
+  // first — открытие страницы: прошлый результат сразу, следом свежая проверка
+  const load = async (loud, first) => {
     if (busy || !pg.isConnected) return;
     busy = true; tick();
     const b = pg.querySelector("#ddr"); if (b) b.disabled = true;
     try {
-      const r = await call0("adm_domdns", { dom: dom });
+      const r = await call0("adm_domdns", { dom: dom, op: first ? "peek" : "now" });
       const was = R ? R.rows.filter((x) => x.req && x.st === "ok").length : -1;
-      R = r; t0 = Date.now(); busy = false; draw();
+      R = r; t0 = Date.now() - (r.age || 0) * 1000; busy = false; draw();
       const now = R.rows.filter((x) => x.req && x.st === "ok").length;
       if (was >= 0 && now > was) { hap("n", "success"); toast("Новая запись заработала: " + now + " из " + R.rows.filter((x) => x.req).length); }
       else if (loud) toast(R.need ? "Не хватает записей: " + R.need : "Все записи на месте");
@@ -499,5 +500,5 @@ async function domDnsPage(dom, o) {
   const next = () => { clearTimeout(tm); tm = setTimeout(async () => { if (!pg.isConnected) return; if (!document.hidden && (!R || R.need)) await load(false); next(); }, R ? 30000 : 8000); };
   const iv = setInterval(() => { if (!pg.isConnected) return clearInterval(iv); tick(); }, 5000);
   pg.refresh = () => load(true);
-  load(false).then(next);
+  load(false, true).then(() => { next(); if (R && R.age > 5) load(false); });
 }

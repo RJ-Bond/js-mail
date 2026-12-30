@@ -120,7 +120,7 @@ ip_org_fill() { # IP… — узнать недостающие параллел
 
 # Лента событий за 3 дня: время, значок, заголовок, подробности, переход
 web_events() {
-  local since now ev="" ts l a b c d e n
+  local since now ev="" ts l a b c d e n i yr
   now=$(date +%s); since=$(( now - 3 * 86400 ))
   # Строка на событие через \037, весь JSON — одним jq в конце: по jq на событие — это треть секунды
   ev_add() {
@@ -152,11 +152,18 @@ web_events() {
     while IFS=$'\t' read -r _ _ a b _ ts; do [[ -n "$ts" ]] && ev_add "$ts" "👤" "${b/#-/Без имени} — ящик в MAX" "$a" "" ok; done <"$MU_FILE"
   fi
   # Блокировки Fail2ban
-  while read -r d e a b; do
-    ts=$(date -d "$d ${e%%,*}" +%s 2>/dev/null) || continue
-    ev_add "$ts" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "$(jq -cn --arg ip "$b" '{ip: $ip}')"
-  done < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
-    | awk '/ Ban / { j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1, $2, j, $NF }' | tail -n 15)
+  # Время всех строк — одним запуском date: по программе на строку список собирался вдвое дольше
+  local -a bl=() bt=()
+  mapfile -t bl < <( { cat /var/log/fail2ban.log.1 /var/log/fail2ban.log 2>/dev/null; } \
+    | awk '/ Ban / && $1 ~ /^[0-9]+-[0-9][0-9]-[0-9][0-9]$/ && $2 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]/ && $NF ~ /^[0-9A-Fa-f:.\/]+$/ {
+        j = ""; if (match($0, /\[[a-z0-9_-]+\] Ban/)) j = substr($0, RSTART + 1, RLENGTH - 6); print $1 " " substr($2, 1, 8) "\t" j "\t" $NF }' | tail -n 15)
+  (( ${#bl[@]} == 0 )) || mapfile -t bt < <(printf '%s\n' "${bl[@]%%$'\t'*}" | command date -f - +%s 2>/dev/null)
+  if (( ${#bl[@]} == ${#bt[@]} )); then
+    for i in "${!bl[@]}"; do
+      IFS=$'\t' read -r _ a <<<"${bl[i]}"; b="${a##*$'\t'}"; a="${a%$'\t'*}"
+      ev_add "${bt[i]}" "🛡" "Заблокирован IP $b" "Fail2ban · $a" "" bad "{\"ip\":\"$b\"}"
+    done
+  fi
   # Баны за «сканирование» у почтовых программ: снятые сами и те, где решает администратор
   if [[ -r "$SCAN_BANS" ]]; then
     while IFS=$'\t' read -r ts b a c d; do
@@ -175,19 +182,21 @@ web_events() {
   local -a rlip=()
   mapfile -t rlip < <(awk '{ print $4 }' <<<"$rl")
   ip_org_fill "${rlip[@]}"
+  printf -v yr '%(%Y)T' -1
   while read -r d e a b c n; do
     [[ -n "$a" && "$a" != admin ]] || continue
     ! ip_private "$b" || continue
-    ts=$(date -d "$(date +%Y)-$d $e" +%s 2>/dev/null) || continue
-    (( ts <= now + 300 )) || ts=$(date -d "$(( $(date +%Y) - 1 ))-$d $e" +%s)
+    ts=$(date -d "$yr-$d $e" +%s 2>/dev/null) || continue
+    (( ts <= now + 300 )) || ts=$(date -d "$(( yr - 1 ))-$d $e" +%s)
+    c=$(listener_name "$c")
     o=$(ip_org_get "$b")
     # Место для этого ящика: new — первый вход с него был за последние сутки, known — отсюда или через этого провайдера уже входили,
     # wait — проверка новых мест до этого входа ещё не дошла
     nts=$(awk -F'\t' -v a="$a" -v ip="$b" '$1 == a && $2 == ip { t = $3 } END { print t + 0 }' <<<"$nlip")
     if (( nts >= now - 86400 )); then pl="new"
     elif grep -qxF -- "$a net:$(ip_net "$b")" "$KNOWN_LOGINS" 2>/dev/null; then pl="known"; else pl="wait"; fi
-    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $(listener_name "$c") · $n" "" info \
-      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$(listener_name "$c")" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $c · $n" "" info \
+      "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$c" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
   done <<<"$rl"
   # Обновления
   l=$(newer_version 2>/dev/null || true)

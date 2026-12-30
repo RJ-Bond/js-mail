@@ -127,25 +127,52 @@ DNS_LIVE=""
 dns_init() {
   local s
   [[ -z "$DNS_LIVE" ]] || return 0
-  for s in $DNS_SERVERS; do
-    if dig +short +time=2 +tries=2 NS . "@$s" >/dev/null 2>&1; then DNS_LIVE="$s"; return 0; fi
-  done
-  DNS_LIVE="system"
+  # Спрашиваем всех сразу и берём первого ответившего: недоступный сервер не задерживает остальных
+  s=""
+  read -r s < <(exec 7>&-; for s in $DNS_SERVERS; do
+    { dig +short +time=2 +tries=2 NS . "@$s" >/dev/null 2>&1 && echo "$s" 2>/dev/null; } &
+  done; wait) || true
+  DNS_LIVE="${s:-system}"
 }
 
 # dnsq аргументы_dig... — ответ без служебных строк; код 1, если не ответил ни один сервер
+# Задана папка DNS_MEMO — готовый ответ берётся оттуда (см. dns_prefetch)
+DNS_MEMO=""
 dnsq() {
-  local s out
+  local s out k="" seen=" "
+  if [[ -n "$DNS_MEMO" ]]; then
+    k="$*"; k="$DNS_MEMO/${k//[^A-Za-z0-9._+-]/_}"
+    if [[ -f "$k" ]]; then cat "$k"; return 0; fi
+    [[ ! -f "$k.x" ]] || return 1
+  fi
   for s in $DNS_LIVE $DNS_SERVERS system; do
+    [[ "$seen" != *" $s "* ]] || continue
+    seen+="$s "
     if [[ "$s" == "system" ]]; then
       out=$(dig +time=2 +tries=1 "$@" 2>/dev/null) || continue
     else
       out=$(dig +time=2 +tries=1 "$@" "@$s" 2>/dev/null) || continue
     fi
-    grep -v '^;' <<<"$out" | sed '/^[[:space:]]*$/d' || true
+    out=$(grep -v '^;' <<<"$out" | sed '/^[[:space:]]*$/d' || true)
+    [[ -z "$k" ]] || printf '%s' "${out:+$out$'\n'}" >"$k" 2>/dev/null || true
+    [[ -z "$out" ]] || printf '%s\n' "$out"
     return 0
   done
+  [[ -z "$k" ]] || : >"$k.x" 2>/dev/null || true
   return 1
+}
+# Все запросы экрана — одновременно (по 12), ответы — в DNS_MEMO: дальше dnsq отвечает из неё.
+# На входе строки «аргументы dig», повторы пропускаются
+dns_prefetch() {
+  [[ -n "$DNS_MEMO" ]] || return 0
+  ( exec 7>&- </dev/null
+    n=0
+    for l in "$@"; do
+      read -r -a A <<<"$l"
+      dnsq "${A[@]}" >/dev/null 2>&1 &
+      n=$(( n + 1 )); (( n % 12 )) || wait
+    done
+    wait ) || true
 }
 
 domain_points_here() {

@@ -105,6 +105,7 @@ r=$(api myspace); check "место по папкам" '(.list | length > 0) and
 # Администратор: отчёт за месяц и журнал действий
 U=4242; export MAX_ADMINS="$U"
 qa() { jq -cn --arg u "$U" --arg a "$1" --argjson x "${2:-{\}}" '{uid: $u, name: "CI Admin", action: $a, args: $x}'; }
+r=$(web_api "$(qa adm_domdns "$(jq -cn --arg d "$MAIL_DOMAIN" '{dom: $d, op: "now"}')")" 2>/dev/null); check "записи DNS: строки, итог, сколько без ответа" '(.rows | length) > 5 and (.un | type) == "number" and .age == 0 and .error == null' "$r"
 r=$(web_api "$(qa adm_report)" 2>/dev/null); check "отчёт за месяц" '.text | test("Отчёт за")' "$r"
 printf '%s\tme\t150\n%s\tmymails\t2400\n%s\tmymails\t900\n%s\tdash\t100\n' "$EPOCHSECONDS" "$EPOCHSECONDS" "$EPOCHSECONDS" "$(( EPOCHSECONDS - 90000 ))" >>"$WEB_TIMES"
 r=$(web_api "$(qa adm_slow)" 2>/dev/null); check "скорость панели: сутки и самое долгое" '.n >= 3 and .p95 >= .p50 and ([.top[] | select(.a == "mymails")][0].max >= 2400) and ([.top[] | select(.a == "dash" and .n == 1 and .max == 100)] | length == 0)' "$r"

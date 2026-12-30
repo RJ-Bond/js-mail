@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymatts mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymatts mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box box_more adm_slow adm_domdns adm_trace adm_stats adm_audit adm_report adm_whatsnew adm_jobst adm_qr pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -761,7 +761,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     adm_dkim) web_dkim "$args" ;;
     adm_av) web_av "$args" ;;
     adm_bimi) web_bimi "$args" ;;
-    adm_domdns) web_domdns "$(jq -r '.dom // "" | tostring | ascii_downcase' <<<"$args")" ;;
+    adm_domdns) web_domdns "$args" ;;
     adm_botwait) web_botwait "$args" ;;
     adm_regok|adm_regno)
       a=$(jq -r '.id // ""' <<<"$args")
