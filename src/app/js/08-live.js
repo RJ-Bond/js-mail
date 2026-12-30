@@ -79,7 +79,7 @@ function attChips(box) {
 }
 
 // Цвет отправителя — тот же, что у его кружка
-const avTone = (a) => { const x = /<([^>]+)>/.exec(a || ""), s = (x ? x[1] : a || "?").trim(); let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return "hsl(" + h + ",60%,48%)"; };
+const avTone = (a) => { const x = /<([^>]+)>/.exec(a || ""); return avHash((x ? x[1] : a || "?").trim())[1]; };
 // Звёздочка «вспыхивает», самолётик улетает — если анимация не выключена
 function starFx(b) { if (RMO()) return; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 700); }
 function sendFx() {

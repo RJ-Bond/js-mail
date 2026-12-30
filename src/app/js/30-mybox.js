@@ -510,15 +510,14 @@ function fakeWarn(m) {
 }
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 // o.fn — имя папки по id (поиск во всех папках, «Отмеченные»): у строки появляется значок папки
-// Точное время письма: сегодня и вчера — часы, на неделе — день и часы, раньше — дата
-const WDS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"], MOS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+// Время письма — везде одинаково: сегодня — часы, вчера — «вчера», раньше — дата; точное — в подсказке
+const MOS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 function mtime(iso) {
   const t = isoTs(iso); if (!t) return "";
   const d = new Date(t * 1000), n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
-  return t >= t0 - 86400 ? hhmm(d) : t >= t0 - 6 * 86400 ? WDS[d.getDay()] + ", " + hhmm(d) : d.getFullYear() === n.getFullYear() ? d.getDate() + " " + MOS[d.getMonth()] : fmtD(t);
+  return t >= t0 ? hhmm(d) : t >= t0 - 86400 ? "вчера" : d.getFullYear() === n.getFullYear() ? d.getDate() + " " + MOS[d.getMonth()] : fmtD(t);
 }
-// o.tm — точное время вместо «2 ч назад»
-const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : (o && o.tm ? '<span class="muted mtm" title="' + ago(isoTs(x.ts)) + '">' + mtime(x.ts) : '<span class="muted">' + ago(isoTs(x.ts))) + "</span>") + "</div>" +
+const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : '<span class="muted mtm" title="' + e(fmtFull(x.ts)) + '">' + mtime(x.ts) + "</span>") + "</div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.fl ? '<span class="mfl" title="Важное">' + ic("star") + "</span>" : "") + (x.att ? '<span title="Есть вложения">' + ic("clip", "att") + "</span>" : "") + e(x.subj || "(без темы)") + (x.tn > 1 ? ' <span class="tnb" title="Писем в переписке">' + x.tn + "</span>" : "") +
   (x.sz >= 2097152 && !(o && o.at) ? ' <span class="msz" title="Большое вложение">' + fmtB(x.sz) + "</span>" : "") + (o && o.fn && x.mb && o.fn(x.mb) ? ' <span class="mfc">' + e(o.fn(x.mb)) + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + (o && o.at && x.att && x.id ? '<div class="mlat">' + chipsH(ATTC[x.id]) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
@@ -1403,8 +1402,8 @@ async function vMy() {
     const who = [...new Set(blk.map((y) => y.from || y.fe))].slice(0, 3).join(", ") + (new Set(blk.map((y) => y.from || y.fe)).size > 3 ? "…" : "");
     fd.innerHTML = rn.length ? '<div class="card feed"><h2><span>Свежие письма</span>' +
       (un && !PREVIEW ? '<button class="lnk mlrd" id="mlrd" title="Отметить прочитанными все письма во «Входящих»">' + ic("check") + "Прочитать все</button>" : "") + '<a href="#" id="ml2">Все →</a></h2>' +
-      (grp ? mailRows(ppl, false, null, { tm: true }) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false, null, { tm: true }) + "</div></div>"
-        : mailRows(rn, false, null, { tm: true })) + "</div>" : "";
+      (grp ? mailRows(ppl, false, null) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false, null) + "</div></div>"
+        : mailRows(rn, false, null)) + "</div>" : "";
     const fb = fd.querySelector(".fbh");
     if (fb) fb.onclick = () => { const g = fb.parentNode, o = g.classList.toggle("open"); fb.setAttribute("aria-expanded", String(o)); hap("s"); };
     const rd = fd.querySelector("#mlrd");

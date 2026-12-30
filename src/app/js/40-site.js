@@ -64,9 +64,9 @@ function lcCards(host) {
   call0("mylc").then((r) => {
     const L = (r.list || []).slice(0, 2).filter((x) => !host.querySelector('.lcc[data-lc="' + x.c + '"]'));
     if (!L.length || !host.isConnected) return;
-    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + " Вход с нового места — это вы?</h2>" +
+    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + ' <span class="lcl">Вход с нового места — это вы?</span><span class="lcm">Это вы вошли?</span></h2>' +
       '<button type="button" class="lcs" aria-expanded="false"><span>' + e([x.org || x.ip, ago(x.ts)].filter(Boolean).join(" · ")) + "</span>" + ic("chev", "dn") + '</button><div class="lcx">' + lcRows(x) + "</div>" +
-      '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + "Это не я</button></div></div>").join(""));
+      '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + '<span class="lcl">Это не я</span><span class="lcm">Не я</span></button></div></div>').join(""));
     host.querySelectorAll(".lcs").forEach((b) => (b.onclick = () => { b.setAttribute("aria-expanded", String(b.closest(".lcc").classList.toggle("open"))); hap("s"); }));
     host.querySelectorAll(".lcc[data-lc]").forEach((c) => c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
       const v = b.dataset.lv;

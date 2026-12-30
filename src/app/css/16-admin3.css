@@ -1,11 +1,9 @@
 /* ---------- Админка: свой характер, обложки, живые плитки, графики ---------- */
-/* Цвет админки, пока человек не выбрал другой: глубокий морской */
-.admclr body.admm{--acc:#0e7490;--accb:#0e7490;--acc2:#0891b2;--acc3:#0f766e;--tint:rgba(14,116,144,.1);--glow:rgba(14,116,144,.4)}
-.admclr[data-tone=dark] body.admm{--acc:#4cc9e0;--accb:#0e7490;--acc2:#1f8fae;--tint:rgba(76,201,224,.13);--glow:rgba(8,145,178,.4)}
 /* Тёмное меню на компьютере — в любой теме; в теме «Новый год» остаётся своё, зелёное */
 @media (min-width:900px){
-  :root:not([data-skin=ny]) body.admm.admm.admm .tabs{--ink:#eef5f8;--mute:#a3b6c2;--line:rgba(255,255,255,.1);--bg:rgba(255,255,255,.09);--card:#16242e;--tint:rgba(255,255,255,.1);--acc:#7fdcec;background:linear-gradient(180deg,color-mix(in srgb,var(--accb,#4f46e5) 34%,#0c151c),#0c151c 62%);border-right-color:transparent;color:var(--ink)}
+  :root:not([data-skin=ny]) body.admm.admm.admm .tabs{--ink:#f1f2fa;--mute:#abb0c8;--line:rgba(255,255,255,.1);--bg:rgba(255,255,255,.09);--card:#1b1e30;--tint:rgba(255,255,255,.1);--acc:color-mix(in srgb,var(--accb,#4f46e5) 42%,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--accb,#4f46e5) 34%,#0d0f1b),#0d0f1b 62%);border-right-color:transparent;color:var(--ink)}
   :root:not([data-skin=ny]) body.admm.admm.admm .tabs button.on{color:#fff}
+  :root:not([data-skin=ny]) body.admm.admm.admm .tabs .badge.acc{color:#14162a}
 }
 /* Плавный график */
 .flw{--fh:200px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 8px}

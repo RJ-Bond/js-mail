@@ -35,18 +35,21 @@ const SKEL = {
     '<div class="pfgrid"><div class="pfcol">' + SK.rows(4) + SK.rows(2) + '</div><div class="pfcol">' + SK.card(4) + SK.rows(2) + "</div></div>",
 };
 // Цвет кружка с инициалами: жёлто-зелёные и бирюзовые темнее, чтобы белые буквы читались (контраст ≥ 4.5)
-const avBg = (h) => "hsl(" + h + ",55%," + (h >= 35 && h <= 200 ? 32 : 44) + "%)";
+// Одиннадцать чистых оттенков (белые буквы читаются на каждом); раньше цвет был случайным, и часть людей получала болотный
+const AVP = [[225, "#1d4ed8"], [26, "#b45309"], [175, "#0f766e"], [335, "#be185d"], [262, "#6d28d9"], [142, "#15803d"], [17, "#c2410c"], [192, "#0e7490"], [295, "#a21caf"], [243, "#4338ca"], [345, "#be123c"]];
+const avHash = (s) => { let h = 7; for (const c of String(s).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 99991; return AVP[h % AVP.length]; };
+// Свой оттенок из профиля — ближайший из набора
+const avBg = (h) => { const d = (x) => Math.min(Math.abs(x - h), 360 - Math.abs(x - h)); return AVP.slice().sort((a, b) => d(a[0]) - d(b[0]))[0][1]; };
 // Цветной кружок с инициалами; HUE — свой цвет из профиля
 function avatar(name, addr, ph, hue) {
   if (ph && /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(ph)) return '<span class="av avp"><img src="' + ph + '" alt="" loading="lazy"></span>';
   const src = (name || addr || "?").trim();
   const w = src.includes("@") ? src.split("@")[0].split(/[._-]+/) : src.split(/\s+/);
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
-  let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
-  if (Number.isFinite(hue)) h = hue;
+  const clr = Number.isFinite(hue) ? avBg(hue) : avHash(addr || src)[1];
   // Письмо от сайта или компании — поверх букв значок сайта (сервер берёт favicon домена; не нашёлся — остаются буквы)
   const dm = icoDom(addr);
-  return '<span class="av" style="background:' + avBg(h) + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
+  return '<span class="av" style="background:' + clr + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
 }
 // Домен для значка: не почтовые службы людей (gmail, mail.ru…) и не свои домены; адрес рассылки (news.steam.com) — до домена сайта
 const FREEM = /^(gmail|googlemail|yandex|ya|mail|bk|inbox|list|internet|rambler|lenta|autorambler|ro|outlook|hotmail|live|msn|icloud|me|mac|yahoo|ymail|aol|proton|protonmail|pm|gmx|web|zoho|tutanota|tuta|qq|163|126|ukr|i)\.[a-z.]+$/;

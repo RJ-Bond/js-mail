@@ -52,7 +52,7 @@ function rowActs(root, f, reload, gone) {
 // Ждут ответа: письма людей за 2–14 дней без вашего ответа
 function waitHtml(list) {
   if (!list || !list.length) return "";
-  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false, { tm: true })).join("") + "</div>";
+  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false)).join("") + "</div>";
 }
 // «Скоро»: события календаря почтового сервера на неделю. Время без пояса и «весь день» — как записано
 function soonHtml(list) {

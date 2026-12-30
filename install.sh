@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.94"
+JS_VERSION="1.36.95"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -5031,7 +5031,7 @@ window.JSMRUN = function (run) {
    в том порядке, в каком писались, и поздние правила уточняют ранние. Новое — в часть по смыслу или в конец. */
 /* Старый WebView (Android, MAX): у кнопок по умолчанию align-items:flex-start — содержимое сжималось и уезжало влево */
 button{align-items:normal}
-:root{--bg:#f4f5fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:rgba(15,23,42,.08);--acc:#6366f1;--acc2:#a855f7;--ok:#15803d;--warn:#b45309;--bad:#e11d48;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:20px;--tint:rgba(99,102,241,.1);--glass:rgba(244,245,250,.78);--sh:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.14);--glow:rgba(99,102,241,.45)}
+:root{--bg:#f4f5fa;--card:#fff;--ink:#0f172a;--mute:#5b6980;--line:rgba(15,23,42,.08);--acc:#4f46e5;--acc2:#a855f7;--ok:#13773a;--warn:#a84d08;--bad:#cf1440;--in:#3b82f6;--out:#10b981;--spam:#f59e0b;--r:20px;--tint:rgba(99,102,241,.1);--glass:rgba(244,245,250,.78);--sh:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.14);--glow:rgba(99,102,241,.45)}
 :root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}}
 :root[data-theme=dark]{--bg:#0a0b10;--card:#15171e;--ink:#f1f5f9;--mute:#94a3b8;--line:rgba(255,255,255,.08);--acc:#818cf8;--acc2:#c084fc;--bad:#f43f5e;--tint:rgba(129,140,248,.14);--glass:rgba(10,11,16,.72);--sh:0 0 0 1px rgba(255,255,255,.02);--glow:rgba(129,140,248,.35)}
@@ -7098,11 +7098,11 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mth .ico{width:26px;height:26px;opacity:.7}
 .mth img{width:100%;height:100%;object-fit:cover;animation:fin .3s ease both}
 .mth b{font-size:13px;letter-spacing:.06em;padding:5px 8px;border-radius:7px;background:currentColor}
-.mth b{color:#fff}.mth.kpdf{background:rgba(225,29,72,.1)}.mth.kpdf b{background:#e11d48}
-.mth.kdoc{background:rgba(59,130,246,.1)}.mth.kdoc b{background:#3b82f6}
-.mth.kxls{background:rgba(22,163,74,.1)}.mth.kxls b{background:#16a34a}
-.mth.kppt{background:rgba(249,115,22,.1)}.mth.kppt b{background:#f97316}
-.mth.kzip{background:rgba(245,158,11,.12)}.mth.kzip b{background:#d97706}
+.mth b{color:#fff}.mth.kpdf{background:rgba(225,29,72,.1)}.mth.kpdf b{background:#c2333c}
+.mth.kdoc{background:rgba(59,130,246,.1)}.mth.kdoc b{background:#2563eb}
+.mth.kxls{background:rgba(22,163,74,.1)}.mth.kxls b{background:#15803d}
+.mth.kppt{background:rgba(249,115,22,.1)}.mth.kppt b{background:#c2410c}
+.mth.kzip{background:rgba(245,158,11,.12)}.mth.kzip b{background:#7c5a12}
 .mth.kx b{background:var(--mute)}
 .mat{display:flex;flex-direction:column;padding:7px 9px 8px;min-width:0}
 .mat b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -7743,7 +7743,7 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 .mtabs button{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 11px;border-radius:99px;background:none;box-shadow:none;color:var(--mute);font-size:13px;font-weight:600}
 .mtabs button:hover{background:var(--tint)}
 .mtabs button.on{background:var(--tint);color:var(--acc)}
-.mtabs i{font-style:normal;font-size:11.5px;opacity:.85}
+.mtabs i{font-style:normal;font-size:11.5px}
 /* Непрочитанные видно сразу: жирная тема и лёгкий фон */
 #mlist .ml.new{background:linear-gradient(90deg,rgba(99,102,241,.09),transparent 75%);border-radius:12px}
 #mlist .ml.new .ms{font-weight:650;color:var(--ink)}
@@ -8537,13 +8537,11 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 .nzar .nwdl{margin-top:8px;max-width:220px;flex:none}
 @media (max-width:560px){.nzar{grid-template-columns:44px minmax(0,1fr)}.nzar .act{grid-column:2}}
 /* ---------- Админка: свой характер, обложки, живые плитки, графики ---------- */
-/* Цвет админки, пока человек не выбрал другой: глубокий морской */
-.admclr body.admm{--acc:#0e7490;--accb:#0e7490;--acc2:#0891b2;--acc3:#0f766e;--tint:rgba(14,116,144,.1);--glow:rgba(14,116,144,.4)}
-.admclr[data-tone=dark] body.admm{--acc:#4cc9e0;--accb:#0e7490;--acc2:#1f8fae;--tint:rgba(76,201,224,.13);--glow:rgba(8,145,178,.4)}
 /* Тёмное меню на компьютере — в любой теме; в теме «Новый год» остаётся своё, зелёное */
 @media (min-width:900px){
-  :root:not([data-skin=ny]) body.admm.admm.admm .tabs{--ink:#eef5f8;--mute:#a3b6c2;--line:rgba(255,255,255,.1);--bg:rgba(255,255,255,.09);--card:#16242e;--tint:rgba(255,255,255,.1);--acc:#7fdcec;background:linear-gradient(180deg,color-mix(in srgb,var(--accb,#4f46e5) 34%,#0c151c),#0c151c 62%);border-right-color:transparent;color:var(--ink)}
+  :root:not([data-skin=ny]) body.admm.admm.admm .tabs{--ink:#f1f2fa;--mute:#abb0c8;--line:rgba(255,255,255,.1);--bg:rgba(255,255,255,.09);--card:#1b1e30;--tint:rgba(255,255,255,.1);--acc:color-mix(in srgb,var(--accb,#4f46e5) 42%,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--accb,#4f46e5) 34%,#0d0f1b),#0d0f1b 62%);border-right-color:transparent;color:var(--ink)}
   :root:not([data-skin=ny]) body.admm.admm.admm .tabs button.on{color:#fff}
+  :root:not([data-skin=ny]) body.admm.admm.admm .tabs .badge.acc{color:#14162a}
 }
 /* Плавный график */
 .flw{--fh:200px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 8px}
@@ -8978,24 +8976,25 @@ button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;
 .m3 .seg .m3ft .ico{width:14px;height:14px;margin:0}
 @media (min-width:900px){.m3.fc .m3ft{flex-direction:column}}
 /* Телефон: папки одной строкой — подпись только у открытой */
-.mfs button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:0 6px;min-width:0;height:42px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13.5px;font-weight:700}
-.mfs button span{display:none}
-.mfs button.on{flex:0 1 auto;padding:0 14px}
-.mfs button.on i{display:none}
-.mfs button.on span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfs button{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;margin:0;padding:0 3px;min-width:0;height:50px;border-radius:14px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:10.5px;font-weight:600;letter-spacing:-.01em}
+.mfs button span{max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.mfs button.on{padding:0 7px}.mfs button.on i{display:none}
 .mlp #mlist:has(>.mtabs)>h2{float:right;margin:0;padding:0;line-height:32px}
 .mlp #mlist:has(>.mtabs)>h2 .mlcnt{display:none}
 .mfab{transition:width .2s,padding .2s,border-radius .2s}
 .mfab.mini{width:54px;padding:0;gap:0;justify-content:center;border-radius:50%}.mfab.mini span{display:none}
 /* «Вход с нового места»: на телефоне одной строкой, подробности по нажатию */
 .lcs{display:none}
+.lcm{display:none}
 @media (max-width:899px){
-  #mylc .lcc h2{margin:0;font-size:15px}
-  .lcs{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:6px 0 8px 28px;background:none;border:0;box-shadow:none;color:var(--mute);font-size:13px;font-weight:500;text-align:left}
-  .lcs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcs .ico{width:14px;height:14px;margin:0;flex:none;transition:transform .2s}
+  #mylc .lcc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:11px 12px 11px 14px}
+  #mylc .lcc h2{margin:0;font-size:14.5px}.lcl{display:none}.lcm{display:inline}
+  .lcs{display:flex;align-items:center;gap:5px;width:100%;margin:0;padding:2px 0 0;background:none;border:0;box-shadow:none;color:var(--mute);font-size:12.5px;font-weight:500;text-align:left}
+  .lcs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lcs .ico{width:13px;height:13px;margin:0;flex:none;transition:transform .2s}
   .lcs .ico{transform:rotate(90deg)}.lcc.open .lcs .ico{transform:rotate(-90deg)}
-  .lcs~.lcx{display:none}.lcc.open .lcx{display:block;padding-bottom:6px}
-  #mylc .lcc .btns{margin-top:2px}#mylc .lcc .btns button{flex:1;padding:9px 12px;min-height:40px;font-size:14px;justify-content:center}
+  .lcs~.lcx{display:none}.lcc.open .lcx{display:block;grid-column:1/-1;grid-row:3;padding-top:8px}
+  #mylc .lcc .btns{grid-column:2;grid-row:1/3;margin:0;gap:6px;flex-wrap:nowrap}#mylc .lcc .btns button{flex:none;width:auto;min-height:40px;padding:8px 11px;font-size:13.5px}#mylc .lcc .btns .ico{display:none}
+  #mylc .lcd{grid-column:1/-1}#mylc .lcd~.btns{grid-column:1/-1;grid-row:auto;margin-top:10px}
 }
 @media (min-width:900px){.lcx{display:contents}}
 /* Обложка: одно облако, под солнцем и в стороне от «визитки» */
@@ -9939,18 +9938,21 @@ const SKEL = {
     '<div class="pfgrid"><div class="pfcol">' + SK.rows(4) + SK.rows(2) + '</div><div class="pfcol">' + SK.card(4) + SK.rows(2) + "</div></div>",
 };
 // Цвет кружка с инициалами: жёлто-зелёные и бирюзовые темнее, чтобы белые буквы читались (контраст ≥ 4.5)
-const avBg = (h) => "hsl(" + h + ",55%," + (h >= 35 && h <= 200 ? 32 : 44) + "%)";
+// Одиннадцать чистых оттенков (белые буквы читаются на каждом); раньше цвет был случайным, и часть людей получала болотный
+const AVP = [[225, "#1d4ed8"], [26, "#b45309"], [175, "#0f766e"], [335, "#be185d"], [262, "#6d28d9"], [142, "#15803d"], [17, "#c2410c"], [192, "#0e7490"], [295, "#a21caf"], [243, "#4338ca"], [345, "#be123c"]];
+const avHash = (s) => { let h = 7; for (const c of String(s).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 99991; return AVP[h % AVP.length]; };
+// Свой оттенок из профиля — ближайший из набора
+const avBg = (h) => { const d = (x) => Math.min(Math.abs(x - h), 360 - Math.abs(x - h)); return AVP.slice().sort((a, b) => d(a[0]) - d(b[0]))[0][1]; };
 // Цветной кружок с инициалами; HUE — свой цвет из профиля
 function avatar(name, addr, ph, hue) {
   if (ph && /^av\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(ph)) return '<span class="av avp"><img src="' + ph + '" alt="" loading="lazy"></span>';
   const src = (name || addr || "?").trim();
   const w = src.includes("@") ? src.split("@")[0].split(/[._-]+/) : src.split(/\s+/);
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
-  let h = 0; for (const c of addr || src) h = (h * 31 + c.charCodeAt(0)) % 360;
-  if (Number.isFinite(hue)) h = hue;
+  const clr = Number.isFinite(hue) ? avBg(hue) : avHash(addr || src)[1];
   // Письмо от сайта или компании — поверх букв значок сайта (сервер берёт favicon домена; не нашёлся — остаются буквы)
   const dm = icoDom(addr);
-  return '<span class="av" style="background:' + avBg(h) + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
+  return '<span class="av" style="background:' + clr + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
 }
 // Домен для значка: не почтовые службы людей (gmail, mail.ru…) и не свои домены; адрес рассылки (news.steam.com) — до домена сайта
 const FREEM = /^(gmail|googlemail|yandex|ya|mail|bk|inbox|list|internet|rambler|lenta|autorambler|ro|outlook|hotmail|live|msn|icloud|me|mac|yahoo|ymail|aol|proton|protonmail|pm|gmx|web|zoho|tutanota|tuta|qq|163|126|ukr|i)\.[a-z.]+$/;
@@ -10239,8 +10241,6 @@ function applyPrefs() {
   const at = ACCX[ak];
   if (a && at) { a[0] = at[dk ? 1 : 0]; r.style.setProperty("--accb", at[dk ? 2 : 0]); }
   if (a && ak !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
-  // Свой цвет админки — только пока человек не выбрал другой цвет или тему
-  r.classList.toggle("admclr", ak === "violet" && !effSkin());
   applySkin(!!dk);
 }
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);
@@ -11234,6 +11234,7 @@ Object.assign(EN, {"Ваш бренд": "Your brand", "логотип, назв�
 ENR.push([/^Не заполнено — будет «Почта (.+)»\.$/, "Empty: “Mail $1” will be shown."]);
 Object.assign(EN, {"Шрифт": "Font", "привычный": "the usual one", "С засечками": "Serif", "для долгого чтения": "for long reading", "Округлый": "Rounded", "мягче и дружелюбнее": "softer and friendlier", "Фото на фоне": "Background photo", "Ярче": "Brighter", "Обычно": "Normal", "Спокойнее": "Calmer", "Фото хранится только на этом устройстве.": "The photo stays on this device only.", "Фото больше 30 МБ": "The photo is larger than 30 MB", "Не получилось открыть фото": "Could not open the photo", "Фото слишком подробное — возьмите другое": "The photo is too detailed, try another one", "На устройстве не хватило места для фото": "Not enough space on the device for the photo", "Адрес подлинный": "Verified address", "за сегодня": "today"});
 ENR.push([/^Письмо действительно отправил (\S+): подпись домена проверена$/, "This message really came from $1: the domain signature is verified"]);
+Object.assign(EN, {"Это вы вошли?": "Was this you?", "Не я": "Not me", "Позже": "Later"});
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11517,7 +11518,7 @@ function attChips(box) {
 }
 
 // Цвет отправителя — тот же, что у его кружка
-const avTone = (a) => { const x = /<([^>]+)>/.exec(a || ""), s = (x ? x[1] : a || "?").trim(); let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return "hsl(" + h + ",60%,48%)"; };
+const avTone = (a) => { const x = /<([^>]+)>/.exec(a || ""); return avHash((x ? x[1] : a || "?").trim())[1]; };
 // Звёздочка «вспыхивает», самолётик улетает — если анимация не выключена
 function starFx(b) { if (RMO()) return; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 700); }
 function sendFx() {
@@ -15606,15 +15607,14 @@ function fakeWarn(m) {
 }
 const mailAv = (x, to) => '<span class="avw">' + (x.dsn ? '<span class="av avd">!</span>' : avatar(to ? x.to : x.from, to ? x.te || x.to : x.fe || x.from, ((ME && ME.phs) || {})[to ? x.te : x.fe])) + '<span class="md"></span></span>';
 // o.fn — имя папки по id (поиск во всех папках, «Отмеченные»): у строки появляется значок папки
-// Точное время письма: сегодня и вчера — часы, на неделе — день и часы, раньше — дата
-const WDS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"], MOS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+// Время письма — везде одинаково: сегодня — часы, вчера — «вчера», раньше — дата; точное — в подсказке
+const MOS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 function mtime(iso) {
   const t = isoTs(iso); if (!t) return "";
   const d = new Date(t * 1000), n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() / 1000;
-  return t >= t0 - 86400 ? hhmm(d) : t >= t0 - 6 * 86400 ? WDS[d.getDay()] + ", " + hhmm(d) : d.getFullYear() === n.getFullYear() ? d.getDate() + " " + MOS[d.getMonth()] : fmtD(t);
+  return t >= t0 ? hhmm(d) : t >= t0 - 86400 ? "вчера" : d.getFullYear() === n.getFullYear() ? d.getDate() + " " + MOS[d.getMonth()] : fmtD(t);
 }
-// o.tm — точное время вместо «2 ч назад»
-const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : (o && o.tm ? '<span class="muted mtm" title="' + ago(isoTs(x.ts)) + '">' + mtime(x.ts) : '<span class="muted">' + ago(isoTs(x.ts))) + "</span>") + "</div>" +
+const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : '<span class="muted mtm" title="' + e(fmtFull(x.ts)) + '">' + mtime(x.ts) + "</span>") + "</div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.fl ? '<span class="mfl" title="Важное">' + ic("star") + "</span>" : "") + (x.att ? '<span title="Есть вложения">' + ic("clip", "att") + "</span>" : "") + e(x.subj || "(без темы)") + (x.tn > 1 ? ' <span class="tnb" title="Писем в переписке">' + x.tn + "</span>" : "") +
   (x.sz >= 2097152 && !(o && o.at) ? ' <span class="msz" title="Большое вложение">' + fmtB(x.sz) + "</span>" : "") + (o && o.fn && x.mb && o.fn(x.mb) ? ' <span class="mfc">' + e(o.fn(x.mb)) + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + (o && o.at && x.att && x.id ? '<div class="mlat">' + chipsH(ATTC[x.id]) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
@@ -16499,8 +16499,8 @@ async function vMy() {
     const who = [...new Set(blk.map((y) => y.from || y.fe))].slice(0, 3).join(", ") + (new Set(blk.map((y) => y.from || y.fe)).size > 3 ? "…" : "");
     fd.innerHTML = rn.length ? '<div class="card feed"><h2><span>Свежие письма</span>' +
       (un && !PREVIEW ? '<button class="lnk mlrd" id="mlrd" title="Отметить прочитанными все письма во «Входящих»">' + ic("check") + "Прочитать все</button>" : "") + '<a href="#" id="ml2">Все →</a></h2>' +
-      (grp ? mailRows(ppl, false, null, { tm: true }) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false, null, { tm: true }) + "</div></div>"
-        : mailRows(rn, false, null, { tm: true })) + "</div>" : "";
+      (grp ? mailRows(ppl, false, null) + '<div class="fbg' + (open0 ? " open" : "") + '"><button class="fbh" aria-expanded="' + open0 + '"><span class="fbi">' + ic("tag") + '</span><span class="t"><b>Рассылки' + (bn ? ": " + bn + " " + plural(bn, "новая", "новые", "новых") : ": " + blk.length) + "</b><small>" + e(who) + "</small></span>" + ic("chev", "chev") + '</button><div class="fbl">' + mailRows(blk, false, null) + "</div></div>"
+        : mailRows(rn, false, null)) + "</div>" : "";
     const fb = fd.querySelector(".fbh");
     if (fb) fb.onclick = () => { const g = fb.parentNode, o = g.classList.toggle("open"); fb.setAttribute("aria-expanded", String(o)); hap("s"); };
     const rd = fd.querySelector("#mlrd");
@@ -16701,12 +16701,12 @@ function donut(segs, tot, t1, t2) {
 const devIc = (s) => (/mac|ноут|laptop|windows|win|пк|\bpc\b|компьютер|linux|desktop/i.test(s || "") ? "laptop" : /outlook|thunderbird|почт|mail/i.test(s || "") ? "mail" : "phone");
 // Фото профиля: своё с устройства, из MAX или инициалы — и цвет кружка
 function avSheet(p, name, a, after) {
-  const HUES = [262, 222, 195, 165, 135, 42, 22, 0, 330, 295];
+  const HUES = AVP.map((x) => x[0]).sort((a, b) => a - b);
   const own = Number.isFinite(p.avc) ? p.avc : null;
   const m = sheet("<h3>" + ic("user") + ' Фото профиля</h3><div class="avpv">' + avatar(name, a, p.photo, own) + "</div>" +
     '<div class="btns avop"><button id="avup">' + ic("img") + (p.photo ? "Другое фото" : "Выбрать фото") + "</button>" + (p.photo ? '<button class="sec" id="avdl">' + ic("trash") + "Убрать фото</button>" : "") +
     (!ME.web && p.phs !== "max" ? '<button class="sec" id="avmx">' + MXI("", "") + " Фото из MAX</button>" : "") + '</div><input type="file" id="avf" accept="image/jpeg,image/png,image/webp" hidden>' +
-    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own === h ? "on" : "") + '" aria-label="Цвет" style="background:' + avBg(h) + '">' + (own === h ? ic("check") : "") + "</button>")).join("") + "</div>" +
+    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own !== null && avBg(own) === avBg(h) ? "on" : "") + '" aria-label="Цвет" style="background:' + avBg(h) + '">' + (own !== null && avBg(own) === avBg(h) ? ic("check") : "") + "</button>")).join("") + "</div>" +
     '<p class="muted">Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.</p>');
   const done = (r) => { ME.prof = r.prof; const s = document.querySelector(".sbu .av"); if (s) s.outerHTML = avatar(name, a, r.prof.photo, r.prof.avc); m.close(); after(); };
   const F = m.querySelector("#avf");
@@ -18375,9 +18375,9 @@ async function mailsPage(fid, acc, f0) {
     const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
     mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
     const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
-    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
-    // Подпись — только у открытой папки, остальные значками: ряд в одну строку
-    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN) : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0));
+    const b = (id, on, i, t, n, sh) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(sh || t) + "</span></button>";
+    // Подпись — под каждым значком: угадывать не нужно
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN, "Позже") : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0, "Папки"));
     if (el.dataset.h === h) return;
     el.innerHTML = h; el.dataset.h = h;
     el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id === "@sch") { hap("s"); return schedSheet(schedBtn); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));
@@ -18738,7 +18738,7 @@ function rowActs(root, f, reload, gone) {
 // Ждут ответа: письма людей за 2–14 дней без вашего ответа
 function waitHtml(list) {
   if (!list || !list.length) return "";
-  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false, { tm: true })).join("") + "</div>";
+  return '<div class="card feed" id="mywait"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + list.length + '</span></span></h2><div class="muted wsub">Письма от людей за две недели, на которые вы не ответили</div>' + list.map((x) => mailRow(x, false)).join("") + "</div>";
 }
 // «Скоро»: события календаря почтового сервера на неделю. Время без пояса и «весь день» — как записано
 function soonHtml(list) {
@@ -19472,9 +19472,9 @@ function lcCards(host) {
   call0("mylc").then((r) => {
     const L = (r.list || []).slice(0, 2).filter((x) => !host.querySelector('.lcc[data-lc="' + x.c + '"]'));
     if (!L.length || !host.isConnected) return;
-    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + " Вход с нового места — это вы?</h2>" +
+    host.insertAdjacentHTML("afterbegin", L.map((x) => '<div class="card lcc" data-lc="' + e(x.c) + '"><h2>' + ic("lock") + ' <span class="lcl">Вход с нового места — это вы?</span><span class="lcm">Это вы вошли?</span></h2>' +
       '<button type="button" class="lcs" aria-expanded="false"><span>' + e([x.org || x.ip, ago(x.ts)].filter(Boolean).join(" · ")) + "</span>" + ic("chev", "dn") + '</button><div class="lcx">' + lcRows(x) + "</div>" +
-      '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + "Это не я</button></div></div>").join(""));
+      '<div class="btns"><button data-lv="ok">' + ic("check") + 'Это я</button><button class="sec dng" data-lv="no">' + ic("ban") + '<span class="lcl">Это не я</span><span class="lcm">Не я</span></button></div></div>').join(""));
     host.querySelectorAll(".lcs").forEach((b) => (b.onclick = () => { b.setAttribute("aria-expanded", String(b.closest(".lcc").classList.toggle("open"))); hap("s"); }));
     host.querySelectorAll(".lcc[data-lc]").forEach((c) => c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = async () => {
       const v = b.dataset.lv;

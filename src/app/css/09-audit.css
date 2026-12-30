@@ -169,11 +169,11 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mth .ico{width:26px;height:26px;opacity:.7}
 .mth img{width:100%;height:100%;object-fit:cover;animation:fin .3s ease both}
 .mth b{font-size:13px;letter-spacing:.06em;padding:5px 8px;border-radius:7px;background:currentColor}
-.mth b{color:#fff}.mth.kpdf{background:rgba(225,29,72,.1)}.mth.kpdf b{background:#e11d48}
-.mth.kdoc{background:rgba(59,130,246,.1)}.mth.kdoc b{background:#3b82f6}
-.mth.kxls{background:rgba(22,163,74,.1)}.mth.kxls b{background:#16a34a}
-.mth.kppt{background:rgba(249,115,22,.1)}.mth.kppt b{background:#f97316}
-.mth.kzip{background:rgba(245,158,11,.12)}.mth.kzip b{background:#d97706}
+.mth b{color:#fff}.mth.kpdf{background:rgba(225,29,72,.1)}.mth.kpdf b{background:#c2333c}
+.mth.kdoc{background:rgba(59,130,246,.1)}.mth.kdoc b{background:#2563eb}
+.mth.kxls{background:rgba(22,163,74,.1)}.mth.kxls b{background:#15803d}
+.mth.kppt{background:rgba(249,115,22,.1)}.mth.kppt b{background:#c2410c}
+.mth.kzip{background:rgba(245,158,11,.12)}.mth.kzip b{background:#7c5a12}
 .mth.kx b{background:var(--mute)}
 .mat{display:flex;flex-direction:column;padding:7px 9px 8px;min-width:0}
 .mat b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

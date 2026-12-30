@@ -701,9 +701,9 @@ async function mailsPage(fid, acc, f0) {
     const f = fo(), un = (x) => (x.unread && x.role !== "trash" ? x.unread : 0);
     mft.querySelector(".mfn").innerHTML = e(fnm(f)) + (un(f) ? ' <span class="cnt">' + f.unread + "</span>" : "");
     const T = ["inbox", "sent", "junk", "trash"].map((r) => ALL.find((x) => frole(x) === r)).filter(Boolean), other = !T.some((x) => x.id === cur) && ALL.some((x) => x.id === cur);
-    const b = (id, on, i, t, n) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(t) + "</span></button>";
-    // Подпись — только у открытой папки, остальные значками: ряд в одну строку
-    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN) : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0));
+    const b = (id, on, i, t, n, sh) => '<button type="button" data-mf="' + e(id) + '" title="' + e(t) + '" aria-label="' + e(t) + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="true"' : "") + "><b>" + ic(i) + (n ? "<i>" + (n > 99 ? "99+" : n) + "</i>" : "") + "</b><span>" + e(sh || t) + "</span></button>";
+    // Подпись — под каждым значком: угадывать не нужно
+    const el = m.querySelector("#mfs"), h = !ALL.length ? "" : T.map((x) => b(x.id, x.id === cur, fIcon(x, FP), fnm(x), un(x))).join("") + (other ? b("@all", true, fIcon(f, FP), fnm(f), 0) : "") + (SCHN ? b("@sch", false, "cal", "Запланированные", SCHN, "Позже") : "") + (other ? "" : b("@all", false, "folder", "Все папки", 0, "Папки"));
     if (el.dataset.h === h) return;
     el.innerHTML = h; el.dataset.h = h;
     el.querySelectorAll("[data-mf]").forEach((x) => (x.onclick = () => { const id = x.dataset.mf; if (id === "@all") { hap("s"); return fsheet(); } if (id === "@sch") { hap("s"); return schedSheet(schedBtn); } if (id !== cur || Q || fAct()) { hap("s"); open(id); } }));

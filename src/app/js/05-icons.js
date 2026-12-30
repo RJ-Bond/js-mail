@@ -185,8 +185,6 @@ function applyPrefs() {
   const at = ACCX[ak];
   if (a && at) { a[0] = at[dk ? 1 : 0]; r.style.setProperty("--accb", at[dk ? 2 : 0]); }
   if (a && ak !== "violet") { r.style.setProperty("--acc", a[0]); r.style.setProperty("--acc2", a[1]); r.style.setProperty("--acc3", a[2]); r.style.setProperty("--tint", rgba(a[0], 0.12)); r.style.setProperty("--glow", rgba(a[0], 0.45)); }
-  // Свой цвет админки — только пока человек не выбрал другой цвет или тему
-  r.classList.toggle("admclr", ak === "violet" && !effSkin());
   applySkin(!!dk);
 }
 setInterval(() => { if (PREF.theme === "time") applyPrefs(); }, 600000);

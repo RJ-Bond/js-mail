@@ -123,12 +123,12 @@ function donut(segs, tot, t1, t2) {
 const devIc = (s) => (/mac|ноут|laptop|windows|win|пк|\bpc\b|компьютер|linux|desktop/i.test(s || "") ? "laptop" : /outlook|thunderbird|почт|mail/i.test(s || "") ? "mail" : "phone");
 // Фото профиля: своё с устройства, из MAX или инициалы — и цвет кружка
 function avSheet(p, name, a, after) {
-  const HUES = [262, 222, 195, 165, 135, 42, 22, 0, 330, 295];
+  const HUES = AVP.map((x) => x[0]).sort((a, b) => a - b);
   const own = Number.isFinite(p.avc) ? p.avc : null;
   const m = sheet("<h3>" + ic("user") + ' Фото профиля</h3><div class="avpv">' + avatar(name, a, p.photo, own) + "</div>" +
     '<div class="btns avop"><button id="avup">' + ic("img") + (p.photo ? "Другое фото" : "Выбрать фото") + "</button>" + (p.photo ? '<button class="sec" id="avdl">' + ic("trash") + "Убрать фото</button>" : "") +
     (!ME.web && p.phs !== "max" ? '<button class="sec" id="avmx">' + MXI("", "") + " Фото из MAX</button>" : "") + '</div><input type="file" id="avf" accept="image/jpeg,image/png,image/webp" hidden>' +
-    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own === h ? "on" : "") + '" aria-label="Цвет" style="background:' + avBg(h) + '">' + (own === h ? ic("check") : "") + "</button>")).join("") + "</div>" +
+    '<div class="lbl">Цвет кружка с инициалами</div><div class="avhs">' + ['<button data-h="" class="' + (own === null ? "on" : "") + '" aria-label="Авто" title="Авто" style="background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)"></button>'].concat(HUES.map((h) => '<button data-h="' + h + '" class="' + (own !== null && avBg(own) === avBg(h) ? "on" : "") + '" aria-label="Цвет" style="background:' + avBg(h) + '">' + (own !== null && avBg(own) === avBg(h) ? ic("check") : "") + "</button>")).join("") + "</div>" +
     '<p class="muted">Фото хранится на сервере почты: его видите вы и администратор. Подойдёт JPEG, PNG или WebP — страница сама уменьшит его.</p>');
   const done = (r) => { ME.prof = r.prof; const s = document.querySelector(".sbu .av"); if (s) s.outerHTML = avatar(name, a, r.prof.photo, r.prof.avc); m.close(); after(); };
   const F = m.querySelector("#avf");
