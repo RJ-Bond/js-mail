@@ -235,6 +235,13 @@
   R.adm_status = (a) => (a.op === "st" ? { on: true, url: "https://mail.example.com/js-mail-app/status", s: { ts: Math.floor(Date.now() / 1000) - 120, state: "ok", up30: 99.93, svc: [{ k: "in", n: "Приём писем", ok: true }, { k: "out", n: "Отправка писем", ok: true }, { k: "imap", n: "Почта в программах и на телефоне", ok: true }] } } : { ok: true, message: "Готово" });
   R.adm_monitor = (a) => (a.op === "st" ? { on: false, host: "", kind: "", last: null } : { ok: true, message: "Готово" });
   // Свой адрес панели: wh=on — подключён, wh=run — подключается
+  // Тест доставки не пройден; запустили его снова — прошёл, и проблема исчезает
+  if (P.get("deltest")) {
+    let st = "", t0 = 0;
+    R.adm_health = () => ({ ts: now - 1200, n: st === "ok" ? 0 : 1, stale: false, sections: st === "ok" ? [] : [{ id: "mail", icon: "📬", name: "Доставка писем", items: [{ cat: "mail", text: P.get("deltest") === "2" ? "Тест доставки 27.12 06:10 не пройден — js-mail test-send" : "Тест доставки сегодня 06:10 не пройден: Mail.ru: example.com: временно отказал отправителю (451): try later", fix: "Повторите тест.", job: "testsend" }] }] });
+    R.adm_job = () => { st = "ok"; t0 = Math.floor(Date.now() / 1000); return { message: "Проверяю доставку" }; };
+    R.adm_jobst = () => ({ job: { act: "testsend", t0, end: t0 + 1, now: Math.floor(Date.now() / 1000), state: "ok" } });
+  }
   let WH = P.get("wh") || "";
   R.adm_webhost = (a) => {
     if (a.op === "set") { WH = "run"; return { ok: true, message: "Подключаю " + a.h }; }

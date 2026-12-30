@@ -139,6 +139,12 @@ function cfgAct(k, d) {
 function cfgTitle(k, d, t) {
   const ps = t.split(" · "), up = (re) => { const i = ps.findIndex((x) => re.test(x)); if (i > 0) ps.unshift(ps.splice(i, 1)[0].replace(/^./, (x) => x.toUpperCase())); };
   if (k === "c_upd" && d) { const n = (d.upd || []).length + (d.newv ? 1 : 0) + ((d.os || {}).n > 0 ? 1 : 0); if (n || !(d.os || {}).reboot) ps.unshift(n ? "Доступны обновления: " + n : "Всё обновлено"); else up(/^нужна перезагрузка/); }
+  // Есть проблема с доставкой — она и есть заголовок, а не «Очередь пуста» под красной меткой
+  if (k === "c_mail" && cfgSec("mail").length) {
+    const x = e(cfgSec("mail")[0].text).split(" · "), m = x.join(" · "), q = ps.join(" · ").replace(" · " + m, "").replace(" — все письма ушли", "").split(" · ");
+    const c = m.search(/: | — /); ps.splice(0, ps.length, c > 0 ? m.slice(0, c) : m, ...(c > 0 && !/^ — js-mail/.test(m.slice(c)) ? [m.slice(c).replace(/^(: | — )/, "")] : []), ...q);
+    return ps;
+  }
   if (k === "c_access") up(/^ждут решения/);
   if (k === "c_server") { if (d && d.disk && pct(d.disk.used, d.disk.total) >= 80) up(/^диск /); up(/^остановлено/); }
   if (k === "c_server" && d && d.sys) for (let j = ps.length - 1; j > 0; j--) if (/^(Работает|диск|память) /.test(ps[j])) ps.splice(j, 1);

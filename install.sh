@@ -11336,7 +11336,24 @@ async function runJob(job) {
   if (TYPEW[job] && (typed = await askTyped(JOBN[job] + "?", TYPET[job] || "", TYPEW[job], "Начать")) === null) return;
   const r = await call("adm_job", { job: job, typed: typed });
   toast(r.message || "Запущено");
-  if (r.track) { if (TAB === "dash") vDash(); else go("dash"); }
+  if (r.track) { if (TAB === "dash") vDash(); else go("dash"); } else watchJob(job);
+}
+// Проверка идёт в фоне: закончилась — обновляем открытый экран, чтобы решённая проблема сразу исчезла
+async function watchJob(act) {
+  if (PREVIEW || !["testsend", "testru", "sendto", "health"].includes(act)) return;
+  const n = watchJob.n = (watchJob.n || 0) + 1, t0 = Date.now();
+  while (Date.now() - t0 < 600000) {
+    await new Promise((r) => setTimeout(r, 4000));
+    if (watchJob.n !== n) return;
+    if (document.hidden) continue;
+    let j; try { j = (await call("adm_jobst")).job; } catch (x) { continue; }
+    // Старое задание с тем же именем не считаем: наше началось после нажатия (по часам сервера)
+    if (!j || j.act !== act || jobLive(j) || (j.now && j.t0 < j.now - (Date.now() - t0) / 1000 - 3)) continue;
+    HLDT = 0;
+    toast((JOBN[act] || "Задание") + (j.state === "fail" ? ": есть замечания — подробности в MAX" : " — готово"), j.state === "fail");
+    if (TAB === "dash") vDash(); else if (/^c_|^more$/.test(TAB) && !BACK.length && VIEWS[TAB]) VIEWS[TAB][2]();
+    return;
+  }
 }
 let JOBT = null;
 function jobHtml(j) {
@@ -11425,7 +11442,7 @@ async function sendTo() {
     const v = to.value.trim().toLowerCase(), dm = m.querySelector("#sdm");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("Проверьте адрес", true);
     const b = m.querySelector("#sgo"); b.disabled = true;
-    try { const r = await call("adm_job", { job: "sendto", to: v, dom: dm ? dm.value : "" }); try { localStorage.setItem("jsm-sendto", v); } catch (x) {} m.close(); toast(r.message || "Отправляю"); }
+    try { const r = await call("adm_job", { job: "sendto", to: v, dom: dm ? dm.value : "" }); try { localStorage.setItem("jsm-sendto", v); } catch (x) {} m.close(); toast(r.message || "Отправляю"); watchJob("sendto"); }
     catch (x) { b.disabled = false; fail(x); }
   };
 }
@@ -12253,7 +12270,7 @@ function dashDraw(s, again, wait) {
   hbell(hn, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
   setBadge(hn + ownDown.length + svDown.length, "dash");
-  HLD = hl; cfgBadges();
+  hlSet(hl); cfgBadges();
   if (d.people) setCnt("people", d.people.users);
   if (!("boxes" in CNT) || !dashBoxes.t || Date.now() - dashBoxes.t > 300000) { dashBoxes.t = Date.now(); CNT.boxes = CNT.boxes || 0; call("boxes").then((r) => { setCnt("boxes", r.boxes.length); fullBadge(r.boxes); }).catch(() => null); }
   if ($("#gp")) $("#gp").onclick = () => go("people");
@@ -13515,7 +13532,10 @@ function osUpdHtml(os, busy) {
     (os.reboot ? '<button class="sec" id="osrb"' + (busy ? " disabled" : "") + ">" + ic("refresh") + "Перезагрузить</button>" : "") + "</div>";
 }
 // ---------- Настройки сервера: разделы в левом меню, на телефоне — вкладка «Ещё»
-let HLD = null, CFGJ = "";
+let HLD = null, HLDT = 0, CFGJ = "";
+// Итог проверки сервера для разделов: не старше минуты — иначе решённая проблема висела бы, пока открыта панель
+const hlSet = (h) => { if (h) { HLD = h; HLDT = Date.now(); } };
+const hlGet = async () => (HLD && Date.now() - HLDT < 60000 ? HLD : call("adm_health").then((h) => { hlSet(h); return h; }).catch(() => HLD));
 // [вкладка, значок, название, раздел бота, что внутри]
 // Шестое поле — раздел, внутрь которого вложен этот: в меню его нет, ссылка ведёт к его части в родителе
 const CFG = [
@@ -13678,10 +13698,9 @@ async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
   const T = TAB, kids = cfgKids(k);
-  const [d, hl, bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), HLD ? Promise.resolve(HLD) : call("adm_health").catch(() => null), k === "c_dns" ? call("boxes") : null]);
+  const [d, , bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet(), k === "c_dns" ? call("boxes") : null]);
   if (TAB !== T) return;
   if (d) DASHD = d;
-  if (hl) HLD = hl;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
   let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
@@ -13742,10 +13761,9 @@ async function slowCard(el) {
 // Главная «Настроек»: все разделы плитками, у каждой — состояние
 async function vCfgMore() {
   const T = TAB;
-  const [d, hl] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), HLD ? Promise.resolve(HLD) : call("adm_health").catch(() => null)]);
+  const [d] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet()]);
   if (TAB !== T) return;
   if (d) DASHD = d;
-  if (hl) HLD = hl;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
   $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
@@ -14432,6 +14450,12 @@ function cfgAct(k, d) {
 function cfgTitle(k, d, t) {
   const ps = t.split(" · "), up = (re) => { const i = ps.findIndex((x) => re.test(x)); if (i > 0) ps.unshift(ps.splice(i, 1)[0].replace(/^./, (x) => x.toUpperCase())); };
   if (k === "c_upd" && d) { const n = (d.upd || []).length + (d.newv ? 1 : 0) + ((d.os || {}).n > 0 ? 1 : 0); if (n || !(d.os || {}).reboot) ps.unshift(n ? "Доступны обновления: " + n : "Всё обновлено"); else up(/^нужна перезагрузка/); }
+  // Есть проблема с доставкой — она и есть заголовок, а не «Очередь пуста» под красной меткой
+  if (k === "c_mail" && cfgSec("mail").length) {
+    const x = e(cfgSec("mail")[0].text).split(" · "), m = x.join(" · "), q = ps.join(" · ").replace(" · " + m, "").replace(" — все письма ушли", "").split(" · ");
+    const c = m.search(/: | — /); ps.splice(0, ps.length, c > 0 ? m.slice(0, c) : m, ...(c > 0 && !/^ — js-mail/.test(m.slice(c)) ? [m.slice(c).replace(/^(: | — )/, "")] : []), ...q);
+    return ps;
+  }
   if (k === "c_access") up(/^ждут решения/);
   if (k === "c_server") { if (d && d.disk && pct(d.disk.used, d.disk.total) >= 80) up(/^диск /); up(/^остановлено/); }
   if (k === "c_server" && d && d.sys) for (let j = ps.length - 1; j > 0; j--) if (/^(Работает|диск|память) /.test(ps[j])) ps.splice(j, 1);

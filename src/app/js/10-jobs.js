@@ -12,7 +12,24 @@ async function runJob(job) {
   if (TYPEW[job] && (typed = await askTyped(JOBN[job] + "?", TYPET[job] || "", TYPEW[job], "Начать")) === null) return;
   const r = await call("adm_job", { job: job, typed: typed });
   toast(r.message || "Запущено");
-  if (r.track) { if (TAB === "dash") vDash(); else go("dash"); }
+  if (r.track) { if (TAB === "dash") vDash(); else go("dash"); } else watchJob(job);
+}
+// Проверка идёт в фоне: закончилась — обновляем открытый экран, чтобы решённая проблема сразу исчезла
+async function watchJob(act) {
+  if (PREVIEW || !["testsend", "testru", "sendto", "health"].includes(act)) return;
+  const n = watchJob.n = (watchJob.n || 0) + 1, t0 = Date.now();
+  while (Date.now() - t0 < 600000) {
+    await new Promise((r) => setTimeout(r, 4000));
+    if (watchJob.n !== n) return;
+    if (document.hidden) continue;
+    let j; try { j = (await call("adm_jobst")).job; } catch (x) { continue; }
+    // Старое задание с тем же именем не считаем: наше началось после нажатия (по часам сервера)
+    if (!j || j.act !== act || jobLive(j) || (j.now && j.t0 < j.now - (Date.now() - t0) / 1000 - 3)) continue;
+    HLDT = 0;
+    toast((JOBN[act] || "Задание") + (j.state === "fail" ? ": есть замечания — подробности в MAX" : " — готово"), j.state === "fail");
+    if (TAB === "dash") vDash(); else if (/^c_|^more$/.test(TAB) && !BACK.length && VIEWS[TAB]) VIEWS[TAB][2]();
+    return;
+  }
 }
 let JOBT = null;
 function jobHtml(j) {
@@ -101,7 +118,7 @@ async function sendTo() {
     const v = to.value.trim().toLowerCase(), dm = m.querySelector("#sdm");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("Проверьте адрес", true);
     const b = m.querySelector("#sgo"); b.disabled = true;
-    try { const r = await call("adm_job", { job: "sendto", to: v, dom: dm ? dm.value : "" }); try { localStorage.setItem("jsm-sendto", v); } catch (x) {} m.close(); toast(r.message || "Отправляю"); }
+    try { const r = await call("adm_job", { job: "sendto", to: v, dom: dm ? dm.value : "" }); try { localStorage.setItem("jsm-sendto", v); } catch (x) {} m.close(); toast(r.message || "Отправляю"); watchJob("sendto"); }
     catch (x) { b.disabled = false; fail(x); }
   };
 }

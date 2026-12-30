@@ -1,5 +1,8 @@
 // ---------- Настройки сервера: разделы в левом меню, на телефоне — вкладка «Ещё»
-let HLD = null, CFGJ = "";
+let HLD = null, HLDT = 0, CFGJ = "";
+// Итог проверки сервера для разделов: не старше минуты — иначе решённая проблема висела бы, пока открыта панель
+const hlSet = (h) => { if (h) { HLD = h; HLDT = Date.now(); } };
+const hlGet = async () => (HLD && Date.now() - HLDT < 60000 ? HLD : call("adm_health").then((h) => { hlSet(h); return h; }).catch(() => HLD));
 // [вкладка, значок, название, раздел бота, что внутри]
 // Шестое поле — раздел, внутрь которого вложен этот: в меню его нет, ссылка ведёт к его части в родителе
 const CFG = [
@@ -162,10 +165,9 @@ async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
   const T = TAB, kids = cfgKids(k);
-  const [d, hl, bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), HLD ? Promise.resolve(HLD) : call("adm_health").catch(() => null), k === "c_dns" ? call("boxes") : null]);
+  const [d, , bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet(), k === "c_dns" ? call("boxes") : null]);
   if (TAB !== T) return;
   if (d) DASHD = d;
-  if (hl) HLD = hl;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
   let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
@@ -226,10 +228,9 @@ async function slowCard(el) {
 // Главная «Настроек»: все разделы плитками, у каждой — состояние
 async function vCfgMore() {
   const T = TAB;
-  const [d, hl] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), HLD ? Promise.resolve(HLD) : call("adm_health").catch(() => null)]);
+  const [d] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet()]);
   if (TAB !== T) return;
   if (d) DASHD = d;
-  if (hl) HLD = hl;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
   const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
   $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
