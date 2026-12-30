@@ -178,10 +178,13 @@
     { id: "q2", ts: now - 1800, next: now + 300, from: "anna@example.com", size: 912345, rc: [{ a: "boss@example.org", st: "TemporaryFailure", err: "Connection timed out", n: 1 }] },
     { id: "q3", auto: true, ts: now - 12000, next: now + 300, from: "noreply-dmarc@example.com", size: 2700, rc: [{ a: "dmarc_agg@example.net", st: "TemporaryFailure", err: "Timeout while reading greeting", n: 5 }] }] });
   R.adm_trace = (a) => ({ q: a.q, h: a.h, list: [
-    { t: now - 300, ic: "⏳", tx: "не доставлено: " + a.q + " — 550 5.7.1 DKIM signature verification failed" },
-    { t: now - 310, ic: "📤", tx: "отправлено: ivan@example.com → " + a.q },
-    { t: now - 9000, ic: "✅", tx: "во «Входящие»: " + a.q + " → ivan@example.com" },
-    { t: now - 9010, ic: "📥", tx: "принято: " + a.q + " → ivan@example.com [198.51.100.20]" }] });
+    { t: now - 200, ic: "⛔", tx: "отклонено — нет такого ящика: ivna@example.com [198.51.100.20]", q: "" },
+    { t: now - 300, ic: "⏳", tx: "не доставлено: " + a.q + " — 550 5.7.1 DKIM signature verification failed", q: "71" },
+    { t: now - 310, ic: "📤", tx: "отправлено: ivan@example.com → " + a.q, q: "71" },
+    { t: now - 4000, ic: "🗑️", tx: "в «Спам»: " + a.q + " → anna@example.com", q: "" },
+    { t: now - 4010, ic: "📥", tx: "принято: " + a.q + " → anna@example.com [198.51.100.20]", q: "70" },
+    { t: now - 9000, ic: "✅", tx: "во «Входящие»: " + a.q + " → ivan@example.com", q: "" },
+    { t: now - 9010, ic: "📥", tx: "принято: " + a.q + " → ivan@example.com [198.51.100.20]", q: "69" }] });
   R.adm_sendlog = () => ({ h: 24, q: "", n: { ok: 2, wait: 1, fail: 1 }, list: [
     { t: now - 600, f: "anna@example.com", r: "ivan@example.org", st: "ok", d: "mx.example.org" },
     { t: now - 3600, f: "admin@example.com", r: "client@example.net", st: "wait", d: "Connection timed out" },

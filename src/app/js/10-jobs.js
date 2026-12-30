@@ -81,14 +81,17 @@ function quick(ev) {
   const nw = async () => { const r = await call("adm_news", { op: "list" }); newsEdit(r, null, () => toast("Новость сохранена")); };
   it.splice(1, 0, ["userp", "Общий ящик", "один адрес на нескольких человек", sh]);
   it.splice(3, 0, ["news", "Новость", "в мини-приложении, на сайте и в MAX", nw]);
-  const G = [["Создать", it.slice(0, 4)], ["Запустить", it.slice(4)]];
+  // Проверки, тесты и бэкап — под одной кнопкой: раскрываются на месте
+  const chk = '<button type="button" class="qck" aria-expanded="false"><span class="tic">' + ic("check") + "</span><span>Проверить<small>сервер, доставка писем, бэкап</small></span>" + ic("chev", "chev") + '</button><div class="qcb" hidden>' + "@@</div>";
   const btn = (x) => '<button data-q="' + it.indexOf(x) + '"><span class="tic">' + ic(x[0]) + "</span><span>" + x[1] + "<small>" + x[2] + "</small></span></button>";
+  const body = (c) => '<div class="' + c + '">' + it.slice(0, 4).map(btn).join("") + chk.replace("@@", () => it.slice(4).map(btn).join("")) + "</div>";
+  const fold = (r) => { const b = r.querySelector(".qck"), x = r.querySelector(".qcb"); b.onclick = () => { x.hidden = !x.hidden; b.setAttribute("aria-expanded", String(!x.hidden)); hap("s"); }; };
   const run = (k) => Promise.resolve().then(it[k][3]).catch(fail);
   const b0 = ev && ev.currentTarget;
   if (wide() && b0) {
     const old = document.querySelector(".qmenu"); if (old) { old.remove(); return; }
     const mm = document.createElement("div"); mm.className = "qmenu"; mm.setAttribute("role", "menu");
-    mm.innerHTML = G.map((g) => '<div class="qmg">' + g[0] + "</div>" + g[1].map(btn).join("")).join("");
+    mm.innerHTML = body("qmb"); fold(mm);
     const r = b0.getBoundingClientRect();
     mm.style.top = r.bottom + 8 + "px"; mm.style.right = Math.max(8, innerWidth - r.right) + "px";
     document.body.appendChild(mm);
@@ -99,7 +102,7 @@ function quick(ev) {
     mm.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { shut(); run(Number(b.dataset.q)); }));
     return;
   }
-  const m = sheet("<h3>Быстрые действия</h3>" + G.map((g) => '<div class="qmg">' + g[0] + '</div><div class="qa">' + g[1].map(btn).join("") + "</div>").join(""));
+  const m = sheet("<h3>Создать</h3>" + body("qa")); fold(m);
   m.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { m.close(); run(Number(b.dataset.q)); }));
 }
 // Тест доставки на свой адрес: письмо с каждого домена (или с одного)
@@ -158,10 +161,10 @@ function boxTable(list) {
     l.map((b) => {
       const p = pct(b.used, b.q);
       return '<tr data-a="' + e(b.a) + '" data-f="' + boxFlags(b) + '"><td class="cb"><input type="checkbox" data-c="' + e(b.a) + '" aria-label="Выбрать ' + e(b.a) + '"></td>' +
-        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.send ? "" : ' <span class="pill bad">не отправляет</span>') + lnkChip(b) + (b.name || b.user ? '<div class="muted">' + (b.user ? MXI(b.user) + " " : "") + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
+        '<td><div class="bt1">' + avatar(b.name, b.a, b.ph) + '<div style="min-width:0"><b>' + e(b.a) + "</b>" + (b.name || !b.send ? '<div class="muted">' + (b.send ? "" : '<b class="bxns">не отправляет</b>' + (b.name ? " · " : "")) + e(b.name || "") + "</div>" : "") + "</div></div></td>" +
         "<td>" + (b.q > 0 ? '<div class="bqr"><div class="bar bq"><i class="' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "ok") + '" style="width:' + Math.max(2, p) + '%"></i></div><b class="bqp ' + (p >= 90 ? "bad" : p >= 70 ? "warn" : "") + '">' + p + '%</b></div><div class="muted">' + fmtB(b.used) + " из " + fmtB(b.q) + "</div>" : '<div class="bar inf"></div><div class="muted">' + fmtB(b.used) + " · без ограничения</div>") + "</td>" +
         "<td class=\"bgr\">" + growHtml(b) + "</td>" +
-        "<td>" + seenChips(b.seen) + "</td>" +
+        "<td>" + seenLine(b.seen, true) + "</td>" +
         // «Не отправляет» — у адреса; в последней колонке только быстрые действия при наведении
         '<td class="rhc">' +
         // Быстрые действия появляются при наведении на строку

@@ -59,11 +59,11 @@ web_trace() {
   container_running stalwart-mail || { werr "Почтовый сервер не запущен"; return; }
   tmp=$(mktemp) || { werr "Нет места на сервере"; return; }
   docker logs --since "${h}h" stalwart-mail >"$tmp" 2>&1 || true
-  rows=$(maillog_parse "$a" "$tmp" | tail -n 300)
+  rows=$(MAILLOG_Q=1 maillog_parse "$a" "$tmp" | tail -n 300)
   rm -f "$tmp"
   printf '%s\n' "$rows" | awk -F'\t' 'NF >= 3' \
     | while IFS=$'\t' read -r t ic tx; do printf '%s\t%s\t%s\n' "$(date -d "$t" +%s 2>/dev/null || echo 0)" "$ic" "$tx"; done \
-    | jq -Rsc --arg a "$a" --argjson h "$h" '[split("\n")[] | select(length > 0) | split("\t") | {t: (.[0] | tonumber? // 0), ic: .[1], tx: .[2]}] | reverse | {q: $a, h: $h, list: .}'
+    | jq -Rsc --arg a "$a" --argjson h "$h" '[split("\n")[] | select(length > 0) | split("\t") | {t: (.[0] | tonumber? // 0), ic: .[1], tx: .[2], q: (.[3] // "")}] | reverse | {q: $a, h: $h, list: .}'
 }
 
 # ---- 2а. Журнал отправки: кто, кому, когда, доставлено ли --------------------------

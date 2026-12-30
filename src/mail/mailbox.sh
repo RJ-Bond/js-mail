@@ -765,9 +765,10 @@ do_spam() (
 # ----------------------------------------------------------------------------
 # Журнал писем из логов Stalwart: принято, отклонено (и почему), спам, доставка
 # ----------------------------------------------------------------------------
-# maillog_parse АДРЕС|"" ФАЙЛ — читает журнал Stalwart (файл дважды), печатает «время<TAB>значок<TAB>текст»
+# maillog_parse АДРЕС|"" ФАЙЛ — читает журнал Stalwart (файл дважды), печатает «время<TAB>значок<TAB>текст»;
+# с MAILLOG_Q=1 — ещё и номер письма в очереди четвёртым полем («Где письмо?» собирает по нему путь письма)
 maillog_parse() {
-  awk -v who="${1,,}" '
+  awk -v who="${1,,}" -v wq="${MAILLOG_Q:-}" '
     function fld(k,   r) {
       if (match(L, " " k " = \"[^\"]*\"")) { r = substr(L, RSTART, RLENGTH); sub(/^[^"]*"/, "", r); sub(/"$/, "", r); return r }
       if (match(L, " " k " = \\[[^]]*\\]")) { r = substr(L, RSTART, RLENGTH); sub(/^[^[]*\[/, "", r); sub(/\]$/, "", r); gsub(/"/, "", r); gsub(/,/, ", ", r); return r }
@@ -815,7 +816,7 @@ maillog_parse() {
                                                        out = "⛔\t" desc() ": " fld("from") fld("to") fld("reason") ip()
       else if (e ~ /^security\./ && (ln == "smtp" || ln == "submissions" || ln == "submission")) out = "🚫\t" desc() ip()
       else next
-      print t "\t" out
+      print t "\t" out (wq != "" ? "\t" fld("queueId") : "")
     }' "$2" "$2"
 }
 

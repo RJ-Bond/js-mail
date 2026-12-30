@@ -146,6 +146,41 @@ async function queueCard(el) {
 }
 
 // 2. «Где письмо?»
+// События журнала → письма: по номеру в очереди, а без него — по адресам «от → кому»
+const TRK = { "📥": "in", "📤": "out", "✅": "ok", "🗑️": "spam", "⛔": "bad", "🚫": "bad", "⏳": "wait", "↪️": "fwd", "⚠️": "warn" };
+function trParse(x) {
+  const m = /^[^:]*: (.*?) → (.*?)(?: \[([^\]]+)\])?$/.exec(x.tx || ""), k = TRK[x.ic] || "warn";
+  const to = m ? m[2] : (/^доставлено на .*?: (\S+@\S+)/.exec(x.tx) || /: (\S+@[^\s,]+)/.exec(x.tx) || [])[1] || "";
+  return { t: x.t, k: k, tx: x.tx, q: x.q || "", f: m ? m[1] : "", to: to.toLowerCase() };
+}
+function trChains(list) {
+  const C = [];
+  for (const x of list.slice().sort((a, b) => a.t - b.t).map(trParse)) {
+    const start = ["in", "out", "fwd"].includes(x.k), has = (c) => c.ev.some((y) => y.q && y.q === x.q);
+    // Номер очереди надёжнее всего; без него — последнее письмо тому же получателю (и от того же отправителя)
+    const c = x.q && C.some(has) ? C.find(has) : start || x.k === "bad" || !x.to ? null
+      : C.slice().reverse().find((y) => y.st && !(x.q && y.ev.some((z) => z.q)) && y.to.includes(x.to.split(", ")[0]) && (!x.f || !y.f || x.f.toLowerCase() === y.f.toLowerCase()));
+    if (c) c.ev.push(x); else C.push({ st: start ? x.k : "", f: x.f, to: x.to, ev: [x] });
+  }
+  return C.reverse();
+}
+// Письмо цепочкой: принято → проверено → доставлено; чем закончилось — цветом и словами
+function trCard(c) {
+  const last = c.ev[c.ev.length - 1], fin = c.ev.slice().reverse().find((x) => ["ok", "spam", "bad", "wait", "warn"].includes(x.k));
+  // 5xx и «окончательно» — отказ, остальное сервер ещё попробует доставить сам
+  const no = fin && fin.k === "wait" && /(?:^|[^\d.])5\d\d(?:[ ,-]|$)|perm|expired|истек/i.test(fin.tx);
+  const box = c.ev.some((x) => /^во «Входящие»/.test(x.tx)), sp = c.ev.some((x) => x.k === "spam"), k = fin ? fin.k : "";
+  const END = { ok: ["ok", "check", box ? "Во «Входящих»" : "Доставлено"], spam: ["warn", "ban", "В «Спаме»"], bad: ["bad", "x", /^не отправлено/.test(last.tx) ? "Не отправлено" : "Отклонено"], wait: no ? ["bad", "x", "Не доставлено"] : ["warn", "clock", "Ждёт повтора"], warn: ["warn", "clock", "Не доставлено"], "": ["", "clock", "Ещё в пути"] }[k];
+  const S = [];
+  if (c.st === "in") S.push(["ok", "in", "Принято", c.ev[0].t], sp ? ["warn", "shield", "Похоже на спам"] : fin ? ["ok", "shield", "Проверено"] : ["", "shield", "Проверка"]);
+  else if (c.st) S.push(["ok", c.st === "fwd" ? "share" : "send", c.st === "fwd" ? "Переслано" : "Отправлено", c.ev[0].t]);
+  S.push(END.concat(fin ? fin.t : 0));
+  const why = ["bad", "wait", "warn"].includes(k) ? whyErr(fin.tx) || fin.tx.replace(/^[^:]*: \S+ — /, "") : "";
+  return '<div class="tch"><div class="tcw">' + (c.f ? "<b>" + e(c.f) + "</b>" + ic("chev") : "") + "<b>" + e(c.to || (c.st ? "" : last.tx)) + "</b></div>" +
+    '<ol class="tcs">' + S.map((x) => '<li class="' + x[0] + '"><i>' + ic(x[1]) + "</i><span>" + x[2] + (x[3] ? "<small>" + fmtTs(x[3]) + "</small>" : "") + "</span></li>").join("") + "</ol>" +
+    (why && why !== last.tx ? '<div class="tcy ' + (k === "bad" || no ? "bad" : "") + '">' + e(why) + "</div>" : "") +
+    (c.st || c.to ? '<details class="tcd"><summary>Записи журнала: ' + c.ev.length + "</summary>" + c.ev.map((x) => "<div><small>" + fmtTs(x.t) + "</small>" + e(x.tx) + "</div>").join("") + "</details>" : "") + "</div>";
+}
 async function vTrace() {
   const M = $("#main"), H = [[1, "час"], [6, "6 часов"], [24, "сутки"], [72, "3 дня"], [168, "неделя"]];
   M.innerHTML = '<div class="card"><div class="muted">Что сервер делал с письмами от этого адреса и на него: принял, доставил, положил в спам, отклонил или не смог отправить — и почему.</div>' +
@@ -158,11 +193,8 @@ async function vTrace() {
     TRQ = v; out.innerHTML = SK.card(3);
     let r; try { r = await call("adm_trace", { q: v, h: Number(M.querySelector("#th").value) }); } catch (x) { out.innerHTML = ""; return fail(x); }
     if (!r.list.length) { out.innerHTML = '<div class="card">' + empty("search", "Писем не найдено", "За этот период сервер не видел писем от " + e(v) + " или на него. Если письмо должно было прийти — отправитель до сервера не дошёл: проверьте MX-запись домена и попросите отправить ещё раз.") + "</div>"; return; }
-    const cls = { "📥": "in", "📤": "out", "✅": "ok", "🗑️": "spam", "⛔": "bad", "⏳": "warn", "↪️": "acc", "⚠️": "warn" };
-    out.innerHTML = '<div class="card"><h2>Событий: ' + r.list.length + '</h2><div class="trl">' + r.list.map((x) => {
-      const w = /⛔|⏳|⚠️/.test(x.ic) ? whyErr(x.tx) : "";
-      return '<div class="tri ' + (cls[x.ic] || "") + '"><span class="trt">' + fmtTs(x.t) + '</span><span class="tre">' + e(x.ic) + '</span><div class="t"><div>' + e(x.tx) + "</div>" + (w ? '<div class="muted"><b>' + e(w) + "</b></div>" : "") + "</div></div>";
-    }).join("") + '</div><div class="muted" style="margin-top:8px">📥 принято · 📤 отправлено · ✅ доставлено · 🗑️ в спам · ⛔ отклонено · ⏳ не доставлено, будет повтор · ↪️ пересылка или автоответ</div></div>';
+    const C = trChains(r.list);
+    out.innerHTML = '<div class="card"><h2>Писем: ' + C.length + '</h2><div class="tcl">' + C.map(trCard).join("") + "</div></div>";
   };
   M.querySelector("#tgo").onclick = () => run().catch(fail);
   q.onkeydown = (ev) => { if (ev.key === "Enter") run().catch(fail); };

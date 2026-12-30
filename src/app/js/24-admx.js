@@ -173,9 +173,9 @@ const dashBoxes = {};
 // Почти полные ящики видны в самом списке (фильтр «Почти полные»): значок в меню не нужен
 function fullBadge() { setBadge(0, "boxes"); }
 // Кольцо заполнения для карточки ящика на телефоне
-function fillRing(p, inf) {
-  // Без ограничения кольцо не нужно — короткая метка вместо пустого круга
-  if (inf) return '<span class="frg frn">без<br>лимита</span>';
+function fillRing(p, inf, used) {
+  // Без ограничения кольцо не нужно — просто сколько занято
+  if (inf) return '<span class="frg frn" title="Без ограничения">' + (used ? fmtB(used) : "пусто") + "</span>";
   const R = 15, C = 2 * Math.PI * R, col = p >= 90 ? "var(--bad)" : p >= 80 ? "var(--warn)" : "var(--acc)";
   return '<span class="frg"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="4"/>' +
     '<circle cx="18" cy="18" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + ((Math.max(p, 2) / 100) * C).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 18 18)"/>' +

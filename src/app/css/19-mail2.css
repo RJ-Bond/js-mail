@@ -49,7 +49,6 @@
 .mac .mat{flex:1;min-width:0;padding:0}
 .mac.im{flex-direction:column;align-items:stretch;gap:0;padding:0}
 .mac.im .mth{width:auto;height:110px;border-radius:0}.mac.im .mat{flex:none;padding:7px 10px 8px}
-.matt .mall{margin-top:8px}
 .mats[hidden]{display:none}
 /* Папки: служебные кнопки — мелкой строкой внизу */
 .m3ft{display:flex;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}

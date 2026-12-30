@@ -22,13 +22,11 @@ function seenList(s) {
 const seenIc = (k) => (k === "max" ? '<span class="mxi"></span>' : ic(k));
 // Свежесть входа: сутки — зелёный, месяц — обычный, дальше — жёлтый
 const seenAge = (ts) => { const d = Date.now() / 1000 - ts; return d < 86400 ? "on" : d < 30 * 86400 ? "" : "old"; };
-// Список ящиков: откуда входили последний раз и когда; остальные способы — значками рядом
-function seenChips(s) {
-  const l = seenList(s);
-  if (!l.length) return '<div class="lgs"><span class="lgc old">' + ic("clock") + "<span>ещё не заходил</span></span></div>";
-  const b = l[0];
-  return '<div class="lgs"><span class="lgc ' + seenAge(b[3]) + '" title="' + e(b[2]) + '">' + seenIc(b[0]) + "<b>" + b[1] + "</b><span>" + ago(b[3]) + "</span></span>" +
-    l.slice(1).map((x) => '<span class="lgi" title="' + e(x[2]) + '" role="img" aria-label="' + e(x[2]) + '">' + seenIc(x[0]) + "</span>").join("") + "</div>";
+// Список ящиков: только когда заходил последний раз; откуда — подсказкой и в карточке ящика
+function seenLine(s, via) {
+  const b = seenList(s)[0];
+  if (!b) return '<span class="sln old">ещё не заходил</span>';
+  return '<span class="sln ' + seenAge(b[3]) + '" title="' + e(b[2]) + '">' + ago(b[3]) + "</span>" + (via ? '<small class="muted slv">' + b[1] + "</small>" : "");
 }
 function seenHtml(s, own) {
   const r = seenList(s);

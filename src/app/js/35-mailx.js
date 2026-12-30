@@ -811,8 +811,7 @@ async function mailsPage(fid, acc, f0) {
     rd.onopen = () => { if (PREF.mlay === "nop") m3.classList.add("rd"); };
     rd.onshut = () => m3.classList.remove("rd");
     // Пустая правая колонка: сколько непрочитанных, «Ждут ответа», клавиши
-    // Оба списка появляются вместе: иначе «с вложениями» вставало первым, а «Ждут ответа» его сдвигало
-    let WAIT = acc0 ? [] : mr0 ? mr0.wait || [] : null, LATT = (BC.of("latt", ax) || {}).l || null, HL = null;
+    let WAIT = acc0 ? [] : mr0 ? mr0.wait || [] : null, CAL = (mr0 && mr0.cal) || [], HL = null;
     // Папки, куда возвращаются: черновики, отложенные, отмеченные
     const quick = () => { const q = [["drafts", "pen", "Черновики"], ["snoozed", "clock", "Отложено"]].map((x) => { const f = ALL.find((y) => frole(y) === x[0]); return f && f.total ? [f.id, x[1], x[2], f.total] : null; }).filter(Boolean).filter((x) => x[0] !== cur);
       return q.length ? '<div class="mhq">' + q.map((x) => '<button type="button" class="sec" data-hq="' + e(x[0]) + '">' + ic(x[1]) + x[2] + " <b>" + x[3] + "</b></button>").join("") + "</div>" : ""; };
@@ -833,14 +832,15 @@ async function mailsPage(fid, acc, f0) {
         if (!w || w.jsh === h) return; w.jsh = h; w.innerHTML = h;
         w.querySelectorAll(".ml[data-mid]").forEach((r) => (r.onclick = () => mailPage(r.dataset.mid, { into: rd, closed: () => null })));
       };
-      const both = () => { if (!WAIT || !LATT) return; lst("#mhw", WAIT.slice(0, 5), ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + "</span>"); lst("#mha", LATT, ic("clip") + " Недавно с вложениями"); };
+      // «Ждут ответа» и ближайшие события; письма, которые и так видны в списке слева, не повторяем
+      const both = () => {
+        if (!WAIT) return;
+        lst("#mhw", WAIT.slice(0, 5), ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + "</span>");
+        const w = rd.querySelector("#mha"), x = soonHtml(CAL); if (w && w.jsh !== x) { w.jsh = x; w.innerHTML = x; }
+      };
       both();
       // Свежее — один раз за открытие страницы
-      if (!HL && ib) {
-        const la = Object.assign({}, ax, { pos: 0, box: ib.id, f: { a: true } });
-        HL = Promise.all([(MORE || tcLoad()).then((x) => { if (x && !acc0) WAIT = x.wait || []; }), call0("mymails", la).then((x) => { LATT = ((x && x.list) || []).filter((y) => y.att).slice(0, 3); BC.put("latt", ax, { l: LATT }); }).catch(() => null)])
-          .then(() => { WAIT = WAIT || []; LATT = LATT || []; if (!rd.dataset.mid) rd.both(); });
-      }
+      if (!HL && ib) HL = (MORE || tcLoad()).then((x) => { if (x) { if (!acc0) WAIT = x.wait || []; CAL = x.cal || []; } WAIT = WAIT || []; if (!rd.dataset.mid) rd.both(); });
       rd.both = both;
     };
     lay();

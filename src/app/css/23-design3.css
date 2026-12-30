@@ -1,0 +1,88 @@
+/* Письмо на телефоне: шапка ниже, при прокрутке тема — рядом с «Назад» */
+.mto .k{white-space:nowrap;flex:none}
+@media (max-width:899px){
+  .mcov{margin:0 0 12px;padding:10px 12px 4px;border-radius:16px}
+  .mcov .mwho .av{width:42px;height:42px;font-size:15px;box-shadow:0 0 0 2px var(--card)}
+  .mcov .mhd{padding-bottom:4px}.mcov .mhd .mto{margin:-2px 0 0 46px}.mcov .mhr .mwho{margin-bottom:0}
+  .mcov .mstar{padding:6px}
+}
+.pghd b.mbs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.25;animation:mbs .2s both}
+.mbs small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:500;color:var(--mute)}
+@keyframes mbs{from{opacity:0;transform:translateY(8px)}}
+/* Вложения: файлы в два столбца, фото лентой */
+.math{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:14.5px}.math .lnkb{margin-left:auto}
+@media (max-width:699px){
+  .matg:not(.big){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .matg:not(.big)>:only-child{grid-column:1/-1}
+  .matg.big{display:flex;gap:8px;margin:8px -16px 0;padding:0 16px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+  .matg.big>.mac{flex:0 0 168px;scroll-snap-align:center}.matg.big>.mac:only-child{flex-basis:100%}
+}
+/* «Мой ящик» на компьютере: приветствие во всю ширину, письма крупно, остальное узкой колонкой */
+@media (min-width:1200px){
+  #main[data-v=my]{grid-template-columns:minmax(0,1fr) 384px}
+  #main[data-v=my]>.mcard,#main[data-v=my]>.mtb{grid-column:1/-1;margin:0}
+  #main[data-v=my]>.myr{order:1}#main[data-v=my]>.myl{order:2}#main[data-v=my]>.upd{order:3}
+  #main[data-v=my] .myr .ml .av{width:46px;height:46px;font-size:16px}
+  #main[data-v=my] .myr .feed .ml{padding-top:13px;padding-bottom:13px;gap:14px}
+  #main[data-v=my] .myr .feed .mp{font-size:14px}
+  #main[data-v=my] .myr .fbh{gap:14px}#main[data-v=my] .myr .fbi{width:46px;height:46px}
+  #main[data-v=my] .myr .feed h2{font-size:19px}
+  #main[data-v=my] .myl h2{font-size:15px}#main[data-v=my] .myl>div:empty{display:none}
+  #main[data-v=my] .ract{gap:8px;margin:0}
+  #main[data-v=my] .ract button{padding:12px 2px 10px;border-radius:16px;background:var(--card);box-shadow:var(--sh);font-size:12px;gap:4px}
+  #main[data-v=my] .ract b{width:32px;height:32px;background:none;border:0}#main[data-v=my] .ract b .ico{width:21px;height:21px}
+  #main[data-v=my] .mckh{cursor:pointer}#main[data-v=my] .mckh>.chev,#main[data-v=my] .mckh .mckn{display:block}
+}
+/* Приветствие во всю ширину: текст крупно, солнце — между ним и цифрами */
+@container (min-width:760px){
+  .mcf{grid-template-columns:minmax(0,1fr) auto;padding:22px 26px}.mct{padding-right:120px}
+  .mct .h{font-size:27px;margin-top:4px}.mcdt{font-size:14px}.mct .a{font-size:15px}.mcfl{font-size:14.5px}
+  .mcst{position:relative;grid-template-columns:repeat(4,auto)}.mcs1{min-width:108px}
+  .mcs1 b{font-size:23px}.mcs1 small{font-size:12.5px}
+  .mcst .mcgo{grid-column:auto;padding:9px 18px}
+  .winter .mcf:has(.xtr){grid-template-columns:minmax(0,1fr) auto}.winter .mcs1{padding:9px 14px}.winter .mcs1 small{font-size:12.5px}
+  .mcf .sky.sky .orb{left:auto;right:632px}.mcf .sky.sk-day .orb{top:-20px}
+  .winter .mcf .sky.sky .orb{right:606px}
+  .mcf .sky.sky .cld{left:auto;right:600px;top:46px}.winter .mcf .sky.sky .cld{right:720px;top:14px}
+}
+/* «Обзор» на телефоне: проблема — строкой с кнопкой справа, подробности по нажатию */
+@media (max-width:899px){
+  .why{flex-wrap:nowrap;gap:10px;cursor:pointer}
+  .why .t{flex:1 1 0}.why .t .muted{font-size:13px}.why:not(.open) .t .muted{display:none}
+  .why .t b::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 3px 8px;border:solid var(--mute);border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}.why.open .t b::after{transform:rotate(-135deg);margin-bottom:0}
+  .why .act{margin-left:0;flex-wrap:nowrap}.why .act button{margin:0;padding:8px 12px;font-size:13px}.why .act .ico{display:none}
+  .why:not(.open) .act button+button{display:none}
+  .why.open{flex-wrap:wrap}.why.open .t{flex:1 1 calc(100% - 60px)}
+  .why.open .act{flex:1 1 100%}.why.open .act button{flex:1 1 auto}
+}
+.mhome .soon{text-align:left}
+/* «Ящики»: последний вход — строкой с точкой */
+.sln{white-space:nowrap}.sln::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:color-mix(in srgb,var(--mute) 55%,transparent);vertical-align:1px}
+.sln.on::before{background:var(--ok)}.sln.old::before{background:var(--warn)}
+.slv{display:block;margin:2px 0 0 13px}
+.bxns{color:var(--bad);font-weight:600}
+.bxc .t .a,.bxc .t .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frg.frn{padding:0;background:none;font-size:12.5px;white-space:nowrap}
+/* «Где письмо?»: путь письма */
+.tch{padding:14px 0;border-top:1px solid var(--line)}.tch:first-child{border-top:0;padding-top:4px}
+.tcw{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:15px;overflow-wrap:anywhere}.tcw .ico{width:14px;height:14px;margin:0;color:var(--mute)}
+.tcs{display:flex;margin:12px 0 0;padding:0;list-style:none}
+.tcs li{--c:var(--mute);position:relative;flex:1 1 0;min-width:0;max-width:230px;padding-right:8px;font-size:13.5px;font-weight:600}
+.tcs li.ok{--c:var(--ok)}.tcs li.warn{--c:var(--warn)}.tcs li.bad{--c:var(--bad)}
+.tcs i{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-bottom:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}.tcs i .ico{width:18px;height:18px;margin:0}
+.tcs li+li::before{content:"";position:absolute;right:calc(100% + 6px);top:17px;width:calc(100% - 48px);height:2px;border-radius:1px;background:var(--c);opacity:.5}
+.tcs small{display:block;margin-top:1px;font-size:12px;font-weight:400;color:var(--mute)}
+.tcy{margin-top:10px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 10%,var(--card));font-size:13.5px;overflow-wrap:anywhere}.tcy.bad{background:color-mix(in srgb,var(--bad) 9%,var(--card))}
+.tcd{margin-top:8px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}.tcd summary{cursor:pointer}.tcd div{margin-top:5px}.tcd div small{margin-right:8px}
+/* DNS: инструкция сворачивается */
+.ddi summary{cursor:pointer;list-style:none}.ddi summary::-webkit-details-marker{display:none}
+.ddi summary h2{display:flex;align-items:center;gap:6px;margin:0}.ddi summary small{font-size:13px;font-weight:500}
+.ddi summary .chev{width:16px;height:16px;margin:0 0 0 auto;color:var(--mute);transform:rotate(90deg);transition:transform .2s}.ddi[open] summary .chev{transform:rotate(-90deg)}
+.ddi[open] summary{margin-bottom:8px}
+/* «Создать»: проверки раскрываются на месте */
+.qck>span:nth-child(2){flex:1}.qck>.chev{width:16px;height:16px;margin:0;color:var(--mute);transform:rotate(90deg);transition:transform .2s}.qck[aria-expanded=true]>.chev{transform:rotate(-90deg)}
+.qmb{padding-top:4px}.qmb .qck{border-top:1px solid var(--line);border-radius:0 0 10px 10px}
+.qcb{padding-left:14px}.qa .qcb button:first-child{border-top:1px solid var(--line)}
+/* Кнопки в карточках — одно правило: на телефоне ряд кнопок занимает всю ширину, на компьютере — по содержимому слева */
+@media (max-width:699px){.card>.btns:not(.snd)>button,.card>.btns:not(.snd)>.btn,.card>.btns:not(.snd)>a.btn{flex:1 1 auto;margin:0}}
+@media (min-width:700px){.card>.btns:not(.snd)>button,.card>.btns:not(.snd)>.btn{flex:none;width:auto}}

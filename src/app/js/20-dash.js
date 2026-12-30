@@ -111,7 +111,8 @@ function dashDraw(s, again, wait) {
   const HP = healthOf(d, hl, ownDown, att.some((x) => !x.s));
   h += dashCover(d, HP, { an, wait, ts: d.health.ts, t: an === 1 ? e(att[0].t) : an ? "Требуют внимания: " + an : st[0] === "ok" ? "Всё в порядке" : e(st[2]), none: st[0] === "none" || d.health.stale ? st[3] : "" });
   if (att.length) {
-    const ar = (x) => '<div class="why"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
+    // Телефон: проблема — одной строкой с главной кнопкой справа; остальное раскрывается нажатием на строку
+    const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
     h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Что исправить</h2>' + att.slice(0, 4).map(ar).join("") +
       (att.length > 4 ? '<details class="attm"><summary>Ещё ' + (att.length - 4) + "</summary>" + att.slice(4).map(ar).join("") + "</details>" : "") + "</div>";
   }
@@ -255,6 +256,10 @@ function dashDraw(s, again, wait) {
   M.querySelectorAll("[data-pu]").forEach((b) => (b.onclick = () => ($("#updcard") ? jump($("#updcard")) : botPage("e/updates", "Обновления"))));
   bindEvFeed(M);
   evLive();
+  M.querySelectorAll(".why").forEach((w) => {
+    const tg = (ev) => { if (wide() || ev.target.closest("button,a")) return; w.classList.toggle("open"); hap("s"); };
+    w.onclick = tg; w.onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === w) tg(ev); };
+  });
   M.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { const x = openSec(b.dataset.show); jump(x || $("#hcard")); }));
   // Карточка состояния ведёт к проблеме: первый раздел проверки с замечаниями
   const stGo = () => {

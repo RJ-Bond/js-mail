@@ -86,12 +86,6 @@
 .qerr{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(245,158,11,.1);font-size:13px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .qerr .muted{font-size:12px}
 .trq{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.trq input{flex:1 1 220px;min-width:0}.trq select{flex:0 0 auto;width:auto}
-.trl{display:flex;flex-direction:column}
-.tri{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
-.tri:first-child{border-top:0}.tri .t{flex:1;min-width:0}
-.trt{flex:none;width:92px;color:var(--mute);font-size:12.5px;padding-top:2px;font-variant-numeric:tabular-nums}
-.tre{flex:none;width:22px;text-align:center}
-.tri.bad .t>div:first-child{color:var(--bad)}.tri.warn .t>div:first-child{color:var(--warn)}
 .rsf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 @media (max-width:600px){.rsf{grid-template-columns:1fr}}
 .rsst{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--tint)}
@@ -220,15 +214,11 @@
 .lnkc.me{background:var(--acc);color:var(--card)}
 .lnkc.me .ico{color:var(--card)}
 /* Где входил: последний вход — плашкой со значком, другие способы — кружками; свежий вход зелёный, старый жёлтый */
-.lgs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
 .lgc{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:99px;background:rgba(127,127,127,.12);color:var(--mute);font-size:12px;line-height:1.35;white-space:nowrap}
 .lgc b{color:var(--ink);font-weight:650}.lgc .ico{width:13px;height:13px;margin:0}
-.lgc .mxi,.lgi .mxi{width:14px;height:14px;vertical-align:0;pointer-events:none}
+.lgc .mxi{width:14px;height:14px;vertical-align:0;pointer-events:none}
 .lgc.on{background:color-mix(in srgb,var(--ok) 13%,var(--card))}.lgc.on .ico{color:var(--ok)}
 .lgc.old{background:color-mix(in srgb,var(--warn) 13%,var(--card))}.lgc.old .ico{color:var(--warn)}
-.lgi{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:50%;background:rgba(127,127,127,.12);color:var(--mute)}
-.lgi .ico{width:13px;height:13px;margin:0}
-.btab .lgs{margin-top:0;flex-wrap:nowrap}.bxs .lgs{justify-content:center}
 /* Карточка ящика: способы входа по времени, соединены линией */
 .lgl{position:relative;margin-top:8px}
 .lgr{position:relative;display:flex;align-items:center;gap:12px;padding:8px 0}
