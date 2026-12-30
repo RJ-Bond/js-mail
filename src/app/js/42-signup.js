@@ -154,7 +154,7 @@ function ownTabs() {
 }
 function setMode(m) {
   MODE = m; sset(SS, "jsm_mode", m); hap("s");
-  $("#ttl").textContent = admMode() ? "Панель сервера" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : appName();
   const tabs = ownTabs();
   setTabs(tabs); hdrX(); fab(admMode());
   setBadge(ME.requests || 0); setUnread(UNREAD || ME.unread || 0);
@@ -171,7 +171,7 @@ const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].incl
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
-  nav.innerHTML = '<div class="sbh">' + (logo ? '<span class="hatw"><img alt="" src="' + logo + '"></span>' : "") + '<div><b>JS Mail</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
+  nav.innerHTML = '<div class="sbh">' + (logo ? '<span class="hatw"><img alt="" src="' + logo + '"></span>' : "") + '<div><b>' + e(appName()) + '</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
     '<i class="tabind"></i>' + sbGroup("srv", adm ? "Сервер" : "Моя почта", tabs.filter((t) => !["adm", "mine", "c_more"].includes(t) && !(adm && t === "setup")).map((t) => tabBtn(t)).join("")) +
     (adm ? sbGroup("cfg", "Настройки", CFGM.map((c) => tabBtn(c[0], c[1])).join("")) + sbGroup("rep", "Отчёты", REP.map((r) => tabBtn(r[0], r[1])).join("")) + tabBtn("c_more", "more") : "") +
     tabs.filter((t) => ["adm", "mine"].includes(t) || (adm && t === "setup")).map((t) => tabBtn(t)).join("") +
@@ -202,7 +202,7 @@ function previewStart(addr, name) {
   pv.innerHTML = ic("eye") + "<span>Как видит <b>" + e(addr) + '</b></span><button id="pvx">Выйти</button>';
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
-  $("#ttl").textContent = "JS Mail";
+  $("#ttl").textContent = appName();
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   setTabs(["my", "prof", "setup"]); hdrX();
   fab(false);
@@ -217,7 +217,7 @@ function previewReg() {
   pv.innerHTML = ic("eye") + '<span>Как видит <b>новый пользователь</b></span><button id="pvx">Выйти</button>';
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
-  $("#ttl").textContent = "JS Mail";
+  $("#ttl").textContent = appName();
   $("#sub").textContent = domsTxt(ME.mdoms);
   $("#tabs").hidden = true;
   fab(false);
@@ -229,7 +229,7 @@ function previewStop() {
   PREVIEW = null;
   $("#pvb").hidden = true;
   $("#tabs").hidden = false;
-  $("#ttl").textContent = admMode() ? "Панель сервера" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : appName();
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   hdrX();
   setTabs(ownTabs());

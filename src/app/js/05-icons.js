@@ -1,5 +1,6 @@
 // ---------- Значки в одном стиле (линейные)
 const IC = {
+  brand: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 12h.01M9.5 8h.01M14.5 7.5h.01"/>',
   cols: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/>',
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
@@ -165,6 +166,9 @@ const ACC = { violet: ["#6366f1", "#a855f7", "#ec4899"], blue: ["#2563eb", "#06b
   amber: ["#d97706", "#f59e0b", "#ef4444"], orange: ["#f97316", "#ef4444", "#f59e0b"], red: ["#e11d48", "#f97316", "#be123c"], pink: ["#ec4899", "#8b5cf6", "#f43f5e"],
   indigo: ["#4338ca", "#6366f1", "#0ea5e9"], graphite: ["#334155", "#64748b", "#0f172a"], xmas: ["#c81e3a", "#e0912f", "#15803d"] };
 const ACCN = { violet: "фиолетовый", blue: "синий", teal: "бирюзовый", green: "зелёный", amber: "янтарный", orange: "оранжевый", red: "красный", pink: "розовый", indigo: "индиго", graphite: "графит", xmas: "новогодний" };
+// Свой бренд (раздел «Ваш бренд»): приёмник вписывает его в страницу до загрузки
+const BRAND = Object.assign({}, window.JSMB);
+const appName = (std) => BRAND.name || std || "JS Mail";
 let PREF = { theme: "", acc: "violet", fs: "", dense: "", onb: 0 };
 const rgba = (h, o) => "rgba(" + parseInt(h.slice(1, 3), 16) + "," + parseInt(h.slice(3, 5), 16) + "," + parseInt(h.slice(5, 7), 16) + "," + o + ")";
 function applyPrefs() {

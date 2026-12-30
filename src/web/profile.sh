@@ -104,8 +104,8 @@ rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ [ВИД [КНОПКА СС�
       | jq -r '.methodResponses[0][1].created.n.id // empty') || true
     [[ -n "$ii" ]] || return 1
   fi
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body "${5:-code}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" --arg ii "$ii" '
-    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg bn "$(brand_name "Почта ${1#*@}")" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body "${5:-code}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" --arg ii "$ii" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: $bn, email: $a}],
        to: [{email: $to}], subject: $sj} + $lb)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: {emailId: "#e", identityId: $ii}}, onSuccessDestroyEmail: ["#s"]}, "1"]]')" >/dev/null 2>&1
 }
@@ -373,8 +373,8 @@ bday_letter() { # АДРЕС ОБРАЩЕНИЕ
 
 Пусть в этом году приходят только хорошие письма, а спам обходит стороной.
 
-Почта $d"
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
+$(brand_name "Почта $d")"
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg bn "$(brand_name "Почта $d")" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
     [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }

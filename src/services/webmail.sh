@@ -75,14 +75,15 @@ EOF
 # Свои настройки Roundcube: русский язык, вход по имени без домена, фильтры (ManageSieve),
 # сертификат Stalwart выписан на почтовый домен, поэтому внутри сети Docker не сверяем имя
 rc_write_config() {
-  local f="$RC_DIR/config/js-mail.php" key=""
+  local f="$RC_DIR/config/js-mail.php" key="" pn
+  pn=$(brand_name "Почта ${MAIL_DOMAIN}"); pn="${pn//\\/}"; pn="${pn//\'/’}"
   [[ -f "$f" ]] && key=$(sed -n "s/^\$config\['des_key'\] = '\([^']*\)';/\1/p" "$f" | head -n 1)
   [[ ${#key} -eq 24 ]] || key=$(head -c 64 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 24)
   cat >"$f.tmp" <<EOF
 <?php
 // Создано js-mail — изменения перезапишутся при обновлении
 \$config['des_key'] = '${key}';
-\$config['product_name'] = 'Почта ${MAIL_DOMAIN}';
+\$config['product_name'] = '${pn}';
 \$config['imap_host'] = 'ssl://stalwart-mail:993';
 \$config['smtp_host'] = 'ssl://stalwart-mail:465';
 \$config['smtp_user'] = '%u';

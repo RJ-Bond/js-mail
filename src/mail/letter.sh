@@ -11,17 +11,27 @@ letter_img() { # ВИД → адрес картинки-шапки или пус
     [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
   done
 }
+# Свой бренд (web/brand.sh): вместо картинки — логотип и название на белом, полоса и кнопка — цвета бренда
+letter_brand() { # → {n, c, l}: название, цвет, адрес логотипа
+  local a c="" l=""
+  a=$(brand_get acc)
+  case "$a" in violet) c="#7c3aed" ;; blue) c="#2563eb" ;; teal) c="#0f766e" ;; green) c="#047857" ;; amber) c="#b45309" ;; orange) c="#c2410c" ;;
+    red) c="#be123c" ;; pink) c="#be185d" ;; indigo) c="#4338ca" ;; graphite) c="#334155" ;; esac
+  if web_on 2>/dev/null && brand_logo_on; then l="https://$MAIL_HOSTNAME/js-mail-app/img/icon-192.png?b=$(brand_get v)"; fi
+  jq -cn --arg n "$(brand_get name)" --arg c "$c" --arg l "$l" '{n: $n, c: $c, l: $l}'
+}
 # letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]] → JSON для Email/set: {bodyValues, textBody, htmlBody}
 # Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
 letter_body() {
   local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" btn2="${6:-}" url2="${7:-}" dom
   dom="${MAIL_DOMAIN:-${MAIL_HOSTNAME#mail.}}"
   jq -cn --arg k "$kind" --arg s "$subj" --arg t "$text" --arg img "$(letter_img "$kind")" --arg dom "$dom" --arg host "${MAIL_HOSTNAME:-}" \
-    --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" '
+    --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" --argjson br "$(letter_brand)" '
     def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
-    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
+    def clr: if $br.c != "" then $br.c else "#7c3aed" end;
+    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:\(clr)\">\(.u)</a>");
     def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐", test: "📬"}[.] // "✉️";
-    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // "#7c3aed";
+    def band: if $br.c != "" and (. == "code" or . == "welcome" or . == "note") then $br.c else {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // clr end;
     def para:
       if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
         capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
@@ -39,14 +49,16 @@ letter_body() {
       "<body style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
       "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
       "<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
-      (if $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
+      (if $br.n != "" or $br.l != "" then "<tr><td style=\"padding:20px 28px\">" + (if $br.l != "" then "<img src=\"\($br.l | esc)\" width=\"44\" height=\"44\" alt=\"\" style=\"display:inline-block;width:44px;height:44px;border:0;vertical-align:middle;margin-right:12px\">" else "" end) +
+          "<span style=\"font-size:19px;font-weight:700;color:#151826;vertical-align:middle\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)</span></td></tr>"
+        elif $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
       "<tr><td style=\"background:\($k | band);padding:18px 28px;color:#ffffff\"><span style=\"font-size:22px;vertical-align:middle\">\($k | ic)</span>" +
       "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
       "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
       ($rest | map(para) | join("")) +
-      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:\(clr);color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
         (if $btn2 != "" and ($url2 | startswith("https://")) then "<a href=\"\($url2 | esc)\" style=\"display:inline-block;margin-left:10px;background:#ffffff;color:#be123c;border:1px solid #fecdd3;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:12px\">\($btn2 | esc)</a>" else "" end) + "</p>" else "" end) +
-      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">Почта \($dom | esc)" +
+      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)" +
       (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
       (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"
     | {bodyValues: {t: {value: $t}, h: {value: .}}, textBody: [{partId: "t", type: "text/plain"}], htmlBody: [{partId: "h", type: "text/html"}]}'

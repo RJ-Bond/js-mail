@@ -275,6 +275,14 @@
   if (P.get("lnkfail")) R.wlogin = () => ({ error: "Неверный адрес или пароль", left: 4, lnk: true });
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
+  // Свой бренд: brand=1 — страница уже с ним (как после hook.js); загрузка картинок — сразу «готово»
+  { let B = P.get("brand") ? { name: "Ромашка", acc: "green", logo: false, v: "1" } : null; if (B) window.JSMB = B;
+    R.adm_brand = (a) => { if (a.op === "set") { window.BRSET = a; B = { name: a.name, acc: a.acc, logo: !!a.logo, v: "2" }; } if (a.op === "reset") B = null; return Object.assign({ brand: B, dom: "example.com", host: "mail.example.com", wm: "rc" }, a.op ? { ok: true, message: "Готово" } : {}); };
+    const X = window.XMLHttpRequest; window.UPS = [];
+    window.XMLHttpRequest = function () { const x = new X(); let up = false; const o0 = x.open, s0 = x.send, h0 = x.setRequestHeader;
+      x.open = function (m, u) { up = /up$/.test(u); if (!up) o0.apply(x, arguments); }; x.setRequestHeader = function () { if (!up) h0.apply(x, arguments); };
+      x.send = function (f) { if (!up) return s0.apply(x, arguments); window.UPS.push(f); setTimeout(() => { Object.defineProperty(x, "status", { value: 200 }); Object.defineProperty(x, "responseText", { value: JSON.stringify({ f: String(window.UPS.length).padStart(32, "a") }) }); x.onload(); }, 20); };
+      return x; }; }
   window.fetch = async (u, o) => {
     const q = JSON.parse((o && o.body) || "{}"), a = q.action || q.pre; window.LOGQ.push(a + (a === "multi" ? ":" + q.args.list.map((x) => x.action).join(",") : ""));
     await new Promise((r) => setTimeout(r, 60));

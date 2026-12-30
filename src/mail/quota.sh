@@ -15,9 +15,9 @@ mail_to_inbox() {
   local box
   box=$(jm_role_box "$1" inbox 2>/dev/null) || return 1
   [[ -n "$box" ]] || return 1
-  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" '
+  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --arg bn "$(brand_name "JS Mail")" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" '
     [["Email/set", {accountId: $a, create: {m: ({mailboxIds: {($b): true}, keywords: {},
-       from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
 # quota_notify_owner АДРЕС ID ЗАНЯТО КВОТА ПРОЦЕНТ — письмо владельцу при 90% и 98%
@@ -70,7 +70,7 @@ quota_notify_owner() {
 • очистите папки «Корзина» и «Спам»;
 • или попросите администратора увеличить размер ящика.
 
-— JS Mail, $MAIL_HOSTNAME"
+— $(brand_name "JS Mail"), $MAIL_HOSTNAME"
   if mail_to_inbox "$id" "$a" "⚠️ Почтовый ящик заполнен на $p%" "$text"; then
     { [[ -r "$QUOTA_STATE" ]] && awk -v a="$a" '$1 != a' "$QUOTA_STATE"; printf '%s %s\n' "$a" "$lv"; } >"$QUOTA_STATE.tmp"
     mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"

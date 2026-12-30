@@ -125,6 +125,30 @@ try {
     const out = await (await post({ sid: "c.wrong", action: "mymails", _h: r3._h }, { Cookie: ck })).json();
     check("чужой вход отпечатком ничего не узнаёт", out.error === "auth", JSON.stringify(out));
   }
+  // Свой бренд: название, логотип и цвет подставлены в настоящую страницу, скрипты по-прежнему разрешены по отпечатку
+  {
+    const get = async (u, h) => { const r = await fetch(base + u, { headers: h || {} }); return { r, t: await r.text() }; };
+    fs.writeFileSync(path.join(sp, "app", "index.html"), fs.readFileSync(path.join(root, "src", "app", "index.html"), "utf8"));
+    const p0 = await get(""), m0 = JSON.parse((await get("manifest.webmanifest")).t);
+    check("без бренда — обычная страница", /<title>JS Mail</.test(p0.t) && !p0.t.includes("JSMB") && m0.short_name === "Почта");
+    const B = path.join(sp, "app", "brand"); fs.mkdirSync(B);
+    for (const f of ["logo", "icon-192", "icon-512", "icon-mask", "icon-apple"]) fs.writeFileSync(path.join(B, f + ".png"), "PNG-" + f);
+    fs.writeFileSync(path.join(B, "brand.json"), JSON.stringify({ name: 'Ро&"$1</script>', acc: "green", v: "ab12", logo: true }));
+    const p1 = await get(""), L = "data:image/png;base64," + Buffer.from("PNG-logo").toString("base64"), n1 = "Ро&#38;&#34;$1&#60;/script&#62;";
+    check("бренд: название везде и безопасно", p1.t.includes("<title>" + n1 + "</title>") && p1.t.includes('<h1 id="ttl">' + n1 + "<") && p1.t.includes('id="splogo"><b>' + n1 + "<") && !p1.t.includes("$1</script>") && !/>JS Mail</.test(p1.t));
+    check("бренд: логотип в шапке и на вкладке", p1.t.split(L).length === 3 && p1.t.includes("img/icon-apple.png?b=ab12") && p1.t.includes('content="#047857"'));
+    const c1 = p1.r.headers.get("content-security-policy"), ss = [...p1.t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => x[1]);
+    check("бренд: все скрипты страницы разрешены", ss.length >= 4 && ss.every((x) => c1.includes(sh(x))), String(ss.length));
+    const p2 = await get("", { "X-JSM-Root": "1" });
+    check("бренд: и со своего адреса панели", p2.t.includes('<base href="/js-mail-app/">') && p2.t.includes(n1) && p2.r.headers.get("etag") !== p0.r.headers.get("etag"));
+    const m1 = JSON.parse((await get("manifest.webmanifest")).t), sw = (await get("sw.js")).t;
+    check("бренд: описание приложения", m1.name === 'Ро&"$1</script>' && m1.theme_color === "#047857" && m1.icons.every((x) => x.src.endsWith("?b=ab12")));
+    let okSw = true; try { new Function(sw); } catch (e) { okSw = false; }
+    check("бренд: помощник уведомлений", okSw && sw.includes("img/icon-192.png?b=ab12") && !sw.includes("'JS Mail'"));
+    check("бренд: значок отдаётся свой", (await get("img/icon-192.png?b=ab12")).t === "PNG-icon-192");
+    fs.rmSync(B, { recursive: true }); const p3 = await get("");
+    check("бренд убран — снова обычная страница", p3.t === p0.t);
+  }
 } catch (e) {
   fails++; console.log("  ✘ ошибка теста: " + (e && e.stack || e));
 } finally {

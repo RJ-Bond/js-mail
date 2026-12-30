@@ -91,7 +91,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { if (PREF.skin === "oled" && b.dataset.th !== "dark") PREF.skin = ""; set("theme", b.dataset.th); }));
   skinBind(M, set);
   M.querySelectorAll("[data-ac]").forEach((b) => {
-    b.onclick = () => set("acc", b.dataset.ac);
+    b.onclick = () => { PREF.acc1 = 1; set("acc", b.dataset.ac); };
     // Наведение — название цвета в подписи
     const L = M.querySelector(".acn");
     b.onmouseenter = () => { if (L) L.textContent = ACCN[b.dataset.ac]; };

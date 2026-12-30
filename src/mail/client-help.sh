@@ -82,7 +82,7 @@ $(mobileconfig_dav "$a" "$p" "$id")
   <key>PayloadDescription</key><string>Настройка почты $(h "$a") (сервер $MAIL_HOSTNAME)</string>
   <key>PayloadDisplayName</key><string>Почта $(h "$a")</string>
   <key>PayloadIdentifier</key><string>$id</string>
-  <key>PayloadOrganization</key><string>$MAIL_HOSTNAME</string>
+  <key>PayloadOrganization</key><string>$(h "$(brand_name "$MAIL_HOSTNAME")")</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
   <key>PayloadUUID</key><string>$u2</string>

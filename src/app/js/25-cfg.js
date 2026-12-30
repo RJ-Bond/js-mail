@@ -16,6 +16,7 @@ const CFG = [
   ["c_access", "userp", "Доступ", "e/people", "администраторы бота, оповещения"],
   ["c_wm", "in", "Веб-почта", "", "Roundcube или Nextcloud", "c_mail"],
   ["c_server", "server", "Сервер", "e/sec:server", "диск, перезагрузка, состояние"],
+  ["c_brand", "brand", "Ваш бренд", "", "логотип, название и цвет"],
 ];
 const CFGM = CFG.filter((c) => !c[5]), cfgKids = (k) => CFG.filter((c) => c[5] === k);
 const cfgSec = (id) => (HLD && HLD.sections ? (HLD.sections.find((x) => x.id === id) || { items: [] }).items : []);
@@ -164,6 +165,7 @@ const CFGROW = { c_server: [[/^e\/(wmst|nc)$/, "веб-почта: состоя�
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
+  if (k === "c_brand") return vBrand();
   const T = TAB, kids = cfgKids(k);
   const [d, , bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet(), k === "c_dns" ? call("boxes") : null]);
   if (TAB !== T) return;
@@ -232,7 +234,7 @@ async function vCfgMore() {
   if (TAB !== T) return;
   if (d) DASHD = d;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
-  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
+  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access", "c_brand"]]];
   $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
     G.map((g) => grp(g[0], g[1].map((k) => tile(CFG.find((c) => c[0] === k))).join(""))).join("") +
     grp("Отчёты", REP.map((r) => cfgTile(r[0], r[1], r[2], none, { r_stats: "кто сколько пишет", r_trace: "что стало с письмом", r_audit: "кто что менял" }[r[0]])).join("") + cfgTile("ntf_", "bell", "Уведомления", ["mute", "", NOTU || 0, ""], NOTU ? "новых: " + NOTU : "то же, что в MAX"));

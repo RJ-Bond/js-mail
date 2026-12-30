@@ -336,10 +336,54 @@ setInterval(() => {
     try { m = JSON.parse(fs.readFileSync(SP + '/push-out/' + f, 'utf8')); } catch (e) { /* испорчен */ }
     try { fs.unlinkSync(SP + '/push-out/' + f); } catch (e) { /* уже удалён */ }
     if (!m || !key) continue;
-    const pl = JSON.stringify({ title: String(m.title || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
+    const pl = JSON.stringify({ title: String(m.title || (brand() || {}).name || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
     for (const [file, s] of subs) if (s && s.endpoint && s.keys) pushOne(s, pl, key, pub, String(m.sub || 'mailto:postmaster@localhost'), file);
   }
 }, 4e3);
+
+// Свой бренд (web/brand.sh): название, цвет и логотип подставляются в страницу здесь, до отправки, — старые не мелькают.
+// Файла нет или он испорчен — обычный вид
+const BDIR = SP + '/app/brand/';
+const BCLR = { violet: ['#7c3aed', '#a855f7'], blue: ['#2563eb', '#06b6d4'], teal: ['#0f766e', '#06b6d4'], green: ['#047857', '#22c55e'], amber: ['#b45309', '#f59e0b'], orange: ['#c2410c', '#ef4444'],
+  red: ['#be123c', '#f97316'], pink: ['#be185d', '#8b5cf6'], indigo: ['#4338ca', '#6366f1'], graphite: ['#334155', '#64748b'] };
+let BRND = { key: '', b: null };
+function brand() {
+  let st;
+  try { st = fs.statSync(BDIR + 'brand.json'); } catch (e) { BRND = { key: '', b: null }; return null; }
+  const key = st.mtimeMs + ':' + st.size + ':' + st.ino;
+  if (BRND.key === key) return BRND.b;
+  let b = null;
+  try {
+    const j = JSON.parse(fs.readFileSync(BDIR + 'brand.json', 'utf8'));
+    const v = /^[a-f0-9]{1,16}$/.test(j.v) ? j.v : '0', acc = BCLR[j.acc] ? j.acc : '';
+    b = { name: String(j.name || '').slice(0, 30), acc, v, img: '', clr: BCLR[acc || 'violet'] };
+    if (j.logo) b.img = 'data:image/png;base64,' + fs.readFileSync(BDIR + 'logo.png').toString('base64');
+  } catch (e) { b = null; }
+  BRND = { key, b };
+  return b;
+}
+const hesc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const ICRE = /img\/icon-(?:192|512|mask|apple)\.png/g;
+const brandIcons = (s, b) => (b && b.img ? s.replace(ICRE, (m) => m + '?b=' + b.v) : s);
+function brandPage(html, b) {
+  if (!b) return html;
+  const n = hesc(b.name), J = JSON.stringify({ name: b.name, acc: b.acc, logo: !!b.img }).replace(/</g, '\\u003c');
+  html = brandIcons(html, b);
+  if (b.img) {
+    // Логотип встроен в страницу дважды: значок вкладки и шапка (заставка берёт его из шапки)
+    html = html.replace(/(<link rel="icon" href=")data:[^"]+"/, (m, a) => a + b.img + '"').replace(/(<img class="logo"[^>]* src=")data:[^"]+"/, (m, a) => a + b.img + '"')
+      .replace(/(<meta property="og:image" content="[^"]*\/)img\/og\.jpg"/, (m, a) => a + 'img/icon-512.png?b=' + b.v + '"')
+      .replace('<meta property="og:image:width" content="1200">', '<meta property="og:image:width" content="512">').replace('<meta property="og:image:height" content="630">', '<meta property="og:image:height" content="512">')
+      .replace('content="summary_large_image"', 'content="summary"');
+  }
+  if (b.name) {
+    html = html.replace(/<title>[^<]*<\/title>/, () => '<title>' + n + '</title>').replace(/(<meta property="og:title" content=")[^"]*"/, (m, a) => a + n + '"')
+      .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, (m, a) => a + n + '"')
+      .replace(/(<h1 id="ttl">)[^<]*/, (m, a) => a + n).replace(/(<img alt="" id="splogo"><b>)[^<]*/, (m, a) => a + n);
+  }
+  if (b.acc) html = html.replace(/(<meta name="theme-color" content=")[^"]*"/, (m, a) => a + b.clr[0] + '"').replace('<div id="splash">', () => '<div id="splash" style="--acc:' + b.clr[0] + ';--acc2:' + b.clr[1] + ';--glow:' + b.clr[0] + '73">');
+  return html.replace('<head>', () => '<head><script>window.JSMB=' + J + '</script>');
+}
 
 const MANIFEST = JSON.stringify({
   name: 'JS Mail — почта', short_name: 'Почта', lang: 'ru', start_url: APP, scope: APP, display: 'standalone',
@@ -380,6 +424,8 @@ self.addEventListener('notificationclick', (e) => {
   const u = (e.notification.data && e.notification.data.u) || APP;
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => { if (l[0]) { l[0].focus(); if (u !== APP) l[0].postMessage({ go: u }); return null; } return self.clients.openWindow(u); }));
 });`;
+// Свои значки: версия стоит прямо в адресе, поэтому старые из кэша не берутся; название — в заголовке уведомления
+const brandSw = (b) => { const s = brandIcons(SW, b); return b && b.name ? s.replace("d.title || 'JS Mail'", () => 'd.title || ' + JSON.stringify(b.name)) : s; };
 // Публичная страница состояния: без входа, данные — status.json (пишет js-mail status-page --cron)
 const STATUS_PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Состояние почты</title><meta name="robots" content="noindex"><link rel="icon" href="img/icon-192.png"><style>
@@ -436,10 +482,10 @@ http.createServer((req, res) => {
       // Страница больше мегабайта: отдаём сжатой (Brotli, если браузер умеет, — на четверть легче gzip) и с ETag — повторное открытие получает «304, не изменилась»
       let st;
       try { st = fs.statSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-      const key = st.mtimeMs + ':' + st.size;
+      const bd = brand(), key = st.mtimeMs + ':' + st.size + '|' + BRND.key;
       if (!PAGE || PAGE.key !== key) {
         let html;
-        try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
+        try { html = Buffer.from(brandPage(fs.readFileSync(SP + '/app/index.html', 'utf8'), bd)); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
         PAGE = { key, html, csp: cspFor(String(html)), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
@@ -463,6 +509,12 @@ http.createServer((req, res) => {
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'POST' && rest === 'up') return upload(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
+    // Значок приложения — свой, если администратор загрузил логотип
+    const bi = req.method === 'GET' && /^img\/(icon-(?:192|512|mask|apple)\.png)$/.exec(rest), bb = bi && brand();
+    if (bb && bb.img)
+      return fs.readFile(BDIR + bi[1], (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
+    // Обычный значок JS Mail — для кнопки «Убрать» в разделе «Ваш бренд»
+    if (req.method === 'GET' && rest === 'img/std-192.png') return fs.readFile(SP + '/app/img/icon-192.png', (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
     // Страница состояния — без входа; выключена администратором — status.json нет, страница 404
@@ -477,8 +529,13 @@ http.createServer((req, res) => {
     if (req.method === 'GET' && rest === 'security.txt')
       return fs.readFile(SP + '/app/security.txt', (er, d) => (er ? text(res, 404, 'Not found') : send(res, 200, 'text/plain; charset=utf-8', String(d).trimEnd() + '\nExpires: ' + new Date(Date.now() + 180 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z') + '\n', { 'Cache-Control': 'public, max-age=86400' })));
     // Установка как приложения (PWA): описание и фоновый помощник
-    if (req.method === 'GET' && rest === 'manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, { 'Cache-Control': 'public, max-age=3600' });
-    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', SW, { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
+    if (req.method === 'GET' && rest === 'manifest.webmanifest') {
+      const b = brand();
+      let m = brandIcons(MANIFEST, b);
+      if (b) { m = JSON.parse(m); if (b.name) { m.name = b.name; m.short_name = b.name; } if (b.acc) m.theme_color = b.clr[0]; m = JSON.stringify(m); }
+      return send(res, 200, 'application/manifest+json', m, { 'Cache-Control': 'public, max-age=3600' });
+    }
+    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', brandSw(brand()), { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
     // Логотип в подписи письма: открывается у получателей, поэтому без входа и надолго в кэше
     if (req.method === 'GET' && /^sig\/[a-f0-9]{24}\.png$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=31536000, immutable' })));

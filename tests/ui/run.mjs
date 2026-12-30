@@ -36,6 +36,7 @@ writeFileSync(join(OUT, "app.html"), html);
 // Рисунки пустых экранов — как на сервере, в img/
 cpSync(join(HERE, "..", "..", "assets", "app"), join(OUT, "img"), { recursive: true });
 cpSync(join(HERE, "..", "..", "assets", "app", "mail-welcome.jpg"), join(OUT, "img", "nw-0123456789abcdef01234567.jpg"));
+cpSync(join(HERE, "..", "..", "assets", "app", "icon-192.png"), join(OUT, "img", "std-192.png"));
 // Версия в моке — текущая из src/core/constants.sh (чтобы скриншоты в docs не показывали старую)
 const JSV = (/^JS_VERSION="([^"]+)"/m.exec(readFileSync(join(HERE, "..", "..", "src", "core", "constants.sh"), "utf8")) || [, "1.0.0"])[1];
 writeFileSync(join(OUT, "mock.js"), readFileSync(join(HERE, "mock.js"), "utf8").replace(/__JSV__/g, JSV));
@@ -43,6 +44,7 @@ const PAGE = pathToFileURL(join(OUT, "app.html")).href;
 
 // Экраны: [имя, параметры адреса, ширина, высота, действие после загрузки]
 const W = [390, 844], D = [1366, 900];
+const BRPICK = '; await new Promise((r) => setTimeout(r, 1200)); { const c = document.createElement("canvas"); c.width = 700; c.height = 600; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 700, 600); x.fillStyle = "#16a34a"; for (let i = 0; i < 6; i++) { x.beginPath(); x.ellipse(350 + 110 * Math.cos(i * 1.047), 300 + 110 * Math.sin(i * 1.047), 95, 62, i * 1.047, 0, 7); x.fill(); } x.fillStyle = "#fff"; x.beginPath(); x.arc(350, 300, 60, 0, 7); x.fill(); const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95)), t = new DataTransfer(); t.items.add(new File([b], "romashka.jpg", { type: "image/jpeg" })); const f = document.querySelector("#bzf"); f.files = t.files; f.dispatchEvent(new Event("change")); await new Promise((r) => setTimeout(r, 900)); const n = document.querySelector("#bznm"); n.value = "Ромашка"; n.dispatchEvent(new Event("input")); await new Promise((r) => setTimeout(r, 300)); if (!document.querySelector("[data-tg=bzcut]") || !document.querySelector("[data-tg=bzcut]").checked) throw new Error("белый фон не убран"); if (!document.querySelector("[data-bc=green]").classList.contains("on")) throw new Error("цвет не подобран"); }';
 const A = (v) => `__mode("adm"); __go("${v}")`, U = (v) => `__mode(""); __go("${v}")`;
 const SC = [
   ["adm-cfg", "", D, A("c_backup")], ["adm-cfg-dns", "", D, A("c_dns")], ["adm-cfg-m", "", W, A("c_more")], ["adm-cfg-upd-m", "", W, A("c_upd")],
@@ -65,6 +67,11 @@ const SC = [
   ["adm-shared", "", D, A("boxes") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-sh]").click()'],
   ["adm-domq", "", W, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-dom]").click()'],
   ["adm-dns", "", D, A("c_dns") + '; await new Promise((r) => setTimeout(r, 1200)); document.querySelector("[data-ddns]").click(); await new Promise((r) => setTimeout(r, 900))'],
+  // Свой бренд: логотип с белым фоном — фон убран, цвет подобран, пять значков нужного размера, вид сменился сразу
+  ["adm-brand", "", D, A("c_brand") + "; await new Promise((r) => setTimeout(r, 1200))"], ["adm-brand-m", "", W, A("c_brand") + "; await new Promise((r) => setTimeout(r, 1200))"],
+  ["adm-brand-pick", "", [1440, 1000], A("c_brand") + BRPICK], ["adm-brand-pick-m", "theme=dark", W, A("c_brand") + BRPICK + '; document.querySelector("#bzd").scrollIntoView()'],
+  ["adm-brand-save", "", D, A("c_brand") + BRPICK + '; document.querySelector("#bzgo").click(); await new Promise((r) => setTimeout(r, 2500)); const a = window.BRSET; if (!a || a.name !== "Ромашка" || a.acc !== "green" || Object.keys(a.logo).length !== 5) throw new Error("ушло не то: " + JSON.stringify(a)); const S = []; for (const f of window.UPS) { const b = await createImageBitmap(f); S.push(b.width); } if (S.join() !== "192,192,512,512,180") throw new Error("размеры значков: " + S); if (!/Ромашка/.test(document.querySelector(".sbh b").textContent)) throw new Error("меню со старым названием"); if (!document.querySelector("#hd .logo").src.startsWith("data:image/png")) throw new Error("старый логотип"); if (getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() !== "#047857") throw new Error("цвет не сменился")'],
+  ["adm-brand-on", "brand=1&theme=dark", D, A("c_brand") + "; await new Promise((r) => setTimeout(r, 1200))"], ["login-brand", "s=login&brand=1", D, ""], ["login-brand-m", "s=login&brand=1", W, ""],
   ["adm-webhost", "", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-act=adr]").click(); await new Promise((r) => setTimeout(r, 1400)); document.querySelector(".whc").scrollIntoView()'],
   ["adm-webhost-m", "", W, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-act=adr]").click(); await new Promise((r) => setTimeout(r, 1400)); document.querySelector(".whc").scrollIntoView()'],
   ["adm-webhost-on", "wh=on", D, A("c_access") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-act=adr]").click(); await new Promise((r) => setTimeout(r, 1200)); document.querySelector(".whc").scrollIntoView()'],
@@ -78,6 +85,7 @@ const SC = [
   // «Пользователи»: не только MAX — и с сайта, и созданные вручную; строка открывает ящик
   ["adm-users-all", "", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-pt=users]").click(); const o = document.querySelectorAll("[data-ob]"); if (o.length !== 2 || !/с сайта/.test(o[0].textContent) || !/вручную/.test(o[1].textContent)) throw new Error("нет пользователей без MAX")'],
   ["adm-users-open", "", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-pt=users]").click(); document.querySelector("[data-ob]").click(); await new Promise((r) => setTimeout(r, 900)); if (!document.querySelector(".modal, .page")) throw new Error("ящик не открылся")'],
+  ["en-brand", "lang=en&brand=1", W, A("c_brand") + BRPICK], ["en-brand-d", "lang=en", D, A("c_brand") + "; await new Promise((r) => setTimeout(r, 1200))"],
   ["en-users-all", "lang=en", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-pt=users]").click()'],
   // Приглашение на несколько доменов: форма с галочками и выбор домена при регистрации
   ["adm-invite-m", "", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); document.querySelector("[data-pt=inv]").click(); const b = document.querySelectorAll("#invform [data-ivd]"); if (b.length < 2) throw new Error("нет выбора доменов"); b[1].click(); if (document.querySelectorAll("#invform .ivd.on").length !== 1) throw new Error("галочка не снялась"); b[1].click(); document.querySelector("#invform").scrollIntoView({block: "center"})'],

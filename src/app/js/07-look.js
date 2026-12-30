@@ -14,7 +14,8 @@ const ACCX = { blue: ["#2563eb", "#60a5fa", "#2563eb"], teal: ["#0f766e", "#2dd4
 const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты", winter: "Зимний лес" };
 // Новогодние тема, цвет и фон видны только в зимнем режиме; кончился — у человека его прежнее оформление
 const effSkin = () => (PREF.skin === "ny" && !festNY() ? PREF.skin0 || "" : PREF.skin || "");
-const effAcc = () => (PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc);
+// Свой цвет человек не выбирал — цвет бренда; acc1 — отметка, что фиолетовый выбран нарочно
+const effAcc = () => { const a = PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc; return a === "violet" && !PREF.acc1 && ACC[BRAND.acc] ? BRAND.acc : a; };
 const effBg = () => (PREF.bg === "winter" && !festNY() ? PREF.bg0 || "" : BGN[PREF.bg] ? PREF.bg || "" : "");
 function applySkin(dk) {
   const r = document.documentElement, s = SKIN[effSkin()], v = s && (dk ? s.d : s.l || null);

@@ -7,7 +7,8 @@ SIG_TPL="$BASE_DIR/sig-tpl.json"
 # data:image/png;base64,… → адрес картинки (печатает URL)
 sig_logo_put() { # DATA_URL
   local t f h
-  [[ "$1" =~ ^data:image/png\;base64,([A-Za-z0-9+/=]{20,90000})$ ]] || { echo "Логотип — картинка PNG до 60 КБ"; return 1; }
+  # Длину проверяем отдельно: счётчик больше 32767 в регулярном выражении bash не понимает, и отказ был всегда
+  (( ${#1} <= 90000 )) && [[ "$1" =~ ^data:image/png\;base64,([A-Za-z0-9+/]+=*)$ ]] || { echo "Логотип — картинка PNG до 60 КБ"; return 1; }
   t=$(mktemp) || return 1
   base64 -d <<<"${BASH_REMATCH[1]}" >"$t" 2>/dev/null || { rm -f "$t"; echo "Картинка повреждена"; return 1; }
   if [[ "$(head -c 8 "$t" | od -An -tx1 | tr -d ' \n')" != 89504e470d0a1a0a ]] || (( $(stat -c %s "$t") > 61440 )); then

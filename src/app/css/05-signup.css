@@ -58,7 +58,7 @@
   @keyframes axf{50%{transform:translate(14px,-18px) scale(1.06)}}
   .axin{position:relative;padding:44px 44px 36px;height:100%;display:flex;flex-direction:column;gap:26px}
   .axb{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.16);font-size:13px;font-weight:600;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  .axb .ico{width:15px;height:15px;margin:0}
+  .axb .ico{width:15px;height:15px;margin:0}.axb img{width:22px;height:22px;border-radius:5px}
   .authx h2{font-size:36px;line-height:1.1;letter-spacing:-.03em;font-weight:800;margin:0;color:#fff;text-transform:none}
   .axf{display:flex;flex-direction:column;gap:14px}
   .axf>div{display:flex;gap:12px;align-items:center}

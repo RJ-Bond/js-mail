@@ -39,6 +39,7 @@
 @@include web/secure.sh
 @@include web/shared.sh
 @@include web/sig.sh
+@@include web/brand.sh
 @@include web/profile.sh
 @@include bot/user.sh
 @@include bot/admin-users.sh

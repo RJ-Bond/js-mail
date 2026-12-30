@@ -58,8 +58,8 @@ mb_welcome() { # АДРЕС ИМЯ
 Если что-то не получается — «Написать админу» на экране «Мой ящик».
 
 Хорошей почты!"
-  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body welcome "Добро пожаловать в почту!" "$tx")" '
+  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg bn "$(brand_name "Почта ${1#*@}")" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body welcome "Добро пожаловать в почту!" "$tx")" '
     [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 

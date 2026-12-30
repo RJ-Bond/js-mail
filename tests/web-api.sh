@@ -225,6 +225,22 @@ r=$(web_api "$(qa adm_mb "$(jq -cn --arg a "$B2" '{op: "del", addr: $a, typed: $
 MB_RES_CACHE=0; [[ -z "$(mb_resolve "$B2")" ]] && echo "  ✔ ящика больше нет" || { echo "  ✖ ящик остался"; FAILS=$(( FAILS + 1 )); }; N=$(( N + 1 ))
 export MB_RES_CACHE=1
 
+# Свой бренд: название, цвет и логотип; картинку берём только у того, кто её загрузил, и нужного размера
+br_png() { # РАЗМЕР [ВЛАДЕЛЕЦ] → имя файла в hook/up; серверу хватает заголовка PNG
+  local t x; t=$(openssl rand -hex 16); x=$(printf '\\x%02x\\x%02x' $(( $1 / 256 )) $(( $1 % 256 ))); mkdir -p "$HOOK_DIR/up"
+  { printf '\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR'; printf '%b' "\\x00\\x00$x\\x00\\x00$x"; head -c 200 /dev/zero; } >"$HOOK_DIR/up/$t"
+  jq -cn --arg o "${2:-$U}" '{o: $o}' >"$HOOK_DIR/up/$t.meta"; echo "$t"
+}
+br_args() { jq -cn --arg a "$(br_png "$1" "${2:-}")" --arg b "$(br_png 192)" --arg c "$(br_png 512)" --arg d "$(br_png 512)" --arg f "$(br_png 180)" '{op: "set", name: " Ромашка <b> ", acc: "green", logo: {logo: $a, "icon-192": $b, "icon-512": $c, "icon-mask": $d, "icon-apple": $f}}'; }
+r=$(web_api "$(qa adm_brand)" 2>/dev/null); check "бренд: пока обычный вид" '.brand == null' "$r"
+r=$(web_api "$(qa adm_brand "$(br_args 192 999)")" 2>/dev/null); check "бренд: чужая картинка — отказ" '.error | test("ещё раз")' "$r"
+r=$(web_api "$(qa adm_brand "$(br_args 100)")" 2>/dev/null); check "бренд: не тот размер — отказ" '.error | test("размер")' "$r"
+r=$(web_api "$(qa adm_brand "$(br_args 192)")" 2>/dev/null); check "бренд сохранён, название очищено" '.ok == true and .brand.name == "Ромашка b" and .brand.acc == "green" and .brand.logo == true' "$r"
+r=$(letter_body code "Код" "Привет" | jq -c '{h: .bodyValues.h.value}'); check "письмо — с названием и цветом бренда" '(.h | contains("Ромашка b")) and (.h | contains("#047857"))' "$r"
+r=$(web_api "$(qa adm_brand '{"op":"set","name":"Лютик","acc":"","logo":"keep"}')" 2>/dev/null); check "бренд: новое название, логотип прежний" '.brand.name == "Лютик" and .brand.logo == true and .brand.acc == ""' "$r"
+r=$(web_api "$(qa adm_brand '{"op":"reset"}')" 2>/dev/null); check "бренд убран" '.ok == true and .brand == null' "$r"
+r=$(sig_logo_put "data:image/png;base64,$(base64 -w0 "$HOOK_DIR/up/$(br_png 64)")"); check "логотип подписи принимается" 'test("/sig/[a-f0-9]{24}\\.png$")' "$(jq -Rn --arg x "$r" '$x')"
+
 # «Это вы?» после входа с нового места: страница по ссылке и карточка в «Мой ящик»
 c=$(lc_new "$A" 203.0.113.77 "CI Net" imap)
 r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c}')"); check "ссылка из письма: данные входа" '.ip == "203.0.113.77" and .st == "new" and (.ln | test("IMAP"))' "$r"

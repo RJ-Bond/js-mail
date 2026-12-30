@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.92"
+JS_VERSION="1.36.93"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -2069,14 +2069,15 @@ EOF
 # Свои настройки Roundcube: русский язык, вход по имени без домена, фильтры (ManageSieve),
 # сертификат Stalwart выписан на почтовый домен, поэтому внутри сети Docker не сверяем имя
 rc_write_config() {
-  local f="$RC_DIR/config/js-mail.php" key=""
+  local f="$RC_DIR/config/js-mail.php" key="" pn
+  pn=$(brand_name "Почта ${MAIL_DOMAIN}"); pn="${pn//\\/}"; pn="${pn//\'/’}"
   [[ -f "$f" ]] && key=$(sed -n "s/^\$config\['des_key'\] = '\([^']*\)';/\1/p" "$f" | head -n 1)
   [[ ${#key} -eq 24 ]] || key=$(head -c 64 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 24)
   cat >"$f.tmp" <<EOF
 <?php
 // Создано js-mail — изменения перезапишутся при обновлении
 \$config['des_key'] = '${key}';
-\$config['product_name'] = 'Почта ${MAIL_DOMAIN}';
+\$config['product_name'] = '${pn}';
 \$config['imap_host'] = 'ssl://stalwart-mail:993';
 \$config['smtp_host'] = 'ssl://stalwart-mail:465';
 \$config['smtp_user'] = '%u';
@@ -4928,7 +4929,7 @@ $(mobileconfig_dav "$a" "$p" "$id")
   <key>PayloadDescription</key><string>Настройка почты $(h "$a") (сервер $MAIL_HOSTNAME)</string>
   <key>PayloadDisplayName</key><string>Почта $(h "$a")</string>
   <key>PayloadIdentifier</key><string>$id</string>
-  <key>PayloadOrganization</key><string>$MAIL_HOSTNAME</string>
+  <key>PayloadOrganization</key><string>$(h "$(brand_name "$MAIL_HOSTNAME")")</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
   <key>PayloadUUID</key><string>$u2</string>
@@ -6247,7 +6248,7 @@ body:has(#tabs[hidden]){--sbw:0px}
   @keyframes axf{50%{transform:translate(14px,-18px) scale(1.06)}}
   .axin{position:relative;padding:44px 44px 36px;height:100%;display:flex;flex-direction:column;gap:26px}
   .axb{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.16);font-size:13px;font-weight:600;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  .axb .ico{width:15px;height:15px;margin:0}
+  .axb .ico{width:15px;height:15px;margin:0}.axb img{width:22px;height:22px;border-radius:5px}
   .authx h2{font-size:36px;line-height:1.1;letter-spacing:-.03em;font-weight:800;margin:0;color:#fff;text-transform:none}
   .axf{display:flex;flex-direction:column;gap:14px}
   .axf>div{display:flex;gap:12px;align-items:center}
@@ -9057,6 +9058,58 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 .ubb .ico{width:15px;height:15px}@media (max-width:899px){.ubb{flex:none;width:40px;height:40px;padding:0;justify-content:center}.ubb .ico{margin:0}.ubb span{display:none}}
 @media (max-width:899px){.lgd>summary,.qli>summary{gap:9px}.lgbd,.qbd{margin-left:39px}}
 .uhn{margin-top:10px;font-size:13px}
+/* «Ваш бренд»: предпросмотр — на фоне в цветах бренда, настройки — рядом */
+.bzg{display:grid;gap:16px}
+.bzs{--b1:#7c3aed;--b2:#a855f7;--b3:#ec4899;--pb:#f4f4fb;--pc:#fff;--pi:#151826;--pm:#5d6377;--pl:rgba(20,24,50,.1);position:relative;overflow:hidden;border-radius:26px;padding:18px 0 22px;color:#fff;background:linear-gradient(150deg,var(--b1),color-mix(in srgb,var(--b1) 72%,#0b1020));isolation:isolate}
+.bzs[data-t=d]{--pb:#0f1117;--pc:#1a1e29;--pi:#eceef5;--pm:#a3a9bb;--pl:rgba(255,255,255,.12)}
+.bzsw{position:absolute;inset:0;z-index:-1}
+.bzsw i{position:absolute;width:70%;aspect-ratio:1;border-radius:50%;filter:blur(50px);opacity:.55;background:var(--b2);right:-22%;top:-38%}.bzsw i+i{background:var(--b3);opacity:.32;left:-25%;right:auto;top:auto;bottom:-55%}
+.bzsh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px 16px}
+.bzsp{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.bzsp .ico{width:17px;height:17px;margin:0}
+.bztt{display:flex;padding:3px;border-radius:12px;background:rgba(0,0,0,.28)}
+.bztt button{width:36px;height:30px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:none;box-shadow:none;color:#fff}.bztt button.on{background:#fff;color:#151826}.bztt .ico{width:16px;height:16px;margin:0}
+.bzvs{display:flex;gap:16px;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 24px 10px;scrollbar-width:none}.bzvs::-webkit-scrollbar{display:none}
+.bzvs>div{flex:none;scroll-snap-align:center;box-shadow:0 24px 50px -22px rgba(0,0,0,.55);color:var(--pi)}
+.bzl{object-fit:contain}
+.bzn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bzbt{display:flex;align-items:center;justify-content:center;height:36px;border-radius:11px;background:var(--b1);color:#fff;font-size:13.5px;font-weight:700}
+.bzw{width:min(300px,78vw);border-radius:16px;overflow:hidden;background:var(--pb)}
+.bzwb{display:flex;align-items:flex-end;gap:6px;height:34px;padding:0 12px;background:color-mix(in srgb,var(--pi) 9%,var(--pb))}.bzwb>i{width:9px;height:9px;margin-bottom:12px;border-radius:50%;background:#ff5f57}.bzwb>i:nth-child(2){background:#febc2e}.bzwb>i:nth-child(3){background:#28c840}
+.bzwt{display:flex;align-items:center;gap:7px;min-width:0;max-width:180px;height:27px;margin-left:8px;padding:0 12px;border-radius:9px 9px 0 0;background:var(--pc);font-size:11.5px;font-weight:600}.bzwt img{width:15px;height:15px}
+.bzwu{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--pc);border-bottom:1px solid var(--pl);font-size:11.5px;color:var(--pm);overflow:hidden;white-space:nowrap}.bzwu .ico{width:11px;height:11px;margin:0;flex:none}
+.bzwi{display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:20px 24px 24px;text-align:center}
+.bzwi>img{width:58px;height:58px;margin:0 auto}.bzwi>b{font-size:19px;font-weight:800;letter-spacing:-.02em}.bzwi>small{margin:-6px 0 4px;font-size:12px;color:var(--pm)}
+.bzf0{display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:10px;background:var(--pc);box-shadow:inset 0 0 0 1px var(--pl);font-size:12px;color:var(--pm);overflow:hidden;white-space:nowrap}.bzf0 .ico{width:14px;height:14px;margin:0;flex:none}
+.bzp{width:176px;padding:6px;border-radius:32px;background:#0a0c12}
+.bzps{height:318px;padding:9px 11px;border-radius:26px;overflow:hidden;background:linear-gradient(170deg,color-mix(in srgb,var(--b2) 32%,var(--pb)),var(--pb))}
+.bzpt{display:flex;justify-content:space-between;align-items:center;padding:0 7px 10px;font-size:10.5px;font-weight:700}.bzpt i{width:16px;height:8px;border-radius:3px;background:currentColor}
+.bzpn{display:flex;align-items:center;gap:8px;padding:9px;border-radius:14px;background:var(--pc);box-shadow:0 8px 18px -12px rgba(0,0,0,.5)}.bzpn img{width:26px;height:26px;flex:none}.bzpn div{flex:1;min-width:0}.bzpn b,.bzpn small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;line-height:1.35}.bzpn small,.bzpn em{color:var(--pm)}.bzpn em{align-self:flex-start;font-size:8.5px;font-style:normal}
+.bzpg{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 9px;margin-top:20px}
+.bzpg span{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}.bzpg i{width:40px;height:40px;border-radius:11px;background:color-mix(in srgb,var(--pi) 13%,var(--pb))}.bzpg u{width:26px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--pi) 18%,var(--pb));text-decoration:none}
+.bzpg .me img{width:40px;height:40px;border-radius:11px;box-shadow:0 0 0 3px color-mix(in srgb,var(--b1) 45%,transparent)}.bzpg .me u{width:auto;max-width:54px;height:auto;margin:-1px 0 -3px;background:none;font-size:9.5px;font-weight:600;line-height:1.2}
+.bzm{width:min(270px,74vw);border-radius:16px;overflow:hidden;background:#fff;color:#151826!important}
+.bzmh{display:flex;align-items:center;gap:10px;padding:14px 18px}.bzmh img{width:32px;height:32px;flex:none}.bzmh b{font-size:15px;min-width:0}
+.bzmb{padding:12px 18px;background:var(--b1);color:#fff;font-size:14.5px;font-weight:700}
+.bzmt{padding:14px 18px 16px;font-size:12.5px}.bzmt p{margin:0 0 10px}.bzmt>b{display:inline-block;margin-bottom:14px;padding:9px 15px;border-radius:11px;background:#f1f2f8;font:700 19px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em}.bzmt .bzbt{width:150px}.bzmt>small{display:block;margin-top:14px;padding-top:10px;border-top:1px solid #eeeef5;font-size:11px;color:#666c80}
+.bzc{display:grid;gap:14px;align-content:start;min-width:0}.bzc>.card{margin:0}
+.bzd{display:flex;align-items:center;gap:18px;padding:16px;border-radius:18px;border:2px dashed var(--line);transition:border-color .15s,background .15s}.bzd.drop{border-color:var(--acc);background:var(--tint)}
+.bzdp{position:relative;flex:none;width:92px;height:92px;margin:0;padding:8px;border-radius:22px;box-shadow:inset 0 0 0 1px var(--line);background:repeating-conic-gradient(rgba(127,127,127,.16) 0 25%,transparent 0 50%) 0 0/16px 16px}.bzdp img{width:100%;height:100%;object-fit:contain;display:block}
+.bzdp span{position:absolute;right:-6px;bottom:-6px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accb,var(--acc));color:#fff;box-shadow:0 0 0 3px var(--card)}.bzdp span .ico{width:15px;height:15px;margin:0}
+.bzdt{flex:1;min-width:0}.bzdt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bzdt small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--mute)}.bzdt .btns{margin-top:12px;justify-content:flex-start}.bzdt .btns button{flex:none;width:auto;padding:9px 14px;font-size:14px}
+.bzt1{margin-top:8px}
+.bzwn{display:flex;gap:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--warn) 13%,var(--card));font-size:13.5px;line-height:1.45}.bzwn .ico{flex:none;width:18px;height:18px;margin:1px 0 0;color:var(--warn)}
+.bzin{position:relative}.bzin input{width:100%;margin:0;padding-right:72px;font-size:17px;font-weight:600}.bzin span{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bzh{margin-top:10px;font-size:13px;line-height:1.45}
+.bzcs{gap:12px}.bzhu{width:auto;margin:14px 0 0;padding:9px 14px;font-size:14px}.bzhu span{margin-right:.3em}
+.bzsv{display:flex;gap:10px;flex-wrap:wrap}.bzsv button{flex:1 1 200px;margin:0}
+.bzwl{display:flex;flex-wrap:wrap;gap:8px}.bzwl span{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:12px;background:var(--tint);font-size:13.5px}.bzwl .ico{width:15px;height:15px;margin:0;color:var(--acc)}
+@media (min-width:1100px){
+  .bzg{grid-template-columns:minmax(360px,430px) minmax(0,1fr);gap:20px;align-items:start}
+  .bzc{order:-1}
+  .bzs{position:sticky;top:20px;min-height:600px;display:flex;flex-direction:column;padding:22px 0 30px}
+  .bzsh{padding:0 24px 0}
+  .bzvs{flex:1;flex-wrap:wrap;justify-content:center;align-content:center;gap:26px;overflow:visible;padding:24px}
+}
 </style>
 </head>
 <body>
@@ -9952,6 +10005,7 @@ function hintOn(k) {
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 // ---------- Значки в одном стиле (линейные)
 const IC = {
+  brand: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 12h.01M9.5 8h.01M14.5 7.5h.01"/>',
   cols: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/>',
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
@@ -10117,6 +10171,9 @@ const ACC = { violet: ["#6366f1", "#a855f7", "#ec4899"], blue: ["#2563eb", "#06b
   amber: ["#d97706", "#f59e0b", "#ef4444"], orange: ["#f97316", "#ef4444", "#f59e0b"], red: ["#e11d48", "#f97316", "#be123c"], pink: ["#ec4899", "#8b5cf6", "#f43f5e"],
   indigo: ["#4338ca", "#6366f1", "#0ea5e9"], graphite: ["#334155", "#64748b", "#0f172a"], xmas: ["#c81e3a", "#e0912f", "#15803d"] };
 const ACCN = { violet: "фиолетовый", blue: "синий", teal: "бирюзовый", green: "зелёный", amber: "янтарный", orange: "оранжевый", red: "красный", pink: "розовый", indigo: "индиго", graphite: "графит", xmas: "новогодний" };
+// Свой бренд (раздел «Ваш бренд»): приёмник вписывает его в страницу до загрузки
+const BRAND = Object.assign({}, window.JSMB);
+const appName = (std) => BRAND.name || std || "JS Mail";
 let PREF = { theme: "", acc: "violet", fs: "", dense: "", onb: 0 };
 const rgba = (h, o) => "rgba(" + parseInt(h.slice(1, 3), 16) + "," + parseInt(h.slice(3, 5), 16) + "," + parseInt(h.slice(5, 7), 16) + "," + o + ")";
 function applyPrefs() {
@@ -11123,6 +11180,8 @@ Object.assign(EN, {"Новый год": "New Year", "Зимний лес": "Wint
 Object.assign(EN, { "Мини-приложение MAX": "MAX mini app", "Сайт почты": "Mail website", "Сайт": "Website" });
 Object.assign(EN, {"Что исправить": "To fix", "Остальное в порядке": "Everything else is fine", "Удачные входы": "Successful sign-ins", "Нажмите на столбик — покажу, сколько было за это время": "Tap a bar to see the numbers for that time", "новых мест нет": "no new places", "Назад к настройкам": "Back to settings", "Шифрование": "Encryption", "Хранилище": "Storage", "открыть можно только вашим ключом": "only your key can open it", "первая копия — ночью": "first copy tonight", "проверка копий ещё не шла": "copies not checked yet", "есть ошибки в копиях": "copies have errors", "вся почта — только здесь": "all mail is only here", "ключ появится при настройке": "the key is created during setup", "ещё не выбрано": "not chosen yet", "Версии": "Versions", "вышла новая версия": "new version available", "стоит сейчас": "installed now", "стоит сейчас — это последняя": "installed now — the latest", "прошлая версия. Почта и настройки при возврате не меняются": "previous version. Mail and settings stay as they are", "NPM и Stalwart — какими были до обновления": "NPM and Stalwart as they were before the update", "Другие страны": "Other countries", "VPN и дата-центры": "VPN and data centers", "Проверить записи": "Check records", "Исправить записи": "Fix records", "Покажу, что именно вписать у регистратора": "I will show what to enter at your registrar", "что вписать у регистратора": "what to enter at your registrar", "IP сменился — запись обновится сама": "updates itself when the IP changes", "письма к вам — только по шифрованному каналу": "mail to you over encrypted links only", "отправлять через чужой SMTP-сервер": "send through another SMTP server", "не попал ли сервер в чёрные списки": "is the server on any block list", "напишет, если сервер пропал": "writes to you if the server goes down", "почтовые программы сами находят настройки": "mail apps find the settings themselves", "открыты ли порты снаружи": "are the ports open from outside", "Смахните строку влево — пароль и запрет отправки": "Swipe left for password and sending ban"});
 Object.assign(EN, { "VPN и дата-центры:": "VPN and data centers:", "Вернуть письма": "Restore mail", "Вернуть письма одного ящика": "Restore one mailbox", "Проверить бэкапы": "Check backups", "Снимки": "Snapshots", "Письма ящика из выбранного бэкапа вернутся в папку «Восстановлено ДД.ММ.ГГГГ». Остальная почта и сам ящик не меняются — ничего не перезаписывается.": "Mail from the chosen backup returns to a “Restored” folder. Other mail and the mailbox itself stay as they are — nothing is overwritten." });
+Object.assign(EN, {"Ваш бренд": "Your brand", "логотип, название и цвет": "logo, name and color", "Так увидят пользователи": "What users will see", "Светлая тема": "Light theme", "Тёмная тема": "Dark theme", "Тема предпросмотра": "Preview theme", "Выбрать логотип": "Choose a logo", "Ваш логотип": "Your logo", "Обычный значок": "Default icon", "Новый логотип": "New logo", "Значки всех размеров готовы": "Icons in every size are ready", "PNG, SVG, JPEG или WebP. Лучше квадратный, от 512 точек": "PNG, SVG, JPEG or WebP. Square works best, 512 px or larger", "Загрузить": "Upload", "Название": "Name", "Название почты": "Mail service name", "Под значком на телефоне поместится около 12 знаков — остальное скроется.": "About 12 characters fit under the phone icon; the rest is cut off.", "Коротко — поместится и под значком на телефоне.": "Short enough to fit under the phone icon too.", "Кнопки, ссылки и письма. Кто выбрал свой цвет в профиле, останется с ним.": "Buttons, links and emails. Anyone who picked a color in their profile keeps it.", "Как в логотипе:": "As in the logo:", "Вернуть обычный вид": "Restore the default look", "Где появится": "Where it appears", "Сайт и вкладка браузера": "Website and browser tab", "Страница входа": "Sign-in page", "Значок на телефоне": "Phone icon", "Уведомления браузера": "Browser notifications", "Письма с кодами и приветствием": "Code and welcome emails", "Google Authenticator и другие": "Google Authenticator and others", "Веб-почта Roundcube": "Roundcube webmail", "Убрать фон картинки": "Remove the background", "останется только сам логотип": "only the logo itself stays", "Подложка значка": "Icon backing", "Белая": "White", "В цвет почты": "Mail color", "Без неё": "None", "Без подложки проверьте, что логотип виден и в светлой, и в тёмной теме.": "With no backing, check that the logo is visible in both light and dark themes.", "Логотип широкий, в квадратном значке он мелкий. Лучше загрузить только знак, без надписи: название и так стоит рядом.": "The logo is wide, so it looks tiny in a square icon. Upload just the symbol without the lettering: the name is shown next to it anyway.", "Сохраняю…": "Saving…", "Вернуть обычный вид?": "Restore the default look?", "Ваш логотип, название и цвет удалятся с сервера.": "Your logo, name and color will be deleted from the server.", "Здравствуйте! Вот код для входа:": "Hello! Here is your sign-in code:", "Код подтверждения": "Confirmation code", "Картинка больше 12 МБ": "The picture is larger than 12 MB", "Картинка пустая": "The picture is empty", "Не получилось открыть картинку — подойдут PNG, SVG, JPEG и WebP": "Could not open the picture. PNG, SVG, JPEG and WebP work", "Имя и фото бота меняются в самом MAX. Установленный значок на телефоне сменится, если добавить его заново.": "The bot's name and photo are changed in MAX itself. An installed phone icon changes once you add it again.", "Имя и фото бота меняются в самом MAX. В Nextcloud своё оформление: «Параметры администрирования» → «Оформление». Установленный значок на телефоне сменится, если добавить его заново.": "The bot's name and photo are changed in MAX itself. Nextcloud has its own settings: Administration settings → Theming. An installed phone icon changes once you add it again."});
+ENR.push([/^Не заполнено — будет «Почта (.+)»\.$/, "Empty: “Mail $1” will be shown."]);
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11139,7 +11198,8 @@ const ACCX = { blue: ["#2563eb", "#60a5fa", "#2563eb"], teal: ["#0f766e", "#2dd4
 const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты", winter: "Зимний лес" };
 // Новогодние тема, цвет и фон видны только в зимнем режиме; кончился — у человека его прежнее оформление
 const effSkin = () => (PREF.skin === "ny" && !festNY() ? PREF.skin0 || "" : PREF.skin || "");
-const effAcc = () => (PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc);
+// Свой цвет человек не выбирал — цвет бренда; acc1 — отметка, что фиолетовый выбран нарочно
+const effAcc = () => { const a = PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc; return a === "violet" && !PREF.acc1 && ACC[BRAND.acc] ? BRAND.acc : a; };
 const effBg = () => (PREF.bg === "winter" && !festNY() ? PREF.bg0 || "" : BGN[PREF.bg] ? PREF.bg || "" : "");
 function applySkin(dk) {
   const r = document.documentElement, s = SKIN[effSkin()], v = s && (dk ? s.d : s.l || null);
@@ -13549,6 +13609,7 @@ const CFG = [
   ["c_access", "userp", "Доступ", "e/people", "администраторы бота, оповещения"],
   ["c_wm", "in", "Веб-почта", "", "Roundcube или Nextcloud", "c_mail"],
   ["c_server", "server", "Сервер", "e/sec:server", "диск, перезагрузка, состояние"],
+  ["c_brand", "brand", "Ваш бренд", "", "логотип, название и цвет"],
 ];
 const CFGM = CFG.filter((c) => !c[5]), cfgKids = (k) => CFG.filter((c) => c[5] === k);
 const cfgSec = (id) => (HLD && HLD.sections ? (HLD.sections.find((x) => x.id === id) || { items: [] }).items : []);
@@ -13697,6 +13758,7 @@ const CFGROW = { c_server: [[/^e\/(wmst|nc)$/, "веб-почта: состоя�
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
+  if (k === "c_brand") return vBrand();
   const T = TAB, kids = cfgKids(k);
   const [d, , bx] = await Promise.all([DASHD ? Promise.resolve(DASHD) : call("dash").catch(() => null), hlGet(), k === "c_dns" ? call("boxes") : null]);
   if (TAB !== T) return;
@@ -13765,7 +13827,7 @@ async function vCfgMore() {
   if (TAB !== T) return;
   if (d) DASHD = d;
   const none = ["mute", "", 0, ""], tile = (c) => cfgTile(c[0], c[1], c[2], cfgInfo(c[0], d), c[4], d), grp = (t, x) => '<h2 class="cfgt">' + t + '</h2><div class="cftg">' + x + "</div>";
-  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access"]]];
+  const G = [["Почта и защита", ["c_mail", "c_guard", "c_dns"]], ["Обслуживание", ["c_backup", "c_upd", "c_server", "c_access", "c_brand"]]];
   $("#main").innerHTML = '<div class="cftg">' + cfgTile("events", "clock", "События", none, "что было за 3 дня") + cfgTile("logins", "lock", "Входы", none, "кто и откуда входил") + (ME.box ? cfgTile("mine_", "mail", "Моя почта", none, e(ME.box)) : "") + "</div>" +
     G.map((g) => grp(g[0], g[1].map((k) => tile(CFG.find((c) => c[0] === k))).join(""))).join("") +
     grp("Отчёты", REP.map((r) => cfgTile(r[0], r[1], r[2], none, { r_stats: "кто сколько пишет", r_trace: "что стало с письмом", r_audit: "кто что менял" }[r[0]])).join("") + cfgTile("ntf_", "bell", "Уведомления", ["mute", "", NOTU || 0, ""], NOTU ? "новых: " + NOTU : "то же, что в MAX"));
@@ -14430,7 +14492,7 @@ ILL.globe = '<g class="ilf"><circle cx="80" cy="50" r="30" fill="var(--card)" st
 ILL.up = '<g class="ilf"><path d="M50 40l30-14 30 14v30L80 84 50 70z" fill="var(--card)" stroke="url(#ilg)" stroke-width="3" stroke-linejoin="round"/><path d="M50 40l30 13 30-13M80 53v31" fill="none" stroke="var(--line)" stroke-width="3"/></g><path d="M80 44V12m-9 9 9-9 9 9" fill="none" stroke="url(#ilg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
 ILL.server = '<g class="ilf">' + [20, 42, 64].map((y) => '<rect x="48" y="' + y + '" width="64" height="18" rx="6" fill="var(--card)" stroke="url(#ilg)" stroke-width="3"/><circle cx="59" cy="' + (y + 9) + '" r="2.6" fill="url(#ilg)"/><path d="M70 ' + (y + 9) + 'h30" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>').join("") + "</g>";
 // Цвет и рисунок раздела; действие — [подпись, значок, что сделать]
-const CVR = { c_mail: ["#2563eb", "#60a5fa", "mail"], c_guard: ["#0f766e", "#2dd4bf", "shield"], c_dns: ["#7c3aed", "#a78bfa", "globe"], c_backup: ["#0369a1", "#38bdf8", "cloud"], c_upd: ["#c2410c", "#fb923c", "up"], c_access: ["#be185d", "#f472b6", "user"], c_server: ["#475569", "#94a3b8", "server"] };
+const CVR = { c_mail: ["#2563eb", "#60a5fa", "mail"], c_guard: ["#0f766e", "#2dd4bf", "shield"], c_dns: ["#7c3aed", "#a78bfa", "globe"], c_backup: ["#0369a1", "#38bdf8", "cloud"], c_upd: ["#c2410c", "#fb923c", "up"], c_brand: ["#7e22ce", "#c084fc", "server"], c_access: ["#be185d", "#f472b6", "user"], c_server: ["#475569", "#94a3b8", "server"] };
 const cvClr = (k) => { const c = CVR[k] || CVR.c_server; return "--sl:" + c[0] + ";--sd:" + c[1]; };
 const cfgLvl = { ok: ["check", "в порядке"], warn: ["clock", "внимание"], bad: ["ban", "нужно исправить"], acc: ["check", "в порядке"], mute: ["clock", "нет данных"] };
 function cfgAct(k, d) {
@@ -14688,6 +14750,206 @@ function atkFrom(ips) {
   const row = (t, n, mu) => '<div class="crw' + (mu ? " mu" : "") + '"><span>' + t + "</span><b>" + n + '</b><i><u style="width:' + ((n / mx) * 100).toFixed(1) + '%"></u></i></div>';
   return '<div class="gsw"><div class="gsh"><b>Откуда</b><span>сейчас в блоке ' + L.length + "</span></div>" + (L.length ? top.map((x) => row(flagCc(x[0]) + e(ccName({ cc: x[0], cn: x[0] }) || x[0]), x[1])).join("") + (rest ? row("Другие страны", rest, 1) : "") + (unk ? row("Страна неизвестна", unk, 1) : "") +
     (vp ? '<div class="crv">' + ic("shield") + "<span>VPN и дата-центры: <b>" + vp + " из " + L.length + "</b></span></div>" : "") : '<div class="muted">Никто не заблокирован.</div>') + "</div>";
+}
+// ---------- «Ваш бренд»: логотип, название и цвет почты — с живым предпросмотром
+// Цвет логотипа → ближайший из наших наборов: у них проверен контраст текста и кнопок
+const BRHUE = [["red", 350], ["orange", 18], ["amber", 38], ["green", 140], ["teal", 178], ["blue", 214], ["indigo", 242], ["violet", 266], ["pink", 326]];
+// Работаем с уменьшенной копией: на телефоне большая картинка занимала бы сотни мегабайт
+const BRMAX = 900;
+const brCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h || w; return c; };
+function brRead(f) {
+  return new Promise((ok, no) => {
+    if (!f) return no(new Error("Выберите картинку"));
+    if (f.size > 12 * 1048576) return no(new Error("Картинка больше 12 МБ"));
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error("Не получилось открыть картинку — подойдут PNG, SVG, JPEG и WebP")); };
+    im.onload = () => {
+      try {
+        const w = im.naturalWidth || 512, h = im.naturalHeight || 512, svg = /svg/.test(f.type), k = svg ? BRMAX / Math.max(w, h) : Math.min(1, BRMAX / Math.max(w, h));
+        const c = brCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+        const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+        ok(c);
+      } catch (x) { no(new Error("Не получилось открыть картинку — подойдут PNG, SVG, JPEG и WebP")); } finally { URL.revokeObjectURL(u); }
+    };
+    im.src = u;
+  });
+}
+// Прозрачна ли картинка и какого цвета её края; одноцветный фон можно убрать
+function brScan(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data, at = (x, y) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+  const q = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)], a = q[0];
+  const opaque = q.every((p) => p[3] > 250), flat = opaque && q.every((p) => Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]) + Math.abs(p[2] - a[2]) < 30);
+  return { opaque, flat, bg: a, light: flat && Math.min(a[0], a[1], a[2]) > 225 };
+}
+// Фон — от краёв внутрь: белое внутри самого логотипа остаётся
+function brCut(src, bg) {
+  const w = src.width, h = src.height, c = brCanvas(w, h), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0);
+  const im = x.getImageData(0, 0, w, h), d = im.data, seen = new Uint8Array(w * h), st = [];
+  const dist = (i) => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]);
+  const put = (i) => { if (!seen[i]) { seen[i] = 1; st.push(i); } };
+  for (let i = 0; i < w; i++) { put(i); put((h - 1) * w + i); }
+  for (let i = 0; i < h; i++) { put(i * w); put(i * w + w - 1); }
+  while (st.length) {
+    const i = st.pop(), k = dist(i), px = i % w;
+    // Край логотипа сглажен: чем ближе пиксель к фону, тем он прозрачнее
+    if (k > 54) { d[i * 4 + 3] = Math.min(d[i * 4 + 3], Math.round(Math.min(1, k / 200) * 255)); continue; }
+    d[i * 4 + 3] = 0;
+    if (px > 0) put(i - 1);
+    if (px < w - 1) put(i + 1);
+    if (i >= w) put(i - w);
+    if (i < w * (h - 1)) put(i + w);
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+// Пустые поля вокруг логотипа обрезаем: иначе в маленьком значке он почти не виден
+function brTrim(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const o = brCanvas(x1 - x0 + 1, y1 - y0 + 1); o.getContext("2d").drawImage(c, -x0, -y0);
+  return o;
+}
+function brHue(c) {
+  const k = Math.min(1, 96 / Math.max(c.width, c.height)), s = brCanvas(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k))), x = s.getContext("2d");
+  x.drawImage(c, 0, 0, s.width, s.height);
+  const d = x.getImageData(0, 0, s.width, s.height).data, H = new Array(36).fill(0); let all = 0, col = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3] / 255, r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), df = mx - mn; if (a < 0.4 || mn > 238) continue;
+    all += a; if (df < 45) continue;
+    let q = mx === r ? ((g - b) / df) % 6 : mx === g ? (b - r) / df + 2 : (r - g) / df + 4; q = (q * 60 + 360) % 360;
+    H[Math.floor(q / 10) % 36] += (a * df) / 255; col += a;
+  }
+  if (!all) return "";
+  if (col / all < 0.06) return "graphite";
+  const S = H.map((v, i) => v + 0.6 * (H[(i + 1) % 36] + H[(i + 35) % 36])), h = S.indexOf(Math.max(...S)) * 10 + 5, df = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  return BRHUE.slice().sort((a, b) => df(a[1], h) - df(b[1], h))[0][0];
+}
+// Квадрат нужного размера. plate — подложка ("" — без неё), pad — поля вокруг логотипа, round — скруглить углы
+function brDraw(src, size, plate, pad, round) {
+  const c = brCanvas(size), x = c.getContext("2d"), r = round ? size * 0.225 : 0; x.imageSmoothingQuality = "high";
+  x.beginPath();
+  if (r) { x.moveTo(r, 0); x.arcTo(size, 0, size, size, r); x.arcTo(size, size, 0, size, r); x.arcTo(0, size, 0, 0, r); x.arcTo(0, 0, size, 0, r); x.closePath(); } else x.rect(0, 0, size, size);
+  if (plate) { x.fillStyle = plate; x.fill(); }
+  if (plate || !pad) x.clip();
+  const box = size * (1 - 2 * pad), k = Math.min(box / src.width, box / src.height), w = src.width * k, h = src.height * k;
+  x.drawImage(src, (size - w) / 2, (size - h) / 2, w, h);
+  return c;
+}
+function brPics(o) {
+  const col = "rgb(" + o.bg.slice(0, 3).join(",") + ")", full = o.whole && Math.abs(o.c.width / o.c.height - 1) < 0.12, plate = o.whole ? col : o.plate;
+  const sq = full ? (() => { const s = Math.min(o.c.width, o.c.height), q = brCanvas(s); q.getContext("2d").drawImage(o.c, (s - o.c.width) / 2, (s - o.c.height) / 2); return q; })() : o.c;
+  const pad = full ? 0 : plate ? 0.14 : 0.01, solid = plate || "#ffffff";
+  return { logo: brDraw(sq, 192, plate, pad, full || !!plate), "icon-192": brDraw(sq, 192, plate, pad, full || !!plate), "icon-512": brDraw(sq, 512, plate, pad, full || !!plate),
+    "icon-mask": brDraw(sq, 512, solid, full ? 0.1 : 0.21, false), "icon-apple": brDraw(sq, 180, solid, full ? 0 : 0.15, false) };
+}
+const brBlob = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Не получилось подготовить логотип"))), "image/png"));
+const brUp = (b, n) => new Promise((ok, no) => { const it = { name: n }; upFile(b, it, () => { if (it.st === "ok") ok(it.f); else if (it.st === "err") no(new Error("Логотип не загрузился: " + it.err)); }); });
+// Новый вид — сразу, без перезагрузки страницы
+function brandLive(b, src) {
+  for (const k of ["name", "acc", "logo"]) BRAND[k] = (b && b[k]) || "";
+  if (src) document.querySelectorAll("#hd .logo, #splogo, link[rel=icon]").forEach((x) => { if (x.tagName === "LINK") x.href = src; else x.src = src; });
+  tabUnread.t0 = appName(); tabUnread(UNREAD || 0);
+  applyPrefs(); setTabs(ownTabs()); setBadge(ME.requests || 0); setUnread(UNREAD || 0);
+  markTab(TAB, true);
+}
+function brStage(host, dom) {
+  const lg = '<img class="bzl" alt="">', nm = '<span class="bzn"></span>';
+  return '<div class="bzsw" id="bzsw"><i></i><i></i></div>' +
+    '<div class="bzsh"><span class="bzsp">' + ic("eye") + 'Так увидят пользователи</span><div class="bztt" role="radiogroup" aria-label="Тема предпросмотра"><button type="button" role="radio" data-bzt="l" title="Светлая тема" aria-label="Светлая тема">' + ic("sun") + '</button><button type="button" role="radio" data-bzt="d" title="Тёмная тема" aria-label="Тёмная тема">' + ic("moon") + "</button></div></div>" +
+    '<div class="bzvs" data-noswipe aria-hidden="true">' +
+    '<div class="bzw"><div class="bzwb"><i></i><i></i><i></i><span class="bzwt">' + lg + nm + '</span></div><div class="bzwu">' + ic("lock") + e(host) + '</div><div class="bzwi">' + lg + '<b class="bzn"></b><small>Войдите в свой почтовый ящик</small><span class="bzf0">' + ic("mail") + "ivan@" + e(dom) + '</span><span class="bzf0">' + ic("lock") + '••••••••••</span><span class="bzbt">Войти</span></div></div>' +
+    '<div class="bzp"><div class="bzps"><div class="bzpt"><span>9:41</span><i></i></div><div class="bzpn">' + lg + '<div><b>Анна Петрова</b><small>Встреча в четверг</small></div><em>сейчас</em></div><div class="bzpg"><span><i></i><u></u></span><span><i></i><u></u></span><span><i></i><u></u></span><span class="me">' + lg + '<u class="bzn"></u></span><span><i></i><u></u></span><span><i></i><u></u></span></div></div></div>' +
+    '<div class="bzm"><div class="bzmh">' + lg + '<b class="bzn"></b></div><div class="bzmb">Код подтверждения</div><div class="bzmt"><p>Здравствуйте! Вот код для входа:</p><b>482 915</b><span class="bzbt">Открыть почту</span><small class="bzn"></small></div></div></div>';
+}
+async function vBrand() {
+  const T = TAB, r = await call("adm_brand");
+  if (TAB !== T) return;
+  const b0 = r.brand || { name: "", acc: "", logo: false }, on = !!r.brand, dflt = "Почта " + (r.dom || "");
+  // pic — выбранная картинка; logo: keep — как сейчас, "" — обычный значок, new — загрузить pic
+  const S = { name: b0.name || "", acc: b0.acc || "violet", logo: b0.logo ? "keep" : "", pic: null, src: "", file: "", tone: isDark() ? "d" : "l", hue: "" };
+  const cur = ($("#hd .logo") || {}).src || "img/icon-192.png", std = b0.logo ? "img/std-192.png" : cur;
+  $("#main").innerHTML = '<div class="bzg"><div class="bzs" id="bzs">' + brStage(r.host, r.dom || r.host) + "</div>" +
+    '<div class="bzc"><div class="card bzk"><h2>' + ic("img") + ' Логотип</h2><div class="bzd" id="bzd"><button type="button" class="bzdp" id="bzpk" aria-label="Выбрать логотип"><img alt="" id="bzpi"><span>' + ic("up") + '</span></button><div class="bzdt"><b id="bzdn"></b><small id="bzds"></small><div class="btns"><button type="button" id="bzup">' + ic("up") + '<span></span></button><button type="button" class="sec" id="bzx">' + ic("x") + "Убрать</button></div></div></div>" +
+    '<div id="bzo"></div><input type="file" id="bzf" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden></div>' +
+    '<div class="card bzk"><h2>' + ic("pen") + ' Название</h2><div class="bzin"><input id="bznm" maxlength="30" autocomplete="off" placeholder="' + e(dflt) + '" value="' + e(S.name) + '" aria-label="Название почты"><span id="bznc"></span></div><div class="muted bzh" id="bznh"></div></div>' +
+    '<div class="card bzk"><h2>' + ic("brand") + ' Цвет · <span class="acn" id="bzcn"></span></h2><div class="accs bzcs">' + Object.keys(ACC).filter((k) => k !== "xmas").map((k) => '<button type="button" data-bc="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')"></button>').join("") + '</div><div id="bzch"></div><div class="muted bzh">Кнопки, ссылки и письма. Кто выбрал свой цвет в профиле, останется с ним.</div></div>' +
+    '<div class="bzsv"><button type="button" class="big" id="bzgo">' + ic("check") + '<span>Сохранить</span></button>' + (on ? '<button type="button" class="sec big" id="bzrs">' + ic("refresh") + "Вернуть обычный вид</button>" : "") + "</div>" +
+    '<div class="card bzk bzw0"><h2>' + ic("eye") + ' Где появится</h2><div class="bzwl">' + [["globe", "Сайт и вкладка браузера"], ["lock", "Страница входа"], ["phone", "Значок на телефоне"], ["bell", "Уведомления браузера"], ["mail", "Письма с кодами и приветствием"], ["key", "Google Authenticator и другие"]].concat(r.wm === "rc" ? [["in", "Веб-почта Roundcube"]] : []).map((x) => "<span>" + ic(x[0]) + x[1] + "</span>").join("") + '</div><div class="muted bzh">Имя и фото бота меняются в самом MAX. ' + (r.wm === "rc" ? "" : "В Nextcloud своё оформление: «Параметры администрирования» → «Оформление». ") + "Установленный значок на телефоне сменится, если добавить его заново.</div></div></div></div>";
+  const M = $("#main"), q = (s) => M.querySelector(s);
+  const dirty = () => S.name.trim() !== (b0.name || "") || S.acc !== (b0.acc || "violet") || (S.logo === "new" || (S.logo === "") === !!b0.logo);
+  const draw = () => {
+    const img = S.logo === "new" ? S.src : S.logo === "keep" ? cur : std, own = S.logo !== "", nm = S.name.trim();
+    M.querySelectorAll(".bzl, #bzpi").forEach((x) => { if (x.getAttribute("src") !== img) x.src = img; });
+    M.querySelectorAll(".bzn").forEach((x) => (x.textContent = nm || dflt));
+    const st = q("#bzs"), X = ACCX[S.acc] || ["#7c3aed", "#a78bfa", "#7c3aed"], a = ACC[S.acc];
+    st.style.setProperty("--b1", X[0]); st.style.setProperty("--b2", a[1]); st.style.setProperty("--b3", a[2]);
+    st.dataset.t = S.tone; M.querySelectorAll("[data-bzt]").forEach((x) => { x.classList.toggle("on", x.dataset.bzt === S.tone); x.setAttribute("aria-checked", x.dataset.bzt === S.tone); });
+    q("#bzdn").textContent = S.logo === "new" ? S.file : own ? "Ваш логотип" : "Обычный значок";
+    q("#bzds").textContent = own ? "Значки всех размеров готовы" : "PNG, SVG, JPEG или WebP. Лучше квадратный, от 512 точек";
+    q("#bzup span").textContent = own ? "Заменить" : "Загрузить"; q("#bzx").hidden = !own;
+    q("#bznc").textContent = [...S.name].length + " / 30";
+    q("#bznh").textContent = nm.length > 12 ? "Под значком на телефоне поместится около 12 знаков — остальное скроется." : nm ? "Коротко — поместится и под значком на телефоне." : "Не заполнено — будет «" + dflt + "».";
+    q("#bzcn").textContent = ACCN[S.acc];
+    M.querySelectorAll("[data-bc]").forEach((x) => { const y = x.dataset.bc === S.acc; x.classList.toggle("on", y); x.innerHTML = y ? ic("check") : ""; x.setAttribute("aria-pressed", y); });
+    const hc = q("#bzch"); hc.innerHTML = S.hue && S.hue !== S.acc ? '<button type="button" class="sec bzhu">' + ic("zap") + "<span>Как в логотипе: </span><b>" + ACCN[S.hue] + "</b></button>" : "";
+    if (hc.firstChild) hc.firstChild.onclick = () => { S.acc = S.hue; hap("s"); draw(); };
+    const go1 = q("#bzgo"); go1.disabled = !dirty();
+    opts();
+  };
+  // Настройки картинки — только когда выбрана новая: убрать фон и подложка
+  const opts = () => {
+    const el = q("#bzo"), p = S.pic; if (S.logo !== "new" || !p) { el.innerHTML = ""; return; }
+    const wideL = p.o.c.width / p.o.c.height > 2.2;
+    el.innerHTML = (p.scan.flat ? '<div class="tgs bzt1">' + tgl("bzcut", "Убрать фон картинки", "останется только сам логотип", p.cut) + "</div>" : "") +
+      (p.o.whole ? "" : '<div class="lbl">Подложка значка</div><div class="seg fit" id="bzpl">' + [["#ffffff", "Белая"], ["acc", "В цвет почты"], ["#111827", "Тёмная"], ["", "Без неё"]].map((x) => '<button type="button" class="' + (p.plate === x[0] ? "on" : "") + '" data-pl="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" + (p.plate === "" ? '<div class="muted bzh">Без подложки проверьте, что логотип виден и в светлой, и в тёмной теме.</div>' : "")) +
+      (wideL ? '<div class="bzwn">' + ic("eye") + "<span>Логотип широкий, в квадратном значке он мелкий. Лучше загрузить только знак, без надписи: название и так стоит рядом.</span></div>" : "");
+    if (el.querySelector("[data-tg=bzcut]")) el.querySelector("[data-tg=bzcut]").onchange = (ev) => { p.cut = ev.target.checked; make(); draw(); };
+    el.querySelectorAll("[data-pl]").forEach((x) => (x.onclick = () => { p.plate = x.dataset.pl; hap("s"); make(); draw(); }));
+  };
+  const make = () => {
+    const p = S.pic, cut = p.scan.flat && p.cut, t = brTrim(cut ? brCut(p.raw, p.scan.bg) : p.raw);
+    if (!t) throw new Error("Картинка пустая");
+    p.o = { c: t, bg: p.scan.bg, whole: p.scan.opaque && !cut, plate: p.plate === "acc" ? (ACCX[S.acc] || ["#7c3aed"])[0] : p.plate };
+    p.pics = brPics(p.o); S.src = p.pics.logo.toDataURL("image/png"); S.hue = brHue(t);
+  };
+  const take = async (f) => {
+    try {
+      const raw = await brRead(f), scan = brScan(raw), was = [S.pic, S.src, S.hue];
+      S.pic = { raw, scan, cut: scan.light, plate: "#ffffff" };
+      try { make(); } catch (x) { [S.pic, S.src, S.hue] = was; throw x; }
+      S.logo = "new"; S.file = f.name || "Новый логотип";
+      // Цвет ещё не выбирали — сразу подбираем под логотип
+      if (S.acc === "violet" && !b0.acc && S.hue) S.acc = S.hue;
+      hap("n", "success"); draw();
+    } catch (x) { fail(x); }
+  };
+  const F = q("#bzf"), D = q("#bzd");
+  q("#bzup").onclick = q("#bzpk").onclick = () => F.click();
+  F.onchange = () => { const f = F.files[0]; F.value = ""; if (f) take(f); };
+  D.addEventListener("dragover", (ev) => { if ([...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); D.classList.add("drop"); } });
+  D.addEventListener("dragleave", (ev) => { if (!D.contains(ev.relatedTarget)) D.classList.remove("drop"); });
+  D.addEventListener("drop", (ev) => { ev.preventDefault(); D.classList.remove("drop"); if (ev.dataTransfer.files[0]) take(ev.dataTransfer.files[0]); });
+  q("#bzx").onclick = () => { S.logo = ""; S.pic = null; S.hue = ""; hap("s"); draw(); };
+  q("#bznm").oninput = (ev) => { S.name = ev.target.value; draw(); };
+  M.querySelectorAll("[data-bc]").forEach((x) => (x.onclick = () => { S.acc = x.dataset.bc; hap("s"); if (S.pic && S.pic.plate === "acc") make(); draw(); }));
+  M.querySelectorAll("[data-bzt]").forEach((x) => (x.onclick = () => { S.tone = x.dataset.bzt; hap("s"); draw(); }));
+  q("#bzgo").onclick = async () => {
+    const B = q("#bzgo"); B.disabled = true; B.querySelector("span").textContent = "Сохраняю…";
+    try {
+      let logo = S.logo;
+      if (logo === "new") { logo = {}; for (const k of Object.keys(S.pic.pics)) logo[k] = await brUp(await brBlob(S.pic.pics[k]), k + ".png"); }
+      const z = await call("adm_brand", { op: "set", name: S.name.trim(), acc: S.acc === "violet" ? "" : S.acc, logo: logo });
+      brandLive(z.brand, S.logo === "new" ? S.src : S.logo === "keep" ? "" : std);
+      doneFx("Готово", (z.brand && z.brand.name) || dflt); if (TAB === T) vBrand().catch(fail);
+    } catch (x) { fail(x); B.querySelector("span").textContent = "Сохранить"; draw(); }
+  };
+  if (q("#bzrs")) q("#bzrs").onclick = async () => {
+    if (!(await ask("Вернуть обычный вид? Ваш логотип, название и цвет удалятся с сервера."))) return;
+    try { const z = await call("adm_brand", { op: "reset" }); brandLive(z.brand, std); toast(z.message); if (TAB === T) vBrand().catch(fail); } catch (x) { fail(x); }
+  };
+  draw();
 }
 // ---------- Мой ящик
 // Пересылку и автоответ настраивают и из «Профиля»: после сохранения перерисовываем открытый экран, а не всегда главную
@@ -16256,7 +16518,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { if (PREF.skin === "oled" && b.dataset.th !== "dark") PREF.skin = ""; set("theme", b.dataset.th); }));
   skinBind(M, set);
   M.querySelectorAll("[data-ac]").forEach((b) => {
-    b.onclick = () => set("acc", b.dataset.ac);
+    b.onclick = () => { PREF.acc1 = 1; set("acc", b.dataset.ac); };
     // Наведение — название цвета в подписи
     const L = M.querySelector(".acn");
     b.onmouseenter = () => { if (L) L.textContent = ACCN[b.dataset.ac]; };
@@ -19167,7 +19429,7 @@ function thBind() {
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
-  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + (BRAND.logo ? '<img alt="" src="' + ($("#hd .logo") || {}).src + '">' : ic("mail")) + "<span>" + e(BRAND.name || domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
     "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
     // Стопка писем: заполняет место между возможностями и QR (на низких экранах скрыта)
     '<div class="axil" aria-hidden="true">' + [0, 1, 2].map((i) => '<div class="axl l' + i + '"><span class="axav"></span><div><i></i><i></i><i></i></div>' + (i ? "" : '<em>новое</em>') + "</div>").join("") + "</div>" +
@@ -19228,7 +19490,7 @@ function lockRun(until) {
 async function vLogin(tab) {
   tab = tab || (INV ? "reg" : "in");
   $("#tabs").hidden = true; fab(false);
-  $("#ttl").textContent = "Почта";
+  $("#ttl").textContent = appName("Почта");
   const M = $("#main");
   M.innerHTML = SK.auth();
   let inf;
@@ -19237,7 +19499,7 @@ async function vLogin(tab) {
   $("#sub").textContent = domsTxt(inf.mdoms);
   const iv = inf.inv, rdoms = iv ? invDoms({ domains: iv.doms, dom: iv.dom }) : inf.domains, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
   // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
-  const ttlDom = (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
+  const ttlDom = BRAND.name ? BRAND.name : (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
   const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
   const qr = wide() && inf.max && tab === "in";
   // «С возвращением»: устройство помнит ящик прошлого входа (только если при входе стояло «Запомнить меня»)
@@ -19469,7 +19731,7 @@ function mustPass() {
 async function boot(prefsP) {
   setWint(ME.wint);
   if (mustPass()) return;
-  $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? "Почта" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? appName("Почта") : appName();
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
@@ -19679,7 +19941,7 @@ function ownTabs() {
 }
 function setMode(m) {
   MODE = m; sset(SS, "jsm_mode", m); hap("s");
-  $("#ttl").textContent = admMode() ? "Панель сервера" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : appName();
   const tabs = ownTabs();
   setTabs(tabs); hdrX(); fab(admMode());
   setBadge(ME.requests || 0); setUnread(UNREAD || ME.unread || 0);
@@ -19696,7 +19958,7 @@ const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].incl
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
-  nav.innerHTML = '<div class="sbh">' + (logo ? '<span class="hatw"><img alt="" src="' + logo + '"></span>' : "") + '<div><b>JS Mail</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
+  nav.innerHTML = '<div class="sbh">' + (logo ? '<span class="hatw"><img alt="" src="' + logo + '"></span>' : "") + '<div><b>' + e(appName()) + '</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
     '<i class="tabind"></i>' + sbGroup("srv", adm ? "Сервер" : "Моя почта", tabs.filter((t) => !["adm", "mine", "c_more"].includes(t) && !(adm && t === "setup")).map((t) => tabBtn(t)).join("")) +
     (adm ? sbGroup("cfg", "Настройки", CFGM.map((c) => tabBtn(c[0], c[1])).join("")) + sbGroup("rep", "Отчёты", REP.map((r) => tabBtn(r[0], r[1])).join("")) + tabBtn("c_more", "more") : "") +
     tabs.filter((t) => ["adm", "mine"].includes(t) || (adm && t === "setup")).map((t) => tabBtn(t)).join("") +
@@ -19727,7 +19989,7 @@ function previewStart(addr, name) {
   pv.innerHTML = ic("eye") + "<span>Как видит <b>" + e(addr) + '</b></span><button id="pvx">Выйти</button>';
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
-  $("#ttl").textContent = "JS Mail";
+  $("#ttl").textContent = appName();
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   setTabs(["my", "prof", "setup"]); hdrX();
   fab(false);
@@ -19742,7 +20004,7 @@ function previewReg() {
   pv.innerHTML = ic("eye") + '<span>Как видит <b>новый пользователь</b></span><button id="pvx">Выйти</button>';
   pv.hidden = false;
   $("#pvx").onclick = previewStop;
-  $("#ttl").textContent = "JS Mail";
+  $("#ttl").textContent = appName();
   $("#sub").textContent = domsTxt(ME.mdoms);
   $("#tabs").hidden = true;
   fab(false);
@@ -19754,7 +20016,7 @@ function previewStop() {
   PREVIEW = null;
   $("#pvb").hidden = true;
   $("#tabs").hidden = false;
-  $("#ttl").textContent = admMode() ? "Панель сервера" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : appName();
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   hdrX();
   setTabs(ownTabs());
@@ -20634,7 +20896,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -20669,6 +20931,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
     adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
     adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
+    adm_brand:set) echo "изменил бренд: название, логотип, цвет" ;; adm_brand:reset) echo "вернул обычный вид почты" ;;
     adm_bimi:set) echo "загрузил логотип домена" ;; adm_bimi:del) echo "убрал логотип домена" ;;
     adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
     *) echo "${1#adm_}" ;;
@@ -20825,7 +21088,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
   fi
   if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   case "$act" in
-    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_mua|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi)
+    dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_mua|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi|adm_brand)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
@@ -21203,6 +21466,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     adm_bot) web_bot "$args" ;;
     adm_shared) web_shared "$args" ;;
     adm_sigtpl) web_sigtpl "$args" ;;
+    adm_brand) web_brand "$args" "$(if [[ -n "$wbox" ]]; then echo "b:${wbox,,}"; else echo "$uid"; fi)" ;;
     adm_monitor) web_monitor "$args" ;;
     adm_status) web_status "$args" ;;
     adm_domq) web_domq "$args" ;;
@@ -22685,9 +22949,9 @@ mb_welcome() { # АДРЕС ИМЯ
 Если что-то не получается — «Написать админу» на экране «Мой ящик».
 
 Хорошей почты!"
-  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body welcome "Добро пожаловать в почту!" "$tx")" '
+  jm "$(jq -cn --arg i "$id" --arg b "$inb" --arg a "$1" --arg d "${1#*@}" --arg bn "$(brand_name "Почта ${1#*@}")" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body welcome "Добро пожаловать в почту!" "$tx")" '
     [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "Добро пожаловать в почту!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
 # Новости: строки JSON {id, ts, t — заголовок, b — текст} и, если заданы: k — вид (upd, work, warn, fest), cv — обложка
@@ -23797,7 +24061,7 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
           [[ "$st" != on ]] || { werr "Второй фактор уже включён"; return; }
           sec=$(openssl rand 20 | base32 | tr -d '=\n')
           totp_save "$box" "$sec"$'\t'new$'\t'0$'\t'
-          k="otpauth://totp/$(jq -rn --arg a "$MAIL_HOSTNAME:$box" '$a | @uri')?secret=$sec&issuer=$(jq -rn --arg a "JS Mail $MAIL_DOMAIN" '$a | @uri')&digits=6&period=30"
+          k="otpauth://totp/$(jq -rn --arg a "$MAIL_HOSTNAME:$box" '$a | @uri')?secret=$sec&issuer=$(jq -rn --arg a "$(brand_name "JS Mail $MAIL_DOMAIN")" '$a | @uri')&digits=6&period=30"
           jq -cn --arg s "$sec" --arg u "$k" --arg q "$(qr_svg "$k")" '{secret: $s, uri: $u, svg: $q}' ;;
         on)
           [[ "$st" == new && -n "$sec" ]] || { werr "Начните заново — секрет устарел"; return; }
@@ -24083,7 +24347,8 @@ SIG_TPL="$BASE_DIR/sig-tpl.json"
 # data:image/png;base64,… → адрес картинки (печатает URL)
 sig_logo_put() { # DATA_URL
   local t f h
-  [[ "$1" =~ ^data:image/png\;base64,([A-Za-z0-9+/=]{20,90000})$ ]] || { echo "Логотип — картинка PNG до 60 КБ"; return 1; }
+  # Длину проверяем отдельно: счётчик больше 32767 в регулярном выражении bash не понимает, и отказ был всегда
+  (( ${#1} <= 90000 )) && [[ "$1" =~ ^data:image/png\;base64,([A-Za-z0-9+/]+=*)$ ]] || { echo "Логотип — картинка PNG до 60 КБ"; return 1; }
   t=$(mktemp) || return 1
   base64 -d <<<"${BASH_REMATCH[1]}" >"$t" 2>/dev/null || { rm -f "$t"; echo "Картинка повреждена"; return 1; }
   if [[ "$(head -c 8 "$t" | od -An -tx1 | tr -d ' \n')" != 89504e470d0a1a0a ]] || (( $(stat -c %s "$t") > 61440 )); then
@@ -24157,6 +24422,79 @@ web_sigtpl() {
         | jq -r --arg d "@$d" 'select(."@type" == "User" and ((.emailAddress // "") | ascii_downcase | endswith($d))) | [.emailAddress, (.description // "")] | @tsv')
       out="Подпись по шаблону — у $n $(plural_ru "$n" ящика ящиков ящиков)"
       jq -cn --arg m "$out" '{ok: true, message: $m}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
+# ---- Свой бренд: название почты, логотип и цвет -----------------------------------
+# $HOOK_DIR/app/brand/brand.json: {name, acc, v, logo} и картинки PNG, которые готовит браузер администратора:
+#   logo.png (192, прозрачный) — шапка, вход, меню; icon-192/512/mask/apple.png — значок приложения.
+# Приёмник (hook.js) подставляет их прямо в страницу, описание приложения и уведомления: старое имя не мелькает.
+BRAND_DIR="$BASE_DIR/hook/app/brand"
+BRAND_ACC=" violet blue teal green amber orange red pink indigo graphite "
+BRAND_PICS="logo icon-192 icon-512 icon-mask icon-apple"
+brand_get() { # ПОЛЕ → значение или пусто
+  [[ -s "$BRAND_DIR/brand.json" ]] || return 0
+  jq -r --arg k "$1" '.[$k] // "" | tostring' "$BRAND_DIR/brand.json" 2>/dev/null || true
+}
+# Название для писем и второго фактора; не задано — $1
+brand_name() { local n; n=$(brand_get name); printf '%s' "${n:-$1}"; }
+brand_logo_on() { [[ -s "$BRAND_DIR/logo.png" && "$(brand_get logo)" == true ]]; }
+# Название: одна строка до 30 знаков без угловых скобок, кавычек и управляющих символов
+brand_name_clean() { jq -rn --arg n "$1" '$n | gsub("[\\p{Cc}\\p{Cf}<>\"\\\\]"; " ") | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "") | .[0:30] | sub(" $"; "")'; }
+# Веб-почта Roundcube показывает то же название
+brand_apply() {
+  if wm_rc && [[ -f "$RC_DIR/config/js-mail.php" ]]; then rc_write_config >/dev/null 2>&1 || true; fi
+}
+# Картинка, загруженная браузером (hook/up), → проверенный PNG в папке $3. Ошибка — текстом и код 1
+brand_pic_take() { # ВЛАДЕЛЕЦ ФАЙЛ ПАПКА ИМЯ
+  local f="$HOOK_DIR/up/$2" h w want
+  [[ "$2" =~ ^[a-f0-9]{32}$ && -s "$f" && -r "$f.meta" && "$(jq -r '.o // ""' "$f.meta" 2>/dev/null)" == "$1" ]] || { echo "Логотип не загрузился — выберите его ещё раз"; return 1; }
+  # Первые 24 байта PNG: подпись, IHDR, ширина и высота
+  h=$(head -c 24 "$f" | od -An -v -tx1 | tr -d ' \n')
+  if [[ "${h:0:32}" != 89504e470d0a1a0a0000000d49484452 ]] || (( $(stat -c %s "$f") > 1048576 )); then echo "Логотип — картинка PNG до 1 МБ"; return 1; fi
+  w=$(( 16#${h:32:8} )); want=512
+  case "$4" in logo|icon-192) want=192 ;; icon-apple) want=180 ;; esac
+  (( w == want && 16#${h:40:8} == want )) || { echo "У картинки неверный размер — выберите логотип ещё раз"; return 1; }
+  mv -f "$f" "$3/$4.png" && chmod 644 "$3/$4.png" || { echo "Не удалось сохранить логотип"; return 1; }
+  rm -f "$f.meta"
+}
+brand_json() { # СООБЩЕНИЕ → ответ панели
+  local b
+  b=$(jq -c . "$BRAND_DIR/brand.json" 2>/dev/null) || b=null
+  jq -cn --argjson b "${b:-null}" --arg m "$1" --arg d "${MAIL_DOMAIN:-}" --arg h "$MAIL_HOSTNAME" --arg w "$(wm_rc && echo rc || echo nc)" \
+    '{brand: $b, dom: $d, host: $h, wm: $w} + (if $m != "" then {ok: true, message: $m} else {} end)'
+}
+# Панель: {op: get} | {op: set, name, acc, logo: keep|""|{logo, icon-192, …: файлы из hook/up}} | {op: reset}
+web_brand() { # АРГУМЕНТЫ ВЛАДЕЛЕЦ
+  local op n a lt t p x has=false bad
+  op=$(jq -r '.op // "get"' <<<"$1")
+  case "$op" in
+    get) brand_json "" ;;
+    reset) rm -rf "$BRAND_DIR"; brand_apply; brand_json "Вернули обычный вид" ;;
+    set)
+      n=$(brand_name_clean "$(jq -r '.name // "" | tostring' <<<"$1")")
+      a=$(jq -r '.acc // "" | tostring' <<<"$1"); [[ -n "$a" && "$BRAND_ACC" == *" $a "* ]] || a=""
+      lt=$(jq -r '.logo | type' <<<"$1")
+      mkdir -p "$HOOK_DIR/app"; t=$(mktemp -d "$HOOK_DIR/app/.brand.XXXXXX") || { werr "Не удалось сохранить"; return; }
+      if [[ "$lt" == object ]]; then
+        for p in $BRAND_PICS; do
+          x=$(jq -r --arg p "$p" '.logo[$p] // "" | tostring' <<<"$1")
+          bad=$(brand_pic_take "$2" "$x" "$t" "$p") || { rm -rf "$t"; werr "$bad"; return; }
+        done
+        has=true
+      elif [[ "$(jq -r '.logo // ""' <<<"$1")" == keep ]] && brand_logo_on; then
+        for p in $BRAND_PICS; do cp -f "$BRAND_DIR/$p.png" "$t/" 2>/dev/null || true; done
+        has=true
+      fi
+      if [[ -z "$n$a" && "$has" == false ]]; then rm -rf "$t" "$BRAND_DIR"; brand_apply; brand_json "Вернули обычный вид"; return; fi
+      # v — номер версии в адресах картинок: браузеры сразу берут новый значок
+      jq -cn --arg n "$n" --arg a "$a" --argjson l "$has" --arg v "$(openssl rand -hex 4)" '{name: $n, acc: $a, logo: $l, v: $v}' >"$t/brand.json" \
+        || { rm -rf "$t"; werr "Не удалось сохранить"; return; }
+      chmod 755 "$t"; chmod 644 "$t"/*
+      rm -rf "$BRAND_DIR.old"; [[ ! -d "$BRAND_DIR" ]] || mv -f "$BRAND_DIR" "$BRAND_DIR.old"
+      mv -f "$t" "$BRAND_DIR" || { [[ ! -d "$BRAND_DIR.old" ]] || mv -f "$BRAND_DIR.old" "$BRAND_DIR"; rm -rf "$t"; werr "Не удалось сохранить"; return; }
+      rm -rf "$BRAND_DIR.old"
+      brand_apply; brand_json "Готово — новый вид уже у всех" ;;
     *) werr "Неизвестное действие" ;;
   esac
 }
@@ -24266,8 +24604,8 @@ rec_mail() { # ЯЩИК КОМУ ТЕМА ТЕКСТ [ВИД [КНОПКА СС�
       | jq -r '.methodResponses[0][1].created.n.id // empty') || true
     [[ -n "$ii" ]] || return 1
   fi
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "${1#*@}" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body "${5:-code}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" --arg ii "$ii" '
-    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: "Почта \($d)", email: $a}],
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg bn "$(brand_name "Почта ${1#*@}")" --arg to "$2" --arg sj "$3" --argjson lb "$(letter_body "${5:-code}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" --arg ii "$ii" '
+    [["Email/set", {accountId: $i, create: {e: ({mailboxIds: {($b): true}, keywords: {"$seen": true}, from: [{name: $bn, email: $a}],
        to: [{email: $to}], subject: $sj} + $lb)}}, "0"],
      ["EmailSubmission/set", {accountId: $i, create: {s: {emailId: "#e", identityId: $ii}}, onSuccessDestroyEmail: ["#s"]}, "1"]]')" >/dev/null 2>&1
 }
@@ -24535,10 +24873,10 @@ bday_letter() { # АДРЕС ОБРАЩЕНИЕ
 
 Пусть в этом году приходят только хорошие письма, а спам обходит стороной.
 
-Почта $d"
-  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
+$(brand_name "Почта $d")"
+  jm "$(jq -cn --arg i "$id" --arg b "$b" --arg a "$1" --arg d "$d" --arg bn "$(brand_name "Почта $d")" --arg ts "$(date -u +%FT%TZ)" --argjson lb "$(letter_body bday "С днём рождения!" "$tx")" '
     [["Email/set", {accountId: $i, create: {w: ({mailboxIds: {($b): true}, keywords: {}, receivedAt: $ts,
-       from: [{name: "Почта \($d)", email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: ("postmaster@" + $d)}], to: [{email: $a}], subject: "🎂 С днём рождения!"} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 # ---- Бот для пользователей (кнопки u/…): свой ящик, заявки, инструкции ----------
 
@@ -29370,10 +29708,54 @@ setInterval(() => {
     try { m = JSON.parse(fs.readFileSync(SP + '/push-out/' + f, 'utf8')); } catch (e) { /* испорчен */ }
     try { fs.unlinkSync(SP + '/push-out/' + f); } catch (e) { /* уже удалён */ }
     if (!m || !key) continue;
-    const pl = JSON.stringify({ title: String(m.title || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
+    const pl = JSON.stringify({ title: String(m.title || (brand() || {}).name || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
     for (const [file, s] of subs) if (s && s.endpoint && s.keys) pushOne(s, pl, key, pub, String(m.sub || 'mailto:postmaster@localhost'), file);
   }
 }, 4e3);
+
+// Свой бренд (web/brand.sh): название, цвет и логотип подставляются в страницу здесь, до отправки, — старые не мелькают.
+// Файла нет или он испорчен — обычный вид
+const BDIR = SP + '/app/brand/';
+const BCLR = { violet: ['#7c3aed', '#a855f7'], blue: ['#2563eb', '#06b6d4'], teal: ['#0f766e', '#06b6d4'], green: ['#047857', '#22c55e'], amber: ['#b45309', '#f59e0b'], orange: ['#c2410c', '#ef4444'],
+  red: ['#be123c', '#f97316'], pink: ['#be185d', '#8b5cf6'], indigo: ['#4338ca', '#6366f1'], graphite: ['#334155', '#64748b'] };
+let BRND = { key: '', b: null };
+function brand() {
+  let st;
+  try { st = fs.statSync(BDIR + 'brand.json'); } catch (e) { BRND = { key: '', b: null }; return null; }
+  const key = st.mtimeMs + ':' + st.size + ':' + st.ino;
+  if (BRND.key === key) return BRND.b;
+  let b = null;
+  try {
+    const j = JSON.parse(fs.readFileSync(BDIR + 'brand.json', 'utf8'));
+    const v = /^[a-f0-9]{1,16}$/.test(j.v) ? j.v : '0', acc = BCLR[j.acc] ? j.acc : '';
+    b = { name: String(j.name || '').slice(0, 30), acc, v, img: '', clr: BCLR[acc || 'violet'] };
+    if (j.logo) b.img = 'data:image/png;base64,' + fs.readFileSync(BDIR + 'logo.png').toString('base64');
+  } catch (e) { b = null; }
+  BRND = { key, b };
+  return b;
+}
+const hesc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const ICRE = /img\/icon-(?:192|512|mask|apple)\.png/g;
+const brandIcons = (s, b) => (b && b.img ? s.replace(ICRE, (m) => m + '?b=' + b.v) : s);
+function brandPage(html, b) {
+  if (!b) return html;
+  const n = hesc(b.name), J = JSON.stringify({ name: b.name, acc: b.acc, logo: !!b.img }).replace(/</g, '\\u003c');
+  html = brandIcons(html, b);
+  if (b.img) {
+    // Логотип встроен в страницу дважды: значок вкладки и шапка (заставка берёт его из шапки)
+    html = html.replace(/(<link rel="icon" href=")data:[^"]+"/, (m, a) => a + b.img + '"').replace(/(<img class="logo"[^>]* src=")data:[^"]+"/, (m, a) => a + b.img + '"')
+      .replace(/(<meta property="og:image" content="[^"]*\/)img\/og\.jpg"/, (m, a) => a + 'img/icon-512.png?b=' + b.v + '"')
+      .replace('<meta property="og:image:width" content="1200">', '<meta property="og:image:width" content="512">').replace('<meta property="og:image:height" content="630">', '<meta property="og:image:height" content="512">')
+      .replace('content="summary_large_image"', 'content="summary"');
+  }
+  if (b.name) {
+    html = html.replace(/<title>[^<]*<\/title>/, () => '<title>' + n + '</title>').replace(/(<meta property="og:title" content=")[^"]*"/, (m, a) => a + n + '"')
+      .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, (m, a) => a + n + '"')
+      .replace(/(<h1 id="ttl">)[^<]*/, (m, a) => a + n).replace(/(<img alt="" id="splogo"><b>)[^<]*/, (m, a) => a + n);
+  }
+  if (b.acc) html = html.replace(/(<meta name="theme-color" content=")[^"]*"/, (m, a) => a + b.clr[0] + '"').replace('<div id="splash">', () => '<div id="splash" style="--acc:' + b.clr[0] + ';--acc2:' + b.clr[1] + ';--glow:' + b.clr[0] + '73">');
+  return html.replace('<head>', () => '<head><script>window.JSMB=' + J + '</script>');
+}
 
 const MANIFEST = JSON.stringify({
   name: 'JS Mail — почта', short_name: 'Почта', lang: 'ru', start_url: APP, scope: APP, display: 'standalone',
@@ -29414,6 +29796,8 @@ self.addEventListener('notificationclick', (e) => {
   const u = (e.notification.data && e.notification.data.u) || APP;
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => { if (l[0]) { l[0].focus(); if (u !== APP) l[0].postMessage({ go: u }); return null; } return self.clients.openWindow(u); }));
 });`;
+// Свои значки: версия стоит прямо в адресе, поэтому старые из кэша не берутся; название — в заголовке уведомления
+const brandSw = (b) => { const s = brandIcons(SW, b); return b && b.name ? s.replace("d.title || 'JS Mail'", () => 'd.title || ' + JSON.stringify(b.name)) : s; };
 // Публичная страница состояния: без входа, данные — status.json (пишет js-mail status-page --cron)
 const STATUS_PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Состояние почты</title><meta name="robots" content="noindex"><link rel="icon" href="img/icon-192.png"><style>
@@ -29470,10 +29854,10 @@ http.createServer((req, res) => {
       // Страница больше мегабайта: отдаём сжатой (Brotli, если браузер умеет, — на четверть легче gzip) и с ETag — повторное открытие получает «304, не изменилась»
       let st;
       try { st = fs.statSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
-      const key = st.mtimeMs + ':' + st.size;
+      const bd = brand(), key = st.mtimeMs + ':' + st.size + '|' + BRND.key;
       if (!PAGE || PAGE.key !== key) {
         let html;
-        try { html = fs.readFileSync(SP + '/app/index.html'); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
+        try { html = Buffer.from(brandPage(fs.readFileSync(SP + '/app/index.html', 'utf8'), bd)); } catch (e) { return text(res, 503, 'Панель ещё не готова'); }
         PAGE = { key, html, csp: cspFor(String(html)), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 20) + '"' };
         // Свой адрес панели (https://mail.example.ru/): та же страница с корня, файлы и запросы — по /js-mail-app/
         const rh = Buffer.from(String(html).replace('<head>', '<head><base href="/js-mail-app/">'));
@@ -29497,6 +29881,12 @@ http.createServer((req, res) => {
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'POST' && rest === 'up') return upload(req, res);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
+    // Значок приложения — свой, если администратор загрузил логотип
+    const bi = req.method === 'GET' && /^img\/(icon-(?:192|512|mask|apple)\.png)$/.exec(rest), bb = bi && brand();
+    if (bb && bb.img)
+      return fs.readFile(BDIR + bi[1], (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
+    // Обычный значок JS Mail — для кнопки «Убрать» в разделе «Ваш бренд»
+    if (req.method === 'GET' && rest === 'img/std-192.png') return fs.readFile(SP + '/app/img/icon-192.png', (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
     if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
     // Страница состояния — без входа; выключена администратором — status.json нет, страница 404
@@ -29511,8 +29901,13 @@ http.createServer((req, res) => {
     if (req.method === 'GET' && rest === 'security.txt')
       return fs.readFile(SP + '/app/security.txt', (er, d) => (er ? text(res, 404, 'Not found') : send(res, 200, 'text/plain; charset=utf-8', String(d).trimEnd() + '\nExpires: ' + new Date(Date.now() + 180 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z') + '\n', { 'Cache-Control': 'public, max-age=86400' })));
     // Установка как приложения (PWA): описание и фоновый помощник
-    if (req.method === 'GET' && rest === 'manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, { 'Cache-Control': 'public, max-age=3600' });
-    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', SW, { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
+    if (req.method === 'GET' && rest === 'manifest.webmanifest') {
+      const b = brand();
+      let m = brandIcons(MANIFEST, b);
+      if (b) { m = JSON.parse(m); if (b.name) { m.name = b.name; m.short_name = b.name; } if (b.acc) m.theme_color = b.clr[0]; m = JSON.stringify(m); }
+      return send(res, 200, 'application/manifest+json', m, { 'Cache-Control': 'public, max-age=3600' });
+    }
+    if (req.method === 'GET' && rest === 'sw.js') return send(res, 200, 'text/javascript; charset=utf-8', brandSw(brand()), { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
     // Логотип в подписи письма: открывается у получателей, поэтому без входа и надолго в кэше
     if (req.method === 'GET' && /^sig\/[a-f0-9]{24}\.png$/.test(rest))
       return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=31536000, immutable' })));
@@ -33967,9 +34362,9 @@ mail_to_inbox() {
   local box
   box=$(jm_role_box "$1" inbox 2>/dev/null) || return 1
   [[ -n "$box" ]] || return 1
-  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" '
+  jm "$(jq -cn --arg a "$1" --arg b "$box" --arg to "$2" --arg f "postmaster@${2#*@}" --arg s "$3" --arg bn "$(brand_name "JS Mail")" --argjson lb "$(letter_body "${5:-quota}" "$3" "$4" "${6:-}" "${7:-}" "${8:-}" "${9:-}")" '
     [["Email/set", {accountId: $a, create: {m: ({mailboxIds: {($b): true}, keywords: {},
-       from: [{name: "JS Mail", email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
+       from: [{name: $bn, email: $f}], to: [{email: $to}], subject: $s} + $lb)}}, "0"]]')" >/dev/null 2>&1
 }
 
 # quota_notify_owner АДРЕС ID ЗАНЯТО КВОТА ПРОЦЕНТ — письмо владельцу при 90% и 98%
@@ -34022,7 +34417,7 @@ quota_notify_owner() {
 • очистите папки «Корзина» и «Спам»;
 • или попросите администратора увеличить размер ящика.
 
-— JS Mail, $MAIL_HOSTNAME"
+— $(brand_name "JS Mail"), $MAIL_HOSTNAME"
   if mail_to_inbox "$id" "$a" "⚠️ Почтовый ящик заполнен на $p%" "$text"; then
     { [[ -r "$QUOTA_STATE" ]] && awk -v a="$a" '$1 != a' "$QUOTA_STATE"; printf '%s %s\n' "$a" "$lv"; } >"$QUOTA_STATE.tmp"
     mv "$QUOTA_STATE.tmp" "$QUOTA_STATE"
@@ -34169,17 +34564,27 @@ letter_img() { # ВИД → адрес картинки-шапки или пус
     [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
   done
 }
+# Свой бренд (web/brand.sh): вместо картинки — логотип и название на белом, полоса и кнопка — цвета бренда
+letter_brand() { # → {n, c, l}: название, цвет, адрес логотипа
+  local a c="" l=""
+  a=$(brand_get acc)
+  case "$a" in violet) c="#7c3aed" ;; blue) c="#2563eb" ;; teal) c="#0f766e" ;; green) c="#047857" ;; amber) c="#b45309" ;; orange) c="#c2410c" ;;
+    red) c="#be123c" ;; pink) c="#be185d" ;; indigo) c="#4338ca" ;; graphite) c="#334155" ;; esac
+  if web_on 2>/dev/null && brand_logo_on; then l="https://$MAIL_HOSTNAME/js-mail-app/img/icon-192.png?b=$(brand_get v)"; fi
+  jq -cn --arg n "$(brand_get name)" --arg c "$c" --arg l "$l" '{n: $n, c: $c, l: $l}'
+}
 # letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]] → JSON для Email/set: {bodyValues, textBody, htmlBody}
 # Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
 letter_body() {
   local kind="$1" subj="$2" text="$3" btn="${4:-}" url="${5:-}" btn2="${6:-}" url2="${7:-}" dom
   dom="${MAIL_DOMAIN:-${MAIL_HOSTNAME#mail.}}"
   jq -cn --arg k "$kind" --arg s "$subj" --arg t "$text" --arg img "$(letter_img "$kind")" --arg dom "$dom" --arg host "${MAIL_HOSTNAME:-}" \
-    --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" '
+    --arg btn "$btn" --arg url "$url" --arg btn2 "$btn2" --arg url2 "$url2" --argjson br "$(letter_brand)" '
     def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
-    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:#7c3aed\">\(.u)</a>");
+    def clr: if $br.c != "" then $br.c else "#7c3aed" end;
+    def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:\(clr)\">\(.u)</a>");
     def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐", test: "📬"}[.] // "✉️";
-    def band: {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // "#7c3aed";
+    def band: if $br.c != "" and (. == "code" or . == "welcome" or . == "note") then $br.c else {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // clr end;
     def para:
       if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
         capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
@@ -34197,14 +34602,16 @@ letter_body() {
       "<body style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
       "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
       "<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
-      (if $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
+      (if $br.n != "" or $br.l != "" then "<tr><td style=\"padding:20px 28px\">" + (if $br.l != "" then "<img src=\"\($br.l | esc)\" width=\"44\" height=\"44\" alt=\"\" style=\"display:inline-block;width:44px;height:44px;border:0;vertical-align:middle;margin-right:12px\">" else "" end) +
+          "<span style=\"font-size:19px;font-weight:700;color:#151826;vertical-align:middle\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)</span></td></tr>"
+        elif $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
       "<tr><td style=\"background:\($k | band);padding:18px 28px;color:#ffffff\"><span style=\"font-size:22px;vertical-align:middle\">\($k | ic)</span>" +
       "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
       "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
       ($rest | map(para) | join("")) +
-      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:\(clr);color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
         (if $btn2 != "" and ($url2 | startswith("https://")) then "<a href=\"\($url2 | esc)\" style=\"display:inline-block;margin-left:10px;background:#ffffff;color:#be123c;border:1px solid #fecdd3;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:12px\">\($btn2 | esc)</a>" else "" end) + "</p>" else "" end) +
-      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">Почта \($dom | esc)" +
+      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)" +
       (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
       (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"
     | {bodyValues: {t: {value: $t}, h: {value: .}}, textBody: [{partId: "t", type: "text/plain"}], htmlBody: [{partId: "h", type: "text/html"}]}'
@@ -34443,7 +34850,7 @@ test_mime() {
   bnd="jsm-$(date +%s)-$RANDOM"
   {
     printf 'Date: %s\n' "$(LC_ALL=C date -R)"
-    printf 'From: =?UTF-8?B?%s?= <%s>\n' "$(printf '%s' 'Почта' | base64 -w0)" "$from"
+    printf 'From: =?UTF-8?B?%s?= <%s>\n' "$(brand_name 'Почта' | base64 -w0)" "$from"
     printf 'To: <%s>\n' "$to"
     printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "Проверка доставки: $dom ($MAIL_HOSTNAME)" | base64 -w0)"
     printf 'Message-ID: <js-mail-test.%s.%s@%s>\n' "$(date +%s)" "$RANDOM" "$MAIL_HOSTNAME"

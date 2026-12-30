@@ -232,7 +232,7 @@ test_mime() {
   bnd="jsm-$(date +%s)-$RANDOM"
   {
     printf 'Date: %s\n' "$(LC_ALL=C date -R)"
-    printf 'From: =?UTF-8?B?%s?= <%s>\n' "$(printf '%s' 'Почта' | base64 -w0)" "$from"
+    printf 'From: =?UTF-8?B?%s?= <%s>\n' "$(brand_name 'Почта' | base64 -w0)" "$from"
     printf 'To: <%s>\n' "$to"
     printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "Проверка доставки: $dom ($MAIL_HOSTNAME)" | base64 -w0)"
     printf 'Message-ID: <js-mail-test.%s.%s@%s>\n' "$(date +%s)" "$RANDOM" "$MAIL_HOSTNAME"

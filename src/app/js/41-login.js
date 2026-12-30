@@ -64,7 +64,7 @@ function thBind() {
 // Витрина слева на компьютере: что получает человек, и быстрый вход по QR
 function authShow(inf, dom0, qr) {
   const F = [["mail", "Ящик @" + dom0, "с вашим именем — для работы и переписки"], ["phone", "Письма в MAX", "уведомления о новых письмах и мини-приложение"], ["shield", "Защита", "фильтр спама и блокировка подбора паролей"], ["laptop", "На любом устройстве", "телефон, компьютер, почтовые программы"]];
-  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + ic("mail") + "<span>" + e(domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
+  return '<aside class="authx"><div class="axbg"><i></i><i></i><i></i></div>' + frost("tl", "bl") + '<div class="axin"><div class="axb">' + (BRAND.logo ? '<img alt="" src="' + ($("#hd .logo") || {}).src + '">' : ic("mail")) + "<span>" + e(BRAND.name || domsTxt(inf.mdoms) || "Почта") + "</span></div>" +
     "<h2>Почта, которая<br>работает на вас</h2>" + '<div class="axf">' + F.map((x) => '<div><span class="tic">' + ic(x[0]) + "</span><div><b>" + e(x[1]) + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>" +
     // Стопка писем: заполняет место между возможностями и QR (на низких экранах скрыта)
     '<div class="axil" aria-hidden="true">' + [0, 1, 2].map((i) => '<div class="axl l' + i + '"><span class="axav"></span><div><i></i><i></i><i></i></div>' + (i ? "" : '<em>новое</em>') + "</div>").join("") + "</div>" +
@@ -125,7 +125,7 @@ function lockRun(until) {
 async function vLogin(tab) {
   tab = tab || (INV ? "reg" : "in");
   $("#tabs").hidden = true; fab(false);
-  $("#ttl").textContent = "Почта";
+  $("#ttl").textContent = appName("Почта");
   const M = $("#main");
   M.innerHTML = SK.auth();
   let inf;
@@ -134,7 +134,7 @@ async function vLogin(tab) {
   $("#sub").textContent = domsTxt(inf.mdoms);
   const iv = inf.inv, rdoms = iv ? invDoms({ domains: iv.doms, dom: iv.dom }) : inf.domains, dom0 = (iv && iv.dom) || inf.domains[0] || inf.host.replace(/^mail\./, "");
   // Заголовок: «Почта домен», а если доменов почты несколько — просто «Почта» (домены — в подписи)
-  const ttlDom = (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
+  const ttlDom = BRAND.name ? BRAND.name : (inf.mdoms || []).length > 1 && !iv ? "Почта" : "Почта " + dom0;
   const canReg = !!iv || (inf.mode === "open" && inf.web), logo = ($("#hd .logo") || {}).src || "";
   const qr = wide() && inf.max && tab === "in";
   // «С возвращением»: устройство помнит ящик прошлого входа (только если при входе стояло «Запомнить меня»)
@@ -366,7 +366,7 @@ function mustPass() {
 async function boot(prefsP) {
   setWint(ME.wint);
   if (mustPass()) return;
-  $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? "Почта" : "JS Mail";
+  $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? appName("Почта") : appName();
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";

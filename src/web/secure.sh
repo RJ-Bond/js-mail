@@ -105,7 +105,7 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
           [[ "$st" != on ]] || { werr "Второй фактор уже включён"; return; }
           sec=$(openssl rand 20 | base32 | tr -d '=\n')
           totp_save "$box" "$sec"$'\t'new$'\t'0$'\t'
-          k="otpauth://totp/$(jq -rn --arg a "$MAIL_HOSTNAME:$box" '$a | @uri')?secret=$sec&issuer=$(jq -rn --arg a "JS Mail $MAIL_DOMAIN" '$a | @uri')&digits=6&period=30"
+          k="otpauth://totp/$(jq -rn --arg a "$MAIL_HOSTNAME:$box" '$a | @uri')?secret=$sec&issuer=$(jq -rn --arg a "$(brand_name "JS Mail $MAIL_DOMAIN")" '$a | @uri')&digits=6&period=30"
           jq -cn --arg s "$sec" --arg u "$k" --arg q "$(qr_svg "$k")" '{secret: $s, uri: $u, svg: $q}' ;;
         on)
           [[ "$st" == new && -n "$sec" ]] || { werr "Начните заново — секрет устарел"; return; }
