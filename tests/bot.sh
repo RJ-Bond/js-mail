@@ -116,6 +116,12 @@ r=$(at 2); check "тест доставки: вторая попытка уда�
 r=$(at 9); check "тест доставки: три неудачи — провал с причиной" "^[0-9]+ FAIL Яндекс: нет соединения" "$r"; check "о провале сообщаем" "Тест доставки не пройден" "$r"
 r=$(at 9); nocheck "на следующий день не повторяемся" "Тест доставки не пройден" "$r"
 r=$(at 1); check "снова прошёл — сообщаем и снимаем проблему" "снова проходит" "$r"
+# Прошёл — проблема исчезает сразу, а не через полчаса; откуда бы тест ни запустили
+hd() { ( BASE_DIR="$BD"; HEALTH_LAST="$BD/health-last"; test_ru_run() { return "$RC"; }; mb_need_stalwart() { :; }; has_tty() { return 1; }
+  echo "1 FAIL x" >"$BD/deltest"; printf 'ptr\ndeltest\nbackup\n' >"$BD/health-keys"; printf 'PTR\nТест доставки не пройден\nБэкап\n' >"$BD/health-problems"; printf '100 3 0\tPTR\n' >"$HEALTH_LAST"
+  "$@" </dev/null >/dev/null 2>&1; cat "$BD/deltest" "$BD/health-keys" "$BD/health-problems" "$BD/health-last" | tr '\n\t' '|>' ) }
+RC=0; for c in do_test_ru do_test_send; do r=$(hd "$c"); check "$c: проблема снята сразу, остальные на месте" "^[0-9]+ OK[|]ptr[|]backup[|]PTR[|]Бэкап[|]100 2 0>PTR[|]$" "$r"; done
+RC=1; r=$(hd do_test_send); check "не прошёл — проблема остаётся" "^[0-9]+ FAIL[|]ptr[|]deltest[|]" "$r"
 rm -rf "$BD"
 
 echo "Итого: $N проверок, ошибок: $FAILS"

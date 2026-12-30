@@ -26230,10 +26230,25 @@ web_tpl() {
   jq -cn --argjson l "$(tpl_list)" --argjson s "$(sh_groups_json | jq -c '[.[].a]')" '{ok: true, list: $l, shared: $s}'
 }
 # ---- Автоматический тест доставки -------------------------------------------
+# health_drop КЛЮЧ — проблема решена: убрать её из результата последней проверки сразу, не дожидаясь следующей
+health_drop() {
+  local i n=0 ts hq
+  local -a hd_k=() hd_p=() ok_k=() ok_p=()
+  grep -qxF -- "$1" "$BASE_DIR/health-keys" 2>/dev/null || return 0
+  mapfile -t hd_k <"$BASE_DIR/health-keys"; mapfile -t hd_p <"$BASE_DIR/health-problems"
+  for i in "${!hd_k[@]}"; do
+    [[ -n "${hd_k[$i]}" && "${hd_k[$i]}" != "$1" ]] || continue
+    ok_k+=("${hd_k[$i]}"); ok_p+=("${hd_p[$i]:-}"); n=$(( n + 1 ))
+  done
+  printf '%s\n' "${ok_k[@]}" >"$BASE_DIR/health-keys"; printf '%s\n' "${ok_p[@]}" >"$BASE_DIR/health-problems"
+  [[ -r "$HEALTH_LAST" ]] || return 0
+  IFS=$' \t' read -r ts _ hq _ <"$HEALTH_LAST" || true
+  printf '%s %s %s\t%s\n' "$ts" "$n" "$hq" "${ok_p[0]:-}" >"$HEALTH_LAST"
+}
 # $BASE_DIR/deltest: КОГДА OK|FAIL [причина первой ошибки]
 deltest_save() { # КОД_ВОЗВРАТА [ФАЙЛ ПРИЧИН]
   local why=""
-  if (( $1 == 0 )); then echo "$(date +%s) OK" >"$BASE_DIR/deltest"; return 0; fi
+  if (( $1 == 0 )); then echo "$(date +%s) OK" >"$BASE_DIR/deltest"; health_drop deltest; return 0; fi
   [[ ! -s "${2:-}" ]] || why=$(head -n 1 "$2" | tr '\t\r' '  ' | cut -c1-220)
   echo "$(date +%s) FAIL${why:+ $why}" >"$BASE_DIR/deltest"
 }
@@ -28064,7 +28079,7 @@ bot_done() {
 }
 
 bot_job() {
-  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2 wf
+  local chat="$1" act="$2" arg="${3:-}" mid="${4:-}" title out rc=0 t0 a1 a2
   BOT_CHAT="$chat"
   exec 9>"$BASE_DIR/bot-job.lock"
   if ! flock -n 9; then bot_send "$chat" "$(mx_msg "⏳" "Уже выполняется другая операция" "Дождитесь её окончания.")"; return 0; fi
@@ -28090,10 +28105,9 @@ bot_job() {
       return 0 ;;
     testsend|sendto)
       read -r a1 a2 _ <<<"$arg"
-      wf=$(mktemp)
-      out=$(TEST_WHY="$wf" do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
-      [[ -n "$arg" ]] || deltest_save "$rc" "$wf"
-      rm -f "$wf"
+      out=$(do_test_send "${a1:-}" "${a2:-}" 2>&1) || rc=$?
+      # Письмо на адрес ушло, а проблема «Тест доставки» ещё висит — перепроверяем заодно
+      if [[ -n "$arg" ]] && (( rc == 0 )) && grep -q ' FAIL' "$BASE_DIR/deltest" 2>/dev/null; then do_test_send >/dev/null 2>&1 || true; fi
       bot_send_out "✉️" "Тест доставки${arg:+ на ${arg%% *}}" "$rc" "$(grep -v -e 'Слежу' -e 'Отправка идёт' <<<"$out")" 45
       return 0 ;;
     report)     out=$(do_report 2>&1) || rc=$?; if (( rc == 0 )); then bot_progress_drop; else bot_send_out "📈" "Сводка" "$rc" "$out"; fi; return 0 ;;
@@ -34247,7 +34261,16 @@ test_doms() {
   else mail_domains; fi
 }
 
-do_test_ru() {
+# Проверка всех доменов запоминает итог, откуда бы её ни запустили: из MAX, панели или командой (свой TEST_WHY — итог запомнит вызвавший)
+do_test_ru() { # [ДОМЕН|all]
+  local rc=0 wf
+  if [[ -n "${TEST_WHY:-}" || ( -n "${1:-}" && "${1:-}" != all ) ]]; then test_ru_run "$@"; return $?; fi
+  wf=$(mktemp)
+  TEST_WHY="$wf" test_ru_run "$@" || rc=$?
+  deltest_save "$rc" "$wf"; rm -f "$wf"
+  return "$rc"
+}
+test_ru_run() {
   local ip ptr bad=0 soft=0 name mxd rcpt out step="" code="" txt="" d doms=() mxs=() who prc=0 c25=0 tmp
   dns_init
   mapfile -t doms < <(test_doms "${1:-}")

@@ -93,7 +93,16 @@ test_doms() {
   else mail_domains; fi
 }
 
-do_test_ru() {
+# Проверка всех доменов запоминает итог, откуда бы её ни запустили: из MAX, панели или командой (свой TEST_WHY — итог запомнит вызвавший)
+do_test_ru() { # [ДОМЕН|all]
+  local rc=0 wf
+  if [[ -n "${TEST_WHY:-}" || ( -n "${1:-}" && "${1:-}" != all ) ]]; then test_ru_run "$@"; return $?; fi
+  wf=$(mktemp)
+  TEST_WHY="$wf" test_ru_run "$@" || rc=$?
+  deltest_save "$rc" "$wf"; rm -f "$wf"
+  return "$rc"
+}
+test_ru_run() {
   local ip ptr bad=0 soft=0 name mxd rcpt out step="" code="" txt="" d doms=() mxs=() who prc=0 c25=0 tmp
   dns_init
   mapfile -t doms < <(test_doms "${1:-}")

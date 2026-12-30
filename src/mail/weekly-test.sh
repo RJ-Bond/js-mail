@@ -1,8 +1,23 @@
 # ---- Автоматический тест доставки -------------------------------------------
+# health_drop КЛЮЧ — проблема решена: убрать её из результата последней проверки сразу, не дожидаясь следующей
+health_drop() {
+  local i n=0 ts hq
+  local -a hd_k=() hd_p=() ok_k=() ok_p=()
+  grep -qxF -- "$1" "$BASE_DIR/health-keys" 2>/dev/null || return 0
+  mapfile -t hd_k <"$BASE_DIR/health-keys"; mapfile -t hd_p <"$BASE_DIR/health-problems"
+  for i in "${!hd_k[@]}"; do
+    [[ -n "${hd_k[$i]}" && "${hd_k[$i]}" != "$1" ]] || continue
+    ok_k+=("${hd_k[$i]}"); ok_p+=("${hd_p[$i]:-}"); n=$(( n + 1 ))
+  done
+  printf '%s\n' "${ok_k[@]}" >"$BASE_DIR/health-keys"; printf '%s\n' "${ok_p[@]}" >"$BASE_DIR/health-problems"
+  [[ -r "$HEALTH_LAST" ]] || return 0
+  IFS=$' \t' read -r ts _ hq _ <"$HEALTH_LAST" || true
+  printf '%s %s %s\t%s\n' "$ts" "$n" "$hq" "${ok_p[0]:-}" >"$HEALTH_LAST"
+}
 # $BASE_DIR/deltest: КОГДА OK|FAIL [причина первой ошибки]
 deltest_save() { # КОД_ВОЗВРАТА [ФАЙЛ ПРИЧИН]
   local why=""
-  if (( $1 == 0 )); then echo "$(date +%s) OK" >"$BASE_DIR/deltest"; return 0; fi
+  if (( $1 == 0 )); then echo "$(date +%s) OK" >"$BASE_DIR/deltest"; health_drop deltest; return 0; fi
   [[ ! -s "${2:-}" ]] || why=$(head -n 1 "$2" | tr '\t\r' '  ' | cut -c1-220)
   echo "$(date +%s) FAIL${why:+ $why}" >"$BASE_DIR/deltest"
 }
