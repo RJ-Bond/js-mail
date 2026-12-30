@@ -76,7 +76,7 @@ function looksHtml() {
     bgHtml() + segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) +
     mbvHtml() +
     '</div><div class="card"><h2>' + ic("mail") + " Письма</h2>" +
-    '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="lbl">Список писем</div><div class="fnts dnl">' + densHtml() + "</div>" +
     '<div class="lbl">Картинки в письмах</div><div class="seg fit">' + [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]].map(([k, t]) => '<button class="' + ((PREF.mimg === "0" ? "0" : "") === k ? "on" : "") + '" data-mi="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '</div><div class="card"><h2>' + ic("sliders") + " Прочее</h2>" +

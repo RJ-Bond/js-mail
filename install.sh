@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.96"
+JS_VERSION="1.36.97"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -8948,7 +8948,7 @@ button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;
 /* Компьютер: письмо — окном по центру, под ним остаётся открытая страница */
 .cwbg{display:none}
 @media (min-width:900px){
-  .cwbg{display:block;position:fixed;inset:0;z-index:8;background:rgba(8,10,20,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .2s ease}
+  .cwbg:not([hidden]){display:block;position:fixed;inset:0;z-index:8;background:rgba(8,10,20,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .2s ease}
   .page.cwin{inset:0;margin:auto;top:0;width:min(860px,calc(100vw - 48px));height:min(760px,calc(100vh - 48px));border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 40px 90px -30px rgba(8,10,20,.6);padding-bottom:0}
   .page.cwin.pin{animation:dlg .22s cubic-bezier(.2,.8,.2,1)}
   .cwin .pghd{padding:12px 12px 12px 22px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -9170,6 +9170,58 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 /* Режим «Выбрать»: пустые кружки — видно, что письма можно отмечать */
 .selc .ml:not(.pick) .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--mute) 60%,var(--card))}
 .selc .ml .md{display:none!important}
+/* Окно письма в углу и полоской */
+.cwb{background:none;box-shadow:none;color:var(--mute)}.cwb:hover{background:var(--tint);color:var(--ink)}.cwb .ico{width:18px;height:18px;margin:0}
+.cwin .cwb:first-of-type{margin-left:auto}.cwin .cwb~.pgx{margin-left:0}
+.pgd.cwin{position:fixed;z-index:9;right:24px;bottom:18px;display:flex;flex-direction:column;width:560px;height:min(640px,calc(100vh - 40px));overflow:hidden;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:0 30px 70px -20px rgba(8,10,20,.5);animation:cwin .24s cubic-bezier(.2,.8,.2,1)}
+.pgd.cwin.cwl:not([data-cw=min]){right:auto;left:var(--cwx,24px);width:var(--cww,560px)}
+.pgd.cwin[style*="left"]{right:auto;bottom:auto}
+.pgd.cwin .pghd{padding:8px 10px 8px 18px;cursor:move;border-bottom:1px solid var(--line);user-select:none;touch-action:none}.pgd.cwin .pghd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgd.cwin .cmb{padding:0 18px 12px}.pgd.cwin .cmt{padding:10px 14px;gap:8px}.pgd.cwin .cmt .edt button{width:27px}.pgd.cwin .cmt .btns.snd .big{padding:12px 16px}
+.pgd.cwin[data-cw=min]{top:auto!important;left:auto!important;right:24px;bottom:0;width:320px;height:auto;border-radius:16px 16px 0 0}
+.pgd.cwin[data-cw=min] .pghd{cursor:pointer;border-bottom:0}.pgd.cwin[data-cw=min]>.pgc{display:none}
+@keyframes cwin{from{opacity:0;transform:translateY(26px)}}
+.still .pgd.cwin{animation:none}
+@media (prefers-reduced-motion:reduce){.pgd.cwin{animation:none}}
+.pgd.cwin .cmt [data-cmd=attach]{order:-1}.pgd.cwin .cmt .sp{display:none}
+/* Список писем: просторный */
+.roomy .ml{padding:14px 0}.roomy .ml .av{width:46px;height:46px;font-size:16px}
+.roomy .ml .mp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.45;margin-top:2px}
+.dnl button{gap:9px}
+.dns{display:flex;flex-direction:column;justify-content:center;gap:6px;width:100%;max-width:96px;height:44px}
+.dns u{display:flex;align-items:center;gap:5px;text-decoration:none}.dns s{flex:none;width:9px;height:9px;border-radius:50%;background:var(--acc)}.dns em{flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--mute) 45%,transparent)}
+.d2 .dns{gap:9px}.d2 .dns s{width:15px;height:15px}.d2 .dns em{height:9px;border-radius:3px;background:linear-gradient(color-mix(in srgb,var(--mute) 45%,transparent) 3px,transparent 3px 6px,color-mix(in srgb,var(--mute) 30%,transparent) 6px)}
+.d1 .dns{gap:4px}.d1 .dns s{width:7px;height:7px}.d1 .dns em{height:3px}
+/* «Подключение»: устройство уже есть — шаги свёрнуты */
+.stf>.pls,.stf>.sgrid{display:none!important}
+.stmb{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;text-align:left;color:var(--ink);font-weight:400;white-space:normal}.stmb .t{flex:1;min-width:0}.stmb b{display:block;font-size:15.5px}.stmb small{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+/* Статистика: вывод словами */
+.stsm{--c:var(--acc);display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 13%,var(--card)),var(--card) 80%)}.stsm.warn{--c:var(--warn)}
+.stsi{flex:none;display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:16px;background:color-mix(in srgb,var(--c) 16%,var(--card));color:var(--c)}.stsi .ico{width:24px;height:24px;margin:0}
+.stsm b{display:block;font-size:20px;line-height:1.25;letter-spacing:-.02em}.stsm span+div>span{display:block;margin-top:4px;font-size:14px;color:var(--mute)}
+@media (max-width:699px){.stsm b{font-size:17px}.stsi{width:42px;height:42px;border-radius:14px}}
+/* «Входы»: карта */
+.wmp{margin:16px 0 14px;padding:14px;border-radius:18px;background:var(--bg)}
+.wmp>svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible}
+.wml{fill:none;stroke:color-mix(in srgb,var(--mute) 34%,var(--bg));stroke-width:.62;stroke-linecap:round}
+.wmp circle{stroke:var(--bg);stroke-width:.25;transition:stroke-width .15s}.wmp circle.g{fill:var(--acc)}.wmp circle.n{fill:var(--warn)}.wmp circle.b{fill:var(--bad)}
+.wmp g.on circle{stroke:var(--ink);stroke-width:.45}
+.wmk{display:flex;gap:16px;margin:10px 2px 8px;font-size:12.5px;color:var(--mute)}.wmk span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--acc)}.wmk .b::before{background:var(--bad)}
+.wmrs{display:flex;flex-wrap:wrap;gap:7px}
+.wmrw{display:inline-flex;align-items:center;gap:7px;width:auto;margin:0;padding:6px 10px;border-radius:11px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:500}.wmrw.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.wmrw .flg,.wmrw svg{flex:none;width:20px;height:auto}.wmrw em{font-style:normal;font-weight:700}.wmrw .g{color:var(--acc)}.wmrw .b{color:var(--bad)}
+/* «Защита» на телефоне: цифры один раз — плитками, обложка только с выводом */
+@media (max-width:699px){#main[data-v=c_guard] .cvs{display:none}#main[data-v=c_guard] .ckt{padding:9px 11px}#main[data-v=c_guard] .ckt .muted{font-size:12px}#main[data-v=c_guard] .cfgh{margin-bottom:10px}}
+/* Журнал: люди кружками */
+.auc1{margin:0 0 12px}.auc1 button{display:inline-flex;align-items:center;gap:7px;flex:none}.auc1 .av{width:22px;height:22px;margin:0 0 0 -5px;border-radius:50%;font-size:9.5px}
+.auwn{font-weight:600;color:var(--ink)}
+/* Телефон: список мягко тает под нижней панелью, а не обрывается под ней */
+@media (max-width:899px){
+  body:has(.tabs:not([hidden]))::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(112px + env(safe-area-inset-bottom));z-index:6;pointer-events:none;background:linear-gradient(transparent,var(--bg) 78%);transition:opacity .3s}
+  body.tdn::after,body.noscroll::after{opacity:0}
+  .mfab{transition:width .2s,padding .2s,border-radius .2s,transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
+  .mfab.mini{transform:translateY(96px);opacity:0;pointer-events:none}
+}
 </style>
 </head>
 <body>
@@ -9389,8 +9441,8 @@ window.addEventListener("scroll", () => {
   const y = window.scrollY, h = $("#hd"), lt = $("#lt");
   if (h) h.classList.toggle("sc", y > 44);
   if (lt) { const k = Math.min(Math.max(y, 0), 64) / 64; lt.style.transform = "scale(" + (1 - k * 0.2).toFixed(3) + ")"; lt.style.opacity = (1 - k * 0.9).toFixed(2); lt.style.visibility = k === 1 ? "hidden" : ""; }
-  if (y > LASTY + 8 && y > 140) document.body.classList.add("tdn");
-  else if (y < LASTY - 8 || y < 60) document.body.classList.remove("tdn");
+  if (y > LASTY + 8 && y > 60) document.body.classList.add("tdn");
+  else if (y < LASTY - 8 || y < 40) document.body.classList.remove("tdn");
   if (Math.abs(y - LASTY) > 8) LASTY = y;
 }, { passive: true });
 function onBack() { if (BACK.length) BACK[BACK.length - 1](); else if (TAB !== FIRST) go(FIRST); }
@@ -10068,6 +10120,7 @@ function hintOn(k) {
 const hhmm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 // ---------- Значки в одном стиле (линейные)
 const IC = {
+  cmin: '<path d="M5 18h14"/>', cmax: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', cdock: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="11.5" width="6" height="5.5" rx="1" fill="currentColor" stroke="none"/>',
   brand: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 12h.01M9.5 8h.01M14.5 7.5h.01"/>',
   cols: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/>',
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
@@ -10243,7 +10296,7 @@ function applyPrefs() {
   const r = document.documentElement;
   const hr = new Date().getHours(), th = PREF.theme === "time" ? (hr >= 20 || hr < 7 ? "dark" : "light") : PREF.theme;
   if (th) r.dataset.theme = th; else delete r.dataset.theme;
-  r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
+  r.classList.toggle("dense", PREF.dense === "1"); r.classList.toggle("roomy", PREF.dense === "2"); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
   if (FONTS[PREF.font]) r.dataset.font = PREF.font; else delete r.dataset.font;
   for (const k of ["--acc", "--accb", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
@@ -10277,7 +10330,7 @@ const RMO = () => !!PREF.still || !!(window.matchMedia && window.matchMedia("(pr
 // win — на компьютере окном по центру (новое письмо): то, что открыто под ним, остаётся на месте
 function page(html, title, quiet, win) {
   win = !!win && wide();
-  if (wide()) document.querySelectorAll(win ? ".page.cwin" : ".page").forEach((p) => p.close && p.close(true));
+  if (wide()) document.querySelectorAll(win ? ".page.cwin, .pgd.cwin" : ".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");
   m.className = "page" + (quiet ? "" : " pin") + (win ? " cwin" : "");
   let bg = null;
@@ -10300,7 +10353,7 @@ function page(html, title, quiet, win) {
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
-  m.close = close;
+  m.close = close; m.bg = bg;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
   if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
   document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
@@ -10373,7 +10426,7 @@ function onboard(save) {
   if (save) { PREF.onb = 1; savePrefs(); ME.onb = true; call0("myonb").catch(() => null); }
   // [значок, два маленьких рядом, заголовок, текст, кнопка-действие, что она делает]
   const S = [["mail", "in", "disk", "Это ваш почтовый ящик", "Сколько места занято, сколько писем не прочитано, кто написал последним — всё на первом экране.", "", null],
-    ["phone", "lock", "laptop", "Подключите телефон", "Во вкладке «Настройка» — по шагам для iPhone, Android и компьютера. Для телефона лучше отдельный пароль: если он потеряется, отключите только его.", "Открыть настройку", () => go("setup")],
+    ["phone", "lock", "laptop", "Подключите телефон", "Во вкладке «Подключение» — по шагам для iPhone, Android и компьютера. Для телефона лучше отдельный пароль: если он потеряется, отключите только его.", "Открыть настройку", () => go("setup")],
     ["bell", "mail", "zap", "Новые письма — в MAX", "Бот пришлёт уведомление о каждом письме: от кого, тема и начало текста.", "Включить уведомления",
       async () => { const b = (await call("my")).box; if (!b.watch) await call("mywatch"); toast("Новые письма будут приходить в MAX"); if (TAB === "my") vMy(); }],
     ["pen", "reply", "clip", "Пишите письма прямо здесь", "Новое письмо, ответ, пересылка, вложения и папки — не выходя из MAX.", "Написать письмо", () => compose()]];
@@ -10494,7 +10547,7 @@ const LANGK = "jsm_lang";
 const LANG = (() => { const v = sget(LS, LANGK); return v === "en" || v === "ru" ? v : /^(ru|uk|be|kk)/i.test(navigator.language || "ru") ? "ru" : "en"; })();
 const EN = {
   // Навигация и общее
-  "Мой ящик": "My mailbox", "Почта": "Mail", "Профиль": "Profile", "Настройка": "Setup", "Админка": "Admin", "Моя почта": "My mail", "Назад": "Back", "Закрыть": "Close",
+  "Мой ящик": "My mailbox", "Почта": "Mail", "Профиль": "Profile", "Подключение": "Connect", "Админка": "Admin", "Моя почта": "My mail", "Назад": "Back", "Закрыть": "Close",
   "Отмена": "Cancel", "Готово": "Done", "Сохранить": "Save", "Удалить": "Delete", "Изменить": "Edit", "изменить": "edit", "Создать": "Create", "Включить": "Turn on", "Выключить": "Turn off",
   "Подтвердить": "Confirm", "Далее": "Next", "Ещё": "More", "Все →": "All →", "Открыть →": "Open →", "Посмотреть": "View", "Указать": "Set", "Сменить": "Change", "Обновить": "Refresh",
   "Скопировать": "Copy", "Поделиться": "Share", "Свернуть": "Collapse", "Свернуть меню": "Collapse menu", "Помощь": "Help", "Ссылка": "Link", "Да": "Yes", "Нет": "No", "Выйти": "Sign out",
@@ -10592,7 +10645,7 @@ const EN = {
   "Если забудете пароль, на сайте почты нажмите «Забыли пароль?» — сюда придёт код для нового. Укажите адрес на другом сервисе: Яндекс, Mail.ru, Gmail.": "If you forget your password, click “Forgot password?” on the mail site — a code will come here. Use an address on another service: Gmail, Yandex, Mail.ru.",
   "Запасного адреса нет? Войдите через MAX — там пароль не нужен, а новый задаётся в «Профиле». Или напишите администратору.": "No recovery email? Sign in with MAX — no password needed there, and you can set a new one in Profile. Or contact the administrator.",
   "Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. Кнопка ниже или меню браузера → «Установить приложение».": "An icon on your screen, a separate window without the address bar, recent mail even offline. Use the button below or browser menu → “Install app”.",
-  "Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Настройка». Это только просмотр — кнопки ничего не меняют.": "Open the panel as the mailbox user sees it: My mailbox and Setup. View only — buttons change nothing.",
+  "Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Подключение». Это только просмотр — кнопки ничего не меняют.": "Open the panel as the mailbox user sees it: My mailbox and Setup. View only — buttons change nothing.",
   "Письма копируются в те же папки, в старом ящике ничего не удаляется. Повтор не создаёт дублей. Пароль не сохраняется.": "Emails are copied into the same folders; nothing is deleted from the old mailbox. Repeating doesn't create duplicates. The password isn't stored.",
   "Яндекс ID → «Безопасность» → «Пароли приложений» → «Почта». И в Почте: «Все настройки» → «Почтовые программы» → включите «С сервера imap.yandex.ru».": "Yandex ID → Security → App passwords → Mail. And in Mail: All settings → Email clients → enable “From imap.yandex.ru server”.",
   "Если попросит серверы: входящий (IMAP) —": "If asked for servers: incoming (IMAP) —", ", порт 993, SSL; исходящий (SMTP) —": ", port 993, SSL; outgoing (SMTP) —", ", порт 465, SSL. Логин —": ", port 465, SSL. Login —",
@@ -11249,6 +11302,12 @@ ENR.push([/^Письмо действительно отправил (\S+): по
 Object.assign(EN, {"Это вы вошли?": "Was this you?", "Не я": "Not me", "Позже": "Later"});
 Object.assign(EN, {"Выбрать": "Select", "Очистить": "Empty", "Нажмите на письма": "Tap the messages", "Письма лежат, пока вы их не удалите": "Messages stay until you delete them", "Удалять старые": "Auto-empty"});
 ENR.push([/^Старше (\d+) (?:дня|дней) удаляются сами$/, "Older than $1 days: deleted automatically"]);
+Object.assign(EN, {"Свернуть окно": "Minimize", "Письмо в углу": "Dock to the corner", "Во весь размер": "Full size", "Просторный": "Roomy", "Подключить ещё устройство": "Connect another device", "Android, iPhone, Windows, Mac или браузер — по шагам": "Android, iPhone, Windows, Mac or a browser, step by step", "Писем столько же, сколько в прошлом месяце": "As much mail as last month", "входы": "sign-ins", "неудачные попытки": "failed attempts", "Войти с паролем": "Sign in with a password", "Без пароля: подтвердите в боте": "No password: confirm in the bot", "две строки текста": "two lines of text", "строка текста": "one line of text", "больше писем на экране": "more mail on screen", "Созданы ящики из CSV": "Mailboxes created from CSV", "Создан ящик": "Mailbox created", "Сменён пароль ящика": "Mailbox password changed", "Изменена отправка": "Sending changed", "Подключён свой адрес панели": "Custom panel address connected", "Убран свой адрес панели": "Custom panel address removed", "Запрошена смена пароля ящика": "Password change requested", "Ящик привязан к профилю": "Mailbox linked to a profile", "Отвязан ящик": "Mailbox unlinked", "Изменён размер ящика": "Mailbox size changed", "Одобрена заявка": "Request approved", "Отклонена заявка": "Request declined", "Изменена регистрация": "Sign-up settings changed", "Переключена регистрация на сайте": "Website sign-up switched", "Переключён зимний режим": "Winter mode switched", "Изменён размер нового ящика": "New mailbox size changed", "Запланирована новость": "News scheduled", "Отменена запланированная новость": "Scheduled news cancelled", "Опубликована новость": "News published", "Изменена новость": "News edited", "Удалена новость": "News deleted", "Создано приглашение": "Invitation created", "Удалено приглашение": "Invitation deleted", "Привязан свой ящик": "Own mailbox linked", "Отвязан пользователь MAX": "MAX user unlinked", "Удалён пользователь MAX вместе с ящиками": "MAX user deleted with mailboxes", "Запущена задача": "Task started", "Перезапущен контейнер": "Container restarted", "Изменён общий ящик": "Shared mailbox changed", "Изменён шаблон подписи": "Signature template changed", "Настроен сторож": "Monitor set up", "Изменены размеры ящиков домена": "Domain mailbox sizes changed", "Повторена отправка из очереди": "Queued message retried", "Убрано письмо из очереди": "Message removed from the queue", "Указана почтовая программа": "Mail app specified", "Разблокирован IP": "IP unblocked", "Заблокирован IP": "IP blocked", "Добавлен свой IP": "Own IP added", "Убран свой IP": "Own IP removed", "Восстановлен ящик из бэкапа": "Mailbox restored from backup", "Удалены ящики списком": "Mailboxes deleted in bulk", "Отправлено письмо ящикам": "Message sent to mailboxes", "Назначен помощник": "Assistant assigned", "Снят помощник": "Assistant removed", "Сохранён шаблон ящика": "Mailbox template saved", "Удалён шаблон ящика": "Mailbox template deleted", "Удалён ящик": "Mailbox deleted", "Изменён бренд: название, логотип, цвет": "Brand changed: name, logo, color", "Возвращён обычный вид почты": "Default look restored", "Загружен логотип домена": "Domain logo uploaded", "Убран логотип домена": "Domain logo removed", "Подготовлены новые ключи DKIM": "New DKIM keys prepared", "Подпись DKIM переключена на новые ключи": "DKIM switched to the new keys", "Отменена смена ключей DKIM": "DKIM key change cancelled", "Выключен антивирус": "Antivirus turned off", "Включён антивирус": "Antivirus turned on", "Изменена страница состояния": "Status page changed", "Действие в боте": "Bot action"});
+{ const MW = (w) => (w === "больше" ? "more" : "less"), MD = { января: "January", февраля: "February", марта: "March", апреля: "April", мая: "May", июня: "June", июля: "July", августа: "August", сентября: "September", октября: "October", ноября: "November", декабря: "December" };
+  ENR.push([/^Писем на (\d+)% (больше|меньше), чем в прошлом месяце$/, (m, n, w) => n + "% " + MW(w) + " mail than last month"],
+    [/^(?:Спама (?:столько же|на (\d+)% (больше|меньше))( — загляните в «Защиту»)?\. )?Самый загруженный день — (\d+) ([а-я]+)\.$/, (m, n, w, g, d, mo) => (/^Спама/.test(m) ? (n ? n + "% " + MW(w) + " spam" + (g ? ", check Protection" : "") + ". " : "As much spam. ") : "") + "Busiest day: " + MD[mo] + " " + d + "."]); }
+Object.assign(EN, {"Карта: откуда входят": "Map: where sign-ins come from", "Кто": "Who"});
+ENR.push([/^В прошлом месяце за столько же дней: (\d+)$/, "Last month over the same number of days: $1"]);
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11540,6 +11599,45 @@ function sendFx() {
   const d = document.createElement("div"); d.className = "sndfx"; d.setAttribute("aria-hidden", "true"); d.innerHTML = "<i></i>" + ic("send");
   document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
 }
+
+// Окно письма на компьютере: в углу поверх почты (можно читать и листать), свёрнутое полоской или во весь размер
+const CWB = [["min", "cmin", "Свернуть окно"], ["dock", "cdock", "Письмо в углу"], ["", "cmax", "Во весь размер"]];
+// Открыто письмо справа — окно встаёт над списком, чтобы его не закрыть; перетащили сами — не трогаем
+function cwPlace() {
+  const m = document.querySelector(".pgd.cwin"), rd = $("#mread"), l = $("#mlist"); if (!m || m.style.left) return;
+  const on = !!(rd && rd.dataset.mid && l); m.classList.toggle("cwl", on); if (!on) return;
+  const x = l.getBoundingClientRect().left; m.style.setProperty("--cwx", Math.round(x) + "px"); m.style.setProperty("--cww", Math.round(Math.max(430, Math.min(560, rd.getBoundingClientRect().left - x - 8))) + "px");
+}
+function cwInit(m) {
+  if (!m.classList.contains("cwin")) return;
+  const hd = m.querySelector(".pghd"), ttl = hd.querySelector("b"), t0 = ttl.textContent;
+  const set = (k) => {
+    const free = k === "dock" || k === "min", i = BACK.indexOf(m.close);
+    m.dataset.cw = k; m.classList.toggle("page", !free); m.classList.toggle("pgd", free); m.setAttribute("aria-modal", String(!free));
+    if (m.bg) m.bg.hidden = free;
+    // Свободное окно не держит страницу: «Назад», Esc и переходы по разделам относятся к почте под ним
+    if (free && i >= 0) BACK.splice(i, 1); else if (!free && i < 0) BACK.push(m.close);
+    syncBack(); document.body.classList.toggle("noscroll", !!document.querySelector(".page"));
+    if (!free) { m.style.left = m.style.top = ""; } else cwPlace();
+    const sj = m.querySelector("#csj"); ttl.textContent = k === "min" && sj && sj.value.trim() ? sj.value.trim() : t0;
+    hd.querySelectorAll("[data-cw]").forEach((b) => (b.hidden = b.dataset.cw === k));
+  };
+  hd.querySelector(".pgx").insertAdjacentHTML("beforebegin", CWB.map((b) => '<button type="button" class="ib cwb" data-cw="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '">' + ic(b[1]) + "</button>").join(""));
+  hd.querySelectorAll("[data-cw]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); const k = b.dataset.cw; if (k !== "min") sset(LS, "jsm_cw", k || "c"); set(k); }));
+  // Полоску разворачивает нажатие, окно в углу перетаскивается за шапку
+  hd.addEventListener("pointerdown", (ev) => {
+    if (ev.button || ev.target.closest("button") || !m.classList.contains("pgd")) return;
+    const r = m.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top; let mv = false;
+    const go1 = (e2) => { if (!mv && Math.abs(e2.clientX - ev.clientX) + Math.abs(e2.clientY - ev.clientY) < 5) return; mv = true; if (m.dataset.cw !== "dock") return; m.classList.remove("cwl"); m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, e2.clientX - dx)) + "px"; m.style.top = Math.max(8, Math.min(innerHeight - 60, e2.clientY - dy)) + "px"; };
+    const up = () => { document.removeEventListener("pointermove", go1); document.removeEventListener("pointerup", up); if (!mv && m.dataset.cw === "min") set("dock"); };
+    document.addEventListener("pointermove", go1); document.addEventListener("pointerup", up); ev.preventDefault();
+  });
+  // Esc, пока пишут в окне, закрывает его — остальное уйдёт в «Черновики»
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && m.classList.contains("pgd")) { ev.stopPropagation(); m.close(); } });
+  set(window.innerWidth >= 1100 && sget(LS, "jsm_cw") !== "c" ? "dock" : "");
+}
+// Вид списка писем: маленькие образцы вместо слов
+const densHtml = () => [["2", "Просторный", "две строки текста"], ["", "Обычный", "строка текста"], ["1", "Компактный", "больше писем на экране"]].map((x) => '<button type="button" class="d' + (x[0] || "0") + ((PREF.dense || "") === x[0] ? " on" : "") + '" data-dn="' + x[0] + '" aria-pressed="' + ((PREF.dense || "") === x[0]) + '"><i class="dns" aria-hidden="true">' + "<u><s></s><em></em></u>".repeat(x[0] === "1" ? 4 : x[0] === "2" ? 2 : 3) + "</i><span>" + x[1] + "<small>" + x[2] + "</small></span></button>").join("");
 // ---------- Задания на сервере: запуск и ход
 const JOBN = { update: "Обновление контейнеров", selfupdate: "Обновление JS Mail", backup: "Бэкап", health: "Проверка сервера", testsend: "Тест доставки", testru: "Яндекс, Mail.ru и Gmail", sslrenew: "Продление SSL", synccerts: "Сертификаты", rollback: "Откат контейнеров", selfrollback: "Возврат прежней версии JS Mail", install: "Применение настроек", ncapps: "Приложения Nextcloud", wmrc: "Переход на Roundcube", wmnc: "Переход на Nextcloud", osupd: "Обновление Debian", reboot: "Перезагрузка сервера" };
 const JOBASK = { backup: "Сделать бэкап сейчас? Почта остановится примерно на минуту.",
@@ -12750,7 +12848,7 @@ function loginsHtml(d, f) {
   const chip = (k, t, n) => '<button type="button" class="' + (f === k ? "on" : "") + '" data-lf="' + k + '" aria-pressed="' + (f === k) + '">' + t + ' <span class="cnt">' + n + "</span></button>";
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
   return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lgsm">' + nb + " " + plural(nb, "ящик", "ящика", "ящиков") + " · " + na + " " + plural(na, "адрес", "адреса", "адресов") + (nw.length ? ' · <b>' + nw.length + " " + plural(nw.length, "новое место", "новых места", "новых мест") + "</b>" : " · новых мест нет") + "</div>" + lgChart(d) +
-    (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
+    lgMap(d) + (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
     (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + (l.every((x) => x.inn) ? "" : muaChips((d.mua || {})[a], a)) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
@@ -12777,6 +12875,7 @@ function loginsInto(box, ok) {
   const draw = () => {
     box.innerHTML = loginsHtml(d, f); lgChartBind(box);
     // Фильтры прокручиваются вбок: выбранный держим на виду
+    lgMapBind(box);
     const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
@@ -12805,6 +12904,26 @@ async function vLogins() {
   await loginsInto(box, () => TAB === T)();
   if (TAB !== T) return;
   $("#main").innerHTML = ""; $("#main").appendChild(box);
+}
+// ---------- «Входы»: точечная карта мира — откуда заходят и откуда подбирают пароль
+// Суша — сетка 100×47 из данных Natural Earth (общественное достояние), по 5 точек в знаке; центры стран — 2+2+2 знака
+const WMAP = "00097svvu0000203g000,000c301vu0000g3vg100,0807iv0vu0040hfvvvrv,fvvvvvvvvvu0a0g00000,nvvvvvvvvvs8g0000000,1vvvu38c007fvvvvvvve,0ofvu3g000f3vvvvvvk0,003vv1s0026fvvvvvs30,001vvru0057vvvvvvu20,000vvvu001vvvvvvvv00,000vvvp001vvvvvvvv00,000fvvs000tttvvvvt00,000vvv0007ms4vvvvg00,000fvu000757uvvvs000,000fvu0002c3vvvvui00,0007vs0003s0vvvvs000,0001vo0007vfvvvvu000,0003s40007vvvvvvu000,0000s4000fvvunvvs000,0000c4000vvvfpvvq000,0000cgg00vvvfgueg000,000070000vvvn0sf2000,00000o000vvvs0870000,000009g00fvvq0850000,000007u00fvvu0c41000,000003v007fvs00a4000,000003vg003vs006c000,000003vg003vo002sg00,000003vu003vg0020700,000007vv003vg00103o0,000003vv001vg0004100,000001vv001vg0000100,000001vu003vi0000t00,000000vu003v60001vg1,000000fu001v40003vg0,000000vs001v40007vo0,000000vo001u00007vs0,000000vg000u00007vs0,000000vg000s00007no0,000000v0000g000043o0,000000u00000000001o0,000000s0000000000000,000001o00000000000g4,000001g0000000000008,000001g0000000000000,000001i0000000000000,000000o0000000000000".split(",");
+const WCC = "ADi59jAEnfejAFolbvAGbtgdAIbpg2ALk09wAMmha4AOjro9ARbhueAS0xosATje86AUucoaAWb0hlAXjz4sAZmra4BAjr93BBc1heBDr0ejBEig7cBFhthnBGki9gBHn1dyBIkzluBJi8idBLbpg5BMbjcaBNtgjqBObjpfBRconvBSa7ebBTr1dlBWkdqwBYks6kBZ94gcCA9i7sCDkdlqCFk1j6CGjil6CHit8eCIhfiwCK21qnCLawttCMj9jfCNsdb4COapjwCR9li9CUa4f5CVfmgwCWb3hoCYlabkCZjj7lDEj178DJm9hsDKix5uDMbvgtDOayfvDZi9deECa6lcEEkk57EGkzduEHgsegERlvgtEShna3ETlyimFIkm3mFJf3pdFKc4yuFMxtj3FOhb49FRi88cGAj6l3GBhq6hGDbuhpGEmc9mGGhq7oGHhvitGLdv0wGMgghcGNgwi5GQj1kjGRk9acGSeczjGT8ygqGUwghcGWgihpGYc3jnHKteexHMpcz7HN9cgzHRjn8tHTaqfvHUjx8aIDtel0IEh66oILlhciIMhj6eINpyesIOp8mxIQmdc3IRnfc7ISg53iITj799JEhs7qJMa9g2JOlockJPvsb4KElrksKGpg9tKHshhjKI29kgKMmbo2KNbqgaKPupa6KRurb5KWmrd2KY9vfrKZoq80LAsdfzLBllbuLCbwh8LIiy8aLKq2iwLRh2j7LSktswLTkd63LUil7lLVkh5oLYjsdpMAh5cxMCiq97MDku8aMEjx9gMFbpg3MGmoq5MHz3j1MKk59sMLhngaMMrnf9MNsa8dMOtcezMPwkgvMRgyfiMSbsggMTjfbbMUnrqeMVpcjtMWlfoiMX7reiMYtgjzMZljplNAjpqwNCyjqoNEixg9NFyssrNGitidNI9ihiNLik6xNOiz4kNPqdddNRyol3NU10q2NZz1wrOMnlffPA9zinPEaknePF32ppPGwemqPHu4goPKoxcwPLjx6yPMcd8cPN56rhPRbcg2PSlicdPTh7aaPWvgixPYc5r6QAn4e5ROkh8nRSk292RUmh61RWkzlhSAmgehSBy0njSCnjm7SDkzgnSEjo43SGsdklSHhfp8SIjh8kSKjy7vSLgtinSMj895SNgjh3SOmkjoSRcejuSSl0izSTinkwSV94h9SXbpg3SYlubjSZl5s2TCatf3TDjvguTFoxy6TGi3inTHs3gwTJp3alTLuknbTMnxagTNiybsTO0hqmTRljahTTbvi5TWu3ekTZlhmmUAl47rUGl8klUS8tahUYcetrUZob9qVAj89pVCbvheVEbdj1VGbjg0VIbjg6VNsmghVUyop1WF07osWS0romXKk39iYEmrgoZAkisqZMkrokZWkzq1";
+const ccXY = (cc) => { const i = /^[A-Z]{2}$/.test(cc || "") ? WCC.search(new RegExp("^(?:.{6})*" + cc)) : -1; if (i < 0) return null; const k = [...WCC.matchAll(/([A-Z]{2})(..)(..)/g)].find((x) => x[1] === cc); return k ? [(parseInt(k[2], 36) / 1295) * 100, (parseInt(k[3], 36) / 1295) * 47] : null; };
+let WLAND = "";
+function lgMap(d) {
+  const P = {}, add = (x, k) => { if (x.inn || !ccXY(x.cc)) return; const o = P[x.cc] || (P[x.cc] = { cc: x.cc, cn: x.cn || x.cc, ok: 0, bad: 0, nw: 0 }); o[k] += x.n; if (x.nw) o.nw = 1; };
+  (d.list || []).forEach((x) => add(x, "ok")); (d.fails || []).forEach((x) => add(x, "bad"));
+  const L = Object.values(P).sort((a, b) => b.ok + b.bad - a.ok - a.bad); if (!L.length) return "";
+  if (!WLAND) WMAP.forEach((r, y) => { [...r].forEach((c, i) => { const v = parseInt(c, 32); for (let b = 0; b < 5; b++) if (v & (16 >> b)) WLAND += "M" + (i * 5 + b + 0.5) + " " + (y + 0.5) + "h0"; }); });
+  const R = (n) => 1.1 + Math.min(1.9, Math.log10(n + 1) * 0.85);
+  const dot = (o) => { const [x, y] = ccXY(o.cc), k = o.ok && o.bad ? (R(o.ok) + R(o.bad)) * 0.42 : 0; return '<g data-wm="' + o.cc + '">' + (o.bad ? '<circle class="b" cx="' + (x + k).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R(o.bad).toFixed(1) + '"/>' : "") + (o.ok ? '<circle class="' + (o.nw ? "n" : "g") + '" cx="' + (x - k).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R(o.ok).toFixed(1) + '"/>' : "") + "</g>"; };
+  const row = (o) => '<button type="button" class="wmrw" data-wr="' + o.cc + '">' + flagCc(o.cc) + "<span>" + e(o.cn) + "</span>" + (o.ok ? '<em class="g">' + o.ok + "</em>" : "") + (o.bad ? '<em class="b">' + o.bad + "</em>" : "") + "</button>";
+  return '<div class="wmp"><svg viewBox="0 1 100 45" role="img" aria-label="Карта: откуда входят"><path class="wml" d="' + WLAND + '"/>' + L.slice().reverse().map(dot).join("") + '</svg><div class="wmk"><span class="g">входы</span><span class="b">неудачные попытки</span></div><div class="wmrs">' + L.slice(0, 6).map(row).join("") + "</div></div>";
+}
+function lgMapBind(box) {
+  const hl = (cc) => box.querySelectorAll("[data-wm],[data-wr]").forEach((x) => x.classList.toggle("on", !!cc && (x.dataset.wm || x.dataset.wr) === cc));
+  box.querySelectorAll("[data-wr]").forEach((b) => { b.onclick = () => { hap("s"); hl(b.classList.contains("on") ? "" : b.dataset.wr); }; b.onmouseenter = () => hl(b.dataset.wr); b.onmouseleave = () => hl(""); });
 }
 // ---------- Ящики (администратор)
 async function vBoxes(d0) {
@@ -14344,12 +14463,15 @@ async function vStats() {
   // Рейтинги ящиков — одной карточкой: вкладка меняет, по чему считаем
   const TOPS = [["out", "Отправляют", r.out, "out"], ["in", "Получают", r.in, "in"], ["spam", "Спам", r.spam, "spam"], ["grow", "Растут", r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc"]];
   const topL = (k) => { const x = TOPS.find((y) => y[0] === k), l = x[2], mx = Math.max(1, ...l.map((y) => y.n)); return l.length ? l.map((y) => '<div class="rpr">' + avatar("", y.a) + '<div class="rpm"><span class="rpa">' + e(y.a) + '</span><span class="rpb"><i style="width:' + Math.max(2, Math.round((y.n / mx) * 100)) + "%;background:var(--" + x[3] + ')"></i></span></div><b>' + (k === "grow" ? "+" + fmtB(y.n) : y.n) + "</b></div>").join("") : '<div class="muted">Пока нет данных.</div>'; };
-  const t = r.tot, pv = r.prev, badUp = { spam: 1, ban: 1 };
+  const t = r.tot, badUp = { spam: 1, ban: 1 };
+  // Месяц ещё идёт: прошлый берём за столько же дней (в среднем), иначе в начале месяца всё «упало на 90%»
+  const [sy, sm] = r.m.split("-").map(Number), dn = new Date(), cur = dn.getFullYear() === sy && dn.getMonth() + 1 === sm, nd0 = new Date(sy, sm - 1, 0).getDate(), part = cur ? Math.min(1, dn.getDate() / nd0) : 1;
+  const pv = r.prev && Object.fromEntries(Object.entries(r.prev).map(([k, v]) => [k, Math.round(v * part)]));
   // Сравнение с прошлым месяцем: ▲/▼ в процентах; рост спама и блокировок — красным; меньше писем — не проблема, без цвета
   const cmp = (n, k) => { if (!pv || !pv[k]) return ""; const df = Math.round(((n - pv[k]) / pv[k]) * 100);
     if (!df) return '<em class="stc">=<i> как в прошлом</i></em>';
-    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "%<i> к прошлому</i></em>"; };
-  let h = '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
+    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце' + (cur ? " за столько же дней" : "") + ": " + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "%<i> к прошлому</i></em>"; };
+  let h = statSum(r, t, pv) + '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
     '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div></div>" + statMonth(r);
   if (!TOPS.some((x) => x[0] === STT)) STT = "out";
   h += '<div class="card rpc"><div class="chead"><h2>' + ic("user") + ' Самые активные ящики</h2></div><div class="mini rpt" role="tablist">' + TOPS.map((x) => '<button type="button" role="tab" data-st="' + x[0] + '" aria-selected="' + (x[0] === STT) + '" class="' + (x[0] === STT ? "on" : "") + '">' + x[1] + '</button>').join("") + '</div><div class="rpl" id="rpl">' + topL(STT) + "</div></div>";
@@ -14361,10 +14483,10 @@ async function vStats() {
 }
 
 // 9. Журнал действий
-const auKind = (act, tx) => (/^(удалил|убрал|снял|отклонил|отвязал)/.test(tx) || /:(del|off)$/.test(act) ? ["trash", "var(--bad)"]
+const auKind = (act, tx) => (/^(удал|убран|снят|отклон|отвяз|отмен)/.test(tx) || /:(del|off)$/.test(act) ? ["trash", "var(--bad)"]
   : /^adm_(ips|pass|mb:pmust|dkim|dadm|sec|unban)/.test(act) || /парол|IP|блокир/.test(tx) ? ["shield", "var(--warn)"]
-  : /^(создал|одобрил|добавил|назначил|привязал|подключил|загрузил)/.test(tx) ? ["plus", "var(--ok)"]
-  : /^(обновил|перезапустил|восстановил|запустил)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
+  : /^(создан|одобрен|добавлен|назначен|привязан|подключён|загружен|ящик привязан)/.test(tx) ? ["plus", "var(--ok)"]
+  : /^(обновл|перезапущен|восстановлен|запущен|возвращ)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
 let AUF = { who: "", q: "", d: 30 };
 async function vAudit() {
   const r = await call("adm_audit", AUF), M = $("#main");
@@ -14375,13 +14497,17 @@ async function vAudit() {
     const op = x.act.split(":")[1], det = String(x.det || "").split(" · ").filter((p) => p && p !== op).join(" · ");
     const k = auKind(x.act, x.tx), dn = dayGrp(new Date(x.ts * 1000).toISOString()), t = new Date(x.ts * 1000);
     const day = /^(Сегодня|Вчера)$/.test(dn) ? dn : fmtDay(x.ts), hd = day !== g ? '<div class="mgrp">' + day + "</div>" : ""; g = day;
-    return hd + '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (det ? '<div class="muted">' + e(det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
+    return hd + '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.tx.charAt(0).toUpperCase() + x.tx.slice(1)) + '</div><div class="muted"><b class="auwn">' + e(x.who) + "</b>" + (det ? " · <span>" + e(det) + "</span>" : "") + '</div></div><span class="muted aut">' + hhmm(t) + "</span></div>";
   };
+  // Людей немного — кружками, одно нажатие; много — списком
+  const pp = r.who.length > 1 && r.who.length < 9;
   M.innerHTML = '<div class="card">' +
-    '<div class="auf' + (AUF.q ? " sq" : "") + '"><select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
+    '<div class="auf' +  (AUF.q ? " sq" : "") + '">' + (pp ? "" : '<select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select>') + '<select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
+    (pp ? '<div class="seg auc1" role="tablist" aria-label="Кто">' + [""].concat(r.who).map((w) => '<button type="button" role="tab" aria-selected="' + (w === AUF.who) + '" class="' + (w === AUF.who ? "on" : "") + '" data-aw="' + e(w) + '">' + (w ? avatar(w, "") : "") + "<span>" + (w ? e(w) : "Все") + "</span></button>").join("") + "</div>" : "") +
     (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
   const re = () => vAudit().catch(fail);
-  M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
+  M.querySelectorAll("[data-aw]").forEach((b) => (b.onclick = () => { hap("s"); AUF.who = b.dataset.aw; re(); }));
+  if (!pp) M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
   M.querySelector("#aud").onchange = (ev) => { AUF.d = Number(ev.target.value); re(); };
   M.querySelector("#aus").onclick = () => { const f = M.querySelector(".auf"), q = M.querySelector("#auq"); hap("s"); if (f.classList.toggle("sq")) q.focus(); else if (AUF.q) { AUF.q = ""; re(); } };
   let tm = 0; M.querySelector("#auq").oninput = (ev) => { clearTimeout(tm); tm = setTimeout(() => { AUF.q = ev.target.value.trim(); re().then(() => { const q = $("#auq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 450); };
@@ -14813,6 +14939,15 @@ function peopleInv(d) {
 }
 
 // ---------- «Статистика»: рекорды, часы и сравнение с прошлым месяцем
+// Главное о месяце — словами: писем больше или меньше, что со спамом
+function statSum(r, t, pv) {
+  const D = r.days || [], all = t.in + t.out, was = pv ? pv.in + pv.out : 0; if (!all) return "";
+  const pr = (n, w) => (w ? Math.round(((n - w) / w) * 100) : 0), a = pr(all, was), s = pv && pv.spam ? pr(t.spam, pv.spam) : 0;
+  const w = (x) => (x > 0 ? "больше" : "меньше"), ttl = !was ? NUMB(all) + " " + plural(all, "письмо", "письма", "писем") + " за месяц" : Math.abs(a) < 3 ? "Писем столько же, сколько в прошлом месяце" : "Писем на " + Math.abs(a) + "% " + w(a) + ", чем в прошлом месяце";
+  const sp = !(pv && pv.spam) ? "" : Math.abs(s) < 5 ? "Спама столько же." : "Спама на " + Math.abs(s) + "% " + w(s) + (s >= 50 && t.spam > 30 ? " — загляните в «Защиту»." : ".");
+  const b = D.reduce((x, y) => (y.in + y.out > x.in + x.out ? y : x), D[0] || { d: 1, in: 0, out: 0 });
+  return '<div class="card stsm ' + (s >= 50 && t.spam > 30 ? "warn" : "ok") + '"><span class="stsi">' + ic(a < -2 ? "down" : "up") + '</span><div><b>' + ttl + "</b><span>" + [sp, D.length ? "Самый загруженный день — " + b.d + " " + MONG[Number(r.m.split("-")[1]) - 1] + "." : ""].filter(Boolean).join(" ") + "</span></div></div>";
+}
 function statMonth(r) {
   const D = r.days || []; if (!D.length) return "";
   const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), td = new Date(), cur = td.getFullYear() === y && td.getMonth() + 1 === mo, last = cur ? td.getDate() : nd, by = {}, pb = {};
@@ -14822,7 +14957,7 @@ function statMonth(r) {
   const all = P.reduce((a, x) => a + x.in + x.out, 0), prevOn = (r.pdays || []).length > 0; let s1 = 0, s2 = 0;
   const cum = Array.from({ length: nd }, (_, i) => { s2 += pb[i + 1] || 0; if (i < last) s1 += P[i].in + P[i].out; return { d: lab[i], t: i + 1 + "-е число", now: i < last ? s1 : null, was: s2 }; });
   const now = cum[last - 1].now, was = cum[last - 1].was, df = was ? Math.round(((now - was) / was) * 100) : 0;
-  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца" }) + "</div>" +
+  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
     '<div class="stqs">' + rec("in", "in", "Рекорд приёма", "in") + rec("send", "out", "Рекорд отправки", "out") + rec("spam", "spam", "Больше всего спама", "spam") + '<div class="stq" style="--c:var(--acc)"><span class="tic">' + ic("gauge") + "</span><div><small>В среднем за день</small><b>" + NUMB(all / last) + "</b><span>принято и отправлено</span></div></div></div>" +
     '<div class="st2">' + statHeat(r) + '<div class="card"><h2>' + ic("cal") + " Этот месяц и прошлый</h2>" + (prevOn ? '<div class="sthl"><b>' + (df ? (df > 0 ? "+" : "−") + Math.abs(df) + "%" : "Столько же") + "</b> к прошлому месяцу на " + last + "-е число</div>" + flowChart("stc", cum, [["now", "этот месяц", "var(--acc)"], ["was", "прошлый", "var(--mute)", 1]], { h: 150, al: "Нарастающим итогом" }) + '<div class="legend"><span style="--c:var(--acc)">этот месяц</span><span style="--c:var(--mute)">прошлый</span></div>' : '<div class="flno">' + ic("clock") + "<span>Сравнение появится, когда накопится данных за два месяца.</span></div>") + "</div></div>";
 }
@@ -15176,6 +15311,8 @@ function mailClean(html, imgs, cids, dark) {
     }
     if (el.tagName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
   });
+  // Тёмную тему письма включаем сами (ниже): своя тёмная версия письма вместе с ней дала бы светлое на светлом
+  doc.querySelectorAll("style").forEach((st) => { st.textContent = st.textContent.replace(/prefers-color-scheme\s*:\s*dark/gi, "max-width:0px").replace(/color-scheme\s*:[^;}]*/gi, "color-scheme:light"); });
   if (!imgs) doc.querySelectorAll("style").forEach((st) => { st.textContent = strip(st.textContent); });
   const css = "<style>html,body{margin:0;padding:0;background:#fff;color:#111;font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}" +
     "body{padding:4px 2px}img{max-width:100%!important;height:auto!important}table{max-width:100%!important}img[data-hid]{display:inline-block;min-width:24px;min-height:12px;background:#eef0f6;border-radius:4px}" +
@@ -15302,7 +15439,7 @@ async function mailPage(id, hk) {
   hk = hk || {};
   const into = hk.into && hk.into.isConnected ? hk.into : null;
   const sk = into ? null : skPage(SK.letter(), "Письмо");
-  if (into) { into.innerHTML = SK.letter(); into.dataset.mid = id; }
+  if (into) { into.innerHTML = SK.letter(); into.dataset.mid = id; cwPlace(); }
   let m;
   try { m = await call("mymail", { id: id }); } catch (x) { if (sk) sk.close(true); else if (into) paneHome(into); return fail(x); }
   if (sk && sk.gone()) return;
@@ -15860,7 +15997,7 @@ function compose(o) {
       tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
     '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div></div>",
     o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо", false, true);
-  pg.classList.add("cpg");
+  pg.classList.add("cpg"); cwInit(pg);
   const T = pg.querySelector("#cto"), C = pg.querySelector("#ccc"), J = pg.querySelector("#csj"), X = pg.querySelector("#ctx"), B = pg.querySelector("#csend");
   const src = dr || o;
   T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || "";
@@ -16668,7 +16805,7 @@ function looksHtml() {
     bgHtml() + segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) +
     mbvHtml() +
     '</div><div class="card"><h2>' + ic("mail") + " Письма</h2>" +
-    '<div class="lbl">Список писем</div><div class="seg fit">' + [["", "Обычный"], ["1", "Компактный"]].map(([k, t]) => '<button class="' + ((PREF.dense || "") === k ? "on" : "") + '" data-dn="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="lbl">Список писем</div><div class="fnts dnl">' + densHtml() + "</div>" +
     '<div class="lbl">Картинки в письмах</div><div class="seg fit">' + [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]].map(([k, t]) => '<button class="' + ((PREF.mimg === "0" ? "0" : "") === k ? "on" : "") + '" data-mi="' + k + '">' + t + "</button>").join("") + "</div>" +
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '</div><div class="card"><h2>' + ic("sliders") + " Прочее</h2>" +
@@ -17332,18 +17469,31 @@ async function setupProg() {
     .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить"]]);
   // Первые шаги — основное (почта работает), последние три — удобства по желанию
   const nm = it.length - 3, mainOk = it.slice(0, nm).every((i) => i[2]), left = it.filter((i) => !i[2]).length;
+  if (!STOPEN && it[0][2] && !PREVIEW) setupFold(true);
   const n = it.length - left, all = !left, pc = Math.round((n * 100) / it.length);
   el.innerHTML = '<div class="card sprog"><div class="sph"><div class="spn">' + n + "<span>/" + it.length + "</span></div><div><b>" + (all ? "Всё настроено" : mainOk ? "Основное готово" : "Почта настроена на " + pc + "%") +
     '</b><div class="muted">' + (all ? "Пользуйтесь на всех устройствах" : mainOk ? "Ещё " + left + " " + plural(left, "удобство", "удобства", "удобств") + " по желанию" : "Осталось " + left + " " + plural(left, "шаг", "шага", "шагов")) + '</div></div></div><div class="spbar"><i style="width:0" data-w="' + pc + '%"></i></div>' +
     it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
   requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.querySelector(".spbar i"); if (b) b.style.width = b.dataset.w; }));
   const act = {
-    dev: () => jump(document.querySelector(".steps")), web: () => { PLAT = "web"; vSetup(); },
+    dev: () => { STOPEN = true; setupFold(false); jump(document.querySelector(".steps")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); },
     app: () => (PREVIEW ? call("myapp").catch(fail) : addDevice(vSetup)),
     watch: async () => { try { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vSetup(); } catch (y) { fail(y); } },
     sig: () => (PREVIEW ? call("mysig").catch(fail) : sigSheet(d.sig, ME.name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); vSetup(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) })),
   };
   el.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => act[b.dataset.sp]()));
+}
+// Устройство уже подключено — инструкция свёрнута; открывают её кнопкой или выбором платформы
+let STOPEN = false;
+function setupFold(on) {
+  const M = $("#main"), pl = M.querySelector(".pls"), old = M.querySelector("#stmore"); if (!pl) return;
+  M.classList.toggle("stf", on);
+  if (!on) { if (old) old.remove(); return; }
+  if (old) return;
+  const b = document.createElement("button"); b.type = "button"; b.id = "stmore"; b.className = "card stmb";
+  b.innerHTML = '<span class="tic">' + ic("plus") + '</span><span class="t"><b>Подключить ещё устройство</b><small>Android, iPhone, Windows, Mac или браузер — по шагам</small></span>' + ic("chev", "chev");
+  b.onclick = () => { hap("s"); STOPEN = true; setupFold(false); jump(pl); };
+  pl.before(b);
 }
 function vSetup() {
   PLAT = PLAT || devPlat();
@@ -17368,13 +17518,13 @@ function vSetup() {
   if (!INMAX() && !PREVIEW)
     h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.box || ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
   if (ME.role === "admin" && !PREVIEW)
-    h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Настройка». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>";
+    h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Подключение». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>";
   // Несколько своих адресов — привязать второй ящик и переключаться без выхода
   if (ME.box && !PREVIEW) h += '<div class="card cfgl" id="stlnk"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Несколько ящиков</b><span class="muted">Рабочий и личный адрес на разных доменах — под одним входом, переключение в «Почте»</span></div><button class="sec" id="stlnb">' + ic("plus") + "Добавить ящик</button></div>";
   $("#main").innerHTML = h;
   if ($("#stlnb")) $("#stlnb").onclick = () => linkSheet();
   const M = $("#main");
-  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; hap("s"); vSetup(); }));
+  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; STOPEN = true; hap("s"); vSetup(); }));
   pwaBind();
   M.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => { PREF.cl = Object.assign({}, PREF.cl || {}, { [PLAT]: b.dataset.cl }); savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
@@ -17470,7 +17620,7 @@ function davHtml(cp) {
     '<div class="muted" style="margin-top:8px">' + how + " Логин — ваш адрес, пароль — от ящика (или отдельный пароль устройства из «Мой профиль»).</div></div>";
 }
 // ---------- Меню и переходы между вкладками, обновление данных
-const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], logins: ["🔐", "Входы", vLogins], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Настройка", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
+const VIEWS = { dash: ["📊", "Обзор", vDash], events: ["🕓", "События", vEvents], logins: ["🔐", "Входы", vLogins], boxes: ["📮", "Ящики", vBoxes], people: ["🙋", "Пользователи", vPeople], my: ["👤", "Мой ящик", vMy], prof: ["🙂", "Профиль", vProf], setup: ["📲", "Подключение", vSetup], adm: ["🛡", "Админка", null], mine: ["📮", "Моя почта", null], mail: ["📥", "Почта", null] };
 for (const c of CFG) VIEWS[c[0]] = ["⚙", c[2], () => vCfg(c[0])];
 VIEWS.c_more = ["⚙", "Настройки", vCfgMore];
 VIEWS.r_stats = ["📈", "Статистика", vStats]; VIEWS.r_trace = ["🔎", "Где письмо?", vTrace]; VIEWS.r_audit = ["📜", "Журнал действий", vAudit];
@@ -19694,12 +19844,16 @@ async function vLogin(tab) {
   const qr = wide() && inf.max && tab === "in";
   // «С возвращением»: устройство помнит ящик прошлого входа (только если при входе стояло «Запомнить меня»)
   const wb = (() => { try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); return o && /^[^@\s]+@[^@\s]+$/.test(o.a) ? o : null; } catch (x) { return null; } })();
+  // Телефон: главное — вход через MAX, поля пароля — по кнопке. Входили здесь паролем или вход на паузе — поля сразу
+  const pwh = !!inf.max && !qr && !wide() && !wb && !((Number(sget(SS, "jsm_lock")) || 0) > Date.now() / 1000);
+  const pwShow = () => { const b = $("#lgpb"), k = $("#lgc"); if (b) b.remove(); if (k) k.hidden = false; };
   let c = "";
   if (tab === "in") {
     c = (logo ? '<span class="hatw"><img class="authl" alt="" src="' + logo + '"></span>' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
       (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
-      (inf.max && !qr ? '<div class="lgmh">Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span></div>' : "") +
-      '<div class="card" id="lgc"><form id="lgf" autocomplete="on">' +
+      (inf.max && !qr ? '<div class="lgmh">' + (pwh ? "Без пароля: подтвердите в боте" : 'Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span>') + "</div>" : "") +
+      (pwh ? '<button type="button" class="big sec" id="lgpb">' + ic("key") + "<span>Войти с паролем</span></button>" : "") +
+      '<div class="card" id="lgc"' + (pwh ? " hidden" : "") + '><form id="lgf" autocomplete="on">' +
       (wb ? '<div class="lgwb" id="lgwb">' + avatar(wb.n || wb.a, wb.a) + '<div class="t"><small>С возвращением</small><b>' + e(wb.n || wb.a) + "</b>" + (wb.n ? "<span>" + e(wb.a) + "</span>" : "") + '</div><button type="button" class="sec" id="lgwx">Другой ящик</button></div>' : "") +
       '<div id="lgaw"' + (wb ? " hidden" : "") + '><div class="lbl" style="margin-top:0">Адрес почты</div><div class="ifi">' + ic("mail") + '<input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '"' + (wb ? ' value="' + e(wb.a) + '"' : "") + "></div></div>" +
       '<div class="lbl"' + (wb ? ' style="margin-top:0"' : "") + '>Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password", "lock") + capsHtml +
@@ -19755,6 +19909,7 @@ async function vLogin(tab) {
   const F = $("#lgf");
   if (F) {
     const A = $("#lga"), P = $("#lgp"), B = $("#lgo");
+    if ($("#lgpb")) $("#lgpb").onclick = () => { hap("s"); pwShow(); A.focus(); };
     pwBind(F); addrSug(A, inf.domains.length ? inf.domains : [dom0], P, true);
     const lk = Number(sget(SS, "jsm_lock")) || 0;
     if (lk > Date.now() / 1000) lockRun(lk); else setTimeout(() => (wb ? P : A).focus(), 200);
@@ -19762,7 +19917,7 @@ async function vLogin(tab) {
     // Ошибка — у полей формы, а не всплывающим сообщением; исправили поле — ошибка уходит
     const er = $("#lgerr");
     const err = (t, fl) => {
-      er.hidden = false; er.innerHTML = ic("x") + "<span></span>"; er.lastChild.textContent = t;
+      pwShow(); er.hidden = false; er.innerHTML = ic("x") + "<span></span>"; er.lastChild.textContent = t;
       F.querySelectorAll(".lbad").forEach((x) => x.classList.remove("lbad")); fl.forEach((x) => (x.closest(".ifi") || x).classList.add("lbad"));
       F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake"); hap("n", "error");
     };
@@ -21122,21 +21277,21 @@ adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
 }
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
-    adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
-    adm_webhost:set) echo "подключил свой адрес панели" ;; adm_webhost:off) echo "убрал свой адрес панели" ;;
-    adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
-    adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
-    adm_regweb) echo "переключил регистрацию на сайте" ;; adm_winter) echo "переключил зимний режим" ;; adm_regquota) echo "изменил размер нового ящика" ;;
-    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
-    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
-    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
-    adm_mua*) echo "указал почтовую программу" ;;
-    adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
-    adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
-    adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
-    adm_brand:set) echo "изменил бренд: название, логотип, цвет" ;; adm_brand:reset) echo "вернул обычный вид почты" ;;
-    adm_bimi:set) echo "загрузил логотип домена" ;; adm_bimi:del) echo "убрал логотип домена" ;;
-    adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
+    adm_boxadd) echo "создан ящик" ;; adm_pass) echo "сменён пароль ящика" ;; adm_send) echo "изменена отправка" ;;
+    adm_webhost:set) echo "подключён свой адрес панели" ;; adm_webhost:off) echo "убран свой адрес панели" ;;
+    adm_mb:pmust) echo "запрошена смена пароля ящика" ;; adm_mb:del) echo "удалён ящик" ;; adm_mb:link) echo "ящик привязан к профилю" ;; adm_mb:unlink) echo "отвязан ящик" ;; adm_mb:quota) echo "изменён размер ящика" ;; adm_mb:*) echo "изменён ящик (${1#adm_mb:})" ;;
+    adm_regok) echo "одобрена заявка" ;; adm_regno) echo "отклонена заявка" ;; adm_regmode|adm_regtoggle) echo "изменена регистрация" ;;
+    adm_regweb) echo "переключена регистрация на сайте" ;; adm_winter) echo "переключён зимний режим" ;; adm_regquota) echo "изменён размер нового ящика" ;;
+    adm_news:sched) echo "запланирована новость" ;; adm_news:unsched) echo "отменена запланированная новость" ;; adm_news:add) echo "опубликована новость" ;; adm_news:edit) echo "изменена новость" ;; adm_news:del) echo "удалена новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создано приглашение" ;; adm_invdel) echo "удалено приглашение" ;;
+    adm_linkme) echo "привязан свой ящик" ;; adm_unlink) echo "отвязан пользователь MAX" ;; adm_userdel) echo "удалён пользователь MAX вместе с ящиками" ;; adm_job) echo "запущена задача" ;;
+    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапущен контейнер" ;; adm_shared) echo "изменён общий ящик" ;; adm_sigtpl) echo "изменён шаблон подписи" ;; adm_monitor) echo "настроен сторож" ;; adm_status) echo "изменена страница состояния" ;; adm_domq) echo "изменены размеры ящиков домена" ;; adm_queue:retry) echo "повторена отправка из очереди" ;; adm_queue:del) echo "убрано письмо из очереди" ;;
+    adm_mua*) echo "указана почтовая программа" ;;
+    adm_ips:unban) echo "разблокирован IP" ;; adm_ips:block) echo "заблокирован IP" ;; adm_ips:allow) echo "добавлен свой IP" ;; adm_ips:unallow) echo "убран свой IP" ;;
+    adm_restore:start) echo "восстановлен ящик из бэкапа" ;; adm_bulk:del) echo "удалены ящики списком" ;; adm_bulk:msg) echo "отправлено письмо ящикам" ;; adm_bulk:import) echo "созданы ящики из CSV" ;;
+    adm_dadm:set) echo "назначен помощник" ;; adm_dadm:del) echo "снят помощник" ;; adm_tpl:save) echo "сохранён шаблон ящика" ;; adm_tpl:del) echo "удалён шаблон ящика" ;;
+    adm_brand:set) echo "изменён бренд: название, логотип, цвет" ;; adm_brand:reset) echo "возвращён обычный вид почты" ;;
+    adm_bimi:set) echo "загружен логотип домена" ;; adm_bimi:del) echo "убран логотип домена" ;;
+    adm_dkim:new) echo "подготовлены новые ключи DKIM" ;; adm_dkim:activate) echo "подпись DKIM переключена на новые ключи" ;; adm_dkim:cancel) echo "отменена смена ключей DKIM" ;; adm_av:on) echo "включён антивирус" ;; adm_av:off) echo "выключен антивирус" ;;
     *) echo "${1#adm_}" ;;
   esac
 }
@@ -22054,7 +22209,7 @@ box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — св�
     | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
   printf '%s\n' "${lg:-[]}"
 }
-# «Настройка»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
+# «Подключение»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
 # с которого пользователь открыл панель (обычно тот же, что у его программы). Снять блокировку
 # своего IP может сам владелец ящика: он уже вошёл, значит пароль знает
 web_myconn() { # АДРЕС ARGS
@@ -23155,7 +23310,7 @@ mb_welcome() { # АДРЕС ИМЯ
 
 Это ваш почтовый ящик $1. Несколько советов, с чего начать:
 
-1. Подключите телефон и компьютер — в мини-приложении MAX, вкладка «Настройка»: пошагово для iPhone, Android, Windows и Mac.
+1. Подключите телефон и компьютер — в мини-приложении MAX, вкладка «Подключение»: пошагово для iPhone, Android, Windows и Mac.
 2. Для телефона лучше сделать отдельный пароль («Новое устройство»): если телефон потеряется, его можно отключить, не меняя основной пароль.
 3. Включите «Новые письма в MAX» — бот будет сообщать о каждом письме.
 4. Писать, отвечать и пересылать письма можно прямо в мини-приложении.
@@ -34769,8 +34924,8 @@ web_domq() { # ARGS{dom, def(null|ГБ), lim(ГБ)}
 }
 # ---- Оформление писем от JS Mail ------------------------------------------------
 # Коды подтверждения, приветствие, поздравление, заполнение ящика, письма администратора уходят
-# двумя частями: обычный текст (как раньше) и HTML — шапка-картинка, цветная полоса со значком,
-# крупный код, кнопка. Вёрстка таблицами и стилями в строке: так письмо одинаково выглядит в Gmail,
+# двумя частями: обычный текст (как раньше) и HTML — логотип и название, значок, крупный заголовок,
+# код, кнопка; тёмная тема — по настройке устройства (где почтовая программа её поддерживает). Вёрстка таблицами и стилями в строке: так письмо одинаково выглядит в Gmail,
 # Яндексе, Mail.ru, Outlook и на телефоне. Картинки — с сайта почты (assets/app/mail-*.jpg);
 # если их нет или сайт выключен, письмо без картинки, но с той же полосой.
 letter_img() { # ВИД → адрес картинки-шапки или пусто
@@ -34780,14 +34935,18 @@ letter_img() { # ВИД → адрес картинки-шапки или пус
     [[ -s "$HOOK_DIR/app/img/$f" ]] && { printf 'https://%s/js-mail-app/img/%s' "$MAIL_HOSTNAME" "$f"; return 0; }
   done
 }
-# Свой бренд (web/brand.sh): вместо картинки — логотип и название на белом, полоса и кнопка — цвета бренда
+# Свой бренд (web/brand.sh): логотип, название, цвет значка и кнопки
 letter_brand() { # → {n, c, l}: название, цвет, адрес логотипа
   local a c="" l=""
   a=$(brand_get acc)
   case "$a" in violet) c="#7c3aed" ;; blue) c="#2563eb" ;; teal) c="#0f766e" ;; green) c="#047857" ;; amber) c="#b45309" ;; orange) c="#c2410c" ;;
     red) c="#be123c" ;; pink) c="#be185d" ;; indigo) c="#4338ca" ;; graphite) c="#334155" ;; esac
-  if web_on 2>/dev/null && brand_logo_on; then l="https://$MAIL_HOSTNAME/js-mail-app/img/icon-192.png?b=$(brand_get v)"; fi
-  jq -cn --arg n "$(brand_get name)" --arg c "$c" --arg l "$l" '{n: $n, c: $c, l: $l}'
+  local own=false
+  if web_on 2>/dev/null; then
+    if brand_logo_on; then own=true; l="https://$MAIL_HOSTNAME/js-mail-app/img/icon-192.png?b=$(brand_get v)"
+    elif [[ -s "$HOOK_DIR/app/img/icon-192.png" ]]; then l="https://$MAIL_HOSTNAME/js-mail-app/img/icon-192.png"; fi
+  fi
+  jq -cn --arg n "$(brand_get name)" --arg c "$c" --arg l "$l" --argjson o "$own" '{n: $n, c: $c, l: $l, own: $o}'
 }
 # letter_body ВИД ТЕМА ТЕКСТ [КНОПКА ССЫЛКА [КНОПКА2 ССЫЛКА2]] → JSON для Email/set: {bodyValues, textBody, htmlBody}
 # Текст — как обычное письмо: абзацы через пустую строку, «1. …» — список, «Код…: 123456» — крупный код
@@ -34800,35 +34959,36 @@ letter_body() {
     def clr: if $br.c != "" then $br.c else "#7c3aed" end;
     def links: gsub("(?<u>https://[^\\s<]+[^\\s<.,;:!?)])"; "<a href=\"\(.u)\" style=\"color:\(clr)\">\(.u)</a>");
     def ic: {code: "🔐", welcome: "👋", bday: "🎂", quota: "💽", note: "📮", login: "🔐", test: "📬"}[.] // "✉️";
-    def band: if $br.c != "" and (. == "code" or . == "welcome" or . == "note") then $br.c else {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#d97706", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // clr end;
+    def band: if $br.c != "" and (. == "code" or . == "welcome" or . == "note") then $br.c else {code: "#6d28d9", welcome: "#7c3aed", bday: "#db2777", quota: "#b45309", note: "#4f46e5", login: "#be123c", test: "#0f766e"}[.] // clr end;
     def para:
       if test("^(Код[^:\\n]{0,40}): *[0-9A-Za-z-]{4,12}$") then
         capture("^(?<l>[^:]+): *(?<c>.+)$") | "<p style=\"margin:18px 0 6px;color:#6b7085;font-size:13px;text-transform:uppercase;letter-spacing:.06em\">\(.l | esc)</p>" +
-          "<div style=\"display:inline-block;padding:14px 22px;border-radius:14px;background:#f3efff;border:1px solid #e3d9ff;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.28em;color:#4c1d95\">\(.c | esc)</div>"
+          "<div class=\"jx\" style=\"display:inline-block;padding:16px 26px;border-radius:16px;background:#f3f4fa;border:1px solid #e6e8f2;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.28em;color:#151826\">\(.c | esc)</div>"
       elif (split("\n") | length > 1 and all(test("^(?!\\s*([0-9]+[.)]|[-•]) )[^:\\n]{1,24}: \\S"))) then
-        "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:14px 0;width:100%;border-collapse:separate;border-spacing:0;background:#f7f7fc;border:1px solid #ececf6;border-radius:12px\">" +
-          (split("\n") | map(capture("^(?<k>[^:]+): (?<v>.*)$") | "<tr><td style=\"padding:8px 14px;color:#6b7085;font-size:13px;white-space:nowrap;vertical-align:top\">\(.k | esc)</td><td style=\"padding:8px 14px 8px 0;color:#151826;font-size:14px;font-weight:600;word-break:break-all\">\(.v | esc)</td></tr>") | join("")) + "</table>"
+        "<table role=\"presentation\" class=\"jx\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:14px 0;width:100%;border-collapse:separate;border-spacing:0;background:#f7f7fc;border:1px solid #ececf6;border-radius:12px\">" +
+          (split("\n") | map(capture("^(?<k>[^:]+): (?<v>.*)$") | "<tr><td class=\"jk\" style=\"padding:8px 14px;color:#6b7085;font-size:13px;white-space:nowrap;vertical-align:top\">\(.k | esc)</td><td style=\"padding:8px 14px 8px 0;color:#151826;font-size:14px;font-weight:600;word-break:break-all\">\(.v | esc)</td></tr>") | join("")) + "</table>"
       elif (split("\n") | length > 1 and all(test("^\\s*([0-9]+[.)]|[-•]) "))) then
         "<ol style=\"margin:12px 0;padding-left:22px;color:#151826\">" + (split("\n") | map("<li style=\"margin:6px 0\">" + (sub("^\\s*([0-9]+[.)]|[-•]) "; "") | esc | links) + "</li>") | join("")) + "</ol>"
       else "<p style=\"margin:12px 0;color:#151826\">" + (esc | links | gsub("\n"; "<br>")) + "</p>" end;
     ($t | split("\n\n") | map(select(test("\\S")))) as $p
     | ($p[0] // "" | test("^(Здравствуйте|Добрый|Привет)")) as $hi
     | (if $hi then $p[0] else "" end) as $g | (if $hi then $p[1:] else $p end) as $rest
-    | "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>\($s | esc)</title></head>" +
-      "<body style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
-      "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
-      "<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
-      (if $br.n != "" or $br.l != "" then "<tr><td style=\"padding:20px 28px\">" + (if $br.l != "" then "<img src=\"\($br.l | esc)\" width=\"44\" height=\"44\" alt=\"\" style=\"display:inline-block;width:44px;height:44px;border:0;vertical-align:middle;margin-right:12px\">" else "" end) +
-          "<span style=\"font-size:19px;font-weight:700;color:#151826;vertical-align:middle\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)</span></td></tr>"
-        elif $img != "" then "<tr><td style=\"padding:0;line-height:0\"><img src=\"\($img | esc)\" width=\"600\" alt=\"\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0\"></td></tr>" else "" end) +
-      "<tr><td style=\"background:\($k | band);padding:18px 28px;color:#ffffff\"><span style=\"font-size:22px;vertical-align:middle\">\($k | ic)</span>" +
-      "<span style=\"font-size:19px;font-weight:700;vertical-align:middle;margin-left:8px\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</span></td></tr>" +
-      "<tr><td style=\"padding:22px 28px 8px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:18px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
+    | "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\"><style>:root{color-scheme:light dark}@media (prefers-color-scheme:dark){.jb{background:#0f1117!important}.jc{background:#181b26!important;border-color:#2a2f3f!important}.jt,.jt p,.jt td,.jt ol,.jt li{color:#eceef5!important}.jm,.jm a,.jt .jk{color:#a3a9bb!important}.jx{background:#232838!important;border-color:#343b50!important;color:#ffffff!important}.jl{border-color:#2a2f3f!important}}@media (max-width:480px){.jp{padding-left:20px!important;padding-right:20px!important}}</style><title>\($s | esc)</title></head>" +
+      "<body class=\"jb\" style=\"margin:0;padding:0;background:#f4f4fb\"><div style=\"display:none;max-height:0;overflow:hidden\">\(($rest[0] // $g) | .[0:140] | esc)</div>" +
+      "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" class=\"jb\" style=\"background:#f4f4fb\"><tr><td align=\"center\" style=\"padding:24px 12px\">" +
+      "<table role=\"presentation\" class=\"jc\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e6e7f0;font:16px/1.55 -apple-system,BlinkMacSystemFont,\u0027Segoe UI\u0027,Roboto,Arial,sans-serif\">" +
+      "<tr><td class=\"jt jp\" style=\"padding:24px 32px 0\">" + (if $br.l != "" then "<img src=\"\($br.l | esc)\" width=\"36\" height=\"36\" alt=\"\" style=\"display:inline-block;width:36px;height:36px;border:0;vertical-align:middle;margin-right:11px\">" else "" end) +
+      "<span class=\"jt\" style=\"font-size:16px;font-weight:700;color:#151826;vertical-align:middle\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)</span></td></tr>" +
+      # Картинка — только в приветствии и поздравлении: в письме с кодом главное — код
+      (if $img != "" and $br.n == "" and $br.own != true and ($k == "welcome" or $k == "bday") then "<tr><td class=\"jp\" style=\"padding:20px 32px 0;line-height:0\"><img src=\"\($img | esc)\" width=\"536\" alt=\"\" style=\"display:block;width:100%;height:auto;border:0;border-radius:16px\"></td></tr>" else "" end) +
+      "<tr><td class=\"jt jp\" style=\"padding:22px 32px 0\"><div style=\"display:inline-block;width:52px;height:52px;border-radius:16px;background:\($k | band);color:#ffffff;font-size:25px;line-height:52px;text-align:center\">\($k | ic)</div>" +
+      "<h1 class=\"jt\" style=\"margin:16px 0 0;font-size:25px;line-height:1.25;letter-spacing:-.02em;font-weight:800;color:#151826\">\($s | sub("^[^A-Za-zА-Яа-яЁё0-9«]+"; "") | esc)</h1></td></tr>" +
+      "<tr><td class=\"jt jp\" style=\"padding:14px 32px 12px\">" + (if $g != "" then "<p style=\"margin:0 0 4px;font-size:16px;font-weight:600;color:#151826\">\($g | esc)</p>" else "" end) +
       ($rest | map(para) | join("")) +
-      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:\(clr);color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px\">\($btn | esc)</a>" +
+      (if $btn != "" and ($url | startswith("https://")) then "<p style=\"margin:22px 0 8px\"><a href=\"\($url | esc)\" style=\"display:inline-block;background:\(clr);color:#ffffff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:14px\">\($btn | esc)</a>" +
         (if $btn2 != "" and ($url2 | startswith("https://")) then "<a href=\"\($url2 | esc)\" style=\"display:inline-block;margin-left:10px;background:#ffffff;color:#be123c;border:1px solid #fecdd3;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:12px\">\($btn2 | esc)</a>" else "" end) + "</p>" else "" end) +
-      "</td></tr><tr><td style=\"padding:16px 28px 24px;border-top:1px solid #eeeef5;color:#8a8fa3;font-size:12px;line-height:1.5\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)" +
-      (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#8a8fa3\">\($host | esc)</a>" else "" end) +
+      "</td></tr><tr><td class=\"jm jl jp\" style=\"padding:18px 32px 24px;border-top:1px solid #eeeef5;color:#6b7085;font-size:12px;line-height:1.5\">\(if $br.n != "" then $br.n else "Почта " + $dom end | esc)" +
+      (if $host != "" then " · <a href=\"https://\($host | esc)/\" style=\"color:#6b7085\">\($host | esc)</a>" else "" end) +
       (if $k == "note" then "" else "<br>Это письмо отправлено автоматически — отвечать на него не нужно." end) + "</td></tr></table></td></tr></table></body></html>"
     | {bodyValues: {t: {value: $t}, h: {value: .}}, textBody: [{partId: "t", type: "text/plain"}], htmlBody: [{partId: "h", type: "text/html"}]}'
 }

@@ -139,12 +139,16 @@ async function vLogin(tab) {
   const qr = wide() && inf.max && tab === "in";
   // «С возвращением»: устройство помнит ящик прошлого входа (только если при входе стояло «Запомнить меня»)
   const wb = (() => { try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); return o && /^[^@\s]+@[^@\s]+$/.test(o.a) ? o : null; } catch (x) { return null; } })();
+  // Телефон: главное — вход через MAX, поля пароля — по кнопке. Входили здесь паролем или вход на паузе — поля сразу
+  const pwh = !!inf.max && !qr && !wide() && !wb && !((Number(sget(SS, "jsm_lock")) || 0) > Date.now() / 1000);
+  const pwShow = () => { const b = $("#lgpb"), k = $("#lgc"); if (b) b.remove(); if (k) k.hidden = false; };
   let c = "";
   if (tab === "in") {
     c = (logo ? '<span class="hatw"><img class="authl" alt="" src="' + logo + '"></span>' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
       (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
-      (inf.max && !qr ? '<div class="lgmh">Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span></div>' : "") +
-      '<div class="card" id="lgc"><form id="lgf" autocomplete="on">' +
+      (inf.max && !qr ? '<div class="lgmh">' + (pwh ? "Без пароля: подтвердите в боте" : 'Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span>') + "</div>" : "") +
+      (pwh ? '<button type="button" class="big sec" id="lgpb">' + ic("key") + "<span>Войти с паролем</span></button>" : "") +
+      '<div class="card" id="lgc"' + (pwh ? " hidden" : "") + '><form id="lgf" autocomplete="on">' +
       (wb ? '<div class="lgwb" id="lgwb">' + avatar(wb.n || wb.a, wb.a) + '<div class="t"><small>С возвращением</small><b>' + e(wb.n || wb.a) + "</b>" + (wb.n ? "<span>" + e(wb.a) + "</span>" : "") + '</div><button type="button" class="sec" id="lgwx">Другой ящик</button></div>' : "") +
       '<div id="lgaw"' + (wb ? " hidden" : "") + '><div class="lbl" style="margin-top:0">Адрес почты</div><div class="ifi">' + ic("mail") + '<input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '"' + (wb ? ' value="' + e(wb.a) + '"' : "") + "></div></div>" +
       '<div class="lbl"' + (wb ? ' style="margin-top:0"' : "") + '>Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password", "lock") + capsHtml +
@@ -200,6 +204,7 @@ async function vLogin(tab) {
   const F = $("#lgf");
   if (F) {
     const A = $("#lga"), P = $("#lgp"), B = $("#lgo");
+    if ($("#lgpb")) $("#lgpb").onclick = () => { hap("s"); pwShow(); A.focus(); };
     pwBind(F); addrSug(A, inf.domains.length ? inf.domains : [dom0], P, true);
     const lk = Number(sget(SS, "jsm_lock")) || 0;
     if (lk > Date.now() / 1000) lockRun(lk); else setTimeout(() => (wb ? P : A).focus(), 200);
@@ -207,7 +212,7 @@ async function vLogin(tab) {
     // Ошибка — у полей формы, а не всплывающим сообщением; исправили поле — ошибка уходит
     const er = $("#lgerr");
     const err = (t, fl) => {
-      er.hidden = false; er.innerHTML = ic("x") + "<span></span>"; er.lastChild.textContent = t;
+      pwShow(); er.hidden = false; er.innerHTML = ic("x") + "<span></span>"; er.lastChild.textContent = t;
       F.querySelectorAll(".lbad").forEach((x) => x.classList.remove("lbad")); fl.forEach((x) => (x.closest(".ifi") || x).classList.add("lbad"));
       F.classList.remove("shake"); void F.offsetWidth; F.classList.add("shake"); hap("n", "error");
     };

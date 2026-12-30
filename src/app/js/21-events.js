@@ -173,7 +173,7 @@ function loginsHtml(d, f) {
   const chip = (k, t, n) => '<button type="button" class="' + (f === k ? "on" : "") + '" data-lf="' + k + '" aria-pressed="' + (f === k) + '">' + t + ' <span class="cnt">' + n + "</span></button>";
   const nb = new Set(L.map((x) => x.a)).size, na = new Set(out.map((x) => x.ip)).size;
   return '<div class="card"><div class="chead"><h2>' + ic("lock") + ' Входы в ящики</h2><div class="lgpd" role="group" aria-label="Период">' + [[1, "Сутки"], [3, "3 дня"]].map((x) => '<button type="button" class="' + (d.d === x[0] ? "on" : "") + '" data-ld="' + x[0] + '" aria-pressed="' + (d.d === x[0]) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lgsm">' + nb + " " + plural(nb, "ящик", "ящика", "ящиков") + " · " + na + " " + plural(na, "адрес", "адреса", "адресов") + (nw.length ? ' · <b>' + nw.length + " " + plural(nw.length, "новое место", "новых места", "новых мест") + "</b>" : " · новых мест нет") + "</div>" + lgChart(d) +
-    (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
+    lgMap(d) + (L.length || F.length ? '<div class="seg lgf">' + chip("", "Все", L.length) + chip("out", "Снаружи", out.length) + (nw.length ? chip("nw", "Новые", nw.length) : "") + (F.length ? chip("bad", "Неудачные", F.length) : "") + "</div>" : "") + "</div>" +
     (f === "bad" ? "" : '<div class="lgcs' + (G.size > 1 ? " two" : "") + '">' + ([...G].map(([a, l]) => '<div class="card lgb"><div class="lgh">' + avatar("", a) + '<div class="t"><b>' + e(a) + "</b><small>" + sum(l) + " " + plural(sum(l), "вход", "входа", "входов") + " · последний " + ago(l[0].ts) + "</small>" + (l.every((x) => x.inn) ? "" : muaChips((d.mua || {})[a], a)) + "</div></div>" + l.map(row).join("") + "</div>").join("") ||
       '<div class="card">' + empty("lock", "Входов не было", d.d === 3 ? "За три дня в ящики никто не входил." : "За сутки в ящики никто не входил.") + "</div>") + "</div>") + fl +
     (sys.length && !f ? '<details class="card lgs0"><summary><span class="tic">' + ic("server") + '</span><div class="t"><b>Сам сервер</b><small>панель и проверки · ' + sum(sys) + " " + plural(sum(sys), "вход", "входа", "входов") + "</small></div>" + ic("chev", "chev") + '</summary><div class="muted">Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов ' + [...new Set(sys.map((x) => x.ip))].map(e).join(", ") + ".</div></details>" : "") +
@@ -200,6 +200,7 @@ function loginsInto(box, ok) {
   const draw = () => {
     box.innerHTML = loginsHtml(d, f); lgChartBind(box);
     // Фильтры прокручиваются вбок: выбранный держим на виду
+    lgMapBind(box);
     const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));

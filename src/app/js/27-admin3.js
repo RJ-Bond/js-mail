@@ -282,6 +282,15 @@ function peopleInv(d) {
 }
 
 // ---------- «Статистика»: рекорды, часы и сравнение с прошлым месяцем
+// Главное о месяце — словами: писем больше или меньше, что со спамом
+function statSum(r, t, pv) {
+  const D = r.days || [], all = t.in + t.out, was = pv ? pv.in + pv.out : 0; if (!all) return "";
+  const pr = (n, w) => (w ? Math.round(((n - w) / w) * 100) : 0), a = pr(all, was), s = pv && pv.spam ? pr(t.spam, pv.spam) : 0;
+  const w = (x) => (x > 0 ? "больше" : "меньше"), ttl = !was ? NUMB(all) + " " + plural(all, "письмо", "письма", "писем") + " за месяц" : Math.abs(a) < 3 ? "Писем столько же, сколько в прошлом месяце" : "Писем на " + Math.abs(a) + "% " + w(a) + ", чем в прошлом месяце";
+  const sp = !(pv && pv.spam) ? "" : Math.abs(s) < 5 ? "Спама столько же." : "Спама на " + Math.abs(s) + "% " + w(s) + (s >= 50 && t.spam > 30 ? " — загляните в «Защиту»." : ".");
+  const b = D.reduce((x, y) => (y.in + y.out > x.in + x.out ? y : x), D[0] || { d: 1, in: 0, out: 0 });
+  return '<div class="card stsm ' + (s >= 50 && t.spam > 30 ? "warn" : "ok") + '"><span class="stsi">' + ic(a < -2 ? "down" : "up") + '</span><div><b>' + ttl + "</b><span>" + [sp, D.length ? "Самый загруженный день — " + b.d + " " + MONG[Number(r.m.split("-")[1]) - 1] + "." : ""].filter(Boolean).join(" ") + "</span></div></div>";
+}
 function statMonth(r) {
   const D = r.days || []; if (!D.length) return "";
   const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), td = new Date(), cur = td.getFullYear() === y && td.getMonth() + 1 === mo, last = cur ? td.getDate() : nd, by = {}, pb = {};
@@ -291,7 +300,7 @@ function statMonth(r) {
   const all = P.reduce((a, x) => a + x.in + x.out, 0), prevOn = (r.pdays || []).length > 0; let s1 = 0, s2 = 0;
   const cum = Array.from({ length: nd }, (_, i) => { s2 += pb[i + 1] || 0; if (i < last) s1 += P[i].in + P[i].out; return { d: lab[i], t: i + 1 + "-е число", now: i < last ? s1 : null, was: s2 }; });
   const now = cum[last - 1].now, was = cum[last - 1].was, df = was ? Math.round(((now - was) / was) * 100) : 0;
-  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца" }) + "</div>" +
+  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
     '<div class="stqs">' + rec("in", "in", "Рекорд приёма", "in") + rec("send", "out", "Рекорд отправки", "out") + rec("spam", "spam", "Больше всего спама", "spam") + '<div class="stq" style="--c:var(--acc)"><span class="tic">' + ic("gauge") + "</span><div><small>В среднем за день</small><b>" + NUMB(all / last) + "</b><span>принято и отправлено</span></div></div></div>" +
     '<div class="st2">' + statHeat(r) + '<div class="card"><h2>' + ic("cal") + " Этот месяц и прошлый</h2>" + (prevOn ? '<div class="sthl"><b>' + (df ? (df > 0 ? "+" : "−") + Math.abs(df) + "%" : "Столько же") + "</b> к прошлому месяцу на " + last + "-е число</div>" + flowChart("stc", cum, [["now", "этот месяц", "var(--acc)"], ["was", "прошлый", "var(--mute)", 1]], { h: 150, al: "Нарастающим итогом" }) + '<div class="legend"><span style="--c:var(--acc)">этот месяц</span><span style="--c:var(--mute)">прошлый</span></div>' : '<div class="flno">' + ic("clock") + "<span>Сравнение появится, когда накопится данных за два месяца.</span></div>") + "</div></div>";
 }

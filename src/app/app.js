@@ -13,6 +13,7 @@
 @@include js/11-pwa.js
 @@include js/20-dash.js
 @@include js/21-events.js
+@@include js/21-map.js
 @@include js/22-boxes.js
 @@include js/23-users.js
 @@include js/24-admx.js

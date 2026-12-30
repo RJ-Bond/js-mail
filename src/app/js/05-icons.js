@@ -1,5 +1,6 @@
 // ---------- Значки в одном стиле (линейные)
 const IC = {
+  cmin: '<path d="M5 18h14"/>', cmax: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', cdock: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="11.5" width="6" height="5.5" rx="1" fill="currentColor" stroke="none"/>',
   brand: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 12h.01M9.5 8h.01M14.5 7.5h.01"/>',
   cols: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/>',
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
@@ -175,7 +176,7 @@ function applyPrefs() {
   const r = document.documentElement;
   const hr = new Date().getHours(), th = PREF.theme === "time" ? (hr >= 20 || hr < 7 ? "dark" : "light") : PREF.theme;
   if (th) r.dataset.theme = th; else delete r.dataset.theme;
-  r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
+  r.classList.toggle("dense", PREF.dense === "1"); r.classList.toggle("roomy", PREF.dense === "2"); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
   if (FONTS[PREF.font]) r.dataset.font = PREF.font; else delete r.dataset.font;
   for (const k of ["--acc", "--accb", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
@@ -209,7 +210,7 @@ const RMO = () => !!PREF.still || !!(window.matchMedia && window.matchMedia("(pr
 // win — на компьютере окном по центру (новое письмо): то, что открыто под ним, остаётся на месте
 function page(html, title, quiet, win) {
   win = !!win && wide();
-  if (wide()) document.querySelectorAll(win ? ".page.cwin" : ".page").forEach((p) => p.close && p.close(true));
+  if (wide()) document.querySelectorAll(win ? ".page.cwin, .pgd.cwin" : ".page").forEach((p) => p.close && p.close(true));
   const m = document.createElement("div");
   m.className = "page" + (quiet ? "" : " pin") + (win ? " cwin" : "");
   let bg = null;
@@ -232,7 +233,7 @@ function page(html, title, quiet, win) {
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
-  m.close = close;
+  m.close = close; m.bg = bg;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
   if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
   document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
@@ -305,7 +306,7 @@ function onboard(save) {
   if (save) { PREF.onb = 1; savePrefs(); ME.onb = true; call0("myonb").catch(() => null); }
   // [значок, два маленьких рядом, заголовок, текст, кнопка-действие, что она делает]
   const S = [["mail", "in", "disk", "Это ваш почтовый ящик", "Сколько места занято, сколько писем не прочитано, кто написал последним — всё на первом экране.", "", null],
-    ["phone", "lock", "laptop", "Подключите телефон", "Во вкладке «Настройка» — по шагам для iPhone, Android и компьютера. Для телефона лучше отдельный пароль: если он потеряется, отключите только его.", "Открыть настройку", () => go("setup")],
+    ["phone", "lock", "laptop", "Подключите телефон", "Во вкладке «Подключение» — по шагам для iPhone, Android и компьютера. Для телефона лучше отдельный пароль: если он потеряется, отключите только его.", "Открыть настройку", () => go("setup")],
     ["bell", "mail", "zap", "Новые письма — в MAX", "Бот пришлёт уведомление о каждом письме: от кого, тема и начало текста.", "Включить уведомления",
       async () => { const b = (await call("my")).box; if (!b.watch) await call("mywatch"); toast("Новые письма будут приходить в MAX"); if (TAB === "my") vMy(); }],
     ["pen", "reply", "clip", "Пишите письма прямо здесь", "Новое письмо, ответ, пересылка, вложения и папки — не выходя из MAX.", "Написать письмо", () => compose()]];

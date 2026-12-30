@@ -87,3 +87,42 @@ function sendFx() {
   const d = document.createElement("div"); d.className = "sndfx"; d.setAttribute("aria-hidden", "true"); d.innerHTML = "<i></i>" + ic("send");
   document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
 }
+
+// Окно письма на компьютере: в углу поверх почты (можно читать и листать), свёрнутое полоской или во весь размер
+const CWB = [["min", "cmin", "Свернуть окно"], ["dock", "cdock", "Письмо в углу"], ["", "cmax", "Во весь размер"]];
+// Открыто письмо справа — окно встаёт над списком, чтобы его не закрыть; перетащили сами — не трогаем
+function cwPlace() {
+  const m = document.querySelector(".pgd.cwin"), rd = $("#mread"), l = $("#mlist"); if (!m || m.style.left) return;
+  const on = !!(rd && rd.dataset.mid && l); m.classList.toggle("cwl", on); if (!on) return;
+  const x = l.getBoundingClientRect().left; m.style.setProperty("--cwx", Math.round(x) + "px"); m.style.setProperty("--cww", Math.round(Math.max(430, Math.min(560, rd.getBoundingClientRect().left - x - 8))) + "px");
+}
+function cwInit(m) {
+  if (!m.classList.contains("cwin")) return;
+  const hd = m.querySelector(".pghd"), ttl = hd.querySelector("b"), t0 = ttl.textContent;
+  const set = (k) => {
+    const free = k === "dock" || k === "min", i = BACK.indexOf(m.close);
+    m.dataset.cw = k; m.classList.toggle("page", !free); m.classList.toggle("pgd", free); m.setAttribute("aria-modal", String(!free));
+    if (m.bg) m.bg.hidden = free;
+    // Свободное окно не держит страницу: «Назад», Esc и переходы по разделам относятся к почте под ним
+    if (free && i >= 0) BACK.splice(i, 1); else if (!free && i < 0) BACK.push(m.close);
+    syncBack(); document.body.classList.toggle("noscroll", !!document.querySelector(".page"));
+    if (!free) { m.style.left = m.style.top = ""; } else cwPlace();
+    const sj = m.querySelector("#csj"); ttl.textContent = k === "min" && sj && sj.value.trim() ? sj.value.trim() : t0;
+    hd.querySelectorAll("[data-cw]").forEach((b) => (b.hidden = b.dataset.cw === k));
+  };
+  hd.querySelector(".pgx").insertAdjacentHTML("beforebegin", CWB.map((b) => '<button type="button" class="ib cwb" data-cw="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '">' + ic(b[1]) + "</button>").join(""));
+  hd.querySelectorAll("[data-cw]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); const k = b.dataset.cw; if (k !== "min") sset(LS, "jsm_cw", k || "c"); set(k); }));
+  // Полоску разворачивает нажатие, окно в углу перетаскивается за шапку
+  hd.addEventListener("pointerdown", (ev) => {
+    if (ev.button || ev.target.closest("button") || !m.classList.contains("pgd")) return;
+    const r = m.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top; let mv = false;
+    const go1 = (e2) => { if (!mv && Math.abs(e2.clientX - ev.clientX) + Math.abs(e2.clientY - ev.clientY) < 5) return; mv = true; if (m.dataset.cw !== "dock") return; m.classList.remove("cwl"); m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, e2.clientX - dx)) + "px"; m.style.top = Math.max(8, Math.min(innerHeight - 60, e2.clientY - dy)) + "px"; };
+    const up = () => { document.removeEventListener("pointermove", go1); document.removeEventListener("pointerup", up); if (!mv && m.dataset.cw === "min") set("dock"); };
+    document.addEventListener("pointermove", go1); document.addEventListener("pointerup", up); ev.preventDefault();
+  });
+  // Esc, пока пишут в окне, закрывает его — остальное уйдёт в «Черновики»
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && m.classList.contains("pgd")) { ev.stopPropagation(); m.close(); } });
+  set(window.innerWidth >= 1100 && sget(LS, "jsm_cw") !== "c" ? "dock" : "");
+}
+// Вид списка писем: маленькие образцы вместо слов
+const densHtml = () => [["2", "Просторный", "две строки текста"], ["", "Обычный", "строка текста"], ["1", "Компактный", "больше писем на экране"]].map((x) => '<button type="button" class="d' + (x[0] || "0") + ((PREF.dense || "") === x[0] ? " on" : "") + '" data-dn="' + x[0] + '" aria-pressed="' + ((PREF.dense || "") === x[0]) + '"><i class="dns" aria-hidden="true">' + "<u><s></s><em></em></u>".repeat(x[0] === "1" ? 4 : x[0] === "2" ? 2 : 3) + "</i><span>" + x[1] + "<small>" + x[2] + "</small></span></button>").join("");

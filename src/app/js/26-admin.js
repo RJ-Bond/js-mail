@@ -350,12 +350,15 @@ async function vStats() {
   // Рейтинги ящиков — одной карточкой: вкладка меняет, по чему считаем
   const TOPS = [["out", "Отправляют", r.out, "out"], ["in", "Получают", r.in, "in"], ["spam", "Спам", r.spam, "spam"], ["grow", "Растут", r.grow.filter((x) => x.d > 0).map((x) => ({ a: x.a, n: x.d })), "acc"]];
   const topL = (k) => { const x = TOPS.find((y) => y[0] === k), l = x[2], mx = Math.max(1, ...l.map((y) => y.n)); return l.length ? l.map((y) => '<div class="rpr">' + avatar("", y.a) + '<div class="rpm"><span class="rpa">' + e(y.a) + '</span><span class="rpb"><i style="width:' + Math.max(2, Math.round((y.n / mx) * 100)) + "%;background:var(--" + x[3] + ')"></i></span></div><b>' + (k === "grow" ? "+" + fmtB(y.n) : y.n) + "</b></div>").join("") : '<div class="muted">Пока нет данных.</div>'; };
-  const t = r.tot, pv = r.prev, badUp = { spam: 1, ban: 1 };
+  const t = r.tot, badUp = { spam: 1, ban: 1 };
+  // Месяц ещё идёт: прошлый берём за столько же дней (в среднем), иначе в начале месяца всё «упало на 90%»
+  const [sy, sm] = r.m.split("-").map(Number), dn = new Date(), cur = dn.getFullYear() === sy && dn.getMonth() + 1 === sm, nd0 = new Date(sy, sm - 1, 0).getDate(), part = cur ? Math.min(1, dn.getDate() / nd0) : 1;
+  const pv = r.prev && Object.fromEntries(Object.entries(r.prev).map(([k, v]) => [k, Math.round(v * part)]));
   // Сравнение с прошлым месяцем: ▲/▼ в процентах; рост спама и блокировок — красным; меньше писем — не проблема, без цвета
   const cmp = (n, k) => { if (!pv || !pv[k]) return ""; const df = Math.round(((n - pv[k]) / pv[k]) * 100);
     if (!df) return '<em class="stc">=<i> как в прошлом</i></em>';
-    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце: ' + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "%<i> к прошлому</i></em>"; };
-  let h = '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
+    return '<em class="stc ' + (badUp[k] ? (df > 0 ? "b" : "g") : df > 0 ? "g" : "") + '" title="В прошлом месяце' + (cur ? " за столько же дней" : "") + ": " + pv[k] + '">' + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + "%<i> к прошлому</i></em>"; };
+  let h = statSum(r, t, pv) + '<div class="card"><div class="chead"><h2>Итоги месяца</h2>' + (months.length > 1 ? '<select id="stm" data-t="Месяц">' + months.map((m) => '<option value="' + m + '"' + (m === r.m ? " selected" : "") + ">" + mn(m) + "</option>").join("") + "</select>" : '<span class="muted">' + mn(r.m) + "</span>") + "</div>" +
     '<div class="stt">' + [["in", "Принято", t.in, "in"], ["out", "Отправлено", t.out, "out"], ["spam", "Спам", t.spam, "spam"], ["warn", "Получателей", t.rcpt, "rcpt"], ["bad", "Блокировок", t.ban, "ban"]].map((x) => '<div><b style="--c:var(--' + x[0] + ')">' + x[2] + "</b><span>" + x[1] + "</span>" + cmp(x[2], x[3]) + "</div>").join("") + "</div></div>" + statMonth(r);
   if (!TOPS.some((x) => x[0] === STT)) STT = "out";
   h += '<div class="card rpc"><div class="chead"><h2>' + ic("user") + ' Самые активные ящики</h2></div><div class="mini rpt" role="tablist">' + TOPS.map((x) => '<button type="button" role="tab" data-st="' + x[0] + '" aria-selected="' + (x[0] === STT) + '" class="' + (x[0] === STT ? "on" : "") + '">' + x[1] + '</button>').join("") + '</div><div class="rpl" id="rpl">' + topL(STT) + "</div></div>";
@@ -367,10 +370,10 @@ async function vStats() {
 }
 
 // 9. Журнал действий
-const auKind = (act, tx) => (/^(удалил|убрал|снял|отклонил|отвязал)/.test(tx) || /:(del|off)$/.test(act) ? ["trash", "var(--bad)"]
+const auKind = (act, tx) => (/^(удал|убран|снят|отклон|отвяз|отмен)/.test(tx) || /:(del|off)$/.test(act) ? ["trash", "var(--bad)"]
   : /^adm_(ips|pass|mb:pmust|dkim|dadm|sec|unban)/.test(act) || /парол|IP|блокир/.test(tx) ? ["shield", "var(--warn)"]
-  : /^(создал|одобрил|добавил|назначил|привязал|подключил|загрузил)/.test(tx) ? ["plus", "var(--ok)"]
-  : /^(обновил|перезапустил|восстановил|запустил)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
+  : /^(создан|одобрен|добавлен|назначен|привязан|подключён|загружен|ящик привязан)/.test(tx) ? ["plus", "var(--ok)"]
+  : /^(обновл|перезапущен|восстановлен|запущен|возвращ)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
 let AUF = { who: "", q: "", d: 30 };
 async function vAudit() {
   const r = await call("adm_audit", AUF), M = $("#main");
@@ -381,13 +384,17 @@ async function vAudit() {
     const op = x.act.split(":")[1], det = String(x.det || "").split(" · ").filter((p) => p && p !== op).join(" · ");
     const k = auKind(x.act, x.tx), dn = dayGrp(new Date(x.ts * 1000).toISOString()), t = new Date(x.ts * 1000);
     const day = /^(Сегодня|Вчера)$/.test(dn) ? dn : fmtDay(x.ts), hd = day !== g ? '<div class="mgrp">' + day + "</div>" : ""; g = day;
-    return hd + '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.who) + " " + e(x.tx) + "</div>" + (det ? '<div class="muted">' + e(det) + "</div>" : "") + '</div><span class="muted aut">' + hhmm(t) + "</span></div>";
+    return hd + '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.tx.charAt(0).toUpperCase() + x.tx.slice(1)) + '</div><div class="muted"><b class="auwn">' + e(x.who) + "</b>" + (det ? " · <span>" + e(det) + "</span>" : "") + '</div></div><span class="muted aut">' + hhmm(t) + "</span></div>";
   };
+  // Людей немного — кружками, одно нажатие; много — списком
+  const pp = r.who.length > 1 && r.who.length < 9;
   M.innerHTML = '<div class="card">' +
-    '<div class="auf' + (AUF.q ? " sq" : "") + '"><select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select><select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
+    '<div class="auf' +  (AUF.q ? " sq" : "") + '">' + (pp ? "" : '<select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select>') + '<select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
+    (pp ? '<div class="seg auc1" role="tablist" aria-label="Кто">' + [""].concat(r.who).map((w) => '<button type="button" role="tab" aria-selected="' + (w === AUF.who) + '" class="' + (w === AUF.who ? "on" : "") + '" data-aw="' + e(w) + '">' + (w ? avatar(w, "") : "") + "<span>" + (w ? e(w) : "Все") + "</span></button>").join("") + "</div>" : "") +
     (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
   const re = () => vAudit().catch(fail);
-  M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
+  M.querySelectorAll("[data-aw]").forEach((b) => (b.onclick = () => { hap("s"); AUF.who = b.dataset.aw; re(); }));
+  if (!pp) M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };
   M.querySelector("#aud").onchange = (ev) => { AUF.d = Number(ev.target.value); re(); };
   M.querySelector("#aus").onclick = () => { const f = M.querySelector(".auf"), q = M.querySelector("#auq"); hap("s"); if (f.classList.toggle("sq")) q.focus(); else if (AUF.q) { AUF.q = ""; re(); } };
   let tm = 0; M.querySelector("#auq").oninput = (ev) => { clearTimeout(tm); tm = setTimeout(() => { AUF.q = ev.target.value.trim(); re().then(() => { const q = $("#auq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 450); };

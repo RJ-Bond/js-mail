@@ -65,6 +65,8 @@ function mailClean(html, imgs, cids, dark) {
     }
     if (el.tagName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
   });
+  // Тёмную тему письма включаем сами (ниже): своя тёмная версия письма вместе с ней дала бы светлое на светлом
+  doc.querySelectorAll("style").forEach((st) => { st.textContent = st.textContent.replace(/prefers-color-scheme\s*:\s*dark/gi, "max-width:0px").replace(/color-scheme\s*:[^;}]*/gi, "color-scheme:light"); });
   if (!imgs) doc.querySelectorAll("style").forEach((st) => { st.textContent = strip(st.textContent); });
   const css = "<style>html,body{margin:0;padding:0;background:#fff;color:#111;font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}" +
     "body{padding:4px 2px}img{max-width:100%!important;height:auto!important}table{max-width:100%!important}img[data-hid]{display:inline-block;min-width:24px;min-height:12px;background:#eef0f6;border-radius:4px}" +
@@ -191,7 +193,7 @@ async function mailPage(id, hk) {
   hk = hk || {};
   const into = hk.into && hk.into.isConnected ? hk.into : null;
   const sk = into ? null : skPage(SK.letter(), "Письмо");
-  if (into) { into.innerHTML = SK.letter(); into.dataset.mid = id; }
+  if (into) { into.innerHTML = SK.letter(); into.dataset.mid = id; cwPlace(); }
   let m;
   try { m = await call("mymail", { id: id }); } catch (x) { if (sk) sk.close(true); else if (into) paneHome(into); return fail(x); }
   if (sk && sk.gone()) return;
@@ -749,7 +751,7 @@ function compose(o) {
       tb("removeFormat", ic("x"), "Убрать оформление") + '<span class="sp"></span>' + tb("attach", ic("clip"), "Прикрепить файлы") + "</div>" +
     '<div class="btns snd"><button class="big" id="csend">' + ic("send") + 'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' + ic("clock") + "</button></div></div></div>",
     o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо", false, true);
-  pg.classList.add("cpg");
+  pg.classList.add("cpg"); cwInit(pg);
   const T = pg.querySelector("#cto"), C = pg.querySelector("#ccc"), J = pg.querySelector("#csj"), X = pg.querySelector("#ctx"), B = pg.querySelector("#csend");
   const src = dr || o;
   T.value = src.to || ""; C.value = src.cc || ""; J.value = src.subj || "";

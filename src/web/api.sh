@@ -206,21 +206,21 @@ adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
 }
 adm_log_text() { # ДЕЙСТВИЕ → по-русски
   case "$1" in
-    adm_boxadd) echo "создал ящик" ;; adm_pass) echo "сменил пароль ящика" ;; adm_send) echo "изменил отправку" ;;
-    adm_webhost:set) echo "подключил свой адрес панели" ;; adm_webhost:off) echo "убрал свой адрес панели" ;;
-    adm_mb:pmust) echo "потребовал сменить пароль ящика" ;; adm_mb:del) echo "удалил ящик" ;; adm_mb:link) echo "привязал ящик к своему профилю" ;; adm_mb:unlink) echo "отвязал ящик" ;; adm_mb:quota) echo "изменил размер ящика" ;; adm_mb:*) echo "изменил ящик (${1#adm_mb:})" ;;
-    adm_regok) echo "одобрил заявку" ;; adm_regno) echo "отклонил заявку" ;; adm_regmode|adm_regtoggle) echo "изменил регистрацию" ;;
-    adm_regweb) echo "переключил регистрацию на сайте" ;; adm_winter) echo "переключил зимний режим" ;; adm_regquota) echo "изменил размер нового ящика" ;;
-    adm_news:sched) echo "запланировал новость" ;; adm_news:unsched) echo "отменил запланированную новость" ;; adm_news:add) echo "опубликовал новость" ;; adm_news:edit) echo "изменил новость" ;; adm_news:del) echo "удалил новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создал приглашение" ;; adm_invdel) echo "удалил приглашение" ;;
-    adm_linkme) echo "привязал свой ящик" ;; adm_unlink) echo "отвязал пользователя MAX" ;; adm_userdel) echo "удалил пользователя MAX вместе с ящиками" ;; adm_job) echo "запустил задачу" ;;
-    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапустил контейнер" ;; adm_shared) echo "изменил общий ящик" ;; adm_sigtpl) echo "изменил шаблон подписи" ;; adm_monitor) echo "настроил сторожа" ;; adm_status) echo "страница состояния" ;; adm_domq) echo "изменил размеры ящиков домена" ;; adm_queue:retry) echo "повторил отправку из очереди" ;; adm_queue:del) echo "убрал письмо из очереди" ;;
-    adm_mua*) echo "указал почтовую программу" ;;
-    adm_ips:unban) echo "разблокировал IP" ;; adm_ips:block) echo "заблокировал IP" ;; adm_ips:allow) echo "добавил свой IP" ;; adm_ips:unallow) echo "убрал свой IP" ;;
-    adm_restore:start) echo "восстановил ящик из бэкапа" ;; adm_bulk:del) echo "удалил ящики списком" ;; adm_bulk:msg) echo "написал ящикам" ;; adm_bulk:import) echo "создал ящики из CSV" ;;
-    adm_dadm:set) echo "назначил помощника" ;; adm_dadm:del) echo "снял помощника" ;; adm_tpl:save) echo "сохранил шаблон ящика" ;; adm_tpl:del) echo "удалил шаблон ящика" ;;
-    adm_brand:set) echo "изменил бренд: название, логотип, цвет" ;; adm_brand:reset) echo "вернул обычный вид почты" ;;
-    adm_bimi:set) echo "загрузил логотип домена" ;; adm_bimi:del) echo "убрал логотип домена" ;;
-    adm_dkim:new) echo "подготовил новые ключи DKIM" ;; adm_dkim:activate) echo "переключил подпись DKIM на новые ключи" ;; adm_dkim:cancel) echo "отменил смену ключей DKIM" ;; adm_av:on) echo "включил антивирус" ;; adm_av:off) echo "выключил антивирус" ;;
+    adm_boxadd) echo "создан ящик" ;; adm_pass) echo "сменён пароль ящика" ;; adm_send) echo "изменена отправка" ;;
+    adm_webhost:set) echo "подключён свой адрес панели" ;; adm_webhost:off) echo "убран свой адрес панели" ;;
+    adm_mb:pmust) echo "запрошена смена пароля ящика" ;; adm_mb:del) echo "удалён ящик" ;; adm_mb:link) echo "ящик привязан к профилю" ;; adm_mb:unlink) echo "отвязан ящик" ;; adm_mb:quota) echo "изменён размер ящика" ;; adm_mb:*) echo "изменён ящик (${1#adm_mb:})" ;;
+    adm_regok) echo "одобрена заявка" ;; adm_regno) echo "отклонена заявка" ;; adm_regmode|adm_regtoggle) echo "изменена регистрация" ;;
+    adm_regweb) echo "переключена регистрация на сайте" ;; adm_winter) echo "переключён зимний режим" ;; adm_regquota) echo "изменён размер нового ящика" ;;
+    adm_news:sched) echo "запланирована новость" ;; adm_news:unsched) echo "отменена запланированная новость" ;; adm_news:add) echo "опубликована новость" ;; adm_news:edit) echo "изменена новость" ;; adm_news:del) echo "удалена новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создано приглашение" ;; adm_invdel) echo "удалено приглашение" ;;
+    adm_linkme) echo "привязан свой ящик" ;; adm_unlink) echo "отвязан пользователь MAX" ;; adm_userdel) echo "удалён пользователь MAX вместе с ящиками" ;; adm_job) echo "запущена задача" ;;
+    adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапущен контейнер" ;; adm_shared) echo "изменён общий ящик" ;; adm_sigtpl) echo "изменён шаблон подписи" ;; adm_monitor) echo "настроен сторож" ;; adm_status) echo "изменена страница состояния" ;; adm_domq) echo "изменены размеры ящиков домена" ;; adm_queue:retry) echo "повторена отправка из очереди" ;; adm_queue:del) echo "убрано письмо из очереди" ;;
+    adm_mua*) echo "указана почтовая программа" ;;
+    adm_ips:unban) echo "разблокирован IP" ;; adm_ips:block) echo "заблокирован IP" ;; adm_ips:allow) echo "добавлен свой IP" ;; adm_ips:unallow) echo "убран свой IP" ;;
+    adm_restore:start) echo "восстановлен ящик из бэкапа" ;; adm_bulk:del) echo "удалены ящики списком" ;; adm_bulk:msg) echo "отправлено письмо ящикам" ;; adm_bulk:import) echo "созданы ящики из CSV" ;;
+    adm_dadm:set) echo "назначен помощник" ;; adm_dadm:del) echo "снят помощник" ;; adm_tpl:save) echo "сохранён шаблон ящика" ;; adm_tpl:del) echo "удалён шаблон ящика" ;;
+    adm_brand:set) echo "изменён бренд: название, логотип, цвет" ;; adm_brand:reset) echo "возвращён обычный вид почты" ;;
+    adm_bimi:set) echo "загружен логотип домена" ;; adm_bimi:del) echo "убран логотип домена" ;;
+    adm_dkim:new) echo "подготовлены новые ключи DKIM" ;; adm_dkim:activate) echo "подпись DKIM переключена на новые ключи" ;; adm_dkim:cancel) echo "отменена смена ключей DKIM" ;; adm_av:on) echo "включён антивирус" ;; adm_av:off) echo "выключен антивирус" ;;
     *) echo "${1#adm_}" ;;
   esac
 }
@@ -1138,7 +1138,7 @@ box_logins() { # АДРЕС [ЗА СКОЛЬКО, например 20m — св�
     | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ts: .[0], ip: .[1], via: .[2], n: (.[3] | tonumber? // 1)})')
   printf '%s\n' "${lg:-[]}"
 }
-# «Настройка»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
+# «Подключение»: подключилась ли почтовая программа (входы за 20 минут) и не заблокирован ли IP,
 # с которого пользователь открыл панель (обычно тот же, что у его программы). Снять блокировку
 # своего IP может сам владелец ящика: он уже вошёл, значит пароль знает
 web_myconn() { # АДРЕС ARGS

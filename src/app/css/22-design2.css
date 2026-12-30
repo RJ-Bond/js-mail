@@ -1,0 +1,52 @@
+/* Окно письма в углу и полоской */
+.cwb{background:none;box-shadow:none;color:var(--mute)}.cwb:hover{background:var(--tint);color:var(--ink)}.cwb .ico{width:18px;height:18px;margin:0}
+.cwin .cwb:first-of-type{margin-left:auto}.cwin .cwb~.pgx{margin-left:0}
+.pgd.cwin{position:fixed;z-index:9;right:24px;bottom:18px;display:flex;flex-direction:column;width:560px;height:min(640px,calc(100vh - 40px));overflow:hidden;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:0 30px 70px -20px rgba(8,10,20,.5);animation:cwin .24s cubic-bezier(.2,.8,.2,1)}
+.pgd.cwin.cwl:not([data-cw=min]){right:auto;left:var(--cwx,24px);width:var(--cww,560px)}
+.pgd.cwin[style*="left"]{right:auto;bottom:auto}
+.pgd.cwin .pghd{padding:8px 10px 8px 18px;cursor:move;border-bottom:1px solid var(--line);user-select:none;touch-action:none}.pgd.cwin .pghd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgd.cwin .cmb{padding:0 18px 12px}.pgd.cwin .cmt{padding:10px 14px;gap:8px}.pgd.cwin .cmt .edt button{width:27px}.pgd.cwin .cmt .btns.snd .big{padding:12px 16px}
+.pgd.cwin[data-cw=min]{top:auto!important;left:auto!important;right:24px;bottom:0;width:320px;height:auto;border-radius:16px 16px 0 0}
+.pgd.cwin[data-cw=min] .pghd{cursor:pointer;border-bottom:0}.pgd.cwin[data-cw=min]>.pgc{display:none}
+@keyframes cwin{from{opacity:0;transform:translateY(26px)}}
+.still .pgd.cwin{animation:none}
+@media (prefers-reduced-motion:reduce){.pgd.cwin{animation:none}}
+.pgd.cwin .cmt [data-cmd=attach]{order:-1}.pgd.cwin .cmt .sp{display:none}
+/* Список писем: просторный */
+.roomy .ml{padding:14px 0}.roomy .ml .av{width:46px;height:46px;font-size:16px}
+.roomy .ml .mp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.45;margin-top:2px}
+.dnl button{gap:9px}
+.dns{display:flex;flex-direction:column;justify-content:center;gap:6px;width:100%;max-width:96px;height:44px}
+.dns u{display:flex;align-items:center;gap:5px;text-decoration:none}.dns s{flex:none;width:9px;height:9px;border-radius:50%;background:var(--acc)}.dns em{flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--mute) 45%,transparent)}
+.d2 .dns{gap:9px}.d2 .dns s{width:15px;height:15px}.d2 .dns em{height:9px;border-radius:3px;background:linear-gradient(color-mix(in srgb,var(--mute) 45%,transparent) 3px,transparent 3px 6px,color-mix(in srgb,var(--mute) 30%,transparent) 6px)}
+.d1 .dns{gap:4px}.d1 .dns s{width:7px;height:7px}.d1 .dns em{height:3px}
+/* «Подключение»: устройство уже есть — шаги свёрнуты */
+.stf>.pls,.stf>.sgrid{display:none!important}
+.stmb{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;text-align:left;color:var(--ink);font-weight:400;white-space:normal}.stmb .t{flex:1;min-width:0}.stmb b{display:block;font-size:15.5px}.stmb small{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+/* Статистика: вывод словами */
+.stsm{--c:var(--acc);display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 13%,var(--card)),var(--card) 80%)}.stsm.warn{--c:var(--warn)}
+.stsi{flex:none;display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:16px;background:color-mix(in srgb,var(--c) 16%,var(--card));color:var(--c)}.stsi .ico{width:24px;height:24px;margin:0}
+.stsm b{display:block;font-size:20px;line-height:1.25;letter-spacing:-.02em}.stsm span+div>span{display:block;margin-top:4px;font-size:14px;color:var(--mute)}
+@media (max-width:699px){.stsm b{font-size:17px}.stsi{width:42px;height:42px;border-radius:14px}}
+/* «Входы»: карта */
+.wmp{margin:16px 0 14px;padding:14px;border-radius:18px;background:var(--bg)}
+.wmp>svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible}
+.wml{fill:none;stroke:color-mix(in srgb,var(--mute) 34%,var(--bg));stroke-width:.62;stroke-linecap:round}
+.wmp circle{stroke:var(--bg);stroke-width:.25;transition:stroke-width .15s}.wmp circle.g{fill:var(--acc)}.wmp circle.n{fill:var(--warn)}.wmp circle.b{fill:var(--bad)}
+.wmp g.on circle{stroke:var(--ink);stroke-width:.45}
+.wmk{display:flex;gap:16px;margin:10px 2px 8px;font-size:12.5px;color:var(--mute)}.wmk span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--acc)}.wmk .b::before{background:var(--bad)}
+.wmrs{display:flex;flex-wrap:wrap;gap:7px}
+.wmrw{display:inline-flex;align-items:center;gap:7px;width:auto;margin:0;padding:6px 10px;border-radius:11px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:500}.wmrw.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.wmrw .flg,.wmrw svg{flex:none;width:20px;height:auto}.wmrw em{font-style:normal;font-weight:700}.wmrw .g{color:var(--acc)}.wmrw .b{color:var(--bad)}
+/* «Защита» на телефоне: цифры один раз — плитками, обложка только с выводом */
+@media (max-width:699px){#main[data-v=c_guard] .cvs{display:none}#main[data-v=c_guard] .ckt{padding:9px 11px}#main[data-v=c_guard] .ckt .muted{font-size:12px}#main[data-v=c_guard] .cfgh{margin-bottom:10px}}
+/* Журнал: люди кружками */
+.auc1{margin:0 0 12px}.auc1 button{display:inline-flex;align-items:center;gap:7px;flex:none}.auc1 .av{width:22px;height:22px;margin:0 0 0 -5px;border-radius:50%;font-size:9.5px}
+.auwn{font-weight:600;color:var(--ink)}
+/* Телефон: список мягко тает под нижней панелью, а не обрывается под ней */
+@media (max-width:899px){
+  body:has(.tabs:not([hidden]))::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(112px + env(safe-area-inset-bottom));z-index:6;pointer-events:none;background:linear-gradient(transparent,var(--bg) 78%);transition:opacity .3s}
+  body.tdn::after,body.noscroll::after{opacity:0}
+  .mfab{transition:width .2s,padding .2s,border-radius .2s,transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
+  .mfab.mini{transform:translateY(96px);opacity:0;pointer-events:none}
+}
