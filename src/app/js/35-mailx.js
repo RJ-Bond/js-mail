@@ -218,10 +218,10 @@ async function mailsPage(fid, acc, f0) {
   const m = W3
     ? page('<div class="m3' + (PREF.mlay === "nop" ? " nop" : PREF.mlay === "cmp" ? " cmp" : "") + '"><div class="m3f"><button class="big" id="mnew">' + ic("pen") + "Написать</button>" + srch + '<div class="seg" id="fseg">' + SK.chips(8) + '</div></div><div class="card m3l" id="mlist">' + SK.mlist(8) + '</div><i class="m3s" role="separator" aria-orientation="vertical" tabindex="0" title="Потяните, чтобы изменить ширину; двойное нажатие — как было"></i><div class="m3r" id="mread">' + mEmpty() + "</div></div>", "Почта")
     : page('<div class="seg" id="fseg" hidden></div><nav class="mfs" id="mfs" aria-label="Папки"></nav><div class="msq0" id="msw" hidden>' + srch + '</div>' + mtBar() + '<div class="card" id="mlist">' + SK.mlist(6) + '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' + ic("pen") + "<span>Написать</span></button>", "Почта");
-  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); }
+  if (W3) { m.classList.add("full"); document.body.classList.remove("split"); if (sget(LS, "jsm_m3fc") === "1") m.querySelector(".m3").classList.add("fc"); sbMail(m); }
   else m.classList.add("mlp");
   const acc0 = SHBOX, oc0 = m.onclose;
-  m.onclose = () => { if (SHBOX === acc0) SHBOX = sh0; if (oc0) oc0(); };
+  m.onclose = () => { if (SHBOX === acc0) SHBOX = sh0; if (SBMP === m) sbMail(null); if (oc0) oc0(); };
   let SHL = [], SHC = {};
   accBar(m, acc0, (L, c) => { SHL = L; SHC = c; });
   m.querySelector("#mnew").onclick = () => compose({ acc: acc0 });
@@ -576,7 +576,8 @@ async function mailsPage(fid, acc, f0) {
         if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0)).catch(fail);
       }
       if (!pos) st = { g: "" };
-      box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName }));
+      box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName, at: frole(fo()) !== "junk" }));
+      attChips(box);
       if (Q) hlRows(box, Q);
       pos += r.list.length;
       if (pos < total && r.list.length) {

@@ -1,0 +1,3 @@
+Шрифты font-nunito-*.woff2 (The Nunito Project Authors, https://github.com/googlefonts/nunito) и
+font-literata-*.woff2 (The Literata Project Authors, https://github.com/googlefonts/literata)
+распространяются по лицензии SIL Open Font License 1.1: https://openfontlicense.org

@@ -1,0 +1,49 @@
+/* Шрифты на выбор: файлы лежат на своём сервере, грузятся только когда выбраны */
+@font-face{font-family:"JSM Round";src:url(img/font-nunito-cyr.woff2) format("woff2");font-weight:200 1000;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"JSM Round";src:url(img/font-nunito-lat.woff2) format("woff2");font-weight:200 1000;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC,U+2122,U+2191-2193,U+2212}
+@font-face{font-family:"JSM Serif";src:url(img/font-literata-cyr.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"JSM Serif";src:url(img/font-literata-lat.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC,U+2122,U+2191-2193,U+2212}
+[data-font=round] body,.f-round b{font-family:"JSM Round",ui-rounded,"SF Pro Rounded",Inter,system-ui,sans-serif}
+[data-font=serif] body,.f-serif b{font-family:"JSM Serif",Georgia,"PT Serif","Times New Roman",serif}
+[data-font=serif] body{letter-spacing:0}
+.f-std b{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.fnts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fnts button{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:14px 8px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-weight:600;white-space:normal}
+.fnts button.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.fnts b{font-size:30px;line-height:1;font-weight:600}.fnts span{font-size:13.5px;line-height:1.25;text-align:center}.fnts small{display:block;margin-top:2px;font-size:11.5px;font-weight:400;color:var(--mute)}
+/* Своё фото на фоне */
+.bgd.b-own i{position:absolute;inset:-12px;background:center/cover no-repeat;filter:blur(3px) saturate(1.1)}
+.bgd.b-own b{position:absolute;inset:0;background:var(--bg)}
+.skp.b-pick{display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--acc)}.skp.b-pick img{width:100%;height:100%;object-fit:cover}.skp.b-pick .ico{width:24px;height:24px;margin:0}
+.bgoo{margin-top:4px}.bgoo .muted{margin-top:10px;font-size:13px}
+/* Вложения в строке письма */
+.mlat{display:flex;align-items:center;gap:6px;height:28px;margin-top:5px;min-width:0;overflow:hidden}
+.mlat u{width:120px;height:24px;border-radius:8px;background:var(--tint)}
+.mlat em{flex:none;font-size:12px;font-style:normal;font-weight:600;color:var(--mute)}
+.mlc{--k:#5b6478;display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:190px;height:26px;margin:0;padding:0 9px 0 3px;border-radius:9px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:500}
+.mlc i{flex:none;display:flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;background:var(--k);color:#fff;font-size:9.5px;font-weight:800;font-style:normal;letter-spacing:.03em}
+.mlc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlc:hover{box-shadow:inset 0 0 0 1px var(--k)}.mlc.busy{opacity:.55}
+.mlc.kpdf{--k:#c2333c}.mlc.kdoc{--k:#2563eb}.mlc.kxls{--k:#15803d}.mlc.kppt{--k:#c2410c}.mlc.kzip{--k:#7c5a12}.mlc.kimg{--k:#7e22ce}
+.dense .mlat{display:none}
+/* Шапка письма — в цвет отправителя */
+.mcov{position:relative;margin:6px 0 14px;padding:14px 16px 6px;border-radius:18px;background:linear-gradient(120deg,color-mix(in srgb,var(--av) 20%,var(--card)),color-mix(in srgb,var(--av) 6%,var(--card)) 75%)}
+.mcov .msubj{margin-top:0}.mcov .mhd{margin:0;border-bottom:0}.mcov .mhd .mto{color:var(--ink);margin-left:60px}
+.mcov .mwho .av{width:54px;height:54px;font-size:19px;box-shadow:0 0 0 3px var(--card)}
+.mcov .muted,.mcov .mdt,.mcov .k{color:color-mix(in srgb,var(--mute) 70%,var(--ink))}
+.mver{display:inline-flex;align-items:center;gap:5px;width:auto;margin:5px 0 0;padding:3px 9px 3px 6px;border-radius:99px;background:color-mix(in srgb,var(--ok) 15%,var(--card));color:color-mix(in srgb,var(--ok) 75%,var(--ink));box-shadow:none;font-size:12px;font-weight:600;line-height:1.4;white-space:nowrap}.mver .ico{width:14px;height:14px;margin:0}
+/* Телефон: приветствие компактнее — письма сразу под ним */
+@media (max-width:899px){.mcst .mcgo{display:none}#myfeed{margin-bottom:12px}}
+/* Живые мелочи */
+.mstar.pop .ico{animation:stp .55s cubic-bezier(.2,1.6,.4,1)}
+.mstar.pop{position:relative}.mstar.pop::after{content:"";position:absolute;inset:4px;border-radius:50%;box-shadow:0 0 0 2px #f59e0b;animation:str .6s ease-out both;pointer-events:none}
+@keyframes stp{0%{transform:scale(.4) rotate(-40deg)}60%{transform:scale(1.35) rotate(8deg)}100%{transform:none}}
+@keyframes str{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+.sndfx{position:fixed;z-index:60;left:50%;bottom:22%;pointer-events:none;animation:snd 1.2s cubic-bezier(.5,-.2,.7,.6) both}
+.sndfx .ico{width:46px;height:46px;margin:0;padding:11px;border-radius:50%;background:var(--accb,var(--acc));color:#fff;box-shadow:0 14px 30px -10px var(--glow)}
+.sndfx i{position:absolute;right:70%;top:70%;width:120px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--acc));transform:rotate(-38deg);transform-origin:100% 50%;opacity:.5}
+@keyframes snd{0%{transform:translate(-50%,40px) scale(.5);opacity:0}25%{transform:translate(-50%,0) scale(1);opacity:1}45%{transform:translate(-50%,6px) scale(1)}100%{transform:translate(42vw,-60vh) scale(.6);opacity:0}}
+.m3r .mrc{animation:lrt .28s ease-out both}
+@keyframes lrt{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.still .m3r .mrc{animation:none}
+@media (prefers-reduced-motion:reduce){.m3r .mrc{animation:none}}

@@ -1,7 +1,7 @@
 # ---- Обработка запросов панели ----------------------------------------------------
 # Запросы, которые только читают, идут параллельно (до 4 сразу): страница при открытии шлёт
 # несколько, и по одному они складывались в 10–15 секунд. Остальные — по одному, после читающих.
-WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
+WEB_RO=" multi me my myboxes mylogmap my_more myrules mysubs myspace mywebsess myshared mysigtpl mymails mymatts mymail myfolders myprof mycontacts mysched myatt news dash adm_health adm_events adm_logins boxes box adm_slow pre:winfo pre:wregcheck "
 # Ошибки обработчика — в журнал с номером запроса и действием: «время #номер действие: текст».
 # Так строку вроде «jq: invalid JSON…» сразу видно, от какого запроса она.
 web_errlog() { # НОМЕР ДЕЙСТВИЕ ФАЙЛ_STDERR
@@ -306,7 +306,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
   x="${H[7]:-}"
   if [[ -n "$x" && -n "$box" && "$x" != "${box,,}" ]]; then
     # Сводка ящика («Мой ящик» в переключателе) — только для своих привязанных, не для общих
-    if [[ "$act" =~ ^(mymails|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; }; then :
+    if [[ "$act" =~ ^(mymails|mymatts|mymail|mymailact|mybulk|myfolders|myfolder|myatt|mysend|mydraft)$ ]] && { sh_is_member "$box" "$x" || bl_is "$box" "$x"; }; then :
     elif [[ "$act" =~ ^(my|my_more|myspace|myclean)$ ]] && bl_is "$box" "$x"; then :
     else werr "Нет доступа к ящику $x"; return; fi
     box="$x"
@@ -377,7 +377,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
   case "$act" in
     dash|boxes|box|box_more|adm_qr|adm_pass|adm_send|adm_job|adm_jobst|adm_webhost|adm_boxadd|adm_users|adm_regok|adm_regno|adm_regquota|adm_regtoggle|adm_regmode|adm_regweb|adm_winter|adm_news|adm_invadd|adm_linkme|adm_invdel|adm_unlink|adm_userdel|adm_health|adm_events|adm_report|adm_mb|adm_bot|adm_botwait|adm_restart|adm_shared|adm_sigtpl|adm_monitor|adm_status|adm_domq|adm_domdns|adm_dkim|adm_av|adm_queue|adm_trace|adm_ips|adm_restore|adm_logins|adm_mua|adm_whatsnew|adm_stats|adm_slow|adm_bulk|adm_audit|adm_notif|adm_dadm|adm_tpl|adm_net|adm_sendlog|adm_bimi|adm_brand)
       [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
-    my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
+    my|my_more|myconn|mypass|myapp|myvac|myfwd|mywatch|mysig|profile|mymails|mymatts|mymail|mymailact|myfolders|myclean|myappdel|mynotme|myask|mychat|myonb|mywprefs|myqr|myquotareq|mysend|mydraft|myrules|myrule|mybulk|mysnooze|myfpref|mybook|mysubs|myspace|myatt|myfolder|mylogoutall|my2fa|mywebsess|mywebout|mywebkill|mylogmap|myshared|mylinks|myboxes|mylc|mysigtpl|mywelcome|mycontacts|mysched|myschedx|myimport|myprof|myprofset|myname|myrec|myphoto|mystats) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
     news|newsact) ;;
     *) werr "Неизвестное действие"; return ;;
   esac
@@ -412,6 +412,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
       web_mails_rd "$box" "$args" && return
       a=$(jq -r '.pos // 0 | tonumber? // 0 | floor | if . < 0 then 0 else . end' <<<"$args")
       web_mails "$box" "$a" "$(jq -r '.box // ""' <<<"$args")" "$(jq -r '.q // "" | tostring | gsub("[[:cntrl:]]"; " ") | .[0:100]' <<<"$args")" "$(jq -c '.f // {} | if type == "object" then . else {} end' <<<"$args")" ;;
+    mymatts) web_mail_atts "$box" "$args" ;;
     mymail) web_mail "$box" "$(jq -r '.id // ""' <<<"$args")" ;;
     mymailact)
       a=$(jq -r '.op // ""' <<<"$args")

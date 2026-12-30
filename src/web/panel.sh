@@ -36,7 +36,7 @@ APPEOF
 # Нет картинки — в приложении вместо неё заглушка.
 # Картинки самого приложения (assets/app): пустые экраны, «всё в порядке», шапка профиля, превью ссылки.
 WEB_IMGS="android-tb android-gmail android-fair iphone-mail iphone-canary iphone-spark iphone-gmail iphone-outlook windows-tb windows-outlook windows-em mac-mail mac-tb mac-outlook web-app web-nc"
-WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp empty-rules.webp empty-news.webp empty-boxes.webp empty-backup.webp empty-notif.webp empty-stats.webp offline.webp all-ok.webp prof.webp og.jpg icon-192.png icon-512.png icon-mask.png icon-apple.png mail-hero.jpg mail-code.jpg mail-welcome.jpg mail-bday.jpg"
+WEB_UI_IMGS="empty-inbox.webp empty-trash.webp empty-search.webp empty-rules.webp empty-news.webp empty-boxes.webp empty-backup.webp empty-notif.webp empty-stats.webp offline.webp all-ok.webp prof.webp og.jpg icon-192.png icon-512.png icon-mask.png icon-apple.png font-nunito-cyr.woff2 font-nunito-lat.woff2 font-literata-cyr.woff2 font-literata-lat.woff2 mail-hero.jpg mail-code.jpg mail-welcome.jpg mail-bday.jpg"
 web_client_imgs() {
   local base="${GITHUB_REPO_URL%/*}/assets" n f ok
   [[ "$base" == https://* ]] || return 0
@@ -49,6 +49,7 @@ web_client_imgs() {
       case "$n" in
         *.webp) [[ "$(head -c 12 "$f.tmp" | tail -c 4)" == "WEBP" ]] && ok=1 ;;
         *.jpg) [[ "$(head -c 3 "$f.tmp" | od -An -tx1 | tr -d ' \n')" == "ffd8ff" ]] && ok=1 ;;
+        *.woff2) [[ "$(head -c 4 "$f.tmp")" == "wOF2" ]] && ok=1 ;;
         *.png) [[ "$(head -c 4 "$f.tmp" | od -An -tx1 | tr -d ' \n')" == "89504e47" ]] && ok=1 ;;
       esac
     fi

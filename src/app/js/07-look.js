@@ -11,12 +11,12 @@ const SKIN = {
 // Цвет надписей и кнопок: [светлая тема, надпись в тёмной, кнопка в тёмной] — белый текст на кнопке и сама надпись читаются
 const ACCX = { blue: ["#2563eb", "#60a5fa", "#2563eb"], teal: ["#0f766e", "#2dd4bf", "#0f766e"], green: ["#047857", "#34d399", "#047857"], amber: ["#b45309", "#fbbf24", "#b45309"],
   orange: ["#c2410c", "#fb923c", "#c2410c"], red: ["#be123c", "#fb7185", "#be123c"], pink: ["#be185d", "#f472b6", "#be185d"], indigo: ["#4338ca", "#a5b4fc", "#4338ca"], graphite: ["#334155", "#94a3b8", "#475569"], xmas: ["#b91c36", "#fb8a8a", "#b91c36"] };
-const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты", winter: "Зимний лес" };
+const BGN = { "": "Спокойный", blobs: "Цветные пятна", hills: "Горы", stars: "Ночное небо", env: "Конверты", winter: "Зимний лес", own: "Своё фото" };
 // Новогодние тема, цвет и фон видны только в зимнем режиме; кончился — у человека его прежнее оформление
 const effSkin = () => (PREF.skin === "ny" && !festNY() ? PREF.skin0 || "" : PREF.skin || "");
 // Свой цвет человек не выбирал — цвет бренда; acc1 — отметка, что фиолетовый выбран нарочно
 const effAcc = () => { const a = PREF.acc === "xmas" && !festNY() ? PREF.acc0 || "violet" : PREF.acc; return a === "violet" && !PREF.acc1 && ACC[BRAND.acc] ? BRAND.acc : a; };
-const effBg = () => (PREF.bg === "winter" && !festNY() ? PREF.bg0 || "" : BGN[PREF.bg] ? PREF.bg || "" : "");
+const effBg = () => (PREF.bg === "winter" && !festNY() ? PREF.bg0 || "" : PREF.bg === "own" ? (bgPhoto() ? "own" : "") : BGN[PREF.bg] ? PREF.bg || "" : "");
 function applySkin(dk) {
   const r = document.documentElement, s = SKIN[effSkin()], v = s && (dk ? s.d : s.l || null);
   r.dataset.tone = dk ? "dark" : "light";
@@ -46,6 +46,7 @@ function applyBg() {
       el.dataset.k = k; el.className = "bgd b-" + k;
       el.innerHTML = k === "blobs" ? "<i></i><i></i><i></i>" : k === "hills" ? HILLS : k === "stars" ? "<i></i><b></b>" : k === "winter" ? wforest() : "";
     }
+    if (k === "own") bgOwn(el);
   }
   // Снег — под Новый год
   let sn = $("#snow");
@@ -184,8 +185,9 @@ function skinHtml() {
   return '<div class="lbl">Готовая тема</div><div class="skins">' + [["", "Обычная", null]].concat(Object.keys(SKIN).filter((k) => k !== "ny" || festNY()).map((k) => [k, SKIN[k].n, SKIN[k]])).map((x) => '<button type="button" class="' + (effSkin() === x[0] ? "on" : "") + '" data-skn="' + x[0] + '" aria-pressed="' + (effSkin() === x[0]) + '">' + sw(x[2]) + "<span>" + x[1] + "</span></button>").join("") + "</div>";
 }
 const segPref = (l, k, cur, L) => '<div class="lbl">' + l + '</div><div class="seg fit">' + L.map((x) => '<button type="button" class="' + (cur === x[0] ? "on" : "") + '" data-lkp="' + k + '" data-v="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>";
-const bgHtml = () => '<div class="lbl">Фон</div><div class="skins bgs">' + Object.keys(BGN).filter((k) => k !== "winter" || festNY()).map((k) => '<button type="button" class="' + (effBg() === k ? "on" : "") + '" data-lkp="bg" data-v="' + k + '" aria-pressed="' + (effBg() === k) + '"><i class="skp bgp b-' + (k || "calm") + '">' + (k === "blobs" ? "<em></em><em></em><em></em>" : k === "hills" ? HILLS : k === "winter" ? wforest() : "") + "</i><span>" + BGN[k] + "</span></button>").join("") + "</div>";
+const bgHtml = () => '<div class="lbl">Фон</div><div class="skins bgs">' + Object.keys(BGN).filter((k) => k !== "own" && (k !== "winter" || festNY())).map((k) => '<button type="button" class="' + (effBg() === k ? "on" : "") + '" data-lkp="bg" data-v="' + k + '" aria-pressed="' + (effBg() === k) + '"><i class="skp bgp b-' + (k || "calm") + '">' + (k === "blobs" ? "<em></em><em></em><em></em>" : k === "hills" ? HILLS : k === "winter" ? wforest() : "") + "</i><span>" + BGN[k] + "</span></button>").join("") + bgOwnTile() + "</div>" + bgOwnOpts();
 function skinBind(M, set) {
+  bgOwnBind(M, set);
   M.querySelectorAll("[data-skn]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.skn, s = SKIN[k];
     if (k === "ny" && PREF.skin !== "ny") { PREF.skin0 = PREF.skin || ""; PREF.acc0 = PREF.acc; }

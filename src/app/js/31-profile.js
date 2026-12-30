@@ -81,6 +81,7 @@ function looksHtml() {
     '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
     '</div><div class="card"><h2>' + ic("sliders") + " Прочее</h2>" +
     '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
+    '<div class="lbl">Шрифт</div><div class="fnts">' + fontHtml() + "</div>" +
     '<div class="lbl">Анимация</div><div class="seg fit">' + [["", "Включена"], ["1", "Выключена"]].map(([k, t]) => '<button class="' + ((PREF.still || "") === k ? "on" : "") + '" data-an="' + k + '">' + t + "</button>").join("") + "</div>" +
     segPref("Праздничное оформление", "fest", PREF.fest || "", [["", "Включено"], ["0", "Выключено"]]) +
     (ME.role === "admin" ? wintSeg() + admDens() : "") + langSeg() +
@@ -97,6 +98,7 @@ function looksBind(M, again) {
     b.onmouseenter = () => { if (L) L.textContent = ACCN[b.dataset.ac]; };
     b.onmouseleave = () => { if (L) L.textContent = ACCN[ACC[effAcc()] ? effAcc() : "violet"]; };
   });
+  M.querySelectorAll("[data-fnt]").forEach((b) => (b.onclick = () => set("font", b.dataset.fnt)));
   M.querySelectorAll("[data-fs]").forEach((b) => (b.onclick = () => set("fs", b.dataset.fs)));
   M.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => set("dense", b.dataset.dn)));
   M.querySelectorAll("[data-ml]").forEach((b) => (b.onclick = () => set("mlight", b.dataset.ml)));

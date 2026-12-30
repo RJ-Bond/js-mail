@@ -515,8 +515,8 @@ http.createServer((req, res) => {
       return fs.readFile(BDIR + bi[1], (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
     // Обычный значок JS Mail — для кнопки «Убрать» в разделе «Ваш бренд»
     if (req.method === 'GET' && rest === 'img/std-192.png') return fs.readFile(SP + '/app/img/icon-192.png', (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, 'image/png', d, { 'Cache-Control': 'public, max-age=86400' })));
-    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png)$/.test(rest))
-      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
+    if (req.method === 'GET' && /^img\/[a-z0-9-]{2,40}\.(webp|jpg|png|woff2)$/.test(rest))
+      return fs.readFile(SP + '/app/' + rest, (e, d) => (e ? text(res, 404, 'Not found') : send(res, 200, { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2' }[rest.split('.').pop()], d, { 'Cache-Control': 'public, max-age=86400' })));
     // Страница состояния — без входа; выключена администратором — status.json нет, страница 404
     if (req.method === 'GET' && (rest === 'status' || rest === 'status.json')) {
       return fs.readFile(SP + '/app/status.json', (er, d) => {

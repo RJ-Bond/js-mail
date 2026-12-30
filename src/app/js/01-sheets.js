@@ -9,7 +9,7 @@ let LASTY = 0;
 window.addEventListener("scroll", () => {
   const y = window.scrollY, h = $("#hd"), lt = $("#lt");
   if (h) h.classList.toggle("sc", y > 44);
-  if (lt) { const k = Math.min(Math.max(y, 0), 64) / 64; lt.style.transform = "scale(" + (1 - k * 0.2).toFixed(3) + ")"; lt.style.opacity = (1 - k * 0.9).toFixed(2); }
+  if (lt) { const k = Math.min(Math.max(y, 0), 64) / 64; lt.style.transform = "scale(" + (1 - k * 0.2).toFixed(3) + ")"; lt.style.opacity = (1 - k * 0.9).toFixed(2); lt.style.visibility = k === 1 ? "hidden" : ""; }
   if (y > LASTY + 8 && y > 140) document.body.classList.add("tdn");
   else if (y < LASTY - 8 || y < 60) document.body.classList.remove("tdn");
   if (Math.abs(y - LASTY) > 8) LASTY = y;

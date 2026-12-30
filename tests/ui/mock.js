@@ -275,6 +275,8 @@
   if (P.get("lnkfail")) R.wlogin = () => ({ error: "Неверный адрес или пароль", left: 4, lnk: true });
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
+  R.mymatts = (a) => ({ m: Object.fromEntries((a.ids || []).map((x, i) => [x, i % 2 ? [{ i: 0, n: "Договор поставки № 18 от 21 декабря.docx", z: 48000, t: "application/msword" }] : [{ i: 0, n: "отчёт-ноябрь.pdf", z: 482000, t: "application/pdf" }, { i: 1, n: "смета.xlsx", z: 38000, t: "application/vnd.ms-excel" }, { i: 2, n: "фото-склада.jpg", z: 1250000, t: "image/jpeg" }]])) });
+  if (P.get("genuine")) { const m1 = R.mymail; R.mymail = (a) => Object.assign({}, m1(a), { auth: { spf: "pass", dkim: "pass", dmarc: "pass", srv: P.get("genuine") === "bad" ? "mx.evil.test" : "mail.example.com" } }); }
   // Свой бренд: brand=1 — страница уже с ним (как после hook.js); загрузка картинок — сразу «готово»
   { let B = P.get("brand") ? { name: "Ромашка", acc: "green", logo: false, v: "1" } : null; if (B) window.JSMB = B;
     R.adm_brand = (a) => { if (a.op === "set") { window.BRSET = a; B = { name: a.name, acc: a.acc, logo: !!a.logo, v: "2" }; } if (a.op === "reset") B = null; return Object.assign({ brand: B, dom: "example.com", host: "mail.example.com", wm: "rc" }, a.op ? { ok: true, message: "Готово" } : {}); };

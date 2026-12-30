@@ -177,6 +177,7 @@ function applyPrefs() {
   if (th) r.dataset.theme = th; else delete r.dataset.theme;
   r.classList.toggle("dense", !!PREF.dense); r.classList.toggle("admd", !!PREF.adn); r.classList.toggle("still", !!PREF.still);
   document.body.style.zoom = { l: "1.12", xl: "1.25" }[PREF.fs] || "";
+  if (FONTS[PREF.font]) r.dataset.font = PREF.font; else delete r.dataset.font;
   for (const k of ["--acc", "--accb", "--acc2", "--acc3", "--tint", "--glow"]) r.style.removeProperty(k);
   const ak = effAcc(), a = ACC[ak] && ACC[ak].slice();
   const dk = th === "dark" || (!th && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);

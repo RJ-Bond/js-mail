@@ -160,9 +160,14 @@ const MACT = {
   "": [["unread", "mail", "Непрочитанным", "sec"], ["spam", "spam", "Это спам", "sec"], ["del", "trash", "Удалить", "sec"]],
 };
 // «Имя <адрес>» → аватар, имя крупно, адрес мельче
-function mWho(f, dsn) {
+function mWho(f, dsn, ok) {
   const mm = /^(.*?)\s*<([^>]+)>$/.exec(f || ""), nm = mm ? mm[1] : f || "", ad = mm ? mm[2] : "";
-  return '<div class="mwho">' + (dsn ? '<span class="av avd">!</span>' : avatar(nm || ad, ad || nm)) + '<div style="min-width:0"><b>' + e(nm || ad || "без отправителя") + "</b>" + (ad && nm ? '<div class="muted">' + e(ad) + "</div>" : "") + "</div></div>";
+  return '<div class="mwho">' + (dsn ? '<span class="av avd">!</span>' : avatar(nm || ad, ad || nm)) + '<div style="min-width:0"><b>' + e(nm || ad || "без отправителя") + "</b>" + (ad && nm ? '<div class="muted">' + e(ad) + "</div>" : "") + (ok ? '<button type="button" class="mver" id="mver">' + ic("shield") + "Адрес подлинный</button>" : "") + "</div></div>";
+}
+// Подпись домена проверил наш сервер (верхний Authentication-Results — его), и ничего подозрительного нет
+function mGenuine(m) {
+  const a = m.auth || {}, h = String((ME && ME.host) || "").toLowerCase();
+  return !m.dsn && a.dmarc === "pass" && !!h && a.srv === h && !["junk", "sent", "drafts"].includes(m.role) && !fakeWarn(m).length;
 }
 // Пустая правая колонка почты (широкий экран)
 const mEmpty = () => '<div class="m3e">' + empty("mail", "Выберите письмо", "Нажмите на письмо в списке — оно откроется здесь.") + "</div>";
@@ -217,7 +222,7 @@ async function mailPage(id, hk) {
   // Шапка: отправитель и дата в одну строку, «Кому: мне» — раскрывается во всех получателей
   const ppl = mPeople(m.to).concat(mPeople(m.cc)), pnm = (p) => (p.e.toLowerCase() === self ? "мне" : p.n || p.e);
   const shortTo = ppl.slice(0, 2).map(pnm).join(", ") + (ppl.length > 2 ? " и ещё " + (ppl.length - 2) : "");
-  const hdr = '<div class="mhd"><div class="mhr">' + mWho(m.from, ds) + '<span class="mdt" title="' + e(fmtFull(m.ts)) + '">' + e(fmtDT(m.ts)) + "</span></div>" +
+  const hdr = '<div class="mhd"><div class="mhr">' + mWho(m.from, ds, mGenuine(m)) + '<span class="mdt" title="' + e(fmtFull(m.ts)) + '">' + e(fmtDT(m.ts)) + "</span></div>" +
     (ppl.length ? '<button class="mto" id="mto" aria-expanded="false"><span class="k">Кому:</span> <span class="mtn">' + e(shortTo) + "</span>" + ic("chev", "dn") + "</button>" +
       '<div class="mtoa" id="mtoa" hidden>' + (m.to ? '<div><span class="k">Кому</span> ' + e(m.to) + "</div>" : "") + (m.cc ? '<div><span class="k">Копия</span> ' + e(m.cc) + "</div>" : "") +
       '<div><span class="k">Дата</span> ' + e(fmtFull(m.ts)) + "</div></div>" : "") + "</div>";
@@ -250,7 +255,7 @@ async function mailPage(id, hk) {
   const bbar = TB ? "" : '<div class="mbb">' + bb.map((x) => '<button data-' + x[0] + '="' + x[1] + '"' + (x[1] === "del" ? ' class="dz"' : "") + ">" + ic(x[2]) + "<span>" + e(x[3] === "Удалить навсегда" ? "Насовсем" : x[3]) + "</span></button>").join("") +
     '<button data-mm="1">' + ic("more") + "<span>Ещё</span></button></div>";
   const pg_html = dsnH +
-    '<div class="card mrc">' + tool + (TB ? '<h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" : '<div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" + star + moreB + "</div>") + hdr + fakeH +
+    '<div class="card mrc">' + tool + '<div class="mcov" style="--av:' + avTone(m.fe || m.from || "") + '">' + (TB ? '<h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" : '<div class="msh"><h3 class="msubj">' + e(m.subj || "(без темы)") + "</h3>" + star + moreB + "</div>") + hdr + "</div>" + fakeH +
     (m.unsub ? '<div class="unsub">' + ic("mail") + '<span>Это рассылка · <a href="#" id="msubs">все рассылки</a></span><button class="sec" id="munsub">Отписаться</button></div>' : "") +
     attS +
     (m.html && /\S/.test(m.html) ? '<div class="mhtml" id="mhtml"></div>' : '<div class="mbody">' + (body ? linkify(body) : '<span class="muted">Текста нет — только вложения.</span>') + "</div>") +
@@ -318,9 +323,10 @@ async function mailPage(id, hk) {
   const sb = pg.querySelector("#mstar");
   sb.onclick = async () => {
     const on = !sb.classList.contains("on");
-    sb.classList.toggle("on", on); sb.setAttribute("aria-pressed", on); hap("s");
+    sb.classList.toggle("on", on); sb.setAttribute("aria-pressed", on); hap("s"); if (on) starFx(sb);
     try { await call("mymailact", { id: id, op: on ? "flag" : "unflag" }); m.fl = on; if (hk.flag) hk.flag(on); } catch (x) { sb.classList.toggle("on", !on); fail(x); }
   };
+  if (pg.querySelector("#mver")) pg.querySelector("#mver").onclick = () => toast("Письмо действительно отправил " + ((m.fe || "").split("@")[1] || "этот домен") + ": подпись домена проверена");
   // Все получатели
   const mt = pg.querySelector("#mto");
   if (mt) mt.onclick = () => { const a = pg.querySelector("#mtoa"), o = a.hidden; a.hidden = !o; mt.setAttribute("aria-expanded", o); mt.classList.toggle("on", o); hap("s"); };
@@ -514,7 +520,7 @@ function mtime(iso) {
 // o.tm — точное время вместо «2 ч назад»
 const mailRow = (x, to, o) => '<div class="ml' + (x.seen ? "" : " new") + '" data-mid="' + e(x.id || "") + '" data-fe="' + e(x.fe || "") + '" data-ts="' + isoTs(x.ts) + '">' + mailAv(x, to) + '<div class="t"><div class="mf"><span>' + (to ? "Кому: " + e(x.to || "—") + (x.more ? " и др." : "") : e(x.from || "без отправителя")) + '</span>' + (x.snz ? '<span class="snz" title="Вернётся во «Входящие»">' + ic("clock") + whenTxt(x.snz * 1000) + "</span>" : (o && o.tm ? '<span class="muted mtm" title="' + ago(isoTs(x.ts)) + '">' + mtime(x.ts) : '<span class="muted">' + ago(isoTs(x.ts))) + "</span>") + "</div>" +
   '<div class="ms">' + (x.dsn ? '<span class="dsn">не доставлено</span>' : "") + (x.fl ? '<span class="mfl" title="Важное">' + ic("star") + "</span>" : "") + (x.att ? '<span title="Есть вложения">' + ic("clip", "att") + "</span>" : "") + e(x.subj || "(без темы)") + (x.tn > 1 ? ' <span class="tnb" title="Писем в переписке">' + x.tn + "</span>" : "") +
-  (x.sz >= 2097152 ? ' <span class="msz" title="Большое вложение">' + fmtB(x.sz) + "</span>" : "") + (o && o.fn && x.mb && o.fn(x.mb) ? ' <span class="mfc">' + e(o.fn(x.mb)) + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + "</div></div>";
+  (x.sz >= 2097152 && !(o && o.at) ? ' <span class="msz" title="Большое вложение">' + fmtB(x.sz) + "</span>" : "") + (o && o.fn && x.mb && o.fn(x.mb) ? ' <span class="mfc">' + e(o.fn(x.mb)) + "</span>" : "") + "</div>" + (pvClean(x.prev) ? '<div class="mp">' + e(pvClean(x.prev)) + "</div>" : "") + (o && o.at && x.att && x.id ? '<div class="mlat">' + chipsH(ATTC[x.id]) + "</div>" : "") + "</div></div>";
 // Письма по дням: «Сегодня», «Вчера», «На этой неделе», дальше — месяцы
 const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 function dayGrp(iso) {
@@ -901,7 +907,7 @@ function compose(o) {
       try {
         const r = await call("mysend", a);
         if (plain) try { localStorage.removeItem(DK); } catch (x) { /* нет хранилища */ }
-        hap("n", "success"); toast(r.message || "Письмо отправлено");
+        sendFx(); hap("n", "success"); toast(r.message || "Письмо отправлено");
         if (TAB === "my") vMy();
       } catch (x) { fail(x); reopen(); }
     };
@@ -1289,13 +1295,13 @@ async function vMy() {
     // Без кольца: приветствие и три цифры — непрочитанные, письма за сегодня, место (с полоской, если есть лимит)
     '<div class="mct">' + (festNY() ? xtree() : "") + '<div class="mcdt">' + e(todayStr()) + (acc ? "" : '<span class="mcflip" title="Ваш адрес QR-кодом">' + ic("qr") + "визитка</span>") + '</div><div class="h">' + e(bd ? "С днём рождения" + (first ? ", " + first : "") + "!" : hello(first)) + '</div>' + (fl ? '<div class="mcfl"' + (bd ? "" : ' id="nycd" data-f="' + festNY() + '"') + ">" + e(fl) + "</div>" : "") + '<div class="a">' + e(d.a) + "</div></div>" +
     // Первая цифра — новые письма от людей (рассылки не считаются): общее число новых уже у ленты ящиков и «Свежих писем»
-    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><button class="mcs1" id="mctdb" title="Показать сегодняшние письма"><b id="mctd">–</b><small>писем сегодня</small></button>' +
+    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' + (wide() ? "новых от людей" : "новых · люди") + '</small></button><button class="mcs1" id="mctdb" title="Показать сегодняшние письма"><b id="mctd">–</b><small>' + (wide() ? "писем сегодня" : "за сегодня") + '</small></button>' +
     '<button class="mcs1" id="mcsp" title="Место по папкам: что сколько занимает"><b>' + fmtB(d.used) + "</b><small>" + (d.q > 0 ? "из " + fmtB(d.q) + '</small><i class="mcbar"><i style="width:' + Math.max(3, Math.round(p * 100)) + "%;background:" + rcol + '"></i></i>' : "занято</small>") + "</button>" +
     '<button class="mcgo" id="mcgo">' + ic("mail") + "Открыть почту" + ic("chev") + "</button></div></div>" +
     '<div class="mcb"><div class="mcqr" id="mcqr"><div class="sk" style="width:116px;height:116px;margin:0 auto"></div></div><div class="mcba">' + e(d.a) + "</div>" +
     '<div class="mcbb"><button class="sec" id="mcs">' + ic("share") + 'Поделиться</button><button class="sec" id="mcc">' + ic("copy") + "Скопировать</button></div></div></div></div>";
   if (p >= 0.9) h += '<div class="card st-bad"><div class="status"><span class="ic">!</span><div><b>Ящик почти полон — ' + Math.round(p * 100) + '%</b><div class="muted">Скоро новые письма перестанут приходить.</div></div></div><div class="btns"><button data-fix="space">' + ic("trash") + "Освободить место</button>" + (d.q > 0 && !acc ? '<button class="sec" data-fix="more">' + ic("plus") + "Попросить больше места</button>" : "") + "</div></div>";
-  if (d.unread !== null && d.unread !== undefined && !(wide() && d.last))
+  if (d.unread !== null && d.unread !== undefined && !d.last)
     // Одна карточка: последнее письмо; сколько новых — на вкладке «Почта» и у ленты ящиков (раньше — две плитки, одна почти пустая)
     h += '<div class="tiles tun1">' +
       (d.last ? '<div class="card tile tlast" id="tlast"><div class="tunb" id="tun">' + (d.unread > 0 ? ic("mail") + " Последнее письмо" : ic("check") + " всё прочитано") + '</div><div class="tlh"><span id="tlav">' + avatar(d.lfrom || "?", "") + '</span><div class="t"><b>' + e(d.lfrom || "Последнее письмо") + "</b><small>" + ago(d.last) + '</small></div></div><div class="tls" id="tlsj">&nbsp;</div><span class="tlo">Открыть' + ic("chev") + "</span></div></div>"
@@ -1310,6 +1316,8 @@ async function vMy() {
   const nwN = nwHome(d.news, d.newsun);
   if (nwN && d.news.pin) h = '<div id="mypin">' + nwN + "</div>" + h; else nwH = nwN;
   hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
+  // Телефон: свежие письма — сразу под приветствием, а не под кнопками и подсказками
+  if (!wide()) { const fh = '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>"; hr = hr.replace(fh, ""); h += fh; }
   // Четыре круглых действия одного оттенка (цветная — только «Написать»); профиль и настройка — в своих вкладках
   const AG0 = [["mw", "pen", "Написать", ""], ["ml", "mail", "Почта", "#3b82f6"], ["ma", "phone", "Устройство", "#0ea5e9"], ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0]];
   // На компьютере «Написать» и «Почта» уже в шапке, «Профиль» — в меню, визитка — на карточке: здесь контакты и правила
@@ -1383,7 +1391,7 @@ async function vMy() {
     const fd = $("#myfeed"); if (!fd) return;
     // Письма людей — первыми (широкий экран — до 8, прочитанные тоже), рассылки — одной строкой (раскрывается)
     const all = xx && xx.recent ? xx.recent.slice(0, wide() ? 25 : 12) : [];
-    const ppl = all.filter((y) => !y.bulk).slice(0, wide() ? 8 : 5), blk = all.filter((y) => y.bulk).slice(0, 10), grp = blk.length >= 2;
+    const ppl = all.filter((y) => !y.bulk).slice(0, wide() ? 8 : 4), blk = all.filter((y) => y.bulk).slice(0, 10), grp = blk.length >= 2;
     const rn = all.filter((y) => ppl.includes(y) || blk.includes(y));
     const sig = JSON.stringify(rn.map((y) => [y.id, y.seen])) + JSON.stringify([((xx && xx.wait) || []).map((y) => y.id), (xx && xx.cal) || 0, ((xx && xx.atts) || []).map((y) => y.id + y.n)]);
     if (old && fd.dataset.sig === sig) return;

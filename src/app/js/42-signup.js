@@ -162,7 +162,19 @@ function setMode(m) {
 }
 // Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
 let SBC = sget(LS, "jsm_sbc") === "1";
-document.body.classList.toggle("sbc", SBC);
+// В «Почте» рядом уже есть колонка папок: меню разделов сжимается до значков, письму — больше места.
+// Развернули его там кнопкой «Свернуть» — так и останется; на очень широком экране места хватает всем
+let SBM = sget(LS, "jsm_sbm"), SBMP = null;
+const sbInMail = () => !!SBMP && SBMP.isConnected;
+function sbApply() { const n = sbInMail() ? (SBM ? SBM === "1" : SBC || window.innerWidth < 1700) : SBC; if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
+function sbToggle() {
+  const n = !document.body.classList.contains("sbc");
+  if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n; sset(LS, "jsm_sbc", SBC ? "1" : ""); }
+  sbApply();
+}
+// Страница почты открылась или закрылась (m — null)
+function sbMail(m) { SBMP = m; sbApply(); }
+sbApply();
 // Группы меню на компьютере сворачиваются по заголовку; выбранный пункт остаётся виден
 // Пока человек не выбрал сам, «Настройки» и «Отчёты» свёрнуты: меню помещается на экран без прокрутки
 let SBG = { cfg: true, rep: true }; try { SBG = Object.assign(SBG, JSON.parse(sget(LS, "jsm_sbg") || "{}")); } catch (x) { /* испорчено — по умолчанию */ }
@@ -184,7 +196,7 @@ function setTabs(tabs) {
     const g = b.dataset.sg, box = b.parentNode; SBG[g] = !SBG[g]; sset(LS, "jsm_sbg", JSON.stringify(SBG));
     box.classList.toggle("cl", !!SBG[g]); b.setAttribute("aria-expanded", SBG[g] ? "false" : "true"); hap("s"); setTimeout(() => posInd(true), 30);
   }));
-  $("#sbt").onclick = () => { SBC = !SBC; sset(LS, "jsm_sbc", SBC ? "1" : ""); document.body.classList.toggle("sbc", SBC); setTimeout(() => posInd(true), 260); };
+  $("#sbt").onclick = () => { sbToggle(); };
   for (const k in CNT) setCnt(k, CNT[k]);
   if (adm) cfgBadges();
   FIRST = tabs[0];

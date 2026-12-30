@@ -1,6 +1,17 @@
 # ---- Мини-приложение: письма, папки, устройства, QR-коды ящика -------------------
 qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
 
+# Имена вложений для строк списка: {ids: [до 25]} → {m: {письмо: [{i, n, z, t}]}}. i — номер, как в самом письме (myatt).
+# Отдельным запросом: список открывается, не дожидаясь разбора вложений, а каждое письмо спрашивают один раз
+web_mail_atts() { # АДРЕС ARGS
+  local id r
+  id=$(mb_resolve "$1"); [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  r=$(jm "$(jq -c --arg i "$id" '[["Email/get", {accountId: $i, ids: ([.ids // [] | if type == "array" then .[] else empty end | tostring | select(test("^[A-Za-z0-9_-]{1,64}$"))] | unique | .[0:25]), properties: ["attachments"]}, "0"]]' <<<"$2")" 2>/dev/null) \
+    || { werr "Почтовый сервер не ответил"; return; }
+  jq -c '{m: ([.methodResponses[0][1].list[]? | {key: .id, value: [[.attachments[]? | select(.type != "message/delivery-status")] | to_entries[]
+    | .key as $k | .value | select((.name // "") != "" and ((.disposition // "attachment") == "attachment") and ((.name | test("\\.(ics|asc|sig|p7s|p7m)$"; "i")) | not))
+    | {i: $k, n: (.name | .[0:120]), z: (.size // 0), t: (.type // "")}]}] | from_entries)}' <<<"$r"
+}
 # Входящие постранично: АДРЕС С_КАКОГО
 # Рассылка (магазины, сервисы): по заголовкам письма — для списка «от людей» и «Моего ящика»
 # shellcheck disable=SC2016
@@ -170,7 +181,7 @@ web_mail() {
        role: $role, dsn: $dsn, cids: $cids, thr: $thr,
        # Проверка отправителя при приёме (верхний Authentication-Results — от нашего сервера): pass/fail/none/…; "" — не проверялось (письмо изнутри)
        auth: (($m["header:Authentication-Results:asText:all"] // [])[0] // "" | ascii_downcase
-              | {spf: ((capture("spf=(?<v>[a-z]+)") // {}).v // ""), dkim: ((capture("dkim=(?<v>[a-z]+)") // {}).v // ""), dmarc: ((capture("dmarc=(?<v>[a-z]+)") // {}).v // "")}), fl: (($m.keywords // {})["$flagged"] // false),
+              | {spf: ((capture("spf=(?<v>[a-z]+)") // {}).v // ""), dkim: ((capture("dkim=(?<v>[a-z]+)") // {}).v // ""), dmarc: ((capture("dmarc=(?<v>[a-z]+)") // {}).v // ""), srv: ((capture("^\\s*(?<v>[a-z0-9.-]+)") // {}).v // "")}), fl: (($m.keywords // {})["$flagged"] // false),
        # Отписка от рассылки: ссылка https (лучше) или адрес mailto: из заголовка List-Unsubscribe
        unsub: ([($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^https://"; "i"))][0]
                // [($m["header:List-Unsubscribe:asURLs"] // [])[] | select(test("^mailto:"; "i"))][0] // "")}' <<<"$m"

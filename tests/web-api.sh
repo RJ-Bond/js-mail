@@ -241,6 +241,15 @@ r=$(web_api "$(qa adm_brand '{"op":"set","name":"Лютик","acc":"","logo":"ke
 r=$(web_api "$(qa adm_brand '{"op":"reset"}')" 2>/dev/null); check "бренд убран" '.ok == true and .brand == null' "$r"
 r=$(sig_logo_put "data:image/png;base64,$(base64 -w0 "$HOOK_DIR/up/$(br_png 64)")"); check "логотип подписи принимается" 'test("/sig/[a-f0-9]{24}\\.png$")' "$(jq -Rn --arg x "$r" '$x')"
 
+# Имена вложений в списке: настоящее письмо с файлом, номер вложения — тот же, что у myatt
+MI=$(mb_resolve "$A"); MF=$(mktemp); echo "проверка" >"$MF"
+r=$(jm "$(jq -cn --arg i "$MI" --arg x "$(jm_role_box "$MI" inbox)" --arg b "$(mb_upload "$MI" "$MF" text/plain)" '[["Email/set", {accountId: $i, create: {n: {mailboxIds: {($x): true}, from: [{email: "ci@example.net"}], subject: "ci-att", bodyValues: {t: {value: "x"}}, textBody: [{partId: "t", type: "text/plain"}], attachments: [{blobId: $b, type: "text/plain", name: "смета.txt", disposition: "attachment"}]}}}, "0"]]')")
+ME1=$(jq -r '.methodResponses[0][1].created.n.id // ""' <<<"$r"); rm -f "$MF"
+r=$(api mymatts "$(jq -cn --arg e "$ME1" '{ids: [$e]}')"); check "вложения для списка: имя файла" ".m[\"$ME1\"][0].n == \"смета.txt\"" "$r"
+r=$(api myatt "$(jq -cn --arg e "$ME1" --argjson n "$(jq --arg e "$ME1" '.m[$e][0].i // 9' <<<"$r")" '{id: $e, n: $n}')"); check "и файл по этому номеру открывается" '.url | test("^https://")' "$r"
+jm "$(jq -cn --arg i "$MI" --arg e "$ME1" '[["Email/set", {accountId: $i, destroy: [$e]}, "0"]]')" >/dev/null 2>&1 || true
+r=$(api mymatts '{"ids":["нет такого", 5, {"a":1}]}'); check "вложения для списка: чужие номера не мешают" '.m == {}' "$r"
+
 # «Это вы?» после входа с нового места: страница по ссылке и карточка в «Мой ящик»
 c=$(lc_new "$A" 203.0.113.77 "CI Net" imap)
 r=$(web_pre wlc 198.51.100.9 "$(jq -cn --arg c "$c" '{c: $c}')"); check "ссылка из письма: данные входа" '.ip == "203.0.113.77" and .st == "new" and (.ln | test("IMAP"))' "$r"

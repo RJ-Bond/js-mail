@@ -133,7 +133,7 @@ const OPS = {
       role: or((bx.find((x) => (m.mailboxIds || {})[x.id] && or(x.role, null) !== null) || {}).role, ''), dsn: null,
       thr: by(((tag(r, 'g') || {}).list || []).filter((x) => x.id !== e && !Object.keys(x.mailboxIds || {}).some((k) => skip.has(k)))
         .map((x) => ({ id: x.id, from: nm(x.from), ts: or(x.receivedAt, ''), seen: seen(x), prev: cut(or(x.preview, ''), 120) })), (x) => [x.ts]).slice(-20),
-      auth: { spf: av('spf'), dkim: av('dkim'), dmarc: av('dmarc') }, fl: or((m.keywords || {}).$flagged, false),
+      auth: { spf: av('spf'), dkim: av('dkim'), dmarc: av('dmarc'), srv: (/^\s*([a-z0-9.-]+)/.exec(auth) || [])[1] || '' }, fl: or((m.keywords || {}).$flagged, false),
       unsub: un.find((x) => /^https:\/\//i.test(x)) || un.find((x) => /^mailto:/i.test(x)) || '' };
     return String(head.length).padStart(8, '0') + head + JSON.stringify(out);
   },

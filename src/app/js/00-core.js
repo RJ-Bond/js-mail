@@ -167,7 +167,7 @@ function beacon(action, args) {
 }
 // Открытый в «Почте» общий ящик (info@, sales@): действия с письмами идут в него
 let SHBOX = "";
-const SHBA = ["mymails", "mymail", "mymailact", "mybulk", "myfolders", "myfolder", "myatt"];
+const SHBA = ["mymails", "mymatts", "mymail", "mymailact", "mybulk", "myfolders", "myfolder", "myatt"];
 async function call0(action, args) {
   const q = { action, args: SHBOX && SHBA.includes(action) && !(args || {}).acc ? Object.assign({ acc: SHBOX }, args || {}) : args || {} };
   // Прошлый ответ ещё на устройстве — шлём его отпечаток: не изменился — сервер так и скажет, не передавая всё заново
