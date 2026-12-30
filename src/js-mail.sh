@@ -27,6 +27,12 @@
 @@include mail/client-help.sh
 @@include web/panel.sh
 @@include web/reader.sh
+@@include web/actions.sh
+@@include web/act-mail.sh
+@@include web/act-my.sh
+@@include web/act-boxes.sh
+@@include web/act-users.sh
+@@include web/act-server.sh
 @@include web/api.sh
 @@include web/mail.sh
 @@include web/compose.sh

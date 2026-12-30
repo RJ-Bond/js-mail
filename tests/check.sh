@@ -61,6 +61,9 @@ else
   skip "jq не установлен — разбиение JMAP не проверено"
 fi
 
+if bash tests/web-acts.sh >/tmp/js-mail-acts.$$ 2>&1; then ok "действия панели: $(tail -n 1 /tmp/js-mail-acts.$$)"
+else bad "действия панели (tests/web-acts.sh):"$'\n'"$(grep -E '✖|: line' /tmp/js-mail-acts.$$ | head -n 8)"; fi
+rm -f /tmp/js-mail-acts.$$
 if bash tests/dns.sh >/tmp/js-mail-dns.$$ 2>&1; then ok "записи DNS: $(tail -n 1 /tmp/js-mail-dns.$$)"
 else bad "записи DNS (tests/dns.sh):"$'\n'"$(grep -E '✖|: line' /tmp/js-mail-dns.$$ | head -n 8)"; fi
 rm -f /tmp/js-mail-dns.$$
@@ -74,7 +77,7 @@ if hw=$(bash tests/hook-watch.sh 2>&1); then ok "webhook бота: $(tail -n 1 <
 else bad "webhook бота (tests/hook-watch.sh):"$'\n'"$(head -n 8 <<<"$hw")"; fi
 
 if command -v shellcheck >/dev/null 2>&1; then
-  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/dns.sh tests/security.sh tests/hook-watch.sh tests/web-fast.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
+  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/dns.sh tests/web-acts.sh tests/security.sh tests/hook-watch.sh tests/web-fast.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
 else
   skip "shellcheck не установлен"
 fi

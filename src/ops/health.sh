@@ -1,77 +1,8 @@
 # ============================================================================
 # Диагностика
 # ============================================================================
-do_health() (
-  local cron_mode="${1:-}"
-  local -a keys=() problems=()
-  set +e
-  set +o pipefail
-
-  # На экране раздел копится и выводится целиком: если всё в порядке — одной строкой
-  # (--full — все проверки). Пока раздел проверяется, крутится индикатор.
-  local full=0 h_title="" h_ok=0 h_iss=0 h_gap=1
-  local -a h_lines=() warns=()
-  [[ "$cron_mode" == "--full" || "${HEALTH_FULL:-0}" == "1" ]] && { full=1; cron_mode=""; }
-  # Идёт переезд: почта здесь остановлена нарочно — не тревожим
-  if [[ "$cron_mode" == "--cron" && -f "$BASE_DIR/moving" ]]; then echo "$(date -Is) идёт переезд — проверка пропущена"; return 0; fi
-  quiet() { [[ "$cron_mode" == "--cron" || "${HEALTH_QUIET:-0}" == "1" ]]; }
-  hflush() {
-    [[ -n "$h_title" ]] || return 0
-    spin_stop
-    if (( h_iss == 0 && full == 0 && h_ok > 0 )); then
-      h_gap=0
-      if (( h_ok == 1 )); then
-        printf ' %s✔%s %s%s%s %s· %s%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "${h_lines[0]#*$'\t'}" "$C_0"
-      else
-        printf ' %s✔%s %s%s%s %s· в порядке: %d из %d%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "$h_ok" "$h_ok" "$C_0"
-      fi
-    else
-      (( h_gap )) || printf '\n'
-      printf ' %s%s%s\n' "$C_B" "$h_title" "$C_0"
-      h_gap=1
-      local l
-      for l in "${h_lines[@]}"; do
-        case "${l%%$'\t'*}" in
-          ok)   printf '   %s✔%s %s\n' "$C_G" "$C_0" "${l#*$'\t'}" ;;
-          bad)  printf '   %s✖%s %s\n' "$C_R" "$C_0" "${l#*$'\t'}" ;;
-          warn) printf '   %s⚠%s %s\n' "$C_Y" "$C_0" "${l#*$'\t'}" ;;
-          *)    printf '     %s%s%s\n' "$C_D" "${l#*$'\t'}" "$C_0" ;;
-        esac
-      done
-      printf '\n'
-    fi
-    h_lines=(); h_title=""; h_ok=0; h_iss=0
-  }
-  good() { quiet && return 0; h_lines+=("ok"$'\t'"$*"); h_ok=$(( h_ok + 1 )); }
-  bad() { # bad ключ сообщение
-    keys+=("$1"); problems+=("$2")
-    quiet && return 0
-    h_lines+=("bad"$'\t'"$2"); h_iss=$(( h_iss + 1 ))
-  }
-  warn() {
-    if quiet; then return 0; fi
-    if [[ -z "$h_title" ]]; then printf ' %s⚠%s %s\n' "$C_Y" "$C_0" "$*" >&2; return 0; fi
-    h_lines+=("warn"$'\t'"$*"); h_iss=$(( h_iss + 1 )); warns+=("$*")
-  }
-  note() {
-    quiet && return 0
-    if [[ -z "$h_title" ]]; then printf '   %s%s%s\n' "$C_D" "$*" "$C_0"; return 0; fi
-    h_lines+=("note"$'\t'"$*")
-  }
-  section() {
-    [[ -z "${HEALTH_STEP:-}" ]] || printf '%s' "$1" >"$HEALTH_STEP" 2>/dev/null || true
-    quiet && return 0
-    hflush
-    h_title="$1"
-    spin_start "проверяю: ${1#* }…"
-  }
-  trap 'spin_stop' EXIT
-  if ! quiet; then printf '\n %s🩺 Проверка здоровья%s %s· %s%s\n\n' "$C_B" "$C_0" "$C_D" "$MAIL_HOSTNAME" "$C_0"; fi
-
-  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
-  local ip c hq="-"
-  ip=$(public_ip)
-
+# Разделы проверки: каждый сам по себе, порядок — в do_health
+hc_cont() {
   section "📦 Контейнеры и службы"
   for c in npm stalwart-mail "$(web_cont)"; do
     if container_running "$c"; then good "$c работает"; else bad "c-$c" "Контейнер $c не работает"; fi
@@ -115,7 +46,9 @@ do_health() (
     if web_selftest && web_svc_ok; then good "Веб-панель работает"
     else warn "Веб-панель $(web_url) не открывается — js-mail web status"; fi
   fi
+}
 
+hc_guard() {
   section "🛡️  Безопасность"
   if docker_firewall_active; then
     good "Порты Docker закрыты, кроме нужных"
@@ -140,7 +73,9 @@ do_health() (
   elif [[ -f "$AIO_READY_FLAG" ]]; then
     if fail2ban-client status js-mail-nextcloud >/dev/null 2>&1; then good "Fail2ban защищает вход в Nextcloud"; else bad f2bnc "Нет защиты входа в Nextcloud (выполните js-mail update)"; fi
   fi
+}
 
+hc_res() {
   section "🧠 Ресурсы"
   local disk mem
   disk=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
@@ -161,7 +96,9 @@ do_health() (
   else
     good "Перезагрузка не требуется"
   fi
+}
 
+hc_dns() {
   section "🌍 DNS"
   local d res
   dns_init
@@ -247,7 +184,9 @@ do_health() (
   else
     good "AAAA для $MAIL_HOSTNAME нет (почта только по IPv4)"
   fi
+}
 
+hc_bl() {
   section "🚫 Спам-листы (DNSBL)"
   local rk rn rz rs ru rbl
   # Итог сохраняется для карточки «Сеть и спам-листы» в «Защите»
@@ -260,7 +199,9 @@ do_health() (
       *)   [[ "$cron_mode" == "--cron" ]] || warn "$rn: DNS не ответил, проверка пропущена" ;;
     esac
   done <<<"$rbl"
+}
 
+hc_net() {
   section "🏠 Сеть"
   if behind_nat; then good "Сервер за роутером: внутренний IP $(local_ipv4), внешний $ip (js-mail ports)"; fi
   if ping -4 -c 1 -W 2 -s 1200 1.1.1.1 >/dev/null 2>&1; then
@@ -279,7 +220,9 @@ do_health() (
       good "Hairpin NAT работает: сайты открываются по домену и из локальной сети"
     fi
   fi
+}
 
+hc_queue() {
   section "📬 Почтовая очередь"
   if container_running stalwart-mail && st_has_auth; then
     local q qn qold qerr qwho qdm qdmw
@@ -309,7 +252,9 @@ do_health() (
       while read -r l; do note "$l"; done <<<"$qerr"
     fi
   fi
+}
 
+hc_boxes() {
   section "📮 Ящики"
   if container_running stalwart-mail && st_has_auth; then
     local qa qid qu qt qp qmax=0 qcnt=0
@@ -347,7 +292,9 @@ do_health() (
   elif [[ "$dst" == "OK" ]]; then
     good "Тест доставки $(when "$dts"): SPF, DKIM, DMARC в порядке"
   fi
+}
 
+hc_ports() {
   section "🔌 Порты"
   local port listening
   listening=$(ss -H -ltn | awk '{print $4}')
@@ -398,7 +345,9 @@ do_health() (
       note "Проверить входящую: js-mail test-send port25 (ответ port25.com приходит входящим письмом) · журнал: js-mail maillog"
     fi
   fi
+}
 
+hc_ssl() {
   section "🔐 SSL-сертификаты"
   local pair host cert
   for pair in "$NC_DOMAIN:443" "$MAIL_HOSTNAME:443" "$NPM_DOMAIN:443" "$MAIL_HOSTNAME:993" "$MAIL_HOSTNAME:465"; do
@@ -459,7 +408,9 @@ do_health() (
       fi
     fi
   fi
+}
 
+hc_logs() {
   section "🗒️  Логи"
   local logs_b unl jsz
   logs_b=$(find /var/lib/docker/containers -name '*-json.log*' -type f -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { printf "%d", s }')
@@ -475,7 +426,9 @@ do_health() (
   fi
   jsz=$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]?B?' | head -n 1 || true)
   [[ -n "$jsz" ]] && good "Журнал systemd: $jsz (лимит 500 МБ)"
+}
 
+hc_backup() {
   section "💾 Бэкапы"
   if s3_configured; then
     local last=0 cts=0 cstatus=""
@@ -500,6 +453,82 @@ do_health() (
   else
     [[ "$cron_mode" == "--cron" ]] || warn "Бэкапы не настроены."
   fi
+}
+
+do_health() (
+  local cron_mode="${1:-}"
+  local -a keys=() problems=()
+  set +e
+  set +o pipefail
+
+  # На экране раздел копится и выводится целиком: если всё в порядке — одной строкой
+  # (--full — все проверки). Пока раздел проверяется, крутится индикатор.
+  local full=0 h_title="" h_ok=0 h_iss=0 h_gap=1
+  local -a h_lines=() warns=()
+  [[ "$cron_mode" == "--full" || "${HEALTH_FULL:-0}" == "1" ]] && { full=1; cron_mode=""; }
+  # Идёт переезд: почта здесь остановлена нарочно — не тревожим
+  if [[ "$cron_mode" == "--cron" && -f "$BASE_DIR/moving" ]]; then echo "$(date -Is) идёт переезд — проверка пропущена"; return 0; fi
+  quiet() { [[ "$cron_mode" == "--cron" || "${HEALTH_QUIET:-0}" == "1" ]]; }
+  hflush() {
+    [[ -n "$h_title" ]] || return 0
+    spin_stop
+    if (( h_iss == 0 && full == 0 && h_ok > 0 )); then
+      h_gap=0
+      if (( h_ok == 1 )); then
+        printf ' %s✔%s %s%s%s %s· %s%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "${h_lines[0]#*$'\t'}" "$C_0"
+      else
+        printf ' %s✔%s %s%s%s %s· в порядке: %d из %d%s\n' "$C_G" "$C_0" "$C_B" "$h_title" "$C_0" "$C_D" "$h_ok" "$h_ok" "$C_0"
+      fi
+    else
+      (( h_gap )) || printf '\n'
+      printf ' %s%s%s\n' "$C_B" "$h_title" "$C_0"
+      h_gap=1
+      local l
+      for l in "${h_lines[@]}"; do
+        case "${l%%$'\t'*}" in
+          ok)   printf '   %s✔%s %s\n' "$C_G" "$C_0" "${l#*$'\t'}" ;;
+          bad)  printf '   %s✖%s %s\n' "$C_R" "$C_0" "${l#*$'\t'}" ;;
+          warn) printf '   %s⚠%s %s\n' "$C_Y" "$C_0" "${l#*$'\t'}" ;;
+          *)    printf '     %s%s%s\n' "$C_D" "${l#*$'\t'}" "$C_0" ;;
+        esac
+      done
+      printf '\n'
+    fi
+    h_lines=(); h_title=""; h_ok=0; h_iss=0
+  }
+  good() { quiet && return 0; h_lines+=("ok"$'\t'"$*"); h_ok=$(( h_ok + 1 )); }
+  bad() { # bad ключ сообщение
+    keys+=("$1"); problems+=("$2")
+    quiet && return 0
+    h_lines+=("bad"$'\t'"$2"); h_iss=$(( h_iss + 1 ))
+  }
+  warn() {
+    if quiet; then return 0; fi
+    if [[ -z "$h_title" ]]; then printf ' %s⚠%s %s\n' "$C_Y" "$C_0" "$*" >&2; return 0; fi
+    h_lines+=("warn"$'\t'"$*"); h_iss=$(( h_iss + 1 )); warns+=("$*")
+  }
+  note() {
+    quiet && return 0
+    if [[ -z "$h_title" ]]; then printf '   %s%s%s\n' "$C_D" "$*" "$C_0"; return 0; fi
+    h_lines+=("note"$'\t'"$*")
+  }
+  section() {
+    [[ -z "${HEALTH_STEP:-}" ]] || printf '%s' "$1" >"$HEALTH_STEP" 2>/dev/null || true
+    quiet && return 0
+    hflush
+    h_title="$1"
+    spin_start "проверяю: ${1#* }…"
+  }
+  trap 'spin_stop' EXIT
+  if ! quiet; then printf '\n %s🩺 Проверка здоровья%s %s· %s%s\n\n' "$C_B" "$C_0" "$C_D" "$MAIL_HOSTNAME" "$C_0"; fi
+
+  [[ -n "$MAIL_HOSTNAME" ]] || die "Сначала выполните установку."
+  local ip c hq="-"
+  ip=$(public_ip)
+
+  # Разделы проверки — функции hc_*: пользуются good, bad, warn, note, section и ip, cron_mode, hq отсюда
+  local hs
+  for hs in cont guard res dns bl net queue boxes ports ssl logs backup; do "hc_$hs"; done
 
   printf '%s %s %s\t%s\n' "$(date +%s)" "${#problems[@]}" "$hq" "${problems[0]:-}" >"$HEALTH_LAST" 2>/dev/null || true
   os_upd_refresh 2>/dev/null || true
