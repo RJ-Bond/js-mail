@@ -57,7 +57,16 @@
         dsn: { temp: false, why: "У получателя нет такого адреса — проверьте написание", rcpt: ["olga@exampel.net"], line: "550 5.1.1 <olga@exampel.net>: Recipient address rejected: User unknown", kind: "user", subj: "Смета на январь" } }
       : a && a.id === "m2" ? { subj: "Вход в аккаунт", from: "Яндекс <noreply@yandex.ru>", fe: "noreply@yandex.ru", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(7200), role: "inbox", text: "Выполнен вход с нового устройства",
         html: '<div style="font-family:Arial"><img src="https://img.example.net/logo.png" width="120" height="40" alt="Логотип"><h2>Выполнен вход</h2><p>С нового устройства выполнен вход в ваш аккаунт.</p><img src="https://img.example.net/banner.png" width="400" height="120" alt=""></div>', att: [] }
-      : m0); }
+      : m0);
+    // Рассылка, свёрстанная жёстко под компьютер: wideml=1 — картинка в таблице, 2 — блоки по 600, 3 — то, что не сузить
+    if (P.get("wideml")) {
+      const im = (w, h, c) => '<img width="' + w + '" height="' + h + '" src="data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><rect width="100%" height="100%" fill="' + c + '"/><circle cx="' + w / 2 + '" cy="' + h / 2 + '" r="' + h / 3 + '" fill="#fde68a"/></svg>') + '">';
+      const tx = "<p style='font-size:16px;margin:16px'>Обычный текст рассылки: он должен читаться без прокрутки вбок.</p>";
+      const H = { 1: '<table width="600" cellpadding="0" cellspacing="0" align="center"><tr><td width="600" bgcolor="#000" style="padding:30px 0 0">' + im(600, 900, "#7f1d1d") + "</td></tr><tr><td>" + tx + "</td></tr></table>",
+        2: '<div style="width:600px;min-width:600px;margin:0 auto;background:#eef"><div style="width:600px">' + im(600, 260, "#1e3a8a") + "</div><div style='padding:0 24px'>" + tx + im(552, 200, "#065f46") + "</div></div>",
+        3: '<table width="640" style="min-width:640px"><tr><td>' + im(320, 200, "#7f1d1d") + "</td><td>" + im(320, 200, "#1e3a8a") + "</td></tr></table><p style='white-space:nowrap'>Строка без переносов, которая заведомо длиннее экрана телефона — и ещё длиннее</p>" };
+      R.mymail = Object.assign({}, m0, { subj: "Рассылка шире экрана", html: H[P.get("wideml")], text: "x", att: [] });
+    } }
   R.myatt = { url: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#cbd5e1"/><rect x="20" y="40" width="50" height="35" fill="#94a3b8"/><rect x="80" y="25" width="60" height="50" fill="#64748b"/></svg>') };
   R.myfpref = (a) => { const fp = R.myfolders.fp; if (a.op === "set") { fp.c[a.id] = a.c; fp.i[a.id] = a.i; } if (a.op === "order") fp.o = a.o; if (a.op === "hide") fp.h = (fp.h || []).filter((x) => x !== a.id).concat(a.on ? [a.id] : []); window.LOGQ && LOGQ.push("fpref " + JSON.stringify(a)); return { ok: true, fp: fp }; };
   R.mybulk = (a) => { window.LOGQ && LOGQ.push("bulk " + a.op + " " + a.ids.join(",") + " " + (a.to || "")); return { ok: true, n: a.ids.length, gone: ["move", "del", "spam", "notspam", "restore"].includes(a.op), message: "Готово: " + a.ids.length }; };

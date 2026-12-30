@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.91"
+JS_VERSION="1.36.92"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -14768,6 +14768,25 @@ function mailClean(html, imgs, cids, dark) {
 // тогда сразу только от доверенных отправителей (PREF.imok) и со своего сервера
 const imgOk = (fe) => PREF.mimg !== "0" || (!!fe && (PREF.imok || []).includes(String(fe).toLowerCase()));
 const ownUrl = (u) => { try { const h = new URL(u, location.href).hostname; return (!!(ME && ME.host) && h === ME.host) || h === location.hostname; } catch (x) { return false; } };
+// Письмо шире экрана (рассылки часто свёрстаны жёстко под 600 пикселей): сначала сужаем то, что не помещается, — текст остаётся
+// обычного размера; не помогло — уменьшаем письмо целиком, как другие почтовые программы. Прокручивать вбок не нужно
+function mailNarrow(d) {
+  const root = d.documentElement, W = root.clientWidth; if (!W || !d.body) return;
+  if (d.fitW !== W) { d.fitW = W; d.body.style.zoom = ""; }
+  const over = () => root.scrollWidth > W + 1;
+  if (!over()) return;
+  if (!d.body.style.zoom) {
+    const wide = [...d.body.querySelectorAll("*")].map((x) => [x, x.getBoundingClientRect()]).filter((x) => x[1].width > W + 1 || (x[0].tagName === "IMG" && x[1].right > W + 1));
+    for (const [x, r] of wide) {
+      const img = x.tagName === "IMG", set = (k, v) => x.style.setProperty(k, v, "important");
+      set("min-width", "0"); set("box-sizing", "border-box");
+      // Проценты внутри таблицы картинку не сужают — только точная ширина: экран без полей по бокам
+      set("max-width", img ? Math.round(Math.max(W * 0.6, W - 2 * Math.max(0, r.left))) + "px" : "100%");
+      if (!img && (x.style.width || x.getAttribute("width"))) set("width", x.tagName === "TD" || x.tagName === "TH" ? "auto" : "100%");
+    }
+  }
+  if (over()) d.body.style.zoom = String(Math.max(0.3, Math.floor((Number(d.body.style.zoom) || 1) * W / root.scrollWidth * 1000) / 1000));
+}
 function mailFrame(box, html, cids, fe) {
   let imgs = imgOk(fe);
   const draw = () => {
@@ -14781,7 +14800,7 @@ function mailFrame(box, html, cids, fe) {
     }));
     const f = box.querySelector("iframe");
     // Высота рамки — по содержимому: письмо читается целиком, без второй полосы прокрутки внутри
-    const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) f.style.height = Math.max(60, d.documentElement.scrollHeight, d.body ? d.body.scrollHeight + 8 : 0) + "px"; } catch (x) { /* недоступно */ } };
+    const fit = () => { try { const d = f.contentDocument; if (d && d.documentElement) { if (d.URL === "about:srcdoc") mailNarrow(d); f.style.height = Math.max(60, d.documentElement.scrollHeight, d.body ? d.body.getBoundingClientRect().height + 8 : 0) + "px"; } } catch (x) { /* недоступно */ } };
     // Настройка — как только готов текст письма, не дожидаясь картинок: «load» рамки ждёт их все,
     // и у рассылки с медленным сервером картинок письмо долго оставалось в маленькой рамке с прокруткой
     let doc0 = null;
