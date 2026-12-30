@@ -268,7 +268,8 @@ async function mailsPage(fid, acc, f0) {
   const mr0 = BC.of("my_more", ax);
   if (mr0 && mr0.ppl !== null && mr0.ppl !== undefined) TC = mr0.ppl;
   const SEL = new Set();
-  let lastPick = null;
+  // SELM — режим выбора по кнопке «Выбрать»: ещё ничего не отмечено, но нажатие на письмо уже отмечает его
+  let lastPick = null, SELM = false;
   const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0, parent: "" }); return l; };
   const loadFL = async (quiet) => {
     const r = quiet ? await call0("myfolders") : await call("myfolders");
@@ -289,17 +290,19 @@ async function mailsPage(fid, acc, f0) {
   (W3 ? box : m.querySelector(".pgc") || m).appendChild(bar);
   const rowOf = (id) => box.querySelector('.ml[data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
   const selUpd = () => {
-    box.classList.toggle("selm", SEL.size > 0);
+    box.classList.toggle("selm", SELM || SEL.size > 0); box.classList.toggle("selc", SELM);
     box.querySelectorAll(".ml[data-mid]").forEach((r) => r.classList.toggle("pick", SEL.has(r.dataset.mid)));
-    bar.hidden = !SEL.size;
-    if (!SEL.size) return;
+    bar.hidden = !SEL.size && !SELM;
+    if (bar.hidden) return;
     const role = frole(fo()), bin = role === "trash" || role === "junk", ds = role === "drafts" || role === "sent", narrow = !wide() && window.innerWidth < 520;
     const b = (op, icn, t, cls) => '<button class="' + (cls || "") + '" data-bk="' + op + '" title="' + t + '" aria-label="' + t + '">' + ic(icn) + "<span>" + t + "</span></button>";
-    bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button><b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") +
+    bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button>" + (SEL.size ? "<b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") : "Нажмите на письма") +
       '<button class="lnk" data-bk="all">Все</button></div><div class="selo">' +
       (bin ? b(role === "junk" ? "notspam" : "restore", "in", role === "junk" ? "Не спам" : "Вернуть") :
         b("read", "check", "Прочитано") + (narrow ? "" : b("unread", "mail", "Непрочитано")) + b("flag", "star", "Важное") + (narrow || ds ? "" : b("snooze", "clock", "Напомнить")) + b("move", "folder", "В папку") + (narrow || ds ? "" : b("spam", "spam", "Спам"))) +
       b("del", "trash", bin ? "Насовсем" : "Удалить", "dng") + (narrow && !bin ? b("more", "more", "Ещё") : "") + "</div>";
+    bar.classList.toggle("binb", bin);
+    bar.querySelectorAll(".selo button").forEach((x) => (x.disabled = !SEL.size));
     bar.querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => {
       if (x.dataset.bk !== "more") return selAct(x.dataset.bk);
       // Узкий экран: редкие действия — в «Ещё», чтобы панель не обрезалась справа
@@ -308,7 +311,7 @@ async function mailsPage(fid, acc, f0) {
       m.querySelectorAll("[data-sm]").forEach((y) => (y.onclick = () => { m.close(); selAct(y.dataset.sm); }));
     }));
   };
-  const selClear = () => { SEL.clear(); lastPick = null; selUpd(); };
+  const selClear = () => { SELM = false; SEL.clear(); lastPick = null; selUpd(); };
   const pick = (r, ev) => {
     const id = r.dataset.mid; hap("s");
     if (ev && ev.shiftKey && lastPick) {
@@ -339,7 +342,7 @@ async function mailsPage(fid, acc, f0) {
         else if (op === "flag" || op === "unflag") rowFlag(row, op === "flag");
       });
       if (r.gone) setTimeout(head, 340);
-      ids.forEach((id) => SEL.delete(id)); selUpd();
+      ids.forEach((id) => SEL.delete(id)); if (!SEL.size) SELM = false; selUpd();
       counts();
     } catch (x) { fail(x); }
   };
@@ -351,7 +354,7 @@ async function mailsPage(fid, acc, f0) {
     if (op === "move") return moveSheet(null, () => null, (to) => bulk("move", to, ids));
     bulk(op, "", ids);
   };
-  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (SELM || SEL.size)) { ev.stopPropagation(); selClear(); } });
   // Компьютер: рамка — потянуть мышью от кружка письма или с пустого места списка, выбираются письма под рамкой
   if (W3 && !TOUCH) box.addEventListener("mousedown", (ev) => {
     if (ev.button !== 0 || ev.shiftKey || PREVIEW) return;
@@ -497,7 +500,7 @@ async function mailsPage(fid, acc, f0) {
       if (op === "sub") { s.close(); return folderName("Подпапка в «" + fnm(f) + "»", "", async (v) => { const r = await call("myfolder", { op: "add", name: v, parent: f.id }); toast(r.message); m.refresh(); }); }
       if (op === "sty") { s.close(); return fstyleSheet(f, FP, (fp) => { FP = fp; FL = folderTree(ALL, FP, showHid); chips(); head(); }); }
       if (op === "rule") { s.close(); return rulesSheet(null, { act: "move", to: f.id }); }
-      if (op === "auto") { s.close(); return autoSheet(AUTO); }
+      if (op === "auto") { s.close(); return autoSheet(AUTO, autoSet); }
       if (op === "clear") { s.close(); return clearGo(f, pI); }
       if (op === "both") { s.close(); return clearBoth([f, other]); }
       s.close();
@@ -530,17 +533,36 @@ async function mailsPage(fid, acc, f0) {
       } catch (x) { fail(x); }
     }));
   };
+  // «Корзина» и «Спам»: строка о том, когда письма удаляются сами (срок общий для обеих папок)
+  let BINA = null, binaQ = false;
+  const autoSet = (d) => { BINA = d || 0; binLine(); };
+  const binLine = () => {
+    const f = fo(), h2 = box.querySelector("h2"), old = box.querySelector(".binau");
+    if (!h2 || !binOf(frole(f)) || Q || fAct() || !total) { if (old) old.remove(); return; }
+    const el = old || document.createElement("div"); el.className = "binau";
+    if (!old) h2.after(el);
+    if (BINA === null) {
+      el.innerHTML = '<span class="sk"></span>';
+      if (!binaQ) { binaQ = true; call0("myfolder", { op: "info", id: f.id }).then((x) => autoSet(x && x.auto)).catch(() => { const x = box.querySelector(".binau"); if (x) x.remove(); }).finally(() => { binaQ = false; }); }
+      return;
+    }
+    el.innerHTML = ic("clock") + "<span>" + (BINA ? "Старше " + BINA + " " + plural(BINA, "дня", "дней", "дней") + " удаляются сами" : "Письма лежат, пока вы их не удалите") + '</span><button type="button" class="lnk">' + (BINA ? "Изменить" : "Удалять старые") + "</button>";
+    el.querySelector("button").onclick = () => { hap("s"); autoSheet(BINA, autoSet); };
+  };
   const head = (wait) => {
+    m.classList.toggle("binp", binOf(frole(fo())));
     const f = fo(), h2 = box.querySelector("h2"); if (!h2) return;
+    if (!wait) binLine();
     // Писем ещё нет: имя папки и число из списка папок, при поиске и на вкладках числа пока не знаем
     if (wait && (Q || fAct())) { h2.innerHTML = "Ищем…"; return; }
     if (wait) total = f.total || 0;
     if (Q || fAct()) { h2.innerHTML = "Найдено " + (F.all ? "во всех папках" : "в «" + e(fnm(f)) + "»") + ": " + total; return; }
     // Телефон: имя папки уже в шапке — здесь только число писем
-    h2.innerHTML = (W3 ? e(fnm(f)) + ": " + total : '<span class="mlcnt">' + total + " " + plural(total, "письмо", "письма", "писем") + "</span>") + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+    h2.innerHTML = (W3 ? e(fnm(f)) + ": " + total : '<span class="mlcnt">' + total + " " + plural(total, "письмо", "письма", "писем") + "</span>") + (binOf(frole(f)) && total ? '<span class="bina"><button type="button" class="sec" data-bin="sel">' + ic("check") + 'Выбрать</button><button type="button" class="sec dng" data-bin="clr">' + ic("trash") + "Очистить</button></span>" : "") +
       '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>" +
       (W3 ? '<button class="fopt flay" aria-label="Вид" title="Вид списка и письма">' + ic("cols") + "</button>" : "");
     h2.querySelector(".fopt:not(.flay)").onclick = () => fmenu(f);
+    const bs = h2.querySelector("[data-bin=sel]"); if (bs) { bs.onclick = () => { hap("s"); if (SELM) return selClear(); SELM = true; selUpd(); }; h2.querySelector("[data-bin=clr]").onclick = () => { hap("s"); clearGo(f); }; }
     const lb = h2.querySelector(".flay"); if (lb) lb.onclick = laySheet;
   };
   // Первая страница списка с прошлого раза: показываем сразу, свежая следом заменяет её, только если что-то изменилось
@@ -573,7 +595,7 @@ async function mailsPage(fid, acc, f0) {
           rl === "trash" ? "Удалённые письма будут лежать здесь, пока вы их не очистите." : rl === "junk" ? "Подозрительные письма будут попадать сюда, а не во «Входящие»." : "В папке «" + fnm(f) + "» пока нет писем.",
           bn ? '<button class="sec" id="eauto">' + ic("clock") + "Очищать автоматически</button>" : "", bn ? "empty-trash" : "empty-inbox") + "</div>");
         const ea = box.querySelector("#eauto");
-        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0)).catch(fail);
+        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0, autoSet)).catch(fail);
       }
       if (!pos) st = { g: "" };
       box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName, at: frole(fo()) !== "junk" }));
@@ -611,7 +633,7 @@ async function mailsPage(fid, acc, f0) {
   };
   const bind = () => bindMails(box, () => { total--; pos--; head(); }, frole(fo()), {
     fid: cur, reload: () => open(cur), into: rd,
-    sel: { active: () => SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
+    sel: { active: () => SELM || SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
     drag: W3 && !TOUCH,
   }) || acts();
   // Кнопки при наведении: ответить, прочитано, в архив, удалить
@@ -619,7 +641,7 @@ async function mailsPage(fid, acc, f0) {
   let lastK = "";
   const open = (id) => {
     if (rd && id !== cur) { if (rd.dataset.mid && rd.close) rd.close(); else paneHome(rd); }
-    if (id !== cur) { SEL.clear(); lastPick = null; TF = ""; }
+    if (id !== cur) { SELM = false; SEL.clear(); lastPick = null; TF = ""; }
     const k = JSON.stringify([id, Q, TF, F]), again = k === lastK && !!box.querySelector(".ml[data-mid]");
     lastK = k;
     cur = id; pos = 0; gen++; busy = false;

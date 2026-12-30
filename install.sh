@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.36.95"
+JS_VERSION="1.36.96"
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -9158,6 +9158,18 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 @keyframes lrt{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .still .m3r .mrc{animation:none}
 @media (prefers-reduced-motion:reduce){.m3r .mrc{animation:none}}
+/* «Корзина» и «Спам»: выбрать, очистить и срок автоочистки — на виду */
+#mlist>h2:has(.bina){display:flex;align-items:center;gap:8px}
+.bina{display:flex;gap:6px;margin-left:auto}.bina button{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;padding:7px 11px;border-radius:11px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}.bina .ico{width:15px;height:15px;margin:0}
+.bina .dng{color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}[data-tone=dark] .bina .dng{color:#fb8199}
+.binau{display:flex;align-items:center;gap:8px;min-height:38px;margin:2px 0 6px;padding:6px 12px;border-radius:12px;background:var(--bg);font-size:13px;line-height:1.35;color:var(--mute)}
+.binau>.ico{flex:none;width:15px;height:15px;margin:0}.binau>span{flex:1;min-width:0}.binau .sk{height:12px;margin:0}.binau button{flex:none;width:auto;margin:0;padding:3px 0;background:none;box-shadow:none;color:var(--acc);font-size:13px;font-weight:600}
+.binp .mfab{display:none}
+.page:not(.full) .selb.binb{top:auto;bottom:calc(14px + env(safe-area-inset-bottom))}
+.selo button:disabled{opacity:.4}
+/* Режим «Выбрать»: пустые кружки — видно, что письма можно отмечать */
+.selc .ml:not(.pick) .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--mute) 60%,var(--card))}
+.selc .ml .md{display:none!important}
 </style>
 </head>
 <body>
@@ -11235,6 +11247,8 @@ ENR.push([/^Не заполнено — будет «Почта (.+)»\.$/, "Emp
 Object.assign(EN, {"Шрифт": "Font", "привычный": "the usual one", "С засечками": "Serif", "для долгого чтения": "for long reading", "Округлый": "Rounded", "мягче и дружелюбнее": "softer and friendlier", "Фото на фоне": "Background photo", "Ярче": "Brighter", "Обычно": "Normal", "Спокойнее": "Calmer", "Фото хранится только на этом устройстве.": "The photo stays on this device only.", "Фото больше 30 МБ": "The photo is larger than 30 MB", "Не получилось открыть фото": "Could not open the photo", "Фото слишком подробное — возьмите другое": "The photo is too detailed, try another one", "На устройстве не хватило места для фото": "Not enough space on the device for the photo", "Адрес подлинный": "Verified address", "за сегодня": "today"});
 ENR.push([/^Письмо действительно отправил (\S+): подпись домена проверена$/, "This message really came from $1: the domain signature is verified"]);
 Object.assign(EN, {"Это вы вошли?": "Was this you?", "Не я": "Not me", "Позже": "Later"});
+Object.assign(EN, {"Выбрать": "Select", "Очистить": "Empty", "Нажмите на письма": "Tap the messages", "Письма лежат, пока вы их не удалите": "Messages stay until you delete them", "Удалять старые": "Auto-empty"});
+ENR.push([/^Старше (\d+) (?:дня|дней) удаляются сами$/, "Older than $1 days: deleted automatically"]);
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11503,7 +11517,7 @@ function attChips(box) {
       b.onclick = async (ev) => {
         ev.stopPropagation(); ev.preventDefault(); if (b.classList.contains("busy")) return;
         // Идёт выбор писем — нажатие выбирает письмо, а не открывает файл
-        if (box.querySelector(".ml.pick")) return b.closest("[data-mid]").querySelector(".avw").click();
+        if (box.classList.contains("selm")) return b.closest("[data-mid]").querySelector(".avw").click();
         hap("s"); b.classList.add("busy");
         try { const u = (await call("myatt", { id: id, n: a.i })).url, o = { name: a.n, type: a.t, size: a.z }; if (canView(o)) attView(u, o); else await saveFile(u, a.n); } catch (x2) { fail(x2); } finally { b.classList.remove("busy"); }
       };
@@ -17942,7 +17956,8 @@ async function mailsPage(fid, acc, f0) {
   const mr0 = BC.of("my_more", ax);
   if (mr0 && mr0.ppl !== null && mr0.ppl !== undefined) TC = mr0.ppl;
   const SEL = new Set();
-  let lastPick = null;
+  // SELM — режим выбора по кнопке «Выбрать»: ещё ничего не отмечено, но нажатие на письмо уже отмечает его
+  let lastPick = null, SELM = false;
   const withFl = (l) => { const i = l.findIndex((x) => x.role === "inbox"); if (i >= 0) l.splice(i + 1, 0, { id: "@flagged", name: "Отмеченные", role: "flagged", total: 0, unread: 0, parent: "" }); return l; };
   const loadFL = async (quiet) => {
     const r = quiet ? await call0("myfolders") : await call("myfolders");
@@ -17963,17 +17978,19 @@ async function mailsPage(fid, acc, f0) {
   (W3 ? box : m.querySelector(".pgc") || m).appendChild(bar);
   const rowOf = (id) => box.querySelector('.ml[data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
   const selUpd = () => {
-    box.classList.toggle("selm", SEL.size > 0);
+    box.classList.toggle("selm", SELM || SEL.size > 0); box.classList.toggle("selc", SELM);
     box.querySelectorAll(".ml[data-mid]").forEach((r) => r.classList.toggle("pick", SEL.has(r.dataset.mid)));
-    bar.hidden = !SEL.size;
-    if (!SEL.size) return;
+    bar.hidden = !SEL.size && !SELM;
+    if (bar.hidden) return;
     const role = frole(fo()), bin = role === "trash" || role === "junk", ds = role === "drafts" || role === "sent", narrow = !wide() && window.innerWidth < 520;
     const b = (op, icn, t, cls) => '<button class="' + (cls || "") + '" data-bk="' + op + '" title="' + t + '" aria-label="' + t + '">' + ic(icn) + "<span>" + t + "</span></button>";
-    bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button><b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") +
+    bar.innerHTML = '<div class="selh"><button class="ib" data-bk="x" title="Снять выбор" aria-label="Снять выбор">' + ic("x") + "</button>" + (SEL.size ? "<b>" + SEL.size + "</b> " + plural(SEL.size, "выбрано", "выбрано", "выбрано") : "Нажмите на письма") +
       '<button class="lnk" data-bk="all">Все</button></div><div class="selo">' +
       (bin ? b(role === "junk" ? "notspam" : "restore", "in", role === "junk" ? "Не спам" : "Вернуть") :
         b("read", "check", "Прочитано") + (narrow ? "" : b("unread", "mail", "Непрочитано")) + b("flag", "star", "Важное") + (narrow || ds ? "" : b("snooze", "clock", "Напомнить")) + b("move", "folder", "В папку") + (narrow || ds ? "" : b("spam", "spam", "Спам"))) +
       b("del", "trash", bin ? "Насовсем" : "Удалить", "dng") + (narrow && !bin ? b("more", "more", "Ещё") : "") + "</div>";
+    bar.classList.toggle("binb", bin);
+    bar.querySelectorAll(".selo button").forEach((x) => (x.disabled = !SEL.size));
     bar.querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => {
       if (x.dataset.bk !== "more") return selAct(x.dataset.bk);
       // Узкий экран: редкие действия — в «Ещё», чтобы панель не обрезалась справа
@@ -17982,7 +17999,7 @@ async function mailsPage(fid, acc, f0) {
       m.querySelectorAll("[data-sm]").forEach((y) => (y.onclick = () => { m.close(); selAct(y.dataset.sm); }));
     }));
   };
-  const selClear = () => { SEL.clear(); lastPick = null; selUpd(); };
+  const selClear = () => { SELM = false; SEL.clear(); lastPick = null; selUpd(); };
   const pick = (r, ev) => {
     const id = r.dataset.mid; hap("s");
     if (ev && ev.shiftKey && lastPick) {
@@ -18013,7 +18030,7 @@ async function mailsPage(fid, acc, f0) {
         else if (op === "flag" || op === "unflag") rowFlag(row, op === "flag");
       });
       if (r.gone) setTimeout(head, 340);
-      ids.forEach((id) => SEL.delete(id)); selUpd();
+      ids.forEach((id) => SEL.delete(id)); if (!SEL.size) SELM = false; selUpd();
       counts();
     } catch (x) { fail(x); }
   };
@@ -18025,7 +18042,7 @@ async function mailsPage(fid, acc, f0) {
     if (op === "move") return moveSheet(null, () => null, (to) => bulk("move", to, ids));
     bulk(op, "", ids);
   };
-  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SEL.size) { ev.stopPropagation(); selClear(); } });
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (SELM || SEL.size)) { ev.stopPropagation(); selClear(); } });
   // Компьютер: рамка — потянуть мышью от кружка письма или с пустого места списка, выбираются письма под рамкой
   if (W3 && !TOUCH) box.addEventListener("mousedown", (ev) => {
     if (ev.button !== 0 || ev.shiftKey || PREVIEW) return;
@@ -18171,7 +18188,7 @@ async function mailsPage(fid, acc, f0) {
       if (op === "sub") { s.close(); return folderName("Подпапка в «" + fnm(f) + "»", "", async (v) => { const r = await call("myfolder", { op: "add", name: v, parent: f.id }); toast(r.message); m.refresh(); }); }
       if (op === "sty") { s.close(); return fstyleSheet(f, FP, (fp) => { FP = fp; FL = folderTree(ALL, FP, showHid); chips(); head(); }); }
       if (op === "rule") { s.close(); return rulesSheet(null, { act: "move", to: f.id }); }
-      if (op === "auto") { s.close(); return autoSheet(AUTO); }
+      if (op === "auto") { s.close(); return autoSheet(AUTO, autoSet); }
       if (op === "clear") { s.close(); return clearGo(f, pI); }
       if (op === "both") { s.close(); return clearBoth([f, other]); }
       s.close();
@@ -18204,17 +18221,36 @@ async function mailsPage(fid, acc, f0) {
       } catch (x) { fail(x); }
     }));
   };
+  // «Корзина» и «Спам»: строка о том, когда письма удаляются сами (срок общий для обеих папок)
+  let BINA = null, binaQ = false;
+  const autoSet = (d) => { BINA = d || 0; binLine(); };
+  const binLine = () => {
+    const f = fo(), h2 = box.querySelector("h2"), old = box.querySelector(".binau");
+    if (!h2 || !binOf(frole(f)) || Q || fAct() || !total) { if (old) old.remove(); return; }
+    const el = old || document.createElement("div"); el.className = "binau";
+    if (!old) h2.after(el);
+    if (BINA === null) {
+      el.innerHTML = '<span class="sk"></span>';
+      if (!binaQ) { binaQ = true; call0("myfolder", { op: "info", id: f.id }).then((x) => autoSet(x && x.auto)).catch(() => { const x = box.querySelector(".binau"); if (x) x.remove(); }).finally(() => { binaQ = false; }); }
+      return;
+    }
+    el.innerHTML = ic("clock") + "<span>" + (BINA ? "Старше " + BINA + " " + plural(BINA, "дня", "дней", "дней") + " удаляются сами" : "Письма лежат, пока вы их не удалите") + '</span><button type="button" class="lnk">' + (BINA ? "Изменить" : "Удалять старые") + "</button>";
+    el.querySelector("button").onclick = () => { hap("s"); autoSheet(BINA, autoSet); };
+  };
   const head = (wait) => {
+    m.classList.toggle("binp", binOf(frole(fo())));
     const f = fo(), h2 = box.querySelector("h2"); if (!h2) return;
+    if (!wait) binLine();
     // Писем ещё нет: имя папки и число из списка папок, при поиске и на вкладках числа пока не знаем
     if (wait && (Q || fAct())) { h2.innerHTML = "Ищем…"; return; }
     if (wait) total = f.total || 0;
     if (Q || fAct()) { h2.innerHTML = "Найдено " + (F.all ? "во всех папках" : "в «" + e(fnm(f)) + "»") + ": " + total; return; }
     // Телефон: имя папки уже в шапке — здесь только число писем
-    h2.innerHTML = (W3 ? e(fnm(f)) + ": " + total : '<span class="mlcnt">' + total + " " + plural(total, "письмо", "письма", "писем") + "</span>") + (frole(f) === "trash" || frole(f) === "junk" ? ' <span class="muted" style="font-weight:400;font-size:12.5px">· удаляются насовсем</span>' : "") +
+    h2.innerHTML = (W3 ? e(fnm(f)) + ": " + total : '<span class="mlcnt">' + total + " " + plural(total, "письмо", "письма", "писем") + "</span>") + (binOf(frole(f)) && total ? '<span class="bina"><button type="button" class="sec" data-bin="sel">' + ic("check") + 'Выбрать</button><button type="button" class="sec dng" data-bin="clr">' + ic("trash") + "Очистить</button></span>" : "") +
       '<button class="fopt" aria-label="Папка" title="Действия с папкой">' + ic("more") + "</button>" +
       (W3 ? '<button class="fopt flay" aria-label="Вид" title="Вид списка и письма">' + ic("cols") + "</button>" : "");
     h2.querySelector(".fopt:not(.flay)").onclick = () => fmenu(f);
+    const bs = h2.querySelector("[data-bin=sel]"); if (bs) { bs.onclick = () => { hap("s"); if (SELM) return selClear(); SELM = true; selUpd(); }; h2.querySelector("[data-bin=clr]").onclick = () => { hap("s"); clearGo(f); }; }
     const lb = h2.querySelector(".flay"); if (lb) lb.onclick = laySheet;
   };
   // Первая страница списка с прошлого раза: показываем сразу, свежая следом заменяет её, только если что-то изменилось
@@ -18247,7 +18283,7 @@ async function mailsPage(fid, acc, f0) {
           rl === "trash" ? "Удалённые письма будут лежать здесь, пока вы их не очистите." : rl === "junk" ? "Подозрительные письма будут попадать сюда, а не во «Входящие»." : "В папке «" + fnm(f) + "» пока нет писем.",
           bn ? '<button class="sec" id="eauto">' + ic("clock") + "Очищать автоматически</button>" : "", bn ? "empty-trash" : "empty-inbox") + "</div>");
         const ea = box.querySelector("#eauto");
-        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0)).catch(fail);
+        if (ea) ea.onclick = () => call("myfolder", { op: "info", id: f.id }).then((x) => autoSheet((x && x.auto) || 0, autoSet)).catch(fail);
       }
       if (!pos) st = { g: "" };
       box.insertAdjacentHTML("beforeend", mailRows(r.list, isTo(), st, { fn: fName, at: frole(fo()) !== "junk" }));
@@ -18285,7 +18321,7 @@ async function mailsPage(fid, acc, f0) {
   };
   const bind = () => bindMails(box, () => { total--; pos--; head(); }, frole(fo()), {
     fid: cur, reload: () => open(cur), into: rd,
-    sel: { active: () => SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
+    sel: { active: () => SELM || SEL.size > 0, has: (id) => SEL.has(id), ids: () => [...SEL], toggle: pick },
     drag: W3 && !TOUCH,
   }) || acts();
   // Кнопки при наведении: ответить, прочитано, в архив, удалить
@@ -18293,7 +18329,7 @@ async function mailsPage(fid, acc, f0) {
   let lastK = "";
   const open = (id) => {
     if (rd && id !== cur) { if (rd.dataset.mid && rd.close) rd.close(); else paneHome(rd); }
-    if (id !== cur) { SEL.clear(); lastPick = null; TF = ""; }
+    if (id !== cur) { SELM = false; SEL.clear(); lastPick = null; TF = ""; }
     const k = JSON.stringify([id, Q, TF, F]), again = k === lastK && !!box.querySelector(".ml[data-mid]");
     lastK = k;
     cur = id; pos = 0; gen++; busy = false;

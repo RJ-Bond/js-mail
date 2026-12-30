@@ -262,7 +262,7 @@
   if (P.get("bigbin")) R.myfolders.folders.find((x) => x.id === "f5").total = 120;
   R.myfolder = (a) => {
     const f = R.myfolders.folders.find((x) => x.id === a.id) || {}, bin = f.role === "trash" || f.role === "junk";
-    if (a.op === "info") return { n: f.total || 0, size: 12.4e6, est: false, old: iso(86400 * 40), kids: a.id === "f6" ? 1 : 0, list: [{ from: "Книжный клуб", subj: "Подборка книг на зимние каникулы", ts: iso(86400 * 2) }, { from: "Сервис доставки", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 5) }].slice(0, f.total || 0), auto: bin ? 30 : undefined };
+    if (a.op === "info") return { n: f.total || 0, size: 12.4e6, est: false, old: iso(86400 * 40), kids: a.id === "f6" ? 1 : 0, list: [{ from: "Книжный клуб", subj: "Подборка книг на зимние каникулы", ts: iso(86400 * 2) }, { from: "Сервис доставки", subj: "Ваш заказ передан курьеру", ts: iso(86400 * 5) }].slice(0, f.total || 0), auto: Number(P.get("autoc") || 0) };
     if (a.op === "clear") return { ok: true, n: f.total || 0, message: bin ? "Удалено насовсем: " + f.total : "В «Корзину»: " + f.total, back: bin ? undefined : ["m1", "m2"] };
     if (a.op === "back") return { ok: true, n: 2, message: "Вернулось писем: 2" };
     if (a.op === "auto") return { ok: true, auto: a.days, message: a.days ? "Письма старше " + a.days + " дн. будут удаляться сами" : "Автоочистка выключена" };

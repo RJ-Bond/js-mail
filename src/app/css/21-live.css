@@ -47,3 +47,15 @@
 @keyframes lrt{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .still .m3r .mrc{animation:none}
 @media (prefers-reduced-motion:reduce){.m3r .mrc{animation:none}}
+/* «Корзина» и «Спам»: выбрать, очистить и срок автоочистки — на виду */
+#mlist>h2:has(.bina){display:flex;align-items:center;gap:8px}
+.bina{display:flex;gap:6px;margin-left:auto}.bina button{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;padding:7px 11px;border-radius:11px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}.bina .ico{width:15px;height:15px;margin:0}
+.bina .dng{color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}[data-tone=dark] .bina .dng{color:#fb8199}
+.binau{display:flex;align-items:center;gap:8px;min-height:38px;margin:2px 0 6px;padding:6px 12px;border-radius:12px;background:var(--bg);font-size:13px;line-height:1.35;color:var(--mute)}
+.binau>.ico{flex:none;width:15px;height:15px;margin:0}.binau>span{flex:1;min-width:0}.binau .sk{height:12px;margin:0}.binau button{flex:none;width:auto;margin:0;padding:3px 0;background:none;box-shadow:none;color:var(--acc);font-size:13px;font-weight:600}
+.binp .mfab{display:none}
+.page:not(.full) .selb.binb{top:auto;bottom:calc(14px + env(safe-area-inset-bottom))}
+.selo button:disabled{opacity:.4}
+/* Режим «Выбрать»: пустые кружки — видно, что письма можно отмечать */
+.selc .ml:not(.pick) .avw::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--mute) 60%,var(--card))}
+.selc .ml .md{display:none!important}
