@@ -105,14 +105,26 @@ function dashDraw(s, again, wait) {
   // Под Новый год — поздравить пользователей одной кнопкой; «Не нужно» убирает до следующего года
   const nyk = String(new Date().getFullYear());
   if (festNY() === "pre" && d.people && d.people.users && sget(LS, "jsm_nygr") !== nyk) att.push({ s: 2, i: "gift", t: "Поздравить пользователей с Новым годом", h: "Сообщение в MAX в назначенное время — текст уже готов.", b: '<button data-nyg="1">Поздравить</button><button class="sec" data-nyg="0">Не нужно</button>' });
-  att.sort((a, b) => a.s - b.s);
-  const an = att.filter((x) => x.s < 2).length;
   // Обложка: здоровье сервера, одна фраза и главное действие
   const HP = healthOf(d, hl, ownDown, att.some((x) => !x.s));
+  // Плитка не нужна, если то же самое уже сказано выше: в «Что исправить» или в карточке обновлений
+  const cov = new Set(((hl && hl.sections) || []).map((x) => x.id));
+  if (ownDown.length || svDown.length) cov.add("svc");
+  if (att.some((x) => x.i === "cloud")) cov.add("bkp");
+  if ((d.upd || []).length || os.n > 0 || os.reboot || d.newv) cov.add("upd");
+  // Одна-две проблемные плитки растягивались на всю ширину почти пустыми — теперь это строки
+  const LV = lvCalc(d, HP, cov);
+  if (LV.P.length < 3) {
+    for (const o of LV.P) { const r = lvRow(o); att.push({ s: o.c === "bad" ? 1 : 2, i: o.i, t: r[0], h: r[1], b: '<button class="sec"' + o.at + ">Открыть</button>" }); }
+    if (LV.P.length) LV.cut = true;
+    LV.P = [];
+  }
+  att.sort((a, b) => a.s - b.s);
+  const an = att.filter((x) => x.s < 2).length;
   h += dashCover(d, HP, { an, wait, ts: d.health.ts, t: an === 1 ? e(att[0].t) : an ? "Требуют внимания: " + an : st[0] === "ok" ? "Всё в порядке" : e(st[2]), none: st[0] === "none" || d.health.stale ? st[3] : "" });
   if (att.length) {
     // Телефон: проблема — одной строкой с главной кнопкой справа; остальное раскрывается нажатием на строку
-    const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b + "</div>" : "") + "</div>";
+    const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b.replace(/^(<button[^>]*>)(?!<svg)/, "$1" + ic("chev", "chx")) + "</div>" : "") + "</div>";
     h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Что исправить</h2>' + att.slice(0, 4).map(ar).join("") +
       (att.length > 4 ? '<details class="attm"><summary>Ещё ' + (att.length - 4) + "</summary>" + att.slice(4).map(ar).join("") + "</details>" : "") + "</div>";
   }
@@ -139,12 +151,7 @@ function dashDraw(s, again, wait) {
     if (rq.requests.length > 3) h += '<div class="btns"><button class="sec" id="gp">Ещё ' + (rq.requests.length - 3) + " — во вкладке «Пользователи»</button></div>";
     h += "</div>";
   }
-  // Плитка не нужна, если то же самое уже сказано выше: в «Что исправить» или в карточке обновлений
-  const cov = new Set(((hl && hl.sections) || []).map((x) => x.id));
-  if (ownDown.length || svDown.length) cov.add("svc");
-  if (att.some((x) => x.i === "cloud")) cov.add("bkp");
-  if (upd.length || osOn || d.newv) cov.add("upd");
-  h += liveTiles(d, HP, cov);
+  h += liveTiles(LV);
   h += '<div class="card" id="mailcard" data-dk="mail">' + mailFlow(d) + "</div>";
   // Безопасность за сутки
   const sc = d.sec;

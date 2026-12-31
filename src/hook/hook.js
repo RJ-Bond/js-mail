@@ -173,11 +173,103 @@ function api(req, res) {
   });
 }
 
-// Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
-function upload(req, res) {
+// Большой файл ссылкой: не помещается в письмо — лежит здесь ограниченный срок, получатель скачивает его по ссылке.
+// Пишется на диск по мере приёма (в память не собирается). Предел и срок — big/conf.json (web/share.sh)
+const BIGD = SP + '/big/', bigNow = new Map();
+fs.mkdirSync(BIGD, { recursive: true, mode: 0o700 });
+// restic (--exclude-caches) такую папку в бэкап не берёт
+try { if (!fs.existsSync(BIGD + 'CACHEDIR.TAG')) fs.writeFileSync(BIGD + 'CACHEDIR.TAG', 'Signature: 8a477f597d28d172789f06886806bc55\n# JS Mail: файлы по ссылке, временные\n'); } catch (e) { /* только чтение */ }
+const bigConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(BIGD + 'conf.json', 'utf8')); } catch (e) { c = {}; } return { mb: Number.isInteger(c.mb) ? c.mb : 1024, days: c.days > 0 ? c.days : 14 }; };
+const bigMeta = (id) => { try { const m = JSON.parse(fs.readFileSync(BIGD + id + '.json', 'utf8')); return m && m.exp ? m : null; } catch (e) { return null; } };
+const bigDel = (id) => { if (!/^[a-f0-9]{40}$/.test(id)) return; for (const x of ['', '.json', '.dl', '.part']) try { fs.unlinkSync(BIGD + id + x); } catch (e) { /* уже нет */ } };
+const upUser = (req) => {
   let sid = String(req.headers['x-sid'] || '');
   if (sid.startsWith('c.')) sid = sameOrigin(req) ? ckSid(req, sid) : '';
-  const u = sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
+  return sid.startsWith('w.') ? wUser(sid) : sessUser(sid);
+};
+const upName = (req) => { let nm = ''; try { nm = decodeURIComponent(String(req.headers['x-name'] || '')); } catch (e) { nm = ''; } return nm.replace(/[\x00-\x1f\x7f/\\]/g, '_').slice(0, 120) || 'файл'; };
+function bigUp(req, res) {
+  const no = (code, t) => { req.resume(); json(res, code, { error: t }); };
+  const u = upUser(req);
+  if (!u) return no(401, 'auth');
+  const C = bigConf(), len = +req.headers['content-length'] || 0, o = u.box ? 'b:' + String(u.box).toLowerCase() : String(u.id);
+  if (!C.mb) return no(403, 'Администратор выключил большие файлы');
+  if (len <= 0) return no(411, 'Файл пустой');
+  if (len > C.mb * 1048576) return no(413, 'Файл больше ' + C.mb + ' МБ');
+  // Место одного пользователя — пять предельных файлов; на диске остаётся не меньше десятой части и 2 ГБ
+  let used = 0, cnt = 0, busy = 0;
+  try { for (const f of fs.readdirSync(BIGD)) if (/^[a-f0-9]{40}\.json$/.test(f)) { const m = bigMeta(f.slice(0, 40)); if (m && m.o === o) { used += m.s; cnt++; } } } catch (e) { /* пусто */ }
+  for (const x of bigNow.values()) { if (x.o === o) { used += x.len; cnt++; } busy += x.len; }
+  if (cnt >= 50 || used + len > 5 * C.mb * 1048576) return no(413, 'Место для больших файлов закончилось — удалите ненужные в «Профиле»');
+  if (bigNow.size >= 8) return no(503, 'Сервер занят — попробуйте через несколько минут');
+  try { const s = fs.statfsSync(BIGD); if (s.bavail * s.bsize - busy - len < Math.max(2 * 1073741824, s.blocks * s.bsize * 0.1)) return no(507, 'На сервере мало места — сообщите администратору'); } catch (e) { /* старый node */ }
+  const id = crypto.randomBytes(20).toString('hex'), f = BIGD + id, w = fs.createWriteStream(f + '.part', { mode: 0o600 });
+  let got = 0, done = false;
+  bigNow.set(id, { o, len });
+  const end = (ok) => {
+    if (done) return;
+    done = true; bigNow.delete(id);
+    if (!ok) { w.destroy(); bigDel(id); return; }
+    const now = Math.floor(Date.now() / 1000), exp = now + C.days * 86400;
+    try {
+      fs.writeFileSync(f + '.json', JSON.stringify({ o, n: upName(req), t: String(req.headers['content-type'] || '').slice(0, 140), s: got, ts: now, exp }), { mode: 0o600 });
+      fs.renameSync(f + '.part', f);
+    } catch (e) { bigDel(id); return json(res, 500, { error: 'Файл не сохранился' }); }
+    json(res, 200, { big: id, size: got, exp });
+  };
+  req.on('data', (c) => { got += c.length; if (got > len) { end(false); req.destroy(); } });
+  req.on('aborted', () => end(false));
+  req.on('close', () => { if (!req.complete) end(false); });
+  req.on('error', () => end(false));
+  w.on('error', () => { if (!done) { end(false); if (!res.headersSent) json(res, 500, { error: 'Файл не сохранился' }); } });
+  w.on('finish', () => { if (done) return; if (got === len) end(true); else { end(false); if (!res.headersSent) json(res, 400, { error: 'Файл загрузился не целиком' }); } });
+  req.pipe(w);
+}
+const fmtSz = (n, en) => { const U = en ? ['B', 'KB', 'MB', 'GB'] : ['Б', 'КБ', 'МБ', 'ГБ']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return String(i && n < 10 ? n.toFixed(1) : Math.round(n)).replace('.', en ? '.' : ',') + ' ' + U[i]; };
+const DL_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// Страница файла: имя, размер, срок и кнопка. Сам файл — только по нажатию: ссылки в письмах открывают и антивирусы почтовых служб
+function bigPage(req, res, id, m) {
+  const en = !/\b(ru|uk|be|kk)\b/i.test(String(req.headers['accept-language'] || 'ru')), b = brand(), c = (b && b.clr) || BCLR.violet, nm = hesc((b && b.name) || 'JS Mail');
+  const d = m ? new Date(m.exp * 1000).toLocaleDateString(en ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' }) : '';
+  const ext = m ? hesc((/\.([a-z0-9]{1,5})$/i.exec(m.n) || ['', ''])[1].toUpperCase()) : '';
+  send(res, m ? 200 : 410, 'text/html; charset=utf-8', `<!DOCTYPE html><html lang="${en ? 'en' : 'ru'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${m ? hesc(m.n) : en ? 'File is no longer available' : 'Файл больше недоступен'}</title><link rel="icon" href="../img/icon-192.png"><style>
+:root{--bg:#f4f4fb;--card:#fff;--tx:#151826;--mu:#5b6078;--ln:#e6e7f0}@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#181b24;--tx:#eceef5;--mu:#9aa0b4;--ln:#262a36}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:420px;text-align:center;background:var(--card);border:1px solid var(--ln);border-radius:24px;padding:32px 24px}
+.i{width:76px;height:76px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;background:linear-gradient(135deg,${c[0]},${c[1]})}
+h1{font-size:20px;line-height:1.3;margin:0 0 6px;overflow-wrap:anywhere}p{margin:0;color:var(--mu);font-size:14.5px}
+a{display:block;margin:22px 0 0;padding:15px;border-radius:16px;background:${c[0]};color:#fff;font-weight:700;text-decoration:none}a:focus-visible{outline:3px solid ${c[1]};outline-offset:3px}
+footer{margin-top:20px;font-size:13px;color:var(--mu)}</style></head><body><main><div class="i">${m ? ext || '↓' : '!'}</div>` +
+(m ? `<h1>${hesc(m.n)}</h1><p>${fmtSz(m.s, en)} · ${en ? 'available until' : 'доступен до'} ${d}</p><a href="${id}/get" rel="nofollow">${en ? 'Download' : 'Скачать'}</a><footer>${en ? 'Download only files you were expecting.' : 'Скачивайте, только если ждали этот файл.'} ${nm}</footer>`
+  : `<h1>${en ? 'File is no longer available' : 'Файл больше недоступен'}</h1><p>${en ? 'The link has expired or the sender deleted the file. Ask them to send it again.' : 'Срок ссылки закончился, или отправитель удалил файл. Попросите прислать его ещё раз.'}</p><footer>${nm}</footer>`) +
+'</main></body></html>', { 'Content-Security-Policy': DL_CSP, 'X-Robots-Tag': 'noindex' });
+}
+function bigGet(req, res, id, get) {
+  let m = bigMeta(id);
+  if (m && (m.exp * 1000 < Date.now() || !fs.existsSync(BIGD + id))) m = null;
+  if (!m || !get) return bigPage(req, res, id, m);
+  // Докачка: один диапазон (браузер продолжает прерванную загрузку)
+  let a = 0, z = m.s - 1, code = 200;
+  const r = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (r && (r[1] || r[2])) {
+    if (r[1]) { a = +r[1]; if (r[2]) z = Math.min(z, +r[2]); } else a = Math.max(0, m.s - +r[2]);
+    if (a > z) return send(res, 416, 'text/plain', '', { 'Content-Range': 'bytes */' + m.s });
+    code = 206;
+  }
+  // Тип всегда «файл»: чужая страница или картинка с кодом на нашем адресе не откроется
+  res.writeHead(code, Object.assign({}, base, { 'Content-Type': 'application/octet-stream', 'Content-Length': z - a + 1, 'Accept-Ranges': 'bytes', ETag: '"' + id + '"', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'none'",
+    'Content-Disposition': 'attachment; filename="' + m.n.replace(/[^A-Za-z0-9._-]/g, '_') + '"; filename*=UTF-8\'\'' + encodeURIComponent(m.n).replace(/['()*]/g, (x) => '%' + x.charCodeAt(0).toString(16)) }, code === 206 ? { 'Content-Range': 'bytes ' + a + '-' + z + '/' + m.s } : {}));
+  if (req.method === 'HEAD') return res.end();
+  if (!a) fs.appendFile(BIGD + id + '.dl', '.', () => null);
+  const s = fs.createReadStream(BIGD + id, { start: a, end: z });
+  s.on('error', () => res.destroy()); res.on('close', () => s.destroy());
+  s.pipe(res);
+}
+
+// Файл для вложения в письмо: лежит до отправки (не дольше 2 часов), отправить может только тот, кто загрузил
+function upload(req, res) {
+  const u = upUser(req);
   if (!u) return json(res, 401, { error: 'auth' });
   const MAXB = 25 * 1048576;
   if ((+req.headers['content-length'] || 0) > MAXB) return json(res, 413, { error: 'Файл больше 25 МБ' });
@@ -186,10 +278,7 @@ function upload(req, res) {
   if (cnt > 400) return json(res, 503, { error: 'Сервер занят — попробуйте через несколько минут' });
   body(req, MAXB, (b) => {
     if (!b.length) return json(res, 400, { error: 'Файл пустой' });
-    let nm = '';
-    try { nm = decodeURIComponent(String(req.headers['x-name'] || '')); } catch (e) { nm = ''; }
-    nm = nm.replace(/[\x00-\x1f/\\]/g, '_').slice(0, 120) || 'файл';
-    const t = crypto.randomBytes(16).toString('hex'), f = SP + '/up/' + t;
+    const nm = upName(req), t = crypto.randomBytes(16).toString('hex'), f = SP + '/up/' + t;
     fs.writeFileSync(f, b, { mode: 0o600 });
     fs.writeFileSync(f + '.meta', JSON.stringify({ o: u.box ? 'b:' + String(u.box).toLowerCase() : String(u.id), n: nm, t: String(req.headers['content-type'] || '').slice(0, 140) }), { mode: 0o600 });
     json(res, 200, { f: t, size: b.length });
@@ -228,6 +317,16 @@ setInterval(() => {
       try { if (now - fs.statSync(p).mtimeMs > ttl) fs.unlinkSync(p); } catch (e) { /* уже удалён */ }
     }
   }
+  // Файлы по ссылке: срок вышел — удаляем; брошенные загрузки — через два часа
+  try {
+    for (const x of fs.readdirSync(BIGD)) {
+      const id = x.slice(0, 40), m = /^[a-f0-9]{40}(\.json|\.part)?$/.exec(x);
+      if (!m) continue;
+      if (m[1] === '.json') { const j = bigMeta(id); if (!j || j.exp * 1000 < now) bigDel(id); }
+      else if (m[1] === '.part') { if (!bigNow.has(id) && now - fs.statSync(BIGD + x).mtimeMs > 7200e3) bigDel(id); }
+      else if (!fs.existsSync(BIGD + id + '.json') && now - fs.statSync(BIGD + x).mtimeMs > 7200e3) bigDel(id);
+    }
+  } catch (e) { /* папки нет */ }
   for (const [k, s] of sessions) if (s.exp < now) sessions.delete(k);
   for (const [k, v] of fails) if (now - v.t > 600e3) fails.delete(k);
   for (const [k, v] of pres) if (now - v.t > 600e3) pres.delete(k);
@@ -289,18 +388,24 @@ function ico(res, dom) {
   });
 }
 
-// Пуш-уведомления администратору (Web Push, RFC 8291/8292): сервер кладёт файл в push-out,
+// Уведомления в браузеры: письма пользователям и сообщения администратору (Web Push, RFC 8291/8292): сервер кладёт файл в push-out,
 // здесь он шифруется для каждого подписанного браузера и отправляется его службе пушей
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pubLookup = (h, o, cb) => dns.lookup(h, { all: true }, (e, as) => {
+  if (e) return cb(e);
+  if (!as.length || as.some((x) => !ipPublic(x.address))) return cb(new Error('внутренний адрес'));
+  return o && o.all ? cb(null, as) : cb(null, as[0].address, as[0].family);
+});
 function vapidJwt(aud, sub, key) {
   const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), p = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1e3) + 12 * 3600, sub }));
   const sig = crypto.sign('sha256', Buffer.from(h + '.' + p), { key, dsaEncoding: 'ieee-p1363' });
   return h + '.' + p + '.' + b64u(sig);
 }
-function pushOne(sub, payload, key, pub, subj, file) {
+function pushOne(sub, payload, key, pub, subj, file, quiet) {
   try {
     const u = new URL(sub.endpoint);
-    if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(u.hostname)) return;
+    // Адрес службы пушей приносит браузер пользователя: только https на обычном порту и только публичные IP
+    if (u.protocol !== 'https:' || u.port || net.isIP(u.hostname.replace(/^\[|\]$/g, ''))) return;
     const ua = Buffer.from(sub.keys.p256dh, 'base64'), auth = Buffer.from(sub.keys.auth, 'base64');
     const ec = crypto.createECDH('prime256v1'); ec.generateKeys();
     const as = ec.getPublicKey(), shared = ec.computeSecret(ua), salt = crypto.randomBytes(16);
@@ -311,7 +416,7 @@ function pushOne(sub, payload, key, pub, subj, file) {
     const ct = Buffer.concat([c.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), c.final(), c.getAuthTag()]);
     const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
     const body = Buffer.concat([salt, rs, Buffer.from([as.length]), as, ct]);
-    const rq = https.request(u, { method: 'POST', timeout: 15e3, headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+    const rq = https.request(u, { method: 'POST', timeout: 15e3, lookup: pubLookup, headers: { TTL: '86400', Urgency: quiet ? 'low' : 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
       'Content-Length': body.length, Authorization: 'vapid t=' + vapidJwt(u.origin, subj, key) + ', k=' + pub } }, (r) => {
       r.resume();
       // Подписка больше не действует (браузер отписался) — забываем её
@@ -336,8 +441,10 @@ setInterval(() => {
     try { m = JSON.parse(fs.readFileSync(SP + '/push-out/' + f, 'utf8')); } catch (e) { /* испорчен */ }
     try { fs.unlinkSync(SP + '/push-out/' + f); } catch (e) { /* уже удалён */ }
     if (!m || !key) continue;
-    const pl = JSON.stringify({ title: String(m.title || (brand() || {}).name || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP) });
-    for (const [file, s] of subs) if (s && s.endpoint && s.keys) pushOne(s, pl, key, pub, String(m.sub || 'mailto:postmaster@localhost'), file);
+    const pl = JSON.stringify({ title: String(m.title || (brand() || {}).name || 'JS Mail').slice(0, 120), body: String(m.body || '').slice(0, 300), url: String(m.url || APP), tag: String(m.tag || '').slice(0, 80), quiet: !!m.quiet });
+    // Каждому своё: администратору — «adm», владельцу ящика — «b:ящик». Подписки прежних версий (без поля adm) — администраторские
+    const to = String(m.to || ''), mine = (s) => (to === 'adm' ? s.adm === true || s.adm === undefined : to.startsWith('b:') && !!s.box && to === 'b:' + s.box);
+    for (const [file, s] of subs) if (s && s.endpoint && s.keys && mine(s)) pushOne(s, pl, key, pub, String(m.sub || 'mailto:postmaster@localhost'), file, !!m.quiet);
   }
 }, 4e3);
 
@@ -417,7 +524,7 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
-  e.waitUntil(self.registration.showNotification(d.title || 'JS Mail', { body: d.body || '', icon: APP + 'img/icon-192.png', badge: APP + 'img/icon-192.png', tag: 'jsm-srv-' + Date.now(), data: { u: d.url || APP } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'JS Mail', { body: d.body || '', icon: APP + 'img/icon-192.png', badge: APP + 'img/icon-192.png', tag: d.tag || 'jsm-srv-' + Date.now(), silent: !!d.quiet, data: { u: d.url || APP } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
@@ -466,7 +573,7 @@ const scriptHashes = (html) => { const h = [], re = /<script>([\s\S]*?)<\/script
 const cspFor = (html) => "default-src 'self'; script-src 'self' " + scriptHashes(html) + " https://st.max.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const STATUS_CSP = cspFor(STATUS_PAGE);
 
-http.createServer((req, res) => {
+const SRV = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (req.method === 'POST' && url === HOOK) {
     if (!same(req.headers['x-max-bot-api-secret'], SECRET)) { req.resume(); return json(res, 404, {}); }
@@ -508,6 +615,9 @@ http.createServer((req, res) => {
     }
     if (req.method === 'POST' && rest === 'api') return api(req, res);
     if (req.method === 'POST' && rest === 'up') return upload(req, res);
+    if (req.method === 'POST' && rest === 'big') return bigUp(req, res);
+    const bg = /^d\/([a-f0-9]{40})(\/get)?$/.exec(rest);
+    if (bg && (req.method === 'GET' || req.method === 'HEAD')) return bigGet(req, res, bg[1], !!bg[2]);
     if (req.method === 'GET' && rest.startsWith('f/')) return file(res, rest.slice(2));
     // Значок приложения — свой, если администратор загрузил логотип
     const bi = req.method === 'GET' && /^img\/(icon-(?:192|512|mask|apple)\.png)$/.exec(rest), bb = bi && brand();
@@ -551,4 +661,7 @@ http.createServer((req, res) => {
   }
   req.resume();
   text(res, 404, 'Not found');
-}).listen(+process.env.JSM_PORT || 8099);
+});
+// Большой файл по медленной связи грузится дольше пяти минут — обычного предела node
+SRV.requestTimeout = 7200e3;
+SRV.listen(+process.env.JSM_PORT || 8099);

@@ -27,6 +27,8 @@ web_act_mail() {
       if [[ -r "$sf" ]] && (( $(awk -v t=$(( now - 3600 )) '$1 > t' "$sf" | wc -l) >= 40 )); then werr "Слишком много писем за час — подождите немного"; return; fi
       MS_NAME="$nm" MS_UID="$uid" MS_OWN="$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" \
         mb_mail_send "$box" "$args" || { werr "$MS_ERR"; return; }
+      # Большие файлы ссылкой хранятся полный срок с момента отправки
+      big_extend "$args" "$own" "$uid" "$(jq -r '.at // 0 | tonumber? // 0 | floor' <<<"$args")" || true
       # Письмо из черновика: черновик больше не нужен
       a=$(jq -r '.did // ""' <<<"$args"); [[ -z "$a" ]] || draft_drop "$(mb_resolve "$box")" "$a"
       # Файлы с устройства ушли с письмом — с сервера их можно убрать
@@ -34,6 +36,7 @@ web_act_mail() {
       { [[ -r "$sf" ]] && awk -v t=$(( now - 3600 )) '$1 > t' "$sf"; echo "$now"; } >"$sf.tmp" && mv -f "$sf.tmp" "$sf"
       if [[ -n "$MS_SCHED" ]]; then jq -cn --arg i "$MS_SCHED" --argjson at "$(jq -r '.at | floor' <<<"$args")" '{ok: true, sched: $i, at: $at}'
       else jq -cn '{ok: true, message: "Письмо отправлено"}'; fi ;;
+    mybig) web_big "$args" "$own" "$uid" ;;
     mydraft) MS_OWN="$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" web_draft "$box" "$args" ;;
     myrules) web_rules "$box" ;;
     mybulk) web_bulk "$box" "$args" ;;

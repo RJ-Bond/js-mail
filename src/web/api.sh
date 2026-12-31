@@ -113,7 +113,7 @@ web_date() {
   else printf "%($f)T\n" "$t"; fi
 }
 web_serve() {
-  local ev
+  local ev ptick=0
   date() { web_date "$@"; }
   mkdir -p "$HOOK_DIR/req" "$HOOK_DIR/resp"
   if command -v inotifywait >/dev/null 2>&1; then
@@ -123,9 +123,14 @@ web_serve() {
   while :; do
     load_env >/dev/null 2>&1 || true
     web_handle
+    # Раз в минуту — уведомления о новых письмах в браузеры; отдельно, запросы панели их не ждут
+    if (( EPOCHSECONDS - ptick >= 60 )); then
+      ptick=$EPOCHSECONDS
+      ( flock -n 8 || exit 0; push_tick ) 8>"$BASE_DIR/push.lock" >/dev/null 2>&1 &
+    fi
     if [[ -n "${IW_PID:-}" ]] && kill -0 "$IW_PID" 2>/dev/null; then
       # Событие — новый запрос; остальные события пачки выбираем: web_handle и так возьмёт все файлы
-      read -r -t 60 ev <&"${IW[0]}" || true
+      read -r -t 30 ev <&"${IW[0]}" || true
       while read -r -t 0 <&"${IW[0]}" && read -r -t 1 ev <&"${IW[0]}"; do :; done
     else
       sleep 0.1
@@ -182,7 +187,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|big|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -213,6 +218,7 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_news:sched) echo "запланирована новость" ;; adm_news:unsched) echo "отменена запланированная новость" ;; adm_news:add) echo "опубликована новость" ;; adm_news:edit) echo "изменена новость" ;; adm_news:del) echo "удалена новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создано приглашение" ;; adm_invdel) echo "удалено приглашение" ;;
     adm_linkme) echo "привязан свой ящик" ;; adm_unlink) echo "отвязан пользователь MAX" ;; adm_userdel) echo "удалён пользователь MAX вместе с ящиками" ;; adm_job) echo "запущена задача" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапущен контейнер" ;; adm_shared) echo "изменён общий ящик" ;; adm_sigtpl) echo "изменён шаблон подписи" ;; adm_monitor) echo "настроен сторож" ;; adm_status) echo "изменена страница состояния" ;; adm_domq) echo "изменены размеры ящиков домена" ;; adm_queue:retry) echo "повторена отправка из очереди" ;; adm_queue:del) echo "убрано письмо из очереди" ;;
+    adm_big:set) echo "изменён предел больших файлов" ;;
     adm_mua*) echo "указана почтовая программа" ;;
     adm_ips:unban) echo "разблокирован IP" ;; adm_ips:block) echo "заблокирован IP" ;; adm_ips:allow) echo "добавлен свой IP" ;; adm_ips:unallow) echo "убран свой IP" ;;
     adm_restore:start) echo "восстановлен ящик из бэкапа" ;; adm_bulk:del) echo "удалены ящики списком" ;; adm_bulk:msg) echo "отправлено письмо ящикам" ;; adm_bulk:import) echo "созданы ящики из CSV" ;;
@@ -372,7 +378,7 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     valid_email "$a" && [[ -n "$(mb_resolve "$a")" ]] || { werr "Ящика нет"; return; }
     web_profile "$act" "$a" "" "" '{}'; return
   fi
-  if [[ -n "$wbox" && "$act" =~ ^(mywatch|mywprefs)$ ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
+  if [[ -n "$wbox" && "$act" == mywatch ]]; then werr "Уведомления приходят в MAX — войдите через MAX, чтобы их включить"; return; fi
   local -a WEB_A=()
   web_act_info "$act" && [[ "${WEB_A[2]}" != - ]] || { werr "Неизвестное действие"; return; }
   case "${WEB_A[0]}" in

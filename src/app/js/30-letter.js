@@ -236,6 +236,7 @@ function mailNarrow(d) {
 function mailFrame(box, html, cids, fe) {
   let imgs = imgOk(fe);
   const draw = () => {
+    box.dataset.imgs = imgs ? "1" : "";
     const c = mailClean(html, imgs, cids, isDark() && PREF.mlight !== "1" && box.dataset.light !== "1");
     box.innerHTML =
       (c.hid && !imgs
@@ -463,6 +464,8 @@ async function mailPage(id, hk) {
   }
   if (sk && sk.gone()) return;
   if (into && into.dataset.mid !== id) return;
+  const at0 = Date.now();
+  m.id0 = id;
   BC.seen(id);
   if (hk.seen) hk.seen();
   const body = m.text && /\S/.test(m.text) ? m.text : html2text(m.html);
@@ -743,6 +746,7 @@ async function mailPage(id, hk) {
   pg.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = () => doRp(b.dataset.rp)));
   const hb = pg.querySelector("#mhtml");
   if (hb) mailFrame(hb, m.html, m.cids || {}, m.fe || "");
+  pg.mprint = () => mailPrint(m, body0, hb ? hb.dataset.imgs === "1" : true, at0).catch(fail);
   // Соседние письма списка: стрелки в шапке, J/K, на телефоне — свайп по письму
   const go = (d) => {
     const r = sib(d);
@@ -873,6 +877,17 @@ async function mailPage(id, hk) {
     }
   };
   pg.querySelectorAll("[data-op]").forEach((b) => (b.onclick = () => doOp(b.dataset.op, b)));
+  // Клавиши у открытого письма — те же, что в меню
+  pg.mop = (op) => {
+    if (op === "flag") {
+      const b = pg.querySelector("#mstar");
+      if (b) b.click();
+      return !!b;
+    }
+    if (!acts.some((a) => a[0] === op)) return false;
+    doOp(op, null);
+    return true;
+  };
   // «Ещё»: на телефоне — действия, не уместившиеся внизу; адресная книга, блокировка, правило, светлое письмо
   const moreMenu = () => {
     const fe = (m.fe || "").toLowerCase(),
@@ -880,6 +895,7 @@ async function mailPage(id, hk) {
     const hb2 = pg.querySelector("#mhtml");
     const it = rest
       .map((x) => [x[0] + ":" + x[1], x[2], x[3]])
+      .concat(INMAX() ? [] : [["print", "print", "Печать или PDF"]])
       .concat(fe ? [["book", "user", "В адресную книгу"]] : [])
       .concat(
         fe && !["sent", "drafts"].includes(m.role)
@@ -890,14 +906,11 @@ async function mailPage(id, hk) {
           : [],
       )
       .concat(hb2 && isDark() && PREF.mlight !== "1" ? [["light", "sun", hb2.dataset.light === "1" ? "Тёмное письмо" : "Светлое письмо"]] : []);
-    const s = sheet(
-      '<div class="mmh"><b>' +
-        e(m.subj || "(без темы)") +
-        '</b><div class="muted">' +
-        e(m.from || "") +
-        '</div></div><div class="mmenu">' +
-        it.map((x) => '<button data-mx="' + x[0] + '"' + (x[0] === "op:del" ? ' class="dng"' : "") + ">" + ic(x[1]) + e(x[2]) + "</button>").join("") +
-        "</div>",
+    const dzk = (x) => ["op:spam", "block", "op:del"].indexOf(x[0]),
+      row = (x) => mItem("mx", x[0], x[1], e(x[2]), x[0].replace(/^(op|rp):/, ""), x[0] === "op:del" ? "dng" : "");
+    const dz = it.filter((x) => dzk(x) >= 0).sort((a, b) => dzk(a) - dzk(b));
+    const s = menuSheet(
+      '<div class="mmh"><b>' + e(m.subj || "(без темы)") + '</b><div class="muted">' + e(m.from || "") + '</div></div><div class="mmenu">' + it.filter((x) => dzk(x) < 0).map(row).join("") + (dz.length ? "<hr>" : "") + dz.map(row).join("") + "</div>",
     );
     s.querySelectorAll("[data-mx]").forEach(
       (b) =>
@@ -906,6 +919,7 @@ async function mailPage(id, hk) {
           s.close();
           if (op.startsWith("rp:")) return doRp(op.slice(3));
           if (op.startsWith("op:")) return doOp(op.slice(3), null);
+          if (op === "print") return pg.mprint();
           if (op === "book") return bookSheet({ e: fe, n: nm });
           if (op === "rule") return rulesSheet(null, { kind: "from", v: fe });
           if (op === "block")
@@ -1259,6 +1273,7 @@ function dayGrp(iso) {
 }
 function mailRows(list, to, st, o) {
   st = st || { g: "" };
+  avSpread(list.filter((x) => !x.dsn).map((x) => (to ? x.te || x.to : x.fe || x.from)));
   return list
     .map((x) => {
       const g = dayGrp(x.ts);

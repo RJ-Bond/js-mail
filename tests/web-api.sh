@@ -102,6 +102,27 @@ r=$(jq -cn --arg r " \"=?utf-8?B?$(b6 'Отдел профессионал')?="$
 check "имя отправителя по частям — без лишних пробелов" '[.methodResponses[0][1].list[].from[0].name] == ["Отдел профессионального обучения", "Анна Петрова"]' "$r"
 r=$(api myspace); check "место по папкам" '(.list | length > 0) and (.list[0].size > 0)' "$r"
 
+# Большие файлы ссылкой: список, срок продлевается при отправке, чужой файл не удалить
+BF=$(printf 'jsmt-big' | sha256sum | cut -c1-40); BG=$(printf 'jsmt-alien' | sha256sum | cut -c1-40); NW=$(date +%s)
+mkdir -p "$BIG_DIR"; echo test >"$BIG_DIR/$BF"; echo test >"$BIG_DIR/$BG"; printf 'xx' >"$BIG_DIR/$BF.dl"
+jq -cn --arg o "b:$A" --argjson n "$NW" '{o: $o, n: "jsmt.zip", t: "application/zip", s: 5, ts: $n, exp: ($n + 600)}' >"$BIG_DIR/$BF.json"
+jq -cn --argjson n "$NW" '{o: "b:alien@example.org", n: "x.zip", t: "application/zip", s: 5, ts: $n, exp: ($n + 600)}' >"$BIG_DIR/$BG.json"
+r=$(api mybig); check "большие файлы: только свои, со счётчиком" "([.list[] | select(.id == \"$BF\" and .dl == 2)] | length == 1) and ([.list[] | select(.id == \"$BG\")] | length == 0)" "$r"
+big_extend "{\"html\": \"https://mail.example.org/js-mail-app/d/$BF\"}" "$A" "" 0; check "срок файла считается от отправки" ".exp > $(( NW + 86400 * 13 ))" "$(cat "$BIG_DIR/$BF.json")"
+r=$(api mybig "{\"op\": \"del\", \"id\": \"$BG\"}"); check "чужой файл не удаляется" '.error != null' "$r"
+r=$(api mybig '{"op": "del", "id": "../../etc/passwd"}'); check "код файла проверяется" '.error != null' "$r"
+r=$(api mybig "{\"op\": \"del\", \"id\": \"$BF\"}"); check "свой файл удалён" '.ok == true' "$r"
+x=1; [[ ! -e "$BIG_DIR/$BF" && ! -e "$BIG_DIR/$BF.dl" && -e "$BIG_DIR/$BG" ]] || x=0; check "с диска — только свой" '. == 1' "$x"
+big_rm "$BG"
+# Уведомления на устройстве: включить, проверить, выключить
+PS='{"endpoint": "https://push.example.net/jsmt-test", "keys": {"p256dh": "'"$(printf 'A%.0s' {1..87})"'", "auth": "'"$(printf 'B%.0s' {1..22})"'"}}'
+r=$(api mypush '{"op": "vapid"}'); check "пуш: ключ сервера" '.key | test("^[A-Za-z0-9_-]{80,}$")' "$r"
+r=$(api mypush "{\"op\": \"sub\", \"sub\": $PS}"); check "пуш: включён" '.ok == true' "$r"
+r=$(api mypush "{\"op\": \"st\", \"sub\": $PS}"); check "пуш: сервер помнит" '.on == true' "$r"
+r=$(api mypush "{\"op\": \"unsub\", \"sub\": $PS}"); check "пуш: выключен" '(.ok == true) and (.left == false)' "$r"
+r=$(api mypush "{\"op\": \"st\", \"sub\": $PS}"); check "пуш: забыт" '.on == false' "$r"
+r=$(api mypush '{"op": "sub", "sub": {"endpoint": "http://127.0.0.1/x"}}'); check "пуш: чужой адрес не принимается" '.error != null' "$r"
+
 # Администратор: отчёт за месяц и журнал действий
 U=4242; export MAX_ADMINS="$U"
 qa() { jq -cn --arg u "$U" --arg a "$1" --argjson x "${2:-{\}}" '{uid: $u, name: "CI Admin", action: $a, args: $x}'; }

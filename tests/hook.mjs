@@ -125,6 +125,37 @@ try {
     const out = await (await post({ sid: "c.wrong", action: "mymails", _h: r3._h }, { Cookie: ck })).json();
     check("чужой вход отпечатком ничего не узнаёт", out.error === "auth", JSON.stringify(out));
   }
+  // Большие файлы ссылкой: приём только вошедшим, предел, страница, скачивание целиком и с середины
+  {
+    const l = await post({ pre: "wlogin", args: { pass: "good" } }), ck = (l.headers.get("set-cookie") || "").split(";")[0], sid = (await l.json()).wsid;
+    const up = (b, h) => fetch(base + "big", { method: "POST", headers: { "X-Sid": sid, Cookie: ck, "X-Name": encodeURIComponent('План <b>"дома".pdf'), "Content-Type": "text/html", ...(h || {}) }, body: b });
+    const D = path.join(sp, "big"), conf = (mb) => fs.writeFileSync(path.join(D, "conf.json"), JSON.stringify({ mb, days: 14 }));
+    const data = crypto.randomBytes(3 * 1048576);
+    conf(4);
+    const a0 = await up(data, { "X-Sid": "c.wrong" });
+    check("большой файл: без входа не принимается", a0.status === 401);
+    const a1 = await up(Buffer.alloc(5 * 1048576)).catch(() => ({ status: 413 }));
+    check("большой файл: больше предела — отказ", a1.status === 413);
+    const a2 = await up(data), j = await a2.json();
+    check("большой файл: принят", a2.status === 200 && /^[a-f0-9]{40}$/.test(j.big || "") && j.size === data.length && j.exp > Date.now() / 1000 + 13 * 86400, JSON.stringify(j));
+    const m = JSON.parse(fs.readFileSync(path.join(D, j.big + ".json"), "utf8"));
+    check("большой файл: владелец — ящик", m.o === "b:user@example.org" && !fs.readdirSync(D).some((x) => x.endsWith(".part")));
+    const p = await fetch(base + "d/" + j.big), t = await p.text();
+    check("страница файла: имя безопасно, скриптов нет", p.status === 200 && t.includes("План &#60;b&#62;") && !/<script|<b>"/.test(t) && /default-src 'none'/.test(p.headers.get("content-security-policy")));
+    const g = await fetch(base + "d/" + j.big + "/get"), gb = Buffer.from(await g.arrayBuffer());
+    check("файл скачивается целиком и только как файл", gb.equals(data) && g.headers.get("content-type") === "application/octet-stream" && /^attachment/.test(g.headers.get("content-disposition")) && g.headers.get("x-content-type-options") === "nosniff");
+    const r = await fetch(base + "d/" + j.big + "/get", { headers: { Range: "bytes=1048576-" } }), rb = Buffer.from(await r.arrayBuffer());
+    check("докачка с середины", r.status === 206 && rb.equals(data.subarray(1048576)) && r.headers.get("content-range") === "bytes 1048576-" + (data.length - 1) + "/" + data.length);
+    check("неверный диапазон — 416", (await fetch(base + "d/" + j.big + "/get", { headers: { Range: "bytes=99999999-" } })).status === 416);
+    check("скачивание посчитано один раз", fs.statSync(path.join(D, j.big + ".dl")).size === 1);
+    fs.writeFileSync(path.join(D, j.big + ".json"), JSON.stringify({ ...m, exp: 1000 }));
+    const x = await fetch(base + "d/" + j.big + "/get");
+    check("срок вышел — файла нет", x.status === 410 && !(await x.text()).includes("/get"));
+    check("чужой код — 410 без подробностей", (await fetch(base + "d/" + "a".repeat(40))).status === 410);
+    conf(0);
+    check("выключено администратором — отказ", (await up(Buffer.from("x"))).status === 403);
+    check("папка не попадает в бэкап", /^Signature: 8a477f597d28d172789f06886806bc55/.test(fs.readFileSync(path.join(D, "CACHEDIR.TAG"), "utf8")));
+  }
   // Свой бренд: название, логотип и цвет подставлены в настоящую страницу, скрипты по-прежнему разрешены по отпечатку
   {
     const get = async (u, h) => { const r = await fetch(base + u, { headers: h || {} }); return { r, t: await r.text() }; };

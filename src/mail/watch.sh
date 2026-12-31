@@ -23,6 +23,15 @@ mailwatch_kb() { # КЛЮЧ АДРЕС ID_ПИСЬМА ОТКРЫТЬ(ссылк
   fi
   kb "${r[@]}"
 }
+# Письма, пришедшие в папку после момента LAST: «время от тема начало адрес id рассылка» через \x1f, старые первыми
+mailwatch_new() { # ACCOUNT_ID ПАПКА LAST
+  local r
+  r=$(jm "$(jq -cn --arg a "$1" --arg b "$2" --arg t "$3" '[
+      ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
+      ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["id", "from", "subject", "preview", "receivedAt", "header:List-Unsubscribe:asText", "header:List-Id:asText", "header:Precedence:asText"]}, "1"]]')" 2>/dev/null) || return 1
+  jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // "" | gsub("[\u001f\n]"; " ")), ((.preview // "") | gsub("[\t\n\u001f]+"; " ")), ((.from // [])[0].email // "" | ascii_downcase), .id,
+      (if ((.["header:List-Unsubscribe:asText"] // "") != "" or (.["header:List-Id:asText"] // "") != "" or ((.["header:Precedence:asText"] // "") | test("bulk|list|junk"; "i"))) then "1" else "0" end)] | join("\u001f")' <<<"$r" 2>/dev/null || true
+}
 mailwatch_tick() {
   local key a dest id box last now r cnt sent from subj prev rt targets t fe wq wpv wfr wpp blk mid bu="" op QTZ=""
   targets=$(mailwatch_targets)
@@ -41,9 +50,7 @@ mailwatch_tick() {
       [[ -n "$box" ]] || continue
       last="$now"
     fi
-    r=$(jm "$(jq -cn --arg a "$id" --arg b "$box" --arg t "$last" '[
-        ["Email/query", {accountId: $a, filter: {inMailbox: $b, after: $t}, sort: [{property: "receivedAt", isAscending: true}], limit: 10}, "0"],
-        ["Email/get", {accountId: $a, "#ids": {resultOf: "0", name: "Email/query", path: "/ids"}, properties: ["id", "from", "subject", "preview", "receivedAt", "header:List-Unsubscribe:asText", "header:List-Id:asText", "header:Precedence:asText"]}, "1"]]')" 2>/dev/null) || continue
+    r=$(mailwatch_new "$id" "$box" "$last") || continue
     # Свои настройки пользователя MAX: тихие часы, начало письма, только от
     wq=""; wpv=1; wfr=""; wpp=""; QTZ=""
     if [[ "$key" == u* ]]; then IFS=$'\x1f' read -r _ wq wpv wfr _ wpp _ < <(tsv_get "$WP_FILE" 1 "${key#u}" 2>/dev/null | tr '\t' '\037'; echo) || true; QTZ=$(prof_tz "$a"); fi
@@ -67,8 +74,7 @@ mailwatch_tick() {
       if [[ "$wpv" == "0" ]]; then t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>")
       else t=$(mx_msg "📩" "Новое письмо · $a" "👤 $(h "$from")" "📝 <b>$(h "${subj:-без темы}")</b>" "" "<i>$(h "${prev:0:300}")</i>"); fi
       mailwatch_send "$dest" "$t" "$wq" "$(mailwatch_kb "$key" "$a" "$mid" "$op" mail)"
-    done < <(jq -r '.methodResponses[1][1].list[]? | [.receivedAt, ((.from // [])[0] | if . then ((.name // "") + " <" + .email + ">") else "?" end), (.subject // "" | gsub("[\u001f\n]"; " ")), ((.preview // "") | gsub("[\t\n\u001f]+"; " ")), ((.from // [])[0].email // "" | ascii_downcase), .id,
-        (if ((.["header:List-Unsubscribe:asText"] // "") != "" or (.["header:List-Id:asText"] // "") != "" or ((.["header:Precedence:asText"] // "") | test("bulk|list|junk"; "i"))) then "1" else "0" end)] | join("\u001f")' <<<"$r")
+    done <<<"$r"
     (( sent <= 5 )) || mailwatch_send "$dest" "$(mx_msg "📩" "Ещё писем в $a: $(( sent - 5 ))")" "$wq"
     { awk -v a="$key" '$1 != a' "$WATCH_STATE"; printf '%s %s %s %s\n' "$key" "$id" "$box" "$last"; } >"$WATCH_STATE.tmp"
     mv "$WATCH_STATE.tmp" "$WATCH_STATE"

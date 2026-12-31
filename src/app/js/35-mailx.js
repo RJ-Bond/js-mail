@@ -42,7 +42,7 @@ async function mailsPage(fid, acc, f0) {
           SK.mlist(6) +
           '</div><button class="mfab" id="mnew" aria-label="Написать письмо">' +
           ic("pen") +
-          "<span>Написать</span></button>",
+          "</button>",
         "Почта",
       );
   if (W3) {
@@ -65,7 +65,7 @@ async function mailsPage(fid, acc, f0) {
     SHC = c;
   });
   m.querySelector("#mnew").onclick = () => compose({ acc: acc0 });
-  // Телефон: листаем вниз — «Написать» сжимается до кружка и не закрывает письма, вверх — снова с подписью
+  // Телефон: «Написать» — кружок; листаем вниз — уезжает и не закрывает письма, вверх — возвращается
   if (!W3) {
     let y0 = 0;
     m.addEventListener(
@@ -295,15 +295,7 @@ async function mailsPage(fid, acc, f0) {
                   ["spam", "spam", "В спам"],
                 ],
           );
-          const m = sheet(
-            "<h3>" +
-              SEL.size +
-              " " +
-              plural(SEL.size, "письмо", "письма", "писем") +
-              '</h3><div class="mmenu">' +
-              R.map((y) => '<button data-sm="' + y[0] + '">' + ic(y[1]) + y[2] + "</button>").join("") +
-              "</div>",
-          );
+          const m = menuSheet("<h3>" + SEL.size + " " + plural(SEL.size, "письмо", "письма", "писем") + '</h3><div class="mmenu">' + R.map((y) => mItem("sm", y[0], y[1], y[2], y[0])).join("") + "</div>");
           m.querySelectorAll("[data-sm]").forEach(
             (y) =>
               (y.onclick = () => {
@@ -672,7 +664,7 @@ async function mailsPage(fid, acc, f0) {
     if (!it.length && !dz.length) return;
     const col = fColor(f, FP) || { inbox: "#3b82f6", sent: "#10b981", drafts: "#94a3b8", trash: "#ef4444", junk: "#f59e0b", archive: "#8b5cf6" }[role] || "var(--acc)";
     const btn = (x, dng) => '<button class="' + (dng ? "dng" : "") + '" data-fo="' + x[0] + '">' + ic(x[1]) + '<span class="t"><b>' + x[2] + "</b><small>" + x[3] + "</small></span></button>";
-    const s = sheet(
+    const s = menuSheet(
       '<div class="fmh" style="--fc:' +
         col +
         '"><span class="fmi">' +
@@ -1047,12 +1039,12 @@ async function mailsPage(fid, acc, f0) {
         drag: W3 && !TOUCH,
       },
     ) || acts();
-  // Кнопки при наведении: ответить, прочитано, в архив, удалить
+  // Кнопки при наведении: ответить, прочитано, отложить, в архив, удалить; в «Спаме» и «Корзине» — вернуть и удалить
   const acts = () => {
-    if (W3 && !TOUCH && !["trash", "junk", "sent", "drafts"].includes(frole(fo())))
+    if (W3 && !TOUCH)
       rowActs(
         box,
-        { folders: ALL },
+        { folders: ALL, role: frole(fo()) },
         () => open(cur),
         () => {
           total--;
@@ -1565,7 +1557,7 @@ async function mailsPage(fid, acc, f0) {
       ["nop", "mail", "Письмо на месте списка", "Письмо открывается крупно, назад — стрелкой или Esc"],
       ["cmp", "list", "Компактный список", "Одна строка на письмо, больше писем на экране"],
     ];
-    const s = sheet(
+    const s = menuSheet(
       "<h3>" +
         ic("cols") +
         ' Вид почты</h3><div class="mmenu lays">' +
@@ -1640,7 +1632,7 @@ async function mailsPage(fid, acc, f0) {
           '<div id="mhw"></div><div id="mha"></div>' +
           (TOUCH
             ? ""
-            : '<details class="mkeys"><summary title="Быстрые клавиши">?</summary><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></details>') +
+            : '<details class="mkeys"><summary title="Быстрые клавиши">?</summary><b>Клавиши</b><div><kbd>/</kbd><span>поиск</span></div><div><kbd>J</kbd><kbd>K</kbd><span>следующее и предыдущее письмо</span></div><div><kbd>C</kbd><span>новое письмо</span></div><div><kbd>R</kbd><span>ответить</span></div><div><kbd>S</kbd><span>важное</span></div><div><kbd>U</kbd><span>непрочитанным</span></div><div><kbd>H</kbd><span>напомнить позже</span></div><div><kbd>V</kbd><span>в папку</span></div><div><kbd>Del</kbd><span>удалить</span></div><div><kbd>Ctrl</kbd><span>+ щелчок — выбрать несколько</span></div><div><kbd>Esc</kbd><span>закрыть письмо, снять выбор</span></div></details>') +
           "</div>";
       // Обновились только счётчики — без повторного «проявления»; ничего не изменилось — не трогаем
       if (was && rd.jsh === hh) return;
@@ -1671,9 +1663,14 @@ async function mailsPage(fid, acc, f0) {
       // «Ждут ответа» и ближайшие события; письма, которые и так видны в списке слева, не повторяем
       const both = () => {
         if (!WAIT) return;
-        lst("#mhw", WAIT.slice(0, 5), ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + "</span>");
+        const H = rd.querySelector(".mhome"),
+          soon = soonHtml(CAL);
+        // Есть что показать — сводка на всю высоту экрана; пусто — короткая подсказка по центру
+        H.classList.toggle("full", !!(WAIT.length || soon));
+        H.classList.toggle("duo", !!(WAIT.length && soon));
+        lst("#mhw", WAIT.slice(0, Math.max(5, Math.min(14, Math.floor((window.innerHeight - 330) / 64)))), ic("reply") + ' Ждут ответа <span class="pill warn">' + WAIT.length + "</span>");
         const w = rd.querySelector("#mha"),
-          x = soonHtml(CAL);
+          x = soon;
         if (w && w.jsh !== x) {
           w.jsh = x;
           w.innerHTML = x;
@@ -1737,6 +1734,7 @@ async function mailsPage(fid, acc, f0) {
     };
     if (!rd.dataset.mid) paneHome(rd);
   }
+  const MOPK = { KeyU: "unread", KeyV: "move", KeyS: "flag", KeyH: "snooze", "Shift+Digit1": "spam", Delete: "del" };
   // Клавиши (компьютер): / — поиск, J/K — соседние письма, C — новое, R — ответить
   if (W3)
     m.addEventListener("keydown", (ev) => {
@@ -1764,6 +1762,10 @@ async function mailsPage(fid, acc, f0) {
           ev.preventDefault();
           b.click();
         }
+      } else if (MOPK[evKey(ev)] && (SEL.size || (rd.dataset.mid && rd.mop))) {
+        // Выбрано несколько — действие над ними, иначе над открытым письмом
+        const op = MOPK[evKey(ev)];
+        if (SEL.size ? op !== "flag" && selAct(op) : rd.mop(op)) ev.preventDefault();
       } else if (ev.key === "Escape" && rd.dataset.mid && rd.close && !SEL.size) {
         ev.preventDefault();
         rd.close();

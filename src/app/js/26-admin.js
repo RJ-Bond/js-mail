@@ -35,7 +35,7 @@ function csvSave(name, rows) {
 function cfgExtra(k, el, P) {
   P = P || {};
   if (!el) return;
-  if (k === "c_mail") return queueCard(el);
+  if (k === "c_mail") { const q = document.createElement("div"), b = document.createElement("div"); el.append(q, b); bigCard(b); return queueCard(q); }
   if (k === "c_guard") { const n = document.createElement("div"); el.appendChild(n); netCard(n, null, P.net); const a = document.createElement("div"); el.appendChild(a); avCard(a, P.av); const b = document.createElement("div"); el.appendChild(b); return ipsCard(b, P.ips); }
   if (k === "c_backup") return restoreCard(el, P.snaps);
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
@@ -440,17 +440,6 @@ async function notifPoll() {
   try { NOTD = await call("adm_notif", { op: "list" }); NOTU = NOTD.unread || 0; } catch (x) { return; }
   if (HBN) hbell(HBN[0], HBN[1]); else hbell(0, "");
 }
-function pushOk() { return !INMAX() && "serviceWorker" in navigator && "PushManager" in window && location.protocol === "https:"; }
-async function pushSub(on) {
-  const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js", swScope()));
-  await navigator.serviceWorker.ready;
-  let s = await reg.pushManager.getSubscription();
-  if (!on) { if (s) { await call("adm_notif", { op: "unsub", sub: s.toJSON() }).catch(() => null); await s.unsubscribe(); } return "Пуш-уведомления выключены"; }
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("Браузер не разрешил уведомления — включите их в настройках сайта");
-  const k = (await call("adm_notif", { op: "vapid" })).key, raw = atob(k.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.length + 3) % 4));
-  if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
-  return (await call("adm_notif", { op: "sub", sub: s.toJSON() })).message;
-}
 async function notifSheet() {
   hap("s");
   const m = sheet("<h3>" + ic("bell") + ' Уведомления</h3><div id="ntl">' + SK.rows(3).replace(/^<div class="card">|<\/div>$/g, "") + "</div>");
@@ -458,7 +447,7 @@ async function notifSheet() {
   const pb = HBN && HBN[0] ? '<button class="li ntp" id="ntpb"><span class="tic" style="--c:var(--bad)">' + ic("ban") + '</span><div class="t"><div class="a">Проблемы сервера: ' + HBN[0] + '</div><div class="muted">Открыть проверку</div></div>' + ic("chev", "chev") + "</button>" : "";
   let push = "";
   if (pushOk()) {
-    let on = false; try { const reg = await navigator.serviceWorker.getRegistration(); on = !!(reg && (await reg.pushManager.getSubscription()) && Notification.permission === "granted"); } catch (x) { on = false; }
+    const on = await pushAdm().catch(() => false);
     push = '<div class="tgs">' + tgl("push", "Пуш на этом устройстве", "приходят, даже когда панель закрыта", on, "bell") + "</div>";
   }
   // Группы «Сегодня / Раньше»; значок по эмодзи заголовка, сам эмодзи убираем — без двойного значка
@@ -478,7 +467,6 @@ async function notifSheet() {
   // Сами помечаются прочитанными через 4 секунды просмотра — подсветка новых успевает попасться на глаза
   setTimeout(() => { if (m.isConnected && m.querySelector(".ntn.new")) seen().catch(() => null); }, 4000);
 }
-if (!INMAX() && "serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data && ev.data.go && admMode()) notifSheet(); });
 
 // 8. Массовые действия
 function bulkExtra(M, sel) {

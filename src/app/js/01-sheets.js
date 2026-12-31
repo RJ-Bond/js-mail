@@ -43,11 +43,54 @@ function sheet(html) {
   const m = document.createElement("div"); m.className = "modal";
   // Компьютер: крестик в углу, а нижняя «Закрыть» скрыта (на телефоне — наоборот: окно снизу, кнопка под пальцем)
   m.innerHTML = '<div class="sheet"><button type="button" class="shx" data-close aria-label="Закрыть" title="Закрыть">' + ic("x") + "</button>" + html + '<div class="btns shcl"><button class="sec" data-close>Закрыть</button></div></div>';
-  const close = () => { m.remove(); const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack(); };
+  const close = () => { m.remove(); const i = BACK.indexOf(close); if (i >= 0) BACK.splice(i, 1); syncBack(); if (m.onclose) m.onclose(); };
   m.close = close;
   m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.closest("[data-close]")) close(); });
   document.body.appendChild(m); BACK.push(close); syncBack();
   sheetSwipe(m, close);
+  return m;
+}
+// Меню действий. Телефон — обычный лист снизу; компьютер — небольшое меню у курсора (правая кнопка) или под кнопкой,
+// которой его открыли: без затемнения, со стрелками и клавишами. Клавиши пунктов — в MKEY, ставит их mItem
+let LASTP = null;
+["pointerdown", "contextmenu", "click"].forEach((t) => document.addEventListener(t, (ev) => {
+  const b = t !== "contextmenu" && ev.button !== 2 && ev.target.closest ? ev.target.closest("button, [role=button], .tg, .li") : null;
+  LASTP = { x: ev.clientX, y: ev.clientY, el: b };
+}, true));
+// Пункт меню → [физическая клавиша, подпись]: по коду, поэтому работает и в русской раскладке
+const MKEY = { open: ["Enter", "Enter"], read: ["KeyU", "U"], unread: ["KeyU", "U"], move: ["KeyV", "V"], flag: ["KeyS", "S"], unflag: ["KeyS", "S"], pick: ["KeyX", "X"], snooze: ["KeyH", "H"], spam: ["Shift+Digit1", "!"], del: ["Delete", "Del"], re: ["KeyR", "R"], print: ["Ctrl+KeyP", "Ctrl P"] };
+const evKey = (ev) => (ev.ctrlKey || ev.metaKey ? "Ctrl+" : "") + (ev.shiftKey ? "Shift+" : "") + (ev.code === "NumpadEnter" ? "Enter" : ev.code);
+const mItem = (at, v, icn, t, key, cls) => { const k = MKEY[key]; return "<button data-" + at + '="' + v + '"' + (cls ? ' class="' + cls + '"' : "") + (k ? ' data-k="' + k[0] + '"' : "") + ">" + ic(icn) + "<span>" + t + "</span>" + (k ? "<kbd>" + k[1] + "</kbd>" : "") + "</button>"; };
+function menuSheet(html) {
+  const at = LASTP, m = sheet(html);
+  if (!wide()) return m;
+  const s = m.querySelector(".sheet"), was = document.activeElement;
+  m.classList.add("pop"); s.setAttribute("role", "menu"); s.tabIndex = -1;
+  const place = () => {
+    const w = s.offsetWidth, h = s.offsetHeight, W = document.documentElement.clientWidth, H = window.innerHeight, g = 8;
+    const r = at && at.el && at.el.isConnected ? at.el.getBoundingClientRect() : null;
+    let x, y;
+    if (r && r.width) { x = r.left + w > W - g ? r.right - w : r.left; y = r.bottom + 6 + h > H - g && r.top - 6 - h > g ? r.top - 6 - h : r.bottom + 6; }
+    else if (at && (at.x || at.y)) { x = at.x + w > W - g ? at.x - w : at.x; y = at.y + h <= H - g ? at.y : at.y - h >= g ? at.y - h : H - h - g; }
+    else { x = (W - w) / 2; y = (H - h) / 2; }
+    s.style.left = Math.max(g, Math.min(W - w - g, x)) + "px"; s.style.top = Math.max(g, Math.min(H - h - g, y)) + "px";
+  };
+  place();
+  const ro = new ResizeObserver(place); ro.observe(s);
+  m.addEventListener("contextmenu", (ev) => { ev.preventDefault(); if (ev.target === m) m.close(); });
+  const kd = (ev) => {
+    if ([...document.querySelectorAll(".modal")].pop() !== m) return;
+    const L = [...s.querySelectorAll(".mmenu button:not(:disabled)")], i = L.indexOf(document.activeElement), k = evKey(ev);
+    const go = k === "ArrowDown" ? (i + 1) % L.length : k === "ArrowUp" ? (i <= 0 ? L.length : i) - 1 : k === "Home" ? 0 : k === "End" ? L.length - 1 : -1;
+    if (go >= 0 && L[go]) { ev.preventDefault(); L[go].focus(); return; }
+    if (k === "Tab" || k === "Shift+Tab") { ev.preventDefault(); m.close(); return; }
+    if (i >= 0 && (k === "Enter" || k === "Space")) return;
+    const b = L.find((y) => y.dataset.k === k);
+    if (b) { ev.preventDefault(); ev.stopPropagation(); b.click(); }
+  };
+  document.addEventListener("keydown", kd, true);
+  m.onclose = () => { document.removeEventListener("keydown", kd, true); ro.disconnect(); if (was && was.isConnected && was !== document.body) was.focus({ preventScroll: true }); if (m.after) m.after(); };
+  s.focus({ preventScroll: true });
   return m;
 }
 // Подтверждение в стиле приложения вместо системного confirm(): Promise<boolean>.

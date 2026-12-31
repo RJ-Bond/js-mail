@@ -231,6 +231,8 @@ mb_del() {
   ok "Ящик $addr удалён."
   tsv_del "$MU_FILE" 3 "$addr"
   bl_forget "$addr" 2>/dev/null || true
+  push_box_drop "$addr" 2>/dev/null || true
+  big_drop "$addr" 2>/dev/null || true
   prof_del "$addr"
   nc_user_del "$addr"
 }

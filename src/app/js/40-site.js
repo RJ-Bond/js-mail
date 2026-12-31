@@ -18,6 +18,7 @@ async function loggedIn(then) {
 }
 async function webLogout() {
   if (!(await ask("Выйти из почты на этом устройстве?"))) return;
+  await Promise.race([pushOut(), new Promise((r) => setTimeout(r, 3000))]);
   try { await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logout: 1 }) }); } catch (x) { /* нет связи — cookie истечёт сама */ }
   sset(LS, "jsm_wsid", ""); sset(SS, "jsm_sid", ""); SID = ""; BC.clear();
   location.reload();

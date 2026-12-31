@@ -136,6 +136,11 @@ web_act_my() {
       out=$(sig_save "$box" "$a" "$(jq -r '.logo // "keep"' <<<"$args")") || { werr "$out"; return; }
       jq -cn '{ok: true}' ;;
     mysigtpl) jq -cn --argjson t "$(sig_tpl_for "$box" "$nm")" '{tpl: $t}' ;;
+    mypush)
+      if [[ "$(jq -r '.op // ""' <<<"$args")" == vapid ]]; then
+        a=$(vapid_pub) && [[ -n "$a" ]] || { werr "Не удалось подготовить уведомления"; return; }
+        jq -cn --arg k "$a" '{key: $k}'
+      else push_sub "$args" box "$uid" "$own" "$( [[ -n "$wbox" ]] && echo "$wiat" || echo 0)"; fi ;;
     mywatch)
       a=$(mu_line "$uid" | cut -f5)
       mu_field_set "$uid" 5 "$([[ "$a" == "1" ]] && echo 0 || echo 1)"

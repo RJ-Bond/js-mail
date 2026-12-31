@@ -53,6 +53,7 @@
 @@include mail/blacklists.sh
 @@include web/health.sh
 @@include web/admin.sh
+@@include web/share.sh
 @@include mail/weekly-test.sh
 @@include security/geo.sh
 @@include security/logins.sh
@@ -65,6 +66,7 @@
 @@include bot/handle.sh
 @@include mail/bounces.sh
 @@include mail/watch.sh
+@@include mail/push.sh
 @@include mail/spam-digest.sh
 @@include bot/webhook.sh
 @@include ops/backup.sh

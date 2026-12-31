@@ -16,11 +16,13 @@ async function quickReply(id) {
 // открывает письмо панелью справа, строка остаётся подсвеченной
 function rowActs(root, f, reload, gone) {
   if (PREVIEW) return;
-  const arch = f && f.folders ? (f.folders.find((x) => frole(x) === "archive") || {}).id : "";
+  const role = (f && f.role) || "", back = role === "junk" ? ["notspam", "Не спам"] : role === "trash" ? ["restore", "Вернуть"] : null, few = role === "sent" || role === "drafts";
+  const arch = !back && !few && role !== "archive" && f && f.folders ? (f.folders.find((x) => frole(x) === "archive") || {}).id : "";
   root.querySelectorAll(".ml[data-mid]").forEach((r) => {
     if (r.querySelector(".mha")) return;
     const id = r.dataset.mid;
-    r.insertAdjacentHTML("beforeend", '<span class="mha"><button class="sec ib" data-q="re" title="Ответить" aria-label="Ответить">' + ic("reply") + '</button><button class="sec ib" data-q="rd" title="' + (r.classList.contains("new") ? "Прочитано" : "Непрочитанным") + '" aria-label="Прочитано">' + ic(r.classList.contains("new") ? "ok" : "mail") + "</button>" +
+    r.insertAdjacentHTML("beforeend", '<span class="mha">' + (back ? '<button class="sec ib" data-q="bk" title="' + back[1] + '" aria-label="' + back[1] + '">' + ic("in") + "</button>" : few ? "" : '<button class="sec ib" data-q="re" title="Ответить" aria-label="Ответить">' + ic("reply") + '</button><button class="sec ib" data-q="rd" title="' + (r.classList.contains("new") ? "Прочитано" : "Непрочитанным") + '" aria-label="Прочитано">' + ic(r.classList.contains("new") ? "ok" : "mail") + "</button>" +
+      (["", "inbox", "archive"].includes(role) ? '<button class="sec ib" data-q="sn" title="Напомнить позже" aria-label="Напомнить позже">' + ic("clock") + "</button>" : "")) +
       (arch ? '<button class="sec ib" data-q="ar" title="В архив" aria-label="В архив">' + ic("pkg") + "</button>" : "") + '<button class="sec ib dz" data-q="del" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></span>");
     const bar = r.querySelector(".mha");
     bar.addEventListener("pointerdown", (ev) => ev.stopPropagation());
@@ -30,6 +32,9 @@ function rowActs(root, f, reload, gone) {
       const q = b.dataset.q;
       try {
         if (q === "re") return await quickReply(id);
+        if (q === "sn") return snoozeAsk([id], () => { if (r.classList.contains("new")) setUnread(UNREAD - 1); rowOut(r, gone); });
+        if (q === "del" && back && !(await dangerAsk({ title: "Удалить письмо навсегда?", text: "Вернуть его не получится.", list: [rowInfo(r)] }))) return;
+        if (q === "bk" || (q === "del" && back)) { const x = await call("mymailact", { id: id, op: q === "bk" ? back[0] : "del" }); rowOut(r, gone); toast(x.message); return; }
         if (q === "rd") {
           const nw = r.classList.contains("new");
           await call("mymailact", { id: id, op: nw ? "read" : "unread" });
@@ -38,7 +43,7 @@ function rowActs(root, f, reload, gone) {
           return;
         }
         const res = await call("mymailact", q === "ar" ? { id: id, op: "move", to: arch } : { id: id, op: "del" });
-        if (r.classList.contains("new")) setUnread(UNREAD - 1);
+        if (r.classList.contains("new") && !few) setUnread(UNREAD - 1);
         rowOut(r, gone);
         toast(q === "ar" ? "В архиве" : res.message || "Удалено", false, async () => {
           await call("mymailact", q === "ar" ? { id: id, op: "move", to: (f.folders.find((x) => frole(x) === "inbox") || {}).id } : { id: id, op: "restore" });
@@ -284,7 +289,7 @@ function hdrAcc() {
   }).catch(() => null);
 }
 function accSheet(L) {
-  const s = sheet("<h3>" + ic("userp") + ' Мои ящики</h3><div class="mmenu accl">' + L.map((x) => {
+  const s = menuSheet("<h3>" + ic("userp") + ' Мои ящики</h3><div class="mmenu accl">' + L.map((x) => {
     const a = accAddr(x);
     return '<button data-acc="' + e(x.a) + '" class="' + (x.a === MYACC ? "on" : "") + '" style="' + toneCss(accTone(L, x.a)) + '">' + avatar(x.a ? x.name || a : ME.name || a, a) +
       '<span class="t"><b>' + e(a) + '</b><small><span class="myacd"></span>' + (x.a === MYMAIN ? "основной" : x.a ? "привязан" : "ящик входа") + "</small></span>" + (x.un ? '<span class="cnt">' + x.un + "</span>" : "") + (x.a === MYACC ? ic("check") : "") + "</button>";

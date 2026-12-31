@@ -59,15 +59,20 @@ totp_off() { rm -f "$(totp_file "$1")"; }
 # Ящик администратора (привязан в MAX к uid из MAX_ADMINS)
 box_is_admin() { local x; x=$(mu_line_addr "$1" 2>/dev/null | cut -f1); [[ "$x" =~ ^[0-9]+$ && " $MAX_ADMINS " == *" $x "* ]]; }
 web_epoch_get() { tsv_get "$WEB_EPOCH" 1 "${1,,}" 2>/dev/null | cut -f2; }
-web_epoch_set() { tsv_set "$WEB_EPOCH" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || true; }
+# Все входы ящика на сайте сброшены — уведомления о его письмах на прежних устройствах тоже
+web_epoch_set() { tsv_set "$WEB_EPOCH" "${1,,}"$'\t'"$(date +%s)" 2>/dev/null || true; push_box_drop "${1:-}" 2>/dev/null || true; }
 # Вход паролем на сайте ещё действует? (пароль не меняли, «выйти везде» не нажимали, у администратора — не старше суток)
 web_sess_ok() { # ЯЩИК IAT
+  web_sess_live "$1" "$2" || return 1
+  ! box_is_admin "$1" || (( $(date +%s) - $2 <= ADM_WEB_TTL ))
+}
+# То же без суточного срока администратора — для уведомлений о письмах
+web_sess_live() { # ЯЩИК IAT
   local pt ep
   pt=$(pass_ts_get "$1"); [[ "$pt" =~ ^[0-9]+$ ]] || pt=0
   ep=$(web_epoch_get "$1"); [[ "$ep" =~ ^[0-9]+$ ]] || ep=0
   (( pt <= $2 && ep <= $2 )) || return 1
-  ! web_revoked "$1" "$2" || return 1
-  ! box_is_admin "$1" || (( $(date +%s) - $2 <= ADM_WEB_TTL ))
+  ! web_revoked "$1" "$2"
 }
 # Этот вход завершён отдельно? Время входа в журнале и в подписи входа может разойтись на секунду-две
 web_revoked() { # ЯЩИК IAT

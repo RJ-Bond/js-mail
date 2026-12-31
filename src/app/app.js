@@ -37,6 +37,9 @@
 @@include js/35-accounts.js
 @@include js/36-myhome.js
 @@include js/37-newsed.js
+@@include js/38-push.js
+@@include js/38-print.js
+@@include js/38-big.js
 @@include js/40-site.js
 @@include js/41-login.js
 @@include js/42-signup.js

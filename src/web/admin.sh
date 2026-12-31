@@ -420,7 +420,7 @@ web_audit() {
 # ---- 10. Уведомления: лента в приложении и пуш в браузер --------------------------
 # Всё, что уходит администратору в MAX (notify, notify_info), попадает и сюда
 notif_add() { # ТЕКСТ_MAX(HTML) [info]
-  local h t f
+  local h t
   [[ -n "${BASE_DIR:-}" && -d "$BASE_DIR" ]] || return 0
   t=$(sed -e 's/<[^>]*>//g' -e 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' <<<"$1" | grep -v -e '^━' -e '^[[:space:]]*$')
   h=$(head -n 1 <<<"$t" | sed 's/ · .*$//'); t=$(tail -n +2 <<<"$t" | head -n 4)
@@ -428,20 +428,15 @@ notif_add() { # ТЕКСТ_MAX(HTML) [info]
   ( umask 077
     jq -cn --arg h "$h" --arg t "$t" --arg l "${2:-}" --arg ts "$(date +%s)" '{ts: ($ts | tonumber), h: $h, t: $t, lvl: (if $l == "info" then "info" else "warn" end)}' >>"$NOTIF_LOG" 2>/dev/null
     if (( $(wc -l <"$NOTIF_LOG") > 400 )); then tail -n 300 "$NOTIF_LOG" >"$NOTIF_LOG.t" && mv -f "$NOTIF_LOG.t" "$NOTIF_LOG"; fi
-    # Пуш: веб-хук (Node) шифрует и отправляет подписанным браузерам
-    if [[ -d "$HOOK_DIR/push-subs" ]] && compgen -G "$HOOK_DIR/push-subs/*.json" >/dev/null; then
-      mkdir -p "$HOOK_DIR/push-out"
-      f="$HOOK_DIR/push-out/$(date +%s%N)-$RANDOM.json"
-      jq -cn --arg h "$h" --arg t "$(head -n 2 <<<"$t")" --arg s "mailto:postmaster@${MAIL_DOMAIN:-localhost}" '{title: $h, body: $t, url: "/js-mail-app/?v=notif", sub: $s}' >"$f.tmp" && mv -f "$f.tmp" "$f"
-    fi ) >/dev/null 2>&1 || true
+    push_put adm "$h" "$(head -n 2 <<<"$t")" "/js-mail-app/?v=notif" ) >/dev/null 2>&1 || true
 }
 vapid_pub() { # → открытый ключ VAPID (base64url), ключ создаётся при первом обращении
   local k="$HOOK_DIR/vapid.pem"
   [[ -s "$k" ]] || ( umask 077; openssl ecparam -name prime256v1 -genkey -noout -out "$k" 2>/dev/null ) || return 1
   openssl ec -in "$k" -pubout -outform DER 2>/dev/null | tail -c 65 | base64 -w0 | tr '+/' '-_' | tr -d '='
 }
-web_notif() { # АРГУМЕНТЫ UID
-  local op seen f="$BASE_DIR/notif-seen" ep h
+web_notif() { # АРГУМЕНТЫ UID ВРЕМЯ_ВХОДА
+  local op seen f="$BASE_DIR/notif-seen" h
   op=$(jq -r '.op // "list"' <<<"$1")
   case "$op" in
     list)
@@ -451,15 +446,7 @@ web_notif() { # АРГУМЕНТЫ UID
       { awk -F'\t' -v u="$2" '$1 != u' "$f" 2>/dev/null; printf '%s\t%s\n' "$2" "$(date +%s)"; } >"$f.t" && mv -f "$f.t" "$f"
       jq -cn '{ok: true}' ;;
     vapid) h=$(vapid_pub) && [[ -n "$h" ]] || { werr "Не удалось подготовить пуш-уведомления"; return; }; jq -cn --arg k "$h" '{key: $k}' ;;
-    sub|unsub)
-      ep=$(jq -r '.sub.endpoint // ""' <<<"$1")
-      [[ "$ep" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/[^[:space:]]{1,900}$ ]] || { werr "Браузер не дал адрес для пуш-уведомлений"; return; }
-      h=$(printf '%s' "$ep" | sha256sum | cut -c1-32)
-      mkdir -p "$HOOK_DIR/push-subs"
-      if [[ "$op" == sub ]]; then
-        jq -c --arg u "$2" '{endpoint: .sub.endpoint, keys: {p256dh: (.sub.keys.p256dh // ""), auth: (.sub.keys.auth // "")}, uid: $u}' <<<"$1" >"$HOOK_DIR/push-subs/$h.json"
-        jq -cn '{ok: true, message: "Пуш-уведомления включены на этом устройстве"}'
-      else rm -f "$HOOK_DIR/push-subs/$h.json"; jq -cn '{ok: true, message: "Пуш-уведомления выключены"}'; fi ;;
+    st|sub|unsub) push_sub "$1" adm "$2" "" "${3:-0}" ;;
     *) werr "Неизвестное действие" ;;
   esac
 }

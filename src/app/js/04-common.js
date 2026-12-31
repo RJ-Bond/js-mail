@@ -37,7 +37,26 @@ const SKEL = {
 // Цвет кружка с инициалами: жёлто-зелёные и бирюзовые темнее, чтобы белые буквы читались (контраст ≥ 4.5)
 // Одиннадцать чистых оттенков (белые буквы читаются на каждом); раньше цвет был случайным, и часть людей получала болотный
 const AVP = [[225, "#1d4ed8"], [26, "#b45309"], [175, "#0f766e"], [335, "#be185d"], [262, "#6d28d9"], [142, "#15803d"], [17, "#c2410c"], [192, "#0e7490"], [295, "#a21caf"], [243, "#4338ca"], [345, "#be123c"]];
-const avHash = (s) => { let h = 7; for (const c of String(s).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 99991; return AVP[h % AVP.length]; };
+// Отпечаток FNV-1a с перемешиванием: у прежнего похожие адреса часто попадали в один цвет
+const avIdx = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) % AVP.length; };
+// AVC — цвета, сдвинутые, чтобы соседи по списку различались; письмо и подсказки берут тот же цвет
+const AVC = new Map(), avKey = (s) => String(s || "?").trim().toLowerCase();
+const avHash = (s) => { const k = avKey(s), i = AVC.get(k); return AVP[i === undefined ? avIdx(k) : i]; };
+// Список по порядку: отправителю, чей цвет уже занят одним из трёх предыдущих, — следующий свободный. Уже показанные не меняются
+function avSpread(keys) {
+  const last = [];
+  for (const s of keys) {
+    const k = avKey(s);
+    if (last.some((x) => x[0] === k)) continue;
+    let i = AVC.has(k) ? AVC.get(k) : avIdx(k);
+    if (!AVC.has(k)) {
+      for (let n = 0; n < AVP.length && last.some((x) => x[1] === i); n++) i = (i + 4) % AVP.length;
+      AVC.set(k, i);
+    }
+    last.push([k, i]);
+    if (last.length > 3) last.shift();
+  }
+}
 // Свой оттенок из профиля — ближайший из набора
 const avBg = (h) => { const d = (x) => Math.min(Math.abs(x - h), 360 - Math.abs(x - h)); return AVP.slice().sort((a, b) => d(a[0]) - d(b[0]))[0][1]; };
 // Цветной кружок с инициалами; HUE — свой цвет из профиля

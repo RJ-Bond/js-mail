@@ -76,6 +76,10 @@ else bad "быстрые замены (tests/web-fast.sh):"$'\n'"$(head -n 8 <<<
 if hw=$(bash tests/hook-watch.sh 2>&1); then ok "webhook бота: $(tail -n 1 <<<"$hw")"
 else bad "webhook бота (tests/hook-watch.sh):"$'\n'"$(head -n 8 <<<"$hw")"; fi
 
+# Модули читают переменные друг друга: порядок в src/js-mail.sh важен, а ошибка в нём останавливает любой запуск
+if hw=$(bash install.sh help 2>&1); then ok "install.sh запускается (help)"
+else bad "install.sh не запускается:"$'\n'"$(tail -n 3 <<<"$hw")"; fi
+
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/dns.sh tests/web-acts.sh tests/security.sh tests/hook-watch.sh tests/web-fast.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
 else

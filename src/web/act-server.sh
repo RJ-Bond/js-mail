@@ -7,6 +7,7 @@ web_act_server() {
     dash) web_dash ;;
     adm_news) web_news "$args" "$(if [[ -n "$wbox" ]]; then echo "b:$wbox"; else echo "$uid"; fi)" ;;
     adm_queue) web_queue "$args" ;;
+    adm_big) web_adm_big "$args" ;;
     adm_trace) web_trace "$args" ;;
     adm_sendlog) web_sendlog "$args" ;;
     adm_ips) web_ips "$args" ;;
@@ -18,7 +19,7 @@ web_act_server() {
     adm_stats) web_stats "$args" ;;
     adm_slow) web_slow ;;
     adm_audit) web_audit "$args" ;;
-    adm_notif) web_notif "$args" "$uid" ;;
+    adm_notif) web_notif "$args" "$uid" "$( [[ -n "$wbox" ]] && echo "$wiat" || echo 0)" ;;
     adm_jobst) jq -cn --argjson j "$(web_jobst)" '{job: $j}' ;;
     adm_restart)
       # Только свои контейнеры JS Mail: чужие контейнеры на сервере панель не трогает

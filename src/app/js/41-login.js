@@ -355,7 +355,7 @@ async function maxLogin() {
   if (m.isConnected) { st.className = "rst bad"; st.textContent = "Время вышло — закройте и начните заново"; }
 }
 // Параметр запуска из ссылки max.ru/бот?startapp=…: m_ID — открыть письмо
-const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || ""; } catch (x) { return ""; } })();
+const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || (/^[A-Za-z0-9_-]{1,64}$/.test(new URLSearchParams(location.search).get("m") || "") ? "m_" + new URLSearchParams(location.search).get("m") : ""); } catch (x) { return ""; } })();
 // Администратор попросил новый пароль: на сайте, пока его не сменят, открыта только эта страница
 function mustPass() {
   if (!ME || !ME.pmust || !ME.web || ME.role === "admin" || PREVIEW) return false;
@@ -384,6 +384,7 @@ async function boot(prefsP) {
   setBadge(ME.requests || 0);
   setUnread(ME.unread || 0);
   fab(admMode());
+  setTimeout(pushKeep, 4000);
   const om = /^m_([A-Za-z0-9_-]{1,64})$/.exec(START);
   if (om && ME.box) { await go("my"); mailPage(om[1]); return; }
   // Кнопки новости в MAX: n_<новость> — открыть её, g_<новость>_<раздел> — сразу в раздел

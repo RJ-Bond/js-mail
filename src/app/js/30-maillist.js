@@ -129,23 +129,26 @@ function mailMenu(r, role, hk) {
   const isNew = r.classList.contains("new");
   const sj = r.querySelector(".ms"),
     fr = r.querySelector(".mf span");
+  const X = (MACT[role] || MACT[""]).filter((a) => a[0] !== "unread" && a[0] !== "edit");
+  // Обычные действия, через черту — опасные: спам, блокировка, удаление (всегда последним)
   const it = [["open", "eye", "Открыть"]]
     .concat(role === "junk" || role === "trash" ? [] : [[isNew ? "read" : "unread", "mail", isNew ? "Прочитанным" : "Непрочитанным"]])
-    .concat(["junk", "trash", "drafts"].includes(role) ? [] : [["move", "folder", "В папку…"]])
     .concat(["junk", "trash", "drafts"].includes(role) ? [] : [r.querySelector(".mfl") ? ["unflag", "star", "Снять отметку"] : ["flag", "star", "Важное"]])
-    .concat(hk.pick ? [["pick", "sel", "Выбрать"]] : [])
     .concat(["", "inbox", "archive"].includes(role) ? [["snooze", "clock", "Напомнить позже"]] : [])
-    .concat((MACT[role] || MACT[""]).filter((a) => a[0] !== "unread" && a[0] !== "edit").map((a) => [a[0], a[1], a[2]]))
-    .concat(r.dataset.fe && !["sent", "drafts"].includes(role) ? [["block", "ban", "Заблокировать отправителя"]] : []);
-  const m = sheet(
-    '<div class="mmh"><b>' +
-      e(fr ? fr.textContent : "") +
-      '</b><div class="muted">' +
-      e(sj ? sj.textContent : "") +
-      '</div></div><div class="mmenu">' +
-      it.map((x) => '<button class="' + (x[0] === "del" ? "dng" : "") + '" data-mo="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>").join("") +
-      "</div>",
+    .concat(["junk", "trash", "drafts"].includes(role) ? [] : [["move", "folder", "В папку…"]])
+    .concat(X.filter((a) => a[0] !== "spam" && a[0] !== "del"))
+    .concat(hk.pick ? [["pick", "sel", "Выбрать"]] : []);
+  const dz = X.filter((a) => a[0] === "spam")
+    .concat(r.dataset.fe && !["sent", "drafts"].includes(role) ? [["block", "ban", "Заблокировать отправителя"]] : [])
+    .concat(X.filter((a) => a[0] === "del"));
+  const row = (x) => mItem("mo", x[0], x[1], x[2], x[0], x[0] === "del" ? "dng" : "");
+  const m = menuSheet(
+    '<div class="mmh"><b>' + e(fr ? fr.textContent : "") + '</b><div class="muted">' + e(sj ? sj.textContent : "") + '</div></div><div class="mmenu">' + it.map(row).join("") + (dz.length ? "<hr>" : "") + dz.map(row).join("") + "</div>",
   );
+  // Видно, к какому письму относится меню
+  r.classList.add("mctx");
+  m.after = () => r.classList.remove("mctx");
+  if (!m.classList.contains("pop")) m.onclose = m.after;
   m.querySelectorAll("[data-mo]").forEach(
     (b) =>
       (b.onclick = async () => {
@@ -237,7 +240,7 @@ function txt2html(t) {
 function upFile(f, it, redraw) {
   const x = new XMLHttpRequest();
   it.xhr = x;
-  x.open("POST", API.replace(/api$/, "up"));
+  x.open("POST", API.replace(/api$/, it.big ? "big" : "up"));
   x.setRequestHeader("X-Sid", SID || "");
   x.setRequestHeader("X-Name", encodeURIComponent(it.name));
   x.setRequestHeader("Content-Type", f.type || "application/octet-stream");
@@ -254,9 +257,14 @@ function upFile(f, it, redraw) {
     } catch (y) {
       r = {};
     }
-    if (x.status === 200 && r.f) {
-      it.f = r.f;
+    if (x.status === 200 && (r.f || r.big)) {
+      it.f = r.f || "";
+      if (r.big) {
+        it.big = r.big;
+        it.exp = r.exp;
+      }
       it.st = "ok";
+      if (it.done) it.done();
     } else {
       it.st = "err";
       it.err = x.status === 401 ? "вход устарел — обновите страницу" : r.error || "не загрузился";

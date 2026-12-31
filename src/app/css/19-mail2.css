@@ -13,7 +13,7 @@
 .cmp .cfrom>.fsel:hover{background:var(--tint)}
 .cmp .cfrom>b{font-size:14.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmp .ccb{flex:none;margin:0;padding:6px 0}
-.csgb.none{border:0;padding:0;opacity:1}
+.csgb.none{border:0;padding:0}
 /* Адреса плашками */
 .adrs{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 0;cursor:text}
 .cmp .adrs>input{flex:1 1 90px;min-width:90px;width:90px;padding:4px 0;min-height:30px}
@@ -61,8 +61,7 @@
 .mfs button.on{padding:0 7px}.mfs button.on i{display:none}
 .mlp #mlist:has(>.mtabs)>h2{float:right;margin:0;padding:0;line-height:32px}
 .mlp #mlist:has(>.mtabs)>h2 .mlcnt{display:none}
-.mfab{transition:width .2s,padding .2s,border-radius .2s}
-.mfab.mini{width:54px;padding:0;gap:0;justify-content:center;border-radius:50%}.mfab.mini span{display:none}
+.mfab{width:56px;height:56px;padding:0;justify-content:center;border-radius:50%}.mfab .ico{margin:0}
 /* «Вход с нового места»: на телефоне одной строкой, подробности по нажатию */
 .lcs{display:none}
 .lcm{display:none}
@@ -102,7 +101,6 @@
 .cdt tbody th{font-weight:500;color:var(--mute);font-size:13px;width:28%}.cdt tbody td{font-weight:650}
 /* Поле адреса без фокуса не занимает отдельную строку под плашками */
 .cmp .adrs:has(.adr):not(:focus-within)>input{flex:0 0 1px;width:1px;min-width:1px}
-.mfab.mini .ico{margin:0}
 .mlp .mtabs{padding-right:22px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
 /* Заголовок карточки одной строкой: число значком, кнопка поменьше */
 .hcn{flex:none;display:inline-block;min-width:22px;padding:1px 7px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:13px;font-weight:700;line-height:20px;text-align:center;vertical-align:1px}

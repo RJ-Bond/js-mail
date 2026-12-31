@@ -108,7 +108,7 @@ function acctMenu() {
   if (PREVIEW || !ME) return;
   const nm = ME.name || ME.box || "Администратор",
     ph = (ME.prof && ME.prof.photo) || ME.mph || "";
-  const s = sheet(
+  const s = menuSheet(
     '<div class="acmh">' +
       avatar(nm, ME.box || "", ph, ME.prof && ME.prof.avc) +
       '<div class="t"><b>' +
@@ -306,7 +306,7 @@ function accDraw(m, acc0, all, cnt, cb) {
     (other ? '<span class="cnt" title="Непрочитанные в других ящиках">' + other + "</span>" : "") +
     ic("chev", "dn");
   d.onclick = () => {
-    const s = sheet(
+    const s = menuSheet(
       "<h3>" +
         ic("userp") +
         ' Ящики</h3><div class="mmenu accl">' +

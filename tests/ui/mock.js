@@ -276,6 +276,13 @@
   if (P.get("lnadm")) R.mylinks = () => ({ list: [], sug: ["admin@example.org"], adm: true });
   if (P.get("lastbox")) localStorage.setItem("jsm_lastbox", JSON.stringify({ a: "ivan@example.com", n: "Иван Петров" }));
   if (P.get("lnkfail")) R.wlogin = () => ({ error: "Неверный адрес или пароль", left: 4, lnk: true });
+  // Большие файлы ссылкой и уведомления на устройстве; push=1 — подставная подписка браузера
+  R.mybig = (a) => (a.op === "del" ? { ok: true, message: "Файл удалён — ссылка больше не работает" } : { mb: 1024, days: 14, list: P.get("bigno") ? [] : [{ id: "a".repeat(40), n: "Съёмка склада.mp4", s: 412000000, ts: now - 90000, exp: now + 12 * 86400, dl: 2 }, { id: "c".repeat(40), n: "Чертежи цеха, все листы.zip", s: 68000000, ts: now - 9000, exp: now + 14 * 86400, dl: 0 }] });
+  R.adm_big = (a) => ({ ok: true, message: "Готово", mb: a.op === "set" ? a.mb : 1024, days: 14, n: 7, s: 1300000000 });
+  R.mypush = (a) => (a.op === "vapid" ? { key: "BEl6" + "A".repeat(83) } : a.op === "sub" ? { ok: true, message: "Уведомления включены на этом устройстве" } : { ok: true, left: false, message: "Уведомления на этом устройстве выключены" });
+  if (P.get("push")) { let sb = null; const g = { pushManager: { getSubscription: async () => sb, subscribe: async () => (sb = { toJSON: () => ({ endpoint: "https://push.example.net/1", keys: {} }), unsubscribe: async () => { sb = null; window.UNSUB = true; } }) } };
+    Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve(g), getRegistration: async () => g, register: async () => g, addEventListener: () => null } });
+    let pm = "default"; window.PushManager = window.PushManager || function () {}; window.Notification = { get permission() { return pm; }, requestPermission: async () => (pm = "granted") }; }
   window.LOGQ = [];
   if (P.get("ws")) { sessionStorage.setItem("jsm_sid", "w.testsession0123456789abcdef"); localStorage.setItem("jsm_wsid", "w.testsession0123456789abcdef"); }
   R.mymatts = (a) => ({ m: Object.fromEntries((a.ids || []).map((x, i) => [x, i % 2 ? [{ i: 0, n: "Договор поставки № 18 от 21 декабря.docx", z: 48000, t: "application/msword" }] : [{ i: 0, n: "отчёт-ноябрь.pdf", z: 482000, t: "application/pdf" }, { i: 1, n: "смета.xlsx", z: 38000, t: "application/vnd.ms-excel" }, { i: 2, n: "фото-склада.jpg", z: 1250000, t: "image/jpeg" }]])) });
@@ -284,9 +291,9 @@
   { let B = P.get("brand") ? { name: "Ромашка", acc: "green", logo: false, v: "1" } : null; if (B) window.JSMB = B;
     R.adm_brand = (a) => { if (a.op === "set") { window.BRSET = a; B = { name: a.name, acc: a.acc, logo: !!a.logo, v: "2" }; } if (a.op === "reset") B = null; return Object.assign({ brand: B, dom: "example.com", host: "mail.example.com", wm: "rc" }, a.op ? { ok: true, message: "Готово" } : {}); };
     const X = window.XMLHttpRequest; window.UPS = [];
-    window.XMLHttpRequest = function () { const x = new X(); let up = false; const o0 = x.open, s0 = x.send, h0 = x.setRequestHeader;
-      x.open = function (m, u) { up = /up$/.test(u); if (!up) o0.apply(x, arguments); }; x.setRequestHeader = function () { if (!up) h0.apply(x, arguments); };
-      x.send = function (f) { if (!up) return s0.apply(x, arguments); window.UPS.push(f); setTimeout(() => { Object.defineProperty(x, "status", { value: 200 }); Object.defineProperty(x, "responseText", { value: JSON.stringify({ f: String(window.UPS.length).padStart(32, "a") }) }); x.onload(); }, 20); };
+    window.XMLHttpRequest = function () { const x = new X(); let up = false, big = false; const o0 = x.open, s0 = x.send, h0 = x.setRequestHeader;
+      x.open = function (m, u) { up = /(up|big)$/.test(u); big = /big$/.test(u); if (!up) o0.apply(x, arguments); }; x.setRequestHeader = function () { if (!up) h0.apply(x, arguments); };
+      x.send = function (f) { if (!up) return s0.apply(x, arguments); window.UPS.push(f); setTimeout(() => { Object.defineProperty(x, "status", { value: 200 }); Object.defineProperty(x, "responseText", { value: JSON.stringify(big ? { big: String(window.UPS.length).padStart(40, "b"), size: f.size, exp: 1767225600 + 14 * 86400 } : { f: String(window.UPS.length).padStart(32, "a") }) }); x.onload(); }, 20); };
       return x; }; }
   window.fetch = async (u, o) => {
     const q = JSON.parse((o && o.body) || "{}"), a = q.action || q.pre; window.LOGQ.push(a + (a === "multi" ? ":" + q.args.list.map((x) => x.action).join(",") : ""));

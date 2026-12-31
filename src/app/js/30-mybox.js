@@ -16,6 +16,8 @@ function myCheck(d, x, f, p) {
   if (f && f.trash && f.junk && f.trash.size + f.junk.size > 50 * 1048576)
     it.push(["info", "trash", "В корзине и спаме " + fmtB(f.trash.size + f.junk.size), "Их можно очистить и освободить место.", "space", "Посмотреть"]);
   if (d.vac && d.vac.on) it.push(["info", "sun", "Включён автоответ", "Не забудьте выключить, когда вернётесь.", "vac", "Выключить"]);
+  if (ME.web && pushOk() && !PREVIEW && !pushMine() && Notification.permission !== "denied" && !BN.on())
+    it.push(["info", "bell", "Уведомления о письмах выключены", "Включите — придут, даже когда почта закрыта.", "push", "Включить"]);
   if (!d.watch && !ME.web) it.push(["info", "bell", "Уведомления о письмах выключены", "Бот может сообщать о каждом новом письме.", "watch", "Включить"]);
   // Заполненность профиля — как полоса в «Профиле»; скрыта там — не напоминаем и здесь
   if (p && !PREVIEW && !(Number(sget(LS, "jsm_pfban") || 0) > Date.now())) {
@@ -694,6 +696,10 @@ async function vMy() {
     space: () => ($("#myspace") ? jump($("#myspace")) : spaceSheet(d, f, ax)),
     prof: () => go("prof"),
     dev: () => addDevice(vMy),
+    push: async () => {
+      toast(await pushSub(true, "mypush"));
+      vMy();
+    },
     watch: async () => {
       await call("mywatch");
       toast("Новые письма будут приходить в MAX");

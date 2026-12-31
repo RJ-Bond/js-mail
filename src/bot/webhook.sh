@@ -54,7 +54,8 @@ hook_container() {
 # X-Real-IP обязателен: без него приёмник видит адрес контейнера NPM, и счётчик неудачных
 # входов становится общим на всех — пять ошибок одного закрывают вход всем на час.
 NPM_CUSTOM="$NPM_DIR/data/nginx/custom/server_proxy.conf"
-# Вложения и картинки (/js-mail-app/up) — до 25 МБ, остальные запросы — до 512 КБ (письмо с оформлением, фото профиля).
+# Вложения и картинки (/js-mail-app/up) — до 25 МБ; большие файлы (big — приём, d/ — скачивание) идут потоком, без
+# промежуточной копии в nginx; остальные запросы — до 512 КБ (письмо с оформлением, фото профиля).
 npm_hook_block() {
   printf '%s\n' "# js-mail-hook begin" \
     "location = /js-mail-max/$HOOK_PATH {" \
@@ -69,6 +70,14 @@ npm_hook_block() {
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 26m;" \
     "    proxy_read_timeout 300s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "location = /js-mail-app/big {" \
+    "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
+    "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    client_max_body_size 2100m;" "    proxy_request_buffering off;" "    proxy_http_version 1.1;" \
+    "    proxy_read_timeout 7200s;" "    proxy_send_timeout 7200s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_set_header X-JSM-Host \$host;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
+    "location ^~ /js-mail-app/d/ {" \
+    "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
+    "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    proxy_buffering off;" \
+    "    proxy_read_timeout 600s;" "    proxy_set_header X-Real-IP \$remote_addr;" "    proxy_pass http://\$jsmail_hook:8099;" "}" \
     "location = /.well-known/security.txt {" \
     "    if (\$host !~* \"^($(sed 's/\./\\./g' <<<"$MAIL_HOSTNAME")${WEB_HOST:+|$(sed 's/\./\\./g' <<<"$WEB_HOST")})\$\") { return 404; }" \
     "    resolver 127.0.0.11 valid=10s;" "    set \$jsmail_hook $HOOK_NAME;" "    proxy_pass http://\$jsmail_hook:8099/js-mail-app/security.txt;" "}" \

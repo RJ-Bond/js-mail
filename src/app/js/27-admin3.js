@@ -76,35 +76,44 @@ function dashCover(d, H, x) {
     '<div class="dcvt"><div class="greet"><span class="gtx">Работает ' + e(d.uptime) + (x.ts ? " · проверка " + ago(x.ts) : "") + '</span><i id="dwait" class="dwait" title="Обновляю данные"' + (x.wait ? "" : " hidden") + ">" + ic("refresh") + '</i></div><b class="dcvn">' + x.t + '</b><div class="dcvs">' + e(sub) + "</div>" +
     '<div class="dcvb"><button type="button" class="dcvf" id="stp">' + ic(x.an ? "zap" : "refresh") + (x.an ? "Исправить" : "Проверить сейчас") + '</button><button type="button" class="dcvq" id="hpq">Из чего складывается</button></div></div>' + passport(d) + "</div>";
 }
-// Живые плитки: спокойные — бледные, проблемные — яркие; линии — за сутки (диск — за месяц)
-function liveTiles(d, H, cov) {
+// Живые плитки: спокойные — бледные, проблемные — яркие; линии — за сутки (диск — за месяц).
+// lvCalc считает их, liveTiles рисует: одну-две проблемные «Обзор» забирает строкой в «Что исправить»
+function lvCalc(d, H, cov) {
   const sy = d.sys, hs = (sy && sy.hist) || [], hl = hs.map((x) => hhmm(new Date(x[0] * 1000))), by = {}; H.R.forEach((x) => (by[x.k] = x));
   const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total), st = (k) => (by[k] ? hpC(by[k]) : "ok"), dh = (d.diskh || []).slice(-30);
-  // Проблемные — крупными плитками и первыми; исправные — ячейками одной строки
-  const T = (o) => o, big = (o) => '<div class="card tile lvt c-' + o.c + '"' + o.at + ' role="button" tabindex="0"><div class="lvh">' + ic(o.i) + "<span>" + o.l + '</span></div><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '" data-s="' + (o.s || "") + '"' : "") + ">" + o.n + (o.s || "") + '</div><div class="lvs">' + (o.sub || "") + "</div>" + (o.x || '<div class="lve"></div>') + "</div>";
-  const cell = (o) => '<div class="okc c-' + o.c + '"' + o.at + ' role="button" tabindex="0" title="' + e(o.sub || "") + '"><span>' + ic(o.i) + o.l + "</span><b>" + o.n + (o.s || "") + "</b>" + (o.x || '<div class="lve"></div>') + "</div>";
-  const bar = (p) => '<div class="lvb"><i style="width:' + Math.max(2, Math.min(100, p)) + '%"></i></div>';
+  const T = (o) => o;
   // Неделя служб: худшая доля часов в работе за каждый день
   const wk = Array.from({ length: 7 }, (_, i) => { const v = d.services.map((x) => (x.wk || [])[i]).filter((y) => y !== null && y !== undefined); return v.length ? Math.min(...v) : null; });
   const un = (d.upd || []).length + (d.newv ? 1 : 0), os = d.os || {}, okS = d.services.filter((x) => x.ok).length, L = [];
   if (sy) L.push(T({ c: st("cpu"), at: ' data-to="syscard" data-tr="cpu"', i: "cpu", l: "Процессор", n: sy.cpu, s: "%", sub: sy.cores + " " + plural(sy.cores, "ядро", "ядра", "ядер"), x: hs.length > 2 ? spark(hs.map((x) => x[1]), "var(--tc)", false, hl, "%") : "" }));
-  L.push(T({ c: mp >= 80 && st("mem") === "ok" ? "warn" : st("mem"), at: ' data-to="syscard" data-tr="mem"', i: "gauge", l: "Память", n: mp, s: "%", sub: fmtB(d.mem.used) + " из " + fmtB(d.mem.total), x: hs.length > 2 ? spark(hs.map((x) => x[2]), "var(--tc)", false, hl, "%") : bar(mp) }));
+  L.push(T({ c: mp >= 80 && st("mem") === "ok" ? "warn" : st("mem"), at: ' data-to="syscard" data-tr="mem"', i: "gauge", l: "Память", n: mp, s: "%", sub: fmtB(d.mem.used) + " из " + fmtB(d.mem.total), x: hs.length > 2 ? spark(hs.map((x) => x[2]), "var(--tc)", false, hl, "%") : lvBar(mp) }));
   L.push(T({ c: st("disk"), at: ' data-to="diskcard" data-tr="disk"', i: "disk", l: "Диск", n: dp, s: "%", sub: d.disk.days ? "хватит на ~" + pDays(d.disk.days) : "свободно " + fmtB(Math.max(0, d.disk.total - d.disk.used)),
-    x: dh.length > 2 ? spark(dh.map((x) => pct(x[1], d.disk.total)), "var(--tc)", false, dh.map((x) => fmtD(x[0]).slice(0, 5)), "%") : bar(dp) }));
-  L.push(T({ k: "ssl", c: st("ssl"), at: ' data-goto="c_ssl"', i: "lock", l: "SSL", n: d.ssl === null || d.ssl === undefined ? "—" : d.ssl, s: d.ssl === null || d.ssl === undefined ? "" : "\u00a0" + plural(d.ssl, "день", "дня", "дней"), sub: d.ssl === null || d.ssl === undefined ? "нет данных" : "продлится сам", x: d.ssl ? bar((d.ssl / 90) * 100) : "" }));
+    x: dh.length > 2 ? spark(dh.map((x) => pct(x[1], d.disk.total)), "var(--tc)", false, dh.map((x) => fmtD(x[0]).slice(0, 5)), "%") : lvBar(dp) }));
+  L.push(T({ k: "ssl", c: st("ssl"), at: ' data-goto="c_ssl"', i: "lock", l: "SSL", n: d.ssl === null || d.ssl === undefined ? "—" : d.ssl, s: d.ssl === null || d.ssl === undefined ? "" : "\u00a0" + plural(d.ssl, "день", "дня", "дней"), sub: d.ssl === null || d.ssl === undefined ? "нет данных" : "продлится сам", x: d.ssl ? lvBar((d.ssl / 90) * 100) : "" }));
   L.push(T({ k: "bkp", c: st("bkp"), at: ' data-goto="c_backup"', i: "cloud", l: "Бэкап", n: !d.backup.conf ? "Нет" : d.backup.last ? ago(d.backup.last).replace(" назад", "") : "Ждём", sub: !d.backup.conf ? "не настроен" : d.backup.last ? "назад" + (d.backup.time ? ", дальше в " + e(d.backup.time) : "") : "ещё не было" }));
   L.push(T({ k: "svc", c: st("svc"), at: ' data-to="svccard"', i: "pkg", l: "Службы", n: H.stop ? "Стоит " + H.stop : okS + " из " + d.services.length, sub: H.stop ? "нужно запустить" : "все работают", x: '<div class="svw" title="Работа по дням за неделю">' + wk.map((v) => '<i class="' + (v === null ? "" : v >= 0.99 ? "ok" : v >= 0.9 ? "warn" : "bad") + '"></i>').join("") + "</div>" }));
   L.push(T({ k: "queue", c: d.queue > 20 ? "bad" : d.queue ? "warn" : "ok", at: ' data-goto="c_mail"', i: "clock", l: "Очередь", n: d.queue, sub: d.queue ? plural(d.queue, "письмо ждёт", "письма ждут", "писем ждут") + " отправки" : "все письма ушли" }));
   L.push(T({ k: "upd", c: os.reboot || os.sec ? "warn" : un ? "info" : "ok", at: ' data-upd="1"', i: "up", l: "Обновления", n: un + (os.n > 0 ? 1 : 0) || "Свежее", sub: os.reboot ? "нужна перезагрузка" : un || os.n > 0 ? "можно поставить" : "ставить нечего" }));
   const hot = (o) => o.c === "bad" || o.c === "warn", V = L.filter((o) => !(hot(o) && cov && cov.has(o.k))), P = V.filter((o) => o.c === "bad").concat(V.filter((o) => o.c === "warn")), G = V.filter((o) => !hot(o));
+  return { P, G, cut: V.length < L.length };
+}
+const lvBar = (p) => '<div class="lvb"><i style="width:' + Math.max(2, Math.min(100, p)) + '%"></i></div>';
+// Плитка строкой для «Что исправить»: [заголовок, пояснение]
+const lvRow = (o) => [o.k === "queue" ? "В очереди " + o.n + " " + plural(o.n, "письмо", "письма", "писем") : o.l + ": " + o.n + (o.s || ""), o.k === "queue" ? "Сервер отправит их сам, как только получатель ответит." : o.sub || ""];
+function liveTiles(C) {
+  const P = C.P, G = C.G;
+  // Проблемные — крупными плитками и первыми; исправные — ячейками одной строки
+  const big = (o) => '<div class="card tile lvt c-' + o.c + '"' + o.at + ' role="button" tabindex="0"><div class="lvh">' + ic(o.i) + "<span>" + o.l + '</span></div><div class="n"' + (typeof o.n === "number" ? ' data-n="' + o.n + '" data-s="' + (o.s || "") + '"' : "") + ">" + o.n + (o.s || "") + '</div><div class="lvs">' + (o.sub || "") + "</div>" + (o.x || '<div class="lve"></div>') + "</div>";
+  const cell = (o) => '<div class="okc c-' + o.c + '"' + o.at + ' role="button" tabindex="0" title="' + e(o.sub || "") + '"><span>' + ic(o.i) + o.l + "</span><b>" + o.n + (o.s || "") + "</b>" + (o.x || '<div class="lve"></div>') + "</div>";
   return '<div class="lvw" data-dk="tiles">' + (P.length ? '<div class="lvts">' + P.map(big).join("") + "</div>" : "") +
-    (G.length ? '<div class="card oks"><div class="okh">' + ic("check") + (V.length < L.length || P.length ? "Остальное в порядке" : "Всё в порядке") + '</div><div class="okg">' + G.map(cell).join("") + "</div></div>" : "") + "</div>";
+    (G.length ? '<div class="card oks"><div class="okh">' + ic("check") + (C.cut || P.length ? "Остальное в порядке" : "Всё в порядке") + '</div><div class="okg">' + G.map(cell).join("") + "</div></div>" : "") + "</div>";
 }
 
 // ---------- События: одинаковые подряд — одной строкой
 function evGroup(list) {
   const out = [], day = (t) => new Date(t * 1000).toDateString();
   for (const x of list || []) {
+    if (x.sub) x.sub = x.sub.replace(/ · ×1$/, "");
     const ban = x.icon === "🛡" && /^Заблокирован IP/.test(x.title), key = ban ? "ban" : x.icon + "|" + x.title, p = out[out.length - 1];
     if (p && p.key === key && !x.nw && !p.nw && day(p.ts) === day(x.ts)) p.grp.push(x); else out.push(Object.assign({}, x, { key: key, ek: x.ts + "|" + x.title, grp: [x] }));
   }

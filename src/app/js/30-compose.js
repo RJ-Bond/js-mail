@@ -104,7 +104,7 @@ function compose(o) {
         '<span class="t"><b>' +
         e(x.name) +
         "</b><small>" +
-        (x.st === "up" ? "загрузка " + (x.p || 0) + "%" : x.st === "err" ? e(x.err || "не загрузился") : fmtB(x.size)) +
+        (x.st === "up" ? "загрузка " + (x.p || 0) + "%" : x.st === "err" ? e(x.err || "не загрузился") : fmtB(x.size) + (x.big ? " · ссылкой до " + bigDay(x.exp) : "")) +
         "</small></span>" +
         '<button type="button" class="ib" data-fx="' +
         i +
@@ -122,10 +122,39 @@ function compose(o) {
         (b.onclick = () => {
           const x = FILES.splice(+b.dataset.fx, 1)[0];
           if (x && x.xhr && x.st === "up") x.xhr.abort();
+          if (x && x.big && x.st === "ok") {
+            bigOut(X, x.big);
+            emp();
+            save();
+            call0("mybig", { op: "del", id: x.big }).catch(() => null);
+          }
           hap("s");
           fdraw();
         }),
     );
+  };
+  // Не помещается в письмо — уходит ссылкой: предел и срок знает сервер
+  const addBig = async (f) => {
+    const nm = f.name || "файл";
+    let c;
+    try {
+      c = await bigInfo();
+    } catch (x) {
+      return fail(x);
+    }
+    if (!c.mb) return toast("Большие файлы выключил администратор — отправьте частями", true);
+    if (f.size > c.mb * 1048576) return toast("Файл «" + nm + "» больше " + c.mb + " МБ — это предел сервера", true);
+    const it = { name: nm, size: f.size, type: f.type, st: "up", p: 0, big: true };
+    it.done = () => {
+      if (!FILES.includes(it)) return call0("mybig", { op: "del", id: it.big }).catch(() => null);
+      bigLine(X, it);
+      emp();
+      save();
+    };
+    FILES.push(it);
+    upFile(f, it, fdraw);
+    fdraw();
+    toast("Файл «" + nm + "» уйдёт ссылкой на " + c.days + " дней");
   };
   const addFiles = (list) => {
     for (const f of list) {
@@ -133,13 +162,13 @@ function compose(o) {
         toast("Не больше 10 файлов в одном письме", true);
         break;
       }
-      const tot = FILES.reduce((a, x) => a + (x.size || 0), 0) + f.size;
+      const tot = FILES.reduce((a, x) => a + (x.big ? 0 : x.size || 0), 0) + f.size;
       if (!f.size) {
         toast("Файл «" + (f.name || "") + "» пустой", true);
         continue;
       }
       if (tot > MAXATT) {
-        toast("Вложения больше 25 МБ — отправьте часть отдельным письмом", true);
+        addBig(f);
         continue;
       }
       const it = { name: f.name || "картинка.png", size: f.size, type: f.type, st: "up", p: 0 };
@@ -238,7 +267,7 @@ function compose(o) {
   X.addEventListener("keyup", upd);
   X.addEventListener("mouseup", upd);
   let tm = 0;
-  const okFiles = () => FILES.filter((x) => x.st === "ok");
+  const okFiles = () => FILES.filter((x) => x.st === "ok" && !x.big);
   const cur = () => JSON.stringify({ to: T.value, cc: C.value, subj: J.value, html: X.innerHTML, f: okFiles().map((x) => x.f) });
   const save = () => {
     if (!plain) return;
@@ -392,7 +421,7 @@ function compose(o) {
         html: X.innerHTML,
         text: "",
         did: did,
-        files: okFiles().map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th })),
+        files: FILES.filter((x) => x.st === "ok").map((x) => ({ name: x.name, size: x.size, type: x.type, st: "ok", f: x.f, th: x.th, big: x.big, exp: x.exp })),
       }),
     );
   const send = async (at) => {

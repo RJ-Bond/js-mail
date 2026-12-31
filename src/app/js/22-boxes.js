@@ -270,7 +270,7 @@ function domCard(d) {
 function bindDom(M, d) {
   M.querySelector("#dadd").onclick = () => domainAdd();
   M.querySelector("#dmore").onclick = () => {
-    const s = sheet("<h3>" + ic("globe") + ' Домены</h3><div class="mmenu"><button id="ddall">' + ic("globe") + 'DNS-записи</button><button id="dsig">' + ic("pen") + 'Подпись домена</button><button id="dbot">' + ic("list") + "Все домены</button></div>");
+    const s = menuSheet("<h3>" + ic("globe") + ' Домены</h3><div class="mmenu"><button id="ddall">' + ic("globe") + 'DNS-записи</button><button id="dsig">' + ic("pen") + 'Подпись домена</button><button id="dbot">' + ic("list") + "Все домены</button></div>");
     s.querySelector("#ddall").onclick = () => { s.close(); dnsAll(); };
     s.querySelector("#dsig").onclick = () => { s.close(); domSigSheet(d.domains, d.domains[0]); };
     s.querySelector("#dbot").onclick = () => { s.close(); botPage("e/domains", "Все домены"); };
@@ -297,7 +297,7 @@ function bindDom(M, d) {
       if (miss && hd && !hd.classList.contains("bad")) { cvrSet(hd, "warn", "Не хватает записей DNS: " + miss, "Покажу, что именно вписать у регистратора"); const a = hd.querySelector("#cva"); if (a) a.innerHTML = ic("pen") + "Исправить записи"; }
     }).catch(() => li.querySelectorAll(".dmb.wait").forEach((x) => x.remove()));
   });
-  const dnsAll = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = sheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
+  const dnsAll = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = menuSheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
 }
 function domQ(d, x) {
   const c = (d.dq || {})[x] || {}, bx = d.boxes.filter((b) => b.a.endsWith("@" + x));

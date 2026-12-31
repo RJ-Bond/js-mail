@@ -771,3 +771,7 @@ Object.assign(EN, {"Скачать все": "Download all", "Нужно испр
 ENR.push([/^(\d+) (?:вложение|вложения|вложений)$/, "Attachments: $1"], [/^Писем: (\d+)$/, "Messages: $1"], [/^Записи журнала: (\d+)$/, "Log entries: $1"], [/^Нужно исправить: (\d+)$/, "To fix: $1"], [/^Уже работают: (\d+)$/, "Already working: $1"]);
 Object.assign(EN, {"Карта: откуда входят": "Map: where sign-ins come from", "Кто": "Who"});
 ENR.push([/^В прошлом месяце за столько же дней: (\d+)$/, "Last month over the same number of days: $1"]);
+Object.assign(EN, {"важное": "star", "непрочитанным": "mark unread", "напомнить позже": "snooze", "в папку": "move to folder", "удалить": "delete", "Напомнить позже": "Remind me later", "Вернуть": "Restore", "Ещё уведомления умеет присылать бот MAX — включаются в нём одной кнопкой.": "The MAX bot can send notifications too: turn them on there with one button."});
+Object.assign(EN, {"В папку…": "Move to folder…", "Важное": "Star", "Заблокировать отправителя": "Block sender", "Прочитанным": "Mark as read", "Показать ещё": "Show more", "Быстрые клавиши": "Keyboard shortcuts"});
+ENR.push([/^В очереди (\d+) (?:письмо|письма|писем)$/, "In the queue: $1"]);
+Object.assign(EN, {"Сервер отправит их сам, как только получатель ответит.": "The server will send them as soon as the recipient responds."});

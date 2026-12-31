@@ -195,7 +195,8 @@ web_events() {
     nts=$(awk -F'\t' -v a="$a" -v ip="$b" '$1 == a && $2 == ip { t = $3 } END { print t + 0 }' <<<"$nlip")
     if (( nts >= now - 86400 )); then pl="new"
     elif grep -qxF -- "$a net:$(ip_net "$b")" "$KNOWN_LOGINS" 2>/dev/null; then pl="known"; else pl="wait"; fi
-    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $c · $n" "" info \
+    [[ "$n" != "×1" ]] || n=""
+    ev_add "$ts" "🔐" "Вход в $a" "IP $b${o:+ · $o} · $c${n:+ · $n}" "" info \
       "$(jq -cn --arg ip "$b" --arg o "$o" --arg v "$c" --arg n "${n#×}" --arg pl "$pl" --argjson nts "$nts" '{ip: $ip, org: $o, nw: ($pl == "new"), pl: $pl, via: $v, n: ($n | tonumber? // 1)} + (if $nts > 0 then {nts: $nts} else {} end)')"
   done <<<"$rl"
   # Обновления
