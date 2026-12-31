@@ -25,9 +25,10 @@ function pzCover(o) {
     '<button type="button" id="pzks"><b>' + ok + " из " + sec.length + '</b><span>защита ящика</span><i class="pzb"><i style="width:' + Math.round((ok / sec.length) * 100) + '%"></i></i></button></div></div>';
 }
 // «О вас» плитками: нажатие открывает правку прямо здесь
-function pzTiles(p, name) {
-  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span></button>";
-  return '<div class="card" id="pzme"><h2>' + ic("user") + ' О вас</h2><div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
+function pzTiles(p, name, dn) {
+  const all = dn.n === dn.it.length, off = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
+  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"pzx\"><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span>" + ic("chev", "chev") + "</button>";
+  return '<div class="card" id="pzme"><div class="chead"><h2>' + ic("user") + " О вас</h2>" + (all || PREVIEW ? "" : '<span class="pzdn">' + dn.n + " из " + dn.it.length + "</span>") + "</div>" + (all || PREVIEW ? "" : '<div class="pzdb"><div class="pbar"><i style="width:' + Math.round((dn.n / dn.it.length) * 100) + '%"></i></div>' + (off ? "" : '<button type="button" id="pbx" title="Не показывать на главной «Заполните профиль»">Не напоминать</button>') + "</div>") + '<div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
     T("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "Своё фото" : "Из MAX") : p.phs === "none" ? "Инициалы" : "", "#8b5cf6") +
     T("bday", "gift", "День рождения", p.bday ? fmtBday(p.bday) : "", "#ec4899", p.bday ? "" : "бот поздравит") + T("sex", "userp", "Пол", (SEXN[p.sex] || "").replace(/^./, (c) => c.toUpperCase()), "#0d9488") +
     T("rec", "mail", "Запасной адрес", e(p.rec || ""), p.recok ? "#059669" : "#b45309", p.rec ? (p.recok ? "подтверждён" : "не подтверждён") : "нужен, если забудете пароль") + T("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) : "", "#0284c7", p.tz ? "" : "сейчас " + e(tzName(""))) +
@@ -126,7 +127,7 @@ function pzCard(p, d, name) {
 }
 // Достижения: что уже есть и ближайшее следующее
 function pzAch(o) {
-  const { p, d, st, x, fr } = o, tot = ((st && st.months) || []).reduce((a, m) => a + (m.in || 0) + (m.out || 0), 0), G = [[], []], add = (on, i, t, c, s) => G[on ? 0 : 1].push('<div class="pzh1' + (on ? "" : " no") + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</div>");
+  const { p, d, st, x, fr } = o, tot = ((st && st.months) || []).reduce((a, m) => a + (m.in || 0) + (m.out || 0), 0), G = [[], []], add = (on, i, t, c, s) => G[on ? 0 : 1].push('<div class="pzh1' + (on ? "" : " no") + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"t\"><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</span></div>");
   if (p.since) { const s = new Date(p.since * 1000); add(true, "cal", "С нами с " + MONG[s.getMonth()], "#6366f1", String(s.getFullYear())); }
   const L = [10, 100, 500, 1000, 5000, 10000], got = L.filter((n) => tot >= n).pop(), nx = L.find((n) => tot < n);
   if (got) add(true, "mail", NUMB(got) + " писем", "#0284c7", "за полгода " + NUMB(tot));
@@ -135,7 +136,7 @@ function pzAch(o) {
   add(fr === 1, "user", "Профиль заполнен", "#8b5cf6", fr === 1 ? "всё указано" : "готово " + Math.round(fr * 100) + "%");
   if (x && x.apps && x.apps.length) add(true, "phone", "Свои пароли устройств", "#db2777", String(x.apps.length));
   if (nx) add(false, "send", NUMB(nx) + " писем", "#0284c7", "уже " + NUMB(tot));
-  return '<div class="card"><h2>' + ic("star") + ' Достижения</h2><div class="pzh">' + G[0].concat(G[1]).join("") + "</div></div>";
+  return '<div class="card pzha"><h2>' + ic("star") + ' Достижения</h2><div class="pzh">' + G[0].join("") + (G[1].length ? '<button type="button" class="pzhm" id="pzhm">' + ic("plus") + "Ещё " + G[1].length + "</button>" : "") + "</div>" + (G[1].length ? '<div class="pzh" id="pzhn" hidden>' + G[1].join("") + "</div>" : "") + "</div>";
 }
 // Чей это профиль, если ящиков несколько: профиль — у ящика, с которым вошли, остальные рядом ссылками
 function pzOthers() {

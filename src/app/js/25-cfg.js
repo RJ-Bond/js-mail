@@ -172,12 +172,12 @@ async function vCfg(k) {
   if (d) DASHD = d;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div><div id="gsl"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
   if (bar && c[3]) h += '<div id="cfgb">' + SK.card(1) + "</div>";
-  if (ac) h += '<div class="seg ptabs" role="tablist">' + ACT.map((y) => '<button role="tab" aria-selected="' + (ACTB === y[0]) + '" data-act="' + y[0] + '" class="' + (ACTB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" + acPane("reg", '<div class="card acx" id="acx">' + SK.card(3) + "</div>");
+  if (ac) h += '<div class="seg ptabs" role="tablist">' + ACT.map((y) => '<button role="tab" aria-selected="' + (ACTB === y[0]) + '" data-act="' + y[0] + '" class="' + (ACTB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" + acPane("reg", '<div class="card acx" id="acx">' + SK.card(3) + '</div><div class="card" id="acpv"><h2>' + ic("eye") + ' Как видят пользователи</h2><div class="muted">Откройте панель глазами пользователя ящика. Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button type="button" id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button type="button" class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>");
   if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(2) + "</div>";
   h += '<div id="cfgx">' + (ac ? acPane("adr", "") + acPane("dad", "") : "") + "</div>";
   if (c[3] && !bar && !noBk) h += ac ? acPane("bot", '<div id="cfgb">' + SK.card(4) + "</div>") : '<div id="cfgb">' + SK.card(4) + "</div>";
@@ -197,14 +197,17 @@ async function vCfg(k) {
   if (k === "c_dns" && bx) bindDom(M, bx);
   const act = d && cfgAct(k, d), ab = M.querySelector("#cva"); if (act && ab) ab.onclick = () => { hap("s"); act[2](); };
   // Одни и те же ответы нужны обложке и карточкам ниже — спрашиваем один раз
-  const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
+  const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}), sec: call0("adm_sec", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
   Object.values(P).forEach((x) => x.catch(() => null));
+  if (k === "c_guard") secLine(M.querySelector("#gsl"), P.sec);
+  if (k === "c_backup" && !noBk) lockCard(M.querySelector("#bkl"));
   if (k === "c_guard" && d) guardCard(M.querySelector("#gsc"), d, P);
   if (k === "c_backup" && d) bkpCard(M.querySelector("#bkc"), d, P.snaps);
   if (!noBk) cfgExtra(k, M.querySelector("#cfgx"), P);
   if (M.querySelector("#wmcp")) M.querySelector("#wmcp").onclick = () => copyText(d.wm.url, "Адрес веб-почты скопирован");
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
   if (k === "c_server") slowCard(M.querySelector("#slw"));
+  if (ac) { M.querySelector("#pvs").onclick = pickPreview; M.querySelector("#pvr").onclick = previewReg; }
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
   if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true, ttl: x[2] });

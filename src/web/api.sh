@@ -187,7 +187,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|big|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|big|ips|restore|dadm|tpl|webhost|av|sec)$ || ! "$what" =~ ^(st|get|status|snaps|changes|rules|lock)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -197,7 +197,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
 }
 # Критичные правки в панели — сразу сообщением в MAX: если вход в панель украден, это сигнал раньше, чем заметят последствия.
 # Не больше шести сообщений за 10 минут (импорт или удаление списком — одна тревога, а не лавина)
-ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate "
+ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate adm_sec:lock_off "
 adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
   local f="$BASE_DIR/adm-notify" now n
   [[ "$ADM_CRIT" == *" $2 "* ]] || return 0
@@ -218,6 +218,8 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_news:sched) echo "запланирована новость" ;; adm_news:unsched) echo "отменена запланированная новость" ;; adm_news:add) echo "опубликована новость" ;; adm_news:edit) echo "изменена новость" ;; adm_news:del) echo "удалена новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создано приглашение" ;; adm_invdel) echo "удалено приглашение" ;;
     adm_linkme) echo "привязан свой ящик" ;; adm_unlink) echo "отвязан пользователь MAX" ;; adm_userdel) echo "удалён пользователь MAX вместе с ящиками" ;; adm_job) echo "запущена задача" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапущен контейнер" ;; adm_shared) echo "изменён общий ящик" ;; adm_sigtpl) echo "изменён шаблон подписи" ;; adm_monitor) echo "настроен сторож" ;; adm_status) echo "изменена страница состояния" ;; adm_domq) echo "изменены размеры ящиков домена" ;; adm_queue:retry) echo "повторена отправка из очереди" ;; adm_queue:del) echo "убрано письмо из очереди" ;;
+    adm_sec:fix) echo "исправлен пункт проверки безопасности" ;; adm_sec:att) echo "изменена защита от опасных вложений" ;;
+    adm_sec:lock_on) echo "включена защита копий от удаления" ;; adm_sec:lock_off) echo "выключена защита копий от удаления" ;;
     adm_big:set) echo "изменён предел больших файлов" ;;
     adm_mua*) echo "указана почтовая программа" ;;
     adm_ips:unban) echo "разблокирован IP" ;; adm_ips:block) echo "заблокирован IP" ;; adm_ips:allow) echo "добавлен свой IP" ;; adm_ips:unallow) echo "убран свой IP" ;;
@@ -385,6 +387,10 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     admin) [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     box) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
   esac
+  # Опасное действие: код из приложения администратора, даже если панель уже открыта
+  if [[ "$act" == adm_* ]] && step2_need "$act" "$args"; then
+    step2_ok "$own" "$(if [[ -n "$wbox" ]]; then echo "w:$wbox:$wiat"; else echo "m:$uid"; fi)" "$(jq -r '.code2 // "" | tostring' <<<"$args")" || return 0
+  fi
   "web_act_${WEB_A[2]}"
 }
 

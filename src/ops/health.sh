@@ -542,6 +542,7 @@ do_health() (
     boot_check "${#problems[@]}"
     bounce_scan
     login_scan
+    ( mrule_watch ) || true
     mail_stats_scan
     ( sched_tick ) || true
     ( snooze_tick ) || true

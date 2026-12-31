@@ -1,0 +1,26 @@
+/* Безопасность: код перед действием, ссылка-обманка, опасное вложение, проверка сервера, защита копий */
+.sfc,.sfl{text-align:center}.sfc p,.sfl p{margin:6px auto 14px;max-width:44ch}
+.sfci{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:18px;margin-bottom:10px;background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc)}.sfci .ico{width:28px;height:28px}
+.sfci.w{background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--warn)}
+.sfc .tfc{max-width:240px;margin:0 auto}
+.sfu{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--bg);text-align:left;overflow-wrap:anywhere}.sfu small{color:var(--mute);font-size:12.5px}
+.sfd{font-size:16px;color:var(--mute)}.sfd b{color:var(--ink);font-weight:750}.sfp{margin-top:2px;font-size:12.5px;color:var(--mute)}
+.sfr{list-style:none;margin:12px 0;padding:0;text-align:left;display:grid;gap:8px}.sfr li{display:flex;gap:10px;font-size:14px;line-height:1.4}.sfr .ico{width:18px;height:18px;flex:none;margin-top:1px;color:var(--mute)}.sfl .sfr .ico{color:var(--bad)}
+.sfl~.shcl{display:none}.sfl .btns{flex-direction:column}.sfl .btns button,.sfc .btns button,.sfc~.shcl button{width:100%}
+.mac.mrk{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}.mac.mrk .mth{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}.mac.mrk .mth b{background:var(--badb,#b91c1c);color:#fff}
+.card.sfhd{--c:var(--ok);display:flex;padding:18px;margin:0 0 14px;align-items:center;gap:18px}.sfhd .t{flex:1;min-width:0}.sfhd h2{margin:0 0 2px;font-size:20px}
+.card.c-warn.sfhd,.c-warn.sfbn,.c-warn.secx{--c:var(--warn)}.card.c-bad.sfhd,.c-bad.sfbn,.c-bad.secx{--c:var(--bad)}.c-ok.sfbn,.c-ok.secx{--c:var(--ok)}
+.secr{position:relative;width:76px;height:76px;flex:none}.secr svg{width:100%;height:100%;transform:rotate(-90deg)}.secr circle{fill:none;stroke:color-mix(in srgb,var(--c) 18%,var(--card));stroke-width:7}.secr .rg{stroke:var(--c);stroke-linecap:round}
+.secr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
+.secg{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.secg>.card{margin:0}.secc h2{margin-bottom:6px}
+.seci{--c:var(--ok);display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}.secc h2+.seci{border-top:0}.seci.warn{--c:var(--warn)}.seci.bad{--c:var(--bad)}
+.seci .t{flex:1 1 calc(100% - 42px);min-width:0;overflow-wrap:anywhere}.seci .t b{font-weight:650}.seci .muted{font-size:13px;line-height:1.45;margin-top:2px}.seci>button{flex:none;margin-left:42px;padding:8px 16px}
+.secs{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 13%,var(--card))}.secs .ico{width:17px;height:17px}
+.seco{border-top:1px solid var(--line)}.seco summary{cursor:pointer;padding:12px 0;color:var(--mute);font-size:14px;font-weight:600}.seco[open] summary{padding-bottom:4px}.seco .seci{padding:8px 0;border-top:0}
+.secc .seg.fit{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:340px}.secc .seg.fit button{padding:8px 6px}
+.secn{font-size:12.5px;margin:8px 0 0}
+.sfbn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--ink);background:var(--card);font-weight:500}.sfbn .secs,.secx .secs{width:42px;height:42px;border-radius:13px}.sfbn .secs .ico,.secx .secs .ico{width:22px;height:22px}
+.sfbn .t{flex:1;min-width:0}.sfbn .t b,.sfbn .t span{display:block}.sfbn .t b{font-size:16px}.sfbn .t span{font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}.sfbn em{font-style:normal;font-weight:650;font-size:14px;color:var(--c);white-space:nowrap}.sfbn>.ico{width:18px;height:18px;flex:none;color:var(--mute)}
+.secx{display:flex;align-items:center;gap:14px}.secx .t{flex:1;min-width:0}.secx h2{margin:0 0 2px;font-size:17px}.secx .btns{margin:0;flex:none}
+.secl{max-height:min(56vh,520px);overflow:auto}.secl .li{width:100%;text-align:left}.secl button.li{background:none;color:var(--ink);font-weight:500}.secl small{display:block}
+@media (max-width:599px){.sfhd{flex-wrap:wrap}.sfhd>button{width:100%}.secx{flex-wrap:wrap}.secx .btns{width:100%}.secx .btns button{flex:1}.sfbn em{display:none}}

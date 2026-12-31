@@ -18,6 +18,35 @@ script_fresh_url() {
   printf '%s' "$url"
 }
 
+# Подпись install.sh: ФАЙЛ ФАЙЛ_ПОДПИСИ(base64) — 0, если подписан одним из наших ключей
+script_sig_ok() {
+  local d k rc=1
+  d=$(mktemp -d) || return 1
+  if base64 -d "$2" >"$d/sig" 2>/dev/null && [[ "$(stat -c %s "$d/sig" 2>/dev/null)" == 64 ]]; then
+    for k in $SIGN_PUBS; do
+      printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$k" >"$d/pub"
+      if openssl pkeyutl -verify -pubin -inkey "$d/pub" -rawin -in "$1" -sigfile "$d/sig" >/dev/null 2>&1; then rc=0; break; fi
+    done
+  fi
+  rm -rf "${d:?}"
+  return "$rc"
+}
+# Скачанный скрипт — от автора? Проверяется для основного репозитория; у форка своего ключа нет — только предупреждение
+script_sig_check() { # ФАЙЛ АДРЕС
+  local s rc=0
+  if [[ "$GITHUB_REPO_URL" != "$DEFAULT_REPO_URL" ]]; then
+    warn "Скрипт берётся из своего репозитория (GITHUB_REPO_URL) — подпись не проверяется."; return 0
+  fi
+  s=$(mktemp) || return 1
+  if ! curl -fsSL -m 30 "$2.sig" -o "$s" 2>/dev/null; then
+    err "У этой версии нет подписи — ставить её нельзя. Возможно, она ещё публикуется: повторите через несколько минут."; rc=1
+  elif ! script_sig_ok "$1" "$s"; then
+    err "Подпись не подошла: файл изменён не автором JS Mail. Установка остановлена, у вас работает прежняя версия."; rc=1
+  fi
+  rm -f "$s"
+  return "$rc"
+}
+
 DL_URL=""
 download_script() {
   local dest="$1" url
@@ -27,6 +56,7 @@ download_script() {
   DL_URL="$url"
   curl -fsSL -m 60 "$url" -o "$dest" || { err "Не удалось скачать $url"; return 1; }
   grep -q '^# JS-MAIL-SCRIPT' "$dest" || { err "Скачанный файл не похож на js-mail."; return 1; }
+  script_sig_check "$dest" "$url" || return 1
   bash -n "$dest" || { err "Скачанный скрипт содержит синтаксические ошибки."; return 1; }
 }
 

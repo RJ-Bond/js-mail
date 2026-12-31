@@ -190,11 +190,33 @@
     { t: now - 3600, f: "admin@example.com", r: "client@example.net", st: "wait", d: "Connection timed out" },
     { t: now - 7200, f: "anna@example.com", r: "nobody@example.org", st: "fail", d: "550 5.1.1 No such user" },
     { t: now - 9000, f: "admin@example.com", r: "olga@example.org", st: "ok", d: "mx.example.org" }] });
+  R.mydevs = { apps: { a1: { ts: now - 1500, ip: "198.51.100.23", via: "imaps", cc: "RU", org: "МТС" } }, mua: [{ n: "Thunderbird", os: "Windows", k: "pc", ts: now - 7200 }, { n: "Apple Mail", os: "iPhone", k: "phone", ts: now - 90000 }] };
+  R.myqr = R.myqr || { svg: R.adm_qr.svg, url: "https://mail.example.net/?go=setup" };
   R.mylogmap = { n: 6, list: [{ org: "mts.ru", n: 3, last: now - 1800, ips: ["198.51.100.23", "198.51.100.40", "198.51.100.77"] }, { org: "локальная сеть", n: 1, last: now - 7200, ips: ["192.168.1.15"] },
     { org: "telekom.de", n: 1, last: now - 86400 * 6, ips: ["203.0.113.8"] }, { org: "", n: 1, last: now - 86400 * 20, ips: ["192.0.2.55"] }] };
   R.adm_net = () => ({ nat: true, hp: "no", hts: now - 1200, rts: now - 900, ip: "203.0.113.10", lip: "192.168.1.20",
     mt: '/ip firewall nat add chain=dstnat src-address=192.168.1.0/24 dst-address=203.0.113.10 protocol=tcp dst-port=25,80,443 action=dst-nat to-addresses=192.168.1.20 comment="js-mail hairpin"\n/ip firewall nat add chain=srcnat src-address=192.168.1.0/24 dst-address=192.168.1.20 protocol=tcp dst-port=25,80,443 action=masquerade comment="js-mail hairpin"',
     rbl: [{ k: "ip", n: "Spamhaus", z: "zen.spamhaus.org", st: "ok", u: "https://check.spamhaus.org/" }, { k: "ip", n: "Barracuda", z: "b.barracudacentral.org", st: "bad", u: "https://www.barracudacentral.org/rbl/removal-request" }, { k: "ip", n: "SpamCop", z: "bl.spamcop.net", st: "ok", u: "" }, { k: "dom", n: "Spamhaus DBL", z: "example.com", st: "ok", u: "" }] });
+  R.adm_sec = (a) => { const n = P.get("sec") || "", I = (k, g, st, t, d, fix, go) => ({ k, g, st, t, d: d || "", fix: !!fix, go: go || "" });
+    if (a.op === "lock") return { conf: true, days: P.get("lock") === "on" || P.get("lock") === "fail" ? 30 : 0, last: P.get("lock") === "on" ? { ts: now - 7200, st: "ok", n: 412 } : P.get("lock") === "fail" ? { ts: now - 7200, st: "fail", msg: "у ключа хранилища нет прав (AccessDenied)" } : null };
+    if (a.op === "changes") return { list: [{ ts: now - 3600, k: "ssh", t: "Вход по SSH с нового адреса: ivan · 203.0.113.7 · Нидерланды · example-hosting.net · по паролю в 14:20" }, { ts: now - 90000, k: "cron", t: "Новое задание по расписанию: /etc/cron.d/backup-site" }, { ts: now - 200000, k: "key", t: "Новый ключ SSH у ivan: ivan@laptop (SHA256:Zk1xExampleFingerprint)" }] };
+    if (a.op === "rules") return { list: [{ a: "anna@example.com", k: "fwd", to: "anna.home@example.net", keep: true, name: "" }, { a: "ivan@example.com", k: "hide", to: "в корзину", name: "Банк" }] };
+    if (a.op) { window.LOGQ && LOGQ.push("sec " + JSON.stringify(a)); return { ok: true, message: "Готово" }; }
+    const ok = [I("fw", "srv", "ok", "Брандмауэр включён", "Снаружи открыты только нужные порты."), I("ports", "srv", "ok", "Лишних открытых портов нет", "Все порты, которые слушает сервер, нужны почте."), I("f2b", "srv", "ok", "Подбор пароля SSH блокируется", "Fail2ban закрывает доступ после пяти ошибок."), I("uid0", "srv", "ok", "Полные права только у root", "Других пользователей с номером 0 нет."), I("att", "mail", "ok", "Об опасных вложениях предупреждаем", "Перед программой, скриптом или архивом с паролем панель спросит ещё раз."), I("jsm", "bak", "ok", "JS Mail свежая", "Версия 1.39.0. Обновления проверяются по подписи автора.")];
+    return { ts: now, att: "warn", items: n === "ok" ? ok.concat([I("adm2", "acc", "ok", "У администраторов включён второй фактор", "Опасные действия в панели тоже просят код из приложения.")]) : ok.concat([
+      I("adm2", "acc", "bad", "Администраторы без второго фактора: 1", "admin@example.com. Один украденный пароль откроет всю почту. Включается в «Профиле».", false, "prof"),
+      I("sshr", "srv", "warn", "root входит по SSH с паролем", "Имя root знают все, остаётся подобрать пароль. Исправление запретит root вход по паролю: заходите своим пользователем и выполняйте su или sudo, вход root по ключу останется.", true),
+      I("chg", "acc", "warn", "Изменения на сервере за неделю: 3", "Новые пользователи, ключи, задания, входы по SSH. Посмотрите, ваши ли они.", false, "changes"),
+      I("fwd", "mail", "warn", "Правил, уводящих или прячущих письма: 2", "Проверьте, что их поставили сами владельцы ящиков.", false, "rules"),
+      I("osupd", "bak", "warn", "Ждут исправления безопасности: 4", "Обычно ставятся ночью; можно сейчас — почта не останавливается.", true),
+      I("lock", "bak", "warn", "Бэкапы можно стереть с сервера", "Взломщик удалит и почту, и копии. Включите защиту копий в «Бэкапах».", false, "c_backup")]) }; };
+  // Код перед опасным действием: code2=1 — первый запрос с просьбой кода, 111111 — неверный
+  if (P.has("code2")) R.adm_pass = (a) => (!a.code2 ? { error: "Подтвердите действие кодом из приложения", code2: true } : a.code2 === "111111" ? { error: "Код не подошёл — введите свежий", code2: true, bad: true } : { ok: true, password: "Dem0-Passw0rd" });
+  // Письмо с ссылками-обманками и опасными вложениями
+  if (P.has("trap")) { R.mymail = { subj: "Срочно: подтвердите счёт", from: "Служба безопасности <info@bills.example.net>", fe: "info@bills.example.net", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(3600), role: "inbox", text: "x", auth: { spf: "pass", dkim: "none", dmarc: "none" },
+      html: '<div style="font-family:Arial"><p>Подтвердите счёт:</p><p><a id="l1" href="https://sberbank.example.net/login?id=4417">www.sberbank.ru</a></p><p><a id="l2" href="https://example.org/help">Помощь</a></p></div>',
+      att: [{ name: "Счёт №4417.pdf.js", type: "application/javascript", size: 18432 }, { name: "Документы.zip", type: "application/zip", size: 240000 }, { name: "Договор.pdf", type: "application/pdf", size: 90000 }] };
+    const u0 = R.myatt.url; R.myatt = (a) => (a.n === 0 ? { url: u0, w: { k: "exe", n: [], hid: false } } : a.n === 1 ? { url: u0, w: { k: "enc", n: ["Счёт.exe"] } } : { url: u0 }); }
   R.adm_ips = (a) => (a.op ? { ok: true, message: "Готово" } : { blocked: [
     { id: "b0", ip: "198.51.100.31", why: "clientProbe", ts: now - 1200, till: now + 600000, src: "st", org: "example-isp.net", cc: "RU" },
     { id: "b1", ip: "203.0.113.45", why: "authFailure", ts: now - 5400, till: now + 80000, src: "st", org: "example-hosting.net", cc: "NL", k: "dc" },

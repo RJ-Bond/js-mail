@@ -66,7 +66,7 @@ function attChips(box) {
         // Идёт выбор писем — нажатие выбирает письмо, а не открывает файл
         if (box.classList.contains("selm")) return b.closest("[data-mid]").querySelector(".avw").click();
         hap("s"); b.classList.add("busy");
-        try { const u = (await call("myatt", { id: id, n: a.i })).url, o = { name: a.n, type: a.t, size: a.z }; if (canView(o)) attView(u, o); else await saveFile(u, a.n); } catch (x2) { fail(x2); } finally { b.classList.remove("busy"); }
+        try { await attGo(await call("myatt", { id: id, n: a.i }), { name: a.n, type: a.t, size: a.z }); } catch (x2) { fail(x2); } finally { b.classList.remove("busy"); }
       };
     });
   };

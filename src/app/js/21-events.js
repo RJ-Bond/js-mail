@@ -201,7 +201,7 @@ function loginsInto(box, ok) {
   const draw = () => {
     box.innerHTML = loginsHtml(d, f); lgChartBind(box);
     // Фильтры прокручиваются вбок: выбранный держим на виду
-    lgMapBind(box);
+    lgMapBind(box, d);
     const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));

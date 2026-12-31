@@ -193,6 +193,8 @@ do_backup() (
     --keep-weekly "$BACKUP_KEEP_WEEKLY" --keep-monthly "$BACKUP_KEEP_MONTHLY" --prune >/dev/null \
     || warn "Не удалось удалить старые копии (проверьте право на удаление в бакете)."
 
+  block_protect || true
+
   local added total sid
   added=$(jq -r '.data_added // 0' <<<"$summary" | numfmt --to=iec)
   total=$(jq -r '.total_bytes_processed // 0' <<<"$summary" | numfmt --to=iec)

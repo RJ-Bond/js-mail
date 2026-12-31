@@ -362,6 +362,8 @@ r=$(web_api "$(qa adm_tpl "$(jq -cn --arg i "$TP" '{op: "del", id: $i}')")" 2>/d
 # 1.36.36–37: список ящиков со счётчиками, карта входов, сеть и спам-листы, журнал отправки
 r=$(api myboxes); check "мои ящики одним запросом: список и счётчики" '(.list | type) == "array" and (.cnt | type) == "object"' "$r"
 r=$(api mylogmap); check "откуда входили: список по провайдерам" '(.list | type) == "array" and (.n | type) == "number"' "$r"
+r=$(api mydevs); check "мои устройства: пароли и программы" '(.apps | type) == "object" and (.mua | type) == "array"' "$r"
+r=$(api myqr '{"kind":"site"}'); check "QR «Настроить на телефоне»: ссылка на панель без ключей" '(.svg | test("<svg")) and (.url | test("^https://[^?#]+[?]go=setup$"))' "$r"
 r=$(api mywebkill '{"t":1}'); check "завершить чужой вход: ответ без ошибки разбора" '(.ok == true) or (.error | type) == "string"' "$r"
 r=$(web_api "$(qa adm_net)" 2>/dev/null); check "сеть и спам-листы: состояние" '(.nat | type) == "boolean" and (.rbl | type) == "array"' "$r"
 r=$(web_api "$(qa adm_sendlog '{"h":24}')" 2>/dev/null); check "журнал отправки: список и итоги" '(.list | type) == "array" and (.n.ok | type) == "number"' "$r"

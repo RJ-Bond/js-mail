@@ -154,6 +154,12 @@ async function call(action, args) {
   const bs = busyOn(action, args || {});
   try { const r = await call0(action, args); if (MAIL_MUT.includes(action)) mailDirty(); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
   catch (x) {
+    // Опасное действие: сервер просит код из приложения — спрашиваем и повторяем запрос с ним
+    if (x && x.code2) {
+      busyOff(bs); const c = await askCode(x.bad);
+      if (c === null) throw new Error("Отменено: действие не подтверждено");
+      return call(action, Object.assign({}, args, { code2: c }));
+    }
     // Без сети — сохранённое на устройстве
     if (x && x.message === "Нет связи с сервером") { const o = await OFF.get(action, args); if (o) { OFF.note(o.at); return Object.assign({}, o.r, { off: o.at }); } }
     throw x;
@@ -188,7 +194,7 @@ async function call0(action, args) {
   }
   // Вход сайта: сервер держит его в cookie (HttpOnly), здесь — только метка «c.…»; «Не запоминать» — метка лишь в сессии
   if (o.sid && o.sid !== SID) { const rem = !!sget(LS, "jsm_wsid"); SID = o.sid; sset(SS, "jsm_sid", SID); if (WSID() && rem) sset(LS, "jsm_wsid", SID); }
-  if (o.error) throw new Error(o.error);
+  if (o.error) throw Object.assign(new Error(o.error), { code2: o.code2, bad: o.bad });
   if (o._s && had) return had;
   return o;
 }

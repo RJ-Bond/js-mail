@@ -1,15 +1,6 @@
 /* «Настройка»: значок «Почты как приложения» — если картинки нет, вместо битой иконки значок */
 .pwa .status .ic .ico{display:none;width:24px;height:24px}
 .pwa .status .ic.none{background:var(--tint);color:var(--acc)}.pwa .status .ic.none img{display:none}.pwa .status .ic.none .ico{display:block}
-/* Платформы: на телефоне — пять колонок, значок над подписью; точка — «это устройство» */
-.pls button{position:relative}
-.pls .pme{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--card)}
-@media (max-width:640px){
-  .seg.pls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
-  .seg.pls button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:14px;font-size:11.5px;white-space:normal;min-width:0}
-  .seg.pls button .ico{margin:0;width:18px;height:18px}
-  .seg.pls button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-}
 /* Выбор программы: значок-буква на цвете программы */
 .clic{width:30px;height:30px;flex:none;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font-style:normal;font-weight:800;font-size:14px;letter-spacing:-.02em}
 .clic .ico{width:17px;height:17px;margin:0}

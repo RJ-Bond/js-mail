@@ -54,6 +54,38 @@ totp_verify() { # ЯЩИК КОД
   totp_save "$1" "$sec"$'\t'on$'\t'"${last:-0}"$'\t'"$bk"
   printf '%s резервный код второго фактора: %s\n' "$(date -Is)" "${1,,}" >>"$BASE_DIR/web-logins.log"
 }
+# ---- Код из приложения перед опасным действием ----
+# Открытую панель мог занять чужой человек: украденный вход, незаблокированный компьютер. Поэтому удаление, чужие пароли,
+# отключение защиты и откат просят код ещё раз. Верный код действует 10 минут и только для этого входа.
+STEP2_FILE="$BASE_DIR/step2-ok"   # отпечаток входа \t до какого времени
+step2_need() { # ДЕЙСТВИЕ АРГУМЕНТЫ
+  local op
+  case "$1" in
+    adm_pass|adm_userdel) return 0 ;;
+    adm_mb|adm_bulk|adm_shared|adm_dadm|adm_restore|adm_sec)
+      op=$(jq -r '.op // "" | tostring' <<<"$2")
+      [[ " adm_mb:del adm_mb:tfa_off adm_mb:app_add adm_mb:fwd adm_bulk:del adm_shared:del adm_dadm:set adm_restore:start adm_sec:lock_off " == *" $1:$op "* ]] ;;
+    adm_job) [[ "$(jq -r '.job // "" | tostring' <<<"$2")" =~ ^(selfrollback|rollback|reboot|wmrc|wmnc)$ ]] ;;
+    adm_bot) [[ "$(jq -r '.p // "" | tostring' <<<"$2")" =~ ^(e/)?do:[0-9]+:(mbdel|mbren|mbpass|ncpass|rollback|selfrollback|reboot|wmrc|wmnc|restore)(:|$) ]] ;;
+    adm_botwait) [[ "$(jq -r '.kind // "" | tostring' <<<"$2")" =~ ^(fwd|mbren)$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+step2_ok() { # ЯЩИК ВХОД КОД — 0: можно; иначе ответ панели уже напечатан
+  local k now
+  # Второго фактора нет — спросить нечего (об этом говорит «Проверка безопасности»)
+  [[ -n "$1" ]] && totp_on "$1" || return 0
+  k=$(printf '%s' "$2" | sha256sum | cut -c1-24); now=$(date +%s)
+  if [[ -r "$STEP2_FILE" ]] && awk -F'\t' -v k="$k" -v t="$now" '$1 == k && $2 > t { f = 1 } END { exit !f }' "$STEP2_FILE"; then return 0; fi
+  if [[ -z "$3" ]]; then jq -cn '{error: "Подтвердите действие кодом из приложения", code2: true}'; return 1; fi
+  if (( $(link_fails "s2:${1,,}") >= 5 )); then werr "Слишком много неверных кодов — попробуйте через час"; return 1; fi
+  if ! totp_verify "$1" "${3:0:20}"; then
+    link_fail_add "s2:${1,,}" "$1"
+    (( $(link_fails "s2:${1,,}") < 5 )) || notify "$(mx_msg "🚨" "Пять неверных кодов в панели" "📮 $(h "$1")" "Кто-то открыл панель и пытается выполнить опасное действие. Если это не вы — смените пароль администратора и нажмите «Выйти везде» в «Профиле».")" >/dev/null 2>&1 || true
+    jq -cn '{error: "Код не подошёл — введите свежий", code2: true, bad: true}'; return 1
+  fi
+  ( umask 077; { awk -F'\t' -v t="$now" '$2 > t' "$STEP2_FILE" 2>/dev/null; printf '%s\t%s\n' "$k" "$(( now + 600 ))"; } >"$STEP2_FILE.tmp" ) && mv -f "$STEP2_FILE.tmp" "$STEP2_FILE"
+}
 totp_left() { totp_line "$1" | cut -f4 | tr ',' '\n' | grep -c . || true; }
 totp_off() { rm -f "$(totp_file "$1")"; }
 # Ящик администратора (привязан в MAX к uid из MAX_ADMINS)
@@ -157,6 +189,42 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
   esac
 }
 
+# «Мои устройства»: последний вход по каждому паролю устройства (журнал за 3 дня) и какими программами пишут.
+# В журнале Stalwart номер ящика и номер пароля — числа, в JMAP — те же номера буквами (stid)
+web_devs() { # ЯЩИК
+  local id rows="" ip cc o geo info="" mu
+  local -a dip=()
+  id=$(mb_resolve "$1")
+  [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  auth72_load
+  rows=$(awk 'index($0, "\"Authenticated with app password\"") {
+        l = ""; ip = ""; u = ""; p = ""
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
+        if (match(q, /accountId = [0-9]+/)) u = substr(q, RSTART + 12, RLENGTH - 12)
+        if (match(q, /, id = [0-9]+/)) p = substr(q, RSTART + 7, RLENGTH - 7)
+        if (u == "" || p == "") next
+        k = u "\t" p; if ($1 > T[k]) { T[k] = $1; R[k] = ip "\t" l }
+      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" R[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null \
+    | jq -rRn --arg id "$id" "$JQ_STID"' inputs | split("\t") | select((.[1] | tonumber | stid) == $id) | .[2] |= (tonumber | stid) | [.[0], .[2], .[3], .[4]] | @tsv' 2>/dev/null) || rows=""
+  mapfile -t dip < <(cut -f3 <<<"$rows" | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 12)
+  if (( ${#dip[@]} )); then
+    geo=$(geo_lookup "${dip[@]}"); ip_org_fill "${dip[@]}" || true
+    for ip in "${dip[@]}"; do
+      cc=""; o=""
+      IFS=$'\t' read -r _ cc _ _ o < <(awk -F'\t' -v ip="$ip" '$1 == ip { print; exit }' <<<"$geo") || true
+      [[ "$cc" != - ]] || cc=""; [[ -n "$o" && "$o" != - ]] || o=$(ip_org_get "$ip" || true)
+      info+="$ip"$'\t'"$cc"$'\t'"$o"$'\n'
+    done
+  fi
+  mu=$(mua_load "$1" 2>/dev/null) || mu='{}'
+  jq -cn --arg r "$rows" --arg i "$info" --arg a "${1,,}" --argjson m "${mu:-{\}}" '
+    def tab: split("\n") | map(select(length > 0) | split("\t"));
+    ($i | tab | map({key: .[0], value: {cc: .[1], org: .[2]}}) | from_entries) as $I
+    | {apps: ($r | tab | map({key: .[1], value: ({ts: (.[0] | fromdateiso8601? // 0), ip: .[2], via: (.[3] // "")} + ($I[.[2]] // {}))}) | from_entries),
+       mua: [($m[$a].l // [])[] | select(.k != "web")]}'
+}
 # «Откуда входили за месяц» для владельца ящика: почтовые программы и сайт, по провайдерам.
 # Источник — последний вход с каждого IP за 30 дней ($AUTH_IPS); провайдер — по обратной записи IP.
 web_logmap() { # ЯЩИК
@@ -177,5 +245,5 @@ web_logmap() { # ЯЩИК
   done
   rm -rf "$tmp"
   jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ip: .[0], ts: (.[1] | tonumber? // 0), org: (.[2] // "")})
-    | group_by(.org) | map({org: .[0].org, n: length, last: (map(.ts) | max), ips: (sort_by(-.ts) | map(.ip) | .[0:3])}) | sort_by(-.last) | {list: ., n: (map(.n) | add // 0)}' <<<"$lmr"
+    | group_by(.org) | map({org: .[0].org, n: length, last: (map(.ts) | max), ips: (sort_by(-.ts) | map(.ip))}) | sort_by(-.last) | {list: ., n: (map(.n) | add // 0)}' <<<"$lmr"
 }

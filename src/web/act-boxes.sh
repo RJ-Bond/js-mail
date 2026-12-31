@@ -85,7 +85,9 @@ web_act_boxes() {
       if [[ "$(jq -r '.op // ""' <<<"$args")" == del && "$(jq -r '.addr // "" | ascii_downcase' <<<"$args")" == "${box,,}" && -n "$box" ]]; then
         werr "Это ваш собственный ящик — его удаляют из консоли: js-mail mailbox del"; return
       fi
-      web_mb "$args" ;;
+      web_mb "$args"
+      # Пересылку поставил сам администратор — тревоги о ней не нужно
+      if [[ "$(jq -r '.op // ""' <<<"$args")" == fwd ]]; then ( exec 7>&-; mrule_known "$(jq -r '.addr // ""' <<<"$args")" ) </dev/null >/dev/null 2>&1 & fi ;;
     adm_shared) web_shared "$args" ;;
     adm_sigtpl) web_sigtpl "$args" ;;
     adm_domq) web_domq "$args" ;;

@@ -1,5 +1,6 @@
 // ---------- Настройка почты
-const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"], ["mac", "Mac"], ["web", "Браузер"]];
+// Устройства плитками: [ключ, название, пояснение, рисунок]
+const PL = [["iphone", "iPhone", "и iPad", "phone"], ["android", "Android", "телефон или планшет", "phone"], ["windows", "Windows", "компьютер", "laptop"], ["mac", "Mac", "компьютер", "laptop"], ["web", "Браузер", "без установки", "web"]];
 // Почтовые программы для каждой платформы: [ключ, название, пояснение]
 const CLI = {
   android: [["tb", "Thunderbird", "бесплатно, без рекламы"], ["gmail", "Gmail", "уже есть на телефоне"], ["fair", "FairEmail", "простая и приватная"]],
@@ -85,6 +86,12 @@ function howto(p) {
     '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
     (myBox() && !PREVIEW && p !== "web" ? '<div id="conn" class="conn"></div>' : "") + "</div>";
 }
+// Обложка: кольцо готовности, что осталось и одна главная кнопка. Пока ответа нет — общий текст
+function setupCover() {
+  return '<div class="card cnc" id="cnc"><div class="cncr" id="cncr" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><circle class="on" cx="50" cy="50" r="43" stroke-dasharray="0 271" transform="rotate(-90 50 50)"/></svg><b>' + ic("phone") + '</b></div><div class="t"><b id="stct">Почта на ваших устройствах</b><p id="stcs">Выберите телефон или компьютер — покажем настройку по шагам</p><button type="button" id="stcb">' + ic("plus") + "<span>Подключить устройство</span></button></div>" + START_ART + "</div>";
+}
+// Телефон и ноутбук с письмами — белым по цвету темы
+const START_ART = '<svg class="cnca" viewBox="0 0 300 170" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 60c28-34 66-44 100-34M214 22c26 2 46 14 58 34" stroke-dasharray="2 9" opacity=".55"/><rect x="62" y="42" width="150" height="94" rx="10" fill="#fff" fill-opacity=".16"/><path d="M42 146h176" stroke-width="7"/><path d="M80 64h54M80 80h40M80 96h48M80 112h34" opacity=".6"/><rect x="150" y="60" width="46" height="34" rx="6" fill="#fff" fill-opacity=".22"/><path d="m152 63 21 16 21-16"/></g><g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="204" y="62" width="54" height="98" rx="12" fill="var(--acc)"/><rect x="204" y="62" width="54" height="98" rx="12" fill="#fff" fill-opacity=".24"/><path d="M225 151h12"/><rect x="215" y="80" width="32" height="24" rx="5" fill="#fff" fill-opacity=".3"/><path d="m217 83 14 11 14-11M216 116h30M216 127h20" /></g><g class="cncf"><circle cx="258" cy="60" r="13" fill="#16a34a" stroke="#fff" stroke-width="3"/><path d="m252 60 4 4 8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 // Насколько почта настроена: по входам с устройств и настройкам ящика
 async function setupProg() {
   if (!$("#sprog")) return;
@@ -95,42 +102,52 @@ async function setupProg() {
   } catch (y) { if ($("#sprog")) $("#sprog").remove(); return; }
   const el = $("#sprog"); if (!el) return;
   const lg = (x && x.logins) || [], has = (re) => lg.some((l) => re.test(l.via || ""));
-  const it = [["phone", "Почта на телефоне или компьютере", has(/imap|jmap|pop/) || !!(x && x.apps.length), "dev", "Как?"],
-    ["send", "Отправка писем из программы", has(/sub|smtp/), "dev", "Как?"]]
-    .concat(ME.nc ? [["globe", ME.wm === "rc" ? "Веб-почта в браузере" : "Веб-почта в облаке", has(/http/), "web", "Как?"]] : [])
-    .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить"]]);
-  // Первые шаги — основное (почта работает), последние три — удобства по желанию
-  const nm = it.length - 3, mainOk = it.slice(0, nm).every((i) => i[2]), left = it.filter((i) => !i[2]).length;
+  // [значок, шаг, готово?, действие, кнопка в списке, главная кнопка обложки]
+  const it = [["phone", "Почта на телефоне или компьютере", has(/imap|jmap|pop/) || !!(x && x.apps.length), "dev", "Как?", "Подключить устройство"],
+    ["send", "Отправка писем из программы", has(/sub|smtp/), "dev", "Как?", "Настроить отправку"]]
+    .concat(ME.nc ? [["globe", ME.wm === "rc" ? "Веб-почта в браузере" : "Веб-почта в облаке", has(/http/), "web", "Как?", "Открыть веб-почту"]] : [])
+    .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать", "Создать пароль для телефона"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить", "Включить уведомления в MAX"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить", "Добавить подпись"]]);
+  // Первые шаги — основное (почта работает), последние три — удобства по желанию: в «Осталось» их не считаем
+  const nm = it.length - 3, main = it.slice(0, nm).filter((i) => !i[2]).length, extra = it.slice(nm).filter((i) => !i[2]).length, n = it.length - main - extra;
   if (!STOPEN && it[0][2] && !PREVIEW) setupFold(true);
-  const n = it.length - left, all = !left, pc = Math.round((n * 100) / it.length);
-  el.innerHTML = '<div class="card sprog"><div class="sph"><div class="spn">' + n + "<span>/" + it.length + "</span></div><div><b>" + (all ? "Всё настроено" : mainOk ? "Основное готово" : "Почта настроена на " + pc + "%") +
-    '</b><div class="muted">' + (all ? "Пользуйтесь на всех устройствах" : mainOk ? "Ещё " + left + " " + plural(left, "удобство", "удобства", "удобств") + " по желанию" : "Осталось " + left + " " + plural(left, "шаг", "шага", "шагов")) + '</div></div></div><div class="spbar"><i style="width:0" data-w="' + pc + '%"></i></div>' +
-    it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
-  requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.querySelector(".spbar i"); if (b) b.style.width = b.dataset.w; }));
+  el.innerHTML = '<div class="card sprog showok"><h2>' + ic("check") + " Что уже настроено</h2>" + it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
   const act = {
-    dev: () => { STOPEN = true; setupFold(false); jump(document.querySelector(".steps")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); },
+    dev: () => { STOPEN = true; setupFold(false); jump($("#howc")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); jump($("#howc")); },
     app: () => (PREVIEW ? call("myapp").catch(fail) : addDevice(vSetup)),
     watch: async () => { try { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vSetup(); } catch (y) { fail(y); } },
     sig: () => (PREVIEW ? call("mysig").catch(fail) : sigSheet(d.sig, ME.name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); vSetup(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) })),
   };
   el.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => act[b.dataset.sp]()));
+  // Обложка: главная кнопка — ближайший невыполненный шаг
+  const nx = it.find((i) => !i[2]), ex = extra ? extra + " " + plural(extra, "удобство", "удобства", "удобств") + " по желанию" : "";
+  $("#cncr b").innerHTML = n + "<small>/" + it.length + "</small>";
+  $("#stct").textContent = !nx ? "Всё настроено" : main ? (n ? "Почта почти настроена" : "Подключите почту") : "Почта подключена";
+  $("#stcs").textContent = !nx ? "Почта работает на ваших устройствах" : main ? "Осталось " + main + " " + plural(main, "шаг", "шага", "шагов") + (ex ? " и " + ex : "") : "Всё основное работает. Ещё " + ex;
+  $("#stcb").innerHTML = ic(nx ? nx[0] : "plus") + "<span>" + (nx ? nx[5] : "Подключить ещё устройство") + "</span>";
+  $("#stcb").onclick = () => { hap("s"); if (nx) act[nx[3]](); else jump($("#cnp")); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { const c = $("#cncr .on"); if (c) c.setAttribute("stroke-dasharray", ((n / it.length) * 270.2).toFixed(1) + " 271"); }));
 }
-// Устройство уже подключено — инструкция свёрнута; открывают её кнопкой или выбором платформы
+// Устройство уже подключено — шаги и данные свёрнуты; открывают их плиткой устройства
 let STOPEN = false;
 function setupFold(on) {
-  const M = $("#main"), pl = M.querySelector(".pls"), old = M.querySelector("#stmore"); if (!pl) return;
+  const M = $("#main"); if (!M.querySelector(".pls")) return;
   M.classList.toggle("stf", on);
-  if (!on) { if (old) old.remove(); return; }
-  if (old) return;
-  const b = document.createElement("button"); b.type = "button"; b.id = "stmore"; b.className = "card stmb";
-  b.innerHTML = '<span class="tic">' + ic("plus") + '</span><span class="t"><b>Подключить ещё устройство</b><small>Android, iPhone, Windows, Mac или браузер — по шагам</small></span>' + ic("chev", "chev");
-  b.onclick = () => { hap("s"); STOPEN = true; setupFold(false); jump(pl); };
-  pl.before(b);
+  M.querySelectorAll(".pls [data-p]").forEach((b) => { const y = !on && b.dataset.p === PLAT; b.classList.toggle("on", y); b.setAttribute("aria-pressed", String(y)); });
+}
+// QR «Открыть на телефоне»: обычная ссылка на эту страницу — без паролей, войти всё равно нужно
+let STQR = null;
+async function setupQr() {
+  const B = $("#stqr"); if (!B) return;
+  try { STQR = STQR || await call0("myqr", { kind: "site" }); } catch (x) { return B.remove(); }
+  const s = String(STQR.svg || ""), i = s.indexOf("<svg"), q = B.querySelector(".qr"); if (i < 0) return B.remove();
+  if (q) q.innerHTML = s.slice(i);
 }
 function vSetup() {
   PLAT = PLAT || devPlat();
-  const PLI = { android: "phone", iphone: "phone", windows: "laptop", mac: "laptop", web: "globe" };
-  let h = (myBox() ? '<div id="sprog"></div>' : PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") + '<div class="seg pls">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '"' + (k === devPlat() ? ' title="Это устройство"' : "") + ">" + ic(PLI[k]) + "<span>" + t + "</span>" + (k === devPlat() ? '<i class="pme" aria-label="это устройство"></i>' : "") + "</button>").join("") + "</div>";
+  const own = devPlat(), qr = myBox() && !PREVIEW && wide() && !isPhone();
+  let h = setupCover() + (myBox() || PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") +
+    '<div class="card cnp" id="cnp"><div class="cnpl"><h2>' + ic("plus") + ' Что подключаем?</h2><div class="pls">' + PL.map((x) => '<button type="button" class="' + (x[0] === PLAT ? "on" : "") + '" data-p="' + x[0] + '" aria-pressed="' + (x[0] === PLAT) + '">' + devArt(x[3]) + "<b>" + x[1] + "</b><small>" + (x[0] === own ? "это устройство" : x[2]) + "</small></button>").join("") + "</div></div>" +
+    (qr ? '<div class="cnq" id="stqr"><div class="qr"><div class="sk"></div></div><div><b>Настроить на телефоне</b><p class="muted">Наведите камеру — эта страница откроется на телефоне. Войдите там своим адресом и паролем.</p></div></div>' : "") + "</div>";
   // Компьютер: инструкция слева, данные для подключения и «Не подключается?» справа
   h += '<div class="sgrid"><div>' + howto(PLAT) + "</div><div>";
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
@@ -144,27 +161,24 @@ function vSetup() {
     '<div class="muted cdalt">Не отправляет через VPN? Порт 2465 и SSL/TLS</div>' +
     '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
   h += troubleHtml() + "</div></div>";
-  if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
+  // Ниже — тоже две колонки: что настроено и приложение слева, календарь и контакты справа
+  const dav = myBox() && !(ME.wm === "nc" && ME.nc) ? davHtml(cp) : "", L = myBox() ? '<div id="sprog"></div>' : "";
+  h += '<div class="sgrid2"><div>' + L + (dav ? pwaHtml() : "") + "</div><div>" + (dav || pwaHtml()) + "</div></div>";
   if (!ME.box && !PREVIEW) h += looksHtml();
-  h += pwaHtml();
-  if (!INMAX() && !PREVIEW)
-    h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.box || ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
-  if (ME.role === "admin" && !PREVIEW)
-    h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Подключение». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>";
-  // Несколько своих адресов — привязать второй ящик и переключаться без выхода
-  if (ME.box && !PREVIEW) h += '<div class="card cfgl" id="stlnk"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Несколько ящиков</b><span class="muted">Рабочий и личный адрес на разных доменах — под одним входом, переключение в «Почте»</span></div><button class="sec" id="stlnb">' + ic("plus") + "Добавить ящик</button></div>";
+  // Выход — в «Профиле»; здесь он только для вошедших без ящика (у них «Профиля» нет)
+  if (!INMAX() && !PREVIEW && !ME.box)
+    h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
   $("#main").innerHTML = h;
-  if ($("#stlnb")) $("#stlnb").onclick = () => linkSheet();
-  const M = $("#main");
-  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; STOPEN = true; hap("s"); vSetup(); }));
+  const M = $("#main"); setupFold(M.classList.contains("stf") && !STOPEN);
+  // Плитка ведёт к шагам: если они были свёрнуты — открываем и прокручиваем к ним
+  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { const f = M.classList.contains("stf") || !wide(); PLAT = b.dataset.p; STOPEN = true; hap("s"); vSetup(); if (f) jump($("#howc")); }));
+  $("#stcb").onclick = () => { hap("s"); jump($("#cnp")); };
   pwaBind();
   M.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => { PREF.cl = Object.assign({}, PREF.cl || {}, { [PLAT]: b.dataset.cl }); savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
   $("#cdall").onclick = () => { hap("s"); copyText([["Сервер", ME.host], ["Логин", login], ["Входящая (IMAP)", "993, SSL/TLS"], ["Исходящая (SMTP)", "465, SSL/TLS"], ["Способ входа", "Обычный пароль"]].map((x) => (LANG === "en" ? enTr(x[0]) + ": " + enTr(x[1]) : x.join(": "))).join("\n")); };
   looksBind(M, vSetup);
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
-  if ($("#pvs")) $("#pvs").onclick = pickPreview;
-  if ($("#pvr")) $("#pvr").onclick = previewReg;
   if ($("#wout")) $("#wout").onclick = webLogout;
   // QR для телефона: «Почта» на iPhone — профилем, остальные — сервер и логин текстом
   if ($("#hqr")) $("#hqr").onclick = () => (PLAT === "iphone" && (((PREF.cl || {}).iphone || "mail") === "mail")
@@ -172,7 +186,7 @@ function vSetup() {
     : qrShow("android", "Телефон: данные для входа", "Наведите камеру — появятся сервер и логин. В программе: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит."));
   troubleBind(M);
   connWatch();
-  setupProg();
+  setupProg(); setupQr();
   if ($("#slink")) $("#slink").onclick = () => regLink();
 }
 

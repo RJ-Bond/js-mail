@@ -21,7 +21,10 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.38.0"
+JS_VERSION="1.39.0"
+# Открытые ключи подписи обновлений (Ed25519, DER в base64, через пробел — при смене ключа здесь на время два).
+# Закрытый ключ есть только у автора и в репозиторий не попадает: взломанный GitHub не подсунет чужой код
+SIGN_PUBS="MCowBQYDK2VwAyEAc+15d9lv9NrqP3P3Sv7DzZ0QRKK6cQZQOAksKk8SIf4="
 # При форке замените RJ-Bond на свой ник GitHub. Можно переопределить переменной окружения
 # или строкой GITHUB_REPO_URL=... в /opt/js-mail/cluster.env
 DEFAULT_REPO_URL="https://raw.githubusercontent.com/RJ-Bond/js-mail/main/install.sh"
@@ -467,6 +470,35 @@ script_fresh_url() {
   printf '%s' "$url"
 }
 
+# Подпись install.sh: ФАЙЛ ФАЙЛ_ПОДПИСИ(base64) — 0, если подписан одним из наших ключей
+script_sig_ok() {
+  local d k rc=1
+  d=$(mktemp -d) || return 1
+  if base64 -d "$2" >"$d/sig" 2>/dev/null && [[ "$(stat -c %s "$d/sig" 2>/dev/null)" == 64 ]]; then
+    for k in $SIGN_PUBS; do
+      printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$k" >"$d/pub"
+      if openssl pkeyutl -verify -pubin -inkey "$d/pub" -rawin -in "$1" -sigfile "$d/sig" >/dev/null 2>&1; then rc=0; break; fi
+    done
+  fi
+  rm -rf "${d:?}"
+  return "$rc"
+}
+# Скачанный скрипт — от автора? Проверяется для основного репозитория; у форка своего ключа нет — только предупреждение
+script_sig_check() { # ФАЙЛ АДРЕС
+  local s rc=0
+  if [[ "$GITHUB_REPO_URL" != "$DEFAULT_REPO_URL" ]]; then
+    warn "Скрипт берётся из своего репозитория (GITHUB_REPO_URL) — подпись не проверяется."; return 0
+  fi
+  s=$(mktemp) || return 1
+  if ! curl -fsSL -m 30 "$2.sig" -o "$s" 2>/dev/null; then
+    err "У этой версии нет подписи — ставить её нельзя. Возможно, она ещё публикуется: повторите через несколько минут."; rc=1
+  elif ! script_sig_ok "$1" "$s"; then
+    err "Подпись не подошла: файл изменён не автором JS Mail. Установка остановлена, у вас работает прежняя версия."; rc=1
+  fi
+  rm -f "$s"
+  return "$rc"
+}
+
 DL_URL=""
 download_script() {
   local dest="$1" url
@@ -476,6 +508,7 @@ download_script() {
   DL_URL="$url"
   curl -fsSL -m 60 "$url" -o "$dest" || { err "Не удалось скачать $url"; return 1; }
   grep -q '^# JS-MAIL-SCRIPT' "$dest" || { err "Скачанный файл не похож на js-mail."; return 1; }
+  script_sig_check "$dest" "$url" || return 1
   bash -n "$dest" || { err "Скачанный скрипт содержит синтаксические ошибки."; return 1; }
 }
 
@@ -769,6 +802,7 @@ SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 * * * * root /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 */5 * * * * root /usr/local/bin/js-mail status-page --cron >/dev/null 2>&1
+*/5 * * * * root /usr/local/bin/js-mail sys-watch >> /var/log/js-mail-health.log 2>&1
 */5 * * * * root /usr/local/bin/js-mail web-watch >> /var/log/js-mail-health.log 2>&1
 @reboot root sleep 240; /usr/local/bin/js-mail health --cron >> /var/log/js-mail-health.log 2>&1
 17 4 * * * root /usr/local/bin/js-mail sync-certs >> /var/log/js-mail-certs.log 2>&1
@@ -6210,10 +6244,6 @@ body:has(#tabs[hidden]){--sbw:0px}
 .sprog .spmore{display:flex;align-items:center;gap:8px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:13.5px;text-align:left}
 .sprog .spmore span{flex:1}.sprog .spmore .ico{margin:0}.sprog .spmore .chev{transition:transform .2s}.sprog.showok .spmore .chev{transform:rotate(90deg)}
 .pftabs .cnt{display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-style:normal;font-weight:700}
-/* «Откуда входили»: провайдер и давность — сверху, адрес и полоска — снизу, ничего не обрезается */
-#pflm .lmr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n a" "s b";row-gap:4px}
-#pflm .lmr .t{display:contents}#pflm .lmr b{grid-area:n;min-width:0}#pflm .lmr small{grid-area:s;min-width:0}
-#pflm .lmr .muted{grid-area:a}#pflm .lmb{grid-area:b;width:90px;justify-self:end}
 .pftabs button.on .cnt.bad{background:var(--bad)}
 /* Регистрация по шагам */
 .rgw{text-align:left}
@@ -6769,20 +6799,8 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .pfmb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pfmb span{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Заполнить профиль */
-.pfban{transition:opacity .25s,transform .25s}
-.pfban.gone{opacity:0;transform:translateY(-8px)}
-.pbh{display:flex;align-items:center;gap:12px}
-.pbh .t{flex:1;min-width:0}
-.pbh b{font-size:15px}
 .pbar{height:7px;border-radius:99px;background:var(--line);margin-top:7px;overflow:hidden}
 .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ec4899,var(--acc));animation:barin 1s cubic-bezier(.2,.8,.2,1)}
-.pbx{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border:0;flex:none}
-.pbx .ico{margin:0}
-.pbc{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.pbc button{padding:7px 12px;font-size:13px;border-radius:99px}
-.pbc button.on{background:var(--accb,var(--acc));color:#fff}
-.pbc button .ico{width:14px;height:14px}
-.pbf{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);animation:fin .25s}
 /* Пол — одной полосой */
 .seg.sgm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:3px;border-radius:14px;background:var(--bg);border:1px solid var(--line);overflow:visible}
 .seg.sgm button{border:0;border-radius:11px;background:none;box-shadow:none;padding:8px 6px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6920,12 +6938,6 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .fbg.open .fbh>.chev{transform:rotate(-90deg)}
 .fbg:not(.open) .fbl{display:none}
 .wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px;margin:0 5px 0 0}
-/* «Откуда входили за месяц» */
-.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px 92px;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-.lmr .t{display:grid;min-width:0}.lmr b{font-size:13.5px;display:flex;align-items:center;gap:6px}.lmr b .ico{width:15px;height:15px;color:var(--acc)}
-.lmr small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lmb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.lmb i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
-.lmr .muted{font-size:12px;white-space:nowrap;text-align:right}
 /* Карточка ящика: приветствие слева, цифры справа; адрес не повторяем, если он уже на ленте ящиков */
 .mcdt{display:flex;align-items:center;gap:8px}
 .mcdt .mcflip{margin-left:0;font-size:12px;padding:3px 9px}
@@ -7780,15 +7792,6 @@ button.sm,.btn.sm{min-height:var(--bh-s);padding:0 12px;font-size:13px;border-ra
 /* «Настройка»: значок «Почты как приложения» — если картинки нет, вместо битой иконки значок */
 .pwa .status .ic .ico{display:none;width:24px;height:24px}
 .pwa .status .ic.none{background:var(--tint);color:var(--acc)}.pwa .status .ic.none img{display:none}.pwa .status .ic.none .ico{display:block}
-/* Платформы: на телефоне — пять колонок, значок над подписью; точка — «это устройство» */
-.pls button{position:relative}
-.pls .pme{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--card)}
-@media (max-width:640px){
-  .seg.pls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
-  .seg.pls button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:14px;font-size:11.5px;white-space:normal;min-width:0}
-  .seg.pls button .ico{margin:0;width:18px;height:18px}
-  .seg.pls button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-}
 /* Выбор программы: значок-буква на цвете программы */
 .clic{width:30px;height:30px;flex:none;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font-style:normal;font-weight:800;font-size:14px;letter-spacing:-.02em}
 .clic .ico{width:17px;height:17px;margin:0}
@@ -8041,8 +8044,6 @@ span.flg{display:inline;width:auto;height:auto;box-shadow:none;margin-right:3px}
   .pftabs{width:fit-content;max-width:100%}
   .pftabs .ptl{display:inline}.pftabs .pts{display:none}
   .pfpane[data-pp=look] .pfgrid{display:block}
-  #pflook{columns:2;column-gap:14px}#pflook>.card{break-inside:avoid}
-  body.split #pflook{columns:1}
 }
 /* Почта, письмо не выбрано */
 .mhq{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
@@ -8790,7 +8791,7 @@ html[data-theme=dark] .nzk-any,html[data-theme=dark] .nzk-any .nzt{--kc:#6366f1;
 .pzg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pzt{display:flex;align-items:center;gap:11px;min-width:0;margin:0;padding:12px;border-radius:16px;border:1px solid transparent;background:var(--bg);color:var(--ink);box-shadow:none;text-align:left;font-weight:400;transition:border-color .15s,background .15s}
 .pzt:hover{border-color:color-mix(in srgb,var(--c) 45%,transparent)}.pzt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,var(--card))}
-.pzt .tic{flex:none;margin:0}.pzt>span:last-child{min-width:0;display:flex;flex-direction:column;gap:1px}
+.pzt .tic{flex:none;margin:0}.pzt .pzx{min-width:0;display:flex;flex-direction:column;gap:1px}
 .pzt small{font-size:12px;color:var(--mute)}.pzt b{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzt b.no{color:var(--acc)}
 .pzt em{font-style:normal;font-size:12px;color:var(--mute);line-height:1.3}
 .pzed{margin-top:12px;padding:12px 14px 14px;border-radius:16px;border:1px solid var(--line);animation:fin .25s}.pzed[hidden]{display:none}
@@ -8827,12 +8828,6 @@ button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;
 .pzh1.no{background:none;box-shadow:inset 0 0 0 1px var(--line)}.pzh1.no .tic{background:var(--line);color:var(--mute)}.pzh1.no b{color:var(--mute)}
 @media (min-width:1100px){
   #main[data-v=prof]{max-width:1640px}
-  .pzc3{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
-  body.split .pzc3{display:block}
-}
-@media (min-width:1500px){
-  body:not(.split) .pfpane[data-pp=me] .pfgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  body:not(.split) .pzc3{grid-column:auto;display:block}
 }
 @media (max-width:899px){
   #pzh{gap:14px;padding:18px 16px;grid-template-columns:auto minmax(0,1fr)}
@@ -8842,7 +8837,7 @@ button.pzf:hover{background:var(--tint)}.pzf i{flex:none;width:10px;height:10px;
   .pza{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.pza button{justify-content:center;padding:9px 8px;font-size:13px}
   #pzh .pfk{gap:7px}#pzh .pfk>*{min-height:70px;padding:9px 10px}#pzh .pfk b{font-size:18px}#pzh .pfk span{font-size:11.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzsp{top:auto;bottom:4px;right:0;width:100%;height:16px;opacity:.75}
 }
-@media (max-width:420px){.pzg{gap:8px}.pzt{flex-direction:column;align-items:flex-start;gap:8px}.pzt>span:last-child{width:100%}.pfsp{gap:12px}#pfspace .dntb{width:108px;height:108px}.pzh{grid-template-columns:repeat(2,minmax(0,1fr))}.pzs{gap:12px}.pzs>svg{width:76px;height:78px}}
+@media (max-width:420px){.pzg{gap:8px}.pfsp{gap:12px}#pfspace .dntb{width:108px;height:108px}.pzh{grid-template-columns:repeat(2,minmax(0,1fr))}.pzs{gap:12px}.pzs>svg{width:76px;height:78px}}
 /* ---------- Админка: спокойный «Обзор», столбики по времени, компактный телефон ---------- */
 /* «Обзор»: исправное — одной строкой ячеек */
 .lvw{min-width:0}
@@ -9207,8 +9202,7 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 .d2 .dns{gap:9px}.d2 .dns s{width:15px;height:15px}.d2 .dns em{height:9px;border-radius:3px;background:linear-gradient(color-mix(in srgb,var(--mute) 45%,transparent) 3px,transparent 3px 6px,color-mix(in srgb,var(--mute) 30%,transparent) 6px)}
 .d1 .dns{gap:4px}.d1 .dns s{width:7px;height:7px}.d1 .dns em{height:3px}
 /* «Подключение»: устройство уже есть — шаги свёрнуты */
-.stf>.pls,.stf>.sgrid{display:none!important}
-.stmb{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;text-align:left;color:var(--ink);font-weight:400;white-space:normal}.stmb .t{flex:1;min-width:0}.stmb b{display:block;font-size:15.5px}.stmb small{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+.stf>.sgrid{display:none!important}
 /* Статистика: вывод словами */
 .stsm{--c:var(--acc);display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 13%,var(--card)),var(--card) 80%)}.stsm.warn{--c:var(--warn)}
 .stsi{flex:none;display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:16px;background:color-mix(in srgb,var(--c) 16%,var(--card));color:var(--c)}.stsi .ico{width:24px;height:24px;margin:0}
@@ -9216,11 +9210,25 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 @media (max-width:699px){.stsm b{font-size:17px}.stsi{width:42px;height:42px;border-radius:14px}}
 /* «Входы»: карта */
 .wmp{margin:16px 0 14px;padding:14px;border-radius:18px;background:var(--bg)}
-.wmp>svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible}
-.wml{fill:none;stroke:color-mix(in srgb,var(--mute) 34%,var(--bg));stroke-width:.62;stroke-linecap:round}
-.wmp circle{stroke:var(--bg);stroke-width:.25;transition:stroke-width .15s}.wmp circle.g{fill:var(--acc)}.wmp circle.n{fill:var(--warn)}.wmp circle.b{fill:var(--bad)}
-.wmp g.on circle{stroke:var(--ink);stroke-width:.45}
-.wmk{display:flex;gap:16px;margin:10px 2px 8px;font-size:12.5px;color:var(--mute)}.wmk span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--acc)}.wmk .b::before{background:var(--bad)}
+.gmp{position:relative;height:clamp(260px,42vw,460px);border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--acc) 9%,var(--bg))}
+.gmp>svg{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.gmp>svg:active{cursor:grabbing}
+.gml path{fill:color-mix(in srgb,var(--mute) 20%,var(--card));fill-rule:evenodd;stroke:color-mix(in srgb,var(--mute) 45%,var(--card));stroke-width:.6;vector-effect:non-scaling-stroke;transition:fill .15s}
+.gml path.g{fill:color-mix(in srgb,var(--acc) 38%,var(--card))}.gml path.n{fill:color-mix(in srgb,var(--warn) 38%,var(--card))}.gml path.b{fill:color-mix(in srgb,var(--bad) 34%,var(--card))}
+@media (hover:hover){.gml path:hover{fill:color-mix(in srgb,var(--mute) 36%,var(--card))}.gml path.g:hover{fill:color-mix(in srgb,var(--acc) 52%,var(--card))}.gml path.n:hover{fill:color-mix(in srgb,var(--warn) 52%,var(--card))}.gml path.b:hover{fill:color-mix(in srgb,var(--bad) 48%,var(--card))}}
+.gms{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.gmb{fill:none;stroke:var(--card);stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.gmd{cursor:pointer}.gmd circle{stroke:var(--card);stroke-width:2}.gmd circle.g{fill:var(--acc)}.gmd circle.n{fill:var(--warn)}.gmd circle.b{fill:var(--bad)}.gmd.on circle{stroke:var(--ink)}
+.gmd text{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none}
+.gmd .gmn{fill:var(--ink);font-weight:600;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}.gmd .gmn.off{display:none}
+.gmd .gmo{stroke:none;opacity:0;transform-box:fill-box;transform-origin:center;animation:gmo 2.4s ease-out infinite}
+@keyframes gmo{0%{opacity:.45;transform:scale(1)}80%,to{opacity:0;transform:scale(2.3)}}
+.still .gmo{animation:none!important}
+@media (prefers-reduced-motion:reduce){.gmd .gmo{animation:none}}
+.gmz{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.gmz button{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border-radius:11px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 14px -8px rgba(15,23,42,.5);font-size:20px;font-weight:500;line-height:1}.gmz .ico{width:17px;height:17px;margin:0}
+.gmt{position:absolute;left:10px;top:10px;display:flex;align-items:flex-start;gap:9px;max-width:calc(100% - 76px);padding:9px 13px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 10px 22px -12px rgba(15,23,42,.5);font-size:13px;pointer-events:none}.gmt[hidden]{display:none}
+.gmt b,.gmt span{display:block}.gmt span{color:var(--mute);margin-top:1px}.gmt span.b{color:var(--bad)}.gmt .flg,.gmt svg{flex:none;width:22px;height:auto;margin-top:2px}
+.wmk{display:flex;flex-wrap:wrap;gap:4px 16px;white-space:nowrap;margin:10px 2px 8px;font-size:12.5px;color:var(--mute)}.wmk span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--acc)}.wmk .b::before{background:var(--bad)}.wmk .n::before{background:var(--warn)}
 .wmrs{display:flex;flex-wrap:wrap;gap:7px}
 .wmrw{display:inline-flex;align-items:center;gap:7px;width:auto;margin:0;padding:6px 10px;border-radius:11px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:500}.wmrw.on{box-shadow:inset 0 0 0 2px var(--acc)}
 .wmrw .flg,.wmrw svg{flex:none;width:20px;height:auto}.wmrw em{font-style:normal;font-weight:700}.wmrw .g{color:var(--acc)}.wmrw .b{color:var(--bad)}
@@ -9386,6 +9394,138 @@ details.qli{display:block}.qli+.qli{border-top:1px solid var(--line)}.qli>summar
 [data-tone=dark] .pill.bad,[data-tone=dark] .lcc .dng{color:#fb8199}
 /* Рамка печати письма — вне экрана */
 iframe.prf{position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0}
+/* ---------- Профиль: узкая обложка на вкладках, «О вас», защита планом, устройства, входы, «Вид» с примером ---------- */
+#pzh.slim{display:flex;gap:12px;padding:10px 16px;min-height:0}
+#pzh.slim>.pza,#pzh.slim>.pfk,#pzh.slim .pzo,#pzh.slim .pfcam,#pzh.slim>.pzsn svg{display:none}
+#pzh.slim .pfav{width:46px;height:46px;padding:4px}#pzh.slim .pfav .av{width:38px;height:38px;font-size:15px}
+#pzh.slim .pft{align-self:center;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+#pzh.slim .pft>b{font-size:17px}#pzh.slim .pft>.muted{min-width:0;font-size:13.5px;white-space:nowrap}
+.winter #pzh.slim{padding-bottom:10px}
+/* «О вас»: сколько заполнено — в самой карточке */
+.pzdn{flex:none;font-size:13px;font-weight:650;color:var(--mute)}
+.pzdb{display:flex;align-items:center;gap:12px;margin:0 0 14px}.pzdb .pbar{flex:1;margin:0}
+.pzdb button{flex:none;margin:0;padding:3px 2px;border:0;background:none;box-shadow:none;color:var(--mute);font-size:12.5px;font-weight:500}.pzdb button:hover{color:var(--acc)}
+.pzt>.chev{display:none}
+@media (max-width:899px){
+  #pzme .pzg{display:block}
+  #pzme .pzt{flex-direction:row;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+  #pzme .pzt:first-child{border-top:0}
+  #pzme .pzt .pzx{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px;align-items:center}
+  #pzme .pzt small{font-size:14.5px;color:var(--ink)}#pzme .pzt b{font-weight:500;text-align:right;color:var(--mute)}#pzme .pzt b.no{font-weight:650;color:var(--acc)}
+  #pzme .pzt em{grid-column:1/-1}
+  #pzme .pzt>.chev{display:block;flex:none;margin:0}
+}
+/* Достижения — одной лентой */
+.pzha .pzh{display:flex;flex-wrap:wrap;gap:8px}.pzh[hidden]{display:none!important}#pzhn{margin-top:8px}
+.pzha .pzh1{flex-direction:row;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:99px;text-align:left}
+.pzha .pzh1 .tic{width:34px;height:34px;margin:0;flex:none}.pzha .pzh1 .tic .ico{width:17px;height:17px}
+.pzha .pzh1 .t{display:flex;flex-direction:column;min-width:0}
+.pzhm{display:inline-flex;align-items:center;gap:6px;margin:0;padding:8px 16px;border-radius:99px;background:none;border:1px dashed var(--line);box-shadow:none;color:var(--mute);font-size:13.5px;font-weight:600}.pzhm .ico{width:15px;height:15px;margin:0}
+.pzhm:hover{color:var(--acc);border-color:var(--acc)}
+.pfgrid+.pzha{margin-top:0}
+/* Защита: главный шаг крупно, остальные строками */
+.spx{--c:var(--warn);display:flex;align-items:center;gap:14px;margin:12px 0 6px;padding:16px;border-radius:18px;background:color-mix(in srgb,var(--c) 11%,var(--card))}
+.spx .tic{flex:none;width:46px;height:46px;margin:0;border-radius:15px}.spx .tic .ico{width:23px;height:23px}
+.spx .t{flex:1;min-width:0}.spx small{display:block;font-size:12px;font-weight:650;color:var(--mute)}.spx b{display:block;margin:1px 0 3px;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.spx .t>span{display:block;font-size:13.5px;line-height:1.4;color:var(--mute)}
+.spx>button{flex:none;margin:0}
+#pfsos .spa{margin-top:0;border-top:0}
+@media (max-width:560px){.spx{flex-wrap:wrap}.spx>button{flex:1 1 100%}}
+/* Пояснение под «?» */
+.hqr{display:grid;grid-template-columns:minmax(0,auto) auto 1fr;align-items:center;gap:0 8px;margin-top:12px;font-size:13px;color:var(--mute)}
+.hq{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:50%;background:var(--tint);color:var(--acc);box-shadow:none;font-size:13px;font-weight:700;position:relative}
+.hq::after{content:"";position:absolute;inset:-10px}.hq[aria-expanded=true]{background:var(--accb,var(--acc));color:#fff}
+.hqt{grid-column:1/-1;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);line-height:1.45;animation:fin .2s}.hqt[hidden]{display:none}
+/* Устройства карточками */
+.dvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.dvc{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border-radius:16px;background:var(--bg);border:1px solid transparent}
+.dvc.me{border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
+.dva{flex:none;width:52px;height:52px;color:var(--acc)}
+.dvc .t{flex:1;min-width:0}.dvc b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;font-size:15px;overflow-wrap:anywhere}
+.dvl{display:block;margin-top:2px;font-size:13px;line-height:1.4}.dvl .ico{width:14px;height:14px;margin:0 5px 0 0;vertical-align:-2px;color:var(--mute)}
+.dvc small{display:block;font-size:12.5px;color:var(--mute)}
+.dvc>button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0;padding:0;border-radius:12px}.dvc>button .ico{width:17px;height:17px;margin:0}
+.dvn{margin:12px 0 0;font-size:13.5px}
+.dvm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px;font-size:13px}.dvm[hidden]{display:none}
+/* Входы: провайдер строкой, внутри — подробности */
+.dlg{border-top:1px solid var(--line)}.dlg:first-child{border-top:0}
+.dlg summary{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer;list-style:none}.dlg summary::-webkit-details-marker{display:none}
+.dlf{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;background:var(--tint);color:var(--acc)}.dlf .ico{width:18px;height:18px;margin:0}.dlf .flg{margin:0}
+.dlg summary .t{flex:1;min-width:0}.dlg summary b{display:block;font-size:14.5px;overflow-wrap:anywhere}.dlg summary small{display:block;font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.dlt{flex:none;font-size:12.5px;color:var(--mute)}
+.dlg summary>.chev{flex:none;margin:0;transition:transform .2s}.dlg[open] summary>.chev{transform:rotate(90deg)}
+.dlg .dll{padding-left:48px;border:0}.dlg .dll .tic{width:30px;height:30px}.dlg>p{margin:0 0 12px 48px;font-size:13px}
+.dll{cursor:default}
+.dlno{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}.dlno button{flex:none;margin:0;padding:7px 14px;font-size:13px}
+/* «Вид»: пример не уезжает, пока меняют настройки */
+#pflook{display:flex;flex-direction:column}
+#pflook .lkpv{margin:0;border:0;padding:0;background:none}
+#pflook .lkr{position:sticky;top:calc(var(--pft,58px) + var(--pfth,0px) + 6px);z-index:4}
+#pflook .lkr>.card{box-shadow:0 10px 26px -14px rgba(15,23,42,.45),0 0 0 1px var(--line)}
+.lkm{margin-top:10px;padding:14px;border-radius:14px;background:var(--bg)}
+.lkm b{display:block;font-size:1.12em}.lkm small{color:var(--mute)}.lkm p{margin:8px 0 0;font-size:.95em;line-height:1.5}.lkm .lkb{display:inline-flex;align-items:center;gap:6px;margin-top:12px}.lkm .ico{width:14px;height:14px;margin:0}
+.lkmo>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.lkmo>summary::-webkit-details-marker{display:none}
+.lkmo>summary>.ico:first-child{flex:none;width:20px;height:20px;margin:0;color:var(--acc)}.lkmo .t{flex:1;min-width:0}.lkmo summary b{display:block;font-size:16px}.lkmo summary small{display:block;font-size:13px;color:var(--mute)}
+.lkmo>summary>.chev{flex:none;transition:transform .2s}.lkmo[open]>summary>.chev{transform:rotate(90deg)}
+@media (max-width:899px){#pflook .lkr>.card{padding:10px 14px}#pflook .lkm,#pflook .lkpv .ml~.ml{display:none}}
+@media (min-width:900px){
+  #pflook{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+  #pflook .lkr{order:2}
+  body.split #pflook{grid-template-columns:minmax(0,1fr)}body.split #pflook .lkr{order:0}body.split .lkm{display:none}
+}
+/* ---------- Подключение: обложка, плитки устройств, QR, две колонки ---------- */
+.cnc{position:relative;display:flex;align-items:center;gap:22px;padding:24px 28px;border:0;color:#fff;overflow:hidden;background:radial-gradient(circle at 92% -20%,rgba(255,255,255,.22),transparent 45%),linear-gradient(120deg,var(--accb,var(--acc)),var(--acc2) 130%)}
+.cncr{position:relative;flex:none;width:104px;height:104px}.cncr svg{width:100%;height:100%}.cncr circle{fill:none;stroke:rgba(255,255,255,.25);stroke-width:7}.cncr .on{stroke:#fff;stroke-linecap:round;transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1)}
+.cncr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:31px;font-weight:800}.cncr b small{font-size:17px;font-weight:700}.cncr .ico{width:34px;height:34px;margin:0}
+.cnc>.t{flex:1;min-width:0}.cnc>.t>b{display:block;font-size:27px;font-weight:800;line-height:1.15;letter-spacing:-.02em}.cnc p{margin:6px 0 0;font-size:15px;line-height:1.4;color:#fff}
+.cnc button{display:inline-flex;align-items:center;gap:8px;margin:16px 0 0;padding:11px 18px;border:0;border-radius:14px;background:#fff;color:#1f2350;font-weight:700;box-shadow:0 10px 22px -12px rgba(0,0,0,.5)}.cnc button .ico{width:18px;height:18px;margin:0}
+.cnc button:hover{background:#eef0ff}
+.cnca{flex:none;width:300px;height:170px;margin:-10px 0}
+:root[data-theme=dark] .cnc,[data-tone=dark] .cnc{box-shadow:inset 0 0 0 999px rgba(6,7,16,.3)}
+.cnp{display:flex;gap:26px;align-items:stretch}.cnpl{flex:1;min-width:0}
+.pls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pls button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;margin:0;padding:16px 8px 14px;border:1.5px solid transparent;border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:none;font-weight:400;transition:border-color .15s,background .15s}
+.pls button:hover{border-color:color-mix(in srgb,var(--acc) 45%,transparent)}.pls button.on{border-color:var(--acc);background:var(--tint)}
+.pls .dva{width:58px;height:58px;margin-bottom:4px}.pls b{font-size:15px}.pls small{max-width:100%;font-size:12px;line-height:1.3;color:var(--mute);text-align:center}
+.cnq{flex:none;display:flex;align-items:center;gap:16px;width:350px;padding-left:26px;border-left:1px solid var(--line)}
+.cnq .qr{flex:none;width:126px;margin:0;padding:9px;border-radius:16px}.cnq .qr .sk{height:108px;border-radius:8px}.cnq b{font-size:15px}.cnq p{margin:5px 0 0;font-size:13px;line-height:1.4}
+@media (min-width:1100px){
+  .sgrid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+  .sgrid2:has(>div:empty){display:block}
+  .sgrid2 .card{margin-top:0}.sgrid2>div>*+.card,.sgrid2>div>*+div{margin-top:16px}
+}
+@media (max-width:1250px){.cnq{width:250px;flex-direction:column;justify-content:center;text-align:center;gap:10px}}
+@media (max-width:899px){
+  .cnc{flex-wrap:wrap;gap:14px;padding:18px 16px}.cnca{display:none}
+  .cncr{width:74px;height:74px}.cncr b{font-size:23px}.cncr b small{font-size:13px}.cncr .ico{width:26px;height:26px}
+  .cnc>.t{display:contents}.cnc>.t>b{flex:1;min-width:0;font-size:21px}.cnc p{flex:1 1 100%;margin:0;font-size:14px}.cnc button{flex:1 1 100%;justify-content:center;margin:0}
+  .pls{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.pls button{grid-column:span 2;padding:12px 6px}.pls button:nth-child(-n+2){grid-column:span 3}
+}
+/* Безопасность: код перед действием, ссылка-обманка, опасное вложение, проверка сервера, защита копий */
+.sfc,.sfl{text-align:center}.sfc p,.sfl p{margin:6px auto 14px;max-width:44ch}
+.sfci{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:18px;margin-bottom:10px;background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc)}.sfci .ico{width:28px;height:28px}
+.sfci.w{background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--warn)}
+.sfc .tfc{max-width:240px;margin:0 auto}
+.sfu{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--bg);text-align:left;overflow-wrap:anywhere}.sfu small{color:var(--mute);font-size:12.5px}
+.sfd{font-size:16px;color:var(--mute)}.sfd b{color:var(--ink);font-weight:750}.sfp{margin-top:2px;font-size:12.5px;color:var(--mute)}
+.sfr{list-style:none;margin:12px 0;padding:0;text-align:left;display:grid;gap:8px}.sfr li{display:flex;gap:10px;font-size:14px;line-height:1.4}.sfr .ico{width:18px;height:18px;flex:none;margin-top:1px;color:var(--mute)}.sfl .sfr .ico{color:var(--bad)}
+.sfl~.shcl{display:none}.sfl .btns{flex-direction:column}.sfl .btns button,.sfc .btns button,.sfc~.shcl button{width:100%}
+.mac.mrk{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}.mac.mrk .mth{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}.mac.mrk .mth b{background:var(--badb,#b91c1c);color:#fff}
+.card.sfhd{--c:var(--ok);display:flex;padding:18px;margin:0 0 14px;align-items:center;gap:18px}.sfhd .t{flex:1;min-width:0}.sfhd h2{margin:0 0 2px;font-size:20px}
+.card.c-warn.sfhd,.c-warn.sfbn,.c-warn.secx{--c:var(--warn)}.card.c-bad.sfhd,.c-bad.sfbn,.c-bad.secx{--c:var(--bad)}.c-ok.sfbn,.c-ok.secx{--c:var(--ok)}
+.secr{position:relative;width:76px;height:76px;flex:none}.secr svg{width:100%;height:100%;transform:rotate(-90deg)}.secr circle{fill:none;stroke:color-mix(in srgb,var(--c) 18%,var(--card));stroke-width:7}.secr .rg{stroke:var(--c);stroke-linecap:round}
+.secr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
+.secg{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.secg>.card{margin:0}.secc h2{margin-bottom:6px}
+.seci{--c:var(--ok);display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}.secc h2+.seci{border-top:0}.seci.warn{--c:var(--warn)}.seci.bad{--c:var(--bad)}
+.seci .t{flex:1 1 calc(100% - 42px);min-width:0;overflow-wrap:anywhere}.seci .t b{font-weight:650}.seci .muted{font-size:13px;line-height:1.45;margin-top:2px}.seci>button{flex:none;margin-left:42px;padding:8px 16px}
+.secs{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 13%,var(--card))}.secs .ico{width:17px;height:17px}
+.seco{border-top:1px solid var(--line)}.seco summary{cursor:pointer;padding:12px 0;color:var(--mute);font-size:14px;font-weight:600}.seco[open] summary{padding-bottom:4px}.seco .seci{padding:8px 0;border-top:0}
+.secc .seg.fit{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:340px}.secc .seg.fit button{padding:8px 6px}
+.secn{font-size:12.5px;margin:8px 0 0}
+.sfbn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--ink);background:var(--card);font-weight:500}.sfbn .secs,.secx .secs{width:42px;height:42px;border-radius:13px}.sfbn .secs .ico,.secx .secs .ico{width:22px;height:22px}
+.sfbn .t{flex:1;min-width:0}.sfbn .t b,.sfbn .t span{display:block}.sfbn .t b{font-size:16px}.sfbn .t span{font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}.sfbn em{font-style:normal;font-weight:650;font-size:14px;color:var(--c);white-space:nowrap}.sfbn>.ico{width:18px;height:18px;flex:none;color:var(--mute)}
+.secx{display:flex;align-items:center;gap:14px}.secx .t{flex:1;min-width:0}.secx h2{margin:0 0 2px;font-size:17px}.secx .btns{margin:0;flex:none}
+.secl{max-height:min(56vh,520px);overflow:auto}.secl .li{width:100%;text-align:left}.secl button.li{background:none;color:var(--ink);font-weight:500}.secl small{display:block}
+@media (max-width:599px){.sfhd{flex-wrap:wrap}.sfhd>button{width:100%}.secx{flex-wrap:wrap}.secx .btns{width:100%}.secx .btns button{flex:1}.sfbn em{display:none}}
 </style>
 </head>
 <body>
@@ -9555,6 +9695,12 @@ async function call(action, args) {
   const bs = busyOn(action, args || {});
   try { const r = await call0(action, args); if (MAIL_MUT.includes(action)) mailDirty(); BC.put(action, args, r); OFF.put(action, args, r); const b = document.getElementById("offb"); if (b && !b.hidden) b.hidden = true; return r; }
   catch (x) {
+    // Опасное действие: сервер просит код из приложения — спрашиваем и повторяем запрос с ним
+    if (x && x.code2) {
+      busyOff(bs); const c = await askCode(x.bad);
+      if (c === null) throw new Error("Отменено: действие не подтверждено");
+      return call(action, Object.assign({}, args, { code2: c }));
+    }
     // Без сети — сохранённое на устройстве
     if (x && x.message === "Нет связи с сервером") { const o = await OFF.get(action, args); if (o) { OFF.note(o.at); return Object.assign({}, o.r, { off: o.at }); } }
     throw x;
@@ -9589,7 +9735,7 @@ async function call0(action, args) {
   }
   // Вход сайта: сервер держит его в cookie (HttpOnly), здесь — только метка «c.…»; «Не запоминать» — метка лишь в сессии
   if (o.sid && o.sid !== SID) { const rem = !!sget(LS, "jsm_wsid"); SID = o.sid; sset(SS, "jsm_sid", SID); if (WSID() && rem) sset(LS, "jsm_wsid", SID); }
-  if (o.error) throw new Error(o.error);
+  if (o.error) throw Object.assign(new Error(o.error), { code2: o.code2, bad: o.bad });
   if (o._s && had) return had;
   return o;
 }
@@ -11535,12 +11681,55 @@ ENR.push([/^DNS-серверы не ответили на часть запро�
 Object.assign(EN, {"Скачать все": "Download all", "Нужно исправить": "To fix", "Принято": "Received", "Отправлено": "Sent", "Переслано": "Forwarded", "Проверено": "Checked", "Проверка": "Checking", "Похоже на спам": "Looks like spam", "Во «Входящих»": "In Inbox", "Доставлено": "Delivered", "В «Спаме»": "In Spam", "Не отправлено": "Not sent", "Отклонено": "Rejected", "Ждёт повтора": "Will retry", "Не доставлено": "Not delivered", "Ещё в пути": "On its way",
   "сервер, доставка писем, бэкап": "server, mail delivery, backup", "адрес, имя и квота — пароль сразу": "address, name and quota; password right away", "ссылка или QR-код для пользователей": "a link or QR code for users", "итог придёт в MAX": "the result will arrive in MAX", "примут ли Яндекс, Mail.ru и Gmail": "will Yandex, Mail.ru and Gmail accept", "письмо на ваш Gmail или Яндекс с каждого домена": "a message to your Gmail or Yandex from each domain", "почта остановится примерно на минуту": "mail will pause for about a minute", "Приглашение": "Invitation", "Где вписывать": "Where to enter them"});
 ENR.push([/^(\d+) (?:вложение|вложения|вложений)$/, "Attachments: $1"], [/^Писем: (\d+)$/, "Messages: $1"], [/^Записи журнала: (\d+)$/, "Log entries: $1"], [/^Нужно исправить: (\d+)$/, "To fix: $1"], [/^Уже работают: (\d+)$/, "Already working: $1"]);
-Object.assign(EN, {"Карта: откуда входят": "Map: where sign-ins come from", "Кто": "Who"});
+Object.assign(EN, {"Карта: откуда входят": "Map: where sign-ins come from", "Приблизить карту": "Zoom the map in", "Отдалить карту": "Zoom the map out", "Весь мир": "Whole world", "К местам входов": "Back to sign-ins", "Отсюда не входили": "No sign-ins from here", "Кто": "Who"});
 ENR.push([/^В прошлом месяце за столько же дней: (\d+)$/, "Last month over the same number of days: $1"]);
 Object.assign(EN, {"важное": "star", "непрочитанным": "mark unread", "напомнить позже": "snooze", "в папку": "move to folder", "удалить": "delete", "Напомнить позже": "Remind me later", "Вернуть": "Restore", "Ещё уведомления умеет присылать бот MAX — включаются в нём одной кнопкой.": "The MAX bot can send notifications too: turn them on there with one button."});
 Object.assign(EN, {"В папку…": "Move to folder…", "Важное": "Star", "Заблокировать отправителя": "Block sender", "Прочитанным": "Mark as read", "Показать ещё": "Show more", "Быстрые клавиши": "Keyboard shortcuts"});
 ENR.push([/^В очереди (\d+) (?:письмо|письма|писем)$/, "In the queue: $1"]);
 Object.assign(EN, {"Сервер отправит их сам, как только получатель ответит.": "The server will send them as soon as the recipient responds."});
+Object.assign(EN, {"Сделайте сначала": "Do this first", "Если что-то случилось": "If something went wrong", "потеряли телефон: новый пароль, пароли всех устройств удаляются": "lost your phone: a new password, all device passwords are removed", "Входы в ящик": "Mailbox sign-ins", "вход паролем в браузере": "signed in with a password in a browser", "за 3 дня не входило": "no sign-ins in 3 days", "Вы пишете из": "You send from", "Отдельных паролей устройств нет — телефоны и программы входят паролем ящика. Со своим паролем потерянный телефон можно отключить, не меняя основной.": "There are no separate device passwords: phones and apps use the mailbox password. With its own password, a lost phone can be disconnected without changing the main one.", "Завершить этот вход на сайт? На том устройстве откроется страница входа. Пароль не меняется.": "End this website session? That device will show the sign-in page. The password stays the same.", "внутренняя сеть": "internal network", "другие адреса": "other addresses", "За последние 3 дня отсюда не входили.": "No sign-ins from here in the last 3 days.", "Незнакомый провайдер или страна?": "Unfamiliar provider or country?", "Не напоминать": "Don't remind me", "Месяц не напоминаем": "No reminders for a month", "Не показывать на главной «Заполните профиль»": "Don't show “Complete your profile” on the home page", "По вашему часовому поясу работают тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.": "Quiet hours, the spam digest, scheduled mail and birthday greetings follow your time zone.", "Бот MAX тоже умеет присылать уведомления": "The MAX bot can send notifications too", "Текст и письма": "Text and mail", "Оформление запоминается на этом устройстве": "The look is saved on this device", "MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. «Чёрная» — для экранов OLED, бережёт заряд.": "MAX does not report its theme, so “Auto” follows your phone settings. “By time” is dark from 20:00 to 7:00. “Black” is for OLED screens and saves battery.", "картинки в письмах, анимация, праздничное оформление": "images in mail, animation, holiday look", "Снег и гирлянда — с 20 декабря по 10 января": "Snow and lights from December 20 to January 10", "И поздравление в день рождения, если он указан в профиле.": "And a birthday greeting if your birthday is in the profile.", "Место прежнее, материалы пришлю утром.": "Same place, I will send the materials in the morning.", "Почта на ваших устройствах": "Mail on your devices", "Выберите телефон или компьютер — покажем настройку по шагам": "Pick a phone or computer and we will show the steps", "Подключить устройство": "Connect a device", "Что подключаем?": "What are we connecting?", "и iPad": "and iPad", "телефон или планшет": "phone or tablet", "компьютер": "computer", "без установки": "no installation", "Настроить на телефоне": "Set up on your phone", "Наведите камеру — эта страница откроется на телефоне. Войдите там своим адресом и паролем.": "Point the camera here and this page opens on the phone. Sign in there with your address and password.", "Что уже настроено": "What is set up", "Почта почти настроена": "Mail is almost set up", "Подключите почту": "Connect your mail", "Почта подключена": "Mail is connected", "Почта работает на ваших устройствах": "Mail works on your devices", "Настроить отправку": "Set up sending", "Открыть веб-почту": "Open webmail", "Создать пароль для телефона": "Create a phone password", "Включить уведомления в MAX": "Turn on MAX notifications", "Установка — кнопкой ниже.": "Install with the button below.", "Установка — в меню браузера: «Установить приложение» или «Добавить на главный экран».": "To install, open the browser menu: “Install app” or “Add to home screen”.", "Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи.": "An icon on the screen, a separate window without the address bar, recent mail even offline.", "Откройте панель глазами пользователя ящика. Это только просмотр — кнопки ничего не меняют.": "Open the panel as a mailbox user sees it. View only: the buttons change nothing.", "Есть что проверить": "To check"});
+ENR.push([/^свой пароль · с (.+)$/, "own password · since $1"], [/^за месяц · (\d+) (?:адрес|адреса|адресов)$/, "last month · addresses: $1"], [/^Ещё (\d+)$/, "$1 more"], 
+  [/^тихо (\S+)$/, "quiet $1"], [/^Есть что проверить: (\d+) · исправить можно здесь$/, "To check: $1 · you can fix it here"], [/^(\d+) из (\d+)$/, "$1 of $2"], [/^Осталось (\d+) (?:шаг|шага|шагов)$/, "Steps left: $1"],
+  [/^Осталось (\d+) (?:шаг|шага|шагов) и (\d+) (?:удобство|удобства|удобств) по желанию$/, "Steps left: $1, optional extras: $2"], [/^Всё основное работает\. Ещё (\d+) (?:удобство|удобства|удобств) по желанию$/, "The essentials work. Optional extras: $1"]);
+Object.assign(EN, {"Время —": "Time:", "Тихие часы и отправители": "Quiet hours and senders"});
+// Безопасность: проверка сервера, ссылки и вложения, код перед действием, защита копий
+Object.assign(EN, {"Бэкапы и обновления": "Backups and updates", "Вход и доступ": "Sign-in and access", "Проверка безопасности": "Security check", "Проверить снова": "Check again",
+  "Действует в панели. Почтовые программы на телефоне и компьютере скачивают вложения сами.": "Applies to this panel. Mail apps on phones and computers download attachments themselves.",
+  "Начните с красных пунктов — через них обычно и взламывают.": "Start with the red items: these are the usual way in.", "Срочного нет. Жёлтые пункты сделают сервер крепче.": "Nothing urgent. The yellow items make the server stronger.",
+  "Опасные вложения в письмах": "Dangerous attachments", "Не открывать": "Do not open", "Предупреждать": "Warn", "Исправить": "Fix", "Показать": "Show",
+  "Подтвердите кодом": "Confirm with a code", "Код из приложения": "Code from the app", "Код не подошёл — введите свежий": "The code did not match. Enter a fresh one",
+  "Это действие не отменить или оно открывает доступ к чужой почте. Введите код из приложения второго фактора — следующие 10 минут не переспросим.": "This action cannot be undone or gives access to someone else's mail. Enter the code from your two-factor app; we will not ask again for 10 minutes.",
+  "Отменено: действие не подтверждено": "Cancelled: the action was not confirmed", "Подтвердите действие кодом из приложения": "Confirm with the code from your app", "Слишком много неверных кодов — попробуйте через час": "Too many wrong codes. Try again in an hour",
+  "Ссылка может обмануть": "This link may be deceptive", "На самом деле откроется": "It really opens", "Не переходить": "Do not open", "Всё равно открыть": "Open anyway",
+  "Не вводите там пароль и данные карты. Нужен этот сайт — наберите его адрес сами.": "Do not enter a password or card details there. If you need this site, type its address yourself.",
+  "Адрес ссылки испорчен": "The link address is broken", "Вместо имени сайта — числовой адрес: так делают мошенники, чтобы скрыть, чей это сайт": "A numeric address instead of a site name: scammers do this to hide whose site it is",
+  "В имени сайта буквы из другого алфавита, похожие на латинские": "The site name uses letters from another alphabet that look like Latin ones",
+  "Это программа, а не документ": "This is a program, not a document", "Документ с макросами": "Document with macros", "Страница вместо документа": "A web page instead of a document", "Архив с паролем": "Password-protected archive", "Внутри архива программа": "There is a program inside the archive",
+  "Открыв её, вы запустите чужой код: так заражают компьютеры и крадут пароли. Банки, магазины и коллеги программы письмом не присылают.": "Opening it runs someone else's code: this is how computers get infected and passwords stolen. Banks, shops and colleagues do not email programs.",
+  "Внутри — маленькая программа, которая запустится, если нажать «Включить содержимое». Не нажимайте, если не ждали именно этот файл.": "It contains a small program that runs if you press “Enable content”. Do not press it unless you were expecting this very file.",
+  "Такие файлы часто показывают поддельный вход в почту или банк. Не вводите в них пароль.": "Such files often show a fake mail or bank sign-in. Do not enter a password in them.",
+  "Антивирус не может заглянуть внутрь — поэтому вирусы так и прячут. Пароль в самом письме — верный признак обмана.": "Antivirus cannot look inside, which is why viruses are hidden this way. A password in the same email is a sure sign of fraud.",
+  "Документы не присылают программами. Не запускайте её, даже если имя похоже на документ.": "Documents are not sent as programs. Do not run it even if the name looks like a document.",
+  "Имя обещает документ, но это программа": "The name promises a document, but it is a program", "Скачать на свой риск": "Download at your own risk",
+  "Администратор запретил открывать такие вложения: файл может навредить компьютеру": "The administrator has blocked such attachments: the file could harm your computer",
+  "Изменения на сервере": "Changes on the server", "Что появилось или поменялось без панели JS Mail. Незнакомое — повод сменить пароли и ключи SSH.": "What appeared or changed outside the JS Mail panel. If something is unfamiliar, change passwords and SSH keys.",
+  "Изменений не было": "No changes", "О новом сообщим в MAX.": "We will report new ones in MAX.", "Пересылки и скрывающие правила": "Forwarding and hiding rules", "После взлома так тихо крадут письма. Уточните у владельца ящика, его ли это правило.": "After a break-in, mail is quietly stolen this way. Ask the mailbox owner whether the rule is theirs.",
+  "Таких правил нет": "No such rules", "Появится новое — сообщим в MAX.": "We will report a new one in MAX.", "Копии нельзя стереть": "Copies cannot be erased", "Копии можно стереть с сервера": "Copies can be erased from the server", "Защита копий не продлилась": "Copy protection was not extended",
+  "Взломщик удалит и почту, и бэкапы. С защитой хранилище не даст стереть копии до срока — никому, даже вам.": "An intruder would delete both mail and backups. With protection the storage refuses to erase copies before the date, for anyone, even you.", "Включить защиту": "Turn on protection", "Защита копий": "Copy protection",
+  "Сколько дней бэкапы нельзя стереть. Чем дольше срок, тем позже можно заметить взлом и всё вернуть.": "How many days backups cannot be erased. The longer it is, the later you can notice a break-in and still restore everything.",
+  "Хранилище должно уметь Object Lock. Yandex Object Storage умеет; ключу нужна роль storage.admin.": "The storage must support Object Lock. Yandex Object Storage does; the key needs the storage.admin role.", "Места уйдёт больше: удалённые файлы хранятся до конца срока.": "It takes more space: deleted files are kept until the date.", "Отменить поставленный запрет нельзя, только дождаться срока.": "A lock cannot be cancelled, only waited out.",
+  "Брандмауэр включён": "Firewall is on", "Брандмауэр выключен": "Firewall is off", "Порты контейнеров закрыты": "Container ports are closed", "Порты контейнеров не закрыты": "Container ports are not closed", "Лишних открытых портов нет": "No unneeded open ports", "Подбор пароля SSH блокируется": "SSH password guessing is blocked", "Подбор пароля SSH не блокируется": "SSH password guessing is not blocked",
+  "SSH пускает без пароля": "SSH lets users in without a password", "root входит по SSH с паролем": "root signs in over SSH with a password", "root по паролю через SSH не входит": "root cannot sign in over SSH with a password", "Полные права только у root": "Only root has full rights", "Файлы с паролями закрыты": "Password files are protected",
+  "Debian ставит исправления сам": "Debian installs fixes itself", "Автообновления Debian выключены": "Debian automatic updates are off", "Исправления безопасности стоят": "Security fixes are installed", "JS Mail свежая": "JS Mail is up to date", "Бэкапов нет": "No backups", "Бэкап свежий": "The backup is recent", "Бэкап давно не делался": "No recent backup",
+  "Копии не защищены от удаления": "Copies are not protected from deletion", "Бэкапы нельзя стереть": "Backups cannot be erased", "Бэкапы можно стереть с сервера": "Backups can be erased from the server", "У администратора нет своего ящика": "The administrator has no mailbox", "У администраторов включён второй фактор": "Administrators use two-factor sign-in", "У помощников включён второй фактор": "Helpers use two-factor sign-in",
+  "Сервер под наблюдением": "The server is being watched", "Письма никуда не уходят тайно": "No mail is secretly leaving", "Опасные вложения запрещены": "Dangerous attachments are blocked", "Об опасных вложениях предупреждаем": "We warn about dangerous attachments", "Замечаний нет": "No remarks"});
+ENR.push([/^В порядке: (\d+)$/, "Fine: $1"], [/^Есть опасное: (\d+)$/, "Dangerous items: $1"], [/^Можно усилить: (\d+)$/, "Can be improved: $1"], [/^Проверено пунктов: (\d+)$/, "Items checked: $1"], [/^Исправить: (\d+)$/, "To fix: $1"], [/^Замечаний нет, пунктов: (\d+)$/, "No remarks, items: $1"],
+  [/^В письме написано «(.+)», а ссылка ведёт на другой сайт$/, "The email says “$1”, but the link goes to another site"], [/^Перед настоящим адресом вписано «(.*)» — это уловка, сайт другой$/, "“$1” is written before the real address: a trick, the site is different"],
+  [/^В адресе есть «(.+)», но это не сайт «(.+)»$/, (m, a) => "The address contains “" + a + "”, but it is not their real site"], [/^Сайт «(.+)» похож на «(.+)», но это другой сайт$/, "“$1” looks like “$2”, but it is a different site"],
+  [/^(\d+) неудачн(?:ая|ые|ых) попыт(?:ка|ки|ок)$/, (m, n) => n + (n === "1" ? " failed attempt" : " failed attempts")], [/^может навредить · (.+)$/, "may be harmful · $1"], [/^Внутри: (.+)$/, "Inside: $1"], [/^Опасные файлы пропущены: (\d+) — откройте их отдельно$/, "Dangerous files skipped: $1. Open them separately"],
+  [/^Удаление запрещено на (\d+) (?:день|дня|дней)( · .*)?$/, (m, n, r) => "Deletion blocked for " + n + " days" + (r || "").replace("защищено файлов", "files protected").replace("защита ставится", "being applied")],
+  [/^Есть посторонние программы с открытыми портами: (\d+)$/, "Other programs with open ports: $1"], [/^Есть второй root: (.+)$/, "There is a second root: $1"], [/^Пользователи без пароля: (.+)$/, "Users without a password: $1"], [/^Файлы с паролями доступны всем: (\d+)$/, "Password files readable by everyone: $1"],
+  [/^Ждут исправления безопасности: (\d+)$/, "Security fixes waiting: $1"], [/^Вышла JS Mail (\S+)$/, "JS Mail $1 is out"], [/^Администраторы без второго фактора: (\d+)$/, "Administrators without two-factor: $1"], [/^Помощники без второго фактора: (\d+)$/, "Helpers without two-factor: $1"], [/^Изменения на сервере за неделю: (\d+)$/, "Changes on the server this week: $1"], [/^Правил, уводящих или прячущих письма: (\d+)$/, "Rules that forward or hide mail: $1"]);
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -11811,7 +12000,7 @@ function attChips(box) {
         // Идёт выбор писем — нажатие выбирает письмо, а не открывает файл
         if (box.classList.contains("selm")) return b.closest("[data-mid]").querySelector(".avw").click();
         hap("s"); b.classList.add("busy");
-        try { const u = (await call("myatt", { id: id, n: a.i })).url, o = { name: a.n, type: a.t, size: a.z }; if (canView(o)) attView(u, o); else await saveFile(u, a.n); } catch (x2) { fail(x2); } finally { b.classList.remove("busy"); }
+        try { await attGo(await call("myatt", { id: id, n: a.i }), { name: a.n, type: a.t, size: a.z }); } catch (x2) { fail(x2); } finally { b.classList.remove("busy"); }
       };
     });
   };
@@ -12201,12 +12390,12 @@ if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") 
   const idle = () => !document.querySelector(".modal, .page") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
   navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data !== "jsm-new" || nv) return; nv = true; if (Date.now() - t0 < 8000 && idle()) location.reload(); });
   document.addEventListener("visibilitychange", () => { if (nv && document.hidden && idle()) location.reload(); });
-  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) b.hidden = false; });
+  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) { b.hidden = false; $("#pwah").textContent = "Установка — кнопкой ниже."; } });
 }
 function pwaHtml() {
   if (INMAX() || PREVIEW) return "";
-  const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : "Кнопка ниже или меню браузера → «Установить приложение».";
-  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
+  const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : PWA ? "Установка — кнопкой ниже." : "Установка — в меню браузера: «Установить приложение» или «Добавить на главный экран».";
+  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи.</div><div class="muted" id="pwah">' + how + "</div></div></div>" +
     (PWA_ON() ? "" : '<div class="btns" id="pwai"' + (PWA ? "" : " hidden") + '><button id="pwab">' + ic("down") + "Установить приложение</button></div>") + "</div>";
 }
 function pwaBind() {
@@ -13124,7 +13313,7 @@ function loginsInto(box, ok) {
   const draw = () => {
     box.innerHTML = loginsHtml(d, f); lgChartBind(box);
     // Фильтры прокручиваются вбок: выбранный держим на виду
-    lgMapBind(box);
+    lgMapBind(box, d);
     const sg = box.querySelector(".lgf"), on = sg && sg.querySelector(".on");
     if (on) sg.scrollLeft = on.offsetLeft - sg.offsetLeft - (sg.clientWidth - on.offsetWidth) / 2;
     box.querySelectorAll("[data-lf]").forEach((b) => (b.onclick = () => { hap("s"); f = b.dataset.lf; draw(); }));
@@ -13154,25 +13343,103 @@ async function vLogins() {
   if (TAB !== T) return;
   $("#main").innerHTML = ""; $("#main").appendChild(box);
 }
-// ---------- «Входы»: точечная карта мира — откуда заходят и откуда подбирают пароль
-// Суша — сетка 100×47 из данных Natural Earth (общественное достояние), по 5 точек в знаке; центры стран — 2+2+2 знака
-const WMAP = "00097svvu0000203g000,000c301vu0000g3vg100,0807iv0vu0040hfvvvrv,fvvvvvvvvvu0a0g00000,nvvvvvvvvvs8g0000000,1vvvu38c007fvvvvvvve,0ofvu3g000f3vvvvvvk0,003vv1s0026fvvvvvs30,001vvru0057vvvvvvu20,000vvvu001vvvvvvvv00,000vvvp001vvvvvvvv00,000fvvs000tttvvvvt00,000vvv0007ms4vvvvg00,000fvu000757uvvvs000,000fvu0002c3vvvvui00,0007vs0003s0vvvvs000,0001vo0007vfvvvvu000,0003s40007vvvvvvu000,0000s4000fvvunvvs000,0000c4000vvvfpvvq000,0000cgg00vvvfgueg000,000070000vvvn0sf2000,00000o000vvvs0870000,000009g00fvvq0850000,000007u00fvvu0c41000,000003v007fvs00a4000,000003vg003vs006c000,000003vg003vo002sg00,000003vu003vg0020700,000007vv003vg00103o0,000003vv001vg0004100,000001vv001vg0000100,000001vu003vi0000t00,000000vu003v60001vg1,000000fu001v40003vg0,000000vs001v40007vo0,000000vo001u00007vs0,000000vg000u00007vs0,000000vg000s00007no0,000000v0000g000043o0,000000u00000000001o0,000000s0000000000000,000001o00000000000g4,000001g0000000000008,000001g0000000000000,000001i0000000000000,000000o0000000000000".split(",");
-const WCC = "ADi59jAEnfejAFolbvAGbtgdAIbpg2ALk09wAMmha4AOjro9ARbhueAS0xosATje86AUucoaAWb0hlAXjz4sAZmra4BAjr93BBc1heBDr0ejBEig7cBFhthnBGki9gBHn1dyBIkzluBJi8idBLbpg5BMbjcaBNtgjqBObjpfBRconvBSa7ebBTr1dlBWkdqwBYks6kBZ94gcCA9i7sCDkdlqCFk1j6CGjil6CHit8eCIhfiwCK21qnCLawttCMj9jfCNsdb4COapjwCR9li9CUa4f5CVfmgwCWb3hoCYlabkCZjj7lDEj178DJm9hsDKix5uDMbvgtDOayfvDZi9deECa6lcEEkk57EGkzduEHgsegERlvgtEShna3ETlyimFIkm3mFJf3pdFKc4yuFMxtj3FOhb49FRi88cGAj6l3GBhq6hGDbuhpGEmc9mGGhq7oGHhvitGLdv0wGMgghcGNgwi5GQj1kjGRk9acGSeczjGT8ygqGUwghcGWgihpGYc3jnHKteexHMpcz7HN9cgzHRjn8tHTaqfvHUjx8aIDtel0IEh66oILlhciIMhj6eINpyesIOp8mxIQmdc3IRnfc7ISg53iITj799JEhs7qJMa9g2JOlockJPvsb4KElrksKGpg9tKHshhjKI29kgKMmbo2KNbqgaKPupa6KRurb5KWmrd2KY9vfrKZoq80LAsdfzLBllbuLCbwh8LIiy8aLKq2iwLRh2j7LSktswLTkd63LUil7lLVkh5oLYjsdpMAh5cxMCiq97MDku8aMEjx9gMFbpg3MGmoq5MHz3j1MKk59sMLhngaMMrnf9MNsa8dMOtcezMPwkgvMRgyfiMSbsggMTjfbbMUnrqeMVpcjtMWlfoiMX7reiMYtgjzMZljplNAjpqwNCyjqoNEixg9NFyssrNGitidNI9ihiNLik6xNOiz4kNPqdddNRyol3NU10q2NZz1wrOMnlffPA9zinPEaknePF32ppPGwemqPHu4goPKoxcwPLjx6yPMcd8cPN56rhPRbcg2PSlicdPTh7aaPWvgixPYc5r6QAn4e5ROkh8nRSk292RUmh61RWkzlhSAmgehSBy0njSCnjm7SDkzgnSEjo43SGsdklSHhfp8SIjh8kSKjy7vSLgtinSMj895SNgjh3SOmkjoSRcejuSSl0izSTinkwSV94h9SXbpg3SYlubjSZl5s2TCatf3TDjvguTFoxy6TGi3inTHs3gwTJp3alTLuknbTMnxagTNiybsTO0hqmTRljahTTbvi5TWu3ekTZlhmmUAl47rUGl8klUS8tahUYcetrUZob9qVAj89pVCbvheVEbdj1VGbjg0VIbjg6VNsmghVUyop1WF07osWS0romXKk39iYEmrgoZAkisqZMkrokZWkzq1";
-const ccXY = (cc) => { const i = /^[A-Z]{2}$/.test(cc || "") ? WCC.search(new RegExp("^(?:.{6})*" + cc)) : -1; if (i < 0) return null; const k = [...WCC.matchAll(/([A-Z]{2})(..)(..)/g)].find((x) => x[1] === cc); return k ? [(parseInt(k[2], 36) / 1295) * 100, (parseInt(k[3], 36) / 1295) * 47] : null; };
-let WLAND = "";
-function lgMap(d) {
-  const P = {}, add = (x, k) => { if (x.inn || !ccXY(x.cc)) return; const o = P[x.cc] || (P[x.cc] = { cc: x.cc, cn: x.cn || x.cc, ok: 0, bad: 0, nw: 0 }); o[k] += x.n; if (x.nw) o.nw = 1; };
-  (d.list || []).forEach((x) => add(x, "ok")); (d.fails || []).forEach((x) => add(x, "bad"));
-  const L = Object.values(P).sort((a, b) => b.ok + b.bad - a.ok - a.bad); if (!L.length) return "";
-  if (!WLAND) WMAP.forEach((r, y) => { [...r].forEach((c, i) => { const v = parseInt(c, 32); for (let b = 0; b < 5; b++) if (v & (16 >> b)) WLAND += "M" + (i * 5 + b + 0.5) + " " + (y + 0.5) + "h0"; }); });
-  const R = (n) => 1.1 + Math.min(1.9, Math.log10(n + 1) * 0.85);
-  const dot = (o) => { const [x, y] = ccXY(o.cc), k = o.ok && o.bad ? (R(o.ok) + R(o.bad)) * 0.42 : 0; return '<g data-wm="' + o.cc + '">' + (o.bad ? '<circle class="b" cx="' + (x + k).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R(o.bad).toFixed(1) + '"/>' : "") + (o.ok ? '<circle class="' + (o.nw ? "n" : "g") + '" cx="' + (x - k).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R(o.ok).toFixed(1) + '"/>' : "") + "</g>"; };
-  const row = (o) => '<button type="button" class="wmrw" data-wr="' + o.cc + '">' + flagCc(o.cc) + "<span>" + e(o.cn) + "</span>" + (o.ok ? '<em class="g">' + o.ok + "</em>" : "") + (o.bad ? '<em class="b">' + o.bad + "</em>" : "") + "</button>";
-  return '<div class="wmp"><svg viewBox="0 1 100 45" role="img" aria-label="Карта: откуда входят"><path class="wml" d="' + WLAND + '"/>' + L.slice().reverse().map(dot).join("") + '</svg><div class="wmk"><span class="g">входы</span><span class="b">неудачные попытки</span></div><div class="wmrs">' + L.slice(0, 6).map(row).join("") + "</div></div>";
+// Контуры стран: Natural Earth 1:50m, общественное достояние. Файл делает tools/map.mjs — руками не править
+const WAB = "#%()*+,-./0123456789:;=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|", WCS = "ZW%*#(*,ZM%-+.02468YE%):=?VN%*ACEGVE%*IKMOVU%%QUZ%+SUWY[UY%)^acPR%%e#US:+e(e*e,e.e0*e2e4e6e8%e:%e=%e?%eA%eC%eE%eG%eI%eK%eM%eO%eQ%eS%eU%eW%eY%e[%e^GS%%eaFK(%ec%eeIM%%egGB+%ei(ekem%eo%eq%esAE%+eueweye{f#UA%1f(f*f,f.f0f2f4f6f8f:f=UG%+f?fAfCfEfGTM%+ZfIfKfMfOTR(-fQfSfUfWfYf[f^)fafcfeTN%)fgfifkTT%%fmTG%*fofqfsfuTL%(fwfyTH%,f{g#g(g*g,g.TZ%/5g0g2g4f@g6g8g:g=TJ%*Vg?gAgCTW%%gESY%,f]gGgIgKgMgOCH%,gQgSgUgWgYg[SE))g^gagc%ge%ggSZ%(gigkSR%*gmgogqgsSS%,fFgugwgyg{h#SD%.gzh(h*h,h.h0h2h4LK%%h6ES(,h8h:h=h?hAhC%hEKR%(hGhIZA(-%hKglhMhOhQhS%hUSO(*hWhYh[h^*h]hahcheSB)%hg%hi%hkSK%+f7hmhohqhsSI%+huhwhyh{i#SL%)i(i*i,RS%.i.i0i2i4i6i8i:i=SN%-i?iAiCiEiGiIiKSA%0>iMiOiQiSiUiWiYezi[WS%%i^RW%*fBg5iaicRUe(7ieigiiikimioiqisiuf>iwiyi{j#j(j*j,%j.%j0%j2%j4%j6%j8%j:%j=%j?%jA%jC%jE%jG%jI(f+jK%jM%jO%jQ+jSjUjWjYj[%j^%ja%jc%je%jg%ji%jk%jm%jo%jq%js%ju%jw%jy%j{%k#%k(%k*%k,%k.%k0%k2%k4%k6%k8%k:%k=%k?%kA%kC%kE%kG%kI%kK%kM%kO%kQ%kS%kU%kW%kY%k[RO%-f/k^kai>kcf3keQA%(iXkgPT%(hBkiPL%0f9htkkkmkokqksjXkukwPH0%ky%k{%l#%l(%l*%l,%l.%l0%l2%l4PE%,l6l8l:l=l?lAPY%)lClElGPG*(lIlK%lM%lO%lQPA%*lSlUlWlYPK%,l[l^lalclelgOM%*@i]exliNO7*g_lkj+lm%lo%lq%ls%lu%lw%ly%l{%m#%m(%m*%m,%m.%m0%m2%m4%m6KP%+hHm8m:ifm=NG%+m?mAmCmEmGNE%-mHmImKmMmOmQmSNI%*mUmWmYm[NZ)%m^%ma%mcNL%)memgmiNP%(mkmmNA%+/mohRmqmsMZ%.-9mug;mwhNgjhLMA%)mym{n#EH%*n(n*n,m|ME%,i5n.n0n2n4n6MN%(ijn8MD%(f1kfMX%+e-n:n=n?nAMU%%nCMR%+iLnEn+nGnIML%-i@nJnKmNnMnOnQMY(+nSnUnWnYn[(g+n^MW%)7g>mvMG%%naMK%+i1ncnengniLU%)nknmnoLT%+jVnqnsnukvLY%-fhnwnyh-n{mRo#LR%*i)o(o*o,LS%%hVLB%)gNo.o0LV%+nto2o4izo6LA%+Fo8f|o:o=KG%*To?oAg@KW%)iToCoEXK%*i3njoGn/KE%,fHh%oIhXoKg7KZ%,]fPoMinoOo@JO%-gJoQiPoSoUoWoYJP*%o[%o^%oa%ocJM%%oeIT)+gXoghzoiok%om%ooIL%/gLoZoqoVosouowoyo/PS%(oXorIE%(elo{IQ%-fZp#p(oDiRoRgHIR%0fLp*ldp,p%fXp.p0p2p4IDA(nTp6%p8(lJp:%p=%p?%pA%pC*fxpEpHpI%pK%pM%pO%pQ%pS%pU%pW%pY%p[%p^%pa%pc%pe%pg%pi%pk%pm%poIN)0l_pqpsmlpupwpyp{q#q(%q*)l]q-prIS%%q.HU%-f5kdi;q0i%q2hnHN%+m]q4q6q8q:HT%(q=q?GY%*JqAgrqCGW%)iDqEqGGN%-i-qIqFiBnRqKo)GT%,n@qMqOq9qQqSGR)+fdqUqWnfqY%q[%q^GH%,ftqaqcqeqgqiDE(1g]qknlqmmjqoqqqsknquqw%qyGE%+fRq{itr#r(GM%(iHr*GA%*r,r.r0r2FR)2gZolr4r7r8h>r:h9r=r?nnql)gnrArC%rENC%%rGTF%%rIAX%%rKFI%*gblnj)rMFJ(%rO%rQET%-g|h5rSrUhbhZoJEE))o5rWi|%rY%r[ER%*h3r^rarTGQ%)r1rcreSV%)q7rgqREG%,h/nzrirlovrmEC%)l@rorqDO%(q>rsDJ%*hdrVrbruGL3%rw%ry%r{%s#%s(%s*%s,%s.%s0%s2%s4%s6%s8FO%%s:DK)(qrs=%s?%sACZ%*hrsCqvklCY((sEsG(sFsICU%%sKHR%+hvq1i9sMsOCI%,nPsQqhsSo+qLCR%*lXsUmXsWCD%13sYs[s^sascgvfDidseg1CG%,r-sgsisbsksmCO%-NsolBrrsqlTssCN(>Ho>supzswpvmnptq,lhsygBoBoPiln9ihm;s{t#t(t*t,%t.CL4*l;t0t2t4(t6t8%t:%t=%t?%tA%tC%tE%tG%tI%tK%tM%tO%tQTD%,h+tStUm@mTn|CF%,gxsdsjtWtTh)CAe-*e9tYe1t[%t^%ta%tc%te%tg%ti%tk(e)tm%to%tq%ts%tu%tw%ty%t{%u#%u(%u*%u,%u.%u0%u2%u4%u6%u8%u:%u=%u?%uA%uC%uE%uG%uI%uK%uM%uO%uQ%uS%uU%uW%uY%u[%u^%ua%uc%ue%ug%ui%uk%um%uo%uq%us%uu%uw%uy%u{%v#%v(%v*%v,%v.%v0%v2%v4%v6CM%-mBtVtXshr3rfv8KH%*Dv:g%o9MM%,g/v=v?p|svo;BI%)g3sfibBF%,fvqjsRnNmLvABG%,ffqZndi/kbvCBN%(nXvEBR)1LqDgprDvGdvIlDvKl7sp%vM%vOBW%))hTmpBA%+n7vRvSsNi7BO%+l9vLlHvUt1BT%(pxsxBJ%+fpvBmJmFvWBZ%)n>vYqNBE%,mfqnnpr@v[v_BY%+f;kxnvo7ixBD%)q%v@vaBS%%vcAZ(+p3ver%irvg)fVvip/AT%/gRqxsDhpq3h|ohgVvlAU*%vm%vo%vq%vsAM%+fTr)vfp1vjAR(,bvut3vVlFvJ(t7vwAO(*1mtvysZ)s_v{slDZ%.fjo%mPnLnHn)mzw#AL%+n1oHnhqXw(AF%,XgDszlfp+fJ",
+  WAS = "(eZ6eT+eV79(.eY2eSb>De)3>J(LB))>e/Pe%eh-eV_eQ;eQ86+e#e3a@.HO>e()0eYVeP,(?^(UEe.8(e[7K:e4Je#-Se1e8)eV_eQ;;7R)b2+eU]eQ6e;e31R#fdeq##e|:eV2eM>?Ie,/(AU8e((69=Oa:Qe#^(#e@@:>+LJ-;8_#_5PMZec7(eYceK[e:ce,?/e[1eLH86Ee*@=%Q2e,@0)O9AKC(e[:eO0f]e.2S4eh>e=_XA-SP=f+WROT#LAe%8_,NIe34D3ZfX,X2ebOe>+?;(T61G4e=-8.e?*:=G1We1e.HfQ@(egUe;HYee?SCf/[e:*J67?F)/YJA>e.8GOO#6UcaM^e,GeU%O2U5)%e*3Ae]e*],=2BMbG@G;(*e-69RJ1f-^eADC-2>Y+A29H0DeGJ27(e%7T2N6f/Le?)0LFP43RB5Heben]L.>I*AB>RH;B8J3@_LX2f,Me9H:@M::;O6e#BEDMEe*05C.EUAO.-e#HeBG26daC?B?B,5[SW8e#/eD@.4@Ee5EL*7C9;X#Z9OS0e0S.PI+8e+IDC/7N4LF:aSeFL;e5PHKJ>D3P(ZAX-3eh.R_L-e;,LJ(b>XL-?L.Te(e9Q3D^6e@OPE?WHe#C[A)6N;L+TeUHBD:9?W^*C88Uek/AAe.0e,Fe61a#e/4O[43I,^KHe*I1[(+fQFeOM?..M@09]4%/er8e,=+:ROOCQ06J4Ge=KeHaV-5er9e-ZN9A>;@VG91/^;*F[V+@GY?%A6^FU)A%epGe0(e;58eoZe/^,VXB7(eJe%eNe7XeVeL/>5.N;NB%bPB4>MB*BA*^e/+:eide-)#h>f=Z4*f2eSe,e?e:1e=,G3OK:O:/+eEG#:e6e6).IK2%7GReke71e*4e[4B[>?X:X1D0e/JR(LT(b8>-F(e%HeZ?(RMer1e%]eX_[-SQ2IC5:CU:^S2CGABI0U+b/e;[I,>Ce;%*He.(3[>e*5fm#4BC*Oe%:e7Ye3CAO3CA(es?.)G?0eNaKe*-)UR038@1+?B5-EXE/-JW;W68DA:06MM0V4%5F:3B/MeF.R=RM8?3[Pe(VPGeALe4@E=bLeT1%%eEN5[M-eAA%.e#_8e*,BSNEC*Z8NI1Ce%8@Se;e#PQBe88e??c0YIeC2W;eGV47Z>/;e-5(Je32e7e/e9;3e@GBJT7eD.3F-AZ)T:P5(AE/AA>6UG;0JD;AJ%e5]>=d5Z)_=FSN?Z)48NCFc*e(:O;N_e7=3,e_P;R+NZb>_dbV)D8/G@6e;XFe5e@e/17eb##KfR#g@eH.5f54KCXe30;de/bP-F>b)/Xe;eP#XJ>+TC?9NS+X-)?@73HLN1e;F]:e9FelAe94fF1ez7d5@+TY:e:*2e?6-.e)DT0D7;G@Oe%#z8#(N8.6ae(=U-eOaS3c8W#cDg,ey=Q?-4S?%(Ce0UAf:@eCJC)EUAe8Ve.3eEV7ZE3em#?Ne?e7G/(;N^Q#e.1G%;H_G>Eg?;;_V7)3N2>7e5P43O59A]Re1BHL5+e)Pe-D9Fb5e5-EEe^_/7e>+KXJ.:SK0CH8e)P]e+eLd6RM,H>VMN%_De>5e;01>L7.HNAH16>_++b]CN-6H]cIG/^3?B*L91SNC@#>Q].+DM;L@KeF)Je(N=2I-D>,7R#e+S/Ede0-QD2be(+CaMTU3QZ:eLe?/Oe)U]?.CHAe>ADAe)8#BNce>I*F?/Yde(J46Y,796LeGe-e=eL2eHGT-1bEFB,D>?%e#7)Nb52DDbI-6Z*C9;e)4NNeF:]Ja,MP8T,Xe+VFMVe2O:;L3e93:7]BFX2@A)+HIZC%)T:VC9YGYF=N:2W-GV3e+BPG-(H99L8e/e.dHL(N8e>7;;*FHJA#=>e97TLe.J=DK7G.-9ABe,DY)9e,==^%e0,?JC4)>V+>]BH6-?A,M=8K%A6C-%@N5J:D>6V;1e/*VD@e/e@e7_PJ3A12e>U(e=1C7We+4e1e0eZ1Ie2Bcb([60,X;9[X:6e.-^ZWe)#?cKLM::U]I=-:O8e*@e,?5GU8/=W.K7I2e#1e.EKCek0OEeq;I6CIe#OA(95HLM#v(M#G689O%+IeUe^0QcF6dc>CC,Me6e6ecfk4^6%eOc*C7.b[SE%6G36H-6:N6HCD7%CDZ2BI-4I+bA0?D8:/9P^5?(e0eO2G/aRL9J*BR;.e+4f^MU,O,C5CGO:U,-=H#;E+9e1ZJ6B9*H:0.8D[7.GO-,e2L;3Ebe/6DO)-%JXbC00^J8e-F9@O%U;/9*[=E(%I=M#ENK(]/97e@6:18^]3?e2%e*;H.7F90>9@;C(LE@?=,-Be;H9+/V4JQ:AGZM-)*_J.CV4H?9>?DS7A,-;-_+3I5>;C+B6X?38^,9W]IC67Y@#+N9@Q#-%9aLA)J[X=7+S;0X?.+9B]S0G-^5,1eFA#,/3[0C4L03:N/KPC.+]Ke-8Q+e@K_#E>e0+*:E^C%:J5:X8U)faIb.e1a[e3:8*1XYJ%5M_44Xc,e37em/Y=Kc72DPe+NC//e%2ejJc2.K_?(8J/3G/PI@4R,e#?ejTe.%RcZ?73WF%H)eFAa;>28H,=e9eG?cQNAeBL92>@cJCL-NN2MTe*96L*X9,BL0bJ=e7/Ee33>*PJA1[3#0e7Ce@DCF;Me)5749%PE#1T=%)Feu51OZU087EW5eC#:A]e^P=M.VI[#E6GM?eIQEOS/2MeK9Ee.+O=,EFe.J4)KY(%:e9Se+#P3PEe)/@.@Q@5J0HC->[_APe0%ET,eEAaAB*BN9GXF?>K_*eD]_Ce23Ke*%UN:+eEB[05QJI%dYH*8,eED])#?E27=]XI@.8*eH0XV62/e#DL?H%ej0e7H,Y+ej3e7cN.%U62J07eE*eiHe9;),fB;e+eB#1-egGe8>?=W1e?,I3=Ne:e109%ej)e784E,e_-e(IR(36eNCLIB.0S)e]:e)O9>e/;)2/e[He)>@-V.T;[Be/+V2Le,P8.O)eY?e*)H3D6J90eXIe)^Wb4TU8(V;N@9)ZP1dLe%=-eWPe%LFAT.L:9;B(e-774%eUKe%[XT%eU1e%DCe+,eU@e#a8*1Ze2eB6%0THe12eV#cWYLeU)e:6.6eE.K-4?^/??#JEV[+@eZGc7I%6;e=)Se(70,Wa*66.^e:I^9QY43e#:OE8%*KB?:6;A:G3Q_#NE+S(e[ReG[fd#;*(eYYeG^@:J(+eY9eH+0eN4VeCe;HB,e-,eZ%eE==9Q%?:a>I.GF,e[UeDbEQ(EEU*^e-eM)e:0eoZe/^Z73AV09e,RCX6)EX=>;T32el_e1,-e>Z#e/e1b1e1D/7X)36R%H6;I]4:ehZe/_-X,e93DJ),D?,-FL#1P4_48O4Q%=7-@FD7Xb0-e.>X+eh)e,RYLc1[KSe#C+)eabe,^e*.=1QQ*ec%e-3:I%WO0GE%ecUe.4(*-ecVe.63/3E>*AeC3M?42Y+ecTe0)F4-@P*X1B=1eb@e0*+3X6]#eDIL#N7X=Z3#WHG5+We]Ye0^+FAD/9RCZ7e%Yd2XPT;T)7YT.J9->V/R2ODd#21DR0>e%@^1>>85;H0>V.*RMJW,eU-+7c/Z>89em2e0_e2@eG,6/:EY*EMekEe05^2e?X/eXBe,I=UW:7?P/R0e@e8(;K@X/(eW;e-DOb9B)eWFe,U6;W1W0+eO7e2T#e#TAVW.^TQ/eN1e4OFezVL5R>33e)W]0L1eT?J5eMNe02e4HI04OSB*6NU*KC=.GLaFA,EMA?)CG+e##eANd*A3/DY-+W*eI>eA0-OMA8e*#fW%eIVeCZB..eIHeC_RZ0eL9D0P9+0_D;#H%eHZeA+e*0%f9=eLL/L+f97eL889Q1eO)e%KeBM6f+Fe:UC6,QM%,O@eM4,e.XM=MJ[4Ye*)S:IMG/e=92-f.9e?5@+eT,P[5*2c682W4f-*e@Te9e+b%.Xe),%e:]ek#O6K:-Me20e2O=G#OQ+f,LeCY5CX2)NbD)6*f+FeCRBDRe-]REeX8f*ReAL*Fce5HeD(Pde5)BA3(R4->_RX9_8/*b4;e##KPS(,eYceK[Be+NN5N.97V*J*eY3eIV=#e2e9>@.F)eY[eHM8)%Z9F*e[ReG[,#g6eu0QeKe./e_PeI_Be:*ES[5C0G/E?Y.WUM-ea=eM/F?eNO9-]C_(X7].*e]9eMV>L-e1J9e-71er9e-ZH6F3R=%MeC).4Y7=EC*C3e,+*esWe.@0e2e*.?eK325etEe/dP3H479_M_C@J.e-RRRS(=X05M99dG97/f7-e9?1YHR5R*Le#eNK7?=Jeq@O-eb@e0*LS>,1K.K1e2FIele8)e_Ae2Lene?D+NB%e]Ue3(,]*e]Xe2J4FIF/FD%(e]]e1U5e50B%eN1e(3#A%eN1e(A*:%eN3e(Kc:,eNQe(UHWT19e*NdLYZ#-eLVe)F5V;#>A%@e*eB(5M/)eM-e(0^#47e#?QeO3ZA662V-N6JMF,T9e5A+4PVZ.e91R.d5P2TGZS9S.2>)RD7ae]0eB+TI+E;+Fe,eJ7e%EJ4VKJO?6P#b4-eUM8;71?L3XI%1eT;MKeGeI[?ae8-4%e46,+O?e*9a*WAe*XeV8R7D)N4;;@,-MTG(MDaA^HS7W_M1=>%;KB./QL00GF=)Q9e((e{C=:-ae02QXS8(3OeNe,%W3Y,O-[HeSe@0HK%[b,B-*VDbALFJTeNDeJ+e54*,eSD[R56,MZc#e7AHK#*eR*^8-HQeJ,*Nek%eZMeV52e,+eZSeVW/Id37ZQXI6+e)WeD99?.e*?G3YBI*e)HeF%>7e7:.ED++e(FeF45-eDez?]?%0J,e(-eD34De04,1e.%[2-E,eZ%eE=PHHNJ4B-J0ZX-eX-eDC;TL7/Le7d;PL//@;eV8eBCA3KeJW-Ye#eE)08^#e6e)YKG)WbGB+R79U#E3-Q,YWS#Y2#,e[XeB%(e#b23ES:e.e.Me8%e]DeD5e@e?)eV8eBCN/.e-]e32eUJeA2*B>;3e-H/AJ-BCB/B:1Ee-c+#gF)eV3e;5#He,##e|%eVUe9Ume#*e^=e9U?c(e^4^e6c+e_:e=.@Ee9K+^Fe:,e#-e^1e?8BeSH4FY1e*>%9?3e20ew9eAYYESe(Ge83ce%EP15T/e>?e-+V*eG^e+D:EeyK,3W=%eIPe,,8.(eIYe,0=4e8-8eJOe,3*Se7e#e/:eFes0OAA_[1WH(FA@Qe|(]?DGB1De)@9J(4eDUe0(+JGL9H=ZJZI)4_-bWT@LZ0_)(;L82eD%e,K,D5V;5AHO-MDC4eW(e66e#/e?8M-+eJMe.0:*>MV@^F%6)f:4e/KALe.+?@8f;3e/%6MWe6.S)a0#>e2T,):X-@O)>XI3e+CX3e575I@-X)eZ6eT+8e8Ce2%eY%eZSeVWY#Ce[/eVW;eQ5Ge)ae/eieJeSe+e#ZKR:B)>?P%14e;3eD,DAe>,HA@%_ZD,.>Pe>C3)e1H_He15]Fd,eR(eW^ORA[c4e(#WH#gT8eSdeUFA8Ce,/O.Ee##e,b6TA3Q?a8a5=e)G/E@0N[JELe6J/eXZeXZ?3:XXZdCT^=YQAAL=))eaceH5L_#g7e#e5,eb/eE,e(;47e.@e#(eOeTeSeN(eeHeBZe*eL#ef6ef+eA%e89SDG01I*U68D*-e(eLf:9^e/e[eneue]e2b[eLeUDW+eeHeBZe1%fVe+J@_e>8@%ebSeA/=H-eb_e@[OYK?K%e#@W,aDeS)*fMMeLDO0GEe)+-H+fN2eKaAS2QDB7_0%*fMReL*e)HFHeG^*4.eU1e%D>.;;e)(LOe34):e+(N>(eR@e%X9L,9*eR8e%:6BM%CLS@,eS;e#H=289=Oc9e.%e#K+eR*e))bE%I;0*Aeb+%ePAe)Y0+)ePFe)V+_7-=@*ePEe)(^0G9e*)07%eQYe(UCI(eC1eBI@Y_a*eBEeCBe+F%7PL/_+eAEeB5K;8FeA-ISCa+eUEe*Z7:.[C?HG-W%eU8e,9Z,*eT[e,=2L>-PT@M(eT2e+_]H>D,eSHe+>:55>=+B>2];#(eSBe*;.D3e/(eS?e)FO;W*-eT.e)=KI#ASC+EYEA34S*eB*e>d8Q%MSW#K(eBIe@;d,eJ>)eA6e@2eL#@4e5.%e?Ke@>%V-e?Je?de(+SBe#=C+e1FN4e/#)e?Pe?PNe1(9Oe).e?Qe>>:VG*[3U.CE:#We(ME4ebOe>+He3JFH_Fe5e5]J_)eTVe;XB>L%JepfdL-=eF-e]8e54e22WZW/ILe-e7euN0/*e_Me3Ae=6e^e,fEf(eg.)edSe5?e#.6I[#+eeWe5T?e(e8e,6O14[eM%eg-e8+E4%eg=e82:=)eiHe9;EYRf#f_e0)f^/eNZ.?L9E))eY[eHMP))Ab#)eY#eHX/78NED%f=Ee,919Vf=?e,/+7Q54R#e)1e7?+AHe4E6RSe3=ePMN1d7+_CX4/8eR.7F,F7]>%TX@(;;Z#HF,HReH-PFeLRe/N75.e9TeP0e38ba%8M,(e*NQe%ek.K]=NIe7FSf4Re#7J9B4D+JDD)e3W-:e]AH:P#e)7P(LB+HV+JHF#_7e_Ke)@@;1e9V1e%BJ)e-Le)e=-MEW1WbK55e53V.H->_e5+X@e]e,e-I(:R?](@E%e{Oe#ZF.eLe{?e#_T]D2e)75NR7@bL;bCe-%@>3FB0%?B8Je5e+ehZe;e3e%8be9Me9[+8H3F8(N83e/;38/He%25+,RDe;J6T;H)e@e#eL?X,;ET)eFGe58N1>YK0;Aa:)8e%%5?2O9AP8CKe#=4=1OD8R%931Ce%1HNJ%@:B7J,TS5#dR#KNVVLX#5;e+=L@JUX=1?TA4e(@:Vb@2;S3Y4A9E%O=2:^^#aeK;:O=-ef4e)1e)^V6De6;4Oe(,eCe4eW*ee[e,OTaN/HR;+/edPe,MZB,@b>d615eFR_(e%DR06ea,e+Ce>e9J1;@D)3;J3:5U-:dK-VZY))3aB+5e+69eZGc71>)]7>29W2K@5NT3(B@55V>92D)e%TFX:-DP%L>*eXG^A)VDJ2XFH*eX+](AL5_%e1Ke>0eXBYb#FI5C(4;e*6@PR#B>-PV:?eX:XVekeveUf%6T;VZRBJIP#B@>%e%FF4eJ871e-]ej#9aeN*@Re+P;5]:Z>>M;+eXdMLCZO76TQ8#Tn8eZ(L@O8MB)>e*O*?]/4Me,,)a?DK#Q6E/M6eieGUe(C,WU27Qe#O:0e8601e,Re*e;[d0X/>5ebBTJeD@PR,/e/3QC)4[e,C49:Y6Ue#1a3:Ae*,e,0:Q0Wae0EQF-TX3Re-?XQ0GKecU:D?#PeF(NI>?H[@We+A6Q#e#e.%LAe11e1HBCen%bZZ*1O?e.+^8[eG(:e78NW#=QCCcI.e8D4eRe.@1@E(e[e@e6H=KCB@;=;e6XU(P2-^2KREU.O-:2*DIJO5e48e.e%e#;:Y7^I8:3#ZO)CV5;HeFaXY8eU6aCaYeGe#O4We,QKGT:e/N)BX-Te%P7..e-=9+;.eRD/1b8PQBW_=e1Ee|=e)84ei)e(C?=1es;e=@G2YIG0e.%e45K.eI)eu0Mc^Be2(aLWXeQF,2I]Q__b02Ke6O^+[:A3,Le4X8;:e3Ud%]>e)2dK9eE;[eI)eiIGe=#eBB*e7=1;ebeXe%N#NC_+13,P;_8eDIe9]exBLMe>Q@UN.d;eBO*?e[FeS6I1e,[?eO2GKE6*5@bV-e7d7e-A9Q#GKU>3DJ*#@e,Re*(IK^C.AQWM.e(-66;^NG)^#eG=e/C#+eM5KCA%JE36NNe]CeP>dL/De-d@DB1X2];F-e%2Xe?;e^#e:>W.0;e,7C8e9e8#Mc[V_%@E@W/EV>5PeBL72@G(6==/]_P3CREIA>CdJ36FI6eWeD:*OJeA5?9e^HODX6H%*TU,e(@[(W6B^aF#Gf#eLe#M4=/c6F%_e-eLeO(K3Y?,1X;0P1H,XIe%e4eHIJC%EF^A08Y:?QTUe7QeK#*EQ3O*GGZeQ38A.^-87.PeE-O0I3Q0UK:IIC2e28*)J8%:eO:.5e2e+e+=e223MU+QVe2e/e0L:eJe?%MXIbe:e%8Ne.F,He:JOM1[e/e?-OFY56>I(e.de3(.XA9[8,B8^YCQ-*Z=E6U7S=A#e0>W2OC#HH=_(P=@@JK9[)I>e8,^:e6(G?F*%[eCe#a#C0c+06W%-BK6E]9e92D:.ODA0aU%6S;#E:8GVU4e8e.0IDIC*6M_MU2:M-W>(e5e5*AIWKe2:H8MP6:4QeOIIcQCF=e%=eFCd.CSe*S?O%=@c@I4eKe2G;@12LM3KO[/9R)e)GTH)B4)JGJa#Q9>e/O.YGeK*e[Ce0E#:eL-NC:8M7eS/44BS@:6PJ3*aP*/K42O/MLKdKDe*,e4GEM+G]0+=K,KGQ2DMY;O8Ia;.YEeA/e=Fc1eS*M.eCYAE8e,7eC,6e2I.eKKK%eDaX^3e*#?=e?*e46YTIG0ce.K:^e(-ENBePB-?R%XewCWC2>80e2.e*/e8YemYe.e0e?W2Me#Mf8ea.QA6+S2[/CC4.G89,O6HDH4>D_[+I2)8eK,eSemE*PK7YZBCMb0JB;%KK(e*ZC,MIIL3)Ge+>9BVB>(DH5e1e+>B8]*De@4e)@K1B3ED?(KAU>[_ce%IZ7LT+Ke-B:O?2S;*YIK8;Ce#0e*6M:4)C:UD^e3HV+fBeG38b6HQVI#4edeA5e(@1>X@;e1(e7KPe#354e-e>[)GP@N(@C-e07Kbe41WIM6;I:D^(e,E6,^9=B;?@9)/AD=9Y)KAe0@Ae)%TO5U2e4B1e+O/e(>^eDeE3J/en7]3eR7eT)_0e@8e5Y_6L1JS+4BK#aXKX8PU]:/e#e/6Je,XW7/3ER376H2e;A@I.:1e5De%=;eW647=->F,eDeM7CN64ZL.,TCe/-5PAFBe-?N+ZS)CLO3Eb^Te2-OC%O?%=T%D8R7FKF196X*3Be67ZN])e/B_G.GB*59X8e/91A;*@Bf3,N6JG9Ge/e.5YD6JS]Ue)eOeNeGe%W#?O8e())eGC%)HY:PQK(^D0_O4A/GA2CQKCI58#e2=:]eQ3e2(eO;eW]e*>YBG5YRe0de(Re*70Ve:eJe(J2b5(NH,RcD)#GcepG@#eLe0ete2N4f-eIVe.B=86de4>9/UL(0[5ORC*YJ%6MLe.J6b3J;V?+TDZe#VUeZY5HJ=POPH11D47K?:L%B[(Ee>^]e8H6FS.6dO%U8G%M;e(7GDe(L2L[ZU>e*=AQ(e(Xe=@4Lf*/45?[@e,#IC]40=e-U4KU6U9a+eY/6F)Gc:0,WFSe-6b3X]D/J*7HB8;3LeZe5H=XE@AV,RSb8A6De##W7K%PfBQ@a=04O=5,e7GN6.WaW?I3eSe6Hc0AFS@4_7Db#_8DD5D6*^EeAIQRMFRe]KR>7e,5.e-J@]FD5e)=*%eTE)3N.;MHW>e6eQ=f)F1-6YSYA8(OP:1W6e6-QfDSTUeXe+LJ-JAVS;UeTR*Ge@ece+:bS%WeCKeiLF3e4?5M+a>*>e.0^3e(WeiceAWQFCb@:?b9e3(e9L4JM5XR)PD0F/P0>d0e)S1CT6e3@3:FK-1R2BW1W@I:Ef-)7)Ff*Ke5WHCW:26YI,2[#aFWJ,LAf>=e5e0L%37WeN8eZ6L?((e-:e9=7:N2M6((e%I4:G36NfD2a/4C)O?e**e.1a:e,?ekEeO?[FNB1P2He^%ISeG8*,M/G/ZT1He45X4e-)R4P;e38e>)eL0X-T@H)b0D(eB:5A*2X>RC1=efX1NK*e#eKXe#e367YT(3G6**U@33OX+?NJ+D8>Te.e9YB4?G%0eje.R5fFBAbQ5e,,(KeY4CG:31^e/SeN3FHF/e+Z:eH:2*K1ei70cYQW)eOeOb^F2P%LVD,ND:L=eF2emA1c+eE;,Ve4XDPA;D*e@4PG34:eCLM?1fX]ICe#1Y4aa9OeZEH3;8b6/T6Le4e)2en,2A@+FROe%e,34e3G/A=4M*^DUDCe7=1fC]E)E=Ua0e69,eT;e%FP:;3U3UeDe4-2e]:e)OMOe,-1G]+FE>#]OF5.Ze/Be8Z+36ek#/>4CC0)IH.0Y+AFAPR9C;;D67]U*M]?]W%4ee51^e,:6e2P3DF9aP8/K@2/X;2XD45e[PSP/f%>5TJ#e-e>)B?@Y(C8e:I3IdY)eTG_8>IO,(N*eTP_8a?I#6A)a%eUGa1fj1)eSVa+?]K-AH%eTE_7*(/ek+4=L-+93edeI2G:8C_0/U9G-efXM=Re#e%?@b._CBA)e0e(0ekB14:e()YL,;13N;13PE-AJMG.elCL0#Ob%)>L+Fe1KNQ[^[.f2]D(-EFSN1TZA%4Ta8E:,er/FLX(6e;[7Sa(?e)8,ejK3L#eOb,F/8L(]e0)-ehL40R*PJE;2FG#I[;I+fR]LS_5LFMJe.A1c+f#U0]>Ie;;,ReI4,8,elZ1I9.Z>KRc+.=DS-fC4DZH:;;+R=9C%8A+Q,ev%H-V%#3SbW6*6VQ+ek7.S;00e%e61,Se/:,ew;1_e%6-56TO+O:@G+en5//Z#XFS9e(6)K+egB4ae).>;aR=80O*f@@A[H,8efEe*3[+ew)G9N+5FITAO)S,el)4^>2B>(;OD?Y34*fOWZ^.Z^B*Se+K,eu55Ze4K6:e)(#7F1,B*f)F?^5Se+@,;e6**f)>>,B4N1e?_5^+ei-32-=F;*ZKA#A+fNKMW;L%e-AF/Y.eC+eh7IU:S/AHT%BA**f/R:53=e/@e252:*et=G(F;(DY09Q+fAF_C8.JS3@.L?2*efQ4FHF=BE=7M*fQC_R#8de/K%?^*exGAZ1UFFCH6:*fGT?#X(=BU/7K+f@HE%),Ve54)Qa)8+fAGIF58P525K%06+fKFd[T=%;G/CL1W+fGBe*#e)GX^6HYRW-*e{(BWE01CJ)8H*ekY07L)+9C76Q*eg+13@F?;6C3A*eqVQ9>//FM0)G+eY?e*)/MH.+;;e,)[+eXUe+4eNNb4VGf+9JF)eT.e)=^1e=f%O;,eWPe%L?0?YWe,2G/e,.Y+eg-e8+)VIZ88*a;O3eDUe0(B4X/B.4H+e@;#,@;(,Z47Ien5e1.-/eS;e#H7LT/e+T3IDH45e1>>;16-eQ-d>4PBe%0@-XHL:T/X%ePXaU)3%ePVaN#/-ePVaIeqL?DW;e01?W:.Q1(eUGa1O8.E,eUaaJCeQ)OB63CE?)aJf70e;UY?E-/[?M>e*J83Q:O*O=6A@A*?K,;K890?WN+/BTD4QdTN:J/%B=D>5/C>@5eP=841%eL6e%I-Bf9^eB,:G8eW@A#M@e/BK8a>=e1N5P6JVB-C79N(>W1%0_[>KJC8-Ae,H0BQ%#ZIE.f9Ce@7:?)O4ED#>PD@/Be*(.f88eB5LB+HA-.]M.@e(0O14/f5*eBK(7ULe,e3Ge+2^HG@0>Se3a+f7be@WS,@WZA,e;C(-f6be?TG(==(G9E95Je3:*-f9,e@c?%:e4D.#J>5+P64*f8AeB(#JSeB#URe8+f8Le@@=MHD>8*TG:7_%eIO_+/2b2e/O>e,,?NE5SE[MS5Ca.2Ge*%UJ+eWe0)2_4eMAe#eS9A+a2IF^487A4M:.+APM.=)_6eQ1;4+KF.:^UeQOe%T1@e%PeDLe@Z_]DZ4>e/ej@@-DDZ]ej@@Ve9e-N67De3*>e*e%3X6eI10I;2cAKKAD?e5GBe8BODIN=e)@B?%3[*eG=G,K[O8EM*EY0S7=2G-cKTe.C*?C/e%JeRT=c/e:e.2K1M4Cee[/A6>e^3e)HeV%3e:e)aN0f+@EP%9Qe%5DeFPTHe5>dZVb-d+eSd?e>#JKe+ea>e(#e#K(A%fC3eL>%iNDfC2eHTe?GeA?I=I,e=e*#Oeue##AT(,Se(WEe*S(%=Y8+?^6>AL9ep7e1e1Re)ePHdSH,8SVAB1e;)6fI7eIQI(%A@80?P49?Z?Z#e>H)5e#(e^/AD=++T=.,fKGeK(P(-BB;)J?2ce2-fI[eIb>XBHeDZ#/eEaaU)S(Y^eBD2QT^3YLeC7J_:;e)P>#9CVIEO]8;P;.5Be)116*VZeBW/5:N3J?-,W%eAc=Kc6e=BM@eO?UO%euGe1*:UEeuQe1BDEd:eH;FK=e,/:ScS8]U.[VU+CD2Fe.J=Fe#e+8F>_e*+CUA+EMWC^%:F#_6e++#=L./epTe8NF*>B/PD-7ZebCe31)0el(/em,e7Y:e7M>W-.HJ/#e3b;Le)FJ?elPe4_eYIe2-K0ewJ6e;ID^)/1M>W4C>)N8TY;@Ve:1+NSZ)D@NEHe,Fe6)[1,et8e0.^0G=*U8=A+487ej3e7c6MOOeE:e=eQD[FCBY>1@e0,OP.H=@UZ.Bae+(e+?f+eO3ZAL75]@e6F#e9eGe/Id1_Z3@,J:+Ae%e%W5-2]G%C>F)CXA;#I8VR=Pe0@:.ed5e)e,1e0*I1d)eB4;T=+@F(Be8.e+3#De4dG-e*./3G3e>06LM9I(GH1FE7c*8I[/%>QB)J@:(=e-M9Pe(eJe,X)JUF2e1GZ%@c1:>_6,e-e#e;eC;e+-IVI:/]J68XK+73UB6e#0J5H69E,U1e)-*DYD:_C12d=.MdK++e.CeB=*-e*4%0e1K,8>GM%LJRC#e(B64=e(.XSV?R/>ILGII%Fe#9e,*=eMf5621K#^C;2TA5;@?B^=1a)e?EeJG9WS81.GA*?Ye-Ie5-^G(MK,#7U29eXdML-BGb1JXDHTZEL%JY5e:#U@?BWe1LJCe%1ZePL6(AD(eWeR35)29OCAe.7e*%^Oe7=04O-e2CMS*.G8FQE7CMS:M7=eD8TeQ)e8L8%e21eA@.3EFeS,?7U,U>=e5eBBdZR>e)*LQ26XeAD^)1JZ:F+e+GH%9@-_eue))>I7Q(;Z=]7*L^J,/R*dBW3B36)e(4AHWe)0HV@e/FP,NHN21WC3B/b2PH+*CBCFez%e72>:C*>E1OO#LE4?;O/46-MX2FQ[%(KOY*eDMe9EWOf6SeE)T@f)%b8e7#TC)8QYeTE3bS(0IMQ0](e>KD=:3eIM-Od=Ea:A?e.*8O*ce9eW>e:H=@-Ze#e/13J2De)2e/+XHDL03S#:RR134e)(HF1NOPH-BFa9ME47>N0>CM*N3]6%ICKe#AeT^8cC,8eaU-EG9=%EMKK+SSXG9YDK9%9I>1#J:HF*e9A1L=5EeJD@ReR1e)e?@6eQNN:Md2UNSL(VG>(=LI-:F0T+FCR62;K.^/G/eO.8_Mc:e./(Ne/5-FeL+ZC:8e:-eRLLRI8)cF#;G1;(PIR.eSJKb=:DE>SF0*T=>Ke-(I+eZb4=e%6+1ekZ28e/E-eQ:MS4E1EV%(H8*6L00-eY(8*Q(@8]1N2ILE)4=+eU_JR@ST6@Be,1G9+eC_JO%3QT?-#Ce)O+eV#K0)C@?3FOH*4*eW,J/KEJ.758;*ePKNU+EL8=R=)*eS83V3=>7.BE?.f:4e/KH*;9B=RHOT/74_e+P2f8de.%INe4Le#e7:=e*2057Le#)AHA+2TQQ.f=Ee,95#T^)e6eHe2V=1WA2OO%ePBe?LEQ3ePQe?c0WC:)QT?e)ea-K@:JeMVUJPF*e1e.Fe?/eMNeDO72Z+H6e%.F>3XJPV@eH(-eJ?eCT%eN,e98%Ke;69;],95eJ]e@U*b:54VS9S-e#8UQW;e*Cc.MFe=+e0825e*@)eJ]e@UVTH0(=.eJ3e@N;F(>J,LB4;L>D]*D,eI%e>_W)?9f(+AB?e@%f+)eK4e;CeW>eYeLgofV)eOGe8ZeQAYOYB-eQ3e902eU[eC3C7fke3e=deI0U-VPe>]%S3?1eG/0,c3?4A+V@eA2/2J5L(T5/.)U5eA-e-e3dZ=)-T=e@(Q>%DU984^e%C.eG>EfU*ebGQ@K(3S4:e1e[FI=Wb(X=9e8De.e+e?eB*1;H7e)(3LC+39:NeEeJC/e0Ze8e+Ge;ID.RIL?C.OGfU/e](e0AGeC+ScA-_CO0^eCGSJI05e494)SH1D?0A7QbeIRIRBId,B5De1L-D[F=e>VeX29D+]e90;*fR8efZ,:V88]?6*eL3dD>/4De1NJ2.eK4c_Z5Y-5;K]2]eGe+[)?8,eL]b2/eM9[Z66E9[,A3e{Ye60-a,[Z,erBN>)7J3Z.eJLTHe3LGe;G94ew^e4RA3Q(.6e,MCGK%OWE#%:K*8AO1O8e*%-eV_eQ;d4ZG7Df/=%gGe+##fc2eR(eW^XV>R@e9-eH;e%#eV1LbeF9ZTeBTe+%Z-eO@eQ(^%K7aEgo#KCf:4eq>5e[:eO0EMU/4e#9Q0=e#e(-L2BA+,eJN]TJ1e9:P:#Bea=eM/043S2eE*eo287UVe.XKe%:dIe%e4RAVU5Q8E:e#(^29,e#3e#2(@^ed[LC1A6:(S6eGNe1BEC,ea2KEG3Ee7)L?]44UeDUFOe/0/:D)eRe.%e:5eD*e68-ON*;6e9/D.(:>M;,@eCPG5EN=;eONe(e|(@e?Be:-*HMXEeFcX6e)Ae%aJQeBe*7K7e*Z^e93V*]GZ,LSXe[e%Me)Ce>M*IMI0e4+e,0%eD*e68#C-eD*e6G#eKfv##fQe-I#eegH#+M%e?@e:D*R%eT2e+_9A)eT(e,.B+>O*C%eSMe,N]Z%eS1e,3+/)eS.e,.#LKZ4#bf4Re#7e5fU?A=5I%O=CHW#e=e?2C1?b3J*e+IX,;WLGe50HOB8e]DFe,Ie#dIP[e)Ce>(eH4eRYT,#9]2P;e395;e_9H0f+9_,FRJeLR-e/Xb3e9)T/5F?V(V1P>F1LXHH#JLJ55H*BBN_e7=Hea3em6e2Ie2S[2MEQS*QKe,7S%e#728K117WF4N2e7I9e^>eA4%M_eC8*BeI1N7A%SYe;[bU.S;e=5ef##MB#e,e#%=e@#D[%^e,QNe?.LNe3e)X/55LGe/=e;;e-Ne%1e5He-X_/X7DJe/HVe5C3538ZBH/Te@ePbR+De7P3F49VbJ7)NN-e-e9e)ev*De3>ZF*c=eCWU=MQM0Ue6e?:e.Oe4(GA#ae*HQBZe]eD#V;]PB-@D6bJLVE,A7*TbbRB@e;NdFe5)ej_eRa;)=F#K-e?Qe>>,Z?e+#e-Bd:e%Rd1:%eD*e6GgEfA1eF3e7beb#e*kM8:/^g7#X0X)38NH>UB2-eF3e7bi(g^#=KEeOQ+U:0^/0eI%e>_e+-e][VQ-CX-78+^bI#Q5^,eEXeADH63J@*;GT5;81eDBeAM>_9)6>B93VZ?D1B=5;@4)B6f53eDdF/e9%;C-e#>4*=>67[d6T;X.BE_%B2_Z%@,f0WeF1eMQ.e/IBeA>e#e-0>(f36eDTKMCb%f3WeDJ,#5f3ZeDJC3-9?/e*eJ(A?@II%KA-MGQ2+:b.=Ie+:3f,LeCYcWES)e4*^A?Ee8d-P;eJe-#>LV-TFedOef@eN6AS:e^6S7O;H5.2W)M;M)e.eJge>eW@e.DAL,R?@%e1N;T(d;V-d4X?9Ke;*HBe;)e%EV*HeiHYN?D=)8e14.KD#_C@=?(eU8e,9S^+G*eULe-(B:L(;:P((eTGe-?FL,Z(eT9e,NGBI+(eL7e#(AG/K%eL@e#KL-(eL,e#G%N?9%eTP_81eH-eTJ^Fe.N^#e=6[52?I.e.a,eWO^_/M:,dS9e,ZQe@*9eO7e2T[?e,)ekQ=cQEe=4a?YMY5ET3_CXe?NM(e#?4Ga6K#GC+eV[e3T9?.S7S8e:#jY(eV3e;5j]g]e+G1eOGe8ZDbe>95]L]CJ-b2J+eB1Z;J4/*eC1eBIY0*e(M2A9+eD0eC,4G9MU8EA+eO)eDQeD]eTTe5e/e;_(e]Xe2JDC9#%e]?e2Xcej.eTJ^F(eF8>Ae-^7e4eGQ>.7+e-*eV?[P[>e#CKM^#)eXG^ALQJ)D:+f/Le?)TA;7H6+CVB(f+Fe:U.Be#d*f,+e:(*?I*)eFG,0er8e,==Re.%e:E*]S9aEek+f(8?CW?3ewBe,?#4e%?e%K5Ae@.;W]2+@V0%2_A+M74(edSe5?Qe/a((eeHe4Y*WAe((eT9e,N+FBD0e]DeD5G0#K=?a(e8[eI2=@e(BE=S%,eaceH5R=5IB0+MPe=74>eh)e,R.eBR/;B;##BDe+N929e4.F@?Ze4)U,D;?d*T7B]2e%@X=B?R0-8=e{?e#_L.3WZ45W0e*1:T=-3R#_914Tey84+E];eVI):E*+e#CeAPU*Q%e_Ae2L?eM%e]8e54(5%e]9e5,Gf)%e]Je3[,e1%e]Me366Be+fC;e-%4)(e0=C2S+e#501Y>,1G(e:;Q#K6CB8+AD?+e%1Q@1>[9J@OeB7>0=EH2BWF(;d85P;eVMd,+E@5_,,H?%eSeBeA)e*5I:C;+7Ue%0]G1@E,CeAFMZI@QeV(D;38J+>?;.H:EC(,F@..F:2BfDVe*ae,6KJ5^A^b:B%PI;^eFZb:H7/:^WF%HK%R9R*;OL+;e#0?e5.e+1N?HYe*e4e,5f=Ue2CA)%E?(,G7:@eIPEH;#e%EP7LJE5PeEX6=2f?Ge2(8(.GLUJ;>49O;,5ZAT[%GB:0-Yce;[e#=06P)>8L1DNe*#+eNQe(UM,,3e034KeC8NePFe)V+7eFG8S7?0Ue4cGe?e8e.[#*Se2IcKIW-?FNe%5B[OQ*GPA#AFM>(8e+4)HeTV;1LT3>JP#F9e+e3;1NTReNe@LRUN4-eM)e+22BZ>0JBLK@>D49.eQHe/8Fe*2K1CN/eve>:Fe(6em71eN4e->2C1eS-8D-1CD>._;eH?,SJAI+e]Me36>15E8G;CM+%e]9e5,),%e]7e5/Rer%e[_e4(6B%e])e3WQebBeEAaA2eo7e6e;6-2e5Qe/28;J0?>P+CBB#YT=d]X8e%37Y+[,+/GHP+A>.DW):9(E4ecTe0)OeI^61C0CDC7e,GEG^e,OGW/e(=(#OIO%eeZe4ZJ%0el_e1,9e:DS#KC2>C8e2(e#^..Qe)e67em,e7Yf>5e]B>e>P;V8XGe73e-R3;]7@;Be/Te+-;H4F;JC(ecVe.6Ye#K.%edEe.YA)+edRe.WeAe)K=9YMK8).ef(e/.4e,e0=CGM?e20e89O*%RBf53eDd2GN*e#eC7:e:e0F0N7@a*e*eBe28WLe2e>M1ZV,ZJBGZ.#FeP)7eT5@H7%Z9;.e5MHQf)EeD?e*%E?A^eKe#We(C:29CM:*Uac8EG>6:UQ00[IKM.EQ3I#ewF-72D3%?Z]e@e%@LLBVe-JeBVe%B5NeRbD-HNVJ5e%e)7]A%cAPfC3eL>e/e-e1*6LHR8+BH@be)Je3BZ)FHX-;F@W7(5]ZHY#G;C,:De)2P%@Te%-8LeEHa?I(:Q-^:S29C[E(e#e1[5)1U>eqce86Zf96eFTDKT0R1ev*J+DW,EMW?(GJei3#?L)9Ae7OIAKc/CQG(6T09?B7.FTJ.]@+@A2S/eK0EV,;76eF3LJ)+RK]%JCV#NOe180=DS6eC4e*#C1WR62>I>f/GeJNe(6AKea0=FeeG6QE0a+?80e#eDHL0ev7X;e3/9.e5;_+*;e/7ObY2K+5f:ZeFYGJG1#EBAQIe%5#U8IJH+e11B4L6#.I7G0f;ceH^Q.GM%:e+J>.V/;.J1=>eQ#*f9=eLLPQZ2*V=7%f9%eLA@0%f9%eLAG50f5JeKaY(.=evE7+*FW-6:C-DDG0.f8,eL,e5:e_%(BU3c?[(M;):.f.WeH4=[E./IR73PR/EHE0,f6IeLG^U@6_HH+,;a#+fAZeK__0=ZY74=DM+f:=eI%?KJ4D53Ba+*f4(eKZ66FCXTe,(*f*)eFDEI5?P]C)+f?TeJD#E9297GP.8*f89eIY>e63/?e14,*f0#eHcN4*PC(.A*f3.eK6e1(.5e4%/6*f::eKJ;8R(0;a(*f@,eGOI*GAJ(DF*f*deH8LN87AW+0*f=ZeKU5/KX*=>M*f4PeL,5=;F=56A*f8%eJ4>*,L=/)S%euQe1BYF5ev-e11Ge.UK50*W:=.c90J1?S#Y?+GIO6#4aG)e{Ye60I566(Q-e|6e6F%Ae(:M3A.eC+)R>>/f#We64e.3KVU5WN^:QDK[#?W84f)be5b>O,S>7P0e%U#QLc04LeA]/*e*9E-[@(?f%9e9V;ehP[9//H4LI+Id;1eV#N/%V19;47BH-DUUE.=B#DQWA/S8U4e.]e|=e9R#Ge+),DFI]E.MV^e/Ee3eAefeI%Ae)69OT*5S*e#4c+U@W#e[D(@Q%CZA/IJ:J;Pe/#FPeLHVBe/@eJDN#;FTNfN1e94Z>e;29B55C4:5Ae+EJ+eLeLe8@6DX6e/FFV*f%?e@Z1;=eP.a7e.%ev-e11e/3e-e@5QQU@7QC8-Oe:Q1A4YJY5)+OJEe/CLMe7=7GL4eR;e/b32e9,0@E1CX94#FJRb)J2-7e8@e*)NBQJe/9e+CL5E7+>G4=1DZ?7?GM3H>E+N7U1e.e.%eE:GAe%:4,e5=%CS4XO3Ua3]A(?ECNS()PK1EW)eS?e)FF6P)e@e-*eQYe(U?3,e3I*,D%T=e@(FD)T,e?V,BV%dL(S5e?3.Fe,d-S[e>BQ1e?.M3^#W2GQO6)^%e;..O>M6O2^%e=-93eB%H6LD63eK6E7FB.@T3I9e46,e#HeBG^GWY*GE*YQ(Q3e(FeF4R+F:V.1:V+JH3Z.d:>/D@-.LX-*eA6e@25I6Ee)6>M*e@GeA1>7%X@2dN*eAEeB5@bX;;T7%.eDBeAM/S?C1:8AJ)4=3O7#(S;e=5)es=#%SEe>=S0%S5e?3XU(RYe?Ke/3e1PJeW;e-De%;eD:.EL8R>)OWe*D(.:>2eE[,WF>J0EM;.>;4W%Q1;B=9P1?9B%NB@8BC1e2G67V>e)0>);]Zd)eT#e.4A-Qe1)9*eULe-(eW7WCc34B-eV.e10G4e8*Y=eJ.+1e7B:-+eU^e.UU?2OJ5HH23+eIHeC_58T*e/Ke9Ee3;%eG0eDC#%%eG0eDB,#-eG3eDB2%>e9%DCe5:75b*B)eG?eB%/eRe{(Q/+eM-e(0%VKeDR7V%@D(eL7e#(6;>R0eL]b2,TW#6A6+0P?++L53:79P%eMQ_Ne202eN8_SAMO:8++QG,W>GHE,CE8%0KA2,eQ-d>D)elc5A::.Ue:e0/ePIe%1/?bM4e,];e;EJ3-?L@3**ePEa/;61H678K*eabe,^6N7e%PJbH+edPe,M54GO38e7H94%ec]e-*eR8%e?Je?d2J:eP6eF,#e(e#-6EJW%AQC+e?9M>976F+1>>##A_#)IAG+A;1@A.eO*eIDZdLHFNFe9G>#P8%(V(eN3eFSea(#e7)eO1eF,(-ei(*,%eM)e+2)(%eLde+4*%/eLde+4b[@.T3>9B,N9ZM3A0Q%eIYe,07-@eG^e+D:3Efd-_P7ReHeLJ@#@9?3@JeOFKG61e0#FeTO(.Ee,.M53@e0D=@#Z=@Q1/eJ8d0:Q8-MWG.%CW5(KQC8%*e)WeD9:Be*?e4c0I,e+2eE)>?TeC72]/>6F3,eN/e+a,e#>e.@75e-07Y>-fP-eRWe,KEKeAe#1:efe7Xb(52eq9ehR?30EQ;645?J,?=e+7>2#b8P.U*eT#Y#825=>9=3?eX:XVL#eRCeBMd.LDB?.Te5D+X8eB>_,H5_Ke%->[54XWLe0eH8RW/*eLXRD-+fWaeQ,AY]2J1:PS-*fX]eP?BQb6-@eIF/e^1e?8W3==:VQCM3e64K:e.e,OW)ebAe@9Ne#(Qe4%3eV?[P4e%B2;1>e1,JM1:>e0+,5e42=2e(,./,eUBZ]U8LGJ093%DY5*eULZO>8FHI7=I0e_:e=.:OAeUI^*>=Ge,CGQMC2AWI(ebZe@1D=9+)eN3eFS3-CZ#@(eN:eF%20eE#)T,e?V-6e%-e;D/eV[e3TW(eG:e^OE+e,Ne4#MCee-:/%e[_e4()-6e]7e5/16;eK18e)dTeV3AKe=SYAeIQe2QeCMO5(0e0K?QS3X6eI1A94H937?RJ2+-e-=3,H=>*Ze8B*5+Y+eFEeG^*4e#243e.M2^%e;.^3a8IMe(4==>A51]%B2_#>S@B)ebZe@18KXQO*k^e75#Pe*KIOeKIe2Y06>=eH6f>:eJMD(%aI)e4_E/[,e.:e6%c5e.JSf2K)6K8+e#=^^2UFe.FOPEX8hne*9Y,W8.OBe2>^#ek=Ma:eAQ98N8e@K9e=-4e*#e[+SHe^eDfM%e(8_e#bG_UbYe]AHA#,cU,e.S43cet^VeC0K0e?Ye.eG-ATY5Ie+e?X0988S7ST8>CZ#BG0ASGJe0@=e90eDHDS7[#e::=E%.?/eUEe,+=RE;e8L2HY2K5c3eO>eE2SWe;K6aS2Q3*RJH=Ee6C2IIW76:#eA1QePRd4RaVD7IWE.Y=MK1[?6C+IEe,0eM/a9*@L9%BOVKN@EM^@4W7e#C94e%C#EeE:K-Wd#(:d=]F2d39#S>A#W=CU(e(C-e?e/4PM]7ZT@ZHMXTQe.e>e#e;PUK/?].^*eEJ.9U3U,e0e2^M%ea32%Yebe>9P7e7ere280eGV6**e:HAK/6:eSe=?20EA,J[,[.LK/,eo0e,B6D))e95eAP)RL9e;7JeDe3e31+=e.,=2#^e)WeT1:?/WdMI%K4e?366e/^2A=PQ)c@[2e2EeG(-CR:*6Z2,=J,(=eBe=/CZOeXKe5GN%;:J/.?>2D1d_)O4Oe+e*e%f0JYLERF6YXYT+>K;0594PGb_/A:Fe0(:D4eP6OERU_-.M:-Ge.NO]1MAA%,e(HG)Ke)eAb)[=/e#4Q3?Bek9Id/Q:2[38P3:=D*>>d@#FT;+;:_e-YeD+E9P#+DB-@R+PM@]2,HZH(JIVNGe1ed+_e0D*5e5G-5G_c7=K+NB-Be/6e*TCHe(>f%7B2;@9D#,e%71eCe56Fe3e6T4%P6N?DG3b)DH,Xe6beM:4DZ2N7P4XM0ZKe-eKEAVe+8L5N(=_Y5ICS/=ND40e1W%/9J,?eL?1*P]/;4_3FHe>LFT=HeE4C4cYa.PL*]HBY%>>T#F7F*+@?N[9T5HC7-.T+RFe3CeUJO*QX:P17B8ebEVTI%F:-9;G/=F*Z;F5:>7%>AH/T98>P2e9De/_4I;*dA5NP3LXXBe%>B?F7XL9e1e)e;XV7V+N;JM;FNQL2BFRC;;1:AWeL@e;e3%BKJQ5#7e-%PP2VX^Te)8Re:5U0ATE/e:*KA)H0]@J]SF,P>>G>.P>/BD@GHd2e1TXe>6B/@=VYNY)e(Ve,B)De*PW9eG)Me3:eD=f1OL>3e>Se>L-e%2ZAVe*e)e6epQ>E8?^1e>8ZeQG:e+*X/etAe3CFK+O?ceEe#e.Se2#He+eFe)efDNKPe,Le6Be0-*9YHYM:a,Y#fK0)Ae@.e91L,eN6#e.ecCAEe(e.(=1beL9_7eZe(+e:IeOe^WMeEemK=4F-ef,e5=]+Z7Je)eHGHf8?YGK1+NfPNJ5eF4;X:e%YA[e%E/e,e%e*4CWKAOeL=FG8M^A6QeM6@*e7JN3e)4@E(6R?-?8C+,He8%[7^?cPf.*Y80e.c-73.BXe>eBLeH*e)c7e,e#GY2O-f25e*KL/UC.M3=eLSLFI-_9B@*LK-D9*N=1e,8S^1e9UJG(^bO>9e@:-1=N#LW.Q1K>A?.e?,59BQP)>9(e%e.RI0*I3S-e>]A].[A4+Qe1%39(e)a;,e>F.4>.Le7#P8;IeA0W+e>I@B-.@e_(e7=60fA+e>::O-23epA@*eO-U*e)9G2HYTH63e*%+^*=;;(F9A@S=5=*e+HLV3#-bS(;a+e>_;G3;8T4#)W3:)eE2VX+IDPK.=eMQ_N%dH9(edI2Oe%7#3IF3=Fe(5APM9#e(5E#UM2#AJ0-QNS-^8?3eO[^W;M2:;23W3V>%;dIB=E*F?7?,%I+eNW^c0a>0D3-N[1,eR8e%:D;B,e3>7OP%55%e[Ve1De@/+e[*e1?47K,e2BNG*8)e[Ve1De1ONFA7GW@e9*e:*e*ACAM(e0O0)aQe0:%:U*[A+6b2e-+eR0IF%>Z+F>/FP)e;JeB/+H_%PIJ,LA.P=;[;eI3/eSBe*;>9_#d7PAF5)Me*eGME:U0eRNe+YRNe%1be-?%LN%JL>;W;@)N+eEXeADMIQ8E5S#KC)eG3eDBe-+eP.epY.VZeBW9HL%,Be-PD*H;3F,T(V@eA24Ece(7eV2eM>-0e@(70+e7@N,e5/e/e5#-@e)61aT%e3.L]7e3@9fp#(eP/eJIR.33)eOOeJF:+)NQD0eP/eI]?4e(J*I?(eGeF*e@Ye/[L=fBKeL3eS4eE=)ZIPC5Y:=?ei==HS#e#;e(%89eA6O%)eY#eHX4=#c2K*eP6eF,e:#e?6=6.L)eQ]eF)Ae9c5e84)eP/eI]11H0>A(eOIeJ+5BRR1aSeFLPbRAeZ##SG#4Cd*#WA=8WLfe0Y+eFE8;%Je(LOe-7%*Z-V0>+VJV2Y^eBDQS1NeAb2e9QFC=?LY(e.NMJE,)G9f,+e:()3b:9NV+0e/F-1T09](@4-RSe;E5.e1+b>#3RBB>=+f#We64%3e>/>5D4Re#%et8e0.?7e+f8de.%74e14TCTQF2)5M50>J#6N8/GXBBR)VcbCTe*e5*3QEMe(20E/EI8eAde#Ge*(+OL#e)E9KP?PU3Ue0MOeO#CK?G[e7;e*[4G>,d^K3e(I1aDM0:H,]eE3GF-8I5?%WD)Ne(D)%CeJe*/Ee+69+e%:%f3=e9B5((f34e9C@@+S%f2ce9L)*4f2ae9Ne7G>+>:e765I=?@8;@-J8>b(NF*6L2/f1Ee:c.?DI-Ee%K];%_QNeG540._6eQ1CM.e*II5:%[Ke#=eYS#e)aHeT:42>e6dA9G2:3C2Y1C6MH.9cHM>e.*e:1,BeCAe20e(4(%e63,Be=,e(RM-eQ4e?F:+^@eK#e?0O>8%e(A6/A6U/QQ*)ET*OO@I.K7:0[1WBE1M0W5S>81G9(-C*a?e*Q36G-e.GWeo(eOE(.eK_[ekI]5>Ce9G1e^92dD-PM%MP3/e1^+?H>A_e85e5-Fe#H@A3Z-7_E205K*SLdG]P:JdD9NC%(FES(DDD8>#ex5de,#-H3AB(9>GZ/L10RBH(YR/Be#/?D7e*GH-BI1/JQ;*BN>8X4ef?25e/;/5=F)5_:eDCe35Z(X3B*RA%MenCN4e5?N+T=_9ejAe@3_=PKf-)P8R-N,e%+]636eL-]*e37eJ%_UekY%g:>_Tem^_#55Z2e%;13e(71Z=D0Q5(EQE-GC47e)H/L^F15L.>;e*e9=:K%.[^ed+N52B0eLI0*[90=G;M0[FehT+eA3(1X-IF+E]+9AL6,,O/]>elKWK>EB#4;J.#>J9A5K.._0emc^2OC6S_RB1+ILJ8@,[aed]708c@:He)WV2?-^4em-?0-E;7F.7B47Q6*[Ceh7>(7e)?38e6*aLen2e+.3Be0%0=*[9ej_:M;E5Z85*Zaeh@-76_6e#>4*]:ee1D16DE:5=*^Bem_M*(EJ1);3eUJeA2>+ZE#4e%e*D:e7,)AHOe%*bE5;TA@%0eQDeC->e/ZR>F89eI%>>7Z*VLe7D--eQ]eF)-Re%d-J99/P4e/Ue9ih5HLMe.*^=e0e.eIWO(YI%>F5:7;74LC#0DS%*LKG9We.H:NA#e.Z:(QTM049,MeBe0d6FU>0Te0U2%V^N.B[(*OOe>e?R.IOV,DODFD2Fae,KeOKYU=431L0NY](e,:6>Y02W%AF2Ze*#e4EUUeIE[O[:e?83;Q%e.OSe*/?R#Re,:4eK=e?(eK9cHGUK*8U6@Se4L2e:e^B],RE:]f%2]eGD(;OJ/9H:/Ee-*-EH*FBC_c3eARG86e.[OEKW3[^e6:e4@eQ:I73PUe*G66PJ;>4Je>C0E3/>S2:KK/9UYH@eo4ME):[e)*GQ+JQ),V@e>2XO)e=eT%T3;1OB.+FGP/FQ9%9P2>J14e;XD_)N=R=#%D72>J0eHCDC60FB;Qe+Q58UG#*CIK:Q%e?OOAe4C:B.;71AI2de2A)OEI;,:Y.7OB#II8U-e0AO:V4eD=N:-e.e?4e6%?H)0eIe(eOY_0]CREelQ#518RJD-e7,LA.[+MAe0(8.@EE60EY0*4PSO,,KPKP(=^4)(^Ue2/e(D8Xe.dK@ZPX9,SY?e#D#38N>>Je7((IO=)Ce;eWT#TPe1Z-0e53e:Kae(eS4?05e#_eOTC]+1;>E0A5AL.V;]-e1L770S21e8K?#e2[-e#L=d)AAN43?6Ee/I8?Ze*)OHe=-e(*ewC?%^8d[#afS7QeULK([Ea6cUKYe^U[Se6)eE:?O3[8e#/eAWe6(4e#[2WY:A]CU2F5@G_5N@ef.F5/Be/Y9e.PWXIZ0eJ/dHe9eDe>,BSe%(LC5#HFe94@N(E]6VDD1V*JUFeSMG#WC%3e#Je4e#Qe(?#3?EMe642AQ7(A;[,We)2^,6K+Q8(-e#5-@=?0I@M%:62WG#2?e*P6FEC-FCL4eBGe%4/EKWeK(CScJC[+>[G-OK)GH8Q0/6SE%OT%QO%SQ,G:0KBWaB[84Ka.K:9?D*FIe9AHe(e.PSLM1+5Y.:Q>808ID?%?8:Q%e80Qe@e2eL6e7eADAe;*eH/e|*@+e;2D=Be.T.bSXe*_5YA/A]e.JIP0e1UHUL=*6VGK@Oe%#7#7VJ)+NH.9;7ZN,]/)ZJ:RD,J39(_S;%5NA;^5N6e;509TB3%FMA1_HE;SZZ:T@HKe@=HB2)e%h?_7)7e2,:?eQ000BceNe4-2e2+eYeHE?2V4+Ae*A>G,2=-QGe,/c[He,A8e*)EdeaeHeIe+[R)7Ie3?9e#ebeA?4fCeRe*#)?Pe._e(BUe/e6_e6ZeQ;?B3HPEeE)8_8e)GE4Y9:01MNG6?7IL=F(e-XT9H8e8E6Q-YH(eVGL;_3OK2GIEI2Q-)e(T,TBeN=e7-UWe0BO*EQU0SU-K;?eL.cO:A>I;e._?e@))es3IB=e92R)]Z7+=WX44AW7E.AC?1O0.e,C6IB:e,9[e;e4e7M;/2_;BR%3FHB:e4e5.H);e))eGb4e)J;R5e#R9/8d++eT-K*e,e-9*eLe4e;eQ95N;3>R9e/OVG+aUMeCcGe.7^eL4e1XeW;AV->8D7#e)5Ze(e@93.eJ5e2@a]::e@HWF=P5*e7Uede4>E;eC=S?8@a+?DR6N1e3+>X8-S?Nddez>BL1@T3eV:e5e88e2,?2eCeiKe0^OM(?;d/_eLFRPe;CLeSBe(HCVe=_eSNJ1e7++Z?]eIe_e3SXe:LA9eCJYbSeDMJ+Ue9e9?Re*>2b(B;J,;N=Ze.e>M>eC@*9eD=e5CDKe3ea>,J9TP;TaJe.,e(9SLce1D#F:X[R8eV0V0>L(;YHD;4LKNeA;b7H0eBe*5BWe-]9RM@BGe/WPe49^e-I7C,Qe#ARe2UG35Be@e/%3aLI_?;KM[=MeGAG:-BX.>eweaC4Wc3LHReBe9JPDe5[TD_K-[E@e>K1MIeC2e1e1;X83W(S=e#%AG^eCCe0CL_eXF]5XeG9eE844Ie4CQOAZeL.XIRa1aeM4,FdKPe#/G^h*TVJ>e*DK#4G4eT%@J-Re-M]:*UKH_63V/9V#N?Fe.K%-e3V)3C]OBS0(Le2JW#K=6e6MS#S:Qe%eKEF2.>U8?1OYe)*NA4=3=A#YCK7V0]e*K4-XD)][DS*WGG#C:6aLe.WNUA-EL?22-aC_O;,2Fe,GLKe*+]?De?ICM7W>#Za=#:J^,C@0:-S_U:4/e2EeDCDQ;[6SE0AFIF.XO0.SDI)7S8.Qe36,IW0e#]-e;YY1E8U(SI+AT)D3T.cG-UD/J4K,8GeE:;=4:O11e:C;G%%KKX%UA/GM0WT#=6I%87K?3KDIY;M.C7Se(LaT5(EKGN#4G7GT*)e:3E9DP#L_7bKFAVJM_4-;J>9TJ,(KLF2MIMR2PV7.I:%?AA%I=1EG34Se#W4UO56C47G2EG#8Y/**e(/(Je7.e6?UD(#Qe/e-32XNVe)2UZTB*[e:E0Wc=4Sc7We9Ne%1T>FXT%e-PVbI17BF#e;eX2>P#e-H8MB6P1)=e)=e17>N*XYN(Pa4S=.3eC103U#3TTe%e8eB6/6ZMLe1fZ;4;ZD#He3J*e%W3#(bO):>-DP;+V5=@5.HL%1e7H(Ze39UC60WHEedLJ#WU#?PPN:e+FV.eRB>4J99ZJ(XCFLD5>V7de*,S8S/TRe97XP1eL?R3_IeB,dKe7e,e3e*@^)a00AVa@UJeE)??e,%e6:e4e.eC@CJ2PGeUE6GIe.;:e+E#U=[M)GJW42CH.:?LMBDe7Q,e#cCYGf::?Q_B]Jfn=@-De(K09e6e(CY2e?EecAe(#Y1QOe6c[(De2e4=*,AC)2?(e#9.7D/ANB>?#GX@:O%YQX:%=[%Ke-KN*b;X#,De>9/P5)Ze=e%2LGe-?eD6ef0Fe))e+P3eB%dDNe3#]M3eqBeo8e,5FBeXXe14e5.;-e>#]e/EHeQPI-+9S#75ezID/EVe5+)e)Wd7J?Tce%UFeme3G?*eIBe#eQQY0_QeeOe.(M[MK30=%eA=MS=@_%ZI7E?(e27IW=4a;ecS>G60U?XOeS5SZMe%e0Ne69@%_.P9=-eY4.#UVD0e*1e,;+e%ep%:MeiPTH(:O70e@BZX%Fa7_;L#>XG-XF5RcXO5.Je=Be%)LBe3c#HF%TKPT,Ne6Z.@dGV9Le91e>e,Ae4.*d]A5L5.FF8HK,Ne5(_C3G6=We**RH1RVL6e-89G,UDG.)]Z3%Nc3e(MIe*eGPE>>G%OW(?;e*KXU(I7S*A?.IZ3%6M,eSM-Ed0e)9#:e.Ce0eCDU?#?C,R8+?KG72?:HEIa?-Be2LA%UTU:e2;e,A0?U*(MQ00Q-?VMQ.=AXG/^e%*N=e3;1e)B72G7Y]4P>%:b,Z3*8d*_+-B4T319K+>7MP=V5LD@:DJFf-?e3+Xe%ezL?e1+H.1BNJ*;dXG5BJ*5e#BW4aGMB=DLK9*OOZM+[?e[eq*Qe-Sf;eoDe2ZG5ei1AbA71BMRIL@NeJe@e%J%EeJAL*d?57HCe7:@=bFRBeJe=;a+c9C([Se,E1EeDHS@@C#.G7KOB=22Y4H1HGJ[K.Y>f*5Ae/QT7J4DFTWe-ABKZIe@?R1T]6>eA]e0-Ybe9A>;>CX01LCZJ+/[;1(YPC1DDIXZJ*F3-;EVe2+YF4>dAe+((NO5e#/G3eD*93(NCFe?.+3Z16XM7^4?e.S3G6^e21CK.Ge0M%eG40ZbR)7C@(>be)(>ADKe-I7??/G,^Ac/YS[>e*5e6NC_e?deGNeQefeIbeGLS)U.MA+YdQR7H2e*MG5:23KBAG*)6?e*Q,/4[A^4I>G6EMfLe653be2bC@>(XELeCZ%6e,9eP%MReRce+65/YM:Dba[eUL?04SNE=IJ?Pe,I-E0A[%EM5.W>M4?1I0Ue)QN+9>8e0DEH3Le;be@RJD(7LB>9P?e)C(Me0c+,T:(>e+E*>BJ8JJ.F=-GK@V#JC/G2#JRDQ=5+ELA+?CM>C:Q9KZ=/e,;.JX6eJH21a900YJc>d1e.04>[F0>eH7O@0F3H?57(R70Ie3[1Oe1ID.@eAeje2>W=M9;54DQ*SU?Q.DFe(UO3K*WILe=TeaFe(7.e)9b2E:4^;K/Ye7#)eR9e%)fl63M=5H)RQDeC1UKA6]IC8Y+S0E2RU>Ua-G44G1ae:5W,UQe#.M/U]8PDFeLX;Z*-Ne)87:>)DB5]89e*82HB)SHR/-58F7DTe*/-6_/;R.%T2bK*e63:4VNL?B0e:)eG9?G?,e.;>3A4e4@7,KN4b/36N+3_:)LBe6e;;-e@?7)e1A5>ae5UI5Z>L=LN78RI.:Ue.eA=+BRM-b@E9T>5;INW%IW8)-P:;e.e*_e)+cVL=4GdeQ-UMX,6Q+HE%Ac%%C[H#=I1AENKE2>Ae.>+AF85Q82:FC19UA1.=DeCH%(TNA=X;T>W9%FWD(e#e-F/H4#Be1?eF/Z0/Pe(]@+:XE3)FWefMdWFM*DURS#:DKMS8YYO=Ae658e2-KYXSeDJ+HJ3);H6/MLI;ObA9e>eF6:XQF-e+CfJCJCW-8=O5XQEGe?%e2Me#eM4S94eJ5F(e9EB@5e;D/3@#e@C)cA9OA9/S*KE.CBMAM/Me%Ie+?+NLXW9b@De)4R5T,LO*e.K?^5GF:9^.-Me1OM62=+cFAJ*VAB+]X)ebe(Fe2@Y+2P_BQ#eAe52NLL/XbGe7ERQ@Q.Se*8a)C6NTLM4+e(e*Qe[VYe13XJ+7e33%NK-ED+TA2+TG;=Q7>3dJeaGaeGQ=Ie*+AePR8@P.1>N@+;dXP#%FDFC1W?4G]8XE[%[eD.B>7G;(>Be/C(Pe(TI/QRS5OK/ZZNPI6(eiRSe;(9e1,DGe-A5U#0J?FbZe%-@XP=Xe25A*GG*e#3SFa/OY;/82M-e2(EI@cf9%7H.LQ>3L,@F2?JOX*:P11L:%PB%-Le?JI.,^8=,W:Ub-Sde(T.1TIe%eG+-Rd=E@6e%Z#e/:3U:EU-^.N#4X%eGF73LF#-R=]Q,?a.JW=XR1;ZHe_G%Me0*CC?%e#-C/AEF4L>Ye7cb6*-KTeU1dae)E*?YdGILEd.1JOe;G9*A5^J=.dHe#_B#eDF9@L7=1e??e0S#:/:1a?=(0W*NE1;eO_B3D#RA*-K,?1:+SSBIZ#;e1A>2?.EN;5D0;5Be%UJ*?IG0C3:-K)BPH+7;6]:9K=2QFM-XQVK6?%G;^PD*P?J=%,L?;?T/+T^+IA0?T2,N8E,V4D9I@e=@)AHG+S(?;B)>e5M34=#e2*:Qb6:a(Ye5eL^-+[dODe%-/P=)e(=1G,EW>W/.e/3.@Y3?:%A,cAe)+U*e*+VUeNe%:18E,X]M]13GN:RA4Pe2>2,TVOH71+Z6J84*[3I-XUL?-EH#*?ZFM>62K/*X(bPe@F25W%AY+Y(^95U#N]IWe9=O+Xc@RFC/5Ue1003Y+OFAN@*@I-LOL:M*YLU8?CBALXQ),=CbF*U1?)ZB;.HGM+V>R7AC]>7bUI#:+P=A-3+/R?76c50*LN?1@%SPU#e)S*Z-MA@@2DK4;Q+UZRJ@@+T4(=c)2*[7NNHF.D:.,^*^XVAD+>PU=.A*O-F_936R6C1E)b[WYNNS%)Q*YGLF*6bE8DK5*M3MbB*(P8(.K*L8N7B38D::/?+eN:eF%0X@VL9)F>1*f-^eADd1#L>65];f*ReAL3H8e%1eTXeb+eb>*@_>[bC>E)9R.*HHA?eVFeDNJI+RP>%RZ)f%1e:D/HE%)V)eJ3e@NBGJ%JG+eXUe+4-GJ8%OBAKS%f36eDTe*9e>e+2eE)C%2^MeKI2*Ge%e,D8XeCP0W(e0R4a86e271c:Te2e7W-O0eaUQW7e*eCZe6Ce(0a/I,eOaCIcUO2e.(=ECea%U;e*e;eUJ=XeCJYD5Be.(e22e?;eO*C;:5U(STeG@?;e?N6;Ue7*R+Z0]^H#dGe-a9GH*0?-e,.M)e,1Me)e#Je=be=bY%>A)IHGV(LJ%7e,HA/e(Je6VW-e%]eX_STe=eTe#Xe,F0e+3PV+=e%JeRT:375=X4]5]L7/e)eX)+e;5eDL9T(@@N/9;eD5LF@V%eReB6eZe2e7)0e,9eGAI)Y2Le6L(98T#7Z.XA/Q.*e+,eH,8ZA#-?JC%eRQe+[[G%eRQe+[+)-d+eSd17e5,>^7Pe7/D;e+e4%eJ?eCTe32*SYe;[4?1K%e.N[%eJ8d0^D(eK4c_;:J91f%1e:D7@)JHeBJ=>N/C0K>E73N=9@*YQe8.9E@>EH6C,edRe.W9bNH?;LJ47NN,ee[e,OSe2e6e,].>eK1)/c)ecUe.46+YI=S%eN1e(A*:fOfDAeN#)?8=?ecW-^W0eQUeA+SEae(=IIU:*E[e20YA:,BUE*e*e2^e,eE8O)eGGe8#W5G;eM)e.Fe8RMJ^)K7=7e0F^3e4)e.D:e;*bIHMV6XBH]F:8,e5[e%Dd57.]B_e+*X9TLPZ(:e/BV@e:].0@?#,e%ET/dJe*]GZe4De>BTF3)VTDZ7L*e/Nf%6eXUeF(ede,FaD2e/#X1eR2@EJ0ZQJ.e1-ZLV;%dK(0B*ePReR-e@Be->J/]Te/I+DT=.?Q.NZeR*P8F)bCb(WW]O7e?dU,eEH?7E(eC@ON=RKD3Z^dOe64T7@e*1%be6e/=08PA0=B[EKMe00A84;FDE_C7+>EJU>04e87*@b@E)C:eSIG#I6M;EK:FAA@E+EJ,%cFQ.6f#eAMIY26E[A^9A]AeX/e@0d:-5F8D4e+:5AQ(I:09fECeb06%e0Ie63I9:6(eK@W*^BB3.Fe(_+J_9e)=2Ne)7d*@=0,fA:e]JE(NAT)-;U382+f=BeMOS186NIB;,5Ze%HeZ?(M52-S8e=e*Q*e8K?(IVe6/CPEeXIeb4Z1=S5U+eAL:]*e1D9,,eKe*M:>2A+KB,JD>:U8RE9G)e898#GJ)XCPe.#K[e*[.8?)e#NOPCRe*+e(e7^5e,.cQeC2_UekY8C/O?,.CW^e0ae261?e78B3e@1B*2eO@eQ(#eL43Of-CRE7?V*ZPeF3R?Te1f-[5%eOOeJF1Z5eGNe1B=(eMe)G%GDW;eE+?5^/e,#S:e2JC4:3U:S++eT#e.4/D>3/N6eN5+";
+// ---------- «Входы»: карта мира с границами стран (контуры — 21-world.js) — откуда заходят и откуда подбирают пароль
+// Центры стран: код, долгота и широта, по 2 знака
+const WCC = "ADi59jAEnfejAFolbvAGbtgdAIbpg2ALk09wAMmha4AOjro9ARbhueAS0xosATje86AUvfrrAWb0hlAXjz4sAZmra4BAjr93BBc1heBDr0ejBEig7cBFhthnBGki9gBHn1dyBIkzluBJi8idBLbpg5BMbjcaBNtgjqBObjpfBRconvBSa7ebBTr1dlBWkdqwBYks6kBZ94gcCA9i7sCDkdlqCFk1j6CGjil6CHit8eCIhfiwCK21qnCLawttCMj9jfCNsdb4COapjwCR9li9CUa4f5CVfmgwCWb3hoCYlabkCZjj7lDEj178DJm9hsDKix5uDMbvgtDOayfvDZi9deECa6lcEEkk57EGkzduEHgsegERlvgtEShna3ETlyimFIkm3mFJzsppFKc4yuFMxtj3FOhb49FRi88cGAj6l3GBhq6hGDbuhpGEmc9mGGhq7oGHhvitGLdv0wGMgghcGNgwi5GQj1kjGRk9acGSeczjGT8ygqGUwghcGWgihpGYc3jnHKteexHMpcz7HN9cgzHRjn8tHTaqfvHUjx8aIDtel0IEh66oILlhciIMhj6eINpyesIOp8mxIQmdc3IRnfc7ISg53iITj799JEhs7qJMa9g2JOlockJPvsb4KElrksKGpg9tKHshhjKI29kgKMmbo2KNbqgaKPupa6KRurb5KWmrd2KY9vfrKZoq80LAsdfzLBllbuLCbwh8LIiy8aLKq2iwLRh2j7LSktswLTkd63LUil7lLVkh5oLYjsdpMAh5cxMCiq97MDku8aMEjx9gMFbpg3MGmoq5MHz3j1MKk59sMLhngaMMrnf9MNsa8dMOtcezMPwkgvMRgyfiMSbsggMTjfbbMUnrqeMVpcjtMWlfoiMX7reiMYtgjzMZljplNAjpqwNCyjqoNEixg9NFyssrNGitidNI9ihiNLik6xNOiz4kNPqdddNRyol3NU10q2NZz1wrOMnlffPA9zinPEaknePF32ppPGwemqPHu4goPKoxcwPLjx6yPMcd8cPN56rhPRbcg2PSlicdPTh7aaPWvgixPYc5r6QAn4e5ROkh8nRSk292RUmh61RWkzlhSAmgehSBy0njSCnjm7SDkzgnSEjo43SGsdklSHhfp8SIjh8kSKjy7vSLgtinSMj895SNgjh3SOmkjoSRcejuSSl0izSTinkwSV94h9SXbpg3SYlubjSZl5s2TCatf3TDjvguTFoxy6TGi3inTHs3gwTJp3alTLuknbTMnxagTNiybsTO0hqmTRljahTTbvi5TWu3ekTZlhmmUAl47rUGl8klUS8tahUYcetrUZob9qVAj89pVCbvheVEbdj1VGbjg0VIbjg6VNsmghVUyop1WF07osWS0romXKk39iYEmrgoZAkisqZMkrokZWkzq1";
+const GMW = 12000, GMT = 1150, GMB = 7750; // ширина мира и видимые края: север без пустого льда, юг без Антарктиды
+const gmXY = (lo, la) => { const y = (l) => Math.log(Math.tan(Math.PI / 4 + (l * Math.PI) / 360)); return [(((lo < -169 ? lo + 360 : lo) + 169) / 360) * GMW, ((y(83.7) - y(la)) / (2 * Math.PI)) * GMW]; };
+let GMC = null, GMP = null, GMV = null; // центры, контуры, где остановился просмотр
+const ccXY = (cc) => { if (!GMC) { GMC = {}; for (const k of WCC.matchAll(/([A-Z]{2})(..)(..)/g)) GMC[k[1]] = gmXY((parseInt(k[2], 36) / 1295) * 360 - 180, 78.1 - (parseInt(k[3], 36) / 1295) * 47 * 2.857); } return GMC[cc] || null; };
+function gmPaths() {
+  if (GMP) return GMP;
+  let s = WAS, i = 0; const num = () => { const a = WAB.indexOf(s[i++]); return a < 60 ? a : 60 + (a - 60) * 84 + WAB.indexOf(s[i++]); }, zz = (n) => (n & 1 ? -(n + 1) / 2 : n / 2);
+  const A = [], own = [], C = {}; let line = "";
+  while (i < s.length) { let n = num(), x = num() * 60 + num(), y = num() * 60 + num(); const l = [[x, y]]; while (n--) { x += zz(num()); y += zz(num()); l.push([x, y]); } A.push(l); }
+  s = WCS; i = 0;
+  while (i < s.length) {
+    const cc = s.slice(i, i + 2); i += 2; let d = "";
+    for (let r = num(); r--;) { const p = []; for (let n = num(); n--;) { const k = zz(num()), j = k < 0 ? ~k : k; (own[j] = own[j] || new Set()).add(cc); p.push(...(k < 0 ? A[j].slice().reverse() : A[j])); } d += "M" + p.join(" ") + "z"; }
+    C[cc] = d;
+  }
+  own.forEach((o, k) => { if (o.size > 1) line += "M" + A[k].join(" "); });
+  return (GMP = { C: C, line: line });
 }
-function lgMapBind(box) {
-  const hl = (cc) => box.querySelectorAll("[data-wm],[data-wr]").forEach((x) => x.classList.toggle("on", !!cc && (x.dataset.wm || x.dataset.wr) === cc));
-  box.querySelectorAll("[data-wr]").forEach((b) => { b.onclick = () => { hap("s"); hl(b.classList.contains("on") ? "" : b.dataset.wr); }; b.onmouseenter = () => hl(b.dataset.wr); b.onmouseleave = () => hl(""); });
+function gmData(d) {
+  const P = {}, add = (x, k) => { if (x.inn || !ccXY(x.cc)) return; const o = P[x.cc] || (P[x.cc] = { cc: x.cc, cn: ccName(x) || x.cc, ok: 0, bad: 0, nw: 0, ts: 0 }); o[k] += x.n; if (x.nw) o.nw = 1; if (k === "ok") o.ts = Math.max(o.ts, x.ts || 0); };
+  (d.list || []).forEach((x) => add(x, "ok")); (d.fails || []).forEach((x) => add(x, "bad"));
+  return Object.values(P).sort((a, b) => b.ok + b.bad - a.ok - a.bad);
+}
+function lgMap(d) {
+  const L = gmData(d); if (!L.length) return "";
+  const W = gmPaths(), by = {}; L.forEach((o) => { by[o.cc] = o; });
+  const R = (n) => Math.round(10 + Math.min(12, Math.log10(n) * 5)), num = (n) => (n > 999 ? Math.round(n / 1000) + "k" : n);
+  const c = (k, n, x) => '<circle class="' + k + '" cx="' + x + '" r="' + R(n) + '"/><text x="' + x + '" y="4">' + num(n) + "</text>";
+  const dot = (o) => {
+    const two = o.ok && o.bad, a = R(o.ok || 1), b = R(o.bad || 1), k = o.nw ? "n" : "g";
+    return '<g class="gmd" data-wm="' + o.cc + '" data-h="' + Math.max(o.ok ? a : 0, o.bad ? b : 0) + '">' + (o.ok && Date.now() / 1000 - o.ts < 900 ? '<circle class="gmo ' + k + '" cx="' + (two ? -b : 0) + '" r="' + a + '"/>' : "") +
+      (o.bad ? c("b", o.bad, two ? a : 0) : "") + (o.ok ? c(k, o.ok, two ? -b : 0) : "") + '<text class="gmn" y="' + (Math.max(o.ok ? a : 0, o.bad ? b : 0) + 14) + '">' + e(o.cn) + "</text></g>";
+  };
+  const row = (o) => '<button type="button" class="wmrw" data-wr="' + o.cc + '">' + flagCc(o.cc) + "<span>" + e(o.cn) + "</span>" + (o.ok ? '<em class="g">' + o.ok + "</em>" : "") + (o.bad ? '<em class="b">' + o.bad + "</em>" : "") + "</button>";
+  const land = Object.keys(W.C).map((k) => '<path data-gc="' + k + '"' + (by[k] ? ' class="' + (by[k].ok ? (by[k].nw ? "n" : "g") : "b") + '"' : "") + ' d="' + W.C[k] + '"/>').join("");
+  return '<div class="wmp"><div class="gmp"><svg viewBox="0 ' + GMT + " " + GMW + " " + (GMB - GMT) + '" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Карта: откуда входят"><g class="gml">' + land + '</g><path class="gmb" d="' + W.line + '"/><path class="gms"/>' + L.slice().reverse().map(dot).join("") + "</svg>" +
+    '<div class="gmz"><button type="button" data-gz="in" aria-label="Приблизить карту">+</button><button type="button" data-gz="out" aria-label="Отдалить карту">−</button><button type="button" data-gz="all" aria-label="Весь мир">' + ic("globe") + '</button><button type="button" data-gz="fit" aria-label="К местам входов">' + ic("pin") + '</button></div><div class="gmt" hidden></div></div>' +
+    '<div class="wmk">' + (L.some((o) => o.ok && !o.nw) ? '<span class="g">входы</span>' : "") + (L.some((o) => o.ok && o.nw) ? '<span class="n">новое место</span>' : "") + (L.some((o) => o.bad) ? '<span class="b">неудачные попытки</span>' : "") + '</div><div class="wmrs">' + L.slice(0, 8).map(row).join("") + "</div></div>";
+}
+function lgMapBind(box, d) {
+  const root = box.querySelector(".gmp"); if (!root) return;
+  const svg = root.querySelector("svg"), tip = root.querySelector(".gmt"), dots = [...root.querySelectorAll(".gmd")], L = gmData(d), by = {}; L.forEach((o) => { by[o.cc] = o; });
+  const pts = L.map((o) => ccXY(o.cc)), H = GMB - GMT, still = () => document.documentElement.classList.contains("still") || matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let v = null, sel = "", raf = 0, moved = !!GMV; // moved — человек сам двигал карту, дальше кадр не подбираем
+  const asp = () => (root.clientWidth || 1000) / (root.clientHeight || 440);
+  // Вид — центр и ширина; за края мира не уезжаем
+  const lim = (n) => { const w = Math.max(700, Math.min(Math.max(GMW, H * asp()), n.w)), h = w / asp(); return { w: w, x: w >= GMW ? GMW / 2 : Math.max(w / 2, Math.min(GMW - w / 2, n.x)), y: h >= H ? GMT + H / 2 : Math.max(GMT + h / 2, Math.min(GMB - h / 2, n.y)) }; };
+  const show = (n) => {
+    v = lim(n); if (moved) GMV = v; const h = v.w / asp(), k = v.w / (root.clientWidth || 1000), used = [];
+    svg.setAttribute("viewBox", [v.x - v.w / 2, v.y - h / 2, v.w, h].map((x) => x.toFixed(1)).join(" "));
+    // Точки и подписи — всегда одного размера; подпись не уходит за край и прячется, если налезает на соседей
+    dots.forEach((g) => { const p = ccXY(g.dataset.wm); g.setAttribute("transform", "translate(" + p.map((x) => x.toFixed(1)).join(" ") + ") scale(" + k.toFixed(3) + ")"); const r = Number(g.dataset.h); used.push([p[0] / k - r, p[1] / k - r, p[0] / k + r, p[1] / k + r]); });
+    dots.slice().reverse().forEach((g) => { const p = ccXY(g.dataset.wm), t = g.querySelector(".gmn"), r = Number(g.dataset.h), w = t.textContent.length * 3.6 + 3, sx = (p[0] - v.x + v.w / 2) / k, sy = (p[1] - v.y + h / 2) / k + r, R = (root.clientWidth || 1000) - (sy < 196 ? 54 : 4), dx = sx < 0 || sx > R ? 0 : Math.max(w + 4 - sx, Math.min(0, R - w - sx)), b = [p[0] / k + dx - w, p[1] / k + r + 3, p[0] / k + dx + w, p[1] / k + r + 17], hit = used.some((u) => u[0] < b[2] && u[2] > b[0] && u[1] < b[3] && u[3] > b[1]); t.setAttribute("x", dx.toFixed(0)); t.classList.toggle("off", hit); if (!hit) used.push(b); });
+  };
+  const fly = (n) => {
+    cancelAnimationFrame(raf); n = lim(n); if (!v || still()) return show(n);
+    const a = v, t0 = performance.now(), st = (t) => { if (!svg.isConnected) return; const q = Math.min(1, (t - t0) / 420), s = 1 - (1 - q) ** 3; show({ w: a.w * (n.w / a.w) ** s, x: a.x + (n.x - a.x) * s, y: a.y + (n.y - a.y) * s }); if (q < 1) raf = requestAnimationFrame(st); };
+    raf = requestAnimationFrame(st);
+  };
+  // Все точки в кадре; справа место под кнопки, снизу — под подпись
+  const fit = () => {
+    const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), f = Math.max(...Y), px = root.clientWidth || 1000, py = root.clientHeight || 440;
+    const w = Math.max(2000, ((b - a) * px) / Math.max(120, px - 120), ((f - c) * px) / Math.max(100, py - 100)), k = w / px;
+    return { x: (a + b) / 2 + 24 * k, y: (c + f) / 2 + 6 * k, w: w };
+  };
+  const pick = (cc, go) => {
+    sel = cc; box.querySelectorAll("[data-wm],[data-wr],[data-gc]").forEach((x) => x.classList.toggle("on", !!cc && (x.dataset.wm || x.dataset.wr || x.dataset.gc) === cc));
+    svg.querySelector(".gms").setAttribute("d", (cc && gmPaths().C[cc]) || ""); tip.hidden = !cc; if (!cc) return;
+    const o = by[cc]; tip.innerHTML = flagCc(cc) + "<div><b>" + e(o ? o.cn : ccName({ cc: cc }) || cc) + "</b>" + (o ? (o.ok ? "<span>" + o.ok + " " + plural(o.ok, "вход", "входа", "входов") + " · последний " + ago(o.ts) + "</span>" : "") + (o.bad ? '<span class="b">' + o.bad + " " + plural(o.bad, "неудачная попытка", "неудачные попытки", "неудачных попыток") + "</span>" : "") : "<span>Отсюда не входили</span>") + "</div>";
+    if (go) { moved = true; const p = ccXY(cc); fly({ x: p[0], y: p[1], w: Math.min(v.w, 2400) }); }
+  };
+  show(GMV || fit());
+  box.querySelectorAll("[data-wr]").forEach((b) => { b.onclick = () => { hap("s"); const on = sel === b.dataset.wr; pick(on ? "" : b.dataset.wr, !on); if (on) { moved = false; GMV = null; fly(fit()); } }; });
+  root.querySelectorAll("[data-gz]").forEach((b) => { b.onclick = () => { hap("s"); const z = b.dataset.gz; moved = z !== "fit"; if (!moved) GMV = null; fly(z === "fit" ? fit() : z === "all" ? { x: 0, y: 0, w: 1e6 } : { x: v.x, y: v.y, w: v.w * (z === "in" ? 0.55 : 1.8) }); }; });
+  // Тащим одним пальцем вбок или мышью, двумя пальцами — ещё и приближаем; прокрутка страницы остаётся
+  const F = new Map(); let mv = 0;
+  const mid = () => { const l = [...F.values()], n = l.length; return { x: l.reduce((a, p) => a + p[0], 0) / n, y: l.reduce((a, p) => a + p[1], 0) / n, d: n > 1 ? Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]) : 0 }; };
+  const at = (m, w) => { const r = root.getBoundingClientRect(), k = v.w / r.width; const ux = v.x + (m.x - r.left - r.width / 2) * k, uy = v.y + (m.y - r.top - r.height / 2) * k; return { w: w, x: ux - (m.x - r.left - r.width / 2) * (w / r.width), y: uy - (m.y - r.top - r.height / 2) * (w / r.width) }; };
+  svg.onpointerdown = (ev) => { if (ev.button) return; if (!F.size) mv = 0; F.set(ev.pointerId, [ev.clientX, ev.clientY]); cancelAnimationFrame(raf); };
+  svg.onpointermove = (ev) => {
+    if (!F.has(ev.pointerId)) return; const a = mid(); F.set(ev.pointerId, [ev.clientX, ev.clientY]); const b = mid(), k = v.w / root.clientWidth; mv += Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + Math.abs(b.d - a.d);
+    if (mv < 6) return; moved = true; if (!svg.hasPointerCapture(ev.pointerId)) svg.setPointerCapture(ev.pointerId);
+    show({ w: v.w, x: v.x - (b.x - a.x) * k, y: v.y - (b.y - a.y) * k }); if (a.d && b.d) show(at(b, (v.w * a.d) / b.d));
+  };
+  svg.onpointerup = svg.onpointercancel = (ev) => F.delete(ev.pointerId);
+  svg.onpointerleave = (ev) => { if (!svg.hasPointerCapture(ev.pointerId)) F.delete(ev.pointerId); };
+  svg.onclick = (ev) => { if (mv >= 6) return; const t = ev.target.closest("[data-wm],[data-gc]"), cc = t ? t.dataset.wm || t.dataset.gc : ""; pick(cc === sel ? "" : cc); };
+  svg.ondblclick = (ev) => { moved = true; fly(at({ x: ev.clientX, y: ev.clientY }, v.w * 0.55)); };
+  // Колёсико крутит страницу; с Ctrl и щипком на тачпаде — приближает карту
+  root.addEventListener("wheel", (ev) => { if (!ev.ctrlKey) return; ev.preventDefault(); moved = true; cancelAnimationFrame(raf); show(at({ x: ev.clientX, y: ev.clientY }, v.w * Math.exp(Math.max(-60, Math.min(60, ev.deltaY)) * 0.008))); }, { passive: false });
+  if (window.ResizeObserver) { let w0 = root.clientWidth; new ResizeObserver(() => { if (root.clientWidth && root.clientWidth !== w0) { w0 = root.clientWidth; cancelAnimationFrame(raf); show(moved ? v : fit()); } }).observe(root); }
 }
 // ---------- Ящики (администратор)
 async function vBoxes(d0) {
@@ -14296,12 +14563,12 @@ async function vCfg(k) {
   if (d) DASHD = d;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div><div id="gsl"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
   if (bar && c[3]) h += '<div id="cfgb">' + SK.card(1) + "</div>";
-  if (ac) h += '<div class="seg ptabs" role="tablist">' + ACT.map((y) => '<button role="tab" aria-selected="' + (ACTB === y[0]) + '" data-act="' + y[0] + '" class="' + (ACTB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" + acPane("reg", '<div class="card acx" id="acx">' + SK.card(3) + "</div>");
+  if (ac) h += '<div class="seg ptabs" role="tablist">' + ACT.map((y) => '<button role="tab" aria-selected="' + (ACTB === y[0]) + '" data-act="' + y[0] + '" class="' + (ACTB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" + acPane("reg", '<div class="card acx" id="acx">' + SK.card(3) + '</div><div class="card" id="acpv"><h2>' + ic("eye") + ' Как видят пользователи</h2><div class="muted">Откройте панель глазами пользователя ящика. Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button type="button" id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button type="button" class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>");
   if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(2) + "</div>";
   h += '<div id="cfgx">' + (ac ? acPane("adr", "") + acPane("dad", "") : "") + "</div>";
   if (c[3] && !bar && !noBk) h += ac ? acPane("bot", '<div id="cfgb">' + SK.card(4) + "</div>") : '<div id="cfgb">' + SK.card(4) + "</div>";
@@ -14321,14 +14588,17 @@ async function vCfg(k) {
   if (k === "c_dns" && bx) bindDom(M, bx);
   const act = d && cfgAct(k, d), ab = M.querySelector("#cva"); if (act && ab) ab.onclick = () => { hap("s"); act[2](); };
   // Одни и те же ответы нужны обложке и карточкам ниже — спрашиваем один раз
-  const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
+  const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}), sec: call0("adm_sec", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
   Object.values(P).forEach((x) => x.catch(() => null));
+  if (k === "c_guard") secLine(M.querySelector("#gsl"), P.sec);
+  if (k === "c_backup" && !noBk) lockCard(M.querySelector("#bkl"));
   if (k === "c_guard" && d) guardCard(M.querySelector("#gsc"), d, P);
   if (k === "c_backup" && d) bkpCard(M.querySelector("#bkc"), d, P.snaps);
   if (!noBk) cfgExtra(k, M.querySelector("#cfgx"), P);
   if (M.querySelector("#wmcp")) M.querySelector("#wmcp").onclick = () => copyText(d.wm.url, "Адрес веб-почты скопирован");
   if (M.querySelector("#cfgpp")) M.querySelector("#cfgpp").onclick = () => go("people");
   if (k === "c_server") slowCard(M.querySelector("#slw"));
+  if (ac) { M.querySelector("#pvs").onclick = pickPreview; M.querySelector("#pvr").onclick = previewReg; }
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
   if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true, ttl: x[2] });
@@ -15762,7 +16032,7 @@ function mailNarrow(d) {
   }
   if (over()) d.body.style.zoom = String(Math.max(0.3, Math.floor((((Number(d.body.style.zoom) || 1) * W) / root.scrollWidth) * 1000) / 1000));
 }
-function mailFrame(box, html, cids, fe) {
+function mailFrame(box, html, cids, fe, ltr) {
   let imgs = imgOk(fe);
   const draw = () => {
     box.dataset.imgs = imgs ? "1" : "";
@@ -15825,7 +16095,8 @@ function mailFrame(box, html, cids, fe) {
         [150, 600, 1500].forEach((t) => setTimeout(fit, t));
         if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
         // Ссылки — как везде в приложении: в MAX внешним браузером, mailto — новым письмом
-        d.addEventListener("click", (ev) => {
+        const onLink = (ev) => {
+          if (ev.type === "auxclick" && ev.button !== 1) return;
           const a = ev.target.closest && ev.target.closest("a[href]");
           if (!a) return;
           ev.preventDefault();
@@ -15835,8 +16106,11 @@ function mailFrame(box, html, cids, fe) {
             if (to) compose({ to: to });
             return;
           }
-          if (/^https?:\/\//i.test(h)) openLink(h);
-        });
+          // Текст ссылки обманывает или сайт похож на известный — сначала покажем настоящий адрес
+          if (/^https?:\/\//i.test(h)) safeLink(h, a.textContent, ltr);
+        };
+        d.addEventListener("click", onLink);
+        d.addEventListener("auxclick", onLink);
       } catch (x) {
         /* рамка недоступна */
       }
@@ -16066,6 +16340,7 @@ async function mailPage(id, hk) {
         ? ""
         : '<button class="mac' +
           (big ? " im" : "") +
+          (attBad(a.name) ? " mrk" : "") +
           '" data-att="' +
           i +
           '" title="' +
@@ -16083,6 +16358,7 @@ async function mailPage(id, hk) {
           '<span class="mat"><b>' +
           e(a.name) +
           "</b><small>" +
+          (attBad(a.name) ? "может навредить · " : "") +
           fmtB(a.size) +
           "</small></span></button>",
     ).join("");
@@ -16274,7 +16550,9 @@ async function mailPage(id, hk) {
   };
   pg.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = () => doRp(b.dataset.rp)));
   const hb = pg.querySelector("#mhtml");
-  if (hb) mailFrame(hb, m.html, m.cids || {}, m.fe || "");
+  if (hb) mailFrame(hb, m.html, m.cids || {}, m.fe || "", m);
+  const mbd = pg.querySelector(".mbody");
+  if (mbd) safeLinks(mbd, m);
   pg.mprint = () => mailPrint(m, body0, hb ? hb.dataset.imgs === "1" : true, at0).catch(fail);
   // Соседние письма списка: стрелки в шапке, J/K, на телефоне — свайп по письму
   const go = (d) => {
@@ -16478,16 +16756,15 @@ async function mailPage(id, hk) {
   const TH = {};
   const attUrl = async (i) => {
     const t = TH[i];
-    if (t && Date.now() - t.t < 600000) return t.u;
+    if (t && Date.now() - t.t < 600000) return t;
     const x = await call("myatt", { id: id, n: i });
-    TH[i] = { u: x.url, t: Date.now() };
-    return x.url;
+    return (TH[i] = { url: x.url, w: x.w, t: Date.now() });
   };
   [...pg.querySelectorAll("[data-th]")].slice(0, 8).forEach((s) => {
     const i = Number(s.dataset.th);
     call0("myatt", { id: id, n: i })
       .then((x) => {
-        TH[i] = { u: x.url, t: Date.now() };
+        TH[i] = { url: x.url, w: x.w, t: Date.now() };
         if (!s.isConnected) return;
         const im = new Image();
         im.alt = "";
@@ -16508,9 +16785,7 @@ async function mailPage(id, hk) {
         if (a && a.size > MAXATT) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
         r.classList.add("busy");
         try {
-          const u = await attUrl(Number(r.dataset.att));
-          if (canView(a)) attView(u, a);
-          else await saveFile(u, a ? a.name : "");
+          await attGo(await attUrl(Number(r.dataset.att)), a);
         } catch (y) {
           fail(y);
         } finally {
@@ -16534,18 +16809,26 @@ async function mailPage(id, hk) {
   if (ma)
     ma.onclick = async () => {
       ma.disabled = true;
-      let n = 0;
+      let n = 0,
+        sk = 0;
       for (let i = 0; i < A.length; i++) {
         if (A[i].size > MAXATT) continue;
         try {
-          await saveFile(await attUrl(i), A[i].name);
+          const x = await attUrl(i);
+          // Опасные — только по одному, с предупреждением
+          if (x.w) {
+            sk++;
+            continue;
+          }
+          await saveFile(x.url, A[i].name);
           n++;
         } catch (y) {
           fail(y);
         }
       }
       ma.disabled = false;
-      if (n) toast("Скачано файлов: " + n);
+      if (sk) toast("Опасные файлы пропущены: " + sk + " — откройте их отдельно", true);
+      else if (n) toast("Скачано файлов: " + n);
     };
   // Недоставленное: исходное письмо ищем в «Отправленных» по теме и открываем заново — адрес можно поправить
   const df = pg.querySelector("#mdfix");
@@ -19328,45 +19611,52 @@ function secItems(d, x, p, tf) {
     it.push(old ? [false, "phone", "Паролям устройств больше года: " + old, "Если устройства уже нет — удалите его пароль.", "dev", "Посмотреть"] : [true, "phone", "Старых паролей устройств нет"]);
   }
   if (tf) it.push(d.tfa ? [true, "shield", "Второй фактор включён"] : [false, "shield", "Второй фактор выключен", "Код из приложения защитит вход на сайт, даже если пароль кто-то узнает.", "tfa", "Включить"]);
-  return it;
+  // Сначала то, что похоже на чужой доступ, потом — чем лучше защищает
+  const W = ["fwd", "log", "tfa", "rec", "pass", "dev"];
+  return it.sort((a, b) => a[0] - b[0] || (a[0] ? 0 : W.indexOf(a[4]) - W.indexOf(b[4])));
 }
 // Уровень защиты: щит с оценкой и список — что в порядке, что исправить
 function secHtml(it) {
   const n = it.filter((i) => i[0]).length, all = n === it.length, pc = Math.round((n * 100) / it.length);
   const lv = all ? ["ok", "Отличная"] : pc >= 60 ? ["mid", "Хорошая"] : ["low", "Слабая"];
   return '<div class="card sprog' + (all ? " fold" : "") + '" id="pfsec"><div class="sph"' + (all ? ' role="button" tabindex="0" aria-expanded="false"' : "") + '><div class="spn lv-' + lv[0] + '">' + ic("shield") + "<span>" + n + "/" + it.length + "</span></div><div><div class=\"splv\">Уровень защиты</div><b>" + lv[1] + "</b>" +
-    '<div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Есть что проверить: " + (it.length - n) + " · исправить можно прямо здесь") + '</div></div>' + (all ? ic("chev", "chev") : "") + '</div><div class="spbar lv-' + lv[0] + '"><i style="width:0" data-w="' + pc + '%"></i></div>' +
-    it.slice().sort((a, b) => a[0] - b[0]).map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
+    '<div class="muted">' + (all ? "Пароль, входы и пересылка — всё как надо" : "Есть что проверить: " + (it.length - n) + " · исправить можно здесь") + '</div></div>' + (all ? ic("chev", "chev") : "") + '</div><div class="spbar lv-' + lv[0] + '"><i style="width:0" data-w="' + pc + '%"></i></div>' +
+    (all ? "" : '<div class="spx"><span class="tic">' + ic(it[0][1]) + '</span><div class="t"><small>Сделайте сначала</small><b>' + e(it[0][2]) + "</b><span>" + e(it[0][3]) + '</span></div><button type="button" data-fix="' + it[0][4] + '">' + it[0][5] + "</button></div>") +
+    it.slice(all ? 0 : 1).map((i) => '<div class="spi' + (i[0] ? " ok" : "") + '"><span class="spc">' + ic(i[0] ? "check" : i[1]) + '</span><span class="t">' + e(i[2]) + (i[0] ? "" : '<small class="muted">' + e(i[3]) + "</small>") + "</span>" +
       (i[0] ? "" : '<button class="sec" data-fix="' + i[4] + '">' + i[5] + "</button>") + "</div>").join("") +
     (!all && n ? '<button type="button" class="spmore" aria-expanded="false">' + ic("check") + "<span>Ещё " + n + " в порядке</span>" + ic("chev", "chev") + "</button>" : "") +
-    // Действия — строками с пояснением: понятно, что произойдёт, до нажатия
-    '<div class="list spa">' + [["mp", "key", "Новый пароль", "старый перестанет работать в почтовых программах", ""], ["lo", "logout", "Выйти везде", "новый пароль, пароли всех устройств удаляются", "dng"], ["nm", "x", "Это не я", "кто-то вошёл без вас: новый пароль сразу и сигнал администратору", "dng"]]
-      .map((a) => '<button class="li ' + a[4] + '" id="' + a[0] + '"><span class="tic">' + ic(a[1]) + '</span><div class="t"><div class="a">' + a[2] + '</div><div class="muted">' + a[3] + "</div></div>" + ic("chev", "chev") + "</button>").join("") + "</div></div>";
+    '<div class="list spa">' + spAct("mp", "key", "Новый пароль", "старый перестанет работать в почтовых программах", "") + "</div></div>" +
+    // Крайние меры — отдельно от плана: они нужны, только если что-то случилось
+    '<div class="card" id="pfsos"><h2>' + ic("help") + ' Если что-то случилось</h2><div class="list spa">' + spAct("nm", "x", "Это не я", "кто-то вошёл без вас: новый пароль сразу и сигнал администратору", "dng") + spAct("lo", "logout", "Выйти везде", "потеряли телефон: новый пароль, пароли всех устройств удаляются", "dng") + "</div></div>";
 }
+// Действие строкой с пояснением: понятно, что произойдёт, до нажатия
+const spAct = (id, i, t, s, c) => '<button class="li ' + c + '" id="' + id + '"><span class="tic">' + ic(i) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + s + "</div></div>" + ic("chev", "chev") + "</button>";
 // Оформление: тема, цвет, список писем, размер текста
-// Предпросмотр оформления: два письма и кнопка — меняются сразу с настройками
+// Предпросмотр оформления: список писем и открытое письмо — остаются на экране, пока меняют настройки
 function looksPv() {
   const now = new Date().toISOString(), mk = (from, subj, prev, seen, att) => ({ id: "", from, subj, prev, seen, att, ts: now });
   return '<div class="lkpv" aria-hidden="true" data-noswipe><div class="lkh"><span>' + ic("in") + 'Входящие</span><span class="lkb">' + ic("pen") + "Написать</span></div>" +
-    [mk("Анна Петрова", "Встреча в четверг", "Привет! Давай перенесём на 15:00, если удобно.", false, false), mk("Бухгалтерия", "Счёт за декабрь", "Документы во вложении, проверьте, пожалуйста.", true, true)].map((x) => mailRow(x, false)).join("") + "</div>";
+    [mk("Анна Петрова", "Встреча в четверг", "Привет! Давай перенесём на 15:00, если удобно.", false, false), mk("Бухгалтерия", "Счёт за декабрь", "Документы во вложении, проверьте, пожалуйста.", true, true)].map((x) => mailRow(x, false)).join("") +
+    '<div class="lkm"><b>Встреча в четверг</b><small>Анна Петрова</small><p>Привет! Давай перенесём на 15:00, если удобно.</p><p>Место прежнее, материалы пришлю утром.</p><span class="lkb">' + ic("reply") + "Ответить</span></div></div>";
 }
+let LKMORE = false;
 function looksHtml() {
-  const acc = ACC[effAcc()] ? effAcc() : "violet";
-  return '<div id="pflook"><div class="card"><h2>' + ic("sun") + " Тема и цвет</h2>" + looksPv() + '<div class="seg fit thseg">' + [["", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"], ["time", "По времени", "clock"]].map(([k, t, i]) => '<button class="' + ((PREF.theme || "") === k ? "on" : "") + '" data-th="' + k + '">' + ic(i) + "<span>" + t + "</span></button>").join("") + "</div>" + skinHtml() +
-    '<div class="lbl">Цвет · <b class="acn">' + ACCN[acc] + '</b></div><div class="accs">' + Object.keys(ACC).filter((k) => k !== "xmas" || acc === k).map((k) => '<button class="' + (acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')">' + (acc === k ? ic("check") : "") + "</button>").join("") + "</div>" +
-    bgHtml() + segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) +
-    mbvHtml() +
-    '</div><div class="card"><h2>' + ic("mail") + " Письма</h2>" +
-    '<div class="lbl">Список писем</div><div class="fnts dnl">' + densHtml() + "</div>" +
-    '<div class="lbl">Картинки в письмах</div><div class="seg fit">' + [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]].map(([k, t]) => '<button class="' + ((PREF.mimg === "0" ? "0" : "") === k ? "on" : "") + '" data-mi="' + k + '">' + t + "</button>").join("") + "</div>" +
-    '<div class="lbl">Письма в тёмной теме</div><div class="seg fit">' + [["", "Тоже тёмные"], ["1", "Как прислали"]].map(([k, t]) => '<button class="' + ((PREF.mlight || "") === k ? "on" : "") + '" data-ml="' + k + '">' + t + "</button>").join("") + "</div>" +
-    '</div><div class="card"><h2>' + ic("sliders") + " Прочее</h2>" +
-    '<div class="lbl">Размер текста</div><div class="seg fit">' + [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]].map(([k, t]) => '<button class="' + ((PREF.fs || "") === k ? "on" : "") + '" data-fs="' + k + '">' + t + "</button>").join("") + "</div>" +
-    '<div class="lbl">Шрифт</div><div class="fnts">' + fontHtml() + "</div>" +
-    '<div class="lbl">Анимация</div><div class="seg fit">' + [["", "Включена"], ["1", "Выключена"]].map(([k, t]) => '<button class="' + ((PREF.still || "") === k ? "on" : "") + '" data-an="' + k + '">' + t + "</button>").join("") + "</div>" +
-    segPref("Праздничное оформление", "fest", PREF.fest || "", [["", "Включено"], ["0", "Выключено"]]) +
-    (ME.role === "admin" ? wintSeg() + admDens() : "") + langSeg() +
-    '<div class="muted" style="margin-top:10px">MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. «Чёрная» — для экранов OLED, бережёт заряд. Праздничное — снег и гирлянда с 20 декабря по 10 января и поздравление в день рождения. Оформление запоминается на этом устройстве.</div></div></div>';
+  const acc = ACC[effAcc()] ? effAcc() : "violet", card = (i, t, x) => '<div class="card"><h2>' + ic(i) + " " + t + "</h2>" + x + "</div>";
+  const seg = (t, k, a, cur, L) => '<div class="lbl">' + t + '</div><div class="seg fit ' + k + '">' + L.map((y) => '<button type="button" class="' + (cur === y[0] ? "on" : "") + '" data-' + a + '="' + y[0] + '">' + (y[2] ? ic(y[2]) + "<span>" + y[1] + "</span>" : y[1]) + "</button>").join("") + "</div>";
+  return '<div id="pflook"><div class="lkr"><div class="card">' + looksPv() + '</div></div><div class="lkl">' +
+    card("sun", "Тема и цвет", seg("Тема", "thseg", "th", PREF.theme || "", [["", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"], ["time", "По времени", "clock"]]) + skinHtml() +
+      '<div class="lbl">Цвет · <b class="acn">' + ACCN[acc] + '</b></div><div class="accs">' + Object.keys(ACC).filter((k) => k !== "xmas" || acc === k).map((k) => '<button class="' + (acc === k ? "on" : "") + '" data-ac="' + k + '" aria-label="Цвет: ' + ACCN[k] + '" title="' + ACCN[k] + '" style="background:linear-gradient(135deg,' + ACC[k][0] + "," + ACC[k][1] + " 60%," + ACC[k][2] + ')">' + (acc === k ? ic("check") : "") + "</button>").join("") + "</div>" + bgHtml() +
+      hqRow("Оформление запоминается на этом устройстве", "MAX не сообщает свою тему, поэтому «Авто» — как в настройках телефона. «По времени» — тёмная с 20:00 до 7:00. «Чёрная» — для экранов OLED, бережёт заряд.")) +
+    card("mail", "Текст и письма", '<div class="lbl">Шрифт</div><div class="fnts">' + fontHtml() + "</div>" + seg("Размер текста", "", "fs", PREF.fs || "", [["", "Обычный"], ["l", "Крупный"], ["xl", "Очень крупный"]]) +
+      '<div class="lbl">Список писем</div><div class="fnts dnl">' + densHtml() + "</div>" + langSeg()) +
+    '<details class="card lkmo"' + (LKMORE ? " open" : "") + "><summary>" + ic("sliders") + '<span class="t"><b>Ещё</b><small>картинки в письмах, анимация, праздничное оформление</small></span>' + ic("chev", "chev") + "</summary>" +
+      seg("Картинки в письмах", "", "mi", PREF.mimg === "0" ? "0" : "", [["", "Показывать сразу"], ["0", "Скрывать до нажатия"]]) +
+      seg("Письма в тёмной теме", "", "ml", PREF.mlight || "", [["", "Тоже тёмные"], ["1", "Как прислали"]]) +
+      segPref("Карточка приветствия", "sky", PREF.sky || "", [["", "По времени суток"], ["0", "В цвет темы"]]) + mbvHtml() +
+      seg("Анимация", "", "an", PREF.still || "", [["", "Включена"], ["1", "Выключена"]]) +
+      segPref("Праздничное оформление", "fest", PREF.fest || "", [["", "Включено"], ["0", "Выключено"]]) +
+      hqRow("Снег и гирлянда — с 20 декабря по 10 января", "И поздравление в день рождения, если он указан в профиле.") +
+      (ME.role === "admin" ? wintSeg() + admDens() : "") + "</details></div></div>";
 }
 function looksBind(M, again) {
   const set = (k, v) => { PREF[k] = v; savePrefs(); hap("s"); again(); };
@@ -19385,6 +19675,7 @@ function looksBind(M, again) {
   M.querySelectorAll("[data-ml]").forEach((b) => (b.onclick = () => set("mlight", b.dataset.ml)));
   M.querySelectorAll("[data-mi]").forEach((b) => (b.onclick = () => set("mimg", b.dataset.mi)));
   M.querySelectorAll("#pflook button[data-an]").forEach((b) => (b.onclick = () => set("still", b.dataset.an)));
+  const mo = M.querySelector(".lkmo"); if (mo) mo.ontoggle = () => (LKMORE = mo.open);
   admDensBind(M);
   wintBind(M);
   langBind(M);
@@ -19447,7 +19738,7 @@ function pfInd(M, now) {
   if (!I || !b || !b.offsetWidth) return;
   // Закреплённые вкладки — сразу под шапкой приложения (на компьютере — под полоской с именем)
   const H = document.querySelector("header"), hh = H && getComputedStyle(H).position === "sticky" ? H.offsetHeight : 0;
-  T.style.setProperty("--pft", Math.max(58, hh + 4) + "px");
+  M.style.setProperty("--pft", Math.max(58, hh + 4) + "px"); M.style.setProperty("--pfth", T.offsetHeight + "px");
   if (now) I.style.transition = "none";
   I.style.width = b.offsetWidth + "px"; I.style.height = b.offsetHeight + "px";
   I.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
@@ -19476,31 +19767,16 @@ async function vProf() {
   const dn = pfDone(p, name), fr = dn.n / dn.it.length;
   const its = secItems(d, x, p, !PREVIEW), O = { p, d, name, st, x, sec: its, fr };
   let h = '<div class="pfmini"><div class="pfmb">' + avatar(name, d.a, p.photo, p.avc) + "<b>" + e(name || d.a) + "</b><span>" + e(d.a) + "</span></div></div><div class=\"pfbk\"></div>" + pzCover(O);
-  // Заполнить профиль: полоса и чего не хватает; можно скрыть на месяц
-  const banOff = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
-  let ban = "";
-  if (!PREVIEW && dn.n < dn.it.length && !banOff)
-    ban = '<div class="card pfban" id="pfban"><div class="pbh"><span class="tic" style="--c:#ec4899">' + ic("gift") + '</span><div class="t"><b>Заполните профиль — ' + dn.n + " из " + dn.it.length + '</b><div class="pbar"><i style="width:' + Math.round(fr * 100) + '%"></i></div></div><button class="ib pbx" id="pbx" aria-label="Скрыть" title="Скрыть на месяц">' + ic("x") + "</button></div>" +
-      '<div class="pbc">' + dn.it.filter((x) => !x[2]).map((x) => '<button class="sec" ' + (x[0] === "bday" ? 'id="pbb"' : 'data-pe="' + x[0] + '"') + ">" + ic("plus") + x[1] + "</button>").join("") + "</div>" +
-      (p.bday ? "" : '<div class="pbf" id="pbf" hidden><div class="muted">Бот поздравит вас в этот день. Дату видите вы и администратор; год можно не указывать.</div><div class="lbl">День рождения</div>' + bdayIn("pab", "") + '<div class="lbl">Пол</div>' + sexSeg(p.sex, "pas") +
-        '<div class="btns"><button id="pasv">' + ic("check") + "Сохранить</button></div></div>") + "</div>";
   // Разделы вкладками: открыт один; на телефоне — пятью плитками с коротким названием.
   const PT = [["me", "user", "Личное", "Личное"], ["sec", "shield", "Безопасность", "Защита"], ["dev", "phone", "Устройства и входы", "Входы"], ["ntf", "bell", "Почта и уведомления", "Почта"]].concat(PREVIEW ? [] : [["look", "sun", "Вид", "Вид"]]);
-  const pane = (k, a, b, c) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + (c ? '<div class="pfcol pzc3">' + c + "</div>" : "") + "</div></div>"; };
+  const pane = (k, a, b, z) => { const t = PT.find((y) => y[0] === k); return '<div class="pfpane' + (PFTAB === k ? " on" : "") + '" data-pp="' + k + '"><div class="pfgl">' + ic(t[1]) + t[2] + '</div><div class="pfgrid"><div class="pfcol">' + a + "</div>" + (b ? '<div class="pfcol">' + b + "</div>" : "") + "</div>" + (z || "") + "</div>"; };
   if (!PT.some((y) => y[0] === PFTAB)) PFTAB = "me";
   const nbad = its.filter((i) => !i[0]).length;
   // Красное — то, что похоже на чужой доступ (пересылка наружу, много адресов); остальное — жёлтое
   const sev = its.some((i) => !i[0] && (i[4] === "fwd" || i[4] === "log")) ? "bad" : "wrn";
   const Rsec = secHtml(its);
   const Rweb = PREVIEW ? "" : '<div class="card" id="pfweb"><h2>' + ic("shield") + " Вход на сайт</h2>" + SK.rows(2) + "</div>";
-  const Rlm = PREVIEW ? "" : '<div class="card" id="pflm"><h2>' + ic("globe") + " Откуда входили за месяц</h2>" + SK.rows(2) + "</div>";
-  let Rdev = "", Rlog = "";
-  if (x) {
-    Rdev = '<div class="card" id="mydev"><h2>' + ic("phone") + " Мои устройства</h2>" + (x.apps.length ? x.apps.map((a) => '<div class="li" style="cursor:default"><span class="tic">' + ic(devIc(a.desc)) + '</span><div class="t"><div class="a">' + e(a.desc || "без названия") + '</div><div class="muted">свой пароль' + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : "") + "</div></div>" +
-      (a.id ? '<button class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" aria-label="Удалить">' + ic("trash") + "</button>" : "") + "</div>").join("") : empty("phone", "Отдельных паролей нет", "Все устройства входят основным паролем. Свой пароль у телефона пригодится, если он потеряется.")) +
-      '<div class="btns"><button class="sec" id="ma2"' + (x.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Добавить устройство</button></div>" + (x.apps.length >= 5 ? '<div class="muted">Не больше 5 — удалите ненужные.</div>' : "") + "</div>";
-    Rlog = '<div class="card" id="mylog"><h2>' + ic("lock") + " Входы за 3 дня</h2>" + (d.seen && d.seen.mail && d.seen.mail.ts ? '<div class="muted" style="margin:-4px 0 6px">Последний вход из почтовой программы: ' + ago(d.seen.mail.ts) + " · " + e(VIA[d.seen.mail.via] || d.seen.mail.via || "") + "</div>" : "") + (x.logins.length ? x.logins.map((l) => '<div class="li" style="cursor:default"><span class="tic">' + ic(/sub/.test(l.via) ? "send" : /http/.test(l.via) ? "globe" : /sieve/.test(l.via) ? "sliders" : "mail") + '</span><div class="t"><div class="a">' + e(VIA[l.via] || l.via) + '</div><div class="muted">' + (innerIp(l.ip) ? "внутренний адрес " : "IP ") + e(l.ip) + " · " + ago(isoTs(l.ts)) + (l.n > 1 ? " · ×" + l.n : "") + "</div></div></div>").join("") : empty("lock", "Входов не было", "За 3 дня в ящик никто не входил.")) + "</div>";
-  }
+  const Rdev = x ? devsHtml(x) : "", Rlog = x ? '<div class="card" id="mylog"><div class="chead"><h2>' + ic("lock") + " Входы в ящик</h2></div>" + SK.rows(3) + "</div>" : "";
   const vt = d.vac.text ? (d.vac.text.length > 40 ? d.vac.text.slice(0, 40) + "…" : d.vac.text) : "";
   const Lml = '<div class="card"><h2>' + ic("fwd") + " Ответы и подпись</h2>" +
     tgl("fwd", "Пересылка", d.fw ? e(d.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "копии писем на другой адрес", !!d.fw, "fwd") +
@@ -19509,22 +19785,23 @@ async function vProf() {
     '<div class="tg lnk" id="myrul"><span class="tl"><span class="tic">' + ic("sliders") + '</span><span class="tt">Правила для входящих<small id="myruls">сами раскладывают письма по папкам</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="mybook"><span class="tl"><span class="tic">' + ic("user") + '</span><span class="tt">Адресная книга<small>подсказываются первыми, когда пишете письмо</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="mysubs"><span class="tl"><span class="tic">' + ic("news") + '</span><span class="tt">Мои рассылки<small>отписаться или убрать в «Спам» одной кнопкой</small></span></span>' + ic("chev", "chev") + "</div>" +
-    "</div>" + '<div class="card"><h2>' + ic("userp") + " Ящики и перенос</h2>" +
+    "</div>";
+  const Lbx = '<div class="card"><h2>' + ic("userp") + " Ящики и перенос</h2>" +
     '<div class="tg lnk" id="mylnk"><span class="tl"><span class="tic">' + ic("userp") + '</span><span class="tt">Мои другие ящики<small id="mylnks">войти в оба и переключаться в «Почте»</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="mybigs"><span class="tl"><span class="tic">' + ic("link") + '</span><span class="tt">Файлы по ссылке<small>больше 25 МБ — уходят ссылкой со сроком</small></span></span>' + ic("chev", "chev") + "</div>" +
     '<div class="tg lnk" id="myimp"><span class="tl"><span class="tic">' + ic("down") + '</span><span class="tt">Перенести почту из старого ящика<small id="myimps">Яндекс, Mail.ru, Gmail и другие</small></span></span>' + ic("chev", "chev") + "</div></div>";
   const qt = wp.quiet ? "тихо " + wp.quiet.replace("-", "–") : "без тихих часов";
   // Тихие часы, «только от людей» и отправители — общие для бота MAX и уведомлений на устройстве
   const wpRow = '<div class="tg lnk" data-ed="wp"><span class="tl"><span class="tic">' + ic("clock") + '</span><span class="tt">Тихие часы и отправители<small>' + qt + (wp.prev === false ? " · без начала письма" : "") + "</small></span></span>" + ic("chev", "chev") + "</div>";
-  const tzRow = '<div class="muted" style="margin-top:8px">Время — по вашему поясу: ' + e(tzName(p.tz)) + ' · <a href="#" data-pe="tz">изменить</a>. По нему же тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.</div>';
+  const tzRow = hqRow("Время — <b>" + e(tzName(p.tz)) + '</b> · <a href="#" data-pe="tz">изменить</a>', "По вашему часовому поясу работают тихие часы, сводка спама, отложенные письма и поздравление с днём рождения.");
   const Lnt = '<div class="card" id="pfntf"><h2>' + ic("bell") + " Уведомления</h2>" + (ME.web && !PREVIEW
-    ? pushRow() + wpRow + tzRow + '<div class="muted" style="margin-top:8px">Ещё уведомления умеет присылать бот MAX — включаются в нём одной кнопкой.</div><div class="btns" id="pfbot" hidden><a class="btn sec" target="_blank" rel="noopener">' + MXI("", "") + " Открыть бота в MAX</a></div>"
+    ? pushRow() + wpRow + tzRow + '<div class="btns" id="pfbot" hidden title="Бот MAX тоже умеет присылать уведомления"><a class="btn sec" target="_blank" rel="noopener">' + MXI("", "") + " Открыть бота в MAX</a></div>"
     : tgl("watch", "Новые письма в MAX", d.watch ? "бот пришлёт уведомление" + (wp.from ? " · только от выбранных" : "") : "уведомления выключены", d.watch, "bell") +
       tgl("sd", "Сводка спама", "раз в день в 9:00, если что-то попало в «Спам»", wp.sd !== false, "spam") +
       pushRow() + wpRow + tzRow) + "</div>";
   h += '<div class="seg ptabs pftabs" role="tablist"><b class="pfti" aria-hidden="true"></b>' + PT.map((y) => '<button role="tab" aria-selected="' + (PFTAB === y[0]) + '" data-pft="' + y[0] + '" class="' + (PFTAB === y[0] ? "on" : "") + '">' + ic(y[1]) + '<span class="ptl">' + y[2] + '</span><span class="pts">' + y[3] + "</span>" + (y[0] === "sec" && nbad ? '<i class="cnt ' + sev + '">' + nbad + "</i>" : "") + "</button>").join("") + "</div>" +
-    pane("me", ban + pzTiles(p, name) + '<div class="card" id="pfst"></div>', pzSpace(d) + pzCard(p, d, name), pzShield(its) + pzAch(O)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev + Rlog, Rlm) + pane("ntf", Lml, Lnt) + (PREVIEW ? "" : pane("look", looksHtml()));
-  if (ME.web && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
+    pane("me", pzTiles(p, name, dn) + '<div class="card" id="pfst"></div>', pzSpace(d) + pzShield(its) + pzCard(p, d, name), pzAch(O)) + pane("sec", Rsec, Rweb) + pane("dev", Rdev, Rlog) + pane("ntf", Lml, Lnt + Lbx) + (PREVIEW ? "" : pane("look", looksHtml()));
+  if (!INMAX() && !PREVIEW) h += '<div class="pfout"><button class="sec" id="pfout">' + ic("logout") + "Выйти из почты на этом устройстве</button></div>";
   const M = $("#main");
   M.innerHTML = h;
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -19532,7 +19809,9 @@ async function vProf() {
     const r = M.querySelector(".pfrg .on"); if (r) r.setAttribute("stroke-dasharray", r.dataset.da);
   }));
   pfMini(M); pzStatsDraw(st, x); pzSpaceLoad(d, st, () => again()); if (!PREVIEW) pzOthers();
-  const pfTab = (k) => { PFTAB = k; M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); pfInd(M); };
+  // Большая обложка — только на «Личном»; на остальных вкладках узкая полоса, настройки видны сразу
+  const slim = () => M.querySelector("#pzh").classList.toggle("slim", PFTAB !== "me"); slim();
+  const pfTab = (k) => { PFTAB = k; slim(); M.querySelectorAll("[data-pp]").forEach((y) => y.classList.toggle("on", y.dataset.pp === k)); M.querySelectorAll("[data-pft]").forEach((y) => { y.classList.toggle("on", y.dataset.pft === k); y.setAttribute("aria-selected", y.dataset.pft === k); }); pfInd(M); };
   M.querySelectorAll("[data-pft]").forEach((b) => (b.onclick = () => { hap("s"); pfTab(b.dataset.pft); pfTop(M); }));
   pfInd(M, true);
   if (window.ResizeObserver) {
@@ -19542,7 +19821,6 @@ async function vProf() {
   }
   // Вход паролем на сайте: ссылка на бота, где включаются уведомления
   if ($("#pfbot")) pre("winfo").then((r) => { const b = $("#pfbot"); if (b && r.bot) { b.querySelector("a").href = r.bot; b.hidden = false; } }).catch(() => null);
-  moreRows($("#mylog"), 3);
   const again = () => (TAB === "prof" ? vProf() : null);
   // Правка «о себе»
   const edit = {
@@ -19554,20 +19832,12 @@ async function vProf() {
     rec: () => (PREVIEW ? call("myrec").catch(fail) : recSheet(p, again)),
   };
   M.querySelectorAll("[data-pe]").forEach((r) => (r.onclick = (ev) => { ev.preventDefault(); edit[r.dataset.pe](); }));
+  // Не напоминать на главной «Заполните профиль» — на месяц
   if ($("#pbx")) $("#pbx").onclick = () => {
-    sset(LS, "jsm_pfban", String(Date.now() + 30 * 86400000));
-    const B = $("#pfban"); B.classList.add("gone"); setTimeout(() => B.remove(), 260);
+    sset(LS, "jsm_pfban", String(Date.now() + 30 * 86400000)); $("#pbx").remove(); toast("Месяц не напоминаем");
     if (!p.asked) call("myprofset", { asked: true }).catch(() => null);
   };
-  if ($("#pbb")) $("#pbb").onclick = () => { const f = $("#pbf"); if (!f) return edit.bday(); f.hidden = !f.hidden; $("#pbb").classList.toggle("on", !f.hidden); };
-  if ($("#pasv")) {
-    segPick(M, "#pas", "data-sx");
-    $("#pasv").onclick = async () => {
-      const b = bdayVal(M, "pab"), s = segVal(M, "#pas", "sx");
-      if (!b && !s) return toast("Выберите день и месяц", true);
-      try { await call("myprofset", { bday: b, sex: s, asked: true }); hap("n", "success"); toast(b ? "Спасибо! В этот день бот вас поздравит" : "Сохранено"); again(); } catch (y) { fail(y); }
-    };
-  }
+  if ($("#pzhm")) $("#pzhm").onclick = () => { hap("s"); $("#pzhn").hidden = false; $("#pzhm").remove(); };
   if ($("#pzed0")) $("#pzed0").onclick = () => pzLook(p, edit, again);
   if ($("#pzsh")) $("#pzsh").onclick = () => share((name ? name + ", " : "") + "мой адрес: " + d.a);
   $("#pzks").onclick = () => { hap("s"); pfTab("sec"); jump(M.querySelector(".pftabs")); };
@@ -19605,7 +19875,7 @@ async function vProf() {
   }));
   if ($("#ma2")) $("#ma2").onclick = () => (PREVIEW ? call("myapp").catch(fail) : addDevice(again));
   if ($("#pfweb")) webSec($("#pfweb"));
-  if ($("#pflm")) logMap($("#pflm"));
+  devsLoad(M, again); if ($("#mylog")) loginsLoad($("#mylog"), x.logins || []);
   // Почта и уведомления
   M.querySelector("[data-sig]").onclick = () => sigSheet(d.sig, name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); again(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) });
   onTg(M, {
@@ -19699,17 +19969,6 @@ function forgotSheet(inf) {
   };
   setTimeout(() => A.focus(), 300);
 }
-// «Откуда входили за месяц»: почтовые программы и сайт по провайдерам (страна — по домену провайдера)
-async function logMap(C) {
-  let r; try { r = await call0("mylogmap"); } catch (x) { C.remove(); return; }
-  if (!C.isConnected) return;
-  if (!r.list.length) { C.innerHTML = "<h2>" + ic("globe") + " Откуда входили за месяц</h2>" + '<div class="esm">' + empty("globe", "Входов не было", "За 30 дней в ящик не входили почтовыми программами.") + "</div>"; return; }
-  const mx = Math.max(...r.list.map((x) => x.n));
-  C.innerHTML = '<div class="chead"><h2>' + ic("globe") + ' Откуда входили за месяц</h2><span class="muted">' + r.n + " " + plural(r.n, "адрес", "адреса", "адресов") + "</span></div>" +
-    '<div class="lmap">' + r.list.map((x) => '<div class="lmr"><div class="t"><b>' + (x.org === "локальная сеть" ? ic("home") : flag(x.org)) + e(x.org || "неизвестный провайдер") + "</b><small>" + e(x.ips.join(", ")) + (x.n > x.ips.length ? " и ещё " + (x.n - x.ips.length) : "") + "</small></div>" +
-      '<div class="lmb"><i style="width:' + Math.max(8, Math.round((x.n / mx) * 100)) + '%"></i></div><span class="muted">' + ago(x.last) + "</span></div>").join("") + "</div>" +
-    '<div class="muted" style="margin-top:8px">Последний вход с каждого адреса: телефоны и компьютеры с почтовыми программами. Незнакомый провайдер или страна — смените пароль («Это не я» в карточке входа или «Сменить пароль» выше).</div>';
-}
 // Вход на сайт: второй фактор, где выполнен вход, «Выйти на сайте везде»
 async function webSec(C) {
   let st, ss;
@@ -19776,6 +20035,73 @@ function tfaOff(after) {
   };
   setTimeout(() => X.focus(), 300);
 }
+// ---------- «Устройства и входы» профиля: карточки устройств, входы по провайдерам, рисунки устройств
+// Рисунок устройства: phone | laptop | web (окно браузера) | mail
+function devArt(k) {
+  const s = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"', f = 'fill="currentColor" opacity=".18"';
+  const A = {
+    phone: '<rect x="17" y="6" width="22" height="44" rx="6" ' + f + '/><rect x="17" y="6" width="22" height="44" rx="6" ' + s + '/><path d="M25 44h6" ' + s + '/><path d="M23 20h10v8H23zm0 0 5 4.5 5-4.5" ' + s + ' stroke-width="1.8"/>',
+    laptop: '<rect x="11" y="12" width="34" height="24" rx="4" ' + f + '/><rect x="11" y="12" width="34" height="24" rx="4" ' + s + '/><path d="M5 42h46" ' + s + '/><path d="M21 19h14v10H21zm0 0 7 6 7-6" ' + s + ' stroke-width="1.8"/>',
+    web: '<rect x="7" y="11" width="42" height="34" rx="6" ' + f + '/><rect x="7" y="11" width="42" height="34" rx="6" ' + s + '/><path d="M7 21h42M13 16h.1M18 16h.1M23 16h.1" ' + s + '/><path d="M20 27h16v11H20zm0 0 8 6 8-6" ' + s + ' stroke-width="1.8"/>',
+  };
+  A.mail = '<rect x="8" y="14" width="40" height="29" rx="6" ' + f + '/><rect x="8" y="14" width="40" height="29" rx="6" ' + s + '/><path d="m11 19 17 13 17-13" ' + s + "/>";
+  return '<svg class="dva" viewBox="0 0 56 56" aria-hidden="true">' + (A[k] || A.phone) + "</svg>";
+}
+// Короткая строка и «?» — подробности открываются рядом
+const hqRow = (t, more) => '<div class="hqr"><span>' + t + '</span><button type="button" class="hq" aria-expanded="false" aria-label="Подробнее" title="Подробнее">?</button><div class="hqt" hidden>' + more + "</div></div>";
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest(".hq"); if (!b) return;
+  const t = b.parentNode.querySelector(".hqt"); hap("s"); t.hidden = !t.hidden; b.setAttribute("aria-expanded", String(!t.hidden));
+});
+// Откуда вошли: флаг, провайдер и давность
+const dvFrom = (o) => (innerIp(o.ip) ? ic("home") + "внутренняя сеть" : (flagCc(o.cc) || flag(o.org) || ic("globe")) + e(o.org || "IP " + o.ip)) + " · " + ago(o.ts);
+// Карточка: рисунок, название, строка о последнем входе, подпись и кнопка
+const dvCard = (k, name, line, foot, btn, cls) => '<div class="dvc ' + (cls || "") + '">' + devArt(k) + '<div class="t"><b>' + name + '</b><span class="dvl">' + line + "</span>" + (foot ? "<small>" + foot + "</small>" : "") + "</div>" + (btn || "") + "</div>";
+// «Мои устройства»: у каждого свой пароль; сайт в браузере добавится, когда ответит сервер
+function devsHtml(x) {
+  return '<div class="card" id="mydev"><h2>' + ic("phone") + ' Мои устройства</h2><div class="dvg">' + x.apps.map((a) => dvCard(devIc(a.desc), e(a.desc || "без названия"), PREVIEW ? "" : '<i data-dv="' + e(a.id || "") + '"></i>', "свой пароль" + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : ""),
+    a.id ? '<button type="button" class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button>" : "")).join("") + "</div>" +
+    (x.apps.length ? "" : '<p class="muted dvn">Отдельных паролей устройств нет — телефоны и программы входят паролем ящика. Со своим паролем потерянный телефон можно отключить, не меняя основной.</p>') +
+    '<div class="dvm" id="dvm" hidden></div><div class="btns"><button class="sec" id="ma2"' + (x.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Добавить устройство</button></div>" + (x.apps.length >= 5 ? '<div class="muted">Не больше 5 — удалите ненужные.</div>' : "") + "</div>";
+}
+async function devsLoad(M, again) {
+  const C = M.querySelector("#mydev"); if (!C || PREVIEW) return;
+  const [r, w] = await Promise.all([call0("mydevs").catch(() => null), call0("mywebsess").catch(() => null)]);
+  if (!C.isConnected) return;
+  C.querySelectorAll("[data-dv]").forEach((el) => {
+    const o = r && r.apps && r.apps[el.dataset.dv];
+    el.outerHTML = o ? dvFrom(o) : r ? "за 3 дня не входило" : "";
+  });
+  const L = ((w && w.list) || []).filter((l) => l.live || l.me);
+  C.querySelector(".dvg").insertAdjacentHTML("afterbegin", L.slice(0, 3).map((l) => dvCard("web", "Сайт почты" + (l.me ? ' <span class="pill ok">это вы</span>' : ""), dvFrom({ ip: l.ip, org: l.org, ts: isoTs(l.ts) }), "вход паролем в браузере",
+    !l.me && l.t ? '<button type="button" class="sec" data-dwk="' + l.t + '" title="Завершить этот вход" aria-label="Завершить этот вход">' + ic("logout") + "</button>" : "", l.me ? "me" : "")).join(""));
+  const m = (r && r.mua) || [], B = C.querySelector("#dvm");
+  if (m.length) { B.innerHTML = '<span class="muted">Вы пишете из</span>' + m.map((y) => muaChip(y, "Последнее письмо из этой программы — " + ago(y.ts))).join(""); B.hidden = false; }
+  C.querySelectorAll("[data-dwk]").forEach((b) => (b.onclick = async () => {
+    if (!(await ask("Завершить этот вход на сайт? На том устройстве откроется страница входа. Пароль не меняется."))) return;
+    try { toast((await call("mywebkill", { t: Number(b.dataset.dwk) })).message); again(); } catch (y) { fail(y); }
+  }));
+}
+// Один вход строкой: чем, адрес, когда
+const lgLine = (l) => '<div class="li dll"><span class="tic">' + ic(/sub/.test(l.via) ? "send" : /http/.test(l.via) ? "globe" : /sieve/.test(l.via) ? "sliders" : "mail") + '</span><div class="t"><div class="a">' + e(VIA[l.via] || l.via) + '</div><div class="muted">' + (innerIp(l.ip) ? "внутренний адрес " : "IP ") + e(l.ip) + " · " + ago(isoTs(l.ts)) + (l.n > 1 ? " · ×" + l.n : "") + "</div></div></div>";
+const lgPlain = (L) => (L.length ? L.map(lgLine).join("") : empty("lock", "Входов не было", "За 3 дня в ящик никто не входил."));
+// «Входы в ящик»: провайдеры за месяц, внутри — чем и когда входили за последние 3 дня
+async function loginsLoad(C, L) {
+  const hd = (r) => '<div class="chead"><h2>' + ic("lock") + " Входы в ящик</h2>" + r + "</div>";
+  let r = null; if (!PREVIEW) try { r = await call0("mylogmap"); } catch (x) { /* покажем журнал за 3 дня */ }
+  if (!C.isConnected) return;
+  if (!r || !r.list.length) { C.innerHTML = hd('<span class="muted">за 3 дня</span>') + lgPlain(L); return moreRows(C, 3); }
+  const seen = new Set(), row = (org, sub, last, D) => '<details class="dlg"' + (D.length ? "" : " data-no") + "><summary><span class=\"dlf\">" + (/^(локальная|внутренняя) сеть$/.test(org) ? ic("home") : flag(org) || ic("globe")) + '</span><span class="t"><b>' + e(org || "неизвестный провайдер") + "</b><small>" + sub + '</small></span><span class="dlt">' + ago(last) + "</span>" + ic("chev", "chev") + "</summary>" + (D.length ? D.map(lgLine).join("") : '<p class="muted">За последние 3 дня отсюда не входили.</p>') + "</details>";
+  let h = r.list.map((x) => {
+    const D = L.filter((l) => x.ips.includes(l.ip) || (x.org === "локальная сеть" && innerIp(l.ip))); D.forEach((l) => seen.add(l));
+    return row(x.org, e(x.ips.slice(0, 2).join(", ")) + (x.n > 2 ? " и ещё " + (x.n - 2) : ""), Math.max(x.last, ...D.map((l) => isoTs(l.ts))), D);
+  }).join("");
+  // Адреса из журнала, которых нет в месячном списке: в основном сам сервер и веб-почта
+  const R = L.filter((l) => !seen.has(l));
+  if (R.length) h += row(R.every((l) => innerIp(l.ip)) ? "внутренняя сеть" : "другие адреса", e([...new Set(R.map((l) => l.ip))].slice(0, 2).join(", ")), Math.max(...R.map((l) => isoTs(l.ts))), R);
+  C.innerHTML = hd('<span class="muted">за месяц · ' + r.n + " " + plural(r.n, "адрес", "адреса", "адресов") + "</span>") + '<div class="dls">' + h + '</div><div class="dlno"><span>Незнакомый провайдер или страна?</span><button type="button" class="sec" id="lgnm">Это не я</button></div>';
+  C.querySelector("#lgnm").onclick = () => $("#nm").click();
+}
 
 // ---------- Профиль: обложка, плитки «О вас», место по папкам, график, щит, визитка, достижения
 // Обложки: ключ → [название, цвета градиента]; «» — в цвет темы, «photo» — размытое фото профиля. Белый текст читается на каждой
@@ -19803,9 +20129,10 @@ function pzCover(o) {
     '<button type="button" id="pzks"><b>' + ok + " из " + sec.length + '</b><span>защита ящика</span><i class="pzb"><i style="width:' + Math.round((ok / sec.length) * 100) + '%"></i></i></button></div></div>';
 }
 // «О вас» плитками: нажатие открывает правку прямо здесь
-function pzTiles(p, name) {
-  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span></button>";
-  return '<div class="card" id="pzme"><h2>' + ic("user") + ' О вас</h2><div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
+function pzTiles(p, name, dn) {
+  const all = dn.n === dn.it.length, off = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
+  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"pzx\"><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span>" + ic("chev", "chev") + "</button>";
+  return '<div class="card" id="pzme"><div class="chead"><h2>' + ic("user") + " О вас</h2>" + (all || PREVIEW ? "" : '<span class="pzdn">' + dn.n + " из " + dn.it.length + "</span>") + "</div>" + (all || PREVIEW ? "" : '<div class="pzdb"><div class="pbar"><i style="width:' + Math.round((dn.n / dn.it.length) * 100) + '%"></i></div>' + (off ? "" : '<button type="button" id="pbx" title="Не показывать на главной «Заполните профиль»">Не напоминать</button>') + "</div>") + '<div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
     T("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "Своё фото" : "Из MAX") : p.phs === "none" ? "Инициалы" : "", "#8b5cf6") +
     T("bday", "gift", "День рождения", p.bday ? fmtBday(p.bday) : "", "#ec4899", p.bday ? "" : "бот поздравит") + T("sex", "userp", "Пол", (SEXN[p.sex] || "").replace(/^./, (c) => c.toUpperCase()), "#0d9488") +
     T("rec", "mail", "Запасной адрес", e(p.rec || ""), p.recok ? "#059669" : "#b45309", p.rec ? (p.recok ? "подтверждён" : "не подтверждён") : "нужен, если забудете пароль") + T("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) : "", "#0284c7", p.tz ? "" : "сейчас " + e(tzName(""))) +
@@ -19904,7 +20231,7 @@ function pzCard(p, d, name) {
 }
 // Достижения: что уже есть и ближайшее следующее
 function pzAch(o) {
-  const { p, d, st, x, fr } = o, tot = ((st && st.months) || []).reduce((a, m) => a + (m.in || 0) + (m.out || 0), 0), G = [[], []], add = (on, i, t, c, s) => G[on ? 0 : 1].push('<div class="pzh1' + (on ? "" : " no") + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</div>");
+  const { p, d, st, x, fr } = o, tot = ((st && st.months) || []).reduce((a, m) => a + (m.in || 0) + (m.out || 0), 0), G = [[], []], add = (on, i, t, c, s) => G[on ? 0 : 1].push('<div class="pzh1' + (on ? "" : " no") + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"t\"><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</span></div>");
   if (p.since) { const s = new Date(p.since * 1000); add(true, "cal", "С нами с " + MONG[s.getMonth()], "#6366f1", String(s.getFullYear())); }
   const L = [10, 100, 500, 1000, 5000, 10000], got = L.filter((n) => tot >= n).pop(), nx = L.find((n) => tot < n);
   if (got) add(true, "mail", NUMB(got) + " писем", "#0284c7", "за полгода " + NUMB(tot));
@@ -19913,7 +20240,7 @@ function pzAch(o) {
   add(fr === 1, "user", "Профиль заполнен", "#8b5cf6", fr === 1 ? "всё указано" : "готово " + Math.round(fr * 100) + "%");
   if (x && x.apps && x.apps.length) add(true, "phone", "Свои пароли устройств", "#db2777", String(x.apps.length));
   if (nx) add(false, "send", NUMB(nx) + " писем", "#0284c7", "уже " + NUMB(tot));
-  return '<div class="card"><h2>' + ic("star") + ' Достижения</h2><div class="pzh">' + G[0].concat(G[1]).join("") + "</div></div>";
+  return '<div class="card pzha"><h2>' + ic("star") + ' Достижения</h2><div class="pzh">' + G[0].join("") + (G[1].length ? '<button type="button" class="pzhm" id="pzhm">' + ic("plus") + "Ещё " + G[1].length + "</button>" : "") + "</div>" + (G[1].length ? '<div class="pzh" id="pzhn" hidden>' + G[1].join("") + "</div>" : "") + "</div>";
 }
 // Чей это профиль, если ящиков несколько: профиль — у ящика, с которым вошли, остальные рядом ссылками
 function pzOthers() {
@@ -19924,7 +20251,8 @@ function pzOthers() {
   }).catch(() => null);
 }
 // ---------- Настройка почты
-const PL = [["android", "Android"], ["iphone", "iPhone"], ["windows", "Windows"], ["mac", "Mac"], ["web", "Браузер"]];
+// Устройства плитками: [ключ, название, пояснение, рисунок]
+const PL = [["iphone", "iPhone", "и iPad", "phone"], ["android", "Android", "телефон или планшет", "phone"], ["windows", "Windows", "компьютер", "laptop"], ["mac", "Mac", "компьютер", "laptop"], ["web", "Браузер", "без установки", "web"]];
 // Почтовые программы для каждой платформы: [ключ, название, пояснение]
 const CLI = {
   android: [["tb", "Thunderbird", "бесплатно, без рекламы"], ["gmail", "Gmail", "уже есть на телефоне"], ["fair", "FairEmail", "простая и приватная"]],
@@ -20010,6 +20338,12 @@ function howto(p) {
     '<div class="steps">' + S.map((x, i) => '<div class="step"><span class="sn">' + (i + 1) + '</span><div class="sc"><b>' + x[0] + '</b><div class="muted">' + x[1] + "</div></div></div>").join("") + "</div>" +
     (myBox() && !PREVIEW && p !== "web" ? '<div id="conn" class="conn"></div>' : "") + "</div>";
 }
+// Обложка: кольцо готовности, что осталось и одна главная кнопка. Пока ответа нет — общий текст
+function setupCover() {
+  return '<div class="card cnc" id="cnc"><div class="cncr" id="cncr" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><circle class="on" cx="50" cy="50" r="43" stroke-dasharray="0 271" transform="rotate(-90 50 50)"/></svg><b>' + ic("phone") + '</b></div><div class="t"><b id="stct">Почта на ваших устройствах</b><p id="stcs">Выберите телефон или компьютер — покажем настройку по шагам</p><button type="button" id="stcb">' + ic("plus") + "<span>Подключить устройство</span></button></div>" + START_ART + "</div>";
+}
+// Телефон и ноутбук с письмами — белым по цвету темы
+const START_ART = '<svg class="cnca" viewBox="0 0 300 170" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 60c28-34 66-44 100-34M214 22c26 2 46 14 58 34" stroke-dasharray="2 9" opacity=".55"/><rect x="62" y="42" width="150" height="94" rx="10" fill="#fff" fill-opacity=".16"/><path d="M42 146h176" stroke-width="7"/><path d="M80 64h54M80 80h40M80 96h48M80 112h34" opacity=".6"/><rect x="150" y="60" width="46" height="34" rx="6" fill="#fff" fill-opacity=".22"/><path d="m152 63 21 16 21-16"/></g><g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="204" y="62" width="54" height="98" rx="12" fill="var(--acc)"/><rect x="204" y="62" width="54" height="98" rx="12" fill="#fff" fill-opacity=".24"/><path d="M225 151h12"/><rect x="215" y="80" width="32" height="24" rx="5" fill="#fff" fill-opacity=".3"/><path d="m217 83 14 11 14-11M216 116h30M216 127h20" /></g><g class="cncf"><circle cx="258" cy="60" r="13" fill="#16a34a" stroke="#fff" stroke-width="3"/><path d="m252 60 4 4 8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 // Насколько почта настроена: по входам с устройств и настройкам ящика
 async function setupProg() {
   if (!$("#sprog")) return;
@@ -20020,42 +20354,52 @@ async function setupProg() {
   } catch (y) { if ($("#sprog")) $("#sprog").remove(); return; }
   const el = $("#sprog"); if (!el) return;
   const lg = (x && x.logins) || [], has = (re) => lg.some((l) => re.test(l.via || ""));
-  const it = [["phone", "Почта на телефоне или компьютере", has(/imap|jmap|pop/) || !!(x && x.apps.length), "dev", "Как?"],
-    ["send", "Отправка писем из программы", has(/sub|smtp/), "dev", "Как?"]]
-    .concat(ME.nc ? [["globe", ME.wm === "rc" ? "Веб-почта в браузере" : "Веб-почта в облаке", has(/http/), "web", "Как?"]] : [])
-    .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить"]]);
-  // Первые шаги — основное (почта работает), последние три — удобства по желанию
-  const nm = it.length - 3, mainOk = it.slice(0, nm).every((i) => i[2]), left = it.filter((i) => !i[2]).length;
+  // [значок, шаг, готово?, действие, кнопка в списке, главная кнопка обложки]
+  const it = [["phone", "Почта на телефоне или компьютере", has(/imap|jmap|pop/) || !!(x && x.apps.length), "dev", "Как?", "Подключить устройство"],
+    ["send", "Отправка писем из программы", has(/sub|smtp/), "dev", "Как?", "Настроить отправку"]]
+    .concat(ME.nc ? [["globe", ME.wm === "rc" ? "Веб-почта в браузере" : "Веб-почта в облаке", has(/http/), "web", "Как?", "Открыть веб-почту"]] : [])
+    .concat([["key", "Свой пароль для телефона", !!d.napp, "app", "Создать", "Создать пароль для телефона"], ["bell", "Новые письма в MAX", !!d.watch, "watch", "Включить", "Включить уведомления в MAX"], ["pen", "Подпись к письмам", !!(d.sig && d.sig.trim()), "sig", "Добавить", "Добавить подпись"]]);
+  // Первые шаги — основное (почта работает), последние три — удобства по желанию: в «Осталось» их не считаем
+  const nm = it.length - 3, main = it.slice(0, nm).filter((i) => !i[2]).length, extra = it.slice(nm).filter((i) => !i[2]).length, n = it.length - main - extra;
   if (!STOPEN && it[0][2] && !PREVIEW) setupFold(true);
-  const n = it.length - left, all = !left, pc = Math.round((n * 100) / it.length);
-  el.innerHTML = '<div class="card sprog"><div class="sph"><div class="spn">' + n + "<span>/" + it.length + "</span></div><div><b>" + (all ? "Всё настроено" : mainOk ? "Основное готово" : "Почта настроена на " + pc + "%") +
-    '</b><div class="muted">' + (all ? "Пользуйтесь на всех устройствах" : mainOk ? "Ещё " + left + " " + plural(left, "удобство", "удобства", "удобств") + " по желанию" : "Осталось " + left + " " + plural(left, "шаг", "шага", "шагов")) + '</div></div></div><div class="spbar"><i style="width:0" data-w="' + pc + '%"></i></div>' +
-    it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
-  requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.querySelector(".spbar i"); if (b) b.style.width = b.dataset.w; }));
+  el.innerHTML = '<div class="card sprog showok"><h2>' + ic("check") + " Что уже настроено</h2>" + it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
   const act = {
-    dev: () => { STOPEN = true; setupFold(false); jump(document.querySelector(".steps")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); },
+    dev: () => { STOPEN = true; setupFold(false); jump($("#howc")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); jump($("#howc")); },
     app: () => (PREVIEW ? call("myapp").catch(fail) : addDevice(vSetup)),
     watch: async () => { try { await call("mywatch"); toast("Новые письма будут приходить в MAX"); vSetup(); } catch (y) { fail(y); } },
     sig: () => (PREVIEW ? call("mysig").catch(fail) : sigSheet(d.sig, ME.name, d.a, async (t, l) => { await call("mysig", { text: t, logo: l }); vSetup(); }, { logo: d.sigl, tpl: () => call("mysigtpl").then((r) => r.tpl) })),
   };
   el.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => act[b.dataset.sp]()));
+  // Обложка: главная кнопка — ближайший невыполненный шаг
+  const nx = it.find((i) => !i[2]), ex = extra ? extra + " " + plural(extra, "удобство", "удобства", "удобств") + " по желанию" : "";
+  $("#cncr b").innerHTML = n + "<small>/" + it.length + "</small>";
+  $("#stct").textContent = !nx ? "Всё настроено" : main ? (n ? "Почта почти настроена" : "Подключите почту") : "Почта подключена";
+  $("#stcs").textContent = !nx ? "Почта работает на ваших устройствах" : main ? "Осталось " + main + " " + plural(main, "шаг", "шага", "шагов") + (ex ? " и " + ex : "") : "Всё основное работает. Ещё " + ex;
+  $("#stcb").innerHTML = ic(nx ? nx[0] : "plus") + "<span>" + (nx ? nx[5] : "Подключить ещё устройство") + "</span>";
+  $("#stcb").onclick = () => { hap("s"); if (nx) act[nx[3]](); else jump($("#cnp")); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { const c = $("#cncr .on"); if (c) c.setAttribute("stroke-dasharray", ((n / it.length) * 270.2).toFixed(1) + " 271"); }));
 }
-// Устройство уже подключено — инструкция свёрнута; открывают её кнопкой или выбором платформы
+// Устройство уже подключено — шаги и данные свёрнуты; открывают их плиткой устройства
 let STOPEN = false;
 function setupFold(on) {
-  const M = $("#main"), pl = M.querySelector(".pls"), old = M.querySelector("#stmore"); if (!pl) return;
+  const M = $("#main"); if (!M.querySelector(".pls")) return;
   M.classList.toggle("stf", on);
-  if (!on) { if (old) old.remove(); return; }
-  if (old) return;
-  const b = document.createElement("button"); b.type = "button"; b.id = "stmore"; b.className = "card stmb";
-  b.innerHTML = '<span class="tic">' + ic("plus") + '</span><span class="t"><b>Подключить ещё устройство</b><small>Android, iPhone, Windows, Mac или браузер — по шагам</small></span>' + ic("chev", "chev");
-  b.onclick = () => { hap("s"); STOPEN = true; setupFold(false); jump(pl); };
-  pl.before(b);
+  M.querySelectorAll(".pls [data-p]").forEach((b) => { const y = !on && b.dataset.p === PLAT; b.classList.toggle("on", y); b.setAttribute("aria-pressed", String(y)); });
+}
+// QR «Открыть на телефоне»: обычная ссылка на эту страницу — без паролей, войти всё равно нужно
+let STQR = null;
+async function setupQr() {
+  const B = $("#stqr"); if (!B) return;
+  try { STQR = STQR || await call0("myqr", { kind: "site" }); } catch (x) { return B.remove(); }
+  const s = String(STQR.svg || ""), i = s.indexOf("<svg"), q = B.querySelector(".qr"); if (i < 0) return B.remove();
+  if (q) q.innerHTML = s.slice(i);
 }
 function vSetup() {
   PLAT = PLAT || devPlat();
-  const PLI = { android: "phone", iphone: "phone", windows: "laptop", mac: "laptop", web: "globe" };
-  let h = (myBox() ? '<div id="sprog"></div>' : PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") + '<div class="seg pls">' + PL.map(([k, t]) => '<button class="' + (k === PLAT ? "on" : "") + '" data-p="' + k + '"' + (k === devPlat() ? ' title="Это устройство"' : "") + ">" + ic(PLI[k]) + "<span>" + t + "</span>" + (k === devPlat() ? '<i class="pme" aria-label="это устройство"></i>' : "") + "</button>").join("") + "</div>";
+  const own = devPlat(), qr = myBox() && !PREVIEW && wide() && !isPhone();
+  let h = setupCover() + (myBox() || PREVIEW ? "" : '<div class="card nobox"><div class="status"><span class="ic">' + ic("userp") + '</span><div><b>Подставить ваши данные</b><div class="muted">Ящик к вашему MAX не привязан, поэтому ниже вместо логина — «ваш полный адрес». Привяжите свой ящик (адрес и пароль) — и здесь, и в боте будут ваши данные, появится «Мой ящик».</div></div></div><div class="btns"><button id="slink">' + ic("userp") + "Привязать свой ящик</button></div></div>") +
+    '<div class="card cnp" id="cnp"><div class="cnpl"><h2>' + ic("plus") + ' Что подключаем?</h2><div class="pls">' + PL.map((x) => '<button type="button" class="' + (x[0] === PLAT ? "on" : "") + '" data-p="' + x[0] + '" aria-pressed="' + (x[0] === PLAT) + '">' + devArt(x[3]) + "<b>" + x[1] + "</b><small>" + (x[0] === own ? "это устройство" : x[2]) + "</small></button>").join("") + "</div></div>" +
+    (qr ? '<div class="cnq" id="stqr"><div class="qr"><div class="sk"></div></div><div><b>Настроить на телефоне</b><p class="muted">Наведите камеру — эта страница откроется на телефоне. Войдите там своим адресом и паролем.</p></div></div>' : "") + "</div>";
   // Компьютер: инструкция слева, данные для подключения и «Не подключается?» справа
   h += '<div class="sgrid"><div>' + howto(PLAT) + "</div><div>";
   const cp = (k, v, c) => '<div class="cp"' + (c ? ' data-c="' + e(v) + '"' : "") + '><div style="min-width:0"><div class="k">' + k + '</div><div class="v mono">' + e(v) + "</div></div>" + (c ? ic("copy") : "") + "</div>";
@@ -20069,27 +20413,24 @@ function vSetup() {
     '<div class="muted cdalt">Не отправляет через VPN? Порт 2465 и SSL/TLS</div>' +
     '<div class="muted cdpw">' + ic("key") + "<span>Пароль — от ящика" + (myBox() ? " или отдельный «Свой пароль для телефона»" : "") + ". Способ входа — «Обычный пароль».</span></div></div>";
   h += troubleHtml() + "</div></div>";
-  if (myBox() && !(ME.wm === "nc" && ME.nc)) h += davHtml(cp);
+  // Ниже — тоже две колонки: что настроено и приложение слева, календарь и контакты справа
+  const dav = myBox() && !(ME.wm === "nc" && ME.nc) ? davHtml(cp) : "", L = myBox() ? '<div id="sprog"></div>' : "";
+  h += '<div class="sgrid2"><div>' + L + (dav ? pwaHtml() : "") + "</div><div>" + (dav || pwaHtml()) + "</div></div>";
   if (!ME.box && !PREVIEW) h += looksHtml();
-  h += pwaHtml();
-  if (!INMAX() && !PREVIEW)
-    h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.box || ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
-  if (ME.role === "admin" && !PREVIEW)
-    h += '<div class="card"><h2>Как видят пользователи</h2><div class="muted">Откройте панель так, как её видит пользователь ящика: «Мой ящик» и «Подключение». Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>";
-  // Несколько своих адресов — привязать второй ящик и переключаться без выхода
-  if (ME.box && !PREVIEW) h += '<div class="card cfgl" id="stlnk"><span class="tic">' + ic("userp") + '</span><div class="t"><b>Несколько ящиков</b><span class="muted">Рабочий и личный адрес на разных доменах — под одним входом, переключение в «Почте»</span></div><button class="sec" id="stlnb">' + ic("plus") + "Добавить ящик</button></div>";
+  // Выход — в «Профиле»; здесь он только для вошедших без ящика (у них «Профиля» нет)
+  if (!INMAX() && !PREVIEW && !ME.box)
+    h += '<div class="card"><div class="status"><span class="ic">' + (ME.web ? ic("globe") : MXI()) + '</span><div><b>Вы вошли на сайте</b><div class="muted">' + e(ME.name || "") + (ME.web ? " · по паролю ящика" : " · через MAX") + '</div></div></div><div class="btns"><button class="sec" id="wout">' + ic("logout") + "Выйти</button></div></div>";
   $("#main").innerHTML = h;
-  if ($("#stlnb")) $("#stlnb").onclick = () => linkSheet();
-  const M = $("#main");
-  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { PLAT = b.dataset.p; STOPEN = true; hap("s"); vSetup(); }));
+  const M = $("#main"); setupFold(M.classList.contains("stf") && !STOPEN);
+  // Плитка ведёт к шагам: если они были свёрнуты — открываем и прокручиваем к ним
+  M.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { const f = M.classList.contains("stf") || !wide(); PLAT = b.dataset.p; STOPEN = true; hap("s"); vSetup(); if (f) jump($("#howc")); }));
+  $("#stcb").onclick = () => { hap("s"); jump($("#cnp")); };
   pwaBind();
   M.querySelectorAll("[data-cl]").forEach((b) => (b.onclick = () => { PREF.cl = Object.assign({}, PREF.cl || {}, { [PLAT]: b.dataset.cl }); savePrefs(); hap("s"); vSetup(); }));
   M.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => copyText(b.dataset.c)));
   $("#cdall").onclick = () => { hap("s"); copyText([["Сервер", ME.host], ["Логин", login], ["Входящая (IMAP)", "993, SSL/TLS"], ["Исходящая (SMTP)", "465, SSL/TLS"], ["Способ входа", "Обычный пароль"]].map((x) => (LANG === "en" ? enTr(x[0]) + ": " + enTr(x[1]) : x.join(": "))).join("\n")); };
   looksBind(M, vSetup);
   if ($("#pf")) $("#pf").onclick = async () => { try { const r = await call("profile"); openLink(r.url); } catch (x) { fail(x); } };
-  if ($("#pvs")) $("#pvs").onclick = pickPreview;
-  if ($("#pvr")) $("#pvr").onclick = previewReg;
   if ($("#wout")) $("#wout").onclick = webLogout;
   // QR для телефона: «Почта» на iPhone — профилем, остальные — сервер и логин текстом
   if ($("#hqr")) $("#hqr").onclick = () => (PLAT === "iphone" && (((PREF.cl || {}).iphone || "mail") === "mail")
@@ -20097,7 +20438,7 @@ function vSetup() {
     : qrShow("android", "Телефон: данные для входа", "Наведите камеру — появятся сервер и логин. В программе: «Добавить учётную запись» → адрес и пароль. Пароль в код не входит."));
   troubleBind(M);
   connWatch();
-  setupProg();
+  setupProg(); setupQr();
   if ($("#slink")) $("#slink").onclick = () => regLink();
 }
 
@@ -24138,6 +24479,176 @@ ENR.push(
   [/^Файл «(.+)» уйдёт ссылкой на (\d+) дней$/, "“$1” will be sent as a link valid for $2 days"],
   [/^Файл «(.+)» больше (\d+) МБ — это предел сервера$/, "“$1” is over $2 MB, the server limit"],
 );
+// ---------- Безопасность: код перед опасным действием, ссылки-обманки, опасные вложения, проверка сервера, защита копий
+
+// ---- Код из приложения: сервер попросил подтвердить действие (ответ code2). null — передумали
+function askCode(bad) {
+  return new Promise((res) => {
+    let v = null;
+    const m = sheet('<div class="sfc"><span class="sfci">' + ic("lock") + "</span><h3>Подтвердите кодом</h3>" +
+      '<p class="muted">Это действие не отменить или оно открывает доступ к чужой почте. Введите код из приложения второго фактора — следующие 10 минут не переспросим.</p>' +
+      '<input id="sfx" class="tfc" autocomplete="one-time-code" inputmode="numeric" maxlength="12" placeholder="000000" aria-label="Код из приложения"><div class="rst' + (bad ? " bad" : "") + '" id="sfs">' + (bad ? "Код не подошёл — введите свежий" : "") + "</div>" +
+      '<div class="btns"><button id="sfo" disabled>Подтвердить</button></div></div>');
+    const X = m.querySelector("#sfx"), O = m.querySelector("#sfo"), done = () => { v = X.value.replace(/\s/g, ""); m.close(); };
+    m.classList.add("askm");
+    X.oninput = () => { const t = X.value.replace(/\s/g, ""); O.disabled = t.length < 6; m.querySelector("#sfs").textContent = ""; if (/^\d{6}$/.test(t)) done(); };
+    X.onkeydown = (ev) => { if (ev.key === "Enter" && !O.disabled) done(); };
+    O.onclick = done; m.onclose = () => res(v);
+    setTimeout(() => X.focus(), 60);
+  });
+}
+
+// ---- Ссылка в письме: куда ведёт на самом деле
+// Главная часть домена: «id.sber.ru» → «sber.ru», «x.gov.ru» — целиком
+const regDom = (h) => { const p = String(h).toLowerCase().replace(/\.$/, "").split("."), n = /^(co|com|net|org|gov|edu|ac|msk|spb)$/.test(p[p.length - 2] || "") && p.length > 2 ? 3 : 2; return p.slice(-n).join("."); };
+// Кого подделывают: слово в адресе, настоящие домены, имя
+const LNKB = [["sberbank", /^(sber|sberbank|sberbank-ast)\.(ru|com)$/, "Сбер"], ["gosuslugi", /^gosuslugi\.ru$/, "Госуслуги"], ["tinkoff", /^(tinkoff|tbank)\.ru$/, "Т-Банк"], ["alfabank", /^alfabank\.(ru|com)$/, "Альфа-Банк"],
+  ["wildberries", /^(wildberries|wb)\.(ru|by|kz)$/, "Wildberries"], ["paypal", /^paypal(objects)?\.(com|me)$/, "PayPal"], ["icloud", /^(icloud|apple)\.com$/, "Apple"], ["pochta", /^pochta\.ru$/, "Почта России"], ["vtb", /^vtb\.(ru|com)$/, "ВТБ"]];
+const LNKD = ["sberbank.ru", "gosuslugi.ru", "tinkoff.ru", "tbank.ru", "alfabank.ru", "wildberries.ru", "yandex.ru", "google.com", "microsoft.com", "paypal.com", "icloud.com", "pochta.ru", "nalog.ru"];
+// Причины не доверять ссылке; пусто — открываем сразу. m — письмо (адрес отправителя и проверка подписи)
+function linkWarn(url, text, m) {
+  let u; try { u = new URL(url); } catch (x) { return ["Адрес ссылки испорчен"]; }
+  const R = [], h = u.hostname.toLowerCase(), rd = regDom(h), own = (ME && ME.mdoms) || [];
+  if (own.some((d) => h === d || h.endsWith("." + d)) || h === location.hostname) return R;
+  const t = String(text || "").trim(), tm = /^(?:https?:\/\/)?((?:[a-zа-яё0-9-]+\.)+[a-zа-яё]{2,})(?::\d+)?(?:[\/?#]\S*)?$/i.exec(t);
+  if (tm) {
+    let td = tm[1]; try { td = new URL("http://" + td).hostname; } catch (x) { /* как есть */ }
+    const fd = regDom(String((m && m.fe) || "").split("@")[1] || ""), sure = m && m.auth && m.auth.dmarc === "pass";
+    // Рассылка подписанного отправителя показывает свой сайт, а ведёт через счётчик переходов — это не обман
+    if (regDom(td) !== rd && !(sure && regDom(td) === fd)) R.push("В письме написано «" + tm[1] + "», а ссылка ведёт на другой сайт");
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h[0] === "[") R.push("Вместо имени сайта — числовой адрес: так делают мошенники, чтобы скрыть, чей это сайт");
+  if (u.username || u.password) R.push("Перед настоящим адресом вписано «" + decodeURIComponent(u.username).slice(0, 40) + "» — это уловка, сайт другой");
+  if (/(^|\.)xn--/.test(h) && !/^xn--/.test(h.split(".").pop())) R.push("В имени сайта буквы из другого алфавита, похожие на латинские");
+  const b = LNKB.find((x) => h.replace(/-/g, "").includes(x[0]) && !x[1].test(rd));
+  if (b) R.push("В адресе есть «" + b[0] + "», но это не сайт «" + b[2] + "»");
+  else {
+    const near = own.concat(LNKD).find((d) => rd !== d && rd.length > 5 && (dNorm(rd) === dNorm(d) || (rd.length === d.length && [...rd].filter((c, i) => c !== d[i]).length === 1 && d.length > 7)));
+    if (near) R.push("Сайт «" + rd + "» похож на «" + near + "», но это другой сайт");
+  }
+  return R;
+}
+function safeLink(url, text, m) {
+  const R = linkWarn(url, text, m); if (!R.length) return openLink(url);
+  let h = "", rd = "", rest = ""; try { const u = new URL(url); h = u.hostname; rd = regDom(h); rest = (u.pathname + u.search).replace(/^\/$/, ""); } catch (x) { h = url; }
+  const pre = rd && h.endsWith(rd) ? h.slice(0, h.length - rd.length) : "", s = sheet('<div class="sfl"><span class="sfci w">' + ic("link") + "</span><h3>Ссылка может обмануть</h3>" +
+    '<div class="sfu"><small>На самом деле откроется</small><div class="sfd">' + e(pre) + "<b>" + e(rd || h) + "</b></div>" + (rest ? '<div class="sfp">' + e(rest.length > 90 ? rest.slice(0, 90) + "…" : rest) + "</div>" : "") + "</div>" +
+    '<ul class="sfr">' + R.map((x) => "<li>" + ic("ban") + "<span>" + e(x) + "</span></li>").join("") + "</ul>" +
+    '<p class="muted">Не вводите там пароль и данные карты. Нужен этот сайт — наберите его адрес сами.</p>' +
+    '<div class="btns"><button data-close>Не переходить</button><button class="sec" id="sfgo">Всё равно открыть</button></div></div>');
+  s.classList.add("askm"); hap("n", "warning");
+  s.querySelector("#sfgo").onclick = () => { s.close(); openLink(url); };
+}
+// Нажатия на ссылки в тексте письма без оформления
+function safeLinks(box, m) {
+  const f = (ev) => { if (ev.type === "auxclick" && ev.button !== 1) return; const a = ev.target.closest && ev.target.closest("a[href]"); if (!a || !/^https?:/i.test(a.href)) return; ev.preventDefault(); ev.stopPropagation(); safeLink(a.href, a.textContent, m); };
+  box.addEventListener("click", f); box.addEventListener("auxclick", f);
+}
+
+// ---- Опасные вложения. Списки — как в src/web/attach.sh: сервер смотрит и внутрь файла, здесь — только по имени
+const ATTX = /\.(exe|scr|com|pif|bat|cmd|msi|msix|msp|appx|js|jse|vbs|vbe|wsf|wsh|hta|ps1|psm1|jar|lnk|url|reg|cpl|dll|chm|apk|dmg|pkg|iso|img|vhd|vhdx|one|scf|sct|sh|run|deb|rpm)$/i,
+  ATTM = /\.(docm|dotm|xlsm|xltm|xlsb|xlam|pptm|potm|ppam|ppsm|sldm)$/i;
+const attBad = (n) => (ATTX.test(n || "") ? "exe" : ATTM.test(n || "") ? "macro" : "");
+const ATTW = {
+  exe: ["Это программа, а не документ", "Открыв её, вы запустите чужой код: так заражают компьютеры и крадут пароли. Банки, магазины и коллеги программы письмом не присылают."],
+  macro: ["Документ с макросами", "Внутри — маленькая программа, которая запустится, если нажать «Включить содержимое». Не нажимайте, если не ждали именно этот файл."],
+  page: ["Страница вместо документа", "Такие файлы часто показывают поддельный вход в почту или банк. Не вводите в них пароль."],
+  enc: ["Архив с паролем", "Антивирус не может заглянуть внутрь — поэтому вирусы так и прячут. Пароль в самом письме — верный признак обмана."],
+  inner: ["Внутри архива программа", "Документы не присылают программами. Не запускайте её, даже если имя похоже на документ."],
+};
+function attAsk(w, name) {
+  return new Promise((res) => {
+    const T = ATTW[w.k] || ATTW.exe; let v = false;
+    const s = sheet('<div class="sfl"><span class="sfci w">' + ic("clip") + "</span><h3>" + T[0] + "</h3>" + '<div class="sfu"><div class="sfd"><b>' + e(name || "файл") + "</b></div>" +
+      (w.hid ? '<div class="sfp">Имя обещает документ, но это программа</div>' : "") + (w.n && w.n.length ? '<div class="sfp">Внутри: ' + e(w.n.join(", ")) + "</div>" : "") + "</div>" +
+      '<p class="muted">' + T[1] + "</p>" + '<div class="btns"><button data-close>Не открывать</button><button class="sec" id="sfgo">Скачать на свой риск</button></div></div>');
+    s.classList.add("askm"); hap("n", "warning");
+    s.querySelector("#sfgo").onclick = () => { v = true; s.close(); }; s.onclose = () => res(v);
+  });
+}
+// Ответ myatt → посмотреть или скачать; об опасном сначала спросим
+async function attGo(x, a) {
+  if (x.w && !(await attAsk(x.w, a && a.name))) return;
+  if (canView(a) && !x.w) attView(x.url, a); else await saveFile(x.url, a ? a.name : "");
+}
+
+// ---- «Проверка безопасности» в админке
+const SECG = [["srv", "server", "Сервер"], ["acc", "lock", "Вход и доступ"], ["mail", "mail", "Почта"], ["bak", "cloud", "Бэкапы и обновления"]];
+const secP = (L) => { const w = { ok: 1, warn: 0.5, bad: 0 }; return L.length ? Math.round((L.reduce((a, x) => a + w[x.st], 0) / L.length) * 100) : 0; };
+async function secPage(r0) {
+  let r = r0 || (await call("adm_sec", {}));
+  const pg = page('<div class="secw"></div>', "Проверка безопасности"), B = pg.querySelector(".secw");
+  const load = async () => { r = await call("adm_sec", { force: true }); draw(); };
+  const draw = () => {
+    const L = r.items, bad = L.filter((x) => x.st === "bad").length, warn = L.filter((x) => x.st === "warn").length, p = secP(L), lv = bad ? "bad" : warn ? "warn" : "ok", C = 2 * Math.PI * 34;
+    B.innerHTML = '<div class="card sfhd c-' + lv + '"><div class="secr"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><circle class="rg" cx="40" cy="40" r="34" stroke-dasharray="' + ((C * p) / 100).toFixed(1) + " " + C.toFixed(1) + '"/></svg><b>' + p + "</b></div>" +
+      '<div class="t"><h2>' + (bad ? "Есть опасное: " + bad : warn ? "Можно усилить: " + warn : "Всё в порядке") + '</h2><div class="muted">' + (bad ? "Начните с красных пунктов — через них обычно и взламывают." : warn ? "Срочного нет. Жёлтые пункты сделают сервер крепче." : "Проверено пунктов: " + L.length) + "</div></div>" +
+      '<button type="button" class="sec" id="secre">' + ic("refresh") + "Проверить снова</button></div>" +
+      '<div class="secg">' + SECG.map((g) => {
+        const X = L.filter((x) => x.g === g[0]).sort((a, b) => "bad warn ok".indexOf(a.st) - "bad warn ok".indexOf(b.st)); if (!X.length) return "";
+        const it = (x) => '<div class="seci ' + x.st + '"><span class="secs">' + ic(x.st === "ok" ? "check" : x.st === "warn" ? "clock" : "ban") + '</span><div class="t"><b>' + e(x.t) + "</b>" + (x.d ? '<div class="muted">' + e(x.d) + "</div>" : "") + "</div>" +
+          (x.st !== "ok" && x.fix ? '<button type="button" data-sfx="' + e(x.k) + '">Исправить</button>' : x.st !== "ok" && x.go ? '<button type="button" class="sec" data-sgo="' + e(x.go) + '">' + (x.go === "changes" || x.go === "rules" ? "Показать" : "Открыть") + "</button>" : "") + "</div>";
+        const O = X.filter((x) => x.st === "ok"), N = X.filter((x) => x.st !== "ok");
+        return '<div class="card secc"><h2>' + ic(g[1]) + " " + g[2] + "</h2>" + N.map(it).join("") + (O.length ? N.length ? '<details class="seco"><summary>В порядке: ' + O.length + "</summary>" + O.map(it).join("") + "</details>" : O.map(it).join("") : "") +
+          (g[0] === "mail" ? segPref("Опасные вложения в письмах", "att", r.att, [["warn", "Предупреждать"], ["block", "Не открывать"]]) + '<p class="muted secn">Действует в панели. Почтовые программы на телефоне и компьютере скачивают вложения сами.</p>' : "") + "</div>"; }).join("") + "</div>";
+    B.querySelector("#secre").onclick = (ev) => { ev.currentTarget.disabled = true; hap("s"); load().catch(fail); };
+    B.querySelectorAll("[data-sfx]").forEach((b) => (b.onclick = async () => {
+      const x = L.find((y) => y.k === b.dataset.sfx);
+      if (x.k === "osupd") { pg.close(); return runJob("osupd").catch(fail); }
+      if (!(await ask("Исправить «" + x.t + "»? " + x.d, { ok: "Исправить", danger: false }))) return;
+      b.disabled = true;
+      try { toast((await call("adm_sec", { op: "fix", k: x.k })).message); } catch (y) { fail(y); }
+      load().catch(fail);
+    }));
+    B.querySelectorAll("[data-sgo]").forEach((b) => (b.onclick = () => { const g = b.dataset.sgo; hap("s");
+      if (g === "changes") return secChanges().catch(fail); if (g === "rules") return secRules().catch(fail);
+      pg.close(); if (g === "prof") { setMode(""); return go("prof"); } go(g); }));
+    B.querySelectorAll('[data-lkp="att"]').forEach((b) => (b.onclick = async () => { const v = b.dataset.v; if (v === r.att) return; try { toast((await call("adm_sec", { op: "att", mode: v })).message); r.att = v; draw(); } catch (y) { fail(y); } }));
+  };
+  draw();
+}
+const SCHI = { user: "user", pass: "key", key: "key", group: "user", sudoers: "shield", sshd: "sliders", unit: "server", cron: "clock", ssh: "lock" };
+async function secChanges() {
+  const L = (await call("adm_sec", { op: "changes" })).list;
+  sheet("<h3>Изменения на сервере</h3><p class=\"muted\">Что появилось или поменялось без панели JS Mail. Незнакомое — повод сменить пароли и ключи SSH.</p>" +
+    (L.length ? '<div class="secl">' + L.map((x) => '<div class="li"><span class="tic">' + ic(SCHI[x.k] || "shield") + '</span><div class="t"><div>' + e(x.t) + "</div><small class=\"muted\">" + ago(x.ts) + "</small></div></div>").join("") + "</div>" : empty("shield", "Изменений не было", "О новом сообщим в MAX.")));
+}
+async function secRules() {
+  const L = (await call("adm_sec", { op: "rules" })).list, T = { fwd: ["send", "Пересылка наружу"], hide: ["eye", "Прячет письма"], sieve: ["list", "Сценарий обработки"] };
+  const m = sheet("<h3>Пересылки и скрывающие правила</h3><p class=\"muted\">После взлома так тихо крадут письма. Уточните у владельца ящика, его ли это правило.</p>" +
+    (L.length ? '<div class="secl">' + L.map((x) => { const t = T[x.k] || T.hide; return '<button type="button" class="li" data-sbx="' + e(x.a) + '"><span class="tic">' + ic(t[0]) + '</span><div class="t"><b>' + e(x.a) + "</b><small class=\"muted\">" + t[1] + (x.to ? ": " + e(x.to) : "") + (x.k === "fwd" && !x.keep ? " · в ящике не остаются" : "") + "</small></div>" + ic("chev") + "</button>"; }).join("") + "</div>" : empty("mail", "Таких правил нет", "Появится новое — сообщим в MAX.")));
+  m.querySelectorAll("[data-sbx]").forEach((b) => (b.onclick = () => { m.close(); boxSheet(b.dataset.sbx); }));
+}
+// Строка-итог на странице «Защита»: оценка и сколько исправить, вся проверка — по нажатию
+function secLine(el, p) {
+  if (!el) return;
+  el.innerHTML = '<div class="card sfbn">' + SK.card(1) + "</div>";
+  p.then((r) => { if (!el.isConnected) return;
+    const L = r.items, N = L.filter((x) => x.st !== "ok").sort((a, b) => (a.st === "bad" ? 0 : 1) - (b.st === "bad" ? 0 : 1)), bad = N.filter((x) => x.st === "bad").length;
+    el.innerHTML = '<button type="button" class="card sfbn c-' + (bad ? "bad" : N.length ? "warn" : "ok") + '"><span class="secs">' + ic("shield") + '</span><div class="t"><b>Проверка безопасности</b><span>' + (N.length ? N.slice(0, 2).map((x) => e(x.t)).join(" · ") + (N.length > 2 ? " · ещё " + (N.length - 2) : "") : "Замечаний нет, пунктов: " + L.length) + '</span></div><em>' + (N.length ? "Исправить: " + N.length : "Открыть") + "</em>" + ic("chev") + "</button>";
+    el.querySelector("button").onclick = () => { hap("s"); secPage(r); };
+  }, () => el.remove());
+}
+
+// ---- «Защита копий от удаления» в «Бэкапах»
+async function lockCard(el) {
+  let r; try { r = await call("adm_sec", { op: "lock" }); } catch (x) { return el.remove(); }
+  if (!el.isConnected) return; if (!r.conf) return el.remove();
+  const on = r.days > 0, l = r.last, no = on && l && l.st === "fail";
+  el.innerHTML = '<div class="card secx c-' + (no ? "bad" : on ? "ok" : "warn") + '"><span class="secs">' + ic("lock") + '</span><div class="t"><h2>' + (no ? "Защита копий не продлилась" : on ? "Копии нельзя стереть" : "Копии можно стереть с сервера") + '</h2><div class="muted">' +
+    (no ? e(l.msg) : on ? "Удаление запрещено на " + r.days + " " + plural(r.days, "день", "дня", "дней") + (l && l.n ? " · защищено файлов: " + l.n + " · " + ago(l.ts) : " · защита ставится") : "Взломщик удалит и почту, и бэкапы. С защитой хранилище не даст стереть копии до срока — никому, даже вам.") + "</div></div>" +
+    '<div class="btns">' + (on ? '<button type="button" class="sec" id="lkoff">Выключить</button>' : '<button type="button" id="lkon">' + ic("lock") + "Включить защиту</button>") + "</div></div>";
+  const done = (x) => { toast(x.message); lockCard(el); };
+  if (on) el.querySelector("#lkoff").onclick = async () => { if (!(await ask("Больше не продлевать защиту? Уже поставленные запреты закончатся сами, раньше срока их не снять.", { ok: "Выключить", danger: true }))) return; try { done(await call("adm_sec", { op: "lock_off" })); } catch (y) { fail(y); } };
+  else el.querySelector("#lkon").onclick = () => {
+    let d = 30;
+    const m = sheet("<h3>" + ic("lock") + ' Защита копий</h3><p class="muted">Сколько дней бэкапы нельзя стереть. Чем дольше срок, тем позже можно заметить взлом и всё вернуть.</p><div class="seg fit" id="lkd">' + [14, 30, 60, 90].map((x) => '<button type="button" data-d="' + x + '"' + (x === d ? ' class="on"' : "") + ">" + x + "</button>").join("") + "</div>" +
+      '<ul class="sfr"><li>' + ic("cloud") + "<span>Хранилище должно уметь Object Lock. Yandex Object Storage умеет; ключу нужна роль storage.admin.</span></li><li>" + ic("disk") + "<span>Места уйдёт больше: удалённые файлы хранятся до конца срока.</span></li><li>" + ic("ban") + "<span>Отменить поставленный запрет нельзя, только дождаться срока.</span></li></ul>" +
+      '<div class="btns"><button id="lkgo">Включить</button></div>');
+    m.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { d = Number(b.dataset.d); hap("s"); m.querySelectorAll("[data-d]").forEach((y) => y.classList.toggle("on", y === b)); }));
+    m.querySelector("#lkgo").onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { const x = await call("adm_sec", { op: "lock_on", days: d }); m.close(); done(x); } catch (y) { fail(y); b.disabled = false; } };
+  };
+}
 // ---------- Сайт без MAX: вход паролем ящика, через MAX, регистрация
 async function pre(action, args) {
   let r, o;
@@ -24607,7 +25118,7 @@ async function maxLogin() {
   if (m.isConnected) { st.className = "rst bad"; st.textContent = "Время вышло — закройте и начните заново"; }
 }
 // Параметр запуска из ссылки max.ru/бот?startapp=…: m_ID — открыть письмо
-const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || (/^[A-Za-z0-9_-]{1,64}$/.test(new URLSearchParams(location.search).get("m") || "") ? "m_" + new URLSearchParams(location.search).get("m") : ""); } catch (x) { return ""; } })();
+const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || (/^[A-Za-z0-9_-]{1,64}$/.test(new URLSearchParams(location.search).get("m") || "") ? "m_" + new URLSearchParams(location.search).get("m") : new URLSearchParams(location.search).get("go") === "setup" ? "go_setup" : ""); } catch (x) { return ""; } })();
 // Администратор попросил новый пароль: на сайте, пока его не сменят, открыта только эта страница
 function mustPass() {
   if (!ME || !ME.pmust || !ME.web || ME.role === "admin" || PREVIEW) return false;
@@ -24623,6 +25134,9 @@ function mustPass() {
 async function boot(prefsP) {
   setWint(ME.wint);
   if (mustPass()) return;
+  // QR-код с «Подключения»: на телефоне сразу открывается эта страница, у администратора — его ящик
+  const toSetup = START === "go_setup" && ME.role !== "none";
+  if (toSetup) { if (ME.box && admMode()) MODE = ""; try { history.replaceState(null, "", location.pathname); } catch (x) { /* не важно */ } }
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? appName("Почта") : appName();
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
@@ -24642,6 +25156,7 @@ async function boot(prefsP) {
   // Кнопки новости в MAX: n_<новость> — открыть её, g_<новость>_<раздел> — сразу в раздел
   const nm = /^(?:n_([0-9a-f]{12})|g_(0|[0-9a-f]{12})_([a-z]{2,12}))$/.exec(START);
   if (nm && ME.box) { await go("my"); if (nm[1]) newsPage(nm[1]); else nwGo(nm[3], nm[2] === "0" ? "" : nm[2]); return; }
+  if (toSetup) return go("setup");
   if (START === "f_junk" && ME.box) {
     await go("my");
     const fj = await call("myfolders").then((r) => (r.folders.find((x) => x.role === "junk") || {}).id || "").catch(() => "");
@@ -25689,6 +26204,7 @@ declare -gA WEB_ACT=(
   [mywebout]="box write my"
   [mywebkill]="box write my"
   [mylogmap]="box read my"
+  [mydevs]="box read my"
   [myshared]="box read my"
   [mylinks]="box write my"
   [myboxes]="box read my"
@@ -25753,6 +26269,7 @@ declare -gA WEB_ACT=(
   [adm_trace]="admin read server quiet"
   [adm_ips]="admin write server"
   [adm_restore]="admin write server"
+  [adm_sec]="admin write server"
   [adm_logins]="admin read server quiet"
   [adm_mua]="admin write server"
   [adm_whatsnew]="admin read server quiet"
@@ -25856,9 +26373,11 @@ web_act_mail() {
       [[ "$at" =~ ^[A-Za-z0-9.+/-]{3,100}$ ]] || at="application/octet-stream"
       tf=$(mktemp)
       if ! mb_blob "$(mb_resolve "$box")" "$(jq -r '.blobId' <<<"$x")" "$an" "$at" >"$tf" 2>/dev/null || [[ ! -s "$tf" ]]; then rm -f "$tf"; werr "Не удалось скачать вложение"; return; fi
+      local aw; aw=$(att_scan "$tf" "$an"); jq -e 'type == "object"' >/dev/null 2>&1 <<<"$aw" || aw=null
+      if [[ "$aw" != null && "$(att_mode)" == block ]]; then rm -f "$tf"; jq -cn --argjson w "$aw" '{error: "Администратор запретил открывать такие вложения: файл может навредить компьютеру", w: $w}'; return; fi
       x=$(web_file_put "$an" "$at" <"$tf"); rm -f "$tf"
       [[ -n "$x" ]] || { werr "Не удалось подготовить файл"; return; }
-      jq -cn --arg u "$x" '{url: $u}' ;;
+      jq -cn --arg u "$x" --argjson w "$aw" '{url: $u} + (if $w then {w: $w} else {} end)' ;;
     myfolder)
       a=$(jq -r '.op // ""' <<<"$args")
       [[ "$a" =~ ^(add|ren|del|read|clear|info|back|auto)$ ]] || { werr "Неизвестное действие"; return; }
@@ -25892,6 +26411,7 @@ web_act_my() {
       if [[ "$(jq -r '.op // "list"' <<<"$args")" == list ]]; then jq -cn --argjson l "$(lc_pending "$box")" '{list: $l}'
       else lc_answer "$(jq -r '.c // "" | tostring' <<<"$args")" "$(jq -r '.op | tostring' <<<"$args")" "$box" "$(jq -r '.ip // ""' <<<"$q")"; fi ;;
     myboxes) web_myboxes "$box" "$role" ;;
+    mydevs) wc_get "$box" devs 120 || web_devs "$box" | wc_put "$box" devs ;;
     mylogmap) wc_get "$box" logmap 600 || web_logmap "$box" | wc_put "$box" logmap ;;
     mylinks) web_links "$box" "$args" "$(jq -r 'if (.wbox // "") != "" then "b:" + (.wbox | ascii_downcase) else (.uid // "" | tostring) end' <<<"$q")" "$role" ;;
     myshared) wc_get "$box" shared 60 || jq -cn --argjson l "$(jq -cn --argjson s "$(sh_member_of "$box")" --argjson o "$(bl_json "$box")" '$o + $s')" --argjson al "$(mb_alias_addrs "$(mb_resolve "$box")" | jq -R . | jq -sc .)" '{list: $l, al: $al}' | wc_put "$box" shared ;;
@@ -25984,6 +26504,9 @@ web_act_my() {
           t="$u" ;;
         android)
           t=$(printf 'Почта %s\nСервер: %s\nЛогин: %s\nIMAP: 993, SSL/TLS\nSMTP: 465, SSL/TLS' "$box" "$MAIL_HOSTNAME" "$box") ;;
+        site)
+          # «Подключение» на телефоне: обычная ссылка на панель, без паролей и ключей — войти всё равно нужно
+          u="$(web_url)?go=setup"; t="$u" ;;
         vcard)
           local fn="${nm:-${box%@*}}"; fn="${fn//\\/}"; fn="${fn//;/\\;}"; fn="${fn//,/\\,}"
           t=$(printf 'BEGIN:VCARD\nVERSION:3.0\nFN:%s\nEMAIL;TYPE=INTERNET:%s\nEND:VCARD' "$fn" "$box") ;;
@@ -26117,7 +26640,9 @@ web_act_boxes() {
       if [[ "$(jq -r '.op // ""' <<<"$args")" == del && "$(jq -r '.addr // "" | ascii_downcase' <<<"$args")" == "${box,,}" && -n "$box" ]]; then
         werr "Это ваш собственный ящик — его удаляют из консоли: js-mail mailbox del"; return
       fi
-      web_mb "$args" ;;
+      web_mb "$args"
+      # Пересылку поставил сам администратор — тревоги о ней не нужно
+      if [[ "$(jq -r '.op // ""' <<<"$args")" == fwd ]]; then ( exec 7>&-; mrule_known "$(jq -r '.addr // ""' <<<"$args")" ) </dev/null >/dev/null 2>&1 & fi ;;
     adm_shared) web_shared "$args" ;;
     adm_sigtpl) web_sigtpl "$args" ;;
     adm_domq) web_domq "$args" ;;
@@ -26230,6 +26755,7 @@ web_act_server() {
     adm_ips) web_ips "$args" ;;
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
+    adm_sec) web_sec "$args" ;;
     adm_logins) web_logins "$args" ;;
     adm_mua) web_mua "$args" ;;
     adm_whatsnew) web_whatsnew ;;
@@ -26504,7 +27030,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
   [[ "$act" != adm_news || ( -n "$what" && " img log " != *" $what "* ) ]] || return 0
   [[ "$act" != adm_mb || " info logins " != *" $what "* ]] || return 0
   # Просмотр (без op, st, get) — не действие
-  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|big|ips|restore|dadm|tpl|webhost|av)$ || ! "$what" =~ ^(st|get|status|snaps)?$ ]] || return 0
+  [[ ! "$act" =~ ^adm_(monitor|status|shared|sigtpl|brand|queue|big|ips|restore|dadm|tpl|webhost|av|sec)$ || ! "$what" =~ ^(st|get|status|snaps|changes|rules|lock)?$ ]] || return 0
   det=$(jq -r '[.addr, .a, .domain, .dom, .mode, .act, .t, .code, .cont, .member, .op] | map(select(. != null and . != "") | tostring) | join(" · ") | .[0:120]' <<<"$args")
   who=$(jq -r '(.name // "") as $n | (.wbox // "") as $w | if $n != "" then $n elif $w != "" then $w else "MAX " + (.uid // "?" | tostring) end' <<<"$1")
   ( umask 077; printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "${who//$'\t'/ }" "$act${what:+:$what}" "${det//$'\t'/ }" >>"$ADM_LOG" )
@@ -26514,7 +27040,7 @@ adm_log_req() { # ЗАПРОС ОТВЕТ
 }
 # Критичные правки в панели — сразу сообщением в MAX: если вход в панель украден, это сигнал раньше, чем заметят последствия.
 # Не больше шести сообщений за 10 минут (импорт или удаление списком — одна тревога, а не лавина)
-ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate "
+ADM_CRIT=" adm_dadm:set adm_dadm:del adm_ips:allow adm_webhost:set adm_webhost:off adm_userdel adm_mb:del adm_bulk:del adm_restore:start adm_dkim:activate adm_sec:lock_off "
 adm_critical_notify() { # КТО ДЕЙСТВИЕ ПОДРОБНОСТИ
   local f="$BASE_DIR/adm-notify" now n
   [[ "$ADM_CRIT" == *" $2 "* ]] || return 0
@@ -26535,6 +27061,8 @@ adm_log_text() { # ДЕЙСТВИЕ → по-русски
     adm_news:sched) echo "запланирована новость" ;; adm_news:unsched) echo "отменена запланированная новость" ;; adm_news:add) echo "опубликована новость" ;; adm_news:edit) echo "изменена новость" ;; adm_news:del) echo "удалена новость" ;; adm_news:*) echo "новость: ${1#adm_news:}" ;; adm_invadd) echo "создано приглашение" ;; adm_invdel) echo "удалено приглашение" ;;
     adm_linkme) echo "привязан свой ящик" ;; adm_unlink) echo "отвязан пользователь MAX" ;; adm_userdel) echo "удалён пользователь MAX вместе с ящиками" ;; adm_job) echo "запущена задача" ;;
     adm_bot) echo "действие в боте" ;; adm_restart) echo "перезапущен контейнер" ;; adm_shared) echo "изменён общий ящик" ;; adm_sigtpl) echo "изменён шаблон подписи" ;; adm_monitor) echo "настроен сторож" ;; adm_status) echo "изменена страница состояния" ;; adm_domq) echo "изменены размеры ящиков домена" ;; adm_queue:retry) echo "повторена отправка из очереди" ;; adm_queue:del) echo "убрано письмо из очереди" ;;
+    adm_sec:fix) echo "исправлен пункт проверки безопасности" ;; adm_sec:att) echo "изменена защита от опасных вложений" ;;
+    adm_sec:lock_on) echo "включена защита копий от удаления" ;; adm_sec:lock_off) echo "выключена защита копий от удаления" ;;
     adm_big:set) echo "изменён предел больших файлов" ;;
     adm_mua*) echo "указана почтовая программа" ;;
     adm_ips:unban) echo "разблокирован IP" ;; adm_ips:block) echo "заблокирован IP" ;; adm_ips:allow) echo "добавлен свой IP" ;; adm_ips:unallow) echo "убран свой IP" ;;
@@ -26702,6 +27230,10 @@ web_api() { # ЗАПРОС [ПОЛЯ]
     admin) [[ "$role" == "admin" ]] || dadm_ok "$act" "$args" || { werr "Только для администратора"; return; } ;;
     box) [[ -n "$box" ]] || { werr "Ящик не привязан"; return; } ;;
   esac
+  # Опасное действие: код из приложения администратора, даже если панель уже открыта
+  if [[ "$act" == adm_* ]] && step2_need "$act" "$args"; then
+    step2_ok "$own" "$(if [[ -n "$wbox" ]]; then echo "w:$wbox:$wiat"; else echo "m:$uid"; fi)" "$(jq -r '.code2 // "" | tostring' <<<"$args")" || return 0
+  fi
   "web_act_${WEB_A[2]}"
 }
 
@@ -27082,6 +27614,152 @@ web_box_more() { # АДРЕС [own — сам пользователь: ещё �
        logins: $l, apps: $ap, cal: $cal, atts: $atts}'
 }
 
+# ---- Опасные вложения -------------------------------------------------------------
+# Программа, скрипт, ярлык, документ с макросами, страница-ловушка, архив с паролем (антивирус в него не заглянет) или
+# с программой внутри. Смотрим не только на имя: программа, переименованная в «счёт.pdf», тоже видна.
+# Тот же список расширений — в мини-приложении (38-safe.js): там предупреждение видно сразу, здесь — решает сервер
+ATT_EXE='exe|scr|com|pif|bat|cmd|msi|msix|msp|appx|js|jse|vbs|vbe|wsf|wsh|hta|ps1|psm1|jar|lnk|url|reg|cpl|dll|chm|apk|dmg|pkg|iso|img|vhd|vhdx|one|scf|sct|sh|run|deb|rpm'
+ATT_MACRO='docm|dotm|xlsm|xltm|xlsb|xlam|pptm|potm|ppam|ppsm|sldm'
+att_scan() { # ФАЙЛ ИМЯ → {k: exe|macro|page|enc|inner, n: [имена внутри]} или пусто
+  local ext="${2##*.}" mg
+  ext="${ext,,}"; ext="${ext//[^a-z0-9]/}"
+  mg=$(head -c 4 "$1" | od -An -tx1 | tr -d ' \n')
+  if [[ "$ext" =~ ^($ATT_EXE)$ || "$mg" == 4d5a* || "$mg" == 7f454c46 ]]; then
+    jq -cn --argjson h "$( [[ "$ext" =~ ^($ATT_EXE)$ ]] && echo false || echo true)" '{k: "exe", n: [], hid: $h}'
+  elif [[ "$ext" =~ ^($ATT_MACRO)$ ]]; then echo '{"k":"macro","n":[]}'
+  elif [[ "$ext" =~ ^(html|htm|shtml|xhtml|svg|mht|mhtml)$ ]]; then echo '{"k":"page","n":[]}'
+  elif [[ "$ext" =~ ^(zip|rar|7z)$ || "$mg" =~ ^(52617221|377abcaf)$ ]]; then
+    ATT_BAD="\\.($ATT_EXE|$ATT_MACRO)\$" timeout 10 python3 -c "$ATT_PY" "$1" 2>/dev/null || true
+  fi
+}
+read -r -d '' ATT_PY <<'PY' || true
+import json, lzma, os, re, struct, sys, zipfile
+f = sys.argv[1]
+bad = re.compile(os.environ["ATT_BAD"], re.I)
+AES = b"\x06\xf1\x07\x01"
+
+
+def out(enc, names):
+    n = [x.replace("\\", "/").rsplit("/", 1)[-1][:80] for x in names if bad.search(x)][:5]
+    if enc:
+        print(json.dumps({"k": "enc", "n": n}, ensure_ascii=False))
+    elif n:
+        print(json.dumps({"k": "inner", "n": n}, ensure_ascii=False))
+    sys.exit(0)
+
+
+def vint(b, p):
+    r = s = 0
+    while True:
+        c = b[p]
+        p += 1
+        r |= (c & 127) << s
+        s += 7
+        if c < 128:
+            return r, p
+
+
+def rar5(b):
+    p, enc, names = 8, False, []
+    while p + 7 < len(b) and len(names) < 5000:
+        size, q = vint(b, p + 4)
+        end = q + size
+        t, q = vint(b, q)
+        fl, q = vint(b, q)
+        ex = data = 0
+        if fl & 1:
+            ex, q = vint(b, q)
+        if fl & 2:
+            data, q = vint(b, q)
+        if t == 4:
+            return True, names
+        if t == 5:
+            break
+        if t == 2:
+            ff, q = vint(b, q)
+            _, q = vint(b, q)
+            _, q = vint(b, q)
+            q += (4 if ff & 2 else 0) + (4 if ff & 4 else 0)
+            _, q = vint(b, q)
+            _, q = vint(b, q)
+            n, q = vint(b, q)
+            names.append(b[q:q + n].decode("utf-8", "replace"))
+            q += n
+            while ex and q < end:
+                n, q = vint(b, q)
+                k, _ = vint(b, q)
+                enc = enc or k == 1
+                q += n
+        p = end + data
+    return enc, names
+
+
+def rar4(b):
+    p, enc, names = 7, False, []
+    while p + 7 <= len(b) and len(names) < 5000:
+        t, fl, size = struct.unpack("<BHH", b[p + 2:p + 7])
+        if size < 7:
+            break
+        if t == 0x73 and fl & 0x80:
+            return True, names
+        add = struct.unpack("<I", b[p + 7:p + 11])[0] if fl & 0x8000 or t == 0x74 else 0
+        if t == 0x74:
+            enc = enc or bool(fl & 4)
+            n = struct.unpack("<H", b[p + 26:p + 28])[0]
+            o = p + 32 + (8 if fl & 0x100 else 0)
+            names.append(b[o:o + n].split(b"\0")[0].decode("utf-8", "replace"))
+        if t == 0x7B:
+            break
+        p += size + add
+    return enc, names
+
+
+def sevenz(b):
+    off, size = struct.unpack("<QQ", b[12:28])
+    h = b[32 + off:32 + off + size]
+    if AES in h:
+        return True, []
+    if h[:1] == b"\x17":
+        # Оглавление сжато LZMA: свойства — 5 байт после кода 03 01 01, начало данных — в самом начале описания
+        i = h.find(b"\x03\x01\x01\x05")
+        if i < 0:
+            return False, []
+        pr = h[i + 4:i + 9]
+
+        def num(p):
+            c = h[p]
+            p += 1
+            m, v = 0x80, 0
+            for k in range(8):
+                if not c & m:
+                    return v | ((c & (m - 1)) << (8 * k)), p
+                v |= h[p] << (8 * k)
+                p += 1
+                m >>= 1
+            return v, p
+        pos, _ = num(2)
+        j = h.find(b"\x0c", i)
+        n, _ = num(j + 1)
+        lc = pr[0]
+        flt = {"id": lzma.FILTER_LZMA1, "dict_size": max(4096, struct.unpack("<I", pr[1:])[0]), "lc": lc % 9, "lp": lc // 9 % 5, "pb": lc // 45}
+        h = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[flt]).decompress(b[32 + pos:], n)
+    return AES in h, re.findall(r"[^\0]{1,200}", h.decode("utf-16-le", "ignore")) + re.findall(r"[^\0]{1,200}", h[1:].decode("utf-16-le", "ignore"))
+
+
+with open(f, "rb") as x:
+    b = x.read()
+try:
+    if b[:8] == b"Rar!\x1a\x07\x01\x00":
+        out(*rar5(b))
+    if b[:7] == b"Rar!\x1a\x07\x00":
+        out(*rar4(b))
+    if b[:6] == b"7z\xbc\xaf\x27\x1c":
+        out(*sevenz(b))
+    z = zipfile.ZipFile(f).infolist()
+    out(any(i.flag_bits & 1 for i in z), [i.filename for i in z])
+except (IndexError, struct.error, zipfile.BadZipFile, lzma.LZMAError, ValueError, MemoryError):
+    sys.exit(0)
+PY
 # ---- Мини-приложение: письма, папки, устройства, QR-коды ящика -------------------
 qr_svg() { command -v qrencode >/dev/null 2>&1 || return 1; qrencode -t SVG -m 1 -l M --rle -o - "$1" 2>/dev/null; }
 
@@ -29135,6 +29813,38 @@ totp_verify() { # ЯЩИК КОД
   totp_save "$1" "$sec"$'\t'on$'\t'"${last:-0}"$'\t'"$bk"
   printf '%s резервный код второго фактора: %s\n' "$(date -Is)" "${1,,}" >>"$BASE_DIR/web-logins.log"
 }
+# ---- Код из приложения перед опасным действием ----
+# Открытую панель мог занять чужой человек: украденный вход, незаблокированный компьютер. Поэтому удаление, чужие пароли,
+# отключение защиты и откат просят код ещё раз. Верный код действует 10 минут и только для этого входа.
+STEP2_FILE="$BASE_DIR/step2-ok"   # отпечаток входа \t до какого времени
+step2_need() { # ДЕЙСТВИЕ АРГУМЕНТЫ
+  local op
+  case "$1" in
+    adm_pass|adm_userdel) return 0 ;;
+    adm_mb|adm_bulk|adm_shared|adm_dadm|adm_restore|adm_sec)
+      op=$(jq -r '.op // "" | tostring' <<<"$2")
+      [[ " adm_mb:del adm_mb:tfa_off adm_mb:app_add adm_mb:fwd adm_bulk:del adm_shared:del adm_dadm:set adm_restore:start adm_sec:lock_off " == *" $1:$op "* ]] ;;
+    adm_job) [[ "$(jq -r '.job // "" | tostring' <<<"$2")" =~ ^(selfrollback|rollback|reboot|wmrc|wmnc)$ ]] ;;
+    adm_bot) [[ "$(jq -r '.p // "" | tostring' <<<"$2")" =~ ^(e/)?do:[0-9]+:(mbdel|mbren|mbpass|ncpass|rollback|selfrollback|reboot|wmrc|wmnc|restore)(:|$) ]] ;;
+    adm_botwait) [[ "$(jq -r '.kind // "" | tostring' <<<"$2")" =~ ^(fwd|mbren)$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+step2_ok() { # ЯЩИК ВХОД КОД — 0: можно; иначе ответ панели уже напечатан
+  local k now
+  # Второго фактора нет — спросить нечего (об этом говорит «Проверка безопасности»)
+  [[ -n "$1" ]] && totp_on "$1" || return 0
+  k=$(printf '%s' "$2" | sha256sum | cut -c1-24); now=$(date +%s)
+  if [[ -r "$STEP2_FILE" ]] && awk -F'\t' -v k="$k" -v t="$now" '$1 == k && $2 > t { f = 1 } END { exit !f }' "$STEP2_FILE"; then return 0; fi
+  if [[ -z "$3" ]]; then jq -cn '{error: "Подтвердите действие кодом из приложения", code2: true}'; return 1; fi
+  if (( $(link_fails "s2:${1,,}") >= 5 )); then werr "Слишком много неверных кодов — попробуйте через час"; return 1; fi
+  if ! totp_verify "$1" "${3:0:20}"; then
+    link_fail_add "s2:${1,,}" "$1"
+    (( $(link_fails "s2:${1,,}") < 5 )) || notify "$(mx_msg "🚨" "Пять неверных кодов в панели" "📮 $(h "$1")" "Кто-то открыл панель и пытается выполнить опасное действие. Если это не вы — смените пароль администратора и нажмите «Выйти везде» в «Профиле».")" >/dev/null 2>&1 || true
+    jq -cn '{error: "Код не подошёл — введите свежий", code2: true, bad: true}'; return 1
+  fi
+  ( umask 077; { awk -F'\t' -v t="$now" '$2 > t' "$STEP2_FILE" 2>/dev/null; printf '%s\t%s\n' "$k" "$(( now + 600 ))"; } >"$STEP2_FILE.tmp" ) && mv -f "$STEP2_FILE.tmp" "$STEP2_FILE"
+}
 totp_left() { totp_line "$1" | cut -f4 | tr ',' '\n' | grep -c . || true; }
 totp_off() { rm -f "$(totp_file "$1")"; }
 # Ящик администратора (привязан в MAX к uid из MAX_ADMINS)
@@ -29238,6 +29948,42 @@ web_secure() { # ДЕЙСТВИЕ ЯЩИК ARGS
   esac
 }
 
+# «Мои устройства»: последний вход по каждому паролю устройства (журнал за 3 дня) и какими программами пишут.
+# В журнале Stalwart номер ящика и номер пароля — числа, в JMAP — те же номера буквами (stid)
+web_devs() { # ЯЩИК
+  local id rows="" ip cc o geo info="" mu
+  local -a dip=()
+  id=$(mb_resolve "$1")
+  [[ -n "$id" ]] || { werr "Ящика нет"; return; }
+  auth72_load
+  rows=$(awk 'index($0, "\"Authenticated with app password\"") {
+        l = ""; ip = ""; u = ""; p = ""
+        if (match($0, /listenerId = "[^"]*"/)) l = substr($0, RSTART + 14, RLENGTH - 15)
+        q = $0; gsub(/"([^"\\]|\\.)*"/, "\"\"", q)
+        if (match(q, /remoteIp = [0-9A-Fa-f:.]+/)) ip = substr(q, RSTART + 11, RLENGTH - 11)
+        if (match(q, /accountId = [0-9]+/)) u = substr(q, RSTART + 12, RLENGTH - 12)
+        if (match(q, /, id = [0-9]+/)) p = substr(q, RSTART + 7, RLENGTH - 7)
+        if (u == "" || p == "") next
+        k = u "\t" p; if ($1 > T[k]) { T[k] = $1; R[k] = ip "\t" l }
+      } END { for (k in T) print substr(T[k], 1, 19) "Z\t" k "\t" R[k] }' "$BASE_DIR/auth72.cache" 2>/dev/null \
+    | jq -rRn --arg id "$id" "$JQ_STID"' inputs | split("\t") | select((.[1] | tonumber | stid) == $id) | .[2] |= (tonumber | stid) | [.[0], .[2], .[3], .[4]] | @tsv' 2>/dev/null) || rows=""
+  mapfile -t dip < <(cut -f3 <<<"$rows" | awk 'NF && !s[$0]++' | while read -r ip; do ip_private "$ip" || echo "$ip"; done | head -n 12)
+  if (( ${#dip[@]} )); then
+    geo=$(geo_lookup "${dip[@]}"); ip_org_fill "${dip[@]}" || true
+    for ip in "${dip[@]}"; do
+      cc=""; o=""
+      IFS=$'\t' read -r _ cc _ _ o < <(awk -F'\t' -v ip="$ip" '$1 == ip { print; exit }' <<<"$geo") || true
+      [[ "$cc" != - ]] || cc=""; [[ -n "$o" && "$o" != - ]] || o=$(ip_org_get "$ip" || true)
+      info+="$ip"$'\t'"$cc"$'\t'"$o"$'\n'
+    done
+  fi
+  mu=$(mua_load "$1" 2>/dev/null) || mu='{}'
+  jq -cn --arg r "$rows" --arg i "$info" --arg a "${1,,}" --argjson m "${mu:-{\}}" '
+    def tab: split("\n") | map(select(length > 0) | split("\t"));
+    ($i | tab | map({key: .[0], value: {cc: .[1], org: .[2]}}) | from_entries) as $I
+    | {apps: ($r | tab | map({key: .[1], value: ({ts: (.[0] | fromdateiso8601? // 0), ip: .[2], via: (.[3] // "")} + ($I[.[2]] // {}))}) | from_entries),
+       mua: [($m[$a].l // [])[] | select(.k != "web")]}'
+}
 # «Откуда входили за месяц» для владельца ящика: почтовые программы и сайт, по провайдерам.
 # Источник — последний вход с каждого IP за 30 дней ($AUTH_IPS); провайдер — по обратной записи IP.
 web_logmap() { # ЯЩИК
@@ -29258,7 +30004,7 @@ web_logmap() { # ЯЩИК
   done
   rm -rf "$tmp"
   jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {ip: .[0], ts: (.[1] | tonumber? // 0), org: (.[2] // "")})
-    | group_by(.org) | map({org: .[0].org, n: length, last: (map(.ts) | max), ips: (sort_by(-.ts) | map(.ip) | .[0:3])}) | sort_by(-.last) | {list: ., n: (map(.n) | add // 0)}' <<<"$lmr"
+    | group_by(.org) | map({org: .[0].org, n: length, last: (map(.ts) | max), ips: (sort_by(-.ts) | map(.ip))}) | sort_by(-.last) | {list: ., n: (map(.n) | add // 0)}' <<<"$lmr"
 }
 # ---- Общие ящики (info@, sales@): группа Stalwart ----
 # Письма на адрес группы лежат в её собственном ящике; каждый участник видит его вторым ящиком:
@@ -32504,6 +33250,426 @@ recent_logins_msg() { # то же для сообщения бота: строк
   (( in == 0 )) || printf '⚙️ Сам сервер (панель и проверки) — ×%s\n' "$in"
 }
 
+# ============================================================================
+# Сторож сервера: что изменилось без ведома администратора
+# ============================================================================
+# Раз в 5 минут (cron) сравнивает с прошлым разом то, что взломщик меняет первым делом: пользователей системы и их пароли,
+# права sudo, ключи SSH, задания cron и службы; и смотрит входы по SSH с незнакомых сетей. Новое — одним сообщением в MAX.
+# Первый запуск только запоминает, как есть. Сами пароли и ключи не хранятся — лишь отпечатки.
+SYSW_DIR="$BASE_DIR/sys-watch"
+SYSW_LOG="$SYSW_DIR/log"      # время \t вид \t текст — для «Проверки безопасности»
+SYSW_SSH="$SYSW_DIR/ssh"      # пользователь \t сеть — откуда уже входили
+
+# Свои файлы (js-mail-*) меняются при обновлениях: в них следим только за чужими строками
+sysw_own() { [[ "${1##*/}" == js-mail* ]]; }
+sysw_foreign() { # ФАЙЛ — строки, которых js-mail не пишет: команды мимо наших программ
+  # Перенаправление в журнал — не команда: убираем, чтобы «&» и «;» в остатке значили именно вторую команду
+  sed -nE '/^(Exec[A-Za-z]*=|[*@0-9])/ { s#[[:space:]]*>>?[[:space:]]*(/var/log/js-mail-[a-z]+\.log|/dev/null)([[:space:]]+2>&1)?[[:space:]]*$##; p }' "$1" 2>/dev/null \
+    | grep -vE '^Exec[A-Za-z]*=[-+!@]*((/usr/bin/flock|/usr/bin/env|/usr/bin/bash|/bin/bash) )?(-n [^ ]+ )?(/usr/local/s?bin/js-mail|/opt/js-mail/|/usr/bin/docker )[^;&|`$]*$' \
+    | grep -vE '^[*@0-9][^a-z]*(reboot )?root (sleep [0-9]+; )?/usr/local/bin/js-mail [^;&|`$]*$' || true
+}
+sysw_hash() { sha256sum | cut -c1-16; }
+sysw_snapshot() { # → «вид \t имя \t отпечаток», по строке на объект
+  local u _ uid home sh f n l h
+  while IFS=: read -r u _ uid _ _ home sh; do
+    if [[ "$uid" == 0 || ! "$sh" =~ (nologin|false|sync)$ ]]; then printf 'user\t%s\t%s:%s\n' "$u" "$uid" "$sh"; fi
+    # Ключи — и у служебных пользователей: туда их и прячут
+    for f in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2" "/etc/ssh/authorized_keys/$u"; do
+      [[ -s "$f" ]] || continue
+      while IFS= read -r l; do
+        [[ -n "$l" ]] && printf 'key\t%s\t%s\n' "$u" "$l"
+      done < <(ssh-keygen -lf "$f" 2>/dev/null | awk '{ c = ""; for (i = 3; i < NF; i++) c = c (c == "" ? "" : " ") $i; print $2 " " c }')
+    done
+  done </etc/passwd
+  awk -F: '$2 !~ /^[!*]/ { print $1 "\t" $2 }' /etc/shadow 2>/dev/null \
+    | while IFS=$'\t' read -r u h; do printf 'pass\t%s\t%s\n' "$u" "$(printf '%s' "$h" | sysw_hash)"; done
+  for n in sudo wheel docker; do
+    getent group "$n" 2>/dev/null | cut -d: -f4 | tr ',' '\n' | while IFS= read -r u; do [[ -z "$u" ]] || printf 'group\t%s\t%s\n' "$u" "$n"; done
+  done
+  while IFS= read -r f; do
+    [[ -f "$f" && ! -L "$f" ]] || continue
+    if sysw_own "$f"; then
+      l=$(sysw_foreign "$f")
+      [[ -n "$l" ]] || continue
+      h=$(sysw_hash <<<"$l")
+    else h=$(sysw_hash <"$f"); fi
+    case "$f" in
+      /etc/sudoers*) n=sudoers ;; /etc/ssh/*) n=sshd ;; /etc/systemd/*) n=unit ;; *) n=cron ;;
+    esac
+    printf '%s\t%s\t%s\n' "$n" "$f" "$h"
+  done < <(compgen -G '/etc/sudoers'; compgen -G '/etc/sudoers.d/*'; compgen -G '/etc/ssh/sshd_config'; compgen -G '/etc/ssh/sshd_config.d/*'
+           compgen -G '/etc/systemd/system/*.service'; compgen -G '/etc/systemd/system/*.timer'; compgen -G '/etc/systemd/system/*.d/*.conf'
+           compgen -G '/etc/crontab'; compgen -G '/etc/cron.*/*'; compgen -G '/var/spool/cron/crontabs/*')
+}
+# Файл изменил сам Debian при обновлении: он из пакета и совпадает с тем, что в пакете
+sysw_pkg_ok() {
+  local p m
+  p=$(dpkg -S "$1" 2>/dev/null | head -n 1); p="${p%%: *}"; p="${p%%,*}"
+  [[ -n "$p" ]] || return 1
+  m=$(md5sum <"$1" 2>/dev/null | cut -d' ' -f1)
+  dpkg-query -W -f='${Conffiles}\n' "$p" 2>/dev/null | awk -v f="$1" -v m="$m" '$1 == f && $2 == m { ok = 1 } END { exit !ok }'
+}
+sysw_text() { # +|- ВИД ИМЯ ЗНАЧЕНИЕ ИЗМЕНИЛОСЬ(1) → по-русски; пусто — не сообщать
+  local s="$1" k="$2" n="$3" v="$4" ch="${5:-}"
+  case "$s$k" in
+    +user) if [[ -n "$ch" ]]; then echo "Изменён пользователь системы $n (номер и оболочка: $v)"
+           elif [[ "$v" == 0:* ]]; then echo "Новый пользователь с полными правами root: $n"; else echo "Новый пользователь системы: $n"; fi ;;
+    -user) [[ -n "$ch" ]] || echo "Удалён пользователь системы: $n" ;;
+    +pass) if [[ -n "$ch" ]]; then echo "Сменён пароль пользователя $n"; else echo "Пользователю $n задан пароль"; fi ;;
+    +key)  echo "Новый ключ SSH у $n: ${v#* } (${v%% *})" ;;
+    -key)  echo "Удалён ключ SSH у $n: ${v#* }" ;;
+    +group) echo "$n теперь в группе $v — это права администратора" ;;
+    -group) echo "$n больше не в группе $v" ;;
+    +sudoers) echo "$( [[ -n "$ch" ]] && echo "Изменены" || echo "Новые") права sudo: $n" ;;
+    +sshd) echo "$( [[ -n "$ch" ]] && echo "Изменены" || echo "Новые") настройки SSH: $n" ;;
+    +unit) echo "$( [[ -n "$ch" ]] && echo "Изменена" || echo "Новая") служба: $n" ;;
+    +cron) echo "$( [[ -n "$ch" ]] && echo "Изменено" || echo "Новое") задание по расписанию: $n" ;;
+    -sudoers|-cron|-unit|-sshd) [[ -n "$ch" ]] || echo "Удалён файл: $n" ;;
+  esac
+}
+# Входы по SSH с незнакомой сети: строки «пользователь \t сеть \t IP \t способ \t время»
+sysw_ssh_new() { # С_КАКОГО_ВРЕМЕНИ
+  journalctl -t sshd -t sshd-session --since "@$1" -o short-unix --no-pager 2>/dev/null \
+    | awk '/: Accepted / { for (i = 1; i <= NF; i++) if ($i == "Accepted") { print $(i + 3) "\t" $(i + 5) "\t" $(i + 1) "\t" int($1); break } }' \
+    | while IFS=$'\t' read -r u ip how ts; do
+        [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || continue
+        printf '%s\t%s\t%s\t%s\t%s\n' "$u" "$(ip_net "$ip")" "$ip" "$how" "$ts"
+      done
+}
+do_sys_watch() (
+  set +e +o pipefail
+  local now first=0 since s k n v ch t u net ip how ts cc org
+  local -a L=()
+  mkdir -p "$SYSW_DIR"; chmod 700 "$SYSW_DIR"; umask 077
+  exec 9>"$SYSW_DIR/lock"; flock -n 9 || return 0
+  now=$(date +%s)
+  sysw_snapshot | LC_ALL=C sort -u >"$SYSW_DIR/new"
+  [[ -s "$SYSW_DIR/new" ]] || return 0
+  [[ -s "$SYSW_DIR/state" ]] || first=1
+  if (( first )); then
+    sysw_ssh_new $(( now - 30 * 86400 )) | cut -f1,2 | sort -u >"$SYSW_SSH"
+  else
+    while IFS=$'\t' read -r s k n v; do
+      ch=""
+      # Одна и та же строка и пропала, и появилась — это изменение, а не новый объект
+      if [[ "$k" != key && "$k" != group ]]; then
+        if [[ "$s" == + ]]; then grep -q "^$k"$'\t'"$n"$'\t' < <(LC_ALL=C comm -23 "$SYSW_DIR/state" "$SYSW_DIR/new" | grep -F "$k"$'\t'"$n"$'\t') && ch=1
+        else grep -qF "$k"$'\t'"$n"$'\t' "$SYSW_DIR/new" && ch=1; fi
+      fi
+      [[ "$s" != + || "$n" != /* ]] || ! sysw_pkg_ok "$n" || continue
+      # Файл убрал сам Debian вместе с пакетом или js-mail — не тревога
+      [[ "$s" != - || "$k" != unit ]] || continue
+      t=$(sysw_text "$s" "$k" "$n" "$v" "$ch")
+      [[ -n "$t" ]] || continue
+      L+=("$t"); printf '%s\t%s\t%s\n' "$now" "$k" "$t" >>"$SYSW_LOG"
+    done < <(LC_ALL=C comm -13 "$SYSW_DIR/state" "$SYSW_DIR/new" | sed 's/^/+\t/'; LC_ALL=C comm -23 "$SYSW_DIR/state" "$SYSW_DIR/new" | sed 's/^/-\t/')
+    since=$(cat "$SYSW_DIR/ssh-since" 2>/dev/null); [[ "$since" =~ ^[0-9]+$ ]] || since=$(( now - 3600 ))
+    while IFS=$'\t' read -r u net ip how ts; do
+      ! grep -qxF -- "$u"$'\t'"$net" "$SYSW_SSH" 2>/dev/null || continue
+      printf '%s\t%s\n' "$u" "$net" >>"$SYSW_SSH"
+      cc=""; org=""
+      if ! ip_private "$ip"; then cc=$(ip_country "$ip"); org=$(ip_org "$ip"); fi
+      t="Вход по SSH с нового адреса: $u · $ip$(ip_private "$ip" && echo " · локальная сеть")${cc:+ · $(cc_name "$cc")}${org:+ · $org} · $( [[ "$how" == publickey ]] && echo "по ключу" || echo "по паролю") в $(date -d "@$ts" +%H:%M)"
+      L+=("$t"); printf '%s\tssh\t%s\n' "$ts" "$t" >>"$SYSW_LOG"
+    done < <(sysw_ssh_new "$since")
+  fi
+  echo "$now" >"$SYSW_DIR/ssh-since"
+  mv -f "$SYSW_DIR/new" "$SYSW_DIR/state"
+  if [[ -s "$SYSW_LOG" ]] && (( $(wc -l <"$SYSW_LOG") > 400 )); then tail -n 300 "$SYSW_LOG" >"$SYSW_LOG.t" && mv -f "$SYSW_LOG.t" "$SYSW_LOG"; fi
+  (( ${#L[@]} )) || return 0
+  local -a M=()
+  for t in "${L[@]:0:8}"; do M+=("▫️ $(h "$t")"); done
+  (( ${#L[@]} <= 8 )) || M+=("…и ещё $(( ${#L[@]} - 8 ))")
+  notify "$(mx_msg "🚨" "Изменения на сервере" "${M[@]}" "" "Это вы или ваш администратор — ничего делать не нужно. Если нет — смените пароли и ключи SSH, проверьте «Защиту».")" \
+    "$(kb "$(kb_row "🛡 Защита|sec:guard" "🏠 Панель|menu")")"
+)
+
+# ---- Тихая кража писем ---------------------------------------------------------
+# Украв пароль, взломщик ставит в ящике пересылку на свой адрес или правило, которое прячет письма (например, из банка).
+# Пароль потом сменят, а правило останется. Раз в полчаса смотрим правила всех ящиков, кем бы они ни были созданы:
+# панелью, веб-почтой или почтовой программой. Новое опасное — в MAX администратору и владельцу.
+MRULE_STATE="$BASE_DIR/mail-rules-seen"   # ящик \t отпечаток
+MRULE_JSON="$BASE_DIR/mail-rules.json"    # [{a, k: fwd|hide|sieve, to, keep, name}] — для «Проверки безопасности»
+# Опасные правила ящика: пересылка наружу, удаление, перенос в корзину или спам, «прочитано» с переносом
+# shellcheck disable=SC2016  # переменные jq
+JQ_MRULE='def risky($a; $doms; $mb; $pfx): (.name // "") as $n | (.actions // {}) as $x
+    | (($x.redirect.addresses // {}) | keys | map(select((split("@") | last | ascii_downcase) as $d | $doms | index($d) | not))) as $ext
+    | ([($x.moveTo // {}) | keys[] as $k | $mb[$k] // ""]) as $to
+    | if (.isEnabled == false) then empty
+      elif ($ext | length) > 0 then {a: $a, k: "fwd", to: ($ext | join(", ")), keep: ($x.redirect.keepCopy == true), name: $n}
+      elif $n == ($pfx + " from block") then empty
+      elif ($x.discard // false) == true or (($x.reject // null) != null and $x.reject != false) then {a: $a, k: "hide", to: "удаляет", name: $n}
+      elif any($to[]; . == "trash" or . == "junk") then {a: $a, k: "hide", to: (if any($to[]; . == "trash") then "в корзину" else "в спам" end), name: $n}
+      elif (($x.moveTo // {}) | length) > 0 and (($x.addKeywords // {})["$seen"] // false) then {a: $a, k: "hide", to: "прочитано и в папку", name: $n}
+      else empty end;'
+mrule_scan() { # → JSON-массив опасных правил всех ящиков; код 1 — сервер не ответил
+  local acc doms out="" r q i JMAP_USING="$JMAP_USING"
+  local -a ids=()
+  acc=$(st_acc_list id,emailAddress,@type | jq -sc '[.[] | select(."@type" == "User" and (.emailAddress // "") != "") | {key: .id, value: (.emailAddress | ascii_downcase)}] | from_entries') || return 1
+  mapfile -t ids < <(jq -r 'keys[]' <<<"$acc")
+  (( ${#ids[@]} )) || return 1
+  doms=$(mail_domains | tr '[:upper:]' '[:lower:]' | jq -Rsc 'split("\n") | map(select(length > 0))')
+  JMAP_USING=$(jq -c '. + ["urn:ietf:params:jmap:sieve"] | unique' <<<"$JMAP_USING")
+  # По четыре ящика в запросе (три вызова на ящик; больше 16 вызовов сервер не берёт)
+  for (( i = 0; i < ${#ids[@]}; i += 4 )); do
+    q=$(printf '%s\n' "${ids[@]:i:4}" | jq -Rc '[., inputs] | [.[] as $i | ["x:MailRule/get", {accountId: $i}, ($i + ":r")], ["Mailbox/get", {accountId: $i, properties: ["role"]}, ($i + ":m")], ["SieveScript/get", {accountId: $i}, ($i + ":s")]]')
+    r=$(jm "$q" 2>/dev/null) || return 1
+    out+=$(jq -c --argjson A "$acc" --argjson D "$doms" --arg p "$RULE_PFX" "$JQ_MRULE"'
+      (reduce .methodResponses[] as $m ({}; .[$m[2]] = ($m[1].list // []))) as $R
+      | [$R | keys[] | select(endswith(":r")) | rtrimstr(":r")][] as $i | $A[$i] as $a
+      | ($R[$i + ":m"] | map({key: .id, value: (.role // "")}) | from_entries) as $mb
+      | ($R[$i + ":r"][] | risky($a; $D; $mb; $p)),
+        # Автоответчик Stalwart тоже хранит сценарием «vacation» — он не опасен
+        ($R[$i + ":s"][] | select(.isActive == true and ((.name // "") | ascii_downcase | test("^vacation$") | not)) | {a: $a, k: "sieve", to: "", name: (.name // ""), b: (.blobId // "")})' <<<"$r")$'\n' || return 1
+  done
+  jq -sc 'unique | sort_by(.a, .k)' <<<"$out"
+}
+mrule_key() { jq -r '.[] | .a + "\t" + ([.k, .to, .name, (.keep | tostring), (.b // "")] | join("|") | gsub("[\n\t\u001f]"; " "))'; }
+mrule_known() { # ЯЩИК — администратор сам настроил пересылку: запомнить без тревоги
+  [[ -f "$MRULE_STATE" ]] || return 0
+  local l; l=$(mrule_scan) || return 0
+  mrule_key <<<"$l" | awk -F'\t' -v a="${1,,}" '$1 == a' >>"$MRULE_STATE"
+}
+mrule_watch() {
+  local l first=0 a k to keep name t sig
+  st_has_auth && container_running stalwart-mail || return 0
+  l=$(mrule_scan) || return 0
+  ( umask 077; printf '%s\n' "$l" >"$MRULE_JSON.tmp" ) && mv -f "$MRULE_JSON.tmp" "$MRULE_JSON"
+  [[ -f "$MRULE_STATE" ]] || first=1
+  ( umask 077; touch "$MRULE_STATE" )
+  if (( ! first )); then
+    local n=0 rest=""
+    while IFS=$'\x1f' read -r a k to keep name sig; do
+      [[ -n "$a" ]] && ! grep -qxF -- "$a"$'\t'"$sig" "$MRULE_STATE" || continue
+      n=$(( n + 1 ))
+      # Больше пяти сразу — остальные одним сообщением ниже
+      if (( n > 5 )); then rest+="${rest:+, }$a"; continue; fi
+      case "$k" in
+        fwd)   t="↪️ Письма уходят на <b>$(h "$to")</b>$( [[ "$keep" == true ]] || echo " — в ящике они не остаются")" ;;
+        hide)  t="🙈 Правило прячет письма ($(h "$to"))${name:+: $(h "$name")}" ;;
+        *)     t="📜 Включён сценарий обработки писем${name:+: $(h "$name")}" ;;
+      esac
+      notify "$(mx_msg "🚨" "$( [[ "$k" == fwd ]] && echo "В ящике новая пересылка наружу" || echo "В ящике новое правило, скрывающее письма")" "📮 <b>$(h "$a")</b>" "$t" "" \
+        "Так тихо крадут почту после взлома. Если пользователь этого не делал — уберите правило и смените пароль ящика.")" \
+        "$(kb "$(kb_row "📮 Открыть ящик|mb:$a" "🔐 Новый пароль|ask:mbpass:$a")")"
+      mu_tell "$a" "$(mx_msg "🔔" "$( [[ "$k" == fwd ]] && echo "Включена пересылка ваших писем" || echo "Новое правило в вашем ящике")" "📮 $(h "$(nolink "$a")")" "$t" "" \
+        "Если это не вы — уберите правило в «Профиле» и сразу смените пароль.")"
+    done < <(jq -r '.[] | [.a, .k, .to, (.keep | tostring), .name, ([.k, .to, .name, (.keep | tostring), (.b // "")] | join("|"))] | map(gsub("[\\n\\t\u001f]"; " ")) | join("\u001f")' <<<"$l")
+    [[ -z "$rest" ]] || notify "$(mx_msg "🚨" "Новые пересылки и скрывающие правила ещё в ящиках: $(( n - 5 ))" "$(h "${rest:0:1500}")" "Список — в панели: «Защита» → «Проверка безопасности».")"
+  fi
+  mrule_key <<<"$l" | tr -d '\r' | ( umask 077; cat >"$MRULE_STATE" )
+}
+# ============================================================================
+# Проверка безопасности сервера: что не так и кнопка «Исправить»
+# ============================================================================
+# Только чтение; исправляет sec_fix по ключу пункта. Уровни: ok, warn (стоит сделать), bad (опасно).
+# Группы: srv — сервер, acc — вход и доступ, mail — почта, bak — бэкапы и обновления
+SEC_CACHE="$BASE_DIR/sec-audit.json"
+
+sec_secret_files() { # файлы с паролями и ключами, доступные посторонним пользователям системы
+  local -a d=()
+  local x
+  for x in "$BASE_DIR" "$STALWART_DIR/etc" "$NPM_DIR/data" "$RC_DIR/config"; do [[ ! -d "$x" ]] || d+=("$x"); done
+  (( ${#d[@]} )) || return 0
+  # Открыт сам файл и все папки над ним: закрытая папка уже не пускает
+  find "${d[@]}" -maxdepth 2 -type f \( -name '*.env' -o -name '*.key' -o -name '*.pem' -o -name 'config.json' -o -name 'database.sqlite' -o -name 'compose.yaml' \) -perm /o+r 2>/dev/null \
+    | while IFS= read -r x; do
+        local p="${x%/*}" open=1
+        while [[ -n "$p" ]]; do [[ -n "$(find "$p" -maxdepth 0 -perm -o+x 2>/dev/null)" ]] || { open=0; break; }; p="${p%/*}"; done
+        (( ! open )) || printf '%s\n' "$x"
+      done | head -n 20
+}
+sec_ports() { # порты, открытые программами не из JS Mail: «порт программа»
+  local want
+  want=" $(ssh_ports) $(public_tcp_ports) $(public_udp_ports) 22 68 546 $PUBLIC_CONTAINER_PORTS "
+  ss -Hltunp 2>/dev/null | awk '{
+      a = $5; p = a; sub(/.*:/, "", p); sub(/:[^:]*$/, "", a)
+      if (a ~ /^(127\.|\[::1\]|\[fe80)/ || a ~ /%lo$/) next
+      n = "?"; if (match($0, /\(\("[^"]+"/)) n = substr($0, RSTART + 3, RLENGTH - 4)
+      print p " " n }' | sort -un | while read -r p n; do
+    [[ "$want" != *" $p "* ]] || continue
+    # Порт контейнера: снаружи его закрывает js-mail-docker-fw
+    if [[ "$n" == docker-proxy ]]; then ! docker_firewall_active || continue; n=$(docker ps --filter "publish=$p" --format '{{.Names}}' 2>/dev/null | head -n 1); n="${n:-Docker}"; fi
+    printf '%s %s\n' "$p" "$n"
+  done
+}
+sec_run() { # → {ts, items: [{k, g, st, t, d, fix, go}]}
+  local out="" x n l sshd pr pa u a
+  local -a adm=() no2=()
+  si() { # КЛЮЧ ГРУППА УРОВЕНЬ ЗАГОЛОВОК ПОЯСНЕНИЕ [fix] [экран]
+    printf -v x '%s\037%s\037%s\037%s\037%s\037%s\037%s' "$1" "$2" "$3" "$4" "${5//$'\n'/ }" "${6:-}" "${7:-}"; out+="$x"$'\n'
+  }
+  # --- Сервер
+  l=$(sec_ports)
+  if command -v ufw >/dev/null 2>&1 && grep -q '^Status: active' < <(LC_ALL=C ufw status 2>/dev/null); then si fw srv ok "Брандмауэр включён" "Снаружи открыты только нужные порты."
+  else si fw srv bad "Брандмауэр выключен" "Снаружи доступны все программы сервера. Исправление откроет порты почты и SSH и закроет остальные${l:+, в том числе: $(awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $1, $2 }' <<<"$l")}." fix; fi
+  if docker_firewall_active; then si dfw srv ok "Порты контейнеров закрыты" "К контейнерам снаружи доступны только порты почты и сайтов."
+  else si dfw srv bad "Порты контейнеров не закрыты" "Docker открывает порты в обход брандмауэра. Исправление вернёт защиту." fix; fi
+  if [[ -z "$l" ]]; then si ports srv ok "Лишних открытых портов нет" "Все порты, которые слушает сервер, нужны почте."
+  else si ports srv warn "Есть посторонние программы с открытыми портами: $(grep -c . <<<"$l")" "$(awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $1, $2 }' <<<"$l"). Не нужны — остановите их. Ставили сами — всё в порядке."; fi
+  if systemctl is-active --quiet fail2ban 2>/dev/null && fail2ban-client status sshd >/dev/null 2>&1; then si f2b srv ok "Подбор пароля SSH блокируется" "Fail2ban закрывает доступ после пяти ошибок."
+  else si f2b srv bad "Подбор пароля SSH не блокируется" "Fail2ban не работает или не следит за SSH." fix; fi
+  sshd=$(sshd -T 2>/dev/null | tr '[:upper:]' '[:lower:]')
+  if [[ -n "$sshd" ]]; then
+    pr=$(awk '$1 == "permitrootlogin" { print $2; exit }' <<<"$sshd"); pa=$(awk '$1 == "passwordauthentication" { print $2; exit }' <<<"$sshd")
+    if [[ "$(awk '$1 == "permitemptypasswords" { print $2; exit }' <<<"$sshd")" == yes ]]; then si sshe srv bad "SSH пускает без пароля" "Разрешён вход пользователей с пустым паролем (PermitEmptyPasswords yes)." fix; fi
+    if [[ "$pr" == yes && "$pa" == yes ]]; then
+      if sec_other_login; then si sshr srv warn "root входит по SSH с паролем" "Имя root знают все, остаётся подобрать пароль. Исправление запретит root вход по паролю: заходите своим пользователем и выполняйте su или sudo, вход root по ключу останется." fix
+      else si sshr srv warn "root входит по SSH с паролем" "Имя root знают все, остаётся подобрать пароль. Сначала заведите на сервере своего пользователя с паролем: adduser ИМЯ, затем usermod -aG sudo ИМЯ."; fi
+    else si sshr srv ok "root по паролю через SSH не входит" "Для входа нужен другой пользователь или ключ."; fi
+  fi
+  u=$(awk -F: '$3 == 0 && $1 != "root" { print $1 }' /etc/passwd | paste -sd, -)
+  if [[ -n "$u" ]]; then si uid0 srv bad "Есть второй root: $u" "Пользователь с номером 0 имеет полные права. Если вы его не создавали — сервер взломан."; else si uid0 srv ok "Полные права только у root" "Других пользователей с номером 0 нет."; fi
+  u=$(awk -F: '$2 == "" { print $1 }' /etc/shadow 2>/dev/null | paste -sd, -)
+  [[ -z "$u" ]] || si nopw srv bad "Пользователи без пароля: $u" "Войти может кто угодно. Задайте пароль: passwd ИМЯ."
+  l=$(sec_secret_files)
+  if [[ -z "$l" ]]; then si perm srv ok "Файлы с паролями закрыты" "Их читает только root."
+  else si perm srv bad "Файлы с паролями доступны всем: $(grep -c . <<<"$l")" "$(head -n 3 <<<"$l" | paste -sd, - | sed 's/,/, /g'). Исправление оставит доступ владельцу и группе." fix; fi
+  # --- Обновления
+  if [[ "$(systemctl is-enabled unattended-upgrades 2>/dev/null)" == enabled && "$(apt-config dump APT::Periodic::Unattended-Upgrade 2>/dev/null)" == *'"1"'* ]]; then si auto bak ok "Debian ставит исправления сам" "Обновления безопасности приходят каждую ночь."
+  else si auto bak warn "Автообновления Debian выключены" "Исправления безопасности не ставятся сами." fix; fi
+  n=$(jq -r '.sec // 0' "$OS_UPD_CACHE" 2>/dev/null); [[ "$n" =~ ^[0-9]+$ ]] || n=0
+  if (( n > 0 )); then si osupd bak warn "Ждут исправления безопасности: $n" "Обычно ставятся ночью; можно сейчас — почта не останавливается." fix; else si osupd bak ok "Исправления безопасности стоят" "Обновлений безопасности для Debian нет."; fi
+  l=$(newer_version 2>/dev/null || true)
+  if [[ -n "$l" ]]; then si jsm bak warn "Вышла JS Mail $l" "У вас $JS_VERSION. Обновление ставится, только если подпись автора верна." "" c_upd; else si jsm bak ok "JS Mail свежая" "Версия $JS_VERSION. Обновления проверяются по подписи автора."; fi
+  # --- Бэкапы
+  if ! s3_configured; then si bak bak bad "Бэкапов нет" "После поломки диска или взлома письма не вернуть. Настройте хранилище: js-mail backup-setup." "" c_backup
+  else
+    x=$(cat "$BASE_DIR/last-backup" 2>/dev/null); [[ "$x" =~ ^[0-9]+$ ]] || x=0
+    if (( $(date +%s) - x < 2 * 86400 )); then si bak bak ok "Бэкап свежий" "Последний — $(date -d "@$x" '+%d.%m %H:%M')."; else si bak bak bad "Бэкап давно не делался" "Последний — $( (( x )) && date -d "@$x" '+%d.%m.%Y' || echo "неизвестно когда")." "" c_backup; fi
+    n=$(block_days)
+    if (( n > 0 )) && [[ "$(jq -r '.st // ""' "$BLOCK_STATE" 2>/dev/null)" == fail ]]; then si lock bak bad "Копии не защищены от удаления" "Защита включена, но не продлилась: $(jq -r '.msg // ""' "$BLOCK_STATE" 2>/dev/null)" "" c_backup
+    elif (( n > 0 )); then si lock bak ok "Бэкапы нельзя стереть" "Копии защищены на $n $(plural "$n" день дня дней), даже если сервер взломают."
+    else si lock bak warn "Бэкапы можно стереть с сервера" "Взломщик удалит и почту, и копии. Включите защиту копий в «Бэкапах»." "" c_backup; fi
+  fi
+  # --- Вход и доступ
+  for u in $MAX_ADMINS; do
+    a=$(mu_addr "$u" 2>/dev/null) || a=""
+    [[ -n "$a" ]] || continue
+    adm+=("$a"); totp_on "$a" || no2+=("$a")
+  done
+  if (( ${#adm[@]} == 0 )); then si adm2 acc warn "У администратора нет своего ящика" "Второй фактор включается в профиле ящика — привяжите себе ящик в разделе «Ящики»." "" boxes
+  elif (( ${#no2[@]} )); then si adm2 acc bad "Администраторы без второго фактора: ${#no2[@]}" "$(printf '%s, ' "${no2[@]}" | sed 's/, $//'). Один украденный пароль откроет всю почту. Включается в «Профиле»." "" prof
+  else si adm2 acc ok "У администраторов включён второй фактор" "Опасные действия в панели тоже просят код из приложения."; fi
+  l=$(cut -f1 "$DADM_FILE" 2>/dev/null | sort -u)
+  if [[ -n "$l" ]]; then
+    n=0; x=""
+    while IFS= read -r a; do [[ -n "$a" ]] || continue; totp_on "$a" || { n=$(( n + 1 )); x+="${x:+, }$a"; }; done <<<"$l"
+    if (( n )); then si dadm acc warn "Помощники без второго фактора: $n" "$x. Попросите включить его в «Профиле»." "" c_access; else si dadm acc ok "У помощников включён второй фактор" ""; fi
+  fi
+  n=0; x=""
+  if [[ -s "$SYSW_LOG" ]]; then n=$(awk -F'\t' -v t=$(( $(date +%s) - 7 * 86400 )) '$1 >= t' "$SYSW_LOG" | wc -l); fi
+  if (( n )); then si chg acc warn "Изменения на сервере за неделю: $n" "Новые пользователи, ключи, задания, входы по SSH. Посмотрите, ваши ли они." "" changes
+  elif [[ -s "$SYSW_DIR/state" ]]; then si chg acc ok "Сервер под наблюдением" "Новые пользователи, ключи SSH, задания и входы с незнакомых адресов сразу придут в MAX."; fi
+  # --- Почта
+  if [[ -r "$MRULE_JSON" ]]; then
+    n=$(jq 'length' "$MRULE_JSON" 2>/dev/null); [[ "$n" =~ ^[0-9]+$ ]] || n=0
+    if (( n )); then si fwd mail warn "Правил, уводящих или прячущих письма: $n" "Проверьте, что их поставили сами владельцы ящиков." "" rules; else si fwd mail ok "Письма никуда не уходят тайно" "Нет пересылок наружу и правил, которые прячут письма."; fi
+  fi
+  if [[ "$(att_mode)" == block ]]; then si att mail ok "Опасные вложения запрещены" "Программы и скрипты из писем в панели не открываются."; else si att mail ok "Об опасных вложениях предупреждаем" "Перед программой, скриптом или архивом с паролем панель спросит ещё раз."; fi
+  printf '%s' "$out" | jq -Rnc --arg t "$(date +%s)" --arg am "$(att_mode)" '{ts: ($t | tonumber), att: $am, items: [inputs | split("\u001f") | {k: .[0], g: .[1], st: .[2], t: .[3], d: .[4], fix: (.[5] == "fix"), go: .[6]}]}'
+}
+# Есть ли кому войти по SSH, кроме root: обычный пользователь с паролем или ключом
+sec_other_login() {
+  local u h
+  while IFS=: read -r u _ _ _ _ h _; do
+    [[ -s "$h/.ssh/authorized_keys" ]] && return 0
+    awk -F: -v u="$u" '$1 == u && $2 !~ /^[!*]/ && $2 != "" { f = 1 } END { exit !f }' /etc/shadow && return 0
+  done < <(awk -F: '$3 >= 1000 && $3 < 65000 && $7 !~ /(nologin|false)$/' /etc/passwd)
+  return 1
+}
+sec_sshd_set() { # ПАРАМЕТР ЗНАЧЕНИЕ — своим файлом; настройки не прошли проверку — вернуть как было
+  local f=/etc/ssh/sshd_config.d/00-js-mail.conf old=""
+  mkdir -p /etc/ssh/sshd_config.d
+  # Свой файл читается, только если основной его подключает
+  grep -qiE '^[[:space:]]*Include[[:space:]].*sshd_config\.d' /etc/ssh/sshd_config || { echo "в /etc/ssh/sshd_config нет строки Include — измените $1 в нём сами"; return 1; }
+  [[ ! -f "$f" ]] || old=$(<"$f")
+  { echo "# Создано js-mail"; grep -viE "^(#|$1[[:space:]])" <<<"$old" | grep . || true; echo "$1 $2"; } >"$f.tmp" && mv -f "$f.tmp" "$f"; chmod 644 "$f"
+  if ! sshd -t 2>/dev/null; then
+    if [[ -n "$old" ]]; then printf '%s\n' "$old" >"$f"; else rm -f "$f"; fi
+    echo "SSH не принял настройку — оставлено как было"; return 1
+  fi
+  systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || { echo "настройка записана, но SSH не перечитал её: systemctl reload ssh"; return 1; }
+}
+sec_fix() { # КЛЮЧ — текст итога в stdout, код 1 — не вышло
+  local out l f
+  case "$1" in
+    fw)   # Сначала разрешаем SSH и почту, потом включаем: иначе можно отрезать себя от сервера
+          command -v ufw >/dev/null 2>&1 || apt_install ufw >/dev/null 2>&1 || { echo "Не удалось поставить ufw"; return 1; }
+          ( setup_firewall ) >/dev/null 2>&1
+          grep -q '^Status: active' < <(LC_ALL=C ufw status 2>/dev/null) || { echo "ufw не включился"; return 1; }
+          echo "Брандмауэр включён" ;;
+    dfw)  ( setup_docker_firewall ) >/dev/null 2>&1; docker_firewall_active || { echo "Правила не применились: journalctl -u js-mail-docker-fw"; return 1; }; echo "Порты контейнеров закрыты" ;;
+    f2b)  ( setup_fail2ban ) >/dev/null 2>&1; sleep 2; fail2ban-client status sshd >/dev/null 2>&1 || { echo "Fail2ban не запустился: journalctl -u fail2ban"; return 1; }; echo "Fail2ban следит за SSH" ;;
+    sshe) out=$(sec_sshd_set PermitEmptyPasswords no) || { echo "$out"; return 1; }; echo "Вход без пароля запрещён" ;;
+    sshr) sec_other_login || { echo "Сначала заведите пользователя, которым будете входить"; return 1; }
+          out=$(sec_sshd_set PermitRootLogin prohibit-password) || { echo "$out"; return 1; }
+          echo "root больше не входит по паролю. Входите своим пользователем, затем su" ;;
+    perm) l=$(sec_secret_files); while IFS= read -r f; do [[ -z "$f" ]] || chmod o-rwx "$f"; done <<<"$l"
+          [[ -z "$(sec_secret_files)" ]] || { echo "Права изменились не у всех файлов"; return 1; }; echo "Файлы с паролями закрыты" ;;
+    auto) ( setup_auto_updates ) >/dev/null 2>&1; systemctl enable unattended-upgrades >/dev/null 2>&1; echo "Автообновления Debian включены" ;;
+    *) echo "Этот пункт исправляется вручную"; return 1 ;;
+  esac
+}
+
+# Опасные вложения в панели: warn — предупреждать (обычно), block — не открывать
+att_mode() { local v=""; read -r v 2>/dev/null <"$BASE_DIR/att-mode" || true; [[ "$v" == block ]] || v=warn; printf '%s' "$v"; }
+
+# Панель: {op: status|fix|att|changes|rules|lock_on|lock_off, …}
+web_sec() {
+  local op k out d
+  op=$(jq -r '.op // "status"' <<<"$1")
+  case "$op" in
+    status) # проверка идёт секунду-другую — две минуты отдаём готовое
+      if [[ "$(jq -r '.force // false' <<<"$1")" == true || ! -s "$SEC_CACHE" || -n "$(find "$SEC_CACHE" -mmin +2 2>/dev/null)" ]]; then
+        out=$(sec_run 2>/dev/null)
+        jq -e '.items | length > 5' >/dev/null 2>&1 <<<"$out" || { werr "Проверка не удалась — подробности: js-mail security"; return; }
+        ( umask 077; printf '%s\n' "$out" >"$SEC_CACHE.tmp" ) && mv -f "$SEC_CACHE.tmp" "$SEC_CACHE"
+      fi
+      cat "$SEC_CACHE" ;;
+    fix)
+      k=$(jq -r '.k // ""' <<<"$1"); [[ "$k" =~ ^[a-z0-9]{2,8}$ ]] || { werr "Неизвестный пункт"; return; }
+      rm -f "$SEC_CACHE"
+      out=$(sec_fix "$k" 2>/dev/null) || { werr "$(tail -n 1 <<<"$out")"; return; }
+      jq -cn --arg m "$(tail -n 1 <<<"$out")" '{ok: true, message: $m}' ;;
+    att)
+      k=$(jq -r '.mode // ""' <<<"$1"); [[ "$k" == warn || "$k" == block ]] || { werr "Неизвестный режим"; return; }
+      printf '%s\n' "$k" >"$BASE_DIR/att-mode"; rm -f "$SEC_CACHE"
+      jq -cn --arg k "$k" '{ok: true, message: (if $k == "block" then "Опасные вложения больше не открываются" else "Перед опасным вложением будет предупреждение" end)}' ;;
+    changes)
+      { [[ -s "$SYSW_LOG" ]] && tail -n 100 "$SYSW_LOG"; } | jq -Rnc '[inputs | split("\t") | {ts: (.[0] | tonumber? // 0), k: .[1], t: .[2]}] | reverse | {list: .}' ;;
+    rules) jq -c '{list: .}' "$MRULE_JSON" 2>/dev/null || jq -cn '{list: []}' ;;
+    lock)
+      s3_configured || { jq -cn '{conf: false}'; return; }
+      jq -cn --arg d "$(block_days)" --argjson s "$(cat "$BLOCK_STATE" 2>/dev/null || echo null)" '{conf: true, days: ($d | tonumber), last: $s}' ;;
+    lock_on)
+      s3_configured || { werr "Сначала настройте бэкапы"; return; }
+      d=$(jq -r '.days // 30 | tostring' <<<"$1"); [[ "$d" =~ ^(14|30|60|90)$ ]] || { werr "Срок — 14, 30, 60 или 90 дней"; return; }
+      out=$(block_on "$d") || { werr "Не включилось: $out"; return; }
+      rm -f "$SEC_CACHE"
+      # Продление обходит все файлы копий — в фоне, панель не ждёт
+      setsid "$LINK_PATH" backup-lock status </dev/null >/dev/null 2>&1 &
+      jq -cn --arg d "$d" '{ok: true, message: "Защита включена: копии за \($d) дн. стереть нельзя"}' ;;
+    lock_off)
+      ( do_backup_lock off ) >/dev/null 2>&1; rm -f "$SEC_CACHE"
+      jq -cn '{ok: true, message: "Защита больше не продлевается. Уже поставленные запреты закончатся сами"}' ;;
+    *) werr "Неизвестное действие" ;;
+  esac
+}
+do_security() { # js-mail security [fix КЛЮЧ]
+  require_root
+  local out
+  if [[ "${1:-}" == fix ]]; then
+    out=$(sec_fix "${2:-}") || die "$(tail -n 1 <<<"$out")"; rm -f "$SEC_CACHE"; ok "$(tail -n 1 <<<"$out")"; return 0
+  fi
+  log "Проверяю безопасность…"
+  out=$(set +e +o pipefail; sec_run)
+  local k st t d fx
+  while IFS=$'\x1f' read -r k st t d fx; do
+    case "$st" in ok) printf '   %s✔%s %s\n' "$C_G" "$C_0" "$t" ;; warn) printf '   %s⚠%s %s\n' "$C_Y" "$C_0" "$t" ;; *) printf '   %s✖%s %s\n' "$C_R" "$C_0" "$t" ;; esac
+    if [[ "$st" != ok ]]; then note "  $d"; [[ "$fx" != true || "$k" == osupd ]] || note "  Исправить: js-mail security fix $k"; fi
+  done < <(jq -r '.items[] | [.k, .st, .t, .d, (.fix | tostring)] | join("\u001f")' <<<"$out")
+}
 # ---- Обучение спам-фильтра --------------------------------------------------
 spam_learn_status() {
   local r sp hm need
@@ -36031,6 +37197,8 @@ do_backup() (
     --keep-weekly "$BACKUP_KEEP_WEEKLY" --keep-monthly "$BACKUP_KEEP_MONTHLY" --prune >/dev/null \
     || warn "Не удалось удалить старые копии (проверьте право на удаление в бакете)."
 
+  block_protect || true
+
   local added total sid
   added=$(jq -r '.data_added // 0' <<<"$summary" | numfmt --to=iec)
   total=$(jq -r '.total_bytes_processed // 0' <<<"$summary" | numfmt --to=iec)
@@ -36161,6 +37329,348 @@ drill_tell() {
     notify "$(mx_msg "🚨" "Репетиция восстановления НЕ пройдена" "$(h "$msg")" "" "🔁 Повторить: <code>js-mail restore-drill</code>")"
   fi
 }
+# ============================================================================
+# Защита копий от удаления (S3 Object Lock)
+# ============================================================================
+# Взломанный сервер знает ключи хранилища и может стереть бэкапы. Поэтому у каждого файла бэкапа ставится
+# запрет на удаление (режим COMPLIANCE): до срока его не снимет никто, даже с ключом сервера.
+# Как устроено:
+#   — в бакете включаются версии и Object Lock; restic работает как прежде: его «удаление» лишь прячет файл,
+#     а сама версия остаётся до конца срока;
+#   — после каждого бэкапа срок у всех нужных файлов продлевается: снимок опирается и на старые файлы,
+#     и без продления они остались бы без защиты раньше самого снимка;
+#   — спрятанные версии хранилище стирает само через срок + 7 дней (правило жизненного цикла, только наша папка);
+#   — стёрли или испортили — «js-mail backup-lock recover ДАТА» возвращает бэкапы на эту дату.
+# Правило по умолчанию для всего бакета не ставим: в нём могут лежать чужие файлы.
+BLOCK_ENV="$BASE_DIR/backup-lock.env"      # LOCK_DAYS=N — защита включена
+BLOCK_STATE="$BASE_DIR/backup-lock.json"   # {ts, st: ok|fail, msg, n, days, until}
+block_days() { local d=""; [[ -r "$BLOCK_ENV" ]] && d=$(sed -n 's/^LOCK_DAYS=\([0-9]*\)$/\1/p' "$BLOCK_ENV" | head -n 1); printf '%s' "${d:-0}"; }
+
+# s3x КОМАНДА [аргументы] — запросы к S3, которых нет в restic; ключи — только в окружении
+s3x() {
+  local ep="${S3_ENDPOINT%/}" p="${S3_PREFIX#/}"
+  p="${p%/}"; [[ -n "$ep" ]] || ep="https://s3.amazonaws.com"
+  [[ "$ep" == http://* || "$ep" == https://* ]] || ep="https://$ep"
+  X_EP="$ep" X_BUCKET="$S3_BUCKET" X_PREFIX="${p:+$p/}restic/" X_REGION="${S3_REGION:-us-east-1}" X_KEY="$S3_ACCESS_KEY" X_SECRET="$S3_SECRET_KEY" \
+    python3 -c "$S3X_PY" "$@"
+}
+read -r -d '' S3X_PY <<'PY' || true
+import base64, datetime as dt, hashlib, hmac, http.client, os, ssl, sys, threading, time, urllib.parse as up
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+
+E = os.environ
+U = up.urlsplit(E["X_EP"])
+BUCKET, PREFIX, REGION, KEY, SECRET = (E[k] for k in ("X_BUCKET", "X_PREFIX", "X_REGION", "X_KEY", "X_SECRET"))
+NS = "http://s3.amazonaws.com/doc/2006-03-01/"
+RULE = "js-mail-backup-lock"
+loc = threading.local()
+
+
+class S3Err(Exception):
+    def __init__(self, st, code, msg):
+        super().__init__(msg or code or "HTTP %s" % st)
+        self.st, self.code = st, code
+
+
+def strip(root):
+    for x in root.iter():
+        x.tag = x.tag.split("}")[-1]
+    return root
+
+
+def conn():
+    c = getattr(loc, "c", None)
+    if c is None:
+        if U.scheme == "https":
+            c = http.client.HTTPSConnection(U.netloc, timeout=60, context=ssl.create_default_context())
+        else:
+            c = http.client.HTTPConnection(U.netloc, timeout=60)
+        loc.c = c
+    return c
+
+
+def req(method, key="", q=None, body=b"", hdr=None):
+    q = q or {}
+    enc = lambda s: up.quote(str(s), safe="-_.~")
+    path = up.quote(U.path.rstrip("/") + "/" + BUCKET + ("/" + key if key else ""), safe="/-_.~")
+    qs = "&".join(enc(k) + "=" + enc(v) for k, v in sorted(q.items()))
+    h = {"host": U.netloc}
+    h.update({k.lower(): v for k, v in (hdr or {}).items()})
+    if body:
+        h["content-md5"] = base64.b64encode(hashlib.md5(body).digest()).decode()
+    ph = hashlib.sha256(body).hexdigest()
+    h["x-amz-content-sha256"] = ph
+    last = None
+    for attempt in range(4):
+        now = dt.datetime.now(dt.timezone.utc)
+        ad, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+        h["x-amz-date"] = ad
+        names = sorted(h)
+        can = "\n".join([method, path, qs, "".join("%s:%s\n" % (k, h[k].strip()) for k in names), ";".join(names), ph])
+        scope = "%s/%s/s3/aws4_request" % (day, REGION)
+        sts = "\n".join(["AWS4-HMAC-SHA256", ad, scope, hashlib.sha256(can.encode()).hexdigest()])
+        k = ("AWS4" + SECRET).encode()
+        for part in (day, REGION, "s3", "aws4_request"):
+            k = hmac.new(k, part.encode(), hashlib.sha256).digest()
+        sig = hmac.new(k, sts.encode(), hashlib.sha256).hexdigest()
+        out = {n: v for n, v in h.items() if n != "host"}
+        out["Authorization"] = "AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s" % (KEY, scope, ";".join(names), sig)
+        try:
+            c = conn()
+            c.request(method, path + ("?" + qs if qs else ""), body=body or None, headers=out)
+            r = c.getresponse()
+            data = r.read()
+        except (OSError, http.client.HTTPException) as x:
+            loc.c = None
+            last = S3Err(0, "Network", "нет связи с хранилищем: %s" % x)
+            time.sleep(attempt + 1)
+            continue
+        if r.status < 300:
+            return data
+        code = msg = ""
+        try:
+            x = strip(ET.fromstring(data))
+            code, msg = x.findtext("Code") or "", x.findtext("Message") or ""
+        except ET.ParseError:
+            pass
+        last = S3Err(r.status, code, msg)
+        if r.status not in (429, 500, 502, 503, 504):
+            raise last
+        time.sleep(attempt + 1)
+    raise last
+
+
+def versions():
+    """Все версии нашей папки: (ключ, версия, время, последняя?, метка удаления?)"""
+    km = vm = None
+    while True:
+        q = {"versions": "", "prefix": PREFIX, "max-keys": "1000", "encoding-type": "url"}
+        if km is not None:
+            q["key-marker"] = km
+            if vm:
+                q["version-id-marker"] = vm
+        r = strip(ET.fromstring(req("GET", q=q)))
+        for x in r:
+            if x.tag in ("Version", "DeleteMarker"):
+                yield (up.unquote_plus(x.findtext("Key")), x.findtext("VersionId"), when(x.findtext("LastModified")),
+                       x.findtext("IsLatest") == "true", x.tag == "DeleteMarker")
+        if r.findtext("IsTruncated") != "true":
+            return
+        km, vm = up.unquote_plus(r.findtext("NextKeyMarker") or ""), r.findtext("NextVersionIdMarker")
+
+
+def when(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def status():
+    """on — версии и Object Lock включены; off — нет; no — хранилище не умеет"""
+    v = strip(ET.fromstring(req("GET", q={"versioning": ""}))).findtext("Status") or ""
+    try:
+        lk = strip(ET.fromstring(req("GET", q={"object-lock": ""}))).findtext("ObjectLockEnabled") or ""
+    except S3Err as x:
+        if x.st == 501 or x.code == "NotImplemented":
+            return "no"
+        if x.st not in (400, 404, 409):
+            raise
+        lk = ""
+    return "on" if v == "Enabled" and lk == "Enabled" else "off"
+
+
+def lifecycle(days):
+    """Своё правило добавляем к чужим: запрос заменяет весь список правил бакета"""
+    try:
+        root = strip(ET.fromstring(req("GET", q={"lifecycle": ""})))
+    except S3Err as x:
+        if x.st != 404:
+            raise
+        root = ET.Element("LifecycleConfiguration")
+    for r in [r for r in root.findall("Rule") if r.findtext("ID") == RULE]:
+        root.remove(r)
+    if days:
+        r = ET.SubElement(root, "Rule")
+        ET.SubElement(r, "ID").text = RULE
+        ET.SubElement(ET.SubElement(r, "Filter"), "Prefix").text = PREFIX
+        ET.SubElement(r, "Status").text = "Enabled"
+        ET.SubElement(ET.SubElement(r, "NoncurrentVersionExpiration"), "NoncurrentDays").text = str(days)
+    root.set("xmlns", NS)
+    if root.findall("Rule"):
+        req("PUT", q={"lifecycle": ""}, body=ET.tostring(root))
+    else:
+        req("DELETE", q={"lifecycle": ""})
+
+
+def enable(days):
+    if status() != "on":
+        req("PUT", q={"versioning": ""}, body=b'<VersioningConfiguration xmlns="%s"><Status>Enabled</Status></VersioningConfiguration>' % NS.encode())
+        req("PUT", q={"object-lock": ""}, body=b'<ObjectLockConfiguration xmlns="%s"><ObjectLockEnabled>Enabled</ObjectLockEnabled></ObjectLockConfiguration>' % NS.encode())
+        if status() != "on":
+            raise S3Err(0, "", "хранилище приняло настройки, но Object Lock не включился")
+    lifecycle(days + 7)
+
+
+def protect(days, cache):
+    """Продлить запрет у всех действующих файлов. Срок — days + 7, чтобы продлевать раз в неделю, а не каждый день"""
+    now = time.time()
+    old = {}
+    try:
+        with open(cache, encoding="utf-8") as f:
+            for l in f:
+                k, _, t = l.rstrip("\n").rpartition("\t")
+                old[k] = int(t)
+    except (OSError, ValueError):
+        old = {}
+    until = int(now + (days + 7) * 86400)
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until))
+    body = ('<Retention xmlns="%s"><Mode>COMPLIANCE</Mode><RetainUntilDate>%s</RetainUntilDate></Retention>' % (NS, iso)).encode()
+    have, todo, bad = {}, [], []
+    for k, v, _, last, mark in versions():
+        if not last or mark or k.startswith(PREFIX + "locks/"):
+            continue
+        c = k + "\t" + v
+        if old.get(c, 0) >= now + days * 86400:
+            have[c] = old[c]
+        else:
+            todo.append((k, v))
+
+    def one(x):
+        try:
+            req("PUT", key=x[0], q={"retention": "", "versionId": x[1]}, body=body)
+            have[x[0] + "\t" + x[1]] = until
+        except S3Err as z:
+            bad.append(z)
+
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(one, todo))
+    with open(cache + ".tmp", "w", encoding="utf-8") as f:
+        f.writelines("%s\t%d\n" % x for x in have.items())
+    os.replace(cache + ".tmp", cache)
+    if bad:
+        raise S3Err(bad[0].st, bad[0].code, "без защиты осталось файлов: %d (%s)" % (len(bad), bad[0]))
+    print(len(have), min(have.values(), default=until))
+
+
+def recover(ts):
+    """Вернуть папку к виду на момент ts: нужная версия копируется поверх, ничего не удаляется"""
+    best, top = {}, {}
+    for k, v, t, last, mark in versions():
+        if k.startswith(PREFIX + "locks/"):
+            continue
+        if last:
+            top[k] = (v, mark)
+        if t <= ts and (k not in best or t > best[k][1]):
+            best[k] = (v, t, mark)
+    todo = [(k, b[0]) for k, b in best.items() if not b[2] and top.get(k, ("", True))[0] != b[0]]
+    bad = []
+
+    def one(x):
+        try:
+            d = req("PUT", key=x[0], hdr={"x-amz-copy-source": up.quote("/" + BUCKET + "/" + x[0], safe="/-_.~") + "?versionId=" + up.quote(x[1], safe="")})
+            if b"<Error>" in d:
+                raise S3Err(0, "", "копирование прервалось")
+        except S3Err as z:
+            bad.append(z)
+
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(one, todo))
+    if bad:
+        raise S3Err(bad[0].st, bad[0].code, "не вернулось файлов: %d (%s)" % (len(bad), bad[0]))
+    print(len(todo), sum(1 for b in best.values() if not b[2]))
+
+
+try:
+    a = sys.argv[1:]
+    if a[0] == "status":
+        print(status())
+    elif a[0] == "enable":
+        enable(int(a[1]))
+    elif a[0] == "lifecycle":
+        lifecycle(int(a[1]))
+    elif a[0] == "protect":
+        protect(int(a[1]), a[2])
+    elif a[0] == "recover":
+        recover(float(a[1]))
+except S3Err as x:
+    if x.code in ("SignatureDoesNotMatch", "InvalidAccessKeyId"):
+        print("ключ хранилища не подошёл — проверьте js-mail backup-setup", file=sys.stderr)
+    elif x.st == 403:
+        print("у ключа хранилища нет прав (%s). Нужны права на настройки бакета и блокировку файлов — в Yandex Cloud это роль storage.admin" % (x.code or "403"), file=sys.stderr)
+    elif x.st == 501 or x.code == "NotImplemented":
+        print("хранилище не умеет запрещать удаление (Object Lock)", file=sys.stderr)
+    else:
+        print(x, file=sys.stderr)
+    sys.exit(1)
+PY
+
+block_state() { # СТАТУС СООБЩЕНИЕ ЧИСЛО_ФАЙЛОВ ДО_КАКОГО
+  jq -cn --arg s "$1" --arg m "$2" --arg n "${3:-0}" --arg u "${4:-0}" --arg d "$(block_days)" --arg t "$(date +%s)" \
+    '{ts: ($t | tonumber), st: $s, msg: $m, n: ($n | tonumber? // 0), until: ($u | tonumber? // 0), days: ($d | tonumber)}' >"$BLOCK_STATE.tmp" \
+    && chmod 600 "$BLOCK_STATE.tmp" && mv -f "$BLOCK_STATE.tmp" "$BLOCK_STATE"
+}
+# Продлить защиту — после каждого бэкапа. Выключена — ничего не делает
+block_protect() {
+  local d out
+  d=$(block_days); (( d > 0 )) || return 0
+  if out=$(s3x protect "$d" "$BASE_DIR/backup-lock.cache" 2>&1); then
+    block_state ok "" "${out%% *}" "${out##* }"
+    ok "🔒 Защищено от удаления файлов: ${out%% *}, не меньше чем на $d $(plural "$d" день дня дней)."
+  else
+    out=$(tail -n 1 <<<"$out"); block_state fail "$out"
+    warn "Защита копий от удаления не продлена: $out"
+    notify "$(mx_msg "⚠️" "Бэкап сделан, но от удаления не защищён" "$(h "$out")" "" "🔁 Повторить: <code>js-mail backup-lock</code>")"
+    return 1
+  fi
+}
+block_on() { # ДНЕЙ — 0 получилось; причина отказа в stdout
+  local out st
+  st=$(s3x status 2>&1) || { tail -n 1 <<<"$st"; return 1; }
+  [[ "$st" != no ]] || { echo "Хранилище не умеет запрещать удаление (Object Lock)"; return 1; }
+  out=$(s3x enable "$1" 2>&1) || { tail -n 1 <<<"$out"; return 1; }
+  ( umask 077; printf 'LOCK_DAYS=%s\n' "$1" >"$BLOCK_ENV" )
+}
+do_backup_lock() (
+  require_root
+  s3_configured || die "Сначала настройте S3: js-mail backup-setup"
+  local d cur out ts
+  cur=$(block_days)
+  case "${1:-status}" in
+    status)
+      out=$(s3x status 2>&1) || die "Хранилище: $(tail -n 1 <<<"$out")"
+      if [[ "$out" == no ]]; then warn "Хранилище не умеет запрещать удаление (Object Lock)."; return 0; fi
+      if (( cur == 0 )); then
+        kv "🔓" "Защита копий" "выключена"
+        note "Включить: js-mail backup-lock on 30 — взломанный сервер не сможет стереть копии за последние 30 дней."
+        return 0
+      fi
+      kv "🔒" "Защита копий" "$cur $(plural "$cur" день дня дней)"
+      block_protect ;;
+    on)
+      d="${2:-30}"
+      [[ "$d" =~ ^[0-9]{1,3}$ ]] && (( 10#$d >= 7 && 10#$d <= 180 )) || die "Срок — от 7 до 180 дней."
+      d=$((10#$d))
+      if has_tty && [[ "${ASSUME_YES:-0}" != 1 ]]; then
+        warn "До конца срока файлы бэкапа не удалит никто: ни вы, ни поддержка хранилища. Места уйдёт больше: удалённое хранится ещё $((d + 7)) дней."
+        confirm "Запретить удаление на $d дней?" || { log "Отменено."; return 0; }
+      fi
+      out=$(block_on "$d") || die "Не включилось: $out"
+      ok "Защита копий включена: $d $(plural "$d" день дня дней)."
+      block_protect ;;
+    off)
+      rm -f "$BLOCK_ENV" "$BLOCK_STATE"
+      ok "Продлевать защиту больше не будем. Уже поставленные запреты закончатся сами — раньше срока их не снять." ;;
+    recover)
+      [[ -n "${2:-}" ]] && ts=$(date -d "$2" +%s 2>/dev/null) || die "Укажите дату до взлома: js-mail backup-lock recover \"2026-12-20 03:00\""
+      (( ts < $(date +%s) )) || die "Дата в будущем."
+      if has_tty && [[ "${ASSUME_YES:-0}" != 1 ]]; then
+        confirm "Вернуть бэкапы к виду на $(date -d "@$ts" '+%d.%m.%Y %H:%M')? Ничего не удаляется" || { log "Отменено."; return 0; }
+      fi
+      out=$(s3x recover "$ts" 2>&1) || die "Не получилось: $(tail -n 1 <<<"$out")"
+      rm -rf "${RESTIC_CACHE:?}" 2>/dev/null || true
+      ok "Возвращено файлов: ${out%% *} из ${out##* }. Дальше: js-mail backup-check, затем js-mail restore." ;;
+    *) die "Использование: js-mail backup-lock [status | on ДНЕЙ | off | recover ДАТА]" ;;
+  esac
+)
 # ============================================================================
 # Восстановление из S3
 # ============================================================================
@@ -37407,6 +38917,10 @@ do_self_update() (
     exit 0
   fi
   newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -n 1)
+  # Старая версия тоже подписана: вернуть её «обновлением» (вместе с её ошибками) нельзя — для этого есть self-rollback
+  if [[ -n "$newv" ]] && version_gt "$JS_VERSION" "$newv"; then
+    die "В репозитории версия $newv — старее вашей ($JS_VERSION). Обновление отменено."
+  fi
   # Что нового: CHANGELOG.md из того же коммита, что и скачанный скрипт
   if [[ "$DL_URL" == */install.sh ]] && curl -fsSL -m 20 "${DL_URL%/*}/CHANGELOG.md" -o "$chl" 2>/dev/null \
       && [[ -n "$(changelog_since "$JS_VERSION" "$chl")" ]]; then
@@ -41064,6 +42578,7 @@ do_health() (
     boot_check "${#problems[@]}"
     bounce_scan
     login_scan
+    ( mrule_watch ) || true
     mail_stats_scan
     ( sched_tick ) || true
     ( snooze_tick ) || true
@@ -42080,6 +43595,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
   antivirus [on|off|status]   проверка вложений ClamAV (по желанию; нужно от 3 ГБ памяти)
+  backup-lock      защита копий от удаления: on ДНЕЙ, off, recover ДАТА (вернуть стёртое)
   restore-drill    репетиция: почта из последнего снимка поднимается временно, отчёт в MAX (cron — 3-го числа)
   restore          восстановление из S3
   migrate [status|stop]   перенос писем (imapsync) в фоне; ход переноса; остановить
@@ -42106,6 +43622,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
+  security         проверка безопасности сервера; security fix КЛЮЧ — исправить пункт
+  sys-watch        сторож сервера: новые пользователи, ключи SSH, задания, входы — в MAX (cron)
   web-watch        сторож панели: проверить её адреса, починить пути в NPM, при сбое — сообщение в MAX (cron — раз в 5 минут)
   dkim [status | new|activate|cancel <домен>]   смена ключей подписи DKIM в два шага: новые ключи → записи в DNS → переключение
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
@@ -42166,6 +43684,7 @@ main() {
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
     restore-drill) do_restore_drill "${2:-}" ;;
+    backup-lock)  do_backup_lock "${2:-status}" "${3:-}" ;;
     antivirus)    require_root; do_antivirus "${2:-status}" "${3:-}" ;;
     restore)      do_restore ;;
     move)         do_move "${2:-}" ;;
@@ -42188,6 +43707,8 @@ main() {
     sync-certs)   cmd_sync_certs ;;
     mail-autoclean) require_root; do_mail_autoclean ;;
     web-watch)    require_root; web_watch ;;
+    sys-watch)    require_root; do_sys_watch ;;
+    security)     shift; do_security "$@" ;;
     dkim)         require_root; do_dkim "${2:-status}" "${3:-}" "${4:-}" ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;

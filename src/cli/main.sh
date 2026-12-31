@@ -120,6 +120,7 @@ js-mail $JS_VERSION — управление почтой и облаком
   backup           бэкап в S3 прямо сейчас
   backup-check     проверка целостности бэкапов и пробное восстановление
   antivirus [on|off|status]   проверка вложений ClamAV (по желанию; нужно от 3 ГБ памяти)
+  backup-lock      защита копий от удаления: on ДНЕЙ, off, recover ДАТА (вернуть стёртое)
   restore-drill    репетиция: почта из последнего снимка поднимается временно, отчёт в MAX (cron — 3-го числа)
   restore          восстановление из S3
   migrate [status|stop]   перенос писем (imapsync) в фоне; ход переноса; остановить
@@ -146,6 +147,8 @@ js-mail $JS_VERSION — управление почтой и облаком
   clients [certs | mta-sts enforce|testing]   автонастройка почтовых программ и MTA-STS: проверка и записи DNS
   sync-certs       передать SSL-сертификат из NPM в Stalwart
   mail-autoclean   удалить старые письма из «Корзины» и «Спама» в ящиках, где включена автоочистка (cron — ночью)
+  security         проверка безопасности сервера; security fix КЛЮЧ — исправить пункт
+  sys-watch        сторож сервера: новые пользователи, ключи SSH, задания, входы — в MAX (cron)
   web-watch        сторож панели: проверить её адреса, починить пути в NPM, при сбое — сообщение в MAX (cron — раз в 5 минут)
   dkim [status | new|activate|cancel <домен>]   смена ключей подписи DKIM в два шага: новые ключи → записи в DNS → переключение
   ssl [renew [домен]]  сертификаты Let's Encrypt: сроки; продлить сейчас
@@ -206,6 +209,7 @@ main() {
     backup)       do_backup ;;
     backup-check) do_backup_check ;;
     restore-drill) do_restore_drill "${2:-}" ;;
+    backup-lock)  do_backup_lock "${2:-status}" "${3:-}" ;;
     antivirus)    require_root; do_antivirus "${2:-status}" "${3:-}" ;;
     restore)      do_restore ;;
     move)         do_move "${2:-}" ;;
@@ -228,6 +232,8 @@ main() {
     sync-certs)   cmd_sync_certs ;;
     mail-autoclean) require_root; do_mail_autoclean ;;
     web-watch)    require_root; web_watch ;;
+    sys-watch)    require_root; do_sys_watch ;;
+    security)     shift; do_security "$@" ;;
     dkim)         require_root; do_dkim "${2:-status}" "${3:-}" "${4:-}" ;;
     ssl)          cmd_ssl "${2:-list}" "${3:-}" ;;
     theme)        do_theme "${2:-}" ;;

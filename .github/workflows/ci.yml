@@ -170,6 +170,7 @@ jobs:
           docker exec vps js-mail mailbox vacation ci off
           docker exec vps bash /src/tests/web-api.sh ci@example.net
           docker exec vps bash /src/tests/bot.sh ci@example.net
+          docker exec vps bash /src/tests/guard.sh ci@example.net /src/install.sh.sig
           docker exec vps js-mail spam allow ci @example.org
           docker exec vps js-mail spam allowed | grep -q '@example.org'
           docker exec vps js-mail spam disallow ci @example.org
@@ -323,3 +324,4 @@ jobs:
           docker exec vps js-mail health || true
           docker exec vps bash /src/tests/web-api.sh ci@example.net
           docker exec vps bash /src/tests/bot.sh ci@example.net
+          docker exec vps bash /src/tests/guard.sh ci@example.net /src/install.sh.sig

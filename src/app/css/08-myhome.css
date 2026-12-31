@@ -74,20 +74,8 @@ label.btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .pfmb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pfmb span{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Заполнить профиль */
-.pfban{transition:opacity .25s,transform .25s}
-.pfban.gone{opacity:0;transform:translateY(-8px)}
-.pbh{display:flex;align-items:center;gap:12px}
-.pbh .t{flex:1;min-width:0}
-.pbh b{font-size:15px}
 .pbar{height:7px;border-radius:99px;background:var(--line);margin-top:7px;overflow:hidden}
 .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ec4899,var(--acc));animation:barin 1s cubic-bezier(.2,.8,.2,1)}
-.pbx{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute);box-shadow:none;border:0;flex:none}
-.pbx .ico{margin:0}
-.pbc{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.pbc button{padding:7px 12px;font-size:13px;border-radius:99px}
-.pbc button.on{background:var(--accb,var(--acc));color:#fff}
-.pbc button .ico{width:14px;height:14px}
-.pbf{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);animation:fin .25s}
 /* Пол — одной полосой */
 .seg.sgm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:3px;border-radius:14px;background:var(--bg);border:1px solid var(--line);overflow:visible}
 .seg.sgm button{border:0;border-radius:11px;background:none;box-shadow:none;padding:8px 6px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -225,12 +213,6 @@ body:has(#main[data-v=my] #myaccs .myaccs) #hacw{display:none}
 .fbg.open .fbh>.chev{transform:rotate(-90deg)}
 .fbg:not(.open) .fbl{display:none}
 .wsr .wsk{flex:none;padding:6px 12px;font-size:13px;margin-left:auto}.wsr .wsk .ico{width:14px;height:14px;margin:0 5px 0 0}
-/* «Откуда входили за месяц» */
-.lmr{display:grid;grid-template-columns:minmax(0,1fr) 90px 92px;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-.lmr .t{display:grid;min-width:0}.lmr b{font-size:13.5px;display:flex;align-items:center;gap:6px}.lmr b .ico{width:15px;height:15px;color:var(--acc)}
-.lmr small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lmb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.lmb i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
-.lmr .muted{font-size:12px;white-space:nowrap;text-align:right}
 /* Карточка ящика: приветствие слева, цифры справа; адрес не повторяем, если он уже на ленте ящиков */
 .mcdt{display:flex;align-items:center;gap:8px}
 .mcdt .mcflip{margin-left:0;font-size:12px;padding:3px 9px}

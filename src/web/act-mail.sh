@@ -82,9 +82,11 @@ web_act_mail() {
       [[ "$at" =~ ^[A-Za-z0-9.+/-]{3,100}$ ]] || at="application/octet-stream"
       tf=$(mktemp)
       if ! mb_blob "$(mb_resolve "$box")" "$(jq -r '.blobId' <<<"$x")" "$an" "$at" >"$tf" 2>/dev/null || [[ ! -s "$tf" ]]; then rm -f "$tf"; werr "Не удалось скачать вложение"; return; fi
+      local aw; aw=$(att_scan "$tf" "$an"); jq -e 'type == "object"' >/dev/null 2>&1 <<<"$aw" || aw=null
+      if [[ "$aw" != null && "$(att_mode)" == block ]]; then rm -f "$tf"; jq -cn --argjson w "$aw" '{error: "Администратор запретил открывать такие вложения: файл может навредить компьютеру", w: $w}'; return; fi
       x=$(web_file_put "$an" "$at" <"$tf"); rm -f "$tf"
       [[ -n "$x" ]] || { werr "Не удалось подготовить файл"; return; }
-      jq -cn --arg u "$x" '{url: $u}' ;;
+      jq -cn --arg u "$x" --argjson w "$aw" '{url: $u} + (if $w then {w: $w} else {} end)' ;;
     myfolder)
       a=$(jq -r '.op // ""' <<<"$args")
       [[ "$a" =~ ^(add|ren|del|read|clear|info|back|auto)$ ]] || { werr "Неизвестное действие"; return; }

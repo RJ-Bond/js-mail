@@ -13,6 +13,7 @@ bad() { printf '  \033[31m✖\033[0m %s\n' "$1"; fail=1; }
 skip() { printf '  \033[33m–\033[0m %s\n' "$1"; }
 
 if bash build.sh --check >/dev/null 2>&1; then ok "install.sh собран из src/"; else bad "install.sh не совпадает с src/ — запустите ./build.sh"; fi
+if bash build.sh --check-sig >/dev/null 2>&1; then ok "подпись install.sh верна"; else bad "install.sh.sig не подходит к install.sh — серверы не поставят эту версию; соберите ./build.sh там, где есть ключ"; fi
 if bash -n install.sh && bash -n tests/web-api.sh && bash -n tests/bot.sh; then ok "синтаксис bash"; else bad "синтаксис bash"; fi
 # Текстовые файлы; скриншоты UI-теста (tests/ui/out) и картинки не проверяем
 # Шаблон \r через -P: на Windows (Git Bash) символ CR в аргументе портится и совпадает со всем подряд
@@ -81,7 +82,7 @@ if hw=$(bash install.sh help 2>&1); then ok "install.sh запускается (
 else bad "install.sh не запускается:"$'\n'"$(tail -n 3 <<<"$hw")"; fi
 
 if command -v shellcheck >/dev/null 2>&1; then
-  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/dns.sh tests/web-acts.sh tests/security.sh tests/hook-watch.sh tests/web-fast.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
+  if shellcheck -S warning install.sh build.sh tests/check.sh tests/web-api.sh tests/bot.sh tests/dns.sh tests/web-acts.sh tests/security.sh tests/hook-watch.sh tests/web-fast.sh tests/guard.sh; then ok "ShellCheck"; else bad "ShellCheck"; fi
 else
   skip "shellcheck не установлен"
 fi

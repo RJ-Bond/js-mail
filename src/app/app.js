@@ -13,6 +13,7 @@
 @@include js/11-pwa.js
 @@include js/20-dash.js
 @@include js/21-events.js
+@@include js/21-world.js
 @@include js/21-map.js
 @@include js/22-boxes.js
 @@include js/23-users.js
@@ -28,6 +29,7 @@
 @@include js/30-mailsheets.js
 @@include js/30-mybox.js
 @@include js/31-profile.js
+@@include js/31-devs.js
 @@include js/32-profile2.js
 @@include js/32-setup.js
 @@include js/33-nav.js
@@ -40,6 +42,7 @@
 @@include js/38-push.js
 @@include js/38-print.js
 @@include js/38-big.js
+@@include js/38-safe.js
 @@include js/40-site.js
 @@include js/41-login.js
 @@include js/42-signup.js

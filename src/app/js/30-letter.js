@@ -233,7 +233,7 @@ function mailNarrow(d) {
   }
   if (over()) d.body.style.zoom = String(Math.max(0.3, Math.floor((((Number(d.body.style.zoom) || 1) * W) / root.scrollWidth) * 1000) / 1000));
 }
-function mailFrame(box, html, cids, fe) {
+function mailFrame(box, html, cids, fe, ltr) {
   let imgs = imgOk(fe);
   const draw = () => {
     box.dataset.imgs = imgs ? "1" : "";
@@ -296,7 +296,8 @@ function mailFrame(box, html, cids, fe) {
         [150, 600, 1500].forEach((t) => setTimeout(fit, t));
         if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
         // Ссылки — как везде в приложении: в MAX внешним браузером, mailto — новым письмом
-        d.addEventListener("click", (ev) => {
+        const onLink = (ev) => {
+          if (ev.type === "auxclick" && ev.button !== 1) return;
           const a = ev.target.closest && ev.target.closest("a[href]");
           if (!a) return;
           ev.preventDefault();
@@ -306,8 +307,11 @@ function mailFrame(box, html, cids, fe) {
             if (to) compose({ to: to });
             return;
           }
-          if (/^https?:\/\//i.test(h)) openLink(h);
-        });
+          // Текст ссылки обманывает или сайт похож на известный — сначала покажем настоящий адрес
+          if (/^https?:\/\//i.test(h)) safeLink(h, a.textContent, ltr);
+        };
+        d.addEventListener("click", onLink);
+        d.addEventListener("auxclick", onLink);
       } catch (x) {
         /* рамка недоступна */
       }
@@ -537,6 +541,7 @@ async function mailPage(id, hk) {
         ? ""
         : '<button class="mac' +
           (big ? " im" : "") +
+          (attBad(a.name) ? " mrk" : "") +
           '" data-att="' +
           i +
           '" title="' +
@@ -554,6 +559,7 @@ async function mailPage(id, hk) {
           '<span class="mat"><b>' +
           e(a.name) +
           "</b><small>" +
+          (attBad(a.name) ? "может навредить · " : "") +
           fmtB(a.size) +
           "</small></span></button>",
     ).join("");
@@ -745,7 +751,9 @@ async function mailPage(id, hk) {
   };
   pg.querySelectorAll("[data-rp]").forEach((b) => (b.onclick = () => doRp(b.dataset.rp)));
   const hb = pg.querySelector("#mhtml");
-  if (hb) mailFrame(hb, m.html, m.cids || {}, m.fe || "");
+  if (hb) mailFrame(hb, m.html, m.cids || {}, m.fe || "", m);
+  const mbd = pg.querySelector(".mbody");
+  if (mbd) safeLinks(mbd, m);
   pg.mprint = () => mailPrint(m, body0, hb ? hb.dataset.imgs === "1" : true, at0).catch(fail);
   // Соседние письма списка: стрелки в шапке, J/K, на телефоне — свайп по письму
   const go = (d) => {
@@ -949,16 +957,15 @@ async function mailPage(id, hk) {
   const TH = {};
   const attUrl = async (i) => {
     const t = TH[i];
-    if (t && Date.now() - t.t < 600000) return t.u;
+    if (t && Date.now() - t.t < 600000) return t;
     const x = await call("myatt", { id: id, n: i });
-    TH[i] = { u: x.url, t: Date.now() };
-    return x.url;
+    return (TH[i] = { url: x.url, w: x.w, t: Date.now() });
   };
   [...pg.querySelectorAll("[data-th]")].slice(0, 8).forEach((s) => {
     const i = Number(s.dataset.th);
     call0("myatt", { id: id, n: i })
       .then((x) => {
-        TH[i] = { u: x.url, t: Date.now() };
+        TH[i] = { url: x.url, w: x.w, t: Date.now() };
         if (!s.isConnected) return;
         const im = new Image();
         im.alt = "";
@@ -979,9 +986,7 @@ async function mailPage(id, hk) {
         if (a && a.size > MAXATT) return toast("Файл больше 25 МБ — откройте его в почтовой программе", true);
         r.classList.add("busy");
         try {
-          const u = await attUrl(Number(r.dataset.att));
-          if (canView(a)) attView(u, a);
-          else await saveFile(u, a ? a.name : "");
+          await attGo(await attUrl(Number(r.dataset.att)), a);
         } catch (y) {
           fail(y);
         } finally {
@@ -1005,18 +1010,26 @@ async function mailPage(id, hk) {
   if (ma)
     ma.onclick = async () => {
       ma.disabled = true;
-      let n = 0;
+      let n = 0,
+        sk = 0;
       for (let i = 0; i < A.length; i++) {
         if (A[i].size > MAXATT) continue;
         try {
-          await saveFile(await attUrl(i), A[i].name);
+          const x = await attUrl(i);
+          // Опасные — только по одному, с предупреждением
+          if (x.w) {
+            sk++;
+            continue;
+          }
+          await saveFile(x.url, A[i].name);
           n++;
         } catch (y) {
           fail(y);
         }
       }
       ma.disabled = false;
-      if (n) toast("Скачано файлов: " + n);
+      if (sk) toast("Опасные файлы пропущены: " + sk + " — откройте их отдельно", true);
+      else if (n) toast("Скачано файлов: " + n);
     };
   // Недоставленное: исходное письмо ищем в «Отправленных» по теме и открываем заново — адрес можно поправить
   const df = pg.querySelector("#mdfix");

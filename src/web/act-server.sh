@@ -13,6 +13,7 @@ web_act_server() {
     adm_ips) web_ips "$args" ;;
     adm_net) web_net "$args" ;;
     adm_restore) web_restore "$args" ;;
+    adm_sec) web_sec "$args" ;;
     adm_logins) web_logins "$args" ;;
     adm_mua) web_mua "$args" ;;
     adm_whatsnew) web_whatsnew ;;

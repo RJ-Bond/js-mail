@@ -472,6 +472,10 @@ do_self_update() (
     exit 0
   fi
   newv=$(sed -n 's/^JS_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -n 1)
+  # Старая версия тоже подписана: вернуть её «обновлением» (вместе с её ошибками) нельзя — для этого есть self-rollback
+  if [[ -n "$newv" ]] && version_gt "$JS_VERSION" "$newv"; then
+    die "В репозитории версия $newv — старее вашей ($JS_VERSION). Обновление отменено."
+  fi
   # Что нового: CHANGELOG.md из того же коммита, что и скачанный скрипт
   if [[ "$DL_URL" == */install.sh ]] && curl -fsSL -m 20 "${DL_URL%/*}/CHANGELOG.md" -o "$chl" 2>/dev/null \
       && [[ -n "$(changelog_since "$JS_VERSION" "$chl")" ]]; then

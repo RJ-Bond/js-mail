@@ -2,6 +2,7 @@
 # Сборка install.sh из исходников в src/.
 #
 #   ./build.sh           собрать install.sh
+#   ./build.sh --check-sig  проверить подпись install.sh.sig
 #   ./build.sh --check   проверить, что install.sh собран из текущих src/ (для CI и перед коммитом)
 #
 # Начало — src/js-mail.sh. Строка «@@include путь» заменяется содержимым файла
@@ -25,6 +26,22 @@ build() {
   '
 }
 
+# Подпись install.sh (install.sh.sig): серверы ставят обновление, только если она верна.
+# Закрытый ключ — вне репозитория: ~/.js-mail/sign.pem или файл из JS_MAIL_SIGN_KEY
+SIGN_KEY="${JS_MAIL_SIGN_KEY:-$HOME/.js-mail/sign.pem}"
+sig_ok() { # ФАЙЛ ПОДПИСЬ
+  local d k rc=1
+  [[ -s "$2" ]] || return 1
+  d=$(mktemp -d)
+  base64 -d "$2" >"$d/sig" 2>/dev/null || true
+  for k in $(sed -n 's/^SIGN_PUBS="\(.*\)"$/\1/p' "$1"); do
+    printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$k" >"$d/pub"
+    if openssl pkeyutl -verify -pubin -inkey "$d/pub" -rawin -in "$1" -sigfile "$d/sig" >/dev/null 2>&1; then rc=0; break; fi
+  done
+  rm -rf "${d:?}"
+  return "$rc"
+}
+
 case "${1:-}" in
   --check)
     tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
@@ -35,10 +52,20 @@ case "${1:-}" in
       diff -u install.sh "$tmp" | head -n 40 >&2 || true
       exit 1
     fi ;;
+  --check-sig)
+    if sig_ok install.sh install.sh.sig; then echo "Подпись install.sh верна."
+    else echo "Подпись install.sh.sig не подходит к install.sh: серверы не поставят эту версию. Соберите ./build.sh там, где есть ключ" >&2; exit 1; fi ;;
   "")
     build >install.sh.tmp
     bash -n install.sh.tmp
     mv -f install.sh.tmp install.sh
+    if [[ -s "$SIGN_KEY" ]]; then
+      openssl pkeyutl -sign -inkey "$SIGN_KEY" -rawin -in install.sh | base64 | tr -d '\r\n' >install.sh.sig
+      echo >>install.sh.sig
+      sig_ok install.sh install.sh.sig || { echo "Ключ $SIGN_KEY не подходит к SIGN_PUBS в src/core/constants.sh" >&2; exit 1; }
+    else
+      echo "Внимание: нет ключа подписи ($SIGN_KEY) — install.sh.sig устарел, серверы такую версию не поставят." >&2
+    fi
     echo "Собран install.sh: $(wc -l <install.sh) строк, версия $(sed -n 's/^JS_VERSION="\(.*\)"/\1/p' install.sh)." ;;
-  *) echo "Использование: ./build.sh [--check]" >&2; exit 2 ;;
+  *) echo "Использование: ./build.sh [--check|--check-sig]" >&2; exit 2 ;;
 esac

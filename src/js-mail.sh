@@ -34,6 +34,7 @@
 @@include web/act-users.sh
 @@include web/act-server.sh
 @@include web/api.sh
+@@include web/attach.sh
 @@include web/mail.sh
 @@include web/compose.sh
 @@include web/mailx.sh
@@ -57,6 +58,8 @@
 @@include mail/weekly-test.sh
 @@include security/geo.sh
 @@include security/logins.sh
+@@include security/watch.sh
+@@include security/audit.sh
 @@include mail/spam-learn.sh
 @@include bot/i18n.sh
 @@include bot/core.sh
@@ -70,6 +73,7 @@
 @@include mail/spam-digest.sh
 @@include bot/webhook.sh
 @@include ops/backup.sh
+@@include ops/backup-lock.sh
 @@include ops/restore.sh
 @@include ops/move.sh
 @@include ops/data.sh

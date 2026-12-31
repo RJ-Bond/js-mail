@@ -355,7 +355,7 @@ async function maxLogin() {
   if (m.isConnected) { st.className = "rst bad"; st.textContent = "Время вышло — закройте и начните заново"; }
 }
 // Параметр запуска из ссылки max.ru/бот?startapp=…: m_ID — открыть письмо
-const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || (/^[A-Za-z0-9_-]{1,64}$/.test(new URLSearchParams(location.search).get("m") || "") ? "m_" + new URLSearchParams(location.search).get("m") : ""); } catch (x) { return ""; } })();
+const START = (() => { try { return (W && W.initDataUnsafe && W.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("WebAppStartParam") || (/^[A-Za-z0-9_-]{1,64}$/.test(new URLSearchParams(location.search).get("m") || "") ? "m_" + new URLSearchParams(location.search).get("m") : new URLSearchParams(location.search).get("go") === "setup" ? "go_setup" : ""); } catch (x) { return ""; } })();
 // Администратор попросил новый пароль: на сайте, пока его не сменят, открыта только эта страница
 function mustPass() {
   if (!ME || !ME.pmust || !ME.web || ME.role === "admin" || PREVIEW) return false;
@@ -371,6 +371,9 @@ function mustPass() {
 async function boot(prefsP) {
   setWint(ME.wint);
   if (mustPass()) return;
+  // QR-код с «Подключения»: на телефоне сразу открывается эта страница, у администратора — его ящик
+  const toSetup = START === "go_setup" && ME.role !== "none";
+  if (toSetup) { if (ME.box && admMode()) MODE = ""; try { history.replaceState(null, "", location.pathname); } catch (x) { /* не важно */ } }
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? appName("Почта") : appName();
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
   try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
@@ -390,6 +393,7 @@ async function boot(prefsP) {
   // Кнопки новости в MAX: n_<новость> — открыть её, g_<новость>_<раздел> — сразу в раздел
   const nm = /^(?:n_([0-9a-f]{12})|g_(0|[0-9a-f]{12})_([a-z]{2,12}))$/.exec(START);
   if (nm && ME.box) { await go("my"); if (nm[1]) newsPage(nm[1]); else nwGo(nm[3], nm[2] === "0" ? "" : nm[2]); return; }
+  if (toSetup) return go("setup");
   if (START === "f_junk" && ME.box) {
     await go("my");
     const fj = await call("myfolders").then((r) => (r.folders.find((x) => x.role === "junk") || {}).id || "").catch(() => "");

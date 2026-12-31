@@ -11,12 +11,12 @@ if (!INMAX() && "serviceWorker" in navigator && location.protocol === "https:") 
   const idle = () => !document.querySelector(".modal, .page") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
   navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data !== "jsm-new" || nv) return; nv = true; if (Date.now() - t0 < 8000 && idle()) location.reload(); });
   document.addEventListener("visibilitychange", () => { if (nv && document.hidden && idle()) location.reload(); });
-  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) b.hidden = false; });
+  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); PWA = ev; const b = $("#pwai"); if (b) { b.hidden = false; $("#pwah").textContent = "Установка — кнопкой ниже."; } });
 }
 function pwaHtml() {
   if (INMAX() || PREVIEW) return "";
-  const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : "Кнопка ниже или меню браузера → «Установить приложение».";
-  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи. ' + how + "</div></div></div>" +
+  const how = PWA_ON() ? "Уже установлено — открывайте почту значком на экране." : IOS ? "В Safari нажмите «Поделиться» → «На экран „Домой“»." : PWA ? "Установка — кнопкой ниже." : "Установка — в меню браузера: «Установить приложение» или «Добавить на главный экран».";
+  return '<div class="card pwa"><div class="status"><span class="ic"><img src="img/icon-192.png" alt="" data-hide>' + ic("phone") + '</span><div><b>Почта как приложение</b><div class="muted">Значок на экране, отдельное окно без адресной строки, последние письма — даже без связи.</div><div class="muted" id="pwah">' + how + "</div></div></div>" +
     (PWA_ON() ? "" : '<div class="btns" id="pwai"' + (PWA ? "" : " hidden") + '><button id="pwab">' + ic("down") + "Установить приложение</button></div>") + "</div>";
 }
 function pwaBind() {
