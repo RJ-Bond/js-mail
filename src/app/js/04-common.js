@@ -68,9 +68,20 @@ function avatar(name, addr, ph, hue) {
   const ini = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
   const clr = Number.isFinite(hue) ? avBg(hue) : avHash(addr || src)[1];
   // Письмо от сайта или компании — поверх букв значок сайта (сервер берёт favicon домена; не нашёлся — остаются буквы)
-  const dm = icoDom(addr);
-  return '<span class="av" style="background:' + clr + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
+  const dm = icoDom(addr), svc = dm && isSvc(name, addr);
+  // Сервис или магазин — квадратный значок целиком; человек из компании — его буквы в круге и значок компании в углу
+  if (dm && !svc) return '<span class="avz"><span class="av" style="background:' + clr + '">' + e(ini) + '</span><span class="avzc"><img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy"></span></span>';
+  return '<span class="av' + (svc ? " avs" : "") + '" style="background:' + clr + '">' + e(ini) + (dm ? '<img class="avi" src="ico/' + dm + '.img" alt="" loading="lazy">' : "") + "</span>";
 }
+// Похоже на рассылку или сервис, а не на человека: служебный адрес, название из нескольких слов не вида «Имя Фамилия»
+// или одно слово, которое есть в домене (Steam — steampowered.com). Просто «Ольга» — человек
+const SVCL = /^(no-?_?reply.*|.*[-_.]no-?reply|do-?not-?reply|robot|info|news|newsletter|mail|email|post|mailer?|notify|notifications?|support|service|shop|store|sales?|promo|club|bank|digest|hello|team|account|security|admin|postmaster|billing|orders?)@/i;
+const isSvc = (name, addr) => {
+  const a = String(addr || ""), w = String(name || "").trim().split(/\s+/);
+  if (SVCL.test(a) || !w[0] || w[0].includes("@")) return true;
+  if (w.length === 1) return a.split("@")[1].toLowerCase().includes(w[0].toLowerCase());
+  return w.length > 3 || !w.every((x) => /^[A-ZА-ЯЁ][a-zа-яё'’.-]*$/.test(x));
+};
 // Домен для значка: не почтовые службы людей (gmail, mail.ru…) и не свои домены; адрес рассылки (news.steam.com) — до домена сайта
 const FREEM = /^(gmail|googlemail|yandex|ya|mail|bk|inbox|list|internet|rambler|lenta|autorambler|ro|outlook|hotmail|live|msn|icloud|me|mac|yahoo|ymail|aol|proton|protonmail|pm|gmx|web|zoho|tutanota|tuta|qq|163|126|ukr|i)\.[a-z.]+$/;
 const icoDom = (addr) => {

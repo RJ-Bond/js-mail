@@ -124,16 +124,16 @@ async function boxSheet(a, quiet) {
     '<div class="muted" style="margin-top:4px">' + fmtB(b.used) + (b.q > 0 ? " из " + fmtB(b.q) + " (" + p + "%)" : " · без ограничения") + (b.unread !== null && b.unread !== undefined ? " · " + b.unread + " непрочитанных" : "") + "</div>" +
     '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + '<div id="bmua"></div></div>' +
     ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
-    '<div class="agrid">' +
-    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения" + (b.napp ? " · " + b.napp : "") + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
-    '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
+    // Главное — двумя кнопками, остальное — строками с пояснением
+    '<div class="btns bxmn"><button data-x="pass">' + ic("lock") + 'Новый пароль</button><button class="sec" data-x="quota">' + ic("gauge") + "Размер ящика</button></div>" +
+    '<div class="tgs bxls">' + [["apps", "key", "Пароли приложений", b.napp ? "создано: " + b.napp : "отдельный пароль для телефона или программы"], ["alias", "tag", "Псевдонимы", b.aliases || "других адресов нет"], ["log", "list", "Журнал писем", "что пришло и ушло за 3 дня"], ["copy", "copy", "Скопировать письма", "в другой ящик, со всеми папками"]]
+      .map((x) => '<button type="button" class="tg lnk" data-x="' + x[0] + '"><span class="tl"><span class="tic">' + ic(x[1]) + '</span><span class="tt">' + x[2] + "<small>" + e(x[3]) + "</small></span></span>" + ic("chev", "chev") + "</button>").join("") + "</div>" +
     '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
     tgl("send", "Отправка писем", b.send ? "разрешена" : "запрещена — ящик только принимает", !!b.send, "send") + sigRow(b.sig) +
     '<div class="tg lnk" id="bslim"><span class="tl"><span class="tic">' + ic("zap") + '</span><span class="tt">Порог отправки<small>' + (b.slim === null || b.slim === undefined ? "общий: " + (b.slg ? b.slg + " писем в час" : "не следим") : b.slim ? "свой: " + b.slim + " писем в час" : "без порога") + "</small></span></span>" + ic("chev", "chev") + "</div>" +
     (ME.box && ME.box.toLowerCase() === a.toLowerCase() ? "" : tgl("pmust", "Сменить пароль при входе", b.pmust ? "ждём: на сайте откроется только смена пароля" : "на сайте попросим придумать новый", !!b.pmust, "lock")) +
     (b.tfa ? '<div class="tg lnk" id="btfa"><span class="tl"><span class="tic">' + ic("shield") + '</span><span class="tt">Второй фактор включён<small>потерян телефон — сбросить</small></span></span>' + ic("chev", "chev") + "</div>" : "") + "</div>" +
-    '<div class="row"><span class="k">Псевдонимы</span><span class="v">' + e(b.aliases || "нет") + "</span></div>" +
     '<div class="btns"><button class="sec" id="pvo">' + ic("eye") + "Открыть как пользователь</button>" +
     // Администратор, вошедший через MAX, может назвать ящик своим: тогда при входе откроется почта
     (!ME.web && ME.box !== a && !b.user ? '<button class="sec" id="lme">' + ic("userp") + (ME.box ? "Сделать моим ящиком" : "Это мой ящик") + "</button>" : "") + "</div>" +
@@ -264,7 +264,7 @@ function domCard(d) {
   const ssl = DASHD ? DASHD.ssl : null;
   return '<div class="chead dmh c1"><h2><span>Почтовые домены</span>' + hcnt(d.domains.length) + '</h2><span><button id="dadd">' + ic("plus") + 'Добавить</button><button class="sec ib" id="dmore" title="Ещё" aria-label="Ещё">' + ic("more") + '</button></span></div><div class="dmcs">' +
     d.domains.map((x) => { const q = domQ(d, x); return '<div class="card dmc" data-dom="' + e(x) + '" role="button" tabindex="0"><div class="dmt"><span class="tic">' + ic("globe") + '</span><div class="t"><b>' + e(x) + '</b><div class="muted">' + q.n + " " + plural(q.n, "ящик", "ящика", "ящиков") +
-      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + "</div></div>" + ic("chev", "chev") + '</div><div class="dmbs">' + DMB.map((y) => dmBadge(y[0], "wait")).join("") + (ssl === null || ssl === undefined ? "" : dmBadge("SSL", ssl >= 7 ? "ok" : "miss", "ещё " + ssl + " дн.")) + "</div>" +
+      " · новым " + (q.def > 0 ? q.def + " ГБ" : "без ограничения") + "</div></div>" + ic("chev", "chev") + '</div><div class="dmpl">' + dmPlain(null, ssl) + '</div><details class="dmtx"><summary>Технические записи' + ic("chev", "chev") + '</summary><div class="dmbs">' + DMB.map((y) => dmBadge(y[0], "wait")).join("") + (ssl === null || ssl === undefined ? "" : dmBadge("SSL", ssl >= 7 ? "ok" : "miss", "ещё " + ssl + " дн.")) + "</div></details>" +
       (q.lim ? usage(q.alloc, q.lim * 1073741824, "роздано ") : "") + '<div class="dmf"><span class="muted"></span><button class="sec" data-ddns="' + e(x) + '" title="DNS-записи домена: что вписать у регистратора">' + ic("globe") + "DNS-записи</button></div></div>"; }).join("") + "</div>";
 }
 function bindDom(M, d) {
@@ -276,6 +276,7 @@ function bindDom(M, d) {
   };
   M.querySelectorAll("[data-dom]").forEach((x) => (x.onclick = () => domQSheet(d, x.dataset.dom)));
   M.querySelectorAll("[data-ddns]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(b.dataset.ddns); }));
+  M.querySelectorAll(".dmtx").forEach((x) => (x.onclick = (ev) => ev.stopPropagation()));
   // Кольцо «готово N из M» у каждого домена — без захода внутрь; по нажатию — сразу экран DNS
   let miss = 0;
   M.querySelectorAll("[data-dom]").forEach((li) => {
@@ -289,7 +290,7 @@ function bindDom(M, d) {
       rg.setAttribute("aria-label", rg.title); rg.innerHTML = "<b>" + ok + "</b><small>из " + req.length + "</small>";
       rg.onclick = (ev) => { ev.stopPropagation(); hap("s"); domDnsPage(dom); };
       t.replaceWith(rg);
-      domBadges(li, r.rows);
+      domBadges(li, r.rows); li.querySelector(".dmpl").innerHTML = dmPlain(r.rows, DASHD ? DASHD.ssl : null);
       const mu = li.querySelector(".dmf .muted"); if (mu) mu.innerHTML = ok < req.length ? '<b style="color:var(--warn)">Не хватает записей: ' + (req.length - ok) + "</b>" : "Все записи на месте";
       // Проверка сервера смотрит не все записи: строка сверху не должна говорить «в порядке», когда у домена чего-то не хватает
       miss += req.length - ok; const hd = M.querySelector(":scope>.cfgh");

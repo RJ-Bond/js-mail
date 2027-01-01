@@ -41,7 +41,7 @@ function cfgExtra(k, el, P) {
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
   const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
   if (k === "c_upd") { newsCard($("#updl")); return newsAdmin(sub()); }
-  if (k === "c_access") { webHostCard(el.querySelector("[data-ap=adr]")); return dadmCard(el.querySelector("[data-ap=dad]")); }
+  if (k === "c_access") { { const z = document.createElement("div"); el.appendChild(z); recentActs(z, /^adm_(reg|inv|dadm|linkme|unlink|userdel|webhost|notif|mb:(link|unlink|pmust))/); } webHostCard(el.querySelector("[data-ap=adr]")); return dadmCard(el.querySelector("[data-ap=dad]")); }
 }
 
 // Свой адрес панели (mail.example.ru): DNS-запись с проверкой, подключение фоновой задачей
@@ -405,6 +405,15 @@ const auKind = (act, tx) => (/^(удал|убран|снят|отклон|отв
   : /^adm_(ips|pass|mb:pmust|dkim|dadm|sec|unban)/.test(act) || /парол|IP|блокир/.test(tx) ? ["shield", "var(--warn)"]
   : /^(создан|одобрен|добавлен|назначен|привязан|подключён|загружен|ящик привязан)/.test(tx) ? ["plus", "var(--ok)"]
   : /^(обновл|перезапущен|восстановлен|запущен|возвращ)/.test(tx) ? ["refresh", "var(--acc2)"] : ["pen", "var(--acc)"]);
+// Карточка-подсказка: [значок, что, пояснение]
+const tipCard = (t, L) => '<div class="card tpc"><h2>' + ic("help") + " " + t + "</h2>" + L.map((x) => '<div class="tpr"><span class="tic">' + ic(x[0]) + "</span><div><b>" + x[1] + "</b><small>" + x[2] + "</small></div></div>").join("") + "</div>";
+// Последние действия одного рода: для раздела «Доступ»
+async function recentActs(el, re) {
+  let r; try { r = await call0("adm_audit", { who: "", q: "", d: 90 }); } catch (x) { return; }
+  const L = (r.list || []).filter((x) => re.test(x.act)).slice(0, 5); if (!L.length || !el.isConnected) return;
+  el.innerHTML = '<div class="card"><div class="chead"><h2>' + ic("clock") + ' Последние изменения доступа</h2><button type="button" class="lnkb">Журнал' + ic("chev") + '</button></div><div class="list aul">' + L.map((x) => { const k = auKind(x.act, x.tx); return '<div class="li" style="cursor:default"><span class="auv" style="--c:' + k[1] + '">' + avatar(x.who, "") + "<i>" + ic(k[0]) + '</i></span><div class="t"><div class="a">' + e(x.tx.charAt(0).toUpperCase() + x.tx.slice(1)) + '</div><div class="muted">' + e(x.who) + '</div></div><span class="muted aut">' + ago(x.ts) + "</span></div>"; }).join("") + "</div></div>";
+  el.querySelector(".lnkb").onclick = () => go("r_audit");
+}
 let AUF = { who: "", q: "", d: 30 };
 async function vAudit() {
   const r = await call("adm_audit", AUF), M = $("#main");
@@ -419,10 +428,14 @@ async function vAudit() {
   };
   // Людей немного — кружками, одно нажатие; много — списком
   const pp = r.who.length > 1 && r.who.length < 9;
-  M.innerHTML = '<div class="card">' +
-    '<div class="auf' +  (AUF.q ? " sq" : "") + '">' + (pp ? "" : '<select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select>') + '<select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
+  // Рядом с лентой — кто и чем занимался; на телефоне не показываем: там главное список
+  const cn = (f) => Object.entries(r.list.reduce((a, x) => { const k = f(x); a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const sm = (i, t, A) => '<div class="card"><h2>' + ic(i) + " " + t + "</h2>" + A.map((x) => '<div class="crw"><span>' + e(x[0].charAt(0).toUpperCase() + x[0].slice(1)) + "</span><b>" + x[1] + '</b><i><u style="width:' + ((x[1] / A[0][1]) * 100).toFixed(1) + '%"></u></i></div>').join("") + "</div>";
+  const aside = wide() && r.list.length ? '<aside class="auas">' + (r.who.length > 1 && !AUF.who ? sm("userp", "Кто", cn((x) => x.who)) : "") + sm("list", "Что делали", cn((x) => x.tx)) + tipCard("Что сюда попадает", [["pen", "Все действия в панели и в боте", "кто, что и когда изменил"], ["shield", "Пароли не записываются", "видно только, что пароль сменили"]]) + "</aside>" : "";
+  M.innerHTML = (aside ? '<div class="ausp">' : "") + '<div class="card">' +
+    '<div class="auf' + (AUF.q ? " sq" : "") + '">' + (pp ? "" : '<select id="auw" data-t="Кто"><option value="">' + (wide() ? "Все администраторы" : "Все") + '</option>' + r.who.map((w) => '<option' + (w === AUF.who ? " selected" : "") + ">" + e(w) + "</option>").join("") + '</select>') + '<select id="aud" data-t="Период">' + [[1, "сутки"], [7, "неделя"], [30, "месяц"], [365, "год"]].map((x) => '<option value="' + x[0] + '"' + (x[0] === AUF.d ? " selected" : "") + ">" + (wide() ? "за " : "") + x[1] + "</option>").join("") + '</select><input id="auq" type="search" placeholder="Что искать: ящик, действие…" value="' + e(AUF.q) + '"><button class="sec" id="auc" title="Скачать таблицей CSV">' + ic("down") + '<span>CSV</span></button><button class="sec ib" id="aus" title="Поиск" aria-label="Поиск">' + ic("search") + "</button></div>" +
     (pp ? '<div class="seg auc1" role="tablist" aria-label="Кто">' + [""].concat(r.who).map((w) => '<button type="button" role="tab" aria-selected="' + (w === AUF.who) + '" class="' + (w === AUF.who ? "on" : "") + '" data-aw="' + e(w) + '">' + (w ? avatar(w, "") : "") + "<span>" + (w ? e(w) : "Все") + "</span></button>").join("") + "</div>" : "") +
-    (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>";
+    (r.list.length ? '<div class="list aul">' + r.list.map(row).join("") + "</div>" : '<div class="muted">Ничего не найдено.</div>') + "</div>" + (aside ? aside + "</div>" : "");
   const re = () => vAudit().catch(fail);
   M.querySelectorAll("[data-aw]").forEach((b) => (b.onclick = () => { hap("s"); AUF.who = b.dataset.aw; re(); }));
   if (!pp) M.querySelector("#auw").onchange = (ev) => { AUF.who = ev.target.value; re(); };

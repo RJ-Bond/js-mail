@@ -129,6 +129,7 @@ function dashDraw(s, again, wait) {
   att.sort((a, b) => a.s - b.s);
   const an = att.filter((x) => x.s < 2).length, inf = att.findIndex((x) => x.s > 1);
   h += dashCover(d, HP, { an, wait, ts: d.health.ts, t: an === 1 ? e(att[0].t) : an ? "Требуют внимания: " + an : st[0] === "ok" ? "Всё в порядке" : e(st[2]), none: st[0] === "none" || d.health.stale ? st[3] : "" });
+  if (!att.length) h += calmCard(d);
   if (att.length) {
     // Телефон: проблема — одной строкой с главной кнопкой справа; остальное раскрывается нажатием на строку
     const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b.replace(/^(<button[^>]*>)(?!<svg)/, "$1" + ic("chev", "chx")) + "</div>" : "") + "</div>",

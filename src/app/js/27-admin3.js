@@ -256,6 +256,16 @@ function guardCard(el, d, P) {
 const DMB = [["MX", (x) => x.t === "MX"], ["SPF", (x) => /^v=spf1/i.test(x.v || "")], ["DKIM", (x) => /_domainkey/.test(x.full || x.n || "")], ["DMARC", (x) => /^_dmarc/.test(x.n || "")], ["PTR", (x) => x.t === "PTR"]];
 const DMBT = { MX: "куда приходит почта", SPF: "кто может отправлять от имени домена", DKIM: "подпись писем", DMARC: "что делать с подделками", PTR: "обратная запись IP", SSL: "сертификат почтового сервера" };
 const dmBadge = (n, s, t) => '<span class="dmb ' + s + '" data-dmb="' + n + '" title="' + n + " — " + DMBT[n] + (t ? ": " + t : "") + '">' + (s === "wait" ? "<i></i>" : ic(s === "ok" ? "check" : s === "diff" ? "pen" : "x")) + n + "</span>";
+// То же самое словами: доходят ли письма, верят ли им, защищено ли соединение; rows — null, пока DNS проверяется
+function dmPlain(rows, ssl) {
+  const st = (k) => { const f = DMB.find((x) => x[0] === k)[1], R = rows.filter(f); return !R.length || R.every((x) => x.st === "ok"); };
+  const ln = (c, t, s) => '<div class="dml ' + c + '">' + (c === "wait" ? "<i></i>" : ic(c === "ok" ? "check" : c === "bad" ? "x" : "clock")) + "<span><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</span></div>";
+  const no = rows ? ["SPF", "DKIM", "DMARC", "PTR"].filter((k) => !st(k)) : [];
+  return (!rows ? ln("wait", "Проверяю, доходят ли письма…", "") + ln("wait", "Проверяю, доверяют ли письмам…", "")
+    : (st("MX") ? ln("ok", "Письма приходят", "") : ln("bad", "Письма могут не приходить", "запись MX не та или её нет")) +
+      (no.length ? ln("warn", "Письма могут попадать в спам", "не готово: " + no.join(", ")) : ln("ok", "Письмам с домена доверяют", ""))) +
+    (ssl === null || ssl === undefined ? "" : ssl >= 7 ? ln("ok", "Соединение защищено", "") : ln("bad", "Сертификат заканчивается", "осталось " + ssl + " дн."));
+}
 function domBadges(li, rows) {
   const w = li.querySelector(".dmbs"); if (!w) return;
   const ssl = w.querySelector("[data-dmb=SSL]"), sh = ssl ? ssl.outerHTML : "";

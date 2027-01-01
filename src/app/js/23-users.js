@@ -30,7 +30,8 @@ async function vPeople() {
   h += sec("req", rh + "</div></div>" + peopleMore(d));
   let ih = d.invites.length ? '<div class="invs">' + d.invites.map(invCard).join("") + "</div>" : '<div class="card">' + empty("ticket", "Приглашений нет", "По приглашению ящик создаётся сразу, без вашего подтверждения. Создайте первое ниже.") + "</div>";
   ih += '<div class="card"><h2>' + ic("plus") + ' Новое приглашение</h2><div id="invform">' + invForm(d.domains) + "</div>" +
-    '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>";
+    '<div class="btns"><button id="ia">' + ic("ticket") + "Создать приглашение</button></div></div>" +
+    '<div class="iv2">' + tipCard("Как работает приглашение", [["share", "Отправьте ссылку или QR-код", "в чат, на бумаге, на экране"], ["user", "Человек придумает адрес и пароль", "домен — из отмеченных вами"], ["check", "Ящик готов сразу", "подтверждать заявку не нужно"]]) + peopleMore(d) + "</div>";
   h += sec("inv", ih);
   // Все, у кого есть ящик: привязанные к MAX, с сайта и созданные вручную
   const OT = d.others || [], SRC = { web: ["globe", "с сайта", "Зарегистрирован на сайте, без MAX"], bot: ["zap", "через бота", "Ящик получен через бота, сейчас к MAX не привязан"], adm: ["pen", "создан вручную", "Ящик создал администратор"] };

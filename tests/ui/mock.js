@@ -31,7 +31,7 @@
       { id: "m1", from: "Анна Смирнова", to: "", subj: "Отчёт за ноябрь", prev: "Привет! Отправляю отчёт, посмотри, пожалуйста, до пятницы…", ts: iso(600), seen: false, att: true },
       { id: "m2", from: "Яндекс", subj: "Вход в аккаунт", prev: "Выполнен вход с нового устройства", ts: iso(7200), seen: false },
       { id: "m3", from: "Иван Петров", subj: "Re: встреча", prev: "Давай в четверг в 15:00", ts: iso(86400 + 100), seen: true },
-      { id: "m4", from: "Сервис доставки", subj: "Ваш заказ в пути", prev: "Трек-номер: 12345", ts: iso(86400 * 3), seen: true },
+      { id: "m4", from: "Сервис доставки", fe: "info@example.net", subj: "Ваш заказ в пути", prev: "Трек-номер: 12345", ts: iso(86400 * 3), seen: true },
       { id: "m5", from: "Mailer-Daemon", subj: "Не доставлено", prev: "", ts: iso(86400 * 9), seen: true, dsn: true },
     ] },
     mymail: { subj: "Отчёт за ноябрь", from: "Анна Смирнова <anna@example.com>", fe: "anna@example.com", rt: "anna@example.com", to: "admin@example.com", toe: ["admin@example.com"], cce: [], ts: iso(600), role: "inbox",
@@ -245,7 +245,7 @@
     out: [{ a: "ivan@example.com", n: 210 }, { a: "anna@example.com", n: 160 }, { a: "sales@example.com", n: 72 }], in: [{ a: "info@example.com", n: 512 }, { a: "anna@example.com", n: 301 }],
     spam: [{ a: "info@example.com", n: 120 }, { a: "ivan@example.com", n: 33 }], dom: [{ d: "example.com", in: 1500 }, { d: "example.org", in: 334 }],
     grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], hours: P.has("nohr") ? null : Array.from({ length: 7 }, (_, w) => Array.from({ length: 24 }, (_, h) => (h > 7 && h < 20 && w < 5 ? 6 + ((h * 7 + w * 5) % 17) : (h + w) % 11 === 0 ? 3 : 0))), pdays: Array.from({ length: 30 }, (_, i) => ({ d: i + 1, n: 55 + ((i * 29) % 60), in: 40 + ((i * 17) % 45) })), since: "1 2026-12", prev: { in: 1620, out: 700, spam: 160, rcpt: 950, ban: 25 }, days: Array.from({ length: 21 }, (_, i) => ({ d: i + 1, in: 60 + ((i * 37) % 50), out: 20 + ((i * 13) % 25), spam: 5 + ((i * 7) % 12) })) });
-  R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [
+  R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [{ ts: now - 300, who: "Админ", act: "adm_regok", tx: "одобрена заявка", det: "nastya@example.org" }, 
     { ts: now - 600, who: "Админ", act: "adm_boxadd", tx: "создан ящик", det: "petr@example.com" },
     { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокирован IP", det: "203.0.113.77 · unban" },
     { ts: now - 90000, who: "Админ", act: "adm_mb:quota", tx: "изменён размер ящика", det: "anna@example.com · quota" }] });

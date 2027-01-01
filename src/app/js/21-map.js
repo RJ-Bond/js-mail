@@ -36,12 +36,22 @@ function lgMap(d) {
   };
   const row = (o) => '<button type="button" class="wmrw" data-wr="' + o.cc + '">' + flagCc(o.cc) + "<span>" + e(o.cn) + "</span>" + (o.ok ? '<em class="g">' + o.ok + "</em>" : "") + (o.bad ? '<em class="b">' + o.bad + "</em>" : "") + "</button>";
   const land = Object.keys(W.C).map((k) => '<path data-gc="' + k + '"' + (by[k] ? ' class="' + (by[k].ok ? (by[k].nw ? "n" : "g") : "b") + '"' : "") + ' d="' + W.C[k] + '"/>').join("");
-  return '<div class="wmp"><div class="gmp"><svg viewBox="0 ' + GMT + " " + GMW + " " + (GMB - GMT) + '" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Карта: откуда входят"><g class="gml">' + land + '</g><path class="gmb" d="' + W.line + '"/><path class="gms"/>' + L.slice().reverse().map(dot).join("") + "</svg>" +
+  const rows = '<div class="wmrs">' + L.slice(0, 8).map(row).join("") + "</div>", fold = !wide();
+  // Телефон: сначала страны списком, карта — по кнопке
+  return '<div class="wmp' + (fold ? " fold" : "") + '">' + (fold ? rows + '<details class="gmdt"' + (lgMap.on ? " open" : "") + "><summary>" + ic("globe") + "<span>Карта</span>" + ic("chev", "chev") + "</summary>" : "") + '<div class="gmp"><svg viewBox="0 ' + GMT + " " + GMW + " " + (GMB - GMT) + '" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Карта: откуда входят"><g class="gml">' + land + '</g><path class="gmb" d="' + W.line + '"/><path class="gms"/>' + L.slice().reverse().map(dot).join("") + "</svg>" +
     '<div class="gmz"><button type="button" data-gz="in" aria-label="Приблизить карту">+</button><button type="button" data-gz="out" aria-label="Отдалить карту">−</button><button type="button" data-gz="all" aria-label="Весь мир">' + ic("globe") + '</button><button type="button" data-gz="fit" aria-label="К местам входов">' + ic("pin") + '</button></div><div class="gmt" hidden></div></div>' +
-    '<div class="wmk">' + (L.some((o) => o.ok && !o.nw) ? '<span class="g">входы</span>' : "") + (L.some((o) => o.ok && o.nw) ? '<span class="n">новое место</span>' : "") + (L.some((o) => o.bad) ? '<span class="b">неудачные попытки</span>' : "") + '</div><div class="wmrs">' + L.slice(0, 8).map(row).join("") + "</div></div>";
+    '<div class="wmk">' + (L.some((o) => o.ok && !o.nw) ? '<span class="g">входы</span>' : "") + (L.some((o) => o.ok && o.nw) ? '<span class="n">новое место</span>' : "") + (L.some((o) => o.bad) ? '<span class="b">неудачные попытки</span>' : "") + "</div>" + (fold ? "</details>" : rows) + "</div>";
 }
 function lgMapBind(box, d) {
   const root = box.querySelector(".gmp"); if (!root) return;
+  // Карта свёрнута — рисуем, когда откроют; страна из списка открывает её сама
+  const dt = root.closest(".gmdt");
+  if (dt) dt.addEventListener("toggle", () => { lgMap.on = dt.open; });
+  if (dt && !dt.open) {
+    dt.addEventListener("toggle", () => lgMapBind(box, d), { once: true });
+    box.querySelectorAll("[data-wr]").forEach((b) => (b.onclick = () => { dt.addEventListener("toggle", () => setTimeout(() => { b.click(); root.scrollIntoView({ block: "center", behavior: "smooth" }); }, 30), { once: true }); dt.open = true; }));
+    return;
+  }
   const svg = root.querySelector("svg"), tip = root.querySelector(".gmt"), dots = [...root.querySelectorAll(".gmd")], L = gmData(d), by = {}; L.forEach((o) => { by[o.cc] = o; });
   const pts = L.map((o) => ccXY(o.cc)), H = GMB - GMT, still = () => document.documentElement.classList.contains("still") || matchMedia("(prefers-reduced-motion:reduce)").matches;
   let v = null, sel = "", raf = 0, moved = !!GMV; // moved — человек сам двигал карту, дальше кадр не подбираем

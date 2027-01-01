@@ -54,6 +54,16 @@ function bkPath(b) {
   return '<div class="card pth' + (b.conf ? "" : " off") + '">' + st.map((x) => '<div class="pths ' + x[3] + '"><span class="pthi">' + ic(x[0]) + '<i class="pthd">' + ic({ ok: "check", warn: "clock", bad: "x", mute: "more" }[x[3]]) + "</i></span><div><b>" + x[1] + "</b><small>" + x[2] + "</small></div></div>").join('<i class="pthl" aria-hidden="true"></i>') + "</div>";
 }
 
+// «Обзор», когда чинить нечего: что сервер сделал за неделю
+function calmCard(d) {
+  const D = (d.mail && d.mail.days) || [], W = D.slice(-7), P = D.slice(-14, -7), sum = (L, k) => L.reduce((a, x) => a + (x[k] || 0), 0); if (W.length < 2) return "";
+  const n = sum(W, "in") + sum(W, "out"), was = P.length === 7 ? sum(P, "in") + sum(P, "out") : 0, df = was ? Math.round(((n - was) / was) * 100) : 0, sp = sum(W, "spam"), m = (d.mail && d.mail.month) || {};
+  const it = (i, c, v, t) => '<div class="clm"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + "</span><div><b>" + v + "</b><small>" + t + "</small></div></div>";
+  return '<div class="card clmc" data-dk="why"><h2>' + ic("check") + ' Спокойная неделя</h2><div class="clmg">' + it("mail", "acc", NUMB(n), plural(n, "письмо прошло", "письма прошло", "писем прошло") + (Math.abs(df) >= 5 ? ", на " + Math.abs(df) + "% " + (df > 0 ? "больше" : "меньше") : "")) +
+    it("spam", "spam", NUMB(sp), "спама отсеяно") + it("shield", "ok", NUMB(m.ban || 0), plural(m.ban || 0, "атака отбита", "атаки отбиты", "атак отбито") + " за месяц") +
+    (d.backup && d.backup.conf && d.backup.last ? it("cloud", "ok", ago(d.backup.last), "последний бэкап") : "") + "</div></div>";
+}
+
 // «Обновления»: один список — JS Mail, контейнеры, Debian; у каждого состояние, кнопка и возврат к прежней версии
 function updList(el, d, r) {
   if (!el || !d) return;

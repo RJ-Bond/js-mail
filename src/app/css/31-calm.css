@@ -1,0 +1,33 @@
+/* ---------- Логотипы, словами о доменах, карточка ящика, подсказки рядом с лентами ---------- */
+/* Сервис — квадратный значок целиком, человек — круг с буквами, значок его компании — в углу */
+.av.avs.avok,.ml .av.avs.avok,.mwho .av.avs.avok{border-radius:28%}.av.avs .avi{inset:12%;width:76%;height:76%}
+.avz{position:relative;display:inline-flex;flex:none}
+.avzc{position:absolute;right:-4px;bottom:-3px;width:18px;height:18px;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 0 0 2px var(--card);opacity:0;transition:opacity .2s}.avzc.avok{opacity:1}
+.avzc .avi{display:block;width:100%;height:100%;padding:2px;box-sizing:border-box;object-fit:contain}
+/* Главная кнопка везде одна: сплошной цвет темы, без градиента */
+.hb.pri,.step .wide,.onc .wide,.rgnx button:first-child,button.big:not(.sec):not(.maxb),.btns>button.pri,.btns>.btn.pri,.lkpv .lkb,.fab,.mfab,.ract button.pri b{background:var(--accb,var(--acc))!important;box-shadow:0 8px 18px -10px var(--glow)}
+/* «Обзор»: чинить нечего — итог недели */
+.clmg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
+.clm{display:flex;align-items:center;gap:11px;min-width:0}.clm .tic{flex:none;margin:0}.clm b{display:block;font-size:18px;font-weight:750;line-height:1.2}.clm small{display:block;font-size:12.5px;line-height:1.3;color:var(--mute)}
+.clmc h2 .ico{color:var(--ok)}
+/* Карточка ящика: два действия и список */
+.bxmn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}.bxmn button{white-space:nowrap;padding-left:8px;padding-right:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto}.bxmn .ico{width:17px;height:17px;margin:0}
+.bxls button.tg{width:100%;margin:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font-weight:400;text-align:left}
+/* Домен — словами */
+.dmpl{display:flex;flex-wrap:wrap;gap:10px 28px}
+.dml{--c:var(--mute);display:flex;align-items:flex-start;gap:9px;font-size:14px;line-height:1.35}.dml.ok{--c:var(--ok)}.dml.warn{--c:var(--warn)}.dml.bad{--c:var(--bad)}
+.dml>.ico{flex:none;width:19px;height:19px;margin:0;color:var(--c)}.dml>i{flex:none;width:17px;height:17px;margin:1px;border-radius:50%;background:var(--line)}
+.dml b{font-weight:600}.dml.wait b{font-weight:400;color:var(--mute)}.dml small{display:block;font-size:12.5px;color:var(--mute)}
+.dmtx{cursor:default}.dmtx summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:12.5px;font-weight:600;color:var(--mute)}.dmtx summary::-webkit-details-marker{display:none}
+.dmtx summary .chev{width:13px;height:13px;margin:0;transition:transform .2s}.dmtx[open] summary .chev{transform:rotate(90deg)}.dmtx .dmbs{margin-top:8px}
+/* Карта входов на телефоне — по кнопке */
+.wmp.fold .wmrs{margin:0}.gmdt{margin-top:10px}.gmdt summary{display:flex;align-items:center;gap:9px;padding:10px 4px 2px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--acc)}.gmdt summary::-webkit-details-marker{display:none}
+.gmdt summary span{flex:1}.gmdt summary .ico{width:18px;height:18px;margin:0}.gmdt summary .chev{width:14px;height:14px;transition:transform .2s}.gmdt[open] summary .chev{transform:rotate(90deg)}.gmdt[open] .gmp{margin-top:10px}
+/* Подсказки рядом с короткими страницами */
+.tpr{display:flex;align-items:center;gap:12px;padding:9px 0}.tpr .tic{flex:none;margin:0}.tpr b{display:block;font-size:14px;font-weight:600}.tpr small{display:block;font-size:12.5px;line-height:1.35;color:var(--mute)}
+.iv2{display:grid;gap:12px;align-items:start}.iv2 .card{margin:0}
+@media (min-width:900px){.iv2{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media (min-width:1100px){body:not(.split) .ausp{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}.auas .card:first-child{margin-top:0}}
+@media (max-width:1099px){.clmg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Вложение поверх почты: окно крупнее, без второй прокрутки */
+@media (min-width:900px){.page.cwin.attp{width:min(1100px,calc(100vw - 48px));height:calc(100vh - 48px)}.attp .attv{margin:0 0 10px;padding:0}.attp .attv.pdf iframe{height:calc(100vh - 220px)}.attp .attv img{max-height:calc(100vh - 220px)}.attp .pgc{padding:14px 22px}.attp .btns{margin:0}}

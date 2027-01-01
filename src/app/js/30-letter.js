@@ -116,7 +116,11 @@ function attView(url, a) {
       fmtB(a.size) +
       "</button></div>",
     a.name || "Вложение",
+    false,
+    // Компьютер: почта открыта на весь экран — вложение окном поверх неё, письмо остаётся на месте
+    !!document.querySelector(".page.full"),
   );
+  pg.classList.add("attp");
   pg.querySelector("#avd").onclick = () => saveFile(url, a.name).catch(fail);
 }
 // Письмо как его сверстали: HTML в изолированной рамке (без скриптов, форм и встроенных окон).

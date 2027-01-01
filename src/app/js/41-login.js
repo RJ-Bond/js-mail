@@ -145,17 +145,17 @@ async function vLogin(tab) {
   let c = "";
   if (tab === "in") {
     c = (logo ? '<span class="hatw"><img class="authl" alt="" src="' + logo + '"></span>' : "") + "<h1>" + e(ttlDom) + '</h1><div class="ah">' + (inf.domains.length > 1 ? "Ящики " + inf.domains.map((d) => "@" + e(d)).join(", ") : "Войдите в свой почтовый ящик") + "</div>" +
-      (inf.max && !qr ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
-      (inf.max && !qr ? '<div class="lgmh">' + (pwh ? "Без пароля: подтвердите в боте" : 'Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span>') + "</div>" : "") +
+      (inf.max && !qr && !wb ? '<button class="big maxb" id="lgm">' + MXI("", "mxw") + "Войти через MAX</button>" : "") +
+      (inf.max && !qr && !wb ? '<div class="lgmh">' + (pwh ? "Без пароля: подтвердите в боте" : 'Без пароля — подтвердите вход одной кнопкой в боте</div><div class="orl"><span>или паролем ящика</span>') + "</div>" : "") +
       (pwh ? '<button type="button" class="big sec" id="lgpb">' + ic("key") + "<span>Войти с паролем</span></button>" : "") +
       '<div class="card" id="lgc"' + (pwh ? " hidden" : "") + '><form id="lgf" autocomplete="on">' +
-      (wb ? '<div class="lgwb" id="lgwb">' + avatar(wb.n || wb.a, wb.a) + '<div class="t"><small>С возвращением</small><b>' + e(wb.n || wb.a) + "</b>" + (wb.n ? "<span>" + e(wb.a) + "</span>" : "") + '</div><button type="button" class="sec" id="lgwx">Другой ящик</button></div>' : "") +
+      (wb ? '<div class="lgwb" id="lgwb">' + avatar(wb.n || wb.a, wb.a, wb.p) + '<div class="t"><small>С возвращением</small><b>' + e(wb.n || wb.a) + "</b>" + (wb.n ? "<span>" + e(wb.a) + "</span>" : "") + '</div><button type="button" class="sec" id="lgwx">Другой ящик</button></div>' : "") +
       '<div id="lgaw"' + (wb ? " hidden" : "") + '><div class="lbl" style="margin-top:0">Адрес почты</div><div class="ifi">' + ic("mail") + '<input id="lga" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="ivan@' + e(dom0) + '"' + (wb ? ' value="' + e(wb.a) + '"' : "") + "></div></div>" +
       '<div class="lbl"' + (wb ? ' style="margin-top:0"' : "") + '>Пароль</div>' + pwField("lgp", "пароль от ящика", "current-password", "lock") + capsHtml +
       '<label class="rmb"><input type="checkbox" id="lgr" checked><span>Запомнить меня на этом устройстве<small>Снимите на чужом компьютере — выход при закрытии браузера</small></span></label>' +
       '<div class="lgerr" id="lgerr" role="alert" hidden></div><div class="lglk" id="lglk" hidden></div><div class="lgleft" id="lgleft" hidden></div><div class="lglnk" id="lglnk" hidden></div>' +
-      '<div class="btns"><button class="big' + (inf.max && !qr ? " sec" : "") + '" id="lgo" type="submit">' + ic("ok") + "<span>Войти</span></button></div></form></div>" +
-      (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : "") +
+      '<div class="btns"><button class="big' + (inf.max && !qr && !wb ? " sec" : "") + '" id="lgo" type="submit">' + ic("ok") + "<span>Войти</span></button></div></form></div>" +
+      (qr ? '<button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX на этом компьютере</button>" : inf.max && wb ? '<div class="orl"><span>или без пароля</span></div><button class="big sec" id="lgm">' + MXI("", "") + "Войти через MAX</button>" : "") +
       '<div class="afoot">' + (canReg ? '<span><a href="#" id="lgreg">Создать ящик</a></span>' : inf.mode === "req" && inf.max ? "<span>Нет ящика? Заявка — через MAX</span>" : "") + '<span><a href="#" id="lgfg">Забыли пароль?</a></span></div>' +
       '<div class="lgft">' + LGFT.map((x, i) => '<button type="button" data-ft="' + i + '" aria-expanded="false">' + ic(x[0]) + x[1] + "</button>").join("") + '<button type="button" id="lgpv">' + ic("eye") + 'Как мы храним данные</button></div><div class="lgfh" id="lgfh" hidden></div>';
   } else if (canReg) {
@@ -218,7 +218,7 @@ async function vLogin(tab) {
     };
     [A, P].forEach((x) => x.addEventListener("input", () => { er.hidden = true; F.querySelectorAll(".lbad").forEach((y) => y.classList.remove("lbad")); }));
     const done = (a) => {
-      if ($("#lgr").checked) sset(LS, "jsm_lastbox", JSON.stringify({ a: a, n: wb && wb.a === a ? wb.n || "" : "" })); else sset(LS, "jsm_lastbox", "");
+      if ($("#lgr").checked) sset(LS, "jsm_lastbox", JSON.stringify({ a: a, n: wb && wb.a === a ? wb.n || "" : "", p: wb && wb.a === a ? wb.p || "" : "" })); else sset(LS, "jsm_lastbox", "");
       B.classList.remove("ld"); B.classList.add("okd"); B.lastChild.textContent = "Готово";
       setTimeout(() => loggedIn(), 380);
     };
@@ -376,7 +376,7 @@ async function boot(prefsP) {
   if (toSetup) { if (ME.box && admMode()) MODE = ""; try { history.replaceState(null, "", location.pathname); } catch (x) { /* не важно */ } }
   $("#ttl").textContent = admMode() ? "Панель сервера" : ME.role === "none" ? appName("Почта") : appName();
   if (ME.prof && ME.prof.dn) ME.name = ME.prof.dn;
-  try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name && o.n !== ME.name) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name })); } catch (x) { /* не важно */ }
+  try { const o = JSON.parse(sget(LS, "jsm_lastbox") || "null"); if (o && ME.box && o.a.toLowerCase() === ME.box.toLowerCase() && ME.name) { const p = (ME.prof && ME.prof.photo) || ME.mph || ""; if (o.n !== ME.name || (o.p || "") !== p) sset(LS, "jsm_lastbox", JSON.stringify({ a: o.a, n: ME.name, p: p })); } } catch (x) { /* не важно */ }
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
   // Часовой пояс — с устройства, если человек его ещё не выбирал
   if (ME.prof && !ME.prof.tz && devTz()) call("myprofset", { tz: devTz() }).then((r) => { ME.prof = r.prof; }).catch(() => null);
