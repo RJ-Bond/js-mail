@@ -119,7 +119,8 @@ const evFlag = (x) => flagCc(x.cc) || flag(x.org);
 const evVia = (v) => (/\((\w+)\)$/.exec(v || "") || [])[1] || v || "";
 function evSub(x) {
   if (!x.via) return x.sub || "";
-  const n = (x.grp || []).length;
+  const n = (x.grp || []).length, pl = n > 1 ? new Set(x.grp.map((y) => (y.cc || "") + "|" + (y.org || y.ip || ""))).size : 1;
+  if (pl > 1) return n + " " + plural(n, "раз", "раза", "раз") + " · из разных мест: " + pl;
   return [n > 1 ? n + " " + plural(n, "раз", "раза", "раз") : "", ccName(x), x.org || "", x.cc || x.org ? "" : x.ip, evVia(x.via)].filter(Boolean).join(" · ");
 }
 // Столбики с подсказкой: pts — [[подпись, значение]], fmt — как показать значение
@@ -235,10 +236,10 @@ function invFormBind(root) {
 function invCard(i) {
   const used = i.n ? Math.max(0, i.n - i.left) : null, now = Date.now() / 1000, dl = Math.max(0, Math.ceil((i.exp - now) / 86400));
   const p = i.n ? Math.round((used / i.n) * 100) : 0, ln = i.link || i.web || "";
-  return '<div class="card inv">' + (i.link ? '<button class="iqr" data-qr="' + e(i.link) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(i.link) + '">' + ic("qr") + "</span></button>" : "") +
+  return '<div class="card inv">' + (ln ? '<button class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + "</span></button>" : '<span class="iqr noq" aria-hidden="true">' + ic("ticket") + "</span>") +
     '<div class="ivb"><div class="ivh"><b>' + invDomsH(i) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
-    (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">использовано <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
-      : '<div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
+    (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">занято <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
+      : '<div class="bar non"></div><div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
     (ln ? '<div class="ivl"><span class="mono" title="' + e(ln) + '">' + e(shortLink(ln)) + '</span><button class="sec ib" data-cp="' + e(ln) + '" title="Копировать ссылку" aria-label="Копировать">' + ic("copy") + "</button></div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
     '<div class="act iact">' + (ln ? '<button data-cp="' + e(ln) + '">' + ic("copy") + 'Копировать</button><button class="sec ib" data-sh="' + e(ln) + '" title="Поделиться" aria-label="Поделиться">' + ic("share") + "</button>" : "") +
     '<button class="sec ib dz" data-del="' + e(i.code) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div></div></div>";

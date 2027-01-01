@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.40.1"
+JS_VERSION="1.41.0"
 # Открытые ключи подписи обновлений (Ed25519, DER в base64, через пробел — при смене ключа здесь на время два).
 # Закрытый ключ есть только у автора и в репозиторий не попадает: взломанный GitHub не подсунет чужой код
 SIGN_PUBS="MCowBQYDK2VwAyEAc+15d9lv9NrqP3P3Sv7DzZ0QRKK6cQZQOAksKk8SIf4="
@@ -6072,7 +6072,7 @@ input[type=date]{min-height:44px}
 .ract button:active b{transform:scale(.92)}
 .ract b.sk{width:58px;height:58px;border-radius:50%;border:0}
 /* Заголовок страницы — на одной линии с кнопками шапки, без пустой полосы над ним (широкий экран) */
-@media (min-width:1280px){
+@media (min-width:1100px){
   body:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{position:relative;z-index:7;width:fit-content;max-width:calc(100vw - var(--sbw) - 660px);margin-top:-59px;padding-top:12px;padding-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
   body:has(>.page.full) .lt{visibility:hidden}
 }
@@ -7159,6 +7159,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mdsd{margin:10px 0 0 50px;font-size:12.5px;color:var(--mute)}
 .mdsd summary{cursor:pointer}
 /* Быстрый ответ */
+/* Телефон: «Ответить» уже есть в нижней панели; поле появляется, когда ответ начат */
+@media (max-width:899px){.mqr:not(.on){display:none}}
 .mqr{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .mqb{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:14px;background:var(--bg);color:var(--mute);border:1px solid var(--line);box-shadow:none;font-weight:500;text-align:left}
 .mqb:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line));color:var(--ink)}
@@ -7590,7 +7592,7 @@ button.lgc.muab{margin:0;border:0;min-height:0;width:auto;box-shadow:none;font-w
 .ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
 .ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:color-mix(in srgb,var(--c) 56%,var(--ink))}
 .ckt .muted{font-size:12px}
-@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:599px){.ckp{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
 /* Кольцо DNS у домена в списке */
 .ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
 .ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}
@@ -9762,6 +9764,55 @@ body.split .gsc:not(:has(.card)){grid-template-columns:auto minmax(0,1fr)}
   .feed h2 .mlrd{font-size:0;gap:0;padding:6px 9px}
   .legend{gap:8px;font-size:11.5px}
 }
+/* ---------- Заголовок рядом с поиском, две колонки на широком экране, подписи нижнего меню ---------- */
+@media (min-width:900px) and (max-width:1279px){
+  body:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{max-width:calc(100vw - var(--sbw) - 478px);font-size:26px;margin-top:-58px;padding-top:15px;padding-bottom:15px}
+  .hs{width:170px}
+}
+@media (min-width:900px) and (max-width:999px){body:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{font-size:23px;margin-top:-57px}}
+/* Меню значками — заголовку хватает места в строке шапки; развёрнутое на узком окне оставляет его строкой ниже */
+@media (min-width:900px) and (max-width:1099px){
+  body.sbc:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{position:relative;z-index:7;width:fit-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  body:not(.sbc) .pvb[hidden]+.lt{margin-top:0!important;max-width:none!important}
+  body.sbc:has(>.page.full) .lt{visibility:hidden}
+}
+@media (min-width:1600px){
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand]){max-width:1640px;columns:2;column-gap:16px}
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand])>:is(.cvr,.ckp,.seg,#gsc,#bkc,.dmh,.dmcs,.upd,.chead){column-span:all}
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand]) .card{break-inside:avoid}
+}
+/* Подписи под значками: крупнее */
+@media (max-width:899px){.tabs .tn{font-size:11px;letter-spacing:-.01em}}
+@media (max-width:374px){.tabs .tn{font-size:10px}}
+/* Повторная загрузка раздела: кольца и полосы стоят на месте */
+#main.calm :is(.rg,.bar i,.pbar i){animation:none}
+.nok summary{font-size:13.5px}.nok{margin-top:10px}
+.legend .lgwas::before{height:0;width:14px;border-top:2px dashed var(--c);border-radius:0;background:none;vertical-align:3px}
+.bxl2{display:flex;align-items:center;gap:6px;min-width:0}.bxl2>*{flex:none}.bxl2 .bxnm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bxl2 .pill{font-size:11px;padding:1px 7px}
+.bxl2 .pill+.sln{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ubb{display:inline-flex;align-items:center;gap:7px}.ubb .ico{margin:0}
+/* Крупный шрифт и узкий телефон: ничего не выходит за край */
+@media (max-width:599px){
+  .dcvb{flex-wrap:wrap}.ckt{gap:8px;padding:12px 10px}.ckt .tic{width:30px;height:30px}.ckt .l{letter-spacing:-.02em}.ckt>div{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+  .rqs{grid-template-columns:minmax(0,1fr)!important}.rqs .rqc{min-width:0;box-sizing:border-box;padding:14px}.rqs .rqc .act button{padding-left:8px;padding-right:8px;white-space:nowrap}
+  .chead:has(>.legend){flex-wrap:wrap;gap:4px 12px}.chead>.legend{flex-wrap:wrap;gap:4px 12px}.chead>.legend span{white-space:nowrap}.chead:has(>.legend) h2{white-space:nowrap}
+  .stt>div{min-width:0}.stt span{overflow:hidden;text-overflow:ellipsis}
+  .feed h2{gap:6px}.feed h2 .mlrd{white-space:nowrap}.feed h2>*{flex-shrink:0}.feed h2{flex-wrap:wrap}.sfbn2{white-space:normal}
+}
+@media (min-width:900px){.chead>.legend span{white-space:nowrap}}
+/* «Обновления»: один список */
+.ulr{--c:var(--ok);display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.ulr:first-child{border-top:0;padding-top:2px}.ulr.warn{--c:var(--warn)}
+.ulr>.tic{background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c)}.ulr .t{flex:1;min-width:0}.ulr .t>b{font-size:15.5px}
+.ulb{flex:none;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ulb button,.ulh button{width:auto;margin:0;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;font-size:13.5px;white-space:nowrap}
+.uok{flex:none;align-self:center;width:20px;height:20px;color:var(--ok)}
+.ulk{border-top:1px solid var(--line)}.ulk summary{display:flex;align-items:center;gap:10px;padding:14px 0 2px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--mute)}.ulk summary::-webkit-details-marker{display:none}
+.ulk summary span{flex:1}.ulk summary .ico{width:17px;height:17px;margin:0}.ulk summary .chev{transition:transform .2s}.ulk[open] summary .chev{transform:rotate(90deg)}
+.ulh{display:flex;align-items:center;gap:12px;padding:10px 0 2px;font-size:14px}.ulh>span{flex:1;min-width:0}.ulh small{display:block;color:var(--mute);font-size:12.5px}
+@media (max-width:599px){.ulr:has(.ulb){flex-wrap:wrap}.ulr:has(.ulb) .t{flex:1 1 calc(100% - 60px)}.ulb{flex:1 1 100%}.ulb button{flex:1;justify-content:center}}
+/* Приглашения: одинаковые карточки, кнопки на одной линии */
+.ivb{align-self:stretch}.ivb .iact{margin-top:auto}.bar.non{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
+.iqr.noq{background:var(--tint);border:0;color:var(--acc)}.iqr.noq .ico{width:30px;height:30px;margin:0}
+@media (max-width:599px){.bbar.top1{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.bbar.top1 button{justify-content:center}}
 </style>
 </head>
 <body>
@@ -11992,6 +12043,8 @@ ENR.unshift([/^обычно (.+)$/, (m, x) => "usually " + enDur(x)], [/^дол�
   [/^Ключам (\d+) (?:день|дня|дней)\. (.+)$/, (m, n, x) => "The keys are " + n + (n === "1" ? " day" : " days") + " old. " + enTr(x)],
   [/^⛔ Не создавайте AAAA-запись для (\S+): почта работает только по IPv4\.$/, "⛔ Do not create an AAAA record for $1: mail works over IPv4 only."],
   [/^Прошу настроить PTR \(обратную DNS-запись\) для IP (\S+) на имя (\S+)$/, "Please set the PTR (reverse DNS) record of IP $1 to $2"]);
+Object.assign(EN, { "Устройства": "Devices", "Люди": "People", "прошлый месяц, принято": "last month, received", "Вернуть прежнюю версию": "Go back to the previous version", "Сами, по расписанию": "Automatic, on schedule", "можно обновить": "can be updated", "вышла новая версия": "a new version is out", "всё стоит": "up to date", "занято": "used" });
+ENR.unshift([/^(\d+) обновлени[ейя]$/, (m, n) => n + (n === "1" ? " update" : " updates")], [/^Авто: JS Mail ночью$/, "Auto: JS Mail at night"], [/^Авто: контейнеры по вс\.$/, "Auto: containers on Sundays"], [/^Чисто: (\d+) из (\d+)$/, "Clean: $1 of $2"], [/^из разных мест: (\d+)$/, "different places: $1"], [/^можно обновить: (\d+)$/, "can be updated: $1"], [/^Контейнеры до (.+)$/, (m, a) => "Containers before " + enTr(a)], [/^из них безопасности (\d+)$/, "security: $1"]);
 // ---------- Готовые темы, фон, время суток на карточке и праздничное оформление
 // Тема целиком: фон, карточки, рамки и свой цвет кнопок; l — светлая, d — тёмная
 const SKIN = {
@@ -12741,7 +12794,7 @@ function botHtml(t) {
 // Экран бота в мини-приложении: текст и кнопки как в MAX
 // Экран бота в приложении: o.top() — прокрутить к началу, o.leave() — уйти со страницы, o.home — прятать «🏠 Панель»
 // Эмодзи кнопок бота → значки панели
-const BTI = { "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
+const BTI = { "⬜": "x", "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
   "📏": "gauge", "✍": "pen", "📝": "pen", "🔔": "bell", "🔕": "bell", "📣": "news", "➕": "plus", "🩺": "check", "📊": "chart", "📈": "chart", "🎟": "ticket", "🌐": "globe", "🌍": "globe", "⚡": "zap", "⚠": "zap", "🗑": "trash", "🧹": "trash", "🔗": "link",
   "🔎": "search", "🔍": "search", "🔀": "fwd", "📦": "pkg", "📡": "globe", "💾": "cloud", "☁": "cloud", "💽": "disk", "⚙": "sliders", "🛠": "sliders", "🧰": "sliders", "🖥": "server", "🛡": "shield", "🚫": "ban", "🚀": "up", "🧪": "check", "📅": "clock", "📁": "folder",
   "🤖": "zap", "🛰": "eye", "🪄": "zap", "↩": "reply", "⬅": "reply", "🏠": "home", "✖": "x", "‹": "reply", "↪": "fwd", "👑": "star", "▶": "zap", "⏯": "zap" };
@@ -12788,7 +12841,9 @@ function botView(box, p, o) {
       const row = (L) => o.rows ? L.map((b) => btn(b).replace(/class="[^"]*"/, 'class="brw"').replace("</button>", (desc(b.payload || "") ? "<small>" + desc(b.payload || "") + "</small>" : "") + ic("chev", "chev") + "</button>")).join("") : L.map((b) => btn(b).replace('class=""', 'class="sec"')).join(""), left = new Set(k);
       const gr = (o.grp || []).map(([t, re]) => { const L = k.filter((b) => left.has(b) && re.test(b.payload || "")); L.forEach((b) => left.delete(b)); return L.length ? '<div class="bbg"><small>' + t + "</small><div>" + row(L) + "</div></div>" : ""; }).join("");
       if (!gr && !k.length) { box.innerHTML = ""; return; }
-      box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar") + '">' + (gr || row(k)) + "</div>";
+      const mr = o.top1 ? k.filter((b) => !o.top1.test(b.payload || "")) : [];
+      box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar" + (o.top1 ? " top1" : "")) + '">' + (gr || row(o.top1 ? k.filter((b) => !mr.includes(b)) : k)) + (mr.length ? '<button type="button" class="sec" id="bbmr" aria-haspopup="menu">' + ic("more") + "Ещё</button>" : "") + "</div>";
+      if (mr.length) box.querySelector("#bbmr").onclick = () => { const s = menuSheet('<div class="mmenu">' + mr.map((b) => btn(b).replace(/class="[^"]*"/, "")).join("") + "</div>"); s.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => { s.close(); press(b.dataset.bt, b.dataset.bp, b.textContent); })); };
       box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
       return;
     }
@@ -12823,7 +12878,8 @@ function botView(box, p, o) {
       const r = await call("adm_bot", typed ? { p: v, typed: typed } : { p: v });
       if (r.wait) return ask(r.wait);
       if (r.note) toast(r.note);
-      if (r.scr) cur = v;
+      // Переключатель автообновления возвращает тот же экран — полоска остаётся полоской
+      if (r.scr) cur = o.bar && /^e\/autoupd:/.test(v) ? p : v;
       if (r.scr || !box.querySelector(".bscr")) render(r);
       if (o.top) o.top();
     } catch (x) { fail(x); }
@@ -13733,7 +13789,7 @@ async function vBoxes(d0) {
     const p = pct(b.used, b.q);
     h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + '</div><div class="muted">' + (b.send ? "" : '<b class="bxns">не отправляет</b> · ') + (b.name ? e(b.name) + " · " : "") + seenLine(b.seen) + "</div></div>" +
+      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + '</div><div class="muted bxl2">' + (b.send ? "" : '<span class="pill bad">' + ic("ban") + "не отправляет</span>") + (b.name && (b.send || wide()) ? '<span class="bxnm">' + e(b.name) + "</span>" : "") + seenLine(b.seen) + "</div></div>" +
       fillRing(p, !(b.q > 0), b.used) + "</div></div>";
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";
@@ -14480,7 +14536,8 @@ const evFlag = (x) => flagCc(x.cc) || flag(x.org);
 const evVia = (v) => (/\((\w+)\)$/.exec(v || "") || [])[1] || v || "";
 function evSub(x) {
   if (!x.via) return x.sub || "";
-  const n = (x.grp || []).length;
+  const n = (x.grp || []).length, pl = n > 1 ? new Set(x.grp.map((y) => (y.cc || "") + "|" + (y.org || y.ip || ""))).size : 1;
+  if (pl > 1) return n + " " + plural(n, "раз", "раза", "раз") + " · из разных мест: " + pl;
   return [n > 1 ? n + " " + plural(n, "раз", "раза", "раз") : "", ccName(x), x.org || "", x.cc || x.org ? "" : x.ip, evVia(x.via)].filter(Boolean).join(" · ");
 }
 // Столбики с подсказкой: pts — [[подпись, значение]], fmt — как показать значение
@@ -14596,10 +14653,10 @@ function invFormBind(root) {
 function invCard(i) {
   const used = i.n ? Math.max(0, i.n - i.left) : null, now = Date.now() / 1000, dl = Math.max(0, Math.ceil((i.exp - now) / 86400));
   const p = i.n ? Math.round((used / i.n) * 100) : 0, ln = i.link || i.web || "";
-  return '<div class="card inv">' + (i.link ? '<button class="iqr" data-qr="' + e(i.link) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(i.link) + '">' + ic("qr") + "</span></button>" : "") +
+  return '<div class="card inv">' + (ln ? '<button class="iqr" data-qr="' + e(ln) + '" title="QR-код крупно" aria-label="QR-код"><span class="qrs" data-qrl="' + e(ln) + '">' + ic("qr") + "</span></button>" : '<span class="iqr noq" aria-hidden="true">' + ic("ticket") + "</span>") +
     '<div class="ivb"><div class="ivh"><b>' + invDomsH(i) + '</b><span class="pill' + (dl <= 1 ? " warn" : "") + '">' + (dl ? "ещё " + dl + " " + plural(dl, "день", "дня", "дней") : "последний день") + "</span></div>" +
-    (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">использовано <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
-      : '<div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
+    (used !== null ? '<div class="bar"><i style="width:' + Math.max(2, p) + '%"></i></div><div class="muted">занято <b>' + used + " из " + i.n + "</b> · до " + fmtD(i.exp) + "</div>"
+      : '<div class="bar non"></div><div class="muted">осталось мест: <b>' + i.left + "</b> · до " + fmtD(i.exp) + "</div>") +
     (ln ? '<div class="ivl"><span class="mono" title="' + e(ln) + '">' + e(shortLink(ln)) + '</span><button class="sec ib" data-cp="' + e(ln) + '" title="Копировать ссылку" aria-label="Копировать">' + ic("copy") + "</button></div>" : '<div class="muted">Код: <code>' + e(i.code) + "</code></div>") +
     '<div class="act iact">' + (ln ? '<button data-cp="' + e(ln) + '">' + ic("copy") + 'Копировать</button><button class="sec ib" data-sh="' + e(ln) + '" title="Поделиться" aria-label="Поделиться">' + ic("share") + "</button>" : "") +
     '<button class="sec ib dz" data-del="' + e(i.code) + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button></div></div></div>";
@@ -14798,14 +14855,12 @@ async function accessCard(el) {
 // Плитки-цифры вверху раздела: главное о разделе одним взглядом
 function cfgKpi(k, d) {
   if (!d) return "";
-  const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec, os = d.os || {};
+  const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec;
   const T = (i, c, l, n, sub) => '<div class="ckt" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n' + (c === "warn" || c === "bad" ? " hot" : "") + '">' + n + '</div><div class="muted">' + (sub || "") + "</div></div></div>";
   let L = [];
   if (k === "c_ssl") L = d.ssl === null ? [] : [T("lock", d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "ok", "Сертификат", "ещё " + d.ssl + " дн.", d.ssl < 20 ? "продлевается сам — проверьте, что прошло" : "продлится сам"), T("clock", "acc", "Действует до", fmtD(now + d.ssl * 86400), "Let’s Encrypt, 90 дней")];
   else if (k === "c_mail") L = [T("clock", d.queue ? "warn" : "ok", "В очереди", d.queue, d.queue ? "ждут отправки" : "все письма ушли"), T("in", "in", "Принято за месяц", m.in || 0, ""), T("send", "out", "Отправлено", m.out || 0, "за месяц"), T("spam", "spam", "Спам", m.spam || 0, "за месяц")];
   else if (k === "c_guard") L = [T("ban", "acc", "Блокировок", m.ban || 0, "за месяц"), sc ? T("shield", sc.ban ? "warn" : "ok", "Заблокировано IP", sc.ban, "за сутки" + (sc.blocked ? " · сейчас в блоке " + sc.blocked : "")) : "", sc ? T("lock", sc.fail > 50 ? "bad" : sc.fail ? "warn" : "ok", "Неудачных входов", sc.fail, "за сутки") : "", sc ? T("globe", sc.newl.length ? "warn" : "ok", "Входы с новых мест", sc.newl.length, "за сутки") : ""].filter(Boolean);
-  else if (k === "c_upd") L = [T("pkg", d.newv ? "warn" : "ok", "JS Mail", e(d.version), d.newv ? "вышла " + e(d.newv) : "последняя"), T("up", (d.upd || []).length ? "warn" : "ok", "Контейнеры", (d.upd || []).length ? (d.upd || []).length + " обн." : "свежие", d.lupd && d.lupd.cont ? "обновлялись " + ago(d.lupd.cont) : ""),
-    T("server", os.n ? "warn" : "ok", "Debian", os.n ? os.n + " пак." : "всё стоит", os.reboot ? "нужна перезагрузка" : os.sec ? "безопасность: " + os.sec : "")];
   else if (k === "c_server" && d.sys) { const mp = pct(d.mem.used, d.mem.total), dp = pct(d.disk.used, d.disk.total);
     L = [T("cpu", d.sys.cpu > 80 ? "bad" : d.sys.cpu > 50 ? "warn" : "ok", "Процессор", d.sys.cpu + "%", "ядер " + d.sys.cores), T("gauge", mp > 90 ? "bad" : mp > 75 ? "warn" : "ok", "Память", mp + "%", fmtB(d.mem.used) + " из " + fmtB(d.mem.total)),
       T("disk", dp > 90 ? "bad" : dp > 80 ? "warn" : "ok", "Диск", dp + "%", d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used)), T("clock", "acc", "Без перерыва", e(d.uptime), "без перезагрузки")]; }
@@ -14824,9 +14879,11 @@ function wmCard(d) {
     '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
 // Разделы, где кнопки бота — полоской сверху; то, что на странице или в меню уже есть, не повторяем
-const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^(e\/domains|job:dns)$/, c_server: /^e\/ssl$/ };
+const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^(e\/domains|job:dns)$/, c_server: /^e\/ssl$/, c_upd: /^(e\/(ask:(selfupdate|update|rollback)|apt)|job:)/ };
 // Восемь одинаковых кнопок — группами по смыслу
-const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^e\/(ddns|mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
+const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^e\/(ddns|mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_upd: [["Сами, по расписанию", /./]] };
+// Главные кнопки раздела; остальные — в меню «Ещё»
+const CFGTOP = { c_mail: /^(e\/(log|spam)|job:testsend)/ };
 // «Доступ» — вкладками
 let ACTB = "reg";
 const ACT = [["reg", "userp", "Регистрация"], ["adr", "globe", "Адрес панели"], ["dad", "shield", "Помощники"], ["bot", "zap", "Бот"], ["ntf", "bell", "Оповещения"]];
@@ -14843,7 +14900,7 @@ async function vCfg(k) {
   if (d) DASHD = d;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : k === "c_upd" ? '<div id="updl"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
@@ -14868,6 +14925,7 @@ async function vCfg(k) {
   }));
   if (k === "c_dns" && bx) bindDom(M, bx);
   const act = d && cfgAct(k, d), ab = M.querySelector("#cva"); if (act && ab) ab.onclick = () => { hap("s"); act[2](); };
+  if (k === "c_upd") updList(M.querySelector("#updl"), d, null);
   // Одни и те же ответы нужны обложке и карточкам ниже — спрашиваем один раз
   const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}), sec: call0("adm_sec", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
   Object.values(P).forEach((x) => x.catch(() => null));
@@ -14880,7 +14938,7 @@ async function vCfg(k) {
   if (k === "c_server") slowCard(M.querySelector("#slw"));
   if (ac) { M.querySelector("#pvs").onclick = pickPreview; M.querySelector("#pvr").onclick = previewReg; }
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
-  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], top1: CFGTOP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true, ttl: x[2] });
   if (CFGJ) { const t = M.querySelector("#cfgs-" + CFGJ); CFGJ = ""; if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 300); }
   cfgBadges();
@@ -14958,7 +15016,7 @@ function cfgExtra(k, el, P) {
   if (k === "c_backup") return restoreCard(el, P.snaps);
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
   const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
-  if (k === "c_upd") { newsCard(sub()); return newsAdmin(sub()); }
+  if (k === "c_upd") { newsCard($("#updl")); return newsAdmin(sub()); }
   if (k === "c_access") { webHostCard(el.querySelector("[data-ap=adr]")); return dadmCard(el.querySelector("[data-ap=dad]")); }
 }
 
@@ -15178,6 +15236,9 @@ async function netCard(el, r, p) {
   const st = (x) => (x.st === "ok" ? '<span class="pill ok">чисто</span>' : x.st === "bad" ? '<span class="pill bad">в списке</span>' : '<span class="pill" title="Публичный DNS не дал ответ — проверьте на сайте списка">не проверено</span>');
   const row = (x) => '<div class="nrb"><span class="t"><b>' + e(x.n) + "</b>" + (x.k === "dom" ? "<small>" + e(x.z) + "</small>" : "") + "</span>" + st(x) +
     (x.st !== "ok" && x.u ? '<a class="lnk" href="' + e(x.u) + '" target="_blank" rel="noopener">' + (x.st === "bad" ? "Удалить из списка" : "Проверить") + "</a>" : "") + "</div>";
+  // Раскрыто только то, что требует внимания; чистые списки — одной строкой
+  const ok = L.filter((x) => x.st === "ok"), part = (A, t) => { const B = A.filter((x) => x.st !== "ok"); return B.length ? '<div class="lbl">' + t + "</div>" + B.map(row).join("") : ""; };
+  const cleanH = ok.length ? '<details class="spok nok"><summary>' + ic("check") + "<span>Чисто: " + ok.length + " из " + L.length + "</span>" + ic("chev", "chev") + "</summary>" + ok.map(row).join("") + "</details>" : "";
   const hp = r.nat ? r.hp : "";
   const pill = bad.length || hp === "no" ? '<span class="pill bad">' + ic("x") + "есть что исправить</span>" : L.length ? '<span class="pill ok">' + ic("check") + "в порядке</span>" : '<span class="pill">не проверено</span>';
   const hpH = !r.nat ? "" :
@@ -15186,7 +15247,7 @@ async function netCard(el, r, p) {
     (hp === "no" ? "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik есть готовые команды: вставьте их в Winbox → New Terminal." : "Сервер за роутером: внешний IP " + e(r.ip) + ", внутренний " + e(r.lip) + ".") + "</div></div></div>" +
     (hp === "no" && r.mt ? '<details class="nmd"><summary>Показать команды для MikroTik</summary><pre class="nmt">' + e(r.mt) + '</pre><div class="btns"><button class="sec" id="nmtc">' + ic("copy") + "Скопировать команды</button></div></details>" : "");
   el.innerHTML = '<div class="card netc"><div class="avh"><h2>' + ic("globe") + " Сеть и спам-листы</h2>" + pill + "</div>" + hpH +
-    (ipL.length ? '<div class="lbl">IP сервера ' + e(r.ip) + "</div>" + ipL.map(row).join("") : "") + (domL.length ? '<div class="lbl">Домены (ссылки в письмах)</div>' + domL.map(row).join("") : "") +
+    part(ipL, "IP сервера " + e(r.ip)) + part(domL, "Домены (ссылки в письмах)") + cleanH +
     (bad.length ? '<div class="muted nhow">Как выбраться: найдите причину (взломанный ящик, рассылка без отписки), подайте заявку на сайте списка. Пока адрес в списке, отправляйте через SMTP-релей (js-mail relay).</div>' : "") +
     '<div class="muted">' + (r.rts ? "Проверено " + ago(r.rts) + " · повторяется каждые полчаса, при попадании в список придёт сообщение в MAX" : "Проверка ещё не выполнялась") + "</div>" +
     '<div class="btns"><button class="sec" id="nchk">' + ic("refresh") + "Проверить сейчас</button></div></div>";
@@ -15283,11 +15344,7 @@ async function restoreCard(el, p) {
 // 5. Что нового и откат
 async function newsCard(el) {
   let r; try { r = await call("adm_whatsnew"); } catch (x) { return; }
-  if (!r.newv && !r.bak && !r.rts) return;
-  el.innerHTML = verLine(r);
-  if (el.querySelector("#wnup")) el.querySelector("#wnup").onclick = () => runJob("selfupdate").catch(fail);
-  if (el.querySelector("#wnrb")) el.querySelector("#wnrb").onclick = () => runJob("selfrollback").catch(fail);
-  if (el.querySelector("#wnrc")) el.querySelector("#wnrc").onclick = () => runJob("rollback").catch(fail);
+  updList(el, DASHD, r);
 }
 
 // 6. Статистика
@@ -15596,7 +15653,7 @@ function evGroup(list) {
   const out = [], day = (t) => new Date(t * 1000).toDateString();
   for (const x of list || []) {
     if (x.sub) x.sub = x.sub.replace(/ · ×1$/, "");
-    const ban = x.icon === "🛡" && /^Заблокирован IP/.test(x.title), key = ban ? "ban" : x.icon + "|" + x.title, p = out[out.length - 1];
+    const ban = x.icon === "🛡" && /^Заблокирован IP/.test(x.title), key = ban ? "ban" : x.icon + "|" + x.title, p = x.icon === "🔐" ? out.find((y) => y.key === key && !y.nw && day(y.ts) === day(x.ts)) : out[out.length - 1];
     if (p && p.key === key && !x.nw && !p.nw && day(p.ts) === day(x.ts)) p.grp.push(x); else out.push(Object.assign({}, x, { key: key, ek: x.ts + "|" + x.title, grp: [x] }));
   }
   return out.map((g) => { const n = g.grp.length; if (n < 2) return g;
@@ -15798,11 +15855,14 @@ function statMonth(r) {
   const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), td = new Date(), cur = td.getFullYear() === y && td.getMonth() + 1 === mo, last = cur ? td.getDate() : nd, by = {}, pb = {};
   D.forEach((x) => (by[x.d] = x)); (r.pdays || []).forEach((x) => (pb[x.d] = x.n));
   const nm = (i) => i + " " + MONG[mo - 1], P = Array.from({ length: last }, (_, i) => Object.assign({ in: 0, out: 0, spam: 0 }, by[i + 1], { d: String(i + 1), t: nm(i + 1) })), lab = Array.from({ length: nd }, (_, i) => String(i + 1));
+  // Принятое в прошлом месяце — пунктиром на весь месяц: видно, чего ждать в оставшиеся дни
+  const gh = {}; (r.pdays || []).forEach((x) => { if (x.in !== undefined) gh[x.d] = x.in; });
+  const ghost = Object.keys(gh).length > 0, C = ghost ? lab.map((_, i) => Object.assign({ in: null, out: null, spam: null, d: lab[i], t: nm(i + 1) }, P[i], { was: gh[i + 1] === undefined ? (i + 1 > 28 ? null : 0) : gh[i + 1] })) : P, FS = ghost ? FLS.concat([["was", "прошлый месяц, принято", "var(--mute)", 1]]) : FLS;
   const best = (k) => P.reduce((a, x) => (x[k] > a[k] ? x : a), P[0]), rec = (i, c, l, k) => { const b = best(k); return b[k] ? '<div class="stq" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + "</span><div><small>" + l + "</small><b>" + NUMB(b[k]) + "</b><span>" + b.t + "</span></div></div>" : ""; };
   const all = P.reduce((a, x) => a + x.in + x.out, 0), prevOn = (r.pdays || []).length > 0; let s1 = 0, s2 = 0;
   const cum = Array.from({ length: nd }, (_, i) => { s2 += pb[i + 1] || 0; if (i < last) s1 += P[i].in + P[i].out; return { d: lab[i], t: i + 1 + "-е число", now: i < last ? s1 : null, was: s2 }; });
   const now = cum[last - 1].now, was = cum[last - 1].was, df = was ? Math.round(((now - was) / was) * 100) : 0;
-  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
+  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FS.map((s) => '<span style="--c:' + s[2] + '"' + (s[3] ? ' class="lgwas"' : "") + ">" + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", C, FS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
     '<div class="stqs">' + rec("in", "in", "Рекорд приёма", "in") + rec("send", "out", "Рекорд отправки", "out") + rec("spam", "spam", "Больше всего спама", "spam") + '<div class="stq" style="--c:var(--acc)"><span class="tic">' + ic("gauge") + "</span><div><small>В среднем за день</small><b>" + NUMB(all / last) + "</b><span>принято и отправлено</span></div></div></div>" +
     '<div class="st2">' + statHeat(r) + '<div class="card"><h2>' + ic("cal") + " Этот месяц и прошлый</h2>" + (prevOn ? '<div class="sthl"><b>' + (df ? (df > 0 ? "+" : "−") + Math.abs(df) + "%" : "Столько же") + "</b> к прошлому месяцу на " + last + "-е число</div>" + flowChart("stc", cum, [["now", "этот месяц", "var(--acc)"], ["was", "прошлый", "var(--mute)", 1]], { h: 150, al: "Нарастающим итогом" }) + '<div class="legend"><span style="--c:var(--acc)">этот месяц</span><span style="--c:var(--mute)">прошлый</span></div>' : '<div class="flno">' + ic("clock") + "<span>Сравнение появится, когда накопится данных за два месяца.</span></div>") + "</div></div>";
 }
@@ -15830,7 +15890,7 @@ function slotBars(S, R, o) {
   return '<div class="tbs">' + R.map((r) => { const mx = Math.max(1, ...r.v), sum = r.v.reduce((a, x) => a + x, 0);
     return '<div class="tbr" style="--c:' + r.c + '">' + (r.n ? '<div class="tbrh"><span>' + r.n + "</span><b>" + NUMB(sum) + "</b></div>" : "") + '<div class="tbrb">' + r.v.map((n, i) => { const b = r.b ? r.b[i] : 0, t = tt(i) + ": " + n;
       return '<button type="button" data-ti="' + i + '" class="' + (n ? "" : "z") + (o.sel === i ? " on" : "") + '" title="' + t + '" aria-label="' + t + '"><i style="height:' + (n ? Math.max(8, (n / mx) * 100).toFixed(1) : 0) + '%">' + (b ? '<u style="height:' + ((b / n) * 100).toFixed(1) + '%"></u>' : "") + "</i></button>"; }).join("") + "</div></div>"; }).join("") +
-    '<div class="tbx" aria-hidden="true">' + S.map((x, i) => (x.l && i < 21 ? '<span style="left:' + ((i / S.length) * 100).toFixed(2) + '%">' + x.l + "</span>" : "")).join("") + '<span class="z">сейчас</span></div></div>';
+    '<div class="tbx" aria-hidden="true">' + S.map((x, i) => (x.l && i < (wide() ? 21 : 19) ? '<span style="left:' + ((i / S.length) * 100).toFixed(2) + '%">' + x.l + "</span>" : "")).join("") + '<span class="z">сейчас</span></div></div>';
 }
 
 // Телефон: название раздела — сразу в шапке, рядом «назад» к настройкам; отдельной крупной строки нет
@@ -15869,15 +15929,23 @@ function bkPath(b) {
   return '<div class="card pth' + (b.conf ? "" : " off") + '">' + st.map((x) => '<div class="pths ' + x[3] + '"><span class="pthi">' + ic(x[0]) + '<i class="pthd">' + ic({ ok: "check", warn: "clock", bad: "x", mute: "more" }[x[3]]) + "</i></span><div><b>" + x[1] + "</b><small>" + x[2] + "</small></div></div>").join('<i class="pthl" aria-hidden="true"></i>') + "</div>";
 }
 
-// «Обновления»: лента версий — что вышло, где вы сейчас, куда можно вернуться
-function verLine(r) {
-  const it = (c, i, t, sub, body, btn) => '<div class="vti ' + c + '"><span class="vtd">' + ic(i) + '</span><div class="vtt"><b>' + t + "</b>" + (sub ? '<div class="muted">' + sub + "</div>" : "") + (body || "") + "</div>" + (btn || "") + "</div>";
-  const L = [];
-  if (r.newv) L.push(it("new", "up", "JS Mail " + e(r.newv), "вышла новая версия", r.notes.length ? r.notes.slice(0, 6).map((n) => '<div class="wnv">' + (r.notes.length > 1 ? "<b>" + e(n.v) + "</b>" : "") + "<ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : '<div class="muted">Список изменений появится чуть позже.</div>', '<button type="button" id="wnup">' + ic("up") + "Обновить</button>"));
-  L.push(it("cur", "check", "JS Mail " + e(r.cur), r.newv ? "стоит сейчас" : "стоит сейчас — это последняя"));
-  if (r.bak) L.push(it("old", "down", "JS Mail " + e(r.bak), "прошлая версия. Почта и настройки при возврате не меняются", "", '<button type="button" class="sec" id="wnrb">Вернуть</button>'));
-  if (r.rts) L.push(it("old", "pkg", "Контейнеры до " + fmtTs(r.rts), "NPM и Stalwart — какими были до обновления", "", '<button type="button" class="sec" id="wnrc">Откатить</button>'));
-  return '<div class="card"><h2>' + ic("up") + ' Версии</h2><div class="vtl">' + L.join("") + "</div></div>";
+// «Обновления»: один список — JS Mail, контейнеры, Debian; у каждого состояние, кнопка и возврат к прежней версии
+function updList(el, d, r) {
+  if (!el || !d) return;
+  const os = d.os || {}, up = d.upd || [], nv = (r && r.newv) || d.newv || "", notes = (r && r.notes) || [], busy = jobLive(d.job) ? " disabled" : "";
+  const b = (job, i, t, c) => '<button type="button" data-uj="' + job + '"' + (c ? ' class="' + c + '"' : "") + busy + ">" + (i ? ic(i) : "") + t + "</button>";
+  const row = (c, i, t, sub, btn, more) => '<div class="ulr ' + c + '"><span class="tic">' + ic(i) + '</span><div class="t"><b>' + t + '</b><div class="muted">' + sub + "</div>" + (more || "") + "</div>" + (btn ? '<div class="ulb">' + btn + "</div>" : ic("check", "uok")) + "</div>";
+  const nt = nv && notes.length ? notes.slice(0, 6).map((n) => '<div class="wnv">' + (notes.length > 1 ? "<b>" + e(n.v) + "</b>" : "") + "<ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : "";
+  const cn = up.map((u) => '<div class="muted">' + e(u.n.replace(" (почта)", "")) + (u.new && u.cur !== u.new ? ": " + e(u.cur) + " → <b>" + e(u.new) + "</b>" : ": новая сборка") + "</div>").join("");
+  const back = [r && r.bak ? '<div class="ulh"><span>JS Mail ' + e(r.bak) + "<small>прошлая версия. Почта и настройки при возврате не меняются</small></span>" + b("selfrollback", "", "Вернуть", "sec") + "</div>" : "",
+    r && r.rts ? '<div class="ulh"><span>Контейнеры до ' + fmtTs(r.rts) + "<small>NPM и Stalwart — какими были до обновления</small></span>" + b("rollback", "", "Откатить", "sec") + "</div>" : ""].join("");
+  el.innerHTML = '<div class="card ull">' +
+    row(nv ? "warn" : "ok", "pkg", "JS Mail", nv ? e(d.version) + " → <b>" + e(nv) + "</b> · вышла новая версия" : e(d.version) + " · последняя", nv ? b("selfupdate", "up", "Обновить") : "", nt) +
+    row(up.length ? "warn" : "ok", "up", "Контейнеры", up.length ? "можно обновить: " + up.length : "свежие" + (d.lupd && d.lupd.cont ? " · обновлялись " + ago(d.lupd.cont) : ""), up.length ? b("update", "up", "Обновить") : "", cn) +
+    row(os.n || os.reboot ? "warn" : "ok", "server", "Debian", (os.n ? os.n + " " + plural(os.n, "обновление", "обновления", "обновлений") + (os.sec ? " · из них безопасности " + os.sec : "") : "всё стоит") + (os.reboot ? " · нужна перезагрузка" : ""),
+      (os.n ? b("osupd", "up", "Обновить") : "") + (os.reboot ? b("reboot", "refresh", "Перезагрузить", "sec") : "")) +
+    (back ? '<details class="ulk"><summary>' + ic("refresh") + "<span>Вернуть прежнюю версию</span>" + ic("chev", "chev") + "</summary>" + back + "</details>" : "") + "</div>";
+  el.querySelectorAll("[data-uj]").forEach((x) => (x.onclick = () => runJob(x.dataset.uj).catch(fail)));
 }
 
 // «Защита»: откуда атаки — полосы по странам и доля VPN; страна — из своей базы, без неё — по домену провайдера
@@ -20845,7 +20913,7 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
+window.addEventListener("resize", () => { sbFolders(); sbApply(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
   markTab.t = t;
@@ -20863,6 +20931,8 @@ async function go(t) {
   const first = !TAB;
   TAB = t;
   SHBOX = "";
+  // Кольца и полосы «набегают» только при первом открытии раздела
+  $("#main").classList.toggle("calm", !!go.seen[t]); clearTimeout(go.ct); go.ct = setTimeout(() => { if (TAB === t) { go.seen[t] = 1; $("#main").classList.add("calm"); } }, 3500);
   // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
   const n = go.n = (go.n || 0) + 1;
   document.body.classList.remove("tdn", "fbon");
@@ -20887,6 +20957,7 @@ async function go(t) {
     if (TAB === t && t !== "setup" && "ontouchstart" in window && !wide()) $("#main").insertAdjacentHTML("beforeend", '<div class="upd" role="button" tabindex="0" aria-label="Обновить"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b></div></div>");
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
+go.seen = {};
 async function start() {
   if (W && W.ready) try { const r = W.ready(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* вне MAX */ }
   // Жест «вниз» — обновить панель, а не свернуть её
@@ -25759,14 +25830,16 @@ function setMode(m) {
   go(tabs[0]);
 }
 // Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
-let SBC = sget(LS, "jsm_sbc") === "1";
+// "1" — свернул сам, "0" — развернул сам, пусто — решает ширина окна: до 1100 px меню значками
+let SBC = sget(LS, "jsm_sbc") || "";
+const sbRail = () => SBC === "1" || (SBC !== "0" && window.innerWidth < 1100);
 // В «Почте» папки раскрываются под её пунктом: меню остаётся развёрнутым, пока его не свернули сами или окно не узкое
 let SBM = sget(LS, "jsm_sbm"), SBMP = null;
 const sbInMail = () => !!SBMP && SBMP.isConnected;
-function sbApply() { const n = sbInMail() ? (SBM ? SBM === "1" : SBC || window.innerWidth < 1100) : SBC; if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
+function sbApply() { const n = sbInMail() && SBM ? SBM === "1" : sbRail(); if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
 function sbToggle() {
   const n = !document.body.classList.contains("sbc");
-  if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n; sset(LS, "jsm_sbc", SBC ? "1" : ""); }
+  if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n ? "1" : "0"; sset(LS, "jsm_sbc", SBC); }
   sbApply();
 }
 // Страница почты открылась или закрылась (m — null)
@@ -25786,7 +25859,9 @@ sbApply();
 // Пока человек не выбрал сам, «Настройки» и «Отчёты» свёрнуты: меню помещается на экран без прокрутки
 let SBG = { cfg: true, rep: true }; try { SBG = Object.assign(SBG, JSON.parse(sget(LS, "jsm_sbg") || "{}")); } catch (x) { /* испорчено — по умолчанию */ }
 const sbGroup = (g, title, inner) => '<div class="sbg' + (SBG[g] ? " cl" : "") + '" data-g="' + g + '"><button type="button" class="sbl sbgh" data-sg="' + g + '" aria-expanded="' + (SBG[g] ? "false" : "true") + '">' + "<span>" + e(title) + '</span><em class="sgn" hidden></em>' + ic("chev", "sgc") + "</button>" + inner + "</div>";
-const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmn">Ещё</span>' : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
+// Короткие подписи нижнего меню на телефоне
+const TABSH = { setup: "Устройства", people: "Люди" };
+const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmn">Ещё</span>' : TABSH[t] ? '<span class="cmw">' + VIEWS[t][1] + '</span><span class="cmn">' + TABSH[t] + "</span>" : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
@@ -32721,7 +32796,7 @@ web_stats() {
        since: (if ($p | length) > 0 then "1 \($m)" else "" end),
        days: ([$k | to_entries[] | select(.key | test("^day:[0-9]{2}:(in|out|spam)$")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}]
          | group_by(.d) | map({d: .[0].d, in: (map(select(.t == "in") | .n) | add // 0), out: (map(select(.t == "out") | .n) | add // 0), spam: (map(select(.t == "spam") | .n) | add // 0)})),
-       pdays: ([$ps | kv | to_entries[] | select(.key | startswith("day:")) | {d: (.key | split(":")[1] | tonumber), n: .value}] | group_by(.d) | map({d: .[0].d, n: (map(.n) | add)})),
+       pdays: ([$ps | kv | to_entries[] | select(.key | startswith("day:")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}] | group_by(.d) | map({d: .[0].d, n: (map(.n) | add), in: (map(select(.t == "in") | .n) | add // 0)})),
        hours: ([$k | to_entries[] | select(.key | test("^hr:[0-9]{2}:[0-9]{2}:(in|out)$")) | (.key | split(":")) as $x
            | {w: ("\($m)-\($x[1])T12:00:00Z" | fromdateiso8601 | gmtime | .[6] | (. + 6) % 7), h: ($x[2] | tonumber), n: .value}] as $H
          | if ($H | length) == 0 then null else reduce $H[] as $x ([range(7) | [range(24) | 0]]; .[$x.w][$x.h] += $x.n) end),

@@ -3,7 +3,7 @@
   const P = new URLSearchParams(location.search);
   const scn = P.get("s") || "admin";
   const theme = P.get("theme") || "";
-  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: P.get("acc") || "violet", onb: 1, bg: P.get("bg") || "", mbv: P.get("mbv") || "", skin: P.get("skin") || "", fest: P.has("fest") ? "" : "0" })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
+  try { localStorage.setItem("jsm_pref", JSON.stringify({ theme: theme, acc: P.get("acc") || "violet", onb: 1, bg: P.get("bg") || "", mbv: P.get("mbv") || "", skin: P.get("skin") || "", fs: P.get("fs") || "", fest: P.has("fest") ? "" : "0" })); localStorage.setItem("jsm_lang", P.get("lang") || "ru"); } catch (x) {}
   if (scn !== "login") { try { sessionStorage.setItem("jsm_sid", "test"); } catch (x) {} }
   const now = Math.floor(Date.now() / 1000);
   const iso = (s) => new Date((now - s) * 1000).toISOString();
@@ -163,7 +163,7 @@
   const BOTS = { "e/sec:mail": ["📮", "Почта", "Ящики, домены, журнал, спам, тест доставки.", [["📋 Ящики", "e/boxes"], ["➕ Новый ящик", "e/wait:mbadd"], ["🌐 Домены", "e/domains"], ["📬 Очередь", "e/queue"], ["📜 Журнал", "e/log"], ["🗑️ Спам", "e/spam"], ["✉️ Тест доставки", "job:testsend"], ["✉️ Тест на адрес", "e/wait:sendto"], ["🙋 Пользователи и заявки", "e/users"], ["🎟 Приглашения", "e/inv"], ["📥 Перенос почты", "e/migrate"], ["📲 Инструкции", "u/help"]]],
     "e/sec:guard": ["🛡", "Защита", "Fail2ban следит за подбором паролей.\nСпам-листы: 3 подключено.", [["🚫 Блокировки", "e/unban"], ["📋 Спам-листы", "e/rbl"]]],
     "e/sec:net": ["🌐", "Домены и DNS", "Релей, DNS-записи, reg.ru, мониторинг, автонастройка программ, порты.", [["📤 Релей", "e/relay"], ["🌍 DNS-записи", "job:dns"], ["🔄 DNS reg.ru", "e/ddns"], ["🛰️ Мониторинг", "e/monitor"], ["🪄 Автонастройка", "job:clients"], ["🧰 Порты", "job:ports"], ["🚫 Спам-листы", "e/rbl"], ["🔒 MTA-STS", "e/mtasts"]]],
-    "e/updates": ["🔄", "Обновления", "JS Mail и контейнеры свежие.\nDebian: есть 7 обновлений.", [["⬆️ Обновить Debian", "e/apt"]]],
+    "e/updates": ["🔄", "Обновления", "JS Mail и контейнеры свежие.", [["✅ Авто: JS Mail ночью", "e/autoupd:script"], ["⬜ Авто: контейнеры по вс.", "e/autoupd:containers"], ["✅ Авто: перезагрузка", "e/autoupd:reboot"], ["⚠️ Откатить контейнеры", "e/ask:rollback"]]],
     "e/ssl": ["🔐", "SSL", "✅ mail.example.com — ещё 62 дн.\n✅ webmail.example.com — ещё 71 дн.", [["🔄 Продлить mail.example.com", "e/sslrenew:1"], ["🔄 Продлить webmail.example.com", "e/sslrenew:2"], ["📮 Передать в почту", "job:synccerts"]]],
     "e/sec:notify": ["🔔", "Оповещения", "Присылаю в MAX: проблемы, бэкапы, входы с новых мест.", [["✏️ Что присылать", "e/ntf"]]],
     "e/sec:server": ["🖥", "Сервер", "Удаление JS Mail — только в консоли сервера.", [["🔐 SSL-сертификаты", "e/ssl"], ["✉️ Roundcube", "e/wmst"], ["🚀 Применить настройки", "e/ask:install"], ["⚠️ Перезагрузка", "e/ask:reboot"]]] };
@@ -244,7 +244,7 @@
   R.adm_stats = () => ({ m: "2026-12", months: ["2026-12", "2026-11"], tot: { in: 1834, out: 642, spam: 211, rcpt: 903, ban: 17 },
     out: [{ a: "ivan@example.com", n: 210 }, { a: "anna@example.com", n: 160 }, { a: "sales@example.com", n: 72 }], in: [{ a: "info@example.com", n: 512 }, { a: "anna@example.com", n: 301 }],
     spam: [{ a: "info@example.com", n: 120 }, { a: "ivan@example.com", n: 33 }], dom: [{ d: "example.com", in: 1500 }, { d: "example.org", in: 334 }],
-    grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], hours: P.has("nohr") ? null : Array.from({ length: 7 }, (_, w) => Array.from({ length: 24 }, (_, h) => (h > 7 && h < 20 && w < 5 ? 6 + ((h * 7 + w * 5) % 17) : (h + w) % 11 === 0 ? 3 : 0))), pdays: Array.from({ length: 30 }, (_, i) => ({ d: i + 1, n: 55 + ((i * 29) % 60) })), since: "1 2026-12", prev: { in: 1620, out: 700, spam: 160, rcpt: 950, ban: 25 }, days: Array.from({ length: 21 }, (_, i) => ({ d: i + 1, in: 60 + ((i * 37) % 50), out: 20 + ((i * 13) % 25), spam: 5 + ((i * 7) % 12) })) });
+    grow: [{ a: "anna@example.com", now: 3e9, was: 2.6e9, d: 4e8 }, { a: "ivan@example.com", now: 1.2e9, was: 1.1e9, d: 1e8 }], hours: P.has("nohr") ? null : Array.from({ length: 7 }, (_, w) => Array.from({ length: 24 }, (_, h) => (h > 7 && h < 20 && w < 5 ? 6 + ((h * 7 + w * 5) % 17) : (h + w) % 11 === 0 ? 3 : 0))), pdays: Array.from({ length: 30 }, (_, i) => ({ d: i + 1, n: 55 + ((i * 29) % 60), in: 40 + ((i * 17) % 45) })), since: "1 2026-12", prev: { in: 1620, out: 700, spam: 160, rcpt: 950, ban: 25 }, days: Array.from({ length: 21 }, (_, i) => ({ d: i + 1, in: 60 + ((i * 37) % 50), out: 20 + ((i * 13) % 25), spam: 5 + ((i * 7) % 12) })) });
   R.adm_audit = () => ({ who: ["Админ", "Мария"], list: [
     { ts: now - 600, who: "Админ", act: "adm_boxadd", tx: "создан ящик", det: "petr@example.com" },
     { ts: now - 4000, who: "Мария", act: "adm_ips:unban", tx: "разблокирован IP", det: "203.0.113.77 · unban" },

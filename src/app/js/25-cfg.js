@@ -125,14 +125,12 @@ async function accessCard(el) {
 // Плитки-цифры вверху раздела: главное о разделе одним взглядом
 function cfgKpi(k, d) {
   if (!d) return "";
-  const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec, os = d.os || {};
+  const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec;
   const T = (i, c, l, n, sub) => '<div class="ckt" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n' + (c === "warn" || c === "bad" ? " hot" : "") + '">' + n + '</div><div class="muted">' + (sub || "") + "</div></div></div>";
   let L = [];
   if (k === "c_ssl") L = d.ssl === null ? [] : [T("lock", d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "ok", "Сертификат", "ещё " + d.ssl + " дн.", d.ssl < 20 ? "продлевается сам — проверьте, что прошло" : "продлится сам"), T("clock", "acc", "Действует до", fmtD(now + d.ssl * 86400), "Let’s Encrypt, 90 дней")];
   else if (k === "c_mail") L = [T("clock", d.queue ? "warn" : "ok", "В очереди", d.queue, d.queue ? "ждут отправки" : "все письма ушли"), T("in", "in", "Принято за месяц", m.in || 0, ""), T("send", "out", "Отправлено", m.out || 0, "за месяц"), T("spam", "spam", "Спам", m.spam || 0, "за месяц")];
   else if (k === "c_guard") L = [T("ban", "acc", "Блокировок", m.ban || 0, "за месяц"), sc ? T("shield", sc.ban ? "warn" : "ok", "Заблокировано IP", sc.ban, "за сутки" + (sc.blocked ? " · сейчас в блоке " + sc.blocked : "")) : "", sc ? T("lock", sc.fail > 50 ? "bad" : sc.fail ? "warn" : "ok", "Неудачных входов", sc.fail, "за сутки") : "", sc ? T("globe", sc.newl.length ? "warn" : "ok", "Входы с новых мест", sc.newl.length, "за сутки") : ""].filter(Boolean);
-  else if (k === "c_upd") L = [T("pkg", d.newv ? "warn" : "ok", "JS Mail", e(d.version), d.newv ? "вышла " + e(d.newv) : "последняя"), T("up", (d.upd || []).length ? "warn" : "ok", "Контейнеры", (d.upd || []).length ? (d.upd || []).length + " обн." : "свежие", d.lupd && d.lupd.cont ? "обновлялись " + ago(d.lupd.cont) : ""),
-    T("server", os.n ? "warn" : "ok", "Debian", os.n ? os.n + " пак." : "всё стоит", os.reboot ? "нужна перезагрузка" : os.sec ? "безопасность: " + os.sec : "")];
   else if (k === "c_server" && d.sys) { const mp = pct(d.mem.used, d.mem.total), dp = pct(d.disk.used, d.disk.total);
     L = [T("cpu", d.sys.cpu > 80 ? "bad" : d.sys.cpu > 50 ? "warn" : "ok", "Процессор", d.sys.cpu + "%", "ядер " + d.sys.cores), T("gauge", mp > 90 ? "bad" : mp > 75 ? "warn" : "ok", "Память", mp + "%", fmtB(d.mem.used) + " из " + fmtB(d.mem.total)),
       T("disk", dp > 90 ? "bad" : dp > 80 ? "warn" : "ok", "Диск", dp + "%", d.disk.days ? "хватит на ~" + d.disk.days + " дн." : fmtB(d.disk.used)), T("clock", "acc", "Без перерыва", e(d.uptime), "без перезагрузки")]; }
@@ -151,9 +149,11 @@ function wmCard(d) {
     '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
 // Разделы, где кнопки бота — полоской сверху; то, что на странице или в меню уже есть, не повторяем
-const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^(e\/domains|job:dns)$/, c_server: /^e\/ssl$/ };
+const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^(e\/domains|job:dns)$/, c_server: /^e\/ssl$/, c_upd: /^(e\/(ask:(selfupdate|update|rollback)|apt)|job:)/ };
 // Восемь одинаковых кнопок — группами по смыслу
-const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^e\/(ddns|mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
+const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^e\/(ddns|mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_upd: [["Сами, по расписанию", /./]] };
+// Главные кнопки раздела; остальные — в меню «Ещё»
+const CFGTOP = { c_mail: /^(e\/(log|spam)|job:testsend)/ };
 // «Доступ» — вкладками
 let ACTB = "reg";
 const ACT = [["reg", "userp", "Регистрация"], ["adr", "globe", "Адрес панели"], ["dad", "shield", "Помощники"], ["bot", "zap", "Бот"], ["ntf", "bell", "Оповещения"]];
@@ -170,7 +170,7 @@ async function vCfg(k) {
   if (d) DASHD = d;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : k === "c_upd" ? '<div id="updl"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
@@ -195,6 +195,7 @@ async function vCfg(k) {
   }));
   if (k === "c_dns" && bx) bindDom(M, bx);
   const act = d && cfgAct(k, d), ab = M.querySelector("#cva"); if (act && ab) ab.onclick = () => { hap("s"); act[2](); };
+  if (k === "c_upd") updList(M.querySelector("#updl"), d, null);
   // Одни и те же ответы нужны обложке и карточкам ниже — спрашиваем один раз
   const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}), sec: call0("adm_sec", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
   Object.values(P).forEach((x) => x.catch(() => null));
@@ -207,7 +208,7 @@ async function vCfg(k) {
   if (k === "c_server") slowCard(M.querySelector("#slw"));
   if (ac) { M.querySelector("#pvs").onclick = pickPreview; M.querySelector("#pvr").onclick = previewReg; }
   if (k === "c_access") accessCard(M.querySelector("#acx")).catch(() => { const x = M.querySelector("#acx"); if (x) x.remove(); });
-  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+  if (c[3] && M.querySelector("#cfgb")) botView(M.querySelector("#cfgb"), c[3], { home: true, bar: !!bar, skip: bar, grp: CFGGRP[k], top1: CFGTOP[k], rows: CFGROW[k], ttl: c[2], top: () => { const el = M.querySelector("#cfgb"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: "smooth" }); } });
   for (const x of kids) if (x[3]) botView(M.querySelector("#cfgb-" + x[0]), x[3], { home: true, ttl: x[2] });
   if (CFGJ) { const t = M.querySelector("#cfgs-" + CFGJ); CFGJ = ""; if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 300); }
   cfgBadges();

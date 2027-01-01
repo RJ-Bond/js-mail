@@ -15,7 +15,7 @@ function slotBars(S, R, o) {
   return '<div class="tbs">' + R.map((r) => { const mx = Math.max(1, ...r.v), sum = r.v.reduce((a, x) => a + x, 0);
     return '<div class="tbr" style="--c:' + r.c + '">' + (r.n ? '<div class="tbrh"><span>' + r.n + "</span><b>" + NUMB(sum) + "</b></div>" : "") + '<div class="tbrb">' + r.v.map((n, i) => { const b = r.b ? r.b[i] : 0, t = tt(i) + ": " + n;
       return '<button type="button" data-ti="' + i + '" class="' + (n ? "" : "z") + (o.sel === i ? " on" : "") + '" title="' + t + '" aria-label="' + t + '"><i style="height:' + (n ? Math.max(8, (n / mx) * 100).toFixed(1) : 0) + '%">' + (b ? '<u style="height:' + ((b / n) * 100).toFixed(1) + '%"></u>' : "") + "</i></button>"; }).join("") + "</div></div>"; }).join("") +
-    '<div class="tbx" aria-hidden="true">' + S.map((x, i) => (x.l && i < 21 ? '<span style="left:' + ((i / S.length) * 100).toFixed(2) + '%">' + x.l + "</span>" : "")).join("") + '<span class="z">сейчас</span></div></div>';
+    '<div class="tbx" aria-hidden="true">' + S.map((x, i) => (x.l && i < (wide() ? 21 : 19) ? '<span style="left:' + ((i / S.length) * 100).toFixed(2) + '%">' + x.l + "</span>" : "")).join("") + '<span class="z">сейчас</span></div></div>';
 }
 
 // Телефон: название раздела — сразу в шапке, рядом «назад» к настройкам; отдельной крупной строки нет
@@ -54,15 +54,23 @@ function bkPath(b) {
   return '<div class="card pth' + (b.conf ? "" : " off") + '">' + st.map((x) => '<div class="pths ' + x[3] + '"><span class="pthi">' + ic(x[0]) + '<i class="pthd">' + ic({ ok: "check", warn: "clock", bad: "x", mute: "more" }[x[3]]) + "</i></span><div><b>" + x[1] + "</b><small>" + x[2] + "</small></div></div>").join('<i class="pthl" aria-hidden="true"></i>') + "</div>";
 }
 
-// «Обновления»: лента версий — что вышло, где вы сейчас, куда можно вернуться
-function verLine(r) {
-  const it = (c, i, t, sub, body, btn) => '<div class="vti ' + c + '"><span class="vtd">' + ic(i) + '</span><div class="vtt"><b>' + t + "</b>" + (sub ? '<div class="muted">' + sub + "</div>" : "") + (body || "") + "</div>" + (btn || "") + "</div>";
-  const L = [];
-  if (r.newv) L.push(it("new", "up", "JS Mail " + e(r.newv), "вышла новая версия", r.notes.length ? r.notes.slice(0, 6).map((n) => '<div class="wnv">' + (r.notes.length > 1 ? "<b>" + e(n.v) + "</b>" : "") + "<ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : '<div class="muted">Список изменений появится чуть позже.</div>', '<button type="button" id="wnup">' + ic("up") + "Обновить</button>"));
-  L.push(it("cur", "check", "JS Mail " + e(r.cur), r.newv ? "стоит сейчас" : "стоит сейчас — это последняя"));
-  if (r.bak) L.push(it("old", "down", "JS Mail " + e(r.bak), "прошлая версия. Почта и настройки при возврате не меняются", "", '<button type="button" class="sec" id="wnrb">Вернуть</button>'));
-  if (r.rts) L.push(it("old", "pkg", "Контейнеры до " + fmtTs(r.rts), "NPM и Stalwart — какими были до обновления", "", '<button type="button" class="sec" id="wnrc">Откатить</button>'));
-  return '<div class="card"><h2>' + ic("up") + ' Версии</h2><div class="vtl">' + L.join("") + "</div></div>";
+// «Обновления»: один список — JS Mail, контейнеры, Debian; у каждого состояние, кнопка и возврат к прежней версии
+function updList(el, d, r) {
+  if (!el || !d) return;
+  const os = d.os || {}, up = d.upd || [], nv = (r && r.newv) || d.newv || "", notes = (r && r.notes) || [], busy = jobLive(d.job) ? " disabled" : "";
+  const b = (job, i, t, c) => '<button type="button" data-uj="' + job + '"' + (c ? ' class="' + c + '"' : "") + busy + ">" + (i ? ic(i) : "") + t + "</button>";
+  const row = (c, i, t, sub, btn, more) => '<div class="ulr ' + c + '"><span class="tic">' + ic(i) + '</span><div class="t"><b>' + t + '</b><div class="muted">' + sub + "</div>" + (more || "") + "</div>" + (btn ? '<div class="ulb">' + btn + "</div>" : ic("check", "uok")) + "</div>";
+  const nt = nv && notes.length ? notes.slice(0, 6).map((n) => '<div class="wnv">' + (notes.length > 1 ? "<b>" + e(n.v) + "</b>" : "") + "<ul>" + n.items.slice(0, 12).map((x) => "<li>" + e(x) + "</li>").join("") + "</ul></div>").join("") : "";
+  const cn = up.map((u) => '<div class="muted">' + e(u.n.replace(" (почта)", "")) + (u.new && u.cur !== u.new ? ": " + e(u.cur) + " → <b>" + e(u.new) + "</b>" : ": новая сборка") + "</div>").join("");
+  const back = [r && r.bak ? '<div class="ulh"><span>JS Mail ' + e(r.bak) + "<small>прошлая версия. Почта и настройки при возврате не меняются</small></span>" + b("selfrollback", "", "Вернуть", "sec") + "</div>" : "",
+    r && r.rts ? '<div class="ulh"><span>Контейнеры до ' + fmtTs(r.rts) + "<small>NPM и Stalwart — какими были до обновления</small></span>" + b("rollback", "", "Откатить", "sec") + "</div>" : ""].join("");
+  el.innerHTML = '<div class="card ull">' +
+    row(nv ? "warn" : "ok", "pkg", "JS Mail", nv ? e(d.version) + " → <b>" + e(nv) + "</b> · вышла новая версия" : e(d.version) + " · последняя", nv ? b("selfupdate", "up", "Обновить") : "", nt) +
+    row(up.length ? "warn" : "ok", "up", "Контейнеры", up.length ? "можно обновить: " + up.length : "свежие" + (d.lupd && d.lupd.cont ? " · обновлялись " + ago(d.lupd.cont) : ""), up.length ? b("update", "up", "Обновить") : "", cn) +
+    row(os.n || os.reboot ? "warn" : "ok", "server", "Debian", (os.n ? os.n + " " + plural(os.n, "обновление", "обновления", "обновлений") + (os.sec ? " · из них безопасности " + os.sec : "") : "всё стоит") + (os.reboot ? " · нужна перезагрузка" : ""),
+      (os.n ? b("osupd", "up", "Обновить") : "") + (os.reboot ? b("reboot", "refresh", "Перезагрузить", "sec") : "")) +
+    (back ? '<details class="ulk"><summary>' + ic("refresh") + "<span>Вернуть прежнюю версию</span>" + ic("chev", "chev") + "</summary>" + back + "</details>" : "") + "</div>";
+  el.querySelectorAll("[data-uj]").forEach((x) => (x.onclick = () => runJob(x.dataset.uj).catch(fail)));
 }
 
 // «Защита»: откуда атаки — полосы по странам и доля VPN; страна — из своей базы, без неё — по домену провайдера

@@ -1,0 +1,49 @@
+/* ---------- Заголовок рядом с поиском, две колонки на широком экране, подписи нижнего меню ---------- */
+@media (min-width:900px) and (max-width:1279px){
+  body:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{max-width:calc(100vw - var(--sbw) - 478px);font-size:26px;margin-top:-58px;padding-top:15px;padding-bottom:15px}
+  .hs{width:170px}
+}
+@media (min-width:900px) and (max-width:999px){body:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{font-size:23px;margin-top:-57px}}
+/* Меню значками — заголовку хватает места в строке шапки; развёрнутое на узком окне оставляет его строкой ниже */
+@media (min-width:900px) and (max-width:1099px){
+  body.sbc:not(:has(#tabs[hidden])) .pvb[hidden]+.lt{position:relative;z-index:7;width:fit-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  body:not(.sbc) .pvb[hidden]+.lt{margin-top:0!important;max-width:none!important}
+  body.sbc:has(>.page.full) .lt{visibility:hidden}
+}
+@media (min-width:1600px){
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand]){max-width:1640px;columns:2;column-gap:16px}
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand])>:is(.cvr,.ckp,.seg,#gsc,#bkc,.dmh,.dmcs,.upd,.chead){column-span:all}
+  body:not(.split) #main[data-v^=c_]:not([data-v=c_brand]) .card{break-inside:avoid}
+}
+/* Подписи под значками: крупнее */
+@media (max-width:899px){.tabs .tn{font-size:11px;letter-spacing:-.01em}}
+@media (max-width:374px){.tabs .tn{font-size:10px}}
+/* Повторная загрузка раздела: кольца и полосы стоят на месте */
+#main.calm :is(.rg,.bar i,.pbar i){animation:none}
+.nok summary{font-size:13.5px}.nok{margin-top:10px}
+.legend .lgwas::before{height:0;width:14px;border-top:2px dashed var(--c);border-radius:0;background:none;vertical-align:3px}
+.bxl2{display:flex;align-items:center;gap:6px;min-width:0}.bxl2>*{flex:none}.bxl2 .bxnm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bxl2 .pill{font-size:11px;padding:1px 7px}
+.bxl2 .pill+.sln{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ubb{display:inline-flex;align-items:center;gap:7px}.ubb .ico{margin:0}
+/* Крупный шрифт и узкий телефон: ничего не выходит за край */
+@media (max-width:599px){
+  .dcvb{flex-wrap:wrap}.ckt{gap:8px;padding:12px 10px}.ckt .tic{width:30px;height:30px}.ckt .l{letter-spacing:-.02em}.ckt>div{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+  .rqs{grid-template-columns:minmax(0,1fr)!important}.rqs .rqc{min-width:0;box-sizing:border-box;padding:14px}.rqs .rqc .act button{padding-left:8px;padding-right:8px;white-space:nowrap}
+  .chead:has(>.legend){flex-wrap:wrap;gap:4px 12px}.chead>.legend{flex-wrap:wrap;gap:4px 12px}.chead>.legend span{white-space:nowrap}.chead:has(>.legend) h2{white-space:nowrap}
+  .stt>div{min-width:0}.stt span{overflow:hidden;text-overflow:ellipsis}
+  .feed h2{gap:6px}.feed h2 .mlrd{white-space:nowrap}.feed h2>*{flex-shrink:0}.feed h2{flex-wrap:wrap}.sfbn2{white-space:normal}
+}
+@media (min-width:900px){.chead>.legend span{white-space:nowrap}}
+/* «Обновления»: один список */
+.ulr{--c:var(--ok);display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.ulr:first-child{border-top:0;padding-top:2px}.ulr.warn{--c:var(--warn)}
+.ulr>.tic{background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c)}.ulr .t{flex:1;min-width:0}.ulr .t>b{font-size:15.5px}
+.ulb{flex:none;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ulb button,.ulh button{width:auto;margin:0;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;font-size:13.5px;white-space:nowrap}
+.uok{flex:none;align-self:center;width:20px;height:20px;color:var(--ok)}
+.ulk{border-top:1px solid var(--line)}.ulk summary{display:flex;align-items:center;gap:10px;padding:14px 0 2px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--mute)}.ulk summary::-webkit-details-marker{display:none}
+.ulk summary span{flex:1}.ulk summary .ico{width:17px;height:17px;margin:0}.ulk summary .chev{transition:transform .2s}.ulk[open] summary .chev{transform:rotate(90deg)}
+.ulh{display:flex;align-items:center;gap:12px;padding:10px 0 2px;font-size:14px}.ulh>span{flex:1;min-width:0}.ulh small{display:block;color:var(--mute);font-size:12.5px}
+@media (max-width:599px){.ulr:has(.ulb){flex-wrap:wrap}.ulr:has(.ulb) .t{flex:1 1 calc(100% - 60px)}.ulb{flex:1 1 100%}.ulb button{flex:1;justify-content:center}}
+/* Приглашения: одинаковые карточки, кнопки на одной линии */
+.ivb{align-self:stretch}.ivb .iact{margin-top:auto}.bar.non{background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 10px)}
+.iqr.noq{background:var(--tint);border:0;color:var(--acc)}.iqr.noq .ico{width:30px;height:30px;margin:0}
+@media (max-width:599px){.bbar.top1{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.bbar.top1 button{justify-content:center}}

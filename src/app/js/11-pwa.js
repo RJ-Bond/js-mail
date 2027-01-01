@@ -100,7 +100,7 @@ function botHtml(t) {
 // Экран бота в мини-приложении: текст и кнопки как в MAX
 // Экран бота в приложении: o.top() — прокрутить к началу, o.leave() — уйти со страницы, o.home — прятать «🏠 Панель»
 // Эмодзи кнопок бота → значки панели
-const BTI = { "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
+const BTI = { "⬜": "x", "📮": "mail", "✉": "mail", "📩": "mail", "📬": "mail", "📥": "in", "📤": "send", "🙋": "userp", "👤": "user", "👥": "userp", "📲": "phone", "🔄": "refresh", "🔁": "refresh", "📋": "list", "📜": "list", "📄": "list", "✅": "check", "🔐": "lock", "🔒": "lock", "🔓": "lock", "🔑": "key",
   "📏": "gauge", "✍": "pen", "📝": "pen", "🔔": "bell", "🔕": "bell", "📣": "news", "➕": "plus", "🩺": "check", "📊": "chart", "📈": "chart", "🎟": "ticket", "🌐": "globe", "🌍": "globe", "⚡": "zap", "⚠": "zap", "🗑": "trash", "🧹": "trash", "🔗": "link",
   "🔎": "search", "🔍": "search", "🔀": "fwd", "📦": "pkg", "📡": "globe", "💾": "cloud", "☁": "cloud", "💽": "disk", "⚙": "sliders", "🛠": "sliders", "🧰": "sliders", "🖥": "server", "🛡": "shield", "🚫": "ban", "🚀": "up", "🧪": "check", "📅": "clock", "📁": "folder",
   "🤖": "zap", "🛰": "eye", "🪄": "zap", "↩": "reply", "⬅": "reply", "🏠": "home", "✖": "x", "‹": "reply", "↪": "fwd", "👑": "star", "▶": "zap", "⏯": "zap" };
@@ -147,7 +147,9 @@ function botView(box, p, o) {
       const row = (L) => o.rows ? L.map((b) => btn(b).replace(/class="[^"]*"/, 'class="brw"').replace("</button>", (desc(b.payload || "") ? "<small>" + desc(b.payload || "") + "</small>" : "") + ic("chev", "chev") + "</button>")).join("") : L.map((b) => btn(b).replace('class=""', 'class="sec"')).join(""), left = new Set(k);
       const gr = (o.grp || []).map(([t, re]) => { const L = k.filter((b) => left.has(b) && re.test(b.payload || "")); L.forEach((b) => left.delete(b)); return L.length ? '<div class="bbg"><small>' + t + "</small><div>" + row(L) + "</div></div>" : ""; }).join("");
       if (!gr && !k.length) { box.innerHTML = ""; return; }
-      box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar") + '">' + (gr || row(k)) + "</div>";
+      const mr = o.top1 ? k.filter((b) => !o.top1.test(b.payload || "")) : [];
+      box.innerHTML = '<div class="card bscr ' + (gr ? "bbgs" + (o.rows ? " rws" : "") : "bbar" + (o.top1 ? " top1" : "")) + '">' + (gr || row(o.top1 ? k.filter((b) => !mr.includes(b)) : k)) + (mr.length ? '<button type="button" class="sec" id="bbmr" aria-haspopup="menu">' + ic("more") + "Ещё</button>" : "") + "</div>";
+      if (mr.length) box.querySelector("#bbmr").onclick = () => { const s = menuSheet('<div class="mmenu">' + mr.map((b) => btn(b).replace(/class="[^"]*"/, "")).join("") + "</div>"); s.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => { s.close(); press(b.dataset.bt, b.dataset.bp, b.textContent); })); };
       box.querySelectorAll("[data-bp]").forEach((b) => (b.onclick = () => press(b.dataset.bt, b.dataset.bp, b.textContent)));
       return;
     }
@@ -182,7 +184,8 @@ function botView(box, p, o) {
       const r = await call("adm_bot", typed ? { p: v, typed: typed } : { p: v });
       if (r.wait) return ask(r.wait);
       if (r.note) toast(r.note);
-      if (r.scr) cur = v;
+      // Переключатель автообновления возвращает тот же экран — полоска остаётся полоской
+      if (r.scr) cur = o.bar && /^e\/autoupd:/.test(v) ? p : v;
       if (r.scr || !box.querySelector(".bscr")) render(r);
       if (o.top) o.top();
     } catch (x) { fail(x); }

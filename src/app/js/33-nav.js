@@ -11,7 +11,7 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
+window.addEventListener("resize", () => { sbFolders(); sbApply(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
   markTab.t = t;
@@ -29,6 +29,8 @@ async function go(t) {
   const first = !TAB;
   TAB = t;
   SHBOX = "";
+  // Кольца и полосы «набегают» только при первом открытии раздела
+  $("#main").classList.toggle("calm", !!go.seen[t]); clearTimeout(go.ct); go.ct = setTimeout(() => { if (TAB === t) { go.seen[t] = 1; $("#main").classList.add("calm"); } }, 3500);
   // Номер перехода: ответ старой вкладки, пришедший позже, не должен затереть новую
   const n = go.n = (go.n || 0) + 1;
   document.body.classList.remove("tdn", "fbon");
@@ -53,6 +55,7 @@ async function go(t) {
     if (TAB === t && t !== "setup" && "ontouchstart" in window && !wide()) $("#main").insertAdjacentHTML("beforeend", '<div class="upd" role="button" tabindex="0" aria-label="Обновить"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b></div></div>");
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
+go.seen = {};
 async function start() {
   if (W && W.ready) try { const r = W.ready(); if (r && r.catch) r.catch(() => {}); } catch (x) { /* вне MAX */ }
   // Жест «вниз» — обновить панель, а не свернуть её

@@ -40,7 +40,7 @@ function cfgExtra(k, el, P) {
   if (k === "c_backup") return restoreCard(el, P.snaps);
   // «Обновления»: что нового в JS Mail и новости для пользователей; «Доступ»: адрес панели и помощники
   const sub = () => { const x = document.createElement("div"); el.appendChild(x); return x; };
-  if (k === "c_upd") { newsCard(sub()); return newsAdmin(sub()); }
+  if (k === "c_upd") { newsCard($("#updl")); return newsAdmin(sub()); }
   if (k === "c_access") { webHostCard(el.querySelector("[data-ap=adr]")); return dadmCard(el.querySelector("[data-ap=dad]")); }
 }
 
@@ -260,6 +260,9 @@ async function netCard(el, r, p) {
   const st = (x) => (x.st === "ok" ? '<span class="pill ok">чисто</span>' : x.st === "bad" ? '<span class="pill bad">в списке</span>' : '<span class="pill" title="Публичный DNS не дал ответ — проверьте на сайте списка">не проверено</span>');
   const row = (x) => '<div class="nrb"><span class="t"><b>' + e(x.n) + "</b>" + (x.k === "dom" ? "<small>" + e(x.z) + "</small>" : "") + "</span>" + st(x) +
     (x.st !== "ok" && x.u ? '<a class="lnk" href="' + e(x.u) + '" target="_blank" rel="noopener">' + (x.st === "bad" ? "Удалить из списка" : "Проверить") + "</a>" : "") + "</div>";
+  // Раскрыто только то, что требует внимания; чистые списки — одной строкой
+  const ok = L.filter((x) => x.st === "ok"), part = (A, t) => { const B = A.filter((x) => x.st !== "ok"); return B.length ? '<div class="lbl">' + t + "</div>" + B.map(row).join("") : ""; };
+  const cleanH = ok.length ? '<details class="spok nok"><summary>' + ic("check") + "<span>Чисто: " + ok.length + " из " + L.length + "</span>" + ic("chev", "chev") + "</summary>" + ok.map(row).join("") + "</details>" : "";
   const hp = r.nat ? r.hp : "";
   const pill = bad.length || hp === "no" ? '<span class="pill bad">' + ic("x") + "есть что исправить</span>" : L.length ? '<span class="pill ok">' + ic("check") + "в порядке</span>" : '<span class="pill">не проверено</span>';
   const hpH = !r.nat ? "" :
@@ -268,7 +271,7 @@ async function netCard(el, r, p) {
     (hp === "no" ? "Снаружи всё работает. Включите на роутере «NAT loopback» («Hairpin NAT»). Для MikroTik есть готовые команды: вставьте их в Winbox → New Terminal." : "Сервер за роутером: внешний IP " + e(r.ip) + ", внутренний " + e(r.lip) + ".") + "</div></div></div>" +
     (hp === "no" && r.mt ? '<details class="nmd"><summary>Показать команды для MikroTik</summary><pre class="nmt">' + e(r.mt) + '</pre><div class="btns"><button class="sec" id="nmtc">' + ic("copy") + "Скопировать команды</button></div></details>" : "");
   el.innerHTML = '<div class="card netc"><div class="avh"><h2>' + ic("globe") + " Сеть и спам-листы</h2>" + pill + "</div>" + hpH +
-    (ipL.length ? '<div class="lbl">IP сервера ' + e(r.ip) + "</div>" + ipL.map(row).join("") : "") + (domL.length ? '<div class="lbl">Домены (ссылки в письмах)</div>' + domL.map(row).join("") : "") +
+    part(ipL, "IP сервера " + e(r.ip)) + part(domL, "Домены (ссылки в письмах)") + cleanH +
     (bad.length ? '<div class="muted nhow">Как выбраться: найдите причину (взломанный ящик, рассылка без отписки), подайте заявку на сайте списка. Пока адрес в списке, отправляйте через SMTP-релей (js-mail relay).</div>' : "") +
     '<div class="muted">' + (r.rts ? "Проверено " + ago(r.rts) + " · повторяется каждые полчаса, при попадании в список придёт сообщение в MAX" : "Проверка ещё не выполнялась") + "</div>" +
     '<div class="btns"><button class="sec" id="nchk">' + ic("refresh") + "Проверить сейчас</button></div></div>";
@@ -365,11 +368,7 @@ async function restoreCard(el, p) {
 // 5. Что нового и откат
 async function newsCard(el) {
   let r; try { r = await call("adm_whatsnew"); } catch (x) { return; }
-  if (!r.newv && !r.bak && !r.rts) return;
-  el.innerHTML = verLine(r);
-  if (el.querySelector("#wnup")) el.querySelector("#wnup").onclick = () => runJob("selfupdate").catch(fail);
-  if (el.querySelector("#wnrb")) el.querySelector("#wnrb").onclick = () => runJob("selfrollback").catch(fail);
-  if (el.querySelector("#wnrc")) el.querySelector("#wnrc").onclick = () => runJob("rollback").catch(fail);
+  updList(el, DASHD, r);
 }
 
 // 6. Статистика

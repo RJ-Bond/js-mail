@@ -161,14 +161,16 @@ function setMode(m) {
   go(tabs[0]);
 }
 // Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
-let SBC = sget(LS, "jsm_sbc") === "1";
+// "1" — свернул сам, "0" — развернул сам, пусто — решает ширина окна: до 1100 px меню значками
+let SBC = sget(LS, "jsm_sbc") || "";
+const sbRail = () => SBC === "1" || (SBC !== "0" && window.innerWidth < 1100);
 // В «Почте» папки раскрываются под её пунктом: меню остаётся развёрнутым, пока его не свернули сами или окно не узкое
 let SBM = sget(LS, "jsm_sbm"), SBMP = null;
 const sbInMail = () => !!SBMP && SBMP.isConnected;
-function sbApply() { const n = sbInMail() ? (SBM ? SBM === "1" : SBC || window.innerWidth < 1100) : SBC; if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
+function sbApply() { const n = sbInMail() && SBM ? SBM === "1" : sbRail(); if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
 function sbToggle() {
   const n = !document.body.classList.contains("sbc");
-  if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n; sset(LS, "jsm_sbc", SBC ? "1" : ""); }
+  if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n ? "1" : "0"; sset(LS, "jsm_sbc", SBC); }
   sbApply();
 }
 // Страница почты открылась или закрылась (m — null)
@@ -188,7 +190,9 @@ sbApply();
 // Пока человек не выбрал сам, «Настройки» и «Отчёты» свёрнуты: меню помещается на экран без прокрутки
 let SBG = { cfg: true, rep: true }; try { SBG = Object.assign(SBG, JSON.parse(sget(LS, "jsm_sbg") || "{}")); } catch (x) { /* испорчено — по умолчанию */ }
 const sbGroup = (g, title, inner) => '<div class="sbg' + (SBG[g] ? " cl" : "") + '" data-g="' + g + '"><button type="button" class="sbl sbgh" data-sg="' + g + '" aria-expanded="' + (SBG[g] ? "false" : "true") + '">' + "<span>" + e(title) + '</span><em class="sgn" hidden></em>' + ic("chev", "sgc") + "</button>" + inner + "</div>";
-const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmn">Ещё</span>' : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
+// Короткие подписи нижнего меню на телефоне
+const TABSH = { setup: "Устройства", people: "Люди" };
+const tabBtn = (t, icon) => '<button data-t="' + t + '"' + (["adm", "mine"].includes(t) ? ' class="sbx"' : "") + ' title="' + e(VIEWS[t][1]) + '"><b>' + (icon ? ic(icon) : '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[t] + "</svg>") + '</b><span class="tn">' + (t === "c_more" ? '<span class="cmw">Все настройки</span><span class="cmn">Ещё</span>' : TABSH[t] ? '<span class="cmw">' + VIEWS[t][1] + '</span><span class="cmn">' + TABSH[t] + "</span>" : VIEWS[t][1]) + '</span><em class="tc" hidden></em></button>';
 function setTabs(tabs) {
   const nav = $("#tabs"), logo = ($("#hd .logo") || {}).src || "";
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";

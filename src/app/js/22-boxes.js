@@ -22,7 +22,7 @@ async function vBoxes(d0) {
     const p = pct(b.used, b.q);
     h += '<div class="swr" data-f="' + boxFlags(b) + '"><div class="swa"><button class="sa1" data-sp="' + e(b.a) + '">' + ic("key") + "Пароль</button>" +
       '<button class="' + (b.send ? "sa2" : "sa3") + '" data-ss="' + e(b.a) + '" data-on="' + (b.send ? 1 : 0) + '">' + ic(b.send ? "ban" : "send") + (b.send ? "Запрет" : "Разрешить") + "</button></div>" +
-      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + '</div><div class="muted">' + (b.send ? "" : '<b class="bxns">не отправляет</b> · ') + (b.name ? e(b.name) + " · " : "") + seenLine(b.seen) + "</div></div>" +
+      '<div class="li swc bxc" data-a="' + e(b.a) + '">' + avatar(b.name, b.a, b.ph) + '<div class="t"><div class="a">' + e(b.a) + '</div><div class="muted bxl2">' + (b.send ? "" : '<span class="pill bad">' + ic("ban") + "не отправляет</span>") + (b.name && (b.send || wide()) ? '<span class="bxnm">' + e(b.name) + "</span>" : "") + seenLine(b.seen) + "</div></div>" +
       fillRing(p, !(b.q > 0), b.used) + "</div></div>";
   }
   h += '<div id="bnone" hidden>' + empty("search", "Ничего не найдено", "Попробуйте другое слово или выберите «Все».", "", "empty-search") + "</div>";

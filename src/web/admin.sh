@@ -363,7 +363,7 @@ web_stats() {
        since: (if ($p | length) > 0 then "1 \($m)" else "" end),
        days: ([$k | to_entries[] | select(.key | test("^day:[0-9]{2}:(in|out|spam)$")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}]
          | group_by(.d) | map({d: .[0].d, in: (map(select(.t == "in") | .n) | add // 0), out: (map(select(.t == "out") | .n) | add // 0), spam: (map(select(.t == "spam") | .n) | add // 0)})),
-       pdays: ([$ps | kv | to_entries[] | select(.key | startswith("day:")) | {d: (.key | split(":")[1] | tonumber), n: .value}] | group_by(.d) | map({d: .[0].d, n: (map(.n) | add)})),
+       pdays: ([$ps | kv | to_entries[] | select(.key | startswith("day:")) | (.key | split(":")) as $x | {d: ($x[1] | tonumber), t: $x[2], n: .value}] | group_by(.d) | map({d: .[0].d, n: (map(.n) | add), in: (map(select(.t == "in") | .n) | add // 0)})),
        hours: ([$k | to_entries[] | select(.key | test("^hr:[0-9]{2}:[0-9]{2}:(in|out)$")) | (.key | split(":")) as $x
            | {w: ("\($m)-\($x[1])T12:00:00Z" | fromdateiso8601 | gmtime | .[6] | (. + 6) % 7), h: ($x[2] | tonumber), n: .value}] as $H
          | if ($H | length) == 0 then null else reduce $H[] as $x ([range(7) | [range(24) | 0]]; .[$x.w][$x.h] += $x.n) end),

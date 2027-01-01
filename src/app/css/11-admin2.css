@@ -58,7 +58,7 @@
 .ckt .l{font-size:12.5px;color:var(--mute);font-weight:500}
 .ckt .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:color-mix(in srgb,var(--c) 56%,var(--ink))}
 .ckt .muted{font-size:12px}
-@media (max-width:599px){.ckp{grid-template-columns:1fr 1fr;gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:599px){.ckp{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ckt{padding:12px;gap:10px}.ckt .tic{width:32px;height:32px}.ckt .n{font-size:17px}.ckp>:last-child:nth-child(odd){grid-column:1/-1}}
 /* Кольцо DNS у домена в списке */
 .ddr.sm{width:44px;height:44px;border:0;padding:0;cursor:pointer;--okc:var(--warn);background:radial-gradient(closest-side,var(--card) 74%,transparent 76%),conic-gradient(var(--okc) calc(var(--p) * 1%),var(--line) 0)}
 .ddr.sm.done{--okc:var(--ok)}.ddr.sm.low{--okc:var(--bad)}

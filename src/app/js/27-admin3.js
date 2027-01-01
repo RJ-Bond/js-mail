@@ -114,7 +114,7 @@ function evGroup(list) {
   const out = [], day = (t) => new Date(t * 1000).toDateString();
   for (const x of list || []) {
     if (x.sub) x.sub = x.sub.replace(/ · ×1$/, "");
-    const ban = x.icon === "🛡" && /^Заблокирован IP/.test(x.title), key = ban ? "ban" : x.icon + "|" + x.title, p = out[out.length - 1];
+    const ban = x.icon === "🛡" && /^Заблокирован IP/.test(x.title), key = ban ? "ban" : x.icon + "|" + x.title, p = x.icon === "🔐" ? out.find((y) => y.key === key && !y.nw && day(y.ts) === day(x.ts)) : out[out.length - 1];
     if (p && p.key === key && !x.nw && !p.nw && day(p.ts) === day(x.ts)) p.grp.push(x); else out.push(Object.assign({}, x, { key: key, ek: x.ts + "|" + x.title, grp: [x] }));
   }
   return out.map((g) => { const n = g.grp.length; if (n < 2) return g;
@@ -316,11 +316,14 @@ function statMonth(r) {
   const [y, mo] = r.m.split("-").map(Number), nd = new Date(y, mo, 0).getDate(), td = new Date(), cur = td.getFullYear() === y && td.getMonth() + 1 === mo, last = cur ? td.getDate() : nd, by = {}, pb = {};
   D.forEach((x) => (by[x.d] = x)); (r.pdays || []).forEach((x) => (pb[x.d] = x.n));
   const nm = (i) => i + " " + MONG[mo - 1], P = Array.from({ length: last }, (_, i) => Object.assign({ in: 0, out: 0, spam: 0 }, by[i + 1], { d: String(i + 1), t: nm(i + 1) })), lab = Array.from({ length: nd }, (_, i) => String(i + 1));
+  // Принятое в прошлом месяце — пунктиром на весь месяц: видно, чего ждать в оставшиеся дни
+  const gh = {}; (r.pdays || []).forEach((x) => { if (x.in !== undefined) gh[x.d] = x.in; });
+  const ghost = Object.keys(gh).length > 0, C = ghost ? lab.map((_, i) => Object.assign({ in: null, out: null, spam: null, d: lab[i], t: nm(i + 1) }, P[i], { was: gh[i + 1] === undefined ? (i + 1 > 28 ? null : 0) : gh[i + 1] })) : P, FS = ghost ? FLS.concat([["was", "прошлый месяц, принято", "var(--mute)", 1]]) : FLS;
   const best = (k) => P.reduce((a, x) => (x[k] > a[k] ? x : a), P[0]), rec = (i, c, l, k) => { const b = best(k); return b[k] ? '<div class="stq" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + "</span><div><small>" + l + "</small><b>" + NUMB(b[k]) + "</b><span>" + b.t + "</span></div></div>" : ""; };
   const all = P.reduce((a, x) => a + x.in + x.out, 0), prevOn = (r.pdays || []).length > 0; let s1 = 0, s2 = 0;
   const cum = Array.from({ length: nd }, (_, i) => { s2 += pb[i + 1] || 0; if (i < last) s1 += P[i].in + P[i].out; return { d: lab[i], t: i + 1 + "-е число", now: i < last ? s1 : null, was: s2 }; });
   const now = cum[last - 1].now, was = cum[last - 1].was, df = was ? Math.round(((now - was) / was) * 100) : 0;
-  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FLS.map((s) => '<span style="--c:' + s[2] + '">' + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", P, FLS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
+  return '<div class="card"><div class="chead"><h2>' + ic("chart") + ' По дням</h2><span class="legend">' + FS.map((s) => '<span style="--c:' + s[2] + '"' + (s[3] ? ' class="lgwas"' : "") + ">" + s[1] + "</span>").join("") + "</span></div>" + flowChart("stm", C, FS, { len: nd, lab: lab, al: "Письма по дням месяца", h: wide() ? 0 : 250 }) + "</div>" +
     '<div class="stqs">' + rec("in", "in", "Рекорд приёма", "in") + rec("send", "out", "Рекорд отправки", "out") + rec("spam", "spam", "Больше всего спама", "spam") + '<div class="stq" style="--c:var(--acc)"><span class="tic">' + ic("gauge") + "</span><div><small>В среднем за день</small><b>" + NUMB(all / last) + "</b><span>принято и отправлено</span></div></div></div>" +
     '<div class="st2">' + statHeat(r) + '<div class="card"><h2>' + ic("cal") + " Этот месяц и прошлый</h2>" + (prevOn ? '<div class="sthl"><b>' + (df ? (df > 0 ? "+" : "−") + Math.abs(df) + "%" : "Столько же") + "</b> к прошлому месяцу на " + last + "-е число</div>" + flowChart("stc", cum, [["now", "этот месяц", "var(--acc)"], ["was", "прошлый", "var(--mute)", 1]], { h: 150, al: "Нарастающим итогом" }) + '<div class="legend"><span style="--c:var(--acc)">этот месяц</span><span style="--c:var(--mute)">прошлый</span></div>' : '<div class="flno">' + ic("clock") + "<span>Сравнение появится, когда накопится данных за два месяца.</span></div>") + "</div></div>";
 }

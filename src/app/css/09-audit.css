@@ -192,6 +192,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .mdsd{margin:10px 0 0 50px;font-size:12.5px;color:var(--mute)}
 .mdsd summary{cursor:pointer}
 /* Быстрый ответ */
+/* Телефон: «Ответить» уже есть в нижней панели; поле появляется, когда ответ начат */
+@media (max-width:899px){.mqr:not(.on){display:none}}
 .mqr{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .mqb{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:14px;background:var(--bg);color:var(--mute);border:1px solid var(--line);box-shadow:none;font-weight:500;text-align:left}
 .mqb:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line));color:var(--ink)}

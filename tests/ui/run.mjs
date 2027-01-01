@@ -59,6 +59,8 @@ const SC = [
   // Средняя ширина (планшет, половина экрана) и раздел рядом с открытой справа страницей
   ...[["dash", A("dash")], ["guard", A("c_guard")], ["dns", A("c_dns")], ["bkp", A("c_backup")], ["stats", A("r_stats")], ["my", U("my")], ["prof", U("prof")], ["setup", U("setup")]].map(([n, a]) => ["mw-" + n, "", [905, 900], a]),
   ["mw-my-ny", "fest=1", [1100, 900], U("my")], ["mw-dash-pg", "", [1600, 900], A("dash") + '; await new Promise((r) => setTimeout(r, 1500)); __f.newsPage()'], ["mw-guard-pg", "", [1100, 900], A("c_guard") + '; await new Promise((r) => setTimeout(r, 1500)); __f.newsPage(); await new Promise((r) => setTimeout(r, 400)); if (document.body.classList.contains("split")) throw new Error("раздел сжат открытой страницей")'],
+  ...[["guard", "c_guard"], ["mail", "c_mail"], ["dns", "c_dns"], ["upd", "c_upd"], ["server", "c_server"], ["access", "c_access"], ["bkp", "c_backup"]].map(([n, v]) => ["ww-" + n, n === "bkp" ? "bk=1" : "", [1920, 1080], A(v)]),
+  ...[["dash", A("dash")], ["boxes", A("boxes")], ["guard", A("c_guard")], ["upd", A("c_upd")], ["mail", A("c_mail")], ["my", U("my")], ["prof", U("prof")], ["setup", U("setup")], ["stats", A("r_stats")], ["events", A("events")], ["people", A("people")], ["bkp", A("c_backup")]].map(([n, a]) => ["xl-" + n, "fs=xl", W, a]),
   ["mw-dash-340", "", [340, 740], A("dash")], ["mw-upd-340", "", [340, 740], A("c_upd")],
   ["mw-tab-m", "", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); const s = document.querySelector("#main .seg"); [...s.querySelectorAll("button")].pop().click(); await new Promise((r) => setTimeout(r, 900)); const a = document.querySelector("#main .seg .on").getBoundingClientRect(); if (a.right > innerWidth || a.left < 0) throw new Error("выбранная вкладка за краем")'],
   ["adm-cfg", "", D, A("c_backup")], ["adm-cfg-dns", "", D, A("c_dns")], ["adm-cfg-m", "", W, A("c_more")], ["adm-cfg-upd-m", "", W, A("c_upd")],
@@ -425,7 +427,8 @@ const LAY_RUN = `(() => {
       if (n.nodeType === 1 || (n.nodeType === 3 && n.nodeValue.trim())) prev = n;
     }
     const kids = [...x.children].filter((c) => !c.closest("svg") && vis(c) && !/absolute|fixed|sticky/.test(cs(c).position) && cs(c).transform === "none" && cs(c).float === "none");
-    for (let i = 1; i < kids.length; i++) {
+    // Колонки (columns) режут блок на части — его общая рамка накрывает соседей, это не наезд
+    if (s.columnCount === "auto") for (let i = 1; i < kids.length; i++) {
       const p = kids[i - 1].getBoundingClientRect(), q = kids[i].getBoundingClientRect(), m = cs(kids[i]), l = cs(kids[i - 1]);
       if ([m.marginLeft, m.marginTop, l.marginRight, l.marginBottom].some((v) => parseFloat(v) < 0) || m.display === "inline" || l.display === "inline") continue;
       if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) add("наезжает на соседа", kids[i]);
