@@ -110,7 +110,11 @@ async function setupProg() {
   // Первые шаги — основное (почта работает), последние три — удобства по желанию: в «Осталось» их не считаем
   const nm = it.length - 3, main = it.slice(0, nm).filter((i) => !i[2]).length, extra = it.slice(nm).filter((i) => !i[2]).length, n = it.length - main - extra;
   if (!STOPEN && it[0][2] && !PREVIEW) setupFold(true);
-  el.innerHTML = '<div class="card sprog showok"><h2>' + ic("check") + " Что уже настроено</h2>" + it.map((i, k) => (k === nm ? '<div class="sph2">по желанию</div>' : "") + '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? '<span class="muted">готово</span>' : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>").join("") + "</div>";
+  // Сначала то, что осталось; готовое — одной строкой, раскрывается
+  const sp1 = (i) => '<div class="spi' + (i[2] ? " ok" : "") + '"><span class="spc">' + ic(i[2] ? "check" : i[0]) + '</span><span class="t">' + i[1] + "</span>" + (i[2] ? "" : '<button class="sec" data-sp="' + i[3] + '">' + i[4] + "</button>") + "</div>";
+  const todo = it.slice(0, nm).filter((i) => !i[2]), opt = it.slice(nm).filter((i) => !i[2]), ok = it.filter((i) => i[2]);
+  el.innerHTML = '<div class="card sprog showok"><h2>' + ic("check") + (todo.length || opt.length ? " Что осталось" : " Всё настроено") + "</h2>" + todo.map(sp1).join("") + (opt.length ? '<div class="sph2">по желанию</div>' + opt.map(sp1).join("") : "") +
+    (ok.length ? '<details class="spok"><summary>' + ic("check") + "<span>Готово: " + ok.length + "</span>" + ic("chev", "chev") + "</summary>" + ok.map(sp1).join("") + "</details>" : "") + "</div>";
   const act = {
     dev: () => { STOPEN = true; setupFold(false); jump($("#howc")); }, web: () => { PLAT = "web"; STOPEN = true; vSetup(); jump($("#howc")); },
     app: () => (PREVIEW ? call("myapp").catch(fail) : addDevice(vSetup)),

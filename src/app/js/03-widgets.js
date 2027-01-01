@@ -52,10 +52,11 @@ function usage(u, q, pre) {
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= v) return k * p;
+  // Шаг мельче — график занимает всю высоту; половина шкалы остаётся целой
+  for (const k of [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10]) { const x = Math.round(k * p); if (x >= v && x % 2 === 0) return x; }
   return 10 * p;
 }
-const fmtN = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+const fmtN = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n));
 let DISKXY = [], DISKPTS = [];
 function diskChart(pts, total, days) {
   if (!pts || pts.length < 2) return "";

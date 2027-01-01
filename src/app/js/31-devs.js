@@ -22,7 +22,7 @@ const dvFrom = (o) => (innerIp(o.ip) ? ic("home") + "внутренняя сет
 const dvCard = (k, name, line, foot, btn, cls) => '<div class="dvc ' + (cls || "") + '">' + devArt(k) + '<div class="t"><b>' + name + '</b><span class="dvl">' + line + "</span>" + (foot ? "<small>" + foot + "</small>" : "") + "</div>" + (btn || "") + "</div>";
 // «Мои устройства»: у каждого свой пароль; сайт в браузере добавится, когда ответит сервер
 function devsHtml(x) {
-  return '<div class="card" id="mydev"><h2>' + ic("phone") + ' Мои устройства</h2><div class="dvg">' + x.apps.map((a) => dvCard(devIc(a.desc), e(a.desc || "без названия"), PREVIEW ? "" : '<i data-dv="' + e(a.id || "") + '"></i>', "свой пароль" + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : ""),
+  return '<div class="card" id="mydev"><h2>' + ic("phone") + ' Мои устройства</h2><div id="dvw" hidden><div class="lbl">Сайт в браузере</div><div class="dvg"></div></div>' + (x.apps.length ? '<div class="lbl">Телефоны и программы</div>' : "") + '<div class="dvg" id="dva1">' + x.apps.map((a) => dvCard(devIc(a.desc), e(a.desc || "без названия"), PREVIEW ? "" : '<i data-dv="' + e(a.id || "") + '"></i>', "свой пароль" + (a.ts ? " · с " + fmtD(isoTs(a.ts)) : ""),
     a.id ? '<button type="button" class="sec" data-ad="' + e(a.id) + '" data-an="' + e(a.desc || "без названия") + '" title="Удалить" aria-label="Удалить">' + ic("trash") + "</button>" : "")).join("") + "</div>" +
     (x.apps.length ? "" : '<p class="muted dvn">Отдельных паролей устройств нет — телефоны и программы входят паролем ящика. Со своим паролем потерянный телефон можно отключить, не меняя основной.</p>') +
     '<div class="dvm" id="dvm" hidden></div><div class="btns"><button class="sec" id="ma2"' + (x.apps.length >= 5 ? " disabled" : "") + ">" + ic("plus") + "Добавить устройство</button></div>" + (x.apps.length >= 5 ? '<div class="muted">Не больше 5 — удалите ненужные.</div>' : "") + "</div>";
@@ -36,7 +36,8 @@ async function devsLoad(M, again) {
     el.outerHTML = o ? dvFrom(o) : r ? "за 3 дня не входило" : "";
   });
   const L = ((w && w.list) || []).filter((l) => l.live || l.me);
-  C.querySelector(".dvg").insertAdjacentHTML("afterbegin", L.slice(0, 3).map((l) => dvCard("web", "Сайт почты" + (l.me ? ' <span class="pill ok">это вы</span>' : ""), dvFrom({ ip: l.ip, org: l.org, ts: isoTs(l.ts) }), "вход паролем в браузере",
+  C.querySelector("#dvw").hidden = !L.length;
+  C.querySelector("#dvw .dvg").insertAdjacentHTML("afterbegin", L.slice(0, 3).map((l) => dvCard("web", "Сайт почты" + (l.me ? ' <span class="pill ok">это вы</span>' : ""), dvFrom({ ip: l.ip, org: l.org, ts: isoTs(l.ts) }), "вход паролем в браузере",
     !l.me && l.t ? '<button type="button" class="sec" data-dwk="' + l.t + '" title="Завершить этот вход" aria-label="Завершить этот вход">' + ic("logout") + "</button>" : "", l.me ? "me" : "")).join(""));
   const m = (r && r.mua) || [], B = C.querySelector("#dvm");
   if (m.length) { B.innerHTML = '<span class="muted">Вы пишете из</span>' + m.map((y) => muaChip(y, "Последнее письмо из этой программы — " + ago(y.ts))).join(""); B.hidden = false; }

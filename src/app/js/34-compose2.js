@@ -24,6 +24,17 @@ function chipField(inp, book) {
     inp.value = C.map(adrStr).concat(v.value.trim() ? [v.value.trim()] : []).join(", ");
     if (!quiet) inp.dispatchEvent(new Event("input"));
   };
+  // Телефон: пока поле не трогают, плашки стоят в одну строку, остальные — «ещё 2»
+  const fold = () => {
+    const A = [...w.querySelectorAll(".adr")]; A.forEach((x) => (x.hidden = false));
+    const o = w.querySelector(".adrm"); if (o) o.remove();
+    w.classList.remove("one");
+    if (wide() || A.length < 2 || w.contains(document.activeElement) || !w.clientWidth) return;
+    if (A[A.length - 1].offsetTop === A[0].offsetTop) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "adrm"; b.textContent = "ещё 1"; b.onclick = () => v.focus();
+    w.insertBefore(b, v); w.classList.add("one");
+    for (let n = 1; n < A.length; n++) { A[A.length - n].hidden = true; b.textContent = "ещё " + n; if (b.offsetTop < A[0].offsetTop + A[0].offsetHeight) break; }
+  };
   const draw = () => {
     w.querySelectorAll(".adr").forEach((x) => x.remove());
     C.forEach((x, i) => {
@@ -39,6 +50,7 @@ function chipField(inp, book) {
       w.insertBefore(d, v);
     });
     v.placeholder = C.length ? "" : ph;
+    fold();
   };
   const put = (L) => { L.forEach((x) => { if (!C.some((y) => y.e.toLowerCase() === x.e.toLowerCase())) C.push(x); }); sel = false; draw(); sync(); };
   const add = () => { const t = v.value; if (!t.trim()) return false; v.value = ""; put(adrParse(t)); return true; };
@@ -58,8 +70,9 @@ function chipField(inp, book) {
   // Телефон: запятая с экранной клавиатуры приходит вводом, а не клавишей
   v.addEventListener("input", () => { if (/[,;\n]\s*$/.test(v.value) && (v.value.match(/"/g) || []).length % 2 === 0) add(); else sync(); });
   v.addEventListener("paste", (ev) => { const t = ev.clipboardData && ev.clipboardData.getData("text"); if (t && mPeople(t).length) { ev.preventDefault(); v.value += t; add(); } });
-  v.addEventListener("blur", () => { if (sel) { sel = false; draw(); } add(); });
+  v.addEventListener("blur", () => { if (sel) { sel = false; draw(); } add(); setTimeout(fold, 0); });
+  v.addEventListener("focus", fold);
   inp.focus = () => v.focus();
-  draw(); sync(true);
+  draw(); sync(true); setTimeout(fold, 400);
   return { draw, bad: () => C.find((x) => !OKADR.test(x.e)) || null, commit: add };
 }

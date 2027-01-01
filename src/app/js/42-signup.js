@@ -157,23 +157,32 @@ function setMode(m) {
   $("#ttl").textContent = admMode() ? "Панель сервера" : appName();
   const tabs = ownTabs();
   setTabs(tabs); hdrX(); fab(admMode());
-  setBadge(ME.requests || 0); setUnread(UNREAD || ME.unread || 0);
+  setBadge(ME.requests || 0); setUnread(UNREAD || (MYACC ? 0 : ME.unread) || 0);
   go(tabs[0]);
 }
 // Боковое меню на компьютере: логотип, разделы со счётчиками, кто вошёл и версия внизу
 let SBC = sget(LS, "jsm_sbc") === "1";
-// В «Почте» рядом уже есть колонка папок: меню разделов сжимается до значков, письму — больше места.
-// Развернули его там кнопкой «Свернуть» — так и останется; на очень широком экране места хватает всем
+// В «Почте» папки раскрываются под её пунктом: меню остаётся развёрнутым, пока его не свернули сами или окно не узкое
 let SBM = sget(LS, "jsm_sbm"), SBMP = null;
 const sbInMail = () => !!SBMP && SBMP.isConnected;
-function sbApply() { const n = sbInMail() ? (SBM ? SBM === "1" : SBC || window.innerWidth < 1700) : SBC; if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
+function sbApply() { const n = sbInMail() ? (SBM ? SBM === "1" : SBC || window.innerWidth < 1100) : SBC; if (document.body.classList.contains("sbc") === n) return; document.body.classList.toggle("sbc", n); setTimeout(() => posInd(true), 260); }
 function sbToggle() {
   const n = !document.body.classList.contains("sbc");
   if (sbInMail()) { SBM = n ? "1" : "0"; sset(LS, "jsm_sbm", SBM); } else { SBC = n; sset(LS, "jsm_sbc", SBC ? "1" : ""); }
   sbApply();
 }
 // Страница почты открылась или закрылась (m — null)
-function sbMail(m) { SBMP = m; sbApply(); }
+function sbMail(m) { SBMP = m; sbFolders(); sbApply(); }
+// Папки открытой «Почты» — под её пунктом в меню; пункта нет (админка) или окно узкое — в самой странице, колонкой
+function sbFolders() {
+  const m = sbInMail() ? SBMP : null, w = m && m.sbm;
+  document.querySelectorAll("#tabs .sbm").forEach((x) => { if (x !== w) x.remove(); });
+  if (!w) return;
+  const b = wide() ? document.querySelector('#tabs button[data-t="mail"]') : null, m3 = m.querySelector(".m3");
+  m3.classList.toggle("one", !!b);
+  w.firstChild.className = b ? "" : "seg";
+  if (b) { if (b.nextElementSibling !== w) b.after(w); } else if (w.parentNode !== m3.firstChild) m3.firstChild.appendChild(w);
+}
 sbApply();
 // Группы меню на компьютере сворачиваются по заголовку; выбранный пункт остаётся виден
 // Пока человек не выбрал сам, «Настройки» и «Отчёты» свёрнуты: меню помещается на экран без прокрутки
@@ -185,7 +194,7 @@ function setTabs(tabs) {
   const adm = admMode(), nm = (PREVIEW ? PREVIEW.name || PREVIEW.a : ME.name) || ME.box || "Администратор";
   nav.innerHTML = '<div class="sbh">' + (logo ? '<span class="hatw"><img alt="" src="' + logo + '"></span>' : "") + '<div><b>' + e(appName()) + '</b><span>' + e(domsTxt(ME.mdoms)) + "</span></div></div>" +
     '<i class="tabind"></i>' + sbGroup("srv", adm ? "Сервер" : "Моя почта", tabs.filter((t) => !["adm", "mine", "c_more"].includes(t) && !(adm && t === "setup")).map((t) => tabBtn(t)).join("")) +
-    (adm ? sbGroup("cfg", "Настройки", CFGM.map((c) => tabBtn(c[0], c[1])).join("")) + sbGroup("rep", "Отчёты", REP.map((r) => tabBtn(r[0], r[1])).join("")) + tabBtn("c_more", "more") : "") +
+    (adm ? sbGroup("cfg", "Настройки", CFGM.map((c) => tabBtn(c[0], c[1])).join("")) + tabBtn("c_more", "more") + sbGroup("rep", "Отчёты", REP.map((r) => tabBtn(r[0], r[1])).join("")) : "") +
     tabs.filter((t) => ["adm", "mine"].includes(t) || (adm && t === "setup")).map((t) => tabBtn(t)).join("") +
     '<div class="sbf"><div class="sbu">' + avatar(nm, PREVIEW ? PREVIEW.a : ME.box || "", PREVIEW ? "" : (ME.prof && ME.prof.photo) || ME.mph || "", PREVIEW ? null : ME.prof && ME.prof.avc) + '<div><b>' + e(nm) + "</b><span>" + (ME.role === "admin" ? "Админ · " : "") + "v" + e(ME.version || "") + '</span></div>' + (ME.web && !PREVIEW ? '<button class="sbo" id="sbo" title="Выйти" aria-label="Выйти">' + ic("logout") + "</button>" : "") + '</div><button class="sbt" id="sbt" title="Свернуть меню">' + ic("chev") + "<span>Свернуть</span></button></div>";
   nav.hidden = false;
@@ -197,6 +206,7 @@ function setTabs(tabs) {
     box.classList.toggle("cl", !!SBG[g]); b.setAttribute("aria-expanded", SBG[g] ? "false" : "true"); hap("s"); setTimeout(() => posInd(true), 30);
   }));
   $("#sbt").onclick = () => { sbToggle(); };
+  sbFolders(); setOther();
   for (const k in CNT) setCnt(k, CNT[k]);
   if (adm) cfgBadges();
   FIRST = tabs[0];

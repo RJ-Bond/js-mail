@@ -27,6 +27,7 @@ const SKEL = {
   logins: () => SK.chart() + SK.list(4),
   events: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.chart() + SK.list(6),
   // Страницы настроек: строка состояния и список пунктов
+  rep: () => SK.card(1) + SK.chart() + SK.list(5), c_more: () => '<div class="cftg">' + SK.card(1).repeat(8) + "</div>",
   cfg: () => SK.card(1) + SK.rows(5), boxes: () => SK.list(6), people: () => SK.card(3) + SK.list(3),
   my: () => SK.mcard() + '<div class="tiles">' + '<div class="card tile"><div class="sk" style="width:40%;height:24px;margin:0 auto"></div><div class="sk" style="width:60%;margin:8px auto 0"></div></div>'.repeat(2) + "</div>" + '<div class="ract">' + '<button disabled style="opacity:1"><b class="sk" style="margin:0 auto"></b><span class="sk" style="width:60%;height:10px;margin:8px auto 0;display:block"></span></button>'.repeat(4) + "</div>" + SK.rows(4),
   setup: () => '<div class="seg">' + SK.chips(5) + "</div>" + SK.steps() + SK.card(2),

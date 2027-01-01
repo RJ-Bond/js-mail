@@ -338,7 +338,7 @@ async function vMy() {
     e(d.a) +
     "</div></div>" +
     // Первая цифра — новые письма от людей (рассылки не считаются): общее число новых уже у ленты ящиков и «Свежих писем»
-    '<div class="mcst"><button class="mcs1" id="mcun"><b id="mcpp">–</b><small id="mcppl">' +
+    '<div class="mcst"><button class="mcs1 mcs0" id="mcun"><b id="mcpp">–</b><small id="mcppl">' +
     (wide() ? "новых от людей" : "новых · люди") +
     '</small></button><button class="mcs1" id="mctdb" title="Показать сегодняшние письма"><b id="mctd">–</b><small>' +
     (wide() ? "писем сегодня" : "за сегодня") +
@@ -420,6 +420,8 @@ async function vMy() {
     ["mw", "pen", "Написать", ""],
     ["ml", "mail", "Почта", "#3b82f6"],
     ["ma", "phone", "Устройство", "#0ea5e9"],
+    ["mbo", "userp", "Контакты", "#8b5cf6"],
+    ["mru", "list", "Правила", "#10b981"],
     ["mh", "help", "Помощь", "#f43f5e", d.ask && d.ask.n ? "!" : 0],
   ];
   // На компьютере «Написать» и «Почта» уже в шапке, «Профиль» — в меню, визитка — на карточке: здесь контакты и правила
@@ -427,8 +429,9 @@ async function vMy() {
   const AG = acc
     ? [AG0[1], AG0[0], ["mbk", "userp", "Основной ящик", "#8b5cf6"]]
     : wide() && $("#hcw")
-      ? [AG0[2], ["mbo", "userp", "Контакты", "#8b5cf6"], ["mru", "list", "Правила", "#10b981"], AG0[3]]
-      : AG0;
+      ? [AG0[2], AG0[3], AG0[4], AG0[5]]
+      : // Телефон: «Почта» и «Подключение» — в нижнем меню, здесь то, чего там нет
+        [AG0[0], AG0[3], AG0[4], AG0[5]];
   if (!(acc && wide() && $("#hcw")))
     h +=
       '<div class="ract">' +

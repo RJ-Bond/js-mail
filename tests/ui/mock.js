@@ -94,6 +94,8 @@
     R.my_more.cal = [{ t: "Планёрка", s: at(1, 10), e: at(1, 11), ad: false, l: "Переговорная" }, { t: "Сдать отчёт", s: d2.getFullYear() + "-" + z(d2.getMonth() + 1) + "-" + z(d2.getDate()) + "T00:00:00", e: "", ad: true, l: "" }];
     R.my_more.atts = [{ id: "r2", n: "Договор на январь.pdf", z: 248000, ts: iso(3600 * 5), from: "Анна Смирнова" }, { id: "w1", n: "Смета ремонта.xlsx", z: 51200, ts: iso(86400 * 3), from: "Иван Петров" }]; }
   R.my_more.ppl = P.get("ppl0") ? 0 : 1; R.my_more.recent.forEach((x, i) => { x.prev = i === 1 ? "Добрый день! Отправляю договор, посмотрите до пятницы." : "**************** Короткий текст письма ( ) "; });
+  R.my_more.recent.push({ id: "r5", from: "Банк", fe: "bank@example.org", subj: "Вход в личный кабинет", prev: "Ваш код подтверждения: 482913. Никому его не сообщайте.", ts: iso(900), seen: true, bulk: true }, { id: "r6", from: "Книжный магазин", fe: "shop@example.org", subj: "Заказ № 10482-77 готов к выдаче", prev: "Ждём вас до субботы", ts: iso(86400), seen: true, bulk: true }, { id: "r7", from: "Магазин", fe: "sale@example.org", subj: "Скидки на заказ до 90%", prev: "Промокод 555777", ts: iso(600), seen: true, bulk: true });
+  window.RMOCK = R;
   if (P.get("mt")) R.me.mt = { on: false, a: now + 86400, b: now + 86400 + 1800, t: "Обновляем сервер, почта может быть недоступна" };
   if (P.get("pmust")) { R.me.pmust = true; R.me.web = true; R.me.role = "user"; }
   R.my_more.days = [{ d: "20.12", in: 4, out: 1 }, { d: "21.12", in: 7, out: 2 }];

@@ -303,7 +303,7 @@ function accDraw(m, acc0, all, cnt, cb) {
     "</b><small>" +
     e(c.a || myBox()) +
     "</small></span>" +
-    (other ? '<span class="cnt" title="Непрочитанные в других ящиках">' + other + "</span>" : "") +
+    (other ? '<span class="cnt" title="Непрочитанные в других ящиках">+' + other + "</span>" : "") +
     ic("chev", "dn");
   d.onclick = () => {
     const s = menuSheet(

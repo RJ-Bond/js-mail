@@ -15,13 +15,15 @@ function bindMails(root, onGone, role, o) {
       seen: () => {
         if (r.classList.contains("new")) {
           r.classList.remove("new");
-          if (inbox && !PREVIEW) setUnread(UNREAD - 1);
+          if (o.seen) o.seen(-1);
+          else if (inbox && !PREVIEW) setUnread(UNREAD - 1);
         }
       },
       unread: () => {
         if (!r.classList.contains("new")) {
           r.classList.add("new");
-          if (inbox && !PREVIEW) setUnread(UNREAD + 1);
+          if (o.seen) o.seen(1);
+          else if (inbox && !PREVIEW) setUnread(UNREAD + 1);
         }
       },
       gone: () => {

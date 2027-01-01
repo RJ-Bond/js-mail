@@ -27,12 +27,14 @@ function pzCover(o) {
 // «О вас» плитками: нажатие открывает правку прямо здесь
 function pzTiles(p, name, dn) {
   const all = dn.n === dn.it.length, off = Number(sget(LS, "jsm_pfban") || 0) > Date.now();
-  const T = (k, i, t, v, c, hint) => '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"pzx\"><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span>" + ic("chev", "chev") + "</button>";
+  // Заполненное — плитками, пустое — одной строкой «Добавить»
+  const AD = [];
+  const T = (k, i, t, v, c, hint) => !v && !PREVIEW ? (AD.push('<button type="button" class="pzt pzn" data-pe="' + k + '"' + (hint ? ' title="' + hint + '"' : "") + ">" + ic(i) + "<span>" + t + "</span></button>"), "") : '<button type="button" class="pzt" data-pe="' + k + '" style="--c:' + c + '"><span class="tic">' + ic(i) + "</span><span class=\"pzx\"><small>" + t + "</small><b" + (v ? "" : ' class="no"') + ">" + (v || "Добавить") + "</b>" + (hint ? "<em>" + hint + "</em>" : "") + "</span>" + ic("chev", "chev") + "</button>";
   return '<div class="card" id="pzme"><div class="chead"><h2>' + ic("user") + " О вас</h2>" + (all || PREVIEW ? "" : '<span class="pzdn">' + dn.n + " из " + dn.it.length + "</span>") + "</div>" + (all || PREVIEW ? "" : '<div class="pzdb"><div class="pbar"><i style="width:' + Math.round((dn.n / dn.it.length) * 100) + '%"></i></div>' + (off ? "" : '<button type="button" id="pbx" title="Не показывать на главной «Заполните профиль»">Не напоминать</button>') + "</div>") + '<div class="pzg">' + T("name", "user", "Имя", e(name), "#6366f1", "так видят ваши письма") +
     T("photo", "img", "Фото", p.photo ? (p.phs === "own" ? "Своё фото" : "Из MAX") : p.phs === "none" ? "Инициалы" : "", "#8b5cf6") +
     T("bday", "gift", "День рождения", p.bday ? fmtBday(p.bday) : "", "#ec4899", p.bday ? "" : "бот поздравит") + T("sex", "userp", "Пол", (SEXN[p.sex] || "").replace(/^./, (c) => c.toUpperCase()), "#0d9488") +
     T("rec", "mail", "Запасной адрес", e(p.rec || ""), p.recok ? "#059669" : "#b45309", p.rec ? (p.recok ? "подтверждён" : "не подтверждён") : "нужен, если забудете пароль") + T("tz", "clock", "Часовой пояс", p.tz ? e(tzName(p.tz)) : "", "#0284c7", p.tz ? "" : "сейчас " + e(tzName(""))) +
-    '</div><div class="pzed" id="pzed" hidden></div></div>';
+    "</div>" + (AD.length ? '<div class="pzad"><span class="muted">Добавить</span>' + AD.join("") + "</div>" : "") + '<div class="pzed" id="pzed" hidden></div></div>';
 }
 // Правка на месте: имя, дата рождения, пол
 function pzEdit(k, p, name, after) {

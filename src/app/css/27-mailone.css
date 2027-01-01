@@ -1,0 +1,45 @@
+/* «Почта» на компьютере: папки — под её пунктом в левом меню, ящик, поиск и «Написать» — строкой над письмами */
+.sbm{display:contents}
+.mdot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;opacity:.55}
+.sbq{font-size:12px;color:var(--mute)}.sbq[hidden]{display:none}
+.sbq i{display:block;height:4px;margin-top:5px;border-radius:4px;background:var(--line);overflow:hidden}.sbq u{display:block;height:100%;border-radius:4px;background:var(--acc)}.sbq .warn u{background:var(--warn)}.sbq .bad u{background:var(--bad)}
+.m3f .sbq{padding:10px 12px}
+.dgr{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}.dgc h2+.dgr{border-top:0}
+.dgb{display:flex;flex:1;align-items:center;gap:12px;min-width:0;margin:0;padding:10px 0;background:none;box-shadow:none;color:var(--ink);text-align:left;font-weight:500}
+.dgb .tic{flex:none;width:36px;height:36px;border-radius:11px}.dgb .t{flex:1;min-width:0}.dgb .t b,.dgb .t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:899px){.tabs .sbm,.tabs .mdot{display:none}}
+@media (min-width:900px){
+  .tabs .sbm{display:block;position:relative;z-index:1;margin:2px 0 8px;padding-left:10px}
+  .sbg.cl .sbm{display:none}
+  .tabs .sbm button{display:flex;align-items:center;flex:none;gap:12px;width:100%;margin:0 0 1px;padding:8px 10px 8px 12px;border:0;border-radius:11px;background:none;box-shadow:none;color:var(--ink);font-size:13.5px;font-weight:500;text-align:left}
+  .tabs .sbm button:hover{background:rgba(127,127,127,.09)}
+  .tabs .sbm button.mut{color:var(--mute)}
+  .tabs .sbm button.on,.tabs .sbm button.on:hover{color:var(--acc);font-weight:650;background:color-mix(in srgb,var(--acc) 9%,transparent)}
+  .tabs .sbm button.dro{background:var(--tint);color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+  .tabs .sbm .ico{flex:none;width:19px;height:19px;margin:0}
+  .tabs .sbm .fcol{color:var(--fc)}
+  .tabs .sbm .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabs .sbm .cnt{flex:none;min-width:0;height:auto;padding:0;background:none;color:var(--mute);font-size:12.5px;font-weight:650;line-height:1.2}.tabs .sbm .on .cnt{color:var(--acc)}
+  .tabs .sbm .fd1{padding-left:28px}.tabs .sbm .fd2{padding-left:42px}.tabs .sbm .fd3{padding-left:56px}
+  .tabs .sbm .fsub-h{display:none}.tabs .sbm .fexp{margin:-2px -4px -2px 0}
+  .tabs .sbm .m3ft{margin:2px 0 0;padding:0;border:0}
+  .tabs .sbm .sk{display:block;width:100%!important;height:34px!important;margin:0 0 4px;border-radius:11px!important}
+  .tabs .sbq{margin:8px 10px 0 12px}
+  body.sbc .tabs .sbm{padding-left:0}
+  body.sbc .tabs .sbm button{justify-content:center;padding:9px 0;position:relative}
+  body.sbc .tabs .sbm .fn,body.sbc .tabs .sbm .fexp,body.sbc .tabs .sbq span{display:none}
+  body.sbc .tabs .sbm .cnt{position:absolute;top:1px;right:5px;font-size:10px}
+  body.sbc .tabs .sbq{margin:6px 6px 0}
+  body.sbc .tabs .mdot{position:absolute;left:8px;top:8px}
+  .page.full .m3.one{grid-template-columns:minmax(340px,var(--mlw,42%)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 28px);gap:12px 14px}
+  .page.full .m3.one.cmp{grid-template-columns:minmax(340px,var(--mlw,50%)) minmax(0,1fr)}
+  .page.full .m3.one.nop{grid-template-columns:minmax(0,1fr)}
+  .page.full .m3.one .m3f{grid-column:1/-1;position:static;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;max-height:none;overflow:visible}
+  .m3.one .accd{order:1;width:auto;max-width:260px;margin:0;padding:6px 12px 6px 8px}
+  .m3.one .msrch{order:2;flex:1;min-width:180px;margin:0}
+  .m3.one .m3f .big{order:3;width:auto;margin:0;padding:12px 22px;white-space:nowrap}
+  .m3.one .mflt{order:4;flex-basis:100%;margin:0}
+  .page.full .m3.one .m3l,.page.full .m3.one .m3r{height:auto;max-height:none;min-height:0;position:relative}
+  .m3.one .m3l{outline:0}
+  .m3.one .m3s{top:60px}
+}

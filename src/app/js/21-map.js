@@ -63,8 +63,8 @@ function lgMapBind(box, d) {
   // Все точки в кадре; справа место под кнопки, снизу — под подпись
   const fit = () => {
     const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), f = Math.max(...Y), px = root.clientWidth || 1000, py = root.clientHeight || 440;
-    const w = Math.max(2000, ((b - a) * px) / Math.max(120, px - 120), ((f - c) * px) / Math.max(100, py - 100)), k = w / px;
-    return { x: (a + b) / 2 + 24 * k, y: (c + f) / 2 + 6 * k, w: w };
+    const w = Math.max(2000, ((b - a) * px) / Math.max(120, px - 190), ((f - c) * px) / Math.max(100, py - 100)), k = w / px;
+    return { x: (a + b) / 2 + 36 * k, y: (c + f) / 2 + 6 * k, w: w };
   };
   const pick = (cc, go) => {
     sel = cc; box.querySelectorAll("[data-wm],[data-wr],[data-gc]").forEach((x) => x.classList.toggle("on", !!cc && (x.dataset.wm || x.dataset.wr || x.dataset.gc) === cc));

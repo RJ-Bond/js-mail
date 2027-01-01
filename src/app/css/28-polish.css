@@ -1,0 +1,140 @@
+/* ---------- Почта: сводка, шапка письма, папки, телефон ---------- */
+/* Сводка: карточки стоят плотно, столбцами — без пустот под короткими */
+#mhg{display:block;columns:310px;column-gap:14px}
+#mhg>.card{display:inline-block;width:100%;box-sizing:border-box;margin:0 0 14px;break-inside:avoid;vertical-align:top}
+.dgk .dgb b{font-size:22px;font-weight:750;line-height:1.2;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.dgk .dgb>.ico{flex:none;width:18px;height:18px;margin:0 6px 0 0;color:var(--mute)}.dgk .dgb:hover>.ico{color:var(--acc)}
+.sheet .mkeys{margin:0;padding:0;border:0;gap:10px;font-size:14px}
+.mkeys kbd{min-width:22px;text-align:center}
+/* Шапка письма: тема, отправитель и линия — ничего ярче самого текста */
+.mcov{margin:2px 0 16px;padding:8px 2px 12px;border-radius:0;background:none;border-bottom:1px solid var(--line)}
+.mcov .msubj{font-size:22px;line-height:1.25;letter-spacing:-.015em}
+.mcov .mwho .av{width:44px;height:44px;font-size:15px;box-shadow:none}.mcov .mhd .mto{margin-left:50px}
+.mcov .muted,.mcov .mdt,.mcov .k{color:var(--mute)}
+/* Кнопки при наведении — на месте времени письма, текст не закрывают */
+@media (hover:hover){
+  .ml .mha{top:5px;transform:none;padding:2px;box-shadow:none}
+  .mha .ib{width:30px;height:28px}
+  .m3l:not(.selm) .ml:hover .mtm,.m3l:not(.selm) .ml:focus-within .mtm,.feed .ml:hover:has(.mha) .mtm,.feed .ml:focus-within:has(.mha) .mtm{visibility:hidden}
+  .ml.sel .mha{background:transparent}
+}
+.fsepl{display:block;height:1px;margin:7px 10px;background:var(--line)}
+/* «Корзина» и «Спам»: число, срок и кнопки — одной строкой */
+.mlcnt{display:flex;flex-direction:column;min-width:0}.mlcnt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlcnt .binau{min-height:0;margin:1px 0 0;padding:0;background:none}
+.mlcnt .binau button{display:flex;align-items:center;gap:5px;max-width:100%;padding:0;font-size:12.5px;line-height:1.4;text-align:left}.mlcnt .binau .ico{flex:none;width:13px;height:13px;margin:0}.mlcnt .binau .sk{display:block;width:120px;height:12px;margin:3px 0 0}
+#mlist>h2:has(.bina) .mlcnt{flex:1}
+.bina{flex:none}
+@media (min-width:900px){
+  /* Папки видны в меню — их число уже у «Входящих», у «Почты» оно лишнее */
+  body:not(.sbc) .tabs button[data-t=mail]:has(+.sbm) :is(.tc,.badge){display:none}
+  body:not(.sbc) .tabs .sbg.cl button[data-t=mail]:has(+.sbm) .badge{display:inline-flex}
+}
+@media (max-width:899px){
+  .mcov{margin:0 0 12px;padding:2px 2px 8px;border-radius:0}.mcov .msubj{font-size:20px}
+  .mcov .mwho .av{width:40px;height:40px;box-shadow:none}.mcov .mhd .mto{margin-left:46px}
+  /* Папка в шапке — кнопкой: видно, что по ней открывается список */
+  .mft{flex-direction:row;align-items:center;gap:6px;padding:6px 30px 6px 13px;border-radius:99px;background:var(--tint);color:var(--acc)}
+  .mft:has(.mfa){flex-direction:column;align-items:flex-start;gap:0;border-radius:16px;padding-top:3px;padding-bottom:3px}
+  .mft .mfn{font-size:16px;max-width:48vw}.mft>.ico{right:11px;top:50%;bottom:auto;margin:-7px 0 0;width:14px;height:14px;color:var(--acc)}
+  /* Выбор писем: панель целиком занимает шапку и ряд вкладок */
+  .mlp:has(.selb:not([hidden])) .mtabs,.mlp:has(.selb:not([hidden])) #mlist>h2{visibility:hidden}
+  .page:not(.full) .selb:not(.binb){width:100%;max-width:none;top:0;border-radius:0 0 20px 20px;padding-top:calc(8px + env(safe-area-inset-top))}
+  /* Низ списка и письма растворяется под кнопкой и панелью, а не обрезается ими */
+  .mlp::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:8;height:calc(104px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,var(--card) 78%);transition:opacity .2s}
+  .mlp:has(.mfab.mini)::after,.mlp.binp::after{opacity:0}
+  .mlp .pgc{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .mbb{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .mbb::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:34px;pointer-events:none;background:linear-gradient(transparent,var(--card))}
+  .page.mrd .pgc{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+}
+/* ---------- Новое письмо ---------- */
+.cmb>.ced{flex:none;min-height:84px}
+.cwin .cmb>.ced{min-height:110px}
+.cmb{cursor:text}.cmb>*:not(.ced){cursor:auto}
+.cmp .btns.snd .lat{display:inline-flex;align-items:center;gap:7px}.cmp .btns.snd .lat .ico{margin:0}
+.adrs.one{flex-wrap:wrap;overflow:hidden}.adr[hidden]{display:none}.adrs.one>input{position:absolute;opacity:0;pointer-events:none}
+.adrm{flex:none;height:30px;margin:0;padding:0 11px;border:0;border-radius:99px;background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--mute);font-size:13px;font-weight:600}
+.adrs.one .adr{max-width:calc(100% - 76px)}
+/* ---------- Мой ящик ---------- */
+.mcs0 b{font-size:26px}.mcs0{background:rgba(255,255,255,.26)}
+@media (min-width:900px){
+  .mcs0{min-width:112px}.mcs0 b{font-size:31px;line-height:1.05}
+  /* «Это вы?» — одной строкой */
+  #main[data-v=my]>#mylc>.lcc{flex-wrap:nowrap;gap:4px 18px;padding:10px 12px 10px 16px}
+  #main[data-v=my]>#mylc>.lcc h2{flex:none;font-size:14.5px}
+  #main[data-v=my]>#mylc>.lcc .lcr{min-width:0;font-size:13px;white-space:nowrap}#main[data-v=my]>#mylc>.lcc .lcr:last-of-type{overflow:hidden;text-overflow:ellipsis}
+  #main[data-v=my]>#mylc>.lcc .btns button{padding:8px 13px;font-size:13.5px;white-space:nowrap}
+}
+@media (min-width:900px) and (max-width:1439px){#main[data-v=my]>#mylc>.lcc{flex-wrap:wrap}#main[data-v=my]>#mylc>.lcc h2{flex:1 1 100%;margin-bottom:-4px}#main[data-v=my]>#mylc>.lcc .btns{margin-top:-22px}}
+/* ---------- Профиль и подключение ---------- */
+#pzh.slim::after{display:none}
+.pzad{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:13.5px}.pzad>.muted{margin-right:2px}
+#pzme .pzad .pzn{display:inline-flex;flex-direction:row;align-items:center;gap:7px;width:auto;padding:8px 13px;border:1px dashed color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:99px;background:none;color:var(--acc);font-size:13.5px;font-weight:600}
+#pzme .pzad .pzn:hover,#pzme .pzad .pzn.on{background:var(--tint);border-style:solid}.pzn .ico{width:16px;height:16px;margin:0}
+#mydev .lbl{margin:14px 0 8px}#mydev h2+#dvw .lbl,#mydev h2+[hidden]+.lbl{margin-top:0}
+#dva1:empty{display:none}
+#davc .cp .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;word-break:normal}
+.spok{margin-top:8px;border-top:1px solid var(--line)}
+.spok summary{display:flex;align-items:center;gap:10px;padding:12px 0 4px;cursor:pointer;list-style:none;font-size:14px;font-weight:650;color:var(--ok)}.spok summary::-webkit-details-marker{display:none}
+.spok summary span{flex:1}.spok summary .ico{width:18px;height:18px;margin:0}.spok summary .chev{color:var(--mute);transition:transform .2s}.spok[open] summary .chev{transform:rotate(90deg)}
+
+/* ---------- Админка ---------- */
+/* Обложка «Обзора»: ниже, кнопки справа — список проблем виден сразу */
+@media (min-width:900px){
+  .dcv{padding:16px 22px;gap:10px 22px}.dcv:has(>.grl){padding-top:30px}
+  .dcvr{width:96px;height:96px}.dcvr b{font-size:29px}.dcvr small{font-size:13px}
+  .dcvt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:20px;align-items:center}.dcvt>*{grid-column:1}
+  #main[data-v=dash] .dcvt .greet{margin:0 0 2px}.dcvn{font-size:25px}.dcvs{margin-top:3px;font-size:14px}
+  .dcvb{grid-column:2;grid-row:1/4;margin:0}.dcvb button{padding:10px 16px;font-size:14px}
+  .dcv .pport{padding-top:10px}
+}
+.whyi{margin:10px 0 2px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--mute)}
+#whycard .whyi+.why{border-top:0}
+/* Заголовок события — до двух строк, а не обрывком слова */
+.evl .evh .a{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;overflow-wrap:anywhere}
+/* Обложки разделов: одна высота и цвет темы; о беде говорит метка, а не фон */
+.card.cvr{--sc:var(--acc);container-type:inline-size;padding:14px 20px;gap:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--sc) 9%,var(--card)),var(--card) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc) 14%,transparent)}
+.card.cvr.bad{--sc:var(--bad)}.card.cvr.warn{--sc:var(--warn)}
+.cvn{margin-top:6px;font-size:21px}.cvs{margin-top:2px}.cvr .cva{margin-top:10px;padding:9px 15px;background:var(--accb,var(--acc));color:#fff}
+.cvi{--acc:var(--sc);width:112px;margin:-8px 0}
+@container (min-width:640px){.cvt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:center}.cvt>*{grid-column:1;justify-self:start}.cvr .cva{grid-column:2;grid-row:1/4;margin:0}}
+@media (max-width:699px){.card.cvr{padding:12px 14px;gap:8px}.cvn{font-size:18px}.cvi{width:72px;margin:0 -4px 0 0}}
+/* Цифры спокойные: цвет — только когда что-то не так */
+.ckt .n{color:var(--ink)}.ckt .n.hot{color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.stt b{color:var(--ink)}.stt div>span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)}
+.stt .stc{color:var(--mute)}.stt .stc.b{color:var(--bad)}.stcn{margin-top:10px;font-size:12.5px}
+.sld summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.sld summary::-webkit-details-marker{display:none}
+.sld summary h2{flex:1;margin:0}.sld summary .chev{width:16px;height:16px;color:var(--mute);transition:transform .2s}.sld[open] summary{margin-bottom:12px}.sld[open] summary .chev{transform:rotate(90deg)}
+.gsit.warn{font-weight:600}.gsit.warn .ico{color:var(--warn)}.sfbn2{display:inline-flex;align-items:center;gap:7px;width:auto;margin-top:10px}.sfbn2 .ico{width:16px;height:16px;margin:0}
+.bgn{padding-left:4px}
+/* «Где письмо?»: путь — одной строкой, причина — рядом с ним */
+@media (min-width:900px){
+  .tch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 22px;align-items:center}.tcw,.tcd{grid-column:1/-1}.tcd{margin-top:0}
+  .tcs{margin:0;gap:10px}.tcs li{display:flex;align-items:center;gap:8px;flex:none;max-width:none;padding:0;white-space:nowrap}
+  .tcs i{width:32px;height:32px;margin:0;flex:none}.tcs li+li::before{position:static;flex:none;width:22px;margin-right:2px}
+  .tcy{margin:0;padding:8px 12px}
+}
+/* «Доступ»: способ регистрации во всю ширину */
+#acx .acg{grid-template-columns:1fr;gap:10px}
+/* Низ страницы на телефоне растворяется под меню, текст сквозь него не просвечивает */
+@media (max-width:899px){
+  body:has(#tabs:not([hidden]))::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:5;height:calc(112px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,var(--bg) 72%);transition:opacity .25s}
+  body.tdn::after{opacity:0}
+}
+/* Тёмная тема: яркие обложки приглушены */
+[data-tone=dark] :is(.mcf,.hero,.pfh,.dcv){box-shadow:inset 0 0 0 999px rgba(9,11,22,.3)}
+/* Готовая страница проявляется на месте заглушки, без второго «въезда» */
+#main.anim.soft.soft>*{animation-name:fade;animation-duration:.26s;animation-delay:0s}
+/* ---------- Мелочи ---------- */
+.mlcnt .binau{overflow:hidden}.mlcnt .binau button{white-space:nowrap}
+@media (min-width:900px){#mlist>h2:has(.mlcnt){align-items:center}#mlist>h2 .mlcnt{justify-content:center}}
+.adr.bad .adt{color:color-mix(in srgb,var(--bad) 78%,var(--ink))}
+@media (max-width:899px){
+  .mlcnt .binau .ico{display:none}.mlcnt .binau button{font-size:12px}.bina button{padding-left:10px;padding-right:10px}
+  .sld summary h2 .muted{display:none}.stt span{white-space:nowrap;font-size:12px}.stt div>span::before{width:7px;height:7px;margin-right:4px}
+  .sfbn2{width:100%;justify-content:center;white-space:nowrap;padding:10px;font-size:13.5px}
+}
+.btns.bkb{flex-direction:row;flex-wrap:nowrap;margin:2px 0 0}.btns.bkb button{flex:1;width:auto;min-width:0}
+[data-tone=dark] .dcv{--v1:color-mix(in srgb,var(--accb,var(--acc)) 34%,#0b0d18);--v2:color-mix(in srgb,var(--accb,var(--acc)) 52%,#0b0d18)}
+.lnkc.webc{color:color-mix(in srgb,#3b82f6 62%,var(--ink))}

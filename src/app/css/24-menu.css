@@ -30,20 +30,14 @@
 /* Правая часть «Почты» без открытого письма */
 .mhome:not(.full){display:flex;flex-direction:column;justify-content:center;min-height:100%;box-sizing:border-box}
 .mhome:not(.full)>.mhi{align-self:center}
-.mhome.full{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto;column-gap:14px;max-width:none;min-height:100%;box-sizing:border-box;padding:18px 6px 2px;text-align:left}
-.mhome.full:has(>#mhw:empty){grid-template-rows:auto auto auto auto auto 1fr auto}
-.mhome.full>*{grid-column:1/-1}.mhome.full>h3{grid-row:1}.mhome.full>h3+.muted{grid-row:2}.mhome.full>.btns{grid-row:3}.mhome.full>.mhq{grid-row:4}.mhome.full>#mhw{grid-row:5;display:grid}.mhome.full>#mha{grid-row:6;display:grid}.mhome.full>.mkeys{grid-row:7}
+.mhome.full{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;max-width:none;box-sizing:border-box;padding:14px 6px 2px;text-align:left}
+.mhome.full>*{grid-column:1/-1}
 .mhome.full>.mhi{grid-column:1;grid-row:1/3;width:46px;height:46px;margin:0;border-radius:15px}.mhome.full>.mhi .ico{width:22px;height:22px}
 .mhome.full>h3,.mhome.full>h3+.muted{grid-column:2;margin:0}.mhome.full>h3{align-self:end}
 .mhome.full .mhq,.mhome.full .btns{justify-content:flex-start}
-.mhome.full .mhwt{margin-top:16px}
 .mhome.full>.mkeys{justify-self:center}
-@media (min-width:1500px){
-  .mhome.full.duo{grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr)}
-  .mhome.full.duo>h3,.mhome.full.duo>h3+.muted{grid-column:2/-1}
-  .mhome.full.duo>#mhw{grid-column:1/3}.mhome.full.duo>#mha{grid-column:3;grid-row:5;margin-left:0}
-  .mhome.full.duo>#mha .card{margin-top:16px}
-}
+#mhg:empty{display:none}
+#mhg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;align-items:start;margin-top:16px;text-align:left}#mhg>.card{margin:0;min-width:0}
 /* «Что исправить»: на телефоне действие — значком, название в одну строку */
 .why .act .chx{display:none}
 .evpr{display:flex;align-items:center;gap:7px;min-width:0}.evpr>span:first-child:not(:last-child){flex:none}.evpr>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

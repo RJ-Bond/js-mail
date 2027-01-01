@@ -61,7 +61,8 @@ function cfgInfo(k, d) {
     case "c_notify": return ["acc", "Уведомления о проблемах, входах и письмах приходят в бот MAX", 0, ""];
     case "c_access": {
       const pp = d.people || {};
-      return [pp.requests ? "warn" : "acc", "Пользователей MAX: " + (pp.users || 0) + (pp.requests ? " · ждут решения: " + pp.requests : ""), 0, ""];
+      // Заявки и приглашения — в «Пользователях», здесь о них не повторяем
+      return ["acc", "Кто входит в панель и как · пользователей MAX: " + (pp.users || 0), 0, ""];
     }
     case "c_wm": {
       if (!d.wm || !d.wm.url) return ["mute", "Веб-почта не установлена", 0, ""];
@@ -72,7 +73,7 @@ function cfgInfo(k, d) {
       const p = it("res").concat(it("svc")), down = ((d.sys && d.sys.cont && d.sys.cont.down) || []).filter((x) => x.own);
       const dp = pct(d.disk.used, d.disk.total), mp = pct(d.mem.used, d.mem.total);
       return [p.length || down.length || dp >= 90 ? "bad" : dp >= 80 || mp >= 90 ? "warn" : "ok",
-        "Работает " + e(d.uptime) + " · диск " + fmtB(d.disk.used) + " из " + fmtB(d.disk.total) + " · память " + mp + "%" + (down.length ? " · остановлено: " + down.length : "") + first(p), p.length + down.length, ""];
+        "Работает " + e(d.uptime) + " · диск " + fmtB(d.disk.used) + " из " + fmtB(d.disk.total) + " · память " + mp + "%" + (down.length ? " · " + (down.length > 1 ? "остановлены: " + down.map((x) => e(CNS(x.n))).join(", ") : e(CNS(down[0].n)) + " остановлен") : "") + first(p), p.length + down.length, ""];
     }
   }
   return ["mute", "", 0, ""];
@@ -113,11 +114,8 @@ async function accessCard(el) {
   const row = (id, i, c, t, sub, right) => '<div class="li acr" id="' + id + '"><span class="tic" style="--c:var(--' + c + ')">' + ic(i) + '</span><div class="t"><div class="a">' + t + '</div><div class="muted">' + sub + "</div></div>" + (right || ic("chev", "chev")) + "</div>";
   el.innerHTML = '<h2>' + ic("userp") + " Кто и как попадает в почту</h2>" +
     '<div class="acg"><div class="acm"><div class="l">Регистрация через бота</div><div class="acs" role="radiogroup">' + RMI.map((x) => '<button role="radio" aria-checked="' + (x[0] === mode) + '" class="' + (x[0] === mode ? "on " + x[0] : "") + '" data-arm="' + x[0] + '">' + ic(x[1]) + "<b>" + x[2] + "</b><small>" + x[3] + "</small></button>").join("") + "</div></div>" +
-    '<div class="list">' + row("acu", "user", "acc", "Пользователи MAX: " + d.users.length, "привязали ящик к боту — получают уведомления о письмах") +
-    row("acq", "userp", d.requests.length ? "warn" : "ok", "Заявки" + (d.requests.length ? ": " + d.requests.length : ""), d.requests.length ? "ждут вашего решения" : "новых нет", d.requests.length ? '<span class="badge">' + d.requests.length + "</span>" + ic("chev", "chev") : "") +
-    row("aci", "ticket", "acc", "Приглашения: " + d.invites.length, "ссылка, по которой ящик создаётся сразу") + "</div></div>";
-  const toP = (t) => () => { PTAB = t; go("people"); };
-  el.querySelector("#acu").onclick = toP("users"); el.querySelector("#acq").onclick = toP("req"); el.querySelector("#aci").onclick = toP("inv");
+    '<div class="list">' + row("acu", "user", "acc", "Заявки, приглашения и люди — в «Пользователях»", "кто просит ящик, кого вы позвали и у кого он уже есть") + "</div></div>";
+  el.querySelector("#acu").onclick = () => go("people");
   el.querySelectorAll("[data-arm]").forEach((b) => (b.onclick = async () => {
     const k = b.dataset.arm; if (k === mode) return;
     if (k === "open" && !(await ask("Открыть регистрацию для всех? Любой, кто найдёт бота в MAX, сможет сразу создать себе ящик."))) return;
@@ -128,11 +126,11 @@ async function accessCard(el) {
 function cfgKpi(k, d) {
   if (!d) return "";
   const now = Date.now() / 1000, m = (d.mail && d.mail.month) || {}, sc = d.sec, os = d.os || {};
-  const T = (i, c, l, n, sub) => '<div class="ckt" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n">' + n + '</div><div class="muted">' + (sub || "") + "</div></div></div>";
+  const T = (i, c, l, n, sub) => '<div class="ckt" style="--c:var(--' + c + ')"><span class="tic">' + ic(i) + '</span><div><div class="l">' + l + '</div><div class="n' + (c === "warn" || c === "bad" ? " hot" : "") + '">' + n + '</div><div class="muted">' + (sub || "") + "</div></div></div>";
   let L = [];
   if (k === "c_ssl") L = d.ssl === null ? [] : [T("lock", d.ssl < 7 ? "bad" : d.ssl < 20 ? "warn" : "ok", "Сертификат", "ещё " + d.ssl + " дн.", d.ssl < 20 ? "продлевается сам — проверьте, что прошло" : "продлится сам"), T("clock", "acc", "Действует до", fmtD(now + d.ssl * 86400), "Let’s Encrypt, 90 дней")];
   else if (k === "c_mail") L = [T("clock", d.queue ? "warn" : "ok", "В очереди", d.queue, d.queue ? "ждут отправки" : "все письма ушли"), T("in", "in", "Принято за месяц", m.in || 0, ""), T("send", "out", "Отправлено", m.out || 0, "за месяц"), T("spam", "spam", "Спам", m.spam || 0, "за месяц")];
-  else if (k === "c_guard") L = [T("ban", "bad", "Блокировок", m.ban || 0, "за месяц"), sc ? T("shield", sc.ban ? "warn" : "ok", "Заблокировано IP", sc.ban, "за сутки" + (sc.blocked ? " · сейчас в блоке " + sc.blocked : "")) : "", sc ? T("lock", sc.fail > 50 ? "bad" : sc.fail ? "warn" : "ok", "Неудачных входов", sc.fail, "за сутки") : "", sc ? T("globe", sc.newl.length ? "warn" : "ok", "Входы с новых мест", sc.newl.length, "за сутки") : ""].filter(Boolean);
+  else if (k === "c_guard") L = [T("ban", "acc", "Блокировок", m.ban || 0, "за месяц"), sc ? T("shield", sc.ban ? "warn" : "ok", "Заблокировано IP", sc.ban, "за сутки" + (sc.blocked ? " · сейчас в блоке " + sc.blocked : "")) : "", sc ? T("lock", sc.fail > 50 ? "bad" : sc.fail ? "warn" : "ok", "Неудачных входов", sc.fail, "за сутки") : "", sc ? T("globe", sc.newl.length ? "warn" : "ok", "Входы с новых мест", sc.newl.length, "за сутки") : ""].filter(Boolean);
   else if (k === "c_upd") L = [T("pkg", d.newv ? "warn" : "ok", "JS Mail", e(d.version), d.newv ? "вышла " + e(d.newv) : "последняя"), T("up", (d.upd || []).length ? "warn" : "ok", "Контейнеры", (d.upd || []).length ? (d.upd || []).length + " обн." : "свежие", d.lupd && d.lupd.cont ? "обновлялись " + ago(d.lupd.cont) : ""),
     T("server", os.n ? "warn" : "ok", "Debian", os.n ? os.n + " пак." : "всё стоит", os.reboot ? "нужна перезагрузка" : os.sec ? "безопасность: " + os.sec : "")];
   else if (k === "c_server" && d.sys) { const mp = pct(d.mem.used, d.mem.total), dp = pct(d.disk.used, d.disk.total);
@@ -153,15 +151,15 @@ function wmCard(d) {
     '<div class="btns"><a class="btn" href="' + e(d.wm.url) + '" target="_blank" rel="noopener">' + ic("share") + 'Открыть</a><button class="sec" id="wmsw">' + ic("refresh") + "Сменить на " + (rc ? "Nextcloud" : "Roundcube") + "</button></div></div></div>";
   }
 // Разделы, где кнопки бота — полоской сверху; то, что на странице или в меню уже есть, не повторяем
-const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^e\/domains$/, c_server: /^e\/ssl$/ };
+const CFGBAR = { c_mail: /^(e\/(boxes|domains|queue|users|inv)|e\/wait:mbadd|u\/)/, c_dns: /^(e\/domains|job:dns)$/, c_server: /^e\/ssl$/ };
 // Восемь одинаковых кнопок — группами по смыслу
-const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^(job:dns|e\/ddns|e\/mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
+const CFGGRP = { c_server: [["Действия", /./]], c_dns: [["Записи", /^e\/(ddns|mtasts)/], ["Доставка", /^e\/(relay|rbl)/], ["Проверки и программы", /./]], c_mail: [["Письма", /^(e\/(log|spam)|job:testsend|e\/wait:sendto)/], ["Переезд и помощь", /./]] };
 // «Доступ» — вкладками
 let ACTB = "reg";
 const ACT = [["reg", "userp", "Регистрация"], ["adr", "globe", "Адрес панели"], ["dad", "shield", "Помощники"], ["bot", "zap", "Бот"], ["ntf", "bell", "Оповещения"]];
 const acPane = (k, x) => '<div class="acp' + (ACTB === k ? " on" : "") + '" data-ap="' + k + '">' + x + "</div>";
 // Что делает кнопка раздела «Домены и DNS» — пояснение под названием
-const CFGROW = { c_server: [[/^e\/(wmst|nc)$/, "веб-почта: состояние и смена программы"], [/install/, "после правки настроек в консоли"], [/reboot/, "почта будет недоступна пару минут"]], c_dns: [[/^job:dns/, "что вписать у регистратора"], [/ddns/, "IP сменился — запись обновится сама"], [/mtasts/, "письма к вам — только по шифрованному каналу"], [/relay/, "отправлять через чужой SMTP-сервер"], [/rbl/, "не попал ли сервер в чёрные списки"], [/monitor/, "напишет, если сервер пропал"], [/clients/, "почтовые программы сами находят настройки"], [/ports/, "открыты ли порты снаружи"]] };
+const CFGROW = { c_server: [[/^e\/(wmst|nc)$/, "веб-почта: состояние и смена программы"], [/install/, "после правки настроек в консоли"], [/reboot/, "почта будет недоступна пару минут"]], c_dns: [[/ddns/, "IP сменился — запись обновится сама"], [/mtasts/, "письма к вам — только по шифрованному каналу"], [/relay/, "отправлять через чужой SMTP-сервер"], [/rbl/, "не попал ли сервер в чёрные списки"], [/monitor/, "напишет, если сервер пропал"], [/clients/, "почтовые программы сами находят настройки"], [/ports/, "открыты ли порты снаружи"]] };
 async function vCfg(k) {
   const c = CFG.find((x) => x[0] === k);
   if (c[5]) { CFGJ = k; return go(c[5]); }
@@ -172,17 +170,18 @@ async function vCfg(k) {
   if (d) DASHD = d;
   // Бэкапы не настроены: красная строка и карточка «Настроить S3» — без плиток «нет» и формы восстановления
   const noBk = k === "c_backup" && d && d.backup && !d.backup.conf;
-  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div><div id="gsl"></div>' : "");
+  let h = cfgCover(k, d) + cfgKpi(k, d) + (k === "c_backup" ? '<div id="bkc"></div><div id="bkl"></div>' : k === "c_guard" ? '<div id="gsc"></div>' : "");
   const ac = k === "c_access", bar = CFGBAR[k];
   if (ac && CFGJ) { ACTB = "ntf"; CFGJ = ""; }
   if (k === "c_dns" && bx) h += domCard(bx);
   if (bar && c[3]) h += '<div id="cfgb">' + SK.card(1) + "</div>";
   if (ac) h += '<div class="seg ptabs" role="tablist">' + ACT.map((y) => '<button role="tab" aria-selected="' + (ACTB === y[0]) + '" data-act="' + y[0] + '" class="' + (ACTB === y[0] ? "on" : "") + '">' + ic(y[1]) + "<span>" + y[2] + "</span></button>").join("") + "</div>" + acPane("reg", '<div class="card acx" id="acx">' + SK.card(3) + '</div><div class="card" id="acpv"><h2>' + ic("eye") + ' Как видят пользователи</h2><div class="muted">Откройте панель глазами пользователя ящика. Это только просмотр — кнопки ничего не меняют.</div><div class="btns"><button type="button" id="pvs">' + ic("eye") + 'Смотреть как пользователь</button><button type="button" class="sec" id="pvr">' + ic("userp") + "Регистрация нового</button></div></div>");
-  if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(2) + "</div>";
   h += '<div id="cfgx">' + (ac ? acPane("adr", "") + acPane("dad", "") : "") + "</div>";
-  if (c[3] && !bar && !noBk) h += ac ? acPane("bot", '<div id="cfgb">' + SK.card(4) + "</div>") : '<div id="cfgb">' + SK.card(4) + "</div>";
+  if (c[3] && !bar && k !== "c_backup") h += ac ? acPane("bot", '<div id="cfgb">' + SK.card(4) + "</div>") : '<div id="cfgb">' + SK.card(4) + "</div>";
   // Вложенные разделы (SSL в «Доменах», веб-почта в «Почте», оповещения в «Доступе») — ниже своим блоком
   for (const x of kids) h += (ac ? '<div class="acp' + (ACTB === "ntf" ? " on" : "") + '" data-ap="ntf">' : "") + '<div class="cfgsub" id="cfgs-' + x[0] + '"><h2 class="cfgst">' + ic(x[1]) + " " + x[2] + "</h2>" + (x[0] === "c_ssl" ? sslCard(d) : cfgHead(x[0], d)) + (x[0] === "c_wm" ? wmCard(d) : "") + (x[3] && !(x[0] === "c_ssl" && d) ? '<div id="cfgb-' + x[0] + '">' + SK.card(3) + "</div>" : "") + "</div>" + (ac ? "</div>" : "");
+  // Скорость панели — последней: когда всё быстро, это одна свёрнутая строка
+  if (k === "c_server") h += '<div class="card slw" id="slw">' + SK.card(1) + "</div>";
   const M = $("#main");
   M.innerHTML = h;
   // На телефоне вкладки шире экрана: выбранная — на виду
@@ -199,7 +198,6 @@ async function vCfg(k) {
   // Одни и те же ответы нужны обложке и карточкам ниже — спрашиваем один раз
   const P = k === "c_guard" ? { net: call0("adm_net", {}), av: call0("adm_av", { op: "status" }), ips: call0("adm_ips", {}), sec: call0("adm_sec", {}) } : k === "c_backup" && !noBk ? { snaps: call0("adm_restore", { op: "snaps" }) } : {};
   Object.values(P).forEach((x) => x.catch(() => null));
-  if (k === "c_guard") secLine(M.querySelector("#gsl"), P.sec);
   if (k === "c_backup" && !noBk) lockCard(M.querySelector("#bkl"));
   if (k === "c_guard" && d) guardCard(M.querySelector("#gsc"), d, P);
   if (k === "c_backup" && d) bkpCard(M.querySelector("#bkc"), d, P.snaps);
@@ -225,10 +223,11 @@ async function slowCard(el) {
   const sec = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1).replace(".", ",") + " с" : ms + " мс");
   const cls = (ms) => (ms >= 3000 ? "bad" : ms >= 1200 ? "warn" : "ok");
   if (!r.n) { el.innerHTML = '<h2>' + ic("zap") + ' Скорость панели</h2><div class="muted">Запросов за сутки ещё не было — данные появятся, когда панелью попользуются.</div>'; return; }
-  el.innerHTML = '<div class="chead"><h2>' + ic("zap") + ' Скорость панели <span class="muted" style="font-weight:400">· сутки</span></h2></div>' +
-    '<div class="slwk"><div><b class="' + cls(r.p50) + '">' + sec(r.p50) + '</b><small>обычный ответ</small></div><div><b class="' + cls(r.p95) + '">' + sec(r.p95) + '</b><small>95 из 100 быстрее</small></div><div><b>' + r.n + "</b><small>" + plural(r.n, "запрос", "запроса", "запросов") + "</small></div></div>" +
+  const lv = cls(r.p95);
+  el.innerHTML = '<details class="sld"' + (lv === "ok" ? "" : " open") + "><summary><h2>" + ic("zap") + ' Скорость панели <span class="muted" style="font-weight:400">· сутки</span></h2><span class="pill ' + lv + '">' + (lv === "ok" ? "быстро" : lv === "warn" ? "бывает медленно" : "медленно") + "</span>" + ic("chev", "chev") + "</summary>" +
+    '<div class="slwk"><div><b class="' + cls(r.p50) + '">' + sec(r.p50) + '</b><small>обычный ответ</small></div><div><b class="' + lv + '">' + sec(r.p95) + '</b><small>95 из 100 быстрее</small></div><div><b>' + r.n + "</b><small>" + plural(r.n, "запрос", "запроса", "запросов") + "</small></div></div>" +
     '<div class="slwl">' + r.top.map((x) => '<div class="slwr"><div class="t"><b>' + e(SLOWN[x.a] || x.a) + '</b><small>' + x.n + " " + plural(x.n, "раз", "раза", "раз") + " · обычно " + sec(x.p50) + " · дольше всего " + sec(x.max) + '</small></div><span class="pill ' + cls(x.p95) + '">' + sec(x.p95) + "</span></div>").join("") + "</div>" +
-    '<div class="muted slwh">Справа — время, быстрее которого отвечают 95 запросов из 100. Больше 3 секунд — повод проверить нагрузку сервера («Процессор», «Память» выше).' + (r.top.some((x) => x.a === "adm_domdns") ? " «Записи DNS» зависят не от неё: там панель ждёт ответа чужих DNS-серверов." : "") + "</div>";
+    '<div class="muted slwh">Справа — время, быстрее которого отвечают 95 запросов из 100. Больше 3 секунд — повод проверить нагрузку сервера («Процессор», «Память» выше).' + (r.top.some((x) => x.a === "adm_domdns") ? " «Записи DNS» зависят не от неё: там панель ждёт ответа чужих DNS-серверов." : "") + "</div></details>";
 }
 // Главная «Настроек»: все разделы плитками, у каждой — состояние
 async function vCfgMore() {

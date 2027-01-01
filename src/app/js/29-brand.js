@@ -99,7 +99,7 @@ function brandLive(b, src) {
   if (src) document.querySelectorAll("#hd .logo, #splogo, link[rel=icon]").forEach((x) => { if (x.tagName === "LINK") x.href = src; else x.src = src; });
   tabUnread.t0 = appName(); tabUnread(UNREAD || 0);
   applyPrefs(); setTabs(ownTabs()); setBadge(ME.requests || 0); setUnread(UNREAD || 0);
-  markTab(TAB, true);
+  markTab(markTab.t || TAB, true);
 }
 function brStage(host, dom) {
   const lg = '<img class="bzl" alt="">', nm = '<span class="bzn"></span>';

@@ -42,6 +42,7 @@ const MAIL_MUT = ["mymailact", "mybulk", "myfolder", "mysend", "mydraft", "mycle
 const MAIL_VIEWS = ["my", "my_more", "myfolders", "myboxes", "mymails", "latt"];
 function mailDirty() {
   mailDirty.n = (mailDirty.n || 0) + 1;
+  document.dispatchEvent(new Event("jsm:mail"));
   try {
     [...PRE.keys()].forEach((k) => { if (MAIL_VIEWS.some((a) => k.startsWith(a + " "))) PRE.delete(k); });
     const o = BC.get();

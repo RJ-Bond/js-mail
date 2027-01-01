@@ -2,6 +2,7 @@
 const IC = {
   cmin: '<path d="M5 18h14"/>', cmax: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', cdock: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="11.5" width="6" height="5.5" rx="1" fill="currentColor" stroke="none"/>',
   brand: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 12h.01M9.5 8h.01M14.5 7.5h.01"/>',
+  nofmt: '<path d="M5 6V4h13v2M11.5 4 9 19M6.5 19h5"/><path d="m15.500 15 5 5m0-5-5 5"/>',
   cols: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/>',
   laptop: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',

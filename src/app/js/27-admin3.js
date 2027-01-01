@@ -137,10 +137,13 @@ function cfgAct(k, d) {
     case "c_mail": return J("Тест доставки", "send", "testsend");
     case "c_guard": return ["Заблокировать IP", "ban", tap("#ipb")];
     case "c_dns": return ["Проверить записи", "refresh", () => { const b = $("#main .ddr.low") || $("#main .ddr:not(.done)") || $("#main .ddr"), x = b ? b.closest("[data-dom]") : $("#main [data-dom]"); if (x) domDnsPage(x.dataset.dom); }];
-    case "c_backup": return d.backup.conf ? J("Бэкап сейчас", "cloud", "backup") : ["Как настроить", "chev", () => jump($("#bkc"))];
+    case "c_backup": return d.backup.conf ? null : ["Как настроить", "chev", () => jump($("#bkc"))];
     case "c_upd": return d.newv ? J("Обновить JS Mail", "up", "selfupdate") : (d.upd || []).length ? J("Обновить контейнеры", "up", "update") : null;
-    case "c_access": return ["Пригласить", "ticket", () => { PTAB = "inv"; go("people"); }];
-    case "c_server": return J("Проверить сервер", "refresh", "health");
+    case "c_access": return ["К пользователям", "user", () => go("people")];
+    case "c_server": {
+      const dn = ((d.sys && d.sys.cont && d.sys.cont.down) || []).filter((x) => x.own);
+      return dn.length ? ["Запустить" + (dn.length > 1 ? " " + CNS(dn[0].n) : ""), "refresh", () => contStart(dn[0].n, $("#cva"), async () => { DASHD = null; if (TAB === k) await go(k); })] : J("Проверить сервер", "refresh", "health");
+    }
   }
   return null;
 }
@@ -154,8 +157,7 @@ function cfgTitle(k, d, t) {
     const c = m.search(/: | — /); ps.splice(0, ps.length, c > 0 ? m.slice(0, c) : m, ...(c > 0 && !/^ — js-mail/.test(m.slice(c)) ? [m.slice(c).replace(/^(: | — )/, "")] : []), ...q);
     return ps;
   }
-  if (k === "c_access") up(/^ждут решения/);
-  if (k === "c_server") { if (d && d.disk && pct(d.disk.used, d.disk.total) >= 80) up(/^диск /); up(/^остановлено/); }
+  if (k === "c_server") { if (d && d.disk && pct(d.disk.used, d.disk.total) >= 80) up(/^диск /); up(/остановлен/); }
   if (k === "c_server" && d && d.sys) for (let j = ps.length - 1; j > 0; j--) if (/^(Работает|диск|память) /.test(ps[j])) ps.splice(j, 1);
   const i = ps[0].indexOf(" — "); if (i > 0) { const s = ps[0].slice(i + 3); ps.splice(0, 1, ps[0].slice(0, i), s.replace(/^./, (x) => x.toUpperCase())); }
   return ps;
@@ -210,7 +212,10 @@ function bkpCard(el, d, sp) {
       (hasT ? row("clock", "Следующая копия", (key(nx) === key(now) ? "сегодня" : "завтра") + " в " + e(b.time), "каждый день; почта прервётся примерно на минуту") : "") +
       (b.place ? row("cloud", "Где лежат", '<span class="bkpl">' + e(b.place) + "</span>", "зашифрованы, открываются только вашим ключом") : "") +
       (kp.length === 3 ? row("list", "Сколько хранятся", "до " + (kp[0] + kp[1] + kp[2]) + " " + plural(kp[0] + kp[1] + kp[2], "копии", "копий", "копий"), "ежедневных " + kp[0] + ", еженедельных " + kp[1] + ", ежемесячных " + kp[2]) : "") +
-      (b.chk && b.chk.ts ? row(b.chk.ok ? "shield" : "ban", "Проверка копий", b.chk.ok ? "читаются" : '<span style="color:var(--bad)">есть ошибки</span>', ago(b.chk.ts)) : "") + "</div></div>";
+      (b.chk && b.chk.ts ? row(b.chk.ok ? "shield" : "ban", "Проверка копий", b.chk.ok ? "читаются" : '<span style="color:var(--bad)">есть ошибки</span>', ago(b.chk.ts)) : "") +
+      '<div class="btns bkb"><button type="button" id="bknow">' + ic("cloud") + 'Бэкап сейчас</button><button type="button" class="sec" id="bkchk">' + ic("search") + "Проверить</button></div></div></div>";
+    el.querySelector("#bknow").onclick = () => runJob("backup").catch(fail);
+    el.querySelector("#bkchk").onclick = (ev) => { const x = ev.currentTarget; x.disabled = true; hap("s"); call("adm_bot", { p: "job:bcheck" }).then((r) => toast(r.note || "Проверяю копии — итог придёт в MAX"), fail).finally(() => (x.disabled = false)); };
     el.querySelectorAll("[data-bks]").forEach((x) => (x.onclick = () => {
       el.querySelectorAll(".bkd.sel").forEach((y) => y.classList.remove("sel")); x.classList.add("sel");
       const s = $("#rss"); if (!s) return hap("s"); s.value = x.dataset.bks; s.dispatchEvent(new Event("change")); jump($("#rsc"));
@@ -224,22 +229,25 @@ function bkpCard(el, d, sp) {
 function guardCard(el, d, P) {
   el.innerHTML = '<div class="card gsc">' + SK.card(5) + "</div>";
   const no = () => null;
-  Promise.all([P.net.catch(no), P.av.catch(no), P.ips.catch(no)]).then(([net, av, ips]) => {
+  Promise.all([P.net.catch(no), P.av.catch(no), P.ips.catch(no), P.sec.catch(no)]).then(([net, av, ips, sr]) => {
     if (!el.isConnected) return;
-    const f2 = d.services.find((x) => x.n === "Fail2ban"), bad = net && net.rbl ? net.rbl.filter((x) => x.st === "bad").length : 0, os = d.os, C = [];
-    if (f2) C.push([f2.ok, "Подбор паролей блокируется", "Fail2ban остановлен — пароли можно подбирать"]);
-    if (net && net.rbl && net.rbl.some((x) => x.st === "ok" || x.st === "bad")) C.push([!bad, "Сервер не в спам-листах", "Сервер или домен в спам-листе: " + bad]);
-    if (d.ssl !== null && d.ssl !== undefined) C.push([d.ssl >= 7, "Соединение зашифровано", "Сертификат SSL почти истёк"]);
+    const X = (ok, st, g, a, b, go) => C.push({ k: "x", g, st: ok ? "ok" : st, t: ok ? a : b, d: "", go: go || "" }), f2 = d.services.find((x) => x.n === "Fail2ban"), bad = net && net.rbl ? net.rbl.filter((x) => x.st === "bad").length : 0, os = d.os, C = [];
+    if (f2) X(f2.ok, "bad", "srv", "Подбор паролей блокируется", "Fail2ban остановлен — пароли можно подбирать", "c_server");
+    if (net && net.rbl && net.rbl.some((x) => x.st === "ok" || x.st === "bad")) X(!bad, "bad", "mail", "Сервер не в спам-листах", "Сервер или домен в спам-листе: " + bad, "c_guard");
+    if (d.ssl !== null && d.ssl !== undefined) X(d.ssl >= 7, "bad", "srv", "Соединение зашифровано", "Сертификат SSL почти истёк", "c_ssl");
     // Антивирусу нужна память: на маленьком сервере его отсутствие — не упрёк
-    if (av && (av.on || av.total >= av.needTotal)) C.push([!!av.on, "Вложения проверяет антивирус", "Антивирус выключен"]);
-    if (os) C.push([!os.sec, "Обновления безопасности стоят", "Ждут обновления безопасности: " + os.sec]);
-    if (d.sec) C.push([d.sec.fail <= 50, "Неудачных входов немного", "Много неудачных входов за сутки: " + d.sec.fail]);
-    const ok = C.filter((x) => x[0]).length, p = C.length ? Math.round((ok / C.length) * 100) : 0, lv = p >= 100 ? "ok" : p >= 60 ? "warn" : "bad";
+    if (av && (av.on || av.total >= av.needTotal)) X(!!av.on, "warn", "mail", "Вложения проверяет антивирус", "Антивирус выключен", "c_guard");
+    if (os && !(sr && sr.items.some((x) => x.k === "osupd"))) X(!os.sec, "warn", "bak", "Обновления безопасности стоят", "Ждут обновления безопасности: " + os.sec, "c_upd");
+    if (d.sec) X(d.sec.fail <= 50, "warn", "acc", "Неудачных входов немного", "Много неудачных входов за сутки: " + d.sec.fail, "logins");
+    // Одна оценка на всё: пункты «Проверки безопасности» и то, что видно только здесь
+    const A = (sr ? sr.items : []).concat(C), N = A.filter((x) => x.st !== "ok").sort((a, b) => (a.st === "bad" ? 0 : 1) - (b.st === "bad" ? 0 : 1)), nb = N.filter((x) => x.st === "bad").length, p = secP(A), lv = nb ? "bad" : N.length ? "warn" : "ok";
     const W7 = (d.sec && d.sec.days) || [], mx = Math.max(1, ...W7.map((x) => x.n)), sum = W7.reduce((a, x) => a + x.n, 0);
     el.innerHTML = '<div class="card gsc"><div class="gss c-' + lv + '"><svg viewBox="0 0 120 136" aria-hidden="true"><defs><clipPath id="gsk"><path d="M60 6l48 18v38c0 34-20 56-48 68C32 118 12 96 12 62V24z"/></clipPath></defs><g clip-path="url(#gsk)"><rect width="120" height="136" class="gsb"/><rect width="120" height="136" class="gsf" style="--y:' + (130 - (124 * p) / 100).toFixed(1) + 'px"/></g><path d="M60 6l48 18v38c0 34-20 56-48 68C32 118 12 96 12 62V24z" class="gso"/></svg><b><span data-n="' + p + '">' + p + "</span><small>%</small></b></div>" +
-      '<div class="gsl"><h2>' + (p >= 100 ? "Защита в порядке" : "Можно усилить: " + (C.length - ok)) + "</h2>" + C.sort((a, b) => a[0] - b[0]).map((x) => '<div class="gsit ' + (x[0] ? "ok" : "bad") + '">' + ic(x[0] ? "check" : "x") + "<span>" + e(x[0] ? x[1] : x[2]) + "</span></div>").join("") + "</div>" +
+      '<div class="gsl"><h2>' + (N.length ? "Исправить: " + N.length : "Защита в порядке") + "</h2>" + N.slice(0, 4).map((x) => '<div class="gsit ' + x.st + '">' + ic(x.st === "bad" ? "x" : "clock") + "<span>" + e(x.t) + "</span></div>").join("") + '<div class="gsit ok">' + ic("check") + "<span>В порядке: " + (A.length - N.length) + "</span></div>" +
+      (sr ? '<button type="button" class="sec sfbn2" id="gsall">' + ic("shield") + (N.length ? "Посмотреть и исправить" : "Все проверки") + "</button>" : "") + "</div>" +
       '<div class="gsw"><div class="gsh"><b>Атаки за неделю</b><span>' + (W7.length ? "отбито " + sum : "") + "</span></div>" + (W7.length ? '<div class="gsg">' + W7.map((x) => '<div title="' + e(x.d) + ": " + x.n + '"><em>' + (x.n || "") + '</em><i style="height:' + (x.n ? Math.max(6, (x.n / mx) * 100) : 0) + '%"></i><small>' + e(x.d.slice(0, 2)) + "</small></div>").join("") + "</div>" : '<div class="muted">График появится через несколько минут.</div>') + "</div>" +
       atkFrom(ips) + "</div>";
+    if (sr) el.querySelector("#gsall").onclick = () => { hap("s"); secPage(sr, C); };
     countUp(el);
   });
 }
@@ -293,9 +301,12 @@ function peopleInv(d) {
 // ---------- «Статистика»: рекорды, часы и сравнение с прошлым месяцем
 // Главное о месяце — словами: писем больше или меньше, что со спамом
 function statSum(r, t, pv) {
-  const D = r.days || [], all = t.in + t.out, was = pv ? pv.in + pv.out : 0; if (!all) return "";
-  const pr = (n, w) => (w ? Math.round(((n - w) / w) * 100) : 0), a = pr(all, was), s = pv && pv.spam ? pr(t.spam, pv.spam) : 0;
-  const w = (x) => (x > 0 ? "больше" : "меньше"), ttl = !was ? NUMB(all) + " " + plural(all, "письмо", "письма", "писем") + " за месяц" : Math.abs(a) < 3 ? "Писем столько же, сколько в прошлом месяце" : "Писем на " + Math.abs(a) + "% " + w(a) + ", чем в прошлом месяце";
+  const D = r.days || [], all = t.in + t.out; if (!all) return "";
+  // Прошлый месяц — по дням до того же числа: то же сравнение, что на графике ниже; нет дней — берём среднее
+  const td = new Date(), [ry, rm] = r.m.split("-").map(Number), cur = td.getFullYear() === ry && td.getMonth() + 1 === rm, ld = cur ? td.getDate() : 31;
+  const now = D.reduce((a, x) => a + (x.d <= ld ? x.in + x.out : 0), 0), pd = (r.pdays || []).reduce((a, x) => a + (x.d <= ld ? x.n : 0), 0), byd = !!(pd && now), was = byd ? pd : pv ? pv.in + pv.out : 0, n0 = byd ? now : all, vs = cur ? "к " + ld + "-му числу прошлого месяца" : "в прошлом месяце";
+  const pr = (n, w) => (w ? Math.round(((n - w) / w) * 100) : 0), a = pr(n0, was), s = pv && pv.spam ? pr(t.spam, pv.spam) : 0;
+  const w = (x) => (x > 0 ? "больше" : "меньше"), ttl = !was ? NUMB(all) + " " + plural(all, "письмо", "письма", "писем") + " за месяц" : Math.abs(a) < 3 ? "Писем столько же, сколько было " + vs : "Писем на " + Math.abs(a) + "% " + w(a) + ", чем было " + vs;
   const sp = !(pv && pv.spam) ? "" : Math.abs(s) < 5 ? "Спама столько же." : "Спама на " + Math.abs(s) + "% " + w(s) + (s >= 50 && t.spam > 30 ? " — загляните в «Защиту»." : ".");
   const b = D.reduce((x, y) => (y.in + y.out > x.in + x.out ? y : x), D[0] || { d: 1, in: 0, out: 0 });
   return '<div class="card stsm ' + (s >= 50 && t.spam > 30 ? "warn" : "ok") + '"><span class="stsi">' + ic(a < -2 ? "down" : "up") + '</span><div><b>' + ttl + "</b><span>" + [sp, D.length ? "Самый загруженный день — " + b.d + " " + MONG[Number(r.m.split("-")[1]) - 1] + "." : ""].filter(Boolean).join(" ") + "</span></div></div>";

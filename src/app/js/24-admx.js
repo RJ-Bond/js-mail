@@ -6,6 +6,8 @@ function CNM(n) {
   if (/^nextcloud-aio-/.test(n)) return "Nextcloud · " + n.replace("nextcloud-aio-", "");
   return n;
 }
+// Коротко для заголовка и кнопки: одно слово, без пояснения
+const CNS = (n) => ({ npm: "NPM", "stalwart-mail": "Stalwart", "js-mail-roundcube": "Roundcube" })[n] || (/^nextcloud-aio-/.test(n) ? "Nextcloud" : n);
 // Паспорт сервера: версии, IP, система, время работы, обновления — одной строкой фишек
 function passport(d) {
   const p = d.pass || {}, os = d.os || {}, upd = (d.upd || []).length + (d.newv ? 1 : 0) + (os.n > 0 ? 1 : 0);

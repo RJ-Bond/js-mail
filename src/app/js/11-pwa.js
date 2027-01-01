@@ -41,7 +41,7 @@ setInterval(async () => {
     try { const f = (await call0("myfolders")).folders.find((x) => x.role === "inbox"); const l = (await call0("mymails", { pos: 0, box: f.id })).list.filter((x) => !x.seen); if (l[0]) { t = l[0].from || t; b = l[0].subj || ""; } } catch (x) { /* без подробностей */ }
     try { const reg = await navigator.serviceWorker.getRegistration(); const o = { body: b, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "jsm-new" }; if (reg) reg.showNotification(t, o); else new Notification(t, o); } catch (x) { /* не показали */ }
   }
-  BN.last = n; if (n !== UNREAD) setUnread(n);
+  BN.last = n; if (MYACC || n !== UNREAD) setMeUnread(n);
 }, 60000);
 // Длинный список в карточке: первые n строк и кнопка «Ещё N»
 function moreRows(card, n) {

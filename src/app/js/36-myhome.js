@@ -70,13 +70,39 @@ function soonHtml(list) {
     return '<div class="snr"><span class="sdt"><b>' + d.getDate() + "</b><small>" + MOS[d.getMonth()] + '</small></span><div class="t"><b>' + e(x.t || "Без названия") + '</b><small class="muted"><span>' + w + "</span> · <span>" + (x.ad ? "весь день" : now ? "идёт сейчас" : hhmm(d)) + "</span>" + (x.l ? ' · <span data-noen>' + e(x.l) + "</span>" : "") + "</small></div></div>";
   }).join("") + "</div>";
 }
+// Сводка справа от писем: из последних писем — свежие коды (3 часа) и заказы (две недели)
+const DG_CODE = [/(?:^|[^a-zа-яё])(?:код|code|пин|pin|пароль|password)(?![a-zа-яё]*(?:товар|заказ))([^\d\n]{0,40}?)(\d{3}[ -]\d{3}|\d{4,8})(?!\d)/i, /(?:^|\s)()(\d{4,8})(?:\s*(?:[—–-]|is)\s*)(?:ваш |your )?(?:[a-zа-яё]+ ){0,2}(?:код|code)/i];
+function digestOf(list) {
+  const now = Date.now(), codes = [], ord = [];
+  for (const x of list || []) {
+    const t = (x.subj || "") + " · " + (x.prev || ""), age = now - new Date(x.ts).getTime();
+    let c = "";
+    if (age < 3 * 3600000) for (const re of DG_CODE) { const k = c ? null : re.exec(t); if (k && !/заказ|товар|order|регион|стран/i.test(k[1]) && !/^(19|20)\d\d$/.test(k[2])) c = k[2].replace(/\D/g, ""); }
+    if (c) { codes.push({ x: x, c: c }); continue; }
+    if (age > 14 * 86400000 || /скидк|акци|промокод|распродаж|sale|% off/i.test(t) || !/заказ|посылк|отправлени|доставк|\border\b|parcel|shipment/i.test(t)) continue;
+    const n = /(?:№|#)\s*([a-zа-я]{0,4}[\d-]{4,20})/i.exec(t), s = /передан|отправлен(?!и)|доставлен|готов|прибыл|в пути|оформлен|принят|собран|shipped|delivered|ready|on its way/i.test(t);
+    if (n || s) ord.push({ x: x, n: n ? n[1] : "" });
+  }
+  return { codes: codes.slice(0, 3), ord: ord.slice(0, 4) };
+}
+function digestHtml(r) {
+  const D = digestOf(r.recent), W5 = (r.wait || []).slice(0, 6);
+  // Код — крупно, нажатие на строку его копирует; письмо открывается кнопкой справа
+  const code = (o) => '<div class="dgr dgk"><button type="button" class="dgb" data-dcp="' + e(o.c) + '" data-dct="Код скопирован" title="Скопировать код"><span class="t"><b data-noen>' + (o.c.length === 6 ? o.c.slice(0, 3) + " " + o.c.slice(3) : o.c) + '</b><small class="muted"><span data-noen>' + e(o.x.from || "") + "</span> · <span>" + ago(new Date(o.x.ts).getTime() / 1000) + "</span></small></span>" + ic("copy") + '</button><button type="button" class="sec ib" data-am="' + e(o.x.id) + '" title="Открыть письмо" aria-label="Открыть письмо">' + ic("mail") + "</button></div>";
+  const row = (o, i, act) => '<div class="dgr"><button type="button" class="dgb" data-am="' + e(o.x.id) + '" title="Открыть письмо"><span class="tic">' + ic(i) + '</span><span class="t"><b data-noen>' + e(o.x.subj || "(без темы)") + '</b><small class="muted"><span data-noen>' + e(o.x.from || "") + "</span> · <span>" + ago(new Date(o.x.ts).getTime() / 1000) + "</span></small></span></button>" + act + "</div>";
+  const cp = (v, t) => '<button type="button" class="sec ib" data-dcp="' + e(v) + '" title="' + t + '" aria-label="' + t + '">' + ic("copy") + "</button>";
+  return (W5.length ? '<div class="card feed mhwt"><h2><span>' + ic("reply") + ' Ждут ответа <span class="pill warn">' + r.wait.length + "</span></span></h2>" + W5.map((x) => mailRow(x, false)).join("") + "</div>" : "") +
+    (D.codes.length || D.ord.length ? '<div class="card feed dgc"><h2><span>' + ic(D.codes.length ? "key" : "pkg") + (D.codes.length && D.ord.length ? " Коды и заказы" : D.codes.length ? " Коды из писем" : " Заказы") + "</span></h2>" +
+      D.codes.map(code).join("") + D.ord.map((o) => row(o, "pkg", o.n ? cp(o.n, "Скопировать номер") : "")).join("") + "</div>" : "") +
+    soonHtml(r.cal) + attsHtml(r.atts);
+}
 // Последние вложения; нажатие открывает письмо
 const attTone = (n) => { const x = (/\.([a-z0-9]{1,5})$/i.exec(n) || ["", ""])[1].toLowerCase(); return [x || "файл", /^pdf$/.test(x) ? "#c2333c" : /^(docx?|odt|rtf|txt)$/.test(x) ? "#2563eb" : /^(xlsx?|ods|csv)$/.test(x) ? "#15803d" : /^(pptx?|odp)$/.test(x) ? "#c2410c" : /^(png|jpe?g|gif|webp|heic|svg)$/.test(x) ? "#7c3aed" : "#526077"]; };
 function attsHtml(list) {
   if (!list || !list.length) return "";
   return '<div class="card feed atl"><h2><span>' + ic("clip") + " Последние вложения</span></h2>" + list.map((x) => {
     const t = attTone(x.n);
-    return '<button class="atr" data-am="' + e(x.id) + '" title="Открыть письмо"><i style="background:' + t[1] + '">' + e(t[0]) + '</i><span class="t"><b>' + e(x.n) + '</b><small class="muted">' + e(x.from || "") + '</small></span><small class="muted">' + fmtB(x.z) + "</small></button>";
+    return '<button class="atr" data-am="' + e(x.id) + '" title="Открыть письмо"><i style="background:' + t[1] + '">' + e(t[0].slice(0, 4).toUpperCase()) + '</i><span class="t"><b>' + e(x.n) + '</b><small class="muted">' + e(x.from || "") + '</small></span><small class="muted">' + fmtB(x.z) + "</small></button>";
   }).join("") + "</div>";
 }
 // Место по папкам: полоса из долей и подписи; корзину и спам можно очистить одной кнопкой
@@ -150,6 +176,7 @@ function myBoxes() {
     MYMAIN = r.main || "";
     if (MYACC && !L.some((x) => x.a === MYACC)) accSet("");
     accSort(L);
+    setOther(L.reduce((s, x) => s + (x.a === MYACC ? 0 : x.un || 0), 0));
     return { list: L, sug: r.sug || [], adm: !!r.adm, main: MYMAIN };
   }).catch(() => { MYB.p = null; return { list: [{ a: "" }], sug: [], adm: false, fail: true }; });
   return MYB.p;

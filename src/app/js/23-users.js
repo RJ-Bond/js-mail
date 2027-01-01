@@ -101,6 +101,21 @@ async function vPeople() {
 }
 let UNREAD = 0;
 function setUnread(n) { UNREAD = Math.max(0, Number(n) || 0); setBadge(UNREAD, document.querySelector('.tabs button[data-t="mail"]') ? "mail" : "my", "acc"); tabUnread(UNREAD); }
+// Непрочитанные ящика входа (приходят с профилем): число у «Почты» — выбранного ящика, остальные ящики — точкой
+function setMeUnread(n) {
+  accLoad();
+  if (!MYACC) return setUnread(n);
+  setUnread(UNREAD || (BC.of("accnt") || {})[MYACC] || 0); setOther(n);
+}
+let OTHR = 0;
+function setOther(n) {
+  if (n !== undefined) OTHR = Math.max(0, Number(n) || 0);
+  const b = document.querySelector('.tabs button[data-t="mail"]'); if (!b) return;
+  let d = b.querySelector(".mdot");
+  if (!OTHR) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement("em"); d.className = "mdot"; b.querySelector(".tn").after(d); }
+  d.title = "В других ящиках непрочитанных: " + OTHR;
+}
 // Сайт в браузере: число непрочитанных в заголовке вкладки и кружок на значке
 function tabUnread(n) {
   if (INMAX() || PREVIEW) return;

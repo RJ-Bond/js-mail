@@ -40,7 +40,7 @@ function compose(o) {
       tb("insertOrderedList", ic("ol"), "Нумерованный список") +
       tb("quote", ic("quote"), "Цитата") +
       tb("link", ic("link"), "Ссылка") +
-      tb("removeFormat", ic("x"), "Убрать оформление") +
+      tb("removeFormat", ic("nofmt"), "Убрать оформление") +
       '<span class="sp"></span>' +
       tb("attach", ic("clip"), "Прикрепить файлы") +
       "</div>" +
@@ -48,7 +48,7 @@ function compose(o) {
       ic("send") +
       'Отправить</button><button class="sec lat" id="clat" aria-label="Отправить позже" title="Отправить позже">' +
       ic("clock") +
-      "</button></div></div></div>",
+      "<span>Позже</span></button></div></div></div>",
     o.did ? "Черновик" : o.re ? "Ответ" : o.fwd ? "Пересылка" : "Новое письмо",
     false,
     true,
@@ -68,6 +68,17 @@ function compose(o) {
   const TC = chipField(T, () => CT),
     CC = chipField(C, () => CT);
   X.innerHTML = src.html && /\S/.test(src.html) ? edClean(src.html) : txt2html(src.text || "");
+  // Поле текста — по высоте написанного, подпись сразу под ним: нажатие на пустое место ниже тоже ставит курсор в текст
+  pg.querySelector(".cmb").addEventListener("mousedown", (ev) => {
+    if (ev.target !== ev.currentTarget) return;
+    ev.preventDefault();
+    X.focus();
+    const s = window.getSelection();
+    if (s) {
+      s.selectAllChildren(X);
+      s.collapseToEnd();
+    }
+  });
   const rich = () => /<(b|strong|i|em|u|s|ul|ol|blockquote|a|h[1-3])\b/i.test(X.innerHTML);
   const edHtml = () => edClean(X.innerHTML),
     edText = () => edToText(X.innerHTML);

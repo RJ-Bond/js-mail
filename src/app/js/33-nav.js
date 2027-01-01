@@ -11,9 +11,10 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { if (TAB) markTab(TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page:not(.cwin)")); });
+window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
+  markTab.t = t;
   // В «Профиле» шапка показывает ящик входа: профиль — его, а не выбранного в «Моём ящике»
   if (!!hdrAcc.p !== (t === "prof")) { hdrAcc.p = t === "prof"; hdrAcc(); }
   const bs = [...document.querySelectorAll(".tabs button[data-t]")];
@@ -36,9 +37,9 @@ async function go(t) {
   markTab(t, first);
   $("#lt").textContent = $("#ht").textContent = VIEWS[t][1];
   admHead(t);
-  const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "sr", "sl"); void mn.offsetWidth; if (!go.still) mn.classList.add("anim", dir);
+  const mn = $("#main"); mn.dataset.v = t; mn.classList.remove("anim", "soft", "sr", "sl"); void mn.offsetWidth; if (!go.still) mn.classList.add("anim", dir);
   clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim"), 900);
-  const swap = () => { mn.innerHTML = (SKEL[t] || (/^c_/.test(t) ? SKEL.cfg : SKEL.setup))(); };
+  const swap = () => { mn.innerHTML = (SKEL[t] || (/^c_/.test(t) ? SKEL.cfg : /^r_/.test(t) ? SKEL.rep : SKEL.setup))(); };
   let vt = null;
   if (!first && wide() && document.startViewTransition && !RMO()) { try { vt = document.startViewTransition(swap); vt.ready.catch(() => {}); vt.finished.catch(() => {}); } catch (x) { swap(); } } else swap();
   // Данные рисуются после смены: иначе запоздавший скелет затёр бы готовую вкладку
@@ -48,7 +49,7 @@ async function go(t) {
     await VIEWS[t][2]();
     if (go.n !== n) { if (go.ok === go.n) go(TAB); return; }
     go.ok = n;
-    if (TAB === t && !go.still) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "sr", "sl"), 900); }
+    if (TAB === t && !go.still) { mn.classList.remove("anim"); void mn.offsetWidth; mn.classList.add("anim", "soft"); clearTimeout(go.at); go.at = setTimeout(() => mn.classList.remove("anim", "soft", "sr", "sl"), 900); }
     if (TAB === t && t !== "setup" && "ontouchstart" in window && !wide()) $("#main").insertAdjacentHTML("beforeend", '<div class="upd" role="button" tabindex="0" aria-label="Обновить"><span class="ui">' + ic("refresh") + '</span><div><b>Обновлено в ' + hhmm(new Date()) + "</b></div></div>");
   } catch (x) { if (go.n !== n) return; go.ok = n; $("#main").innerHTML = x.message === "auth" ? errBox("Откройте панель из бота в MAX ещё раз — кнопка «📊 Панель».", true) : errBox(x.message); if ($("#rt")) $("#rt").onclick = () => go(t); }
 }
@@ -103,7 +104,7 @@ async function revalidate(list, fr, bc) {
   const old = bc.d[preKey("me")] || {};
   if (ME.role !== old.role || ME.box !== old.box || ME.web !== old.web) { location.reload(); return; }
   $("#sub").textContent = domsTxt(ME.mdoms) || ME.host || "";
-  setBadge(ME.requests || 0); setUnread(ME.unread || 0); hdrX();
+  setBadge(ME.requests || 0); setMeUnread(ME.unread || 0); hdrX();
   const same = list.every((x, i) => i === 0 || (rs[i].status === "fulfilled" && JSON.stringify(rs[i].value) === JSON.stringify(bc.d[preKey(x[0], x[1])])));
   if (same || go.n !== n0 || document.querySelector(".modal, .page") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
   list.forEach((x, i) => { if (i && rs[i].status === "fulfilled") PRE.set(preKey(x[0], x[1]), { t: Date.now() + 15000, p: Promise.resolve(rs[i].value) }); });
@@ -140,13 +141,15 @@ function hsfUpd(el) {
 }
 function hsfScan() {
   document.querySelectorAll(HSF).forEach((el) => {
-    if (!el.dataset.hsf) { el.dataset.hsf = "1"; el.addEventListener("scroll", () => hsfUpd(el), { passive: true }); }
+    if (!el.dataset.hsf) { el.dataset.hsf = "1"; el.addEventListener("scroll", () => hsfUpd(el), { passive: true });
+      // Выбранная кнопка — сразу на виду, а не за краем
+      const on = el.querySelector(":scope > .on"); if (on) { const d = on.getBoundingClientRect().right - el.getBoundingClientRect().right; if (d > 0) el.scrollLeft += d + 12; } }
     hsfUpd(el);
   });
 }
 (() => {
   let t = 0;
   const q = () => { if (!t) t = requestAnimationFrame(() => { t = 0; hsfScan(); }); };
-  try { new MutationObserver(q).observe(document.body, { childList: true, subtree: true }); } catch (x) { /* старый браузер — без затухания */ }
+  try { new MutationObserver(q).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] }); } catch (x) { /* старый браузер — без затухания */ }
   window.addEventListener("resize", q);
 })();

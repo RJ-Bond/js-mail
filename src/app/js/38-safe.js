@@ -94,12 +94,13 @@ async function attGo(x, a) {
 // ---- «Проверка безопасности» в админке
 const SECG = [["srv", "server", "Сервер"], ["acc", "lock", "Вход и доступ"], ["mail", "mail", "Почта"], ["bak", "cloud", "Бэкапы и обновления"]];
 const secP = (L) => { const w = { ok: 1, warn: 0.5, bad: 0 }; return L.length ? Math.round((L.reduce((a, x) => a + w[x.st], 0) / L.length) * 100) : 0; };
-async function secPage(r0) {
+// ex — пункты, которые знает только «Защита» (спам-листы, антивирус, SSL): оценка здесь и там одна
+async function secPage(r0, ex) {
   let r = r0 || (await call("adm_sec", {}));
   const pg = page('<div class="secw"></div>', "Проверка безопасности"), B = pg.querySelector(".secw");
   const load = async () => { r = await call("adm_sec", { force: true }); draw(); };
   const draw = () => {
-    const L = r.items, bad = L.filter((x) => x.st === "bad").length, warn = L.filter((x) => x.st === "warn").length, p = secP(L), lv = bad ? "bad" : warn ? "warn" : "ok", C = 2 * Math.PI * 34;
+    const L = r.items.concat(ex || []), bad = L.filter((x) => x.st === "bad").length, warn = L.filter((x) => x.st === "warn").length, p = secP(L), lv = bad ? "bad" : warn ? "warn" : "ok", C = 2 * Math.PI * 34;
     B.innerHTML = '<div class="card sfhd c-' + lv + '"><div class="secr"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><circle class="rg" cx="40" cy="40" r="34" stroke-dasharray="' + ((C * p) / 100).toFixed(1) + " " + C.toFixed(1) + '"/></svg><b>' + p + "</b></div>" +
       '<div class="t"><h2>' + (bad ? "Есть опасное: " + bad : warn ? "Можно усилить: " + warn : "Всё в порядке") + '</h2><div class="muted">' + (bad ? "Начните с красных пунктов — через них обычно и взламывают." : warn ? "Срочного нет. Жёлтые пункты сделают сервер крепче." : "Проверено пунктов: " + L.length) + "</div></div>" +
       '<button type="button" class="sec" id="secre">' + ic("refresh") + "Проверить снова</button></div>" +
@@ -138,17 +139,6 @@ async function secRules() {
     (L.length ? '<div class="secl">' + L.map((x) => { const t = T[x.k] || T.hide; return '<button type="button" class="li" data-sbx="' + e(x.a) + '"><span class="tic">' + ic(t[0]) + '</span><div class="t"><b>' + e(x.a) + "</b><small class=\"muted\">" + t[1] + (x.to ? ": " + e(x.to) : "") + (x.k === "fwd" && !x.keep ? " · в ящике не остаются" : "") + "</small></div>" + ic("chev") + "</button>"; }).join("") + "</div>" : empty("mail", "Таких правил нет", "Появится новое — сообщим в MAX.")));
   m.querySelectorAll("[data-sbx]").forEach((b) => (b.onclick = () => { m.close(); boxSheet(b.dataset.sbx); }));
 }
-// Строка-итог на странице «Защита»: оценка и сколько исправить, вся проверка — по нажатию
-function secLine(el, p) {
-  if (!el) return;
-  el.innerHTML = '<div class="card sfbn">' + SK.card(1) + "</div>";
-  p.then((r) => { if (!el.isConnected) return;
-    const L = r.items, N = L.filter((x) => x.st !== "ok").sort((a, b) => (a.st === "bad" ? 0 : 1) - (b.st === "bad" ? 0 : 1)), bad = N.filter((x) => x.st === "bad").length;
-    el.innerHTML = '<button type="button" class="card sfbn c-' + (bad ? "bad" : N.length ? "warn" : "ok") + '"><span class="secs">' + ic("shield") + '</span><div class="t"><b>Проверка безопасности</b><span>' + (N.length ? N.slice(0, 2).map((x) => e(x.t)).join(" · ") + (N.length > 2 ? " · ещё " + (N.length - 2) : "") : "Замечаний нет, пунктов: " + L.length) + '</span></div><em>' + (N.length ? "Исправить: " + N.length : "Открыть") + "</em>" + ic("chev") + "</button>";
-    el.querySelector("button").onclick = () => { hap("s"); secPage(r); };
-  }, () => el.remove());
-}
-
 // ---- «Защита копий от удаления» в «Бэкапах»
 async function lockCard(el) {
   let r; try { r = await call("adm_sec", { op: "lock" }); } catch (x) { return el.remove(); }

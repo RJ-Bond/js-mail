@@ -30,6 +30,13 @@ function healthSheet(H) {
   sheet("<h2>" + ic("gauge") + " Здоровье сервера — " + H.p + "%</h2>" + '<div class="hpw">' + H.R.map((x) => '<div class="hpwr c-' + hpC(x) + '">' + ic(x.i) + '<div class="t"><b>' + x.t + '</b><div class="muted">' + e(x.v) + '</div></div><span class="hpwb"><i style="width:' + (x.f === null ? 0 : Math.round(x.f * 100)) + '%"></i></span><em>' + (x.f === null ? "—" : String(Math.round(x.w * x.f * 10) / 10).replace(".", ",") + " из " + x.w) + "</em></div>").join("") + "</div>" +
     '<div class="muted" style="margin-top:10px">' + (H.cap ? (H.stop ? "Пока что-то остановлено, выше 59% не бывает." : H.urgent ? "Пока есть срочное в «Требует внимания», выше 84% не бывает." : "") + " " : "") + "Чего панель не знает, в счёт не идёт.</div>");
 }
+// Остановленный контейнер JS Mail — запустить заново; done — что обновить потом
+async function contStart(n, b, done) {
+  if (!(await ask("Перезапустить " + CNM(n) + "? Контейнер " + n + " запустится заново — это займёт до минуты."))) return;
+  const was = b.innerHTML; b.disabled = true; b.innerHTML = ic("refresh", "spin") + "Запускаю…";
+  try { const r = await call("adm_restart", { cont: n }); hap("n", "success"); toast(r.message || "Запущено"); await done(); } catch (x) { fail(x); }
+  if (b.isConnected) { b.disabled = false; b.innerHTML = was; }
+}
 // Последний «Обзор» показываем сразу (пока крутится стрелка у «Сервер работает…»), свежий — следом, на том же месте
 let DASHS = null;
 async function vDash() {
@@ -120,13 +127,15 @@ function dashDraw(s, again, wait) {
     LV.P = [];
   }
   att.sort((a, b) => a.s - b.s);
-  const an = att.filter((x) => x.s < 2).length;
+  const an = att.filter((x) => x.s < 2).length, inf = att.findIndex((x) => x.s > 1);
   h += dashCover(d, HP, { an, wait, ts: d.health.ts, t: an === 1 ? e(att[0].t) : an ? "Требуют внимания: " + an : st[0] === "ok" ? "Всё в порядке" : e(st[2]), none: st[0] === "none" || d.health.stale ? st[3] : "" });
   if (att.length) {
     // Телефон: проблема — одной строкой с главной кнопкой справа; остальное раскрывается нажатием на строку
-    const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b.replace(/^(<button[^>]*>)(?!<svg)/, "$1" + ic("chev", "chx")) + "</div>" : "") + "</div>";
-    h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + ' Что исправить</h2>' + att.slice(0, 4).map(ar).join("") +
-      (att.length > 4 ? '<details class="attm"><summary>Ещё ' + (att.length - 4) + "</summary>" + att.slice(4).map(ar).join("") + "</details>" : "") + "</div>";
+    const ar = (x) => '<div class="why" tabindex="0"><span class="tic" style="--c:var(--' + ["bad", "warn", "acc"][x.s] + ')">' + ic(x.i) + '</span><div class="t"><b>' + e(x.t) + '</b><div class="muted">' + x.h + "</div></div>" + (x.b ? '<div class="act">' + x.b.replace(/^(<button[^>]*>)(?!<svg)/, "$1" + ic("chev", "chx")) + "</div>" : "") + "</div>",
+      // Что чинить — под заголовком, «к сведению» — отдельно: число сверху и список сходятся
+      arw = (L, i0) => L.map((x, i) => (an && i + i0 === inf ? '<div class="whyi">К сведению</div>' : "") + ar(x)).join("");
+    h += '<div class="card attn s' + att[0].s + '" id="whycard" data-dk="why"><h2>' + ic(att[0].s ? "clock" : "zap") + (an ? " Что исправить" : " К сведению") + "</h2>" + arw(att.slice(0, 4), 0) +
+      (att.length > 4 ? '<details class="attm"><summary>Ещё ' + (att.length - 4) + "</summary>" + arw(att.slice(4), 4) + "</details>" : "") + "</div>";
   }
   // Обновления контейнеров и ход последнего задания
   const upd = d.upd || [], j = d.job, jshow = !!j && (jobLive(j) || (j.end && j.now - j.end < 900 && ["update", "selfupdate", "backup", "rollback", "wmrc", "wmnc", "osupd"].includes(j.act)));
@@ -230,9 +239,9 @@ function dashDraw(s, again, wait) {
   bindSpark(M);
   bindSys(M);
   ringGo(M, again);
-  hbell(hn, st[0]);
+  hbell(an, st[0]);
   setBadge(rq && rq.requests ? rq.requests.length : d.people ? d.people.requests : 0);
-  setBadge(hn + ownDown.length + svDown.length, "dash");
+  setBadge(an, "dash");
   hlSet(hl); cfgBadges();
   if (d.people) setCnt("people", d.people.users);
   if (!("boxes" in CNT) || !dashBoxes.t || Date.now() - dashBoxes.t > 300000) { dashBoxes.t = Date.now(); CNT.boxes = CNT.boxes || 0; call("boxes").then((r) => { setCnt("boxes", r.boxes.length); fullBadge(r.boxes); }).catch(() => null); }
@@ -245,11 +254,8 @@ function dashDraw(s, again, wait) {
     if (tr) return trendSheet(d, tr, () => jump($("#" + to)));
     if (to.startsWith("sec:")) { const x = openSec(to.slice(4)); jump(x ? x.closest(".card") : $("#hcard")); } else jump($("#" + to));
   }));
-  M.querySelectorAll("[data-rs]").forEach((b) => (b.onclick = async () => {
-    const n = b.dataset.rs;
-    if (!(await ask("Перезапустить " + CNM(n) + "? Контейнер " + n + " запустится заново — это займёт до минуты."))) return;
-    b.disabled = true; b.innerHTML = ic("refresh", "spin") + "Запускаю…";
-    try { const r = await call("adm_restart", { cont: n }); hap("n", "success"); toast(r.message || "Запущено"); vDash(); } catch (x) { fail(x); b.disabled = false; b.innerHTML = ic("refresh") + "Перезапустить"; }
+  M.querySelectorAll("[data-rs]").forEach((b) => (b.onclick = () => {
+    contStart(b.dataset.rs, b, vDash);
   }));
   M.querySelectorAll(".lvt, .okc").forEach((t) => (t.onkeydown = (ev) => { if (ev.key === "Enter") t.click(); }));
   M.querySelectorAll("[data-ip]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); copyText(b.dataset.ip, "IP скопирован"); }));

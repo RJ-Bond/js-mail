@@ -98,7 +98,7 @@ bn() { # СТРОКИ ЖУРНАЛА → что ушло в MAX
     : >"$LOG"; bounce_scan >/dev/null 2>&1; cat "$LOG" )
 }
 BD=$(mktemp -d)
-dsnl() { printf '2026-12-28T00:40:00Z INFO DSN (delivery.dsn-perm-fail) queueId = %s, from = "%s", to = "%s", hostname = "mx.x.us", details = "Unexpected response for : Code: 554, Enhanced code: 0.0.0, Message: Blocked - see https://ipcheck.proofpoint.com/?ip=77.50.203.175"' "$@"; }
+dsnl() { printf '2026-12-28T00:40:00Z INFO DSN (delivery.dsn-perm-fail) queueId = %s, from = "%s", to = "%s", hostname = "mx.x.us", details = "Unexpected response for : Code: 554, Enhanced code: 0.0.0, Message: Blocked - see https://ipcheck.proofpoint.com/?ip=203.0.113.7"' "$@"; }
 DL=$(dsnl 1 noreply-dmarc@just.example bounce@zoom.example); r=$(bn)
 nocheck "отчёт DMARC не дошёл — без сообщения о недоставке" "Письмо не доставлено" "$r"
 check "но IP в списке Proofpoint — сообщаем со ссылкой" "заблокирован у Proofpoint.*ipcheck[.]proofpoint[.]com/.ip=77[.]50[.]203[.]175" "$r"

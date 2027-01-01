@@ -308,7 +308,6 @@ body:has(.auth) #bgd{display:none}
 .sk-night .hl1{fill:#050817;opacity:.5}
 @media (prefers-reduced-motion:no-preference){.sky .cld{animation:cld 26s ease-in-out infinite alternate}.sky .cld+.cld{animation-duration:34s}@keyframes cld{to{transform:translateX(-46px)}}}
 /* Цвет домена при нескольких ящиках — полосой слева: фон занят небом */
-.mcard.multi .mcf.wsky::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(var(--acc),var(--acc2));z-index:1}
 .mcf .mcgo{color:color-mix(in srgb,var(--acc) 62%,#1e1b4b)}
 .mcf.wgrl{padding-top:28px}
 .mcfl{font-size:13px;font-weight:600;margin-top:4px;opacity:.95}

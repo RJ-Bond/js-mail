@@ -385,7 +385,7 @@ async function boot(prefsP) {
   const tabs = ownTabs();
   setTabs(tabs);
   setBadge(ME.requests || 0);
-  setUnread(ME.unread || 0);
+  setMeUnread(ME.unread || 0);
   fab(admMode());
   setTimeout(pushKeep, 4000);
   const om = /^m_([A-Za-z0-9_-]{1,64})$/.exec(START);

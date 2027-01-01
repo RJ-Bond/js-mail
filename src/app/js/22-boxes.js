@@ -270,8 +270,7 @@ function domCard(d) {
 function bindDom(M, d) {
   M.querySelector("#dadd").onclick = () => domainAdd();
   M.querySelector("#dmore").onclick = () => {
-    const s = menuSheet("<h3>" + ic("globe") + ' Домены</h3><div class="mmenu"><button id="ddall">' + ic("globe") + 'DNS-записи</button><button id="dsig">' + ic("pen") + 'Подпись домена</button><button id="dbot">' + ic("list") + "Все домены</button></div>");
-    s.querySelector("#ddall").onclick = () => { s.close(); dnsAll(); };
+    const s = menuSheet("<h3>" + ic("globe") + ' Домены</h3><div class="mmenu"><button id="dsig">' + ic("pen") + 'Подпись домена</button><button id="dbot">' + ic("list") + "Все домены</button></div>");
     s.querySelector("#dsig").onclick = () => { s.close(); domSigSheet(d.domains, d.domains[0]); };
     s.querySelector("#dbot").onclick = () => { s.close(); botPage("e/domains", "Все домены"); };
   };
@@ -297,7 +296,6 @@ function bindDom(M, d) {
       if (miss && hd && !hd.classList.contains("bad")) { cvrSet(hd, "warn", "Не хватает записей DNS: " + miss, "Покажу, что именно вписать у регистратора"); const a = hd.querySelector("#cva"); if (a) a.innerHTML = ic("pen") + "Исправить записи"; }
     }).catch(() => li.querySelectorAll(".dmb.wait").forEach((x) => x.remove()));
   });
-  const dnsAll = () => { if (d.domains.length === 1) return domDnsPage(d.domains[0]); const s2 = menuSheet("<h3>" + ic("globe") + ' DNS-записи</h3><div class="mmenu">' + d.domains.map((x) => '<button data-dd="' + e(x) + '">' + ic("globe") + e(x) + "</button>").join("") + "</div>"); s2.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = () => { s2.close(); domDnsPage(b.dataset.dd); })); };
 }
 function domQ(d, x) {
   const c = (d.dq || {})[x] || {}, bx = d.boxes.filter((b) => b.a.endsWith("@" + x));
@@ -312,14 +310,13 @@ function domQSheet(d, x) {
     '<div class="lbl">Лимит домена</div><div class="chips qchips">' + DLIM.map((g) => '<button type="button" class="chip' + (g === lim ? " on" : "") + '" data-l="' + g + '">' + (g ? g + " ГБ" : "∞ Без лимита") + "</button>").join("") +
     '<button type="button" class="chip' + (DLIM.includes(lim) ? "" : " on") + '" data-l="x">' + ic("pen") + 'Другой</button></div><input type="number" class="qx" id="dqx" min="1" max="100000" inputmode="numeric" placeholder="Сколько ГБ на весь домен"' + (DLIM.includes(lim) ? " hidden" : ' value="' + lim + '"') + ">" +
     '<div class="muted" style="margin-top:6px">Сколько всего можно раздать ящикам домена — например, по договору с клиентом. При лимите у каждого ящика должен быть размер.</div>' +
-    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqn">' + ic("globe") + 'DNS-записи</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
+    '<div class="btns"><button id="dqs">' + ic("check") + 'Сохранить</button><button class="sec" id="dqb">' + ic("list") + "Домен в боте</button></div>");
   const dp = qPicker(m.querySelector("#dqd"), q.def, null), lx = m.querySelector("#dqx");
   m.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => {
     m.querySelectorAll("[data-l]").forEach((y) => y.classList.toggle("on", y === b));
     lx.hidden = b.dataset.l !== "x"; if (!lx.hidden) lx.focus(); else lim = +b.dataset.l;
   }));
   m.querySelector("#dqb").onclick = () => { m.close(); botPage("e/domains", "Домены"); };
-  m.querySelector("#dqn").onclick = () => { m.close(); domDnsPage(x); };
   m.querySelector("#dqs").onclick = async () => {
     const def = dp.val(), l = lx.hidden ? lim : parseInt(lx.value, 10);
     if (!Number.isInteger(def)) return toast("Выберите размер новых ящиков", true);
