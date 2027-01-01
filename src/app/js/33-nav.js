@@ -11,7 +11,7 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page:not(.cwin)")); });
+window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
   markTab.t = t;
@@ -139,11 +139,18 @@ function hsfUpd(el) {
   const l = el.scrollLeft > 2, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
   el.classList.toggle("hsl", l); el.classList.toggle("hsr", r);
 }
+// Выбранная кнопка видна целиком, вместе с отступом под затухание
+function hsfOn(el, smooth) {
+  const on = el.querySelector(":scope > .on"); if (!on || el.scrollWidth <= el.clientWidth + 2) return;
+  const a = on.getBoundingClientRect(), b = el.getBoundingClientRect(), r = a.right - b.right + 44, l = a.left - b.left - 44, d = r > 0 ? r : l < 0 ? l : 0;
+  if (d) el.scrollBy({ left: d, behavior: smooth && !RMO() ? "smooth" : "instant" });
+}
+document.addEventListener("click", (ev) => { const el = ev.target.closest && ev.target.closest(HSF); if (el) requestAnimationFrame(() => { if (el.isConnected) hsfOn(el, true); }); });
 function hsfScan() {
   document.querySelectorAll(HSF).forEach((el) => {
     if (!el.dataset.hsf) { el.dataset.hsf = "1"; el.addEventListener("scroll", () => hsfUpd(el), { passive: true });
       // Выбранная кнопка — сразу на виду, а не за краем
-      const on = el.querySelector(":scope > .on"); if (on) { const d = on.getBoundingClientRect().right - el.getBoundingClientRect().right; if (d > 0) el.scrollLeft += d + 12; } }
+      hsfOn(el); }
     hsfUpd(el);
   });
 }

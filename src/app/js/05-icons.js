@@ -231,14 +231,14 @@ function page(html, title, quiet, win) {
     if (fast) m.remove(); else setTimeout(() => m.remove(), 230);
     const rest = [...document.querySelectorAll(".page")];
     document.body.classList.toggle("noscroll", rest.length > 0);
-    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
+    document.body.classList.toggle("split", roomy() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close; m.bg = bg;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
   if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
-  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
+  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", roomy()); BACK.push(close); syncBack();
   return m;
 }
 // Страница-заглушка со скелетом, пока грузятся данные; gone() — её уже закрыли

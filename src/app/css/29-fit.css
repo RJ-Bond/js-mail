@@ -1,0 +1,58 @@
+/* ---------- Средняя ширина (планшет, половина экрана ноутбука, открытая справа страница) и узкие телефоны ---------- */
+/* Верхняя строка: поиск сжимается, а не выталкивает «Создать» за край */
+.hx{min-width:0}.hs{flex:0 1 auto;min-width:0}.hs input{min-width:0}
+/* Подсказка снизу занимает строку, а не половину экрана */
+.toast{width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box}
+/* Четыре плитки: по четыре или по две, без одинокой второй строки */
+@media (min-width:600px){.ckp:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.ckp:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1100px){body:not(.split) .ckp:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.split .gsc:not(:has(.card)){grid-template-columns:auto minmax(0,1fr)}
+/* Страница справа на окнах до 1600 px ложится поверх: основная часть не сжимается (класс split ставит roomy) */
+@media (min-width:900px) and (max-width:1599px){.page:not(.full):not(.cwin){width:min(560px,62vw);box-shadow:-30px 0 70px -24px rgba(15,23,42,.5)}}
+/* Единственный домен — во всю ширину */
+.dmc:only-child{max-width:none}
+/* Карточки ящиков: кнопки на одной линии */
+.bxq{margin-top:auto;padding-top:10px}
+@media (min-width:900px) and (max-width:1199px){
+  /* Обложка «Обзора»: кнопки под текстом, а не вместо него */
+  .dcvt{display:block}.dcvb{margin-top:12px}
+  .pth{gap:10px;padding:16px}.pths{flex:1 1 0;gap:11px}.pth .pthl{display:none}.pthi{width:42px;height:42px}
+  .stt>div{padding-left:10px;padding-right:8px}.stt span{white-space:nowrap}
+  body:not(.split) #main[data-v=my]>#mylc{margin-bottom:12px}
+  .mcf,.winter .mcf:has(.xtr){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:18px 20px}.mcf .mct{padding-right:0}.mct .h{font-size:22px}.mcdt{white-space:nowrap}
+  .mcst{grid-template-columns:repeat(3,minmax(0,1fr))}.mcst .mcs1{min-width:0}.mcst .mcgo{grid-column:1/-1}.mcs1 b,.mcs0 b{font-size:22px}
+  .mcf .sky.sky .orb{left:30%;right:auto}.mcf .sky.sky .cld{left:36%;right:auto}
+  .wmc{grid-template-columns:minmax(180px,240px) minmax(0,1fr)}
+  /* Рисунки уступают место тексту и кнопкам */
+  .pfh::after{content:none}
+  .cnp{flex-direction:column;gap:18px}.cnq{width:auto;flex-direction:row;justify-content:flex-start;text-align:left;gap:16px;padding:18px 0 0;border-left:0;border-top:1px solid var(--line)}
+}
+@media (min-width:900px) and (max-width:999px){.mcdt{white-space:normal}.mct .h{font-size:19px}.mcst .mcs1{padding:8px 9px}.mcs1 small{font-size:11px}}
+@media (min-width:1600px) and (max-width:1799px){
+  body.split .pfh::after{content:none}
+  /* «Мой ящик» рядом с открытой страницей — в одну колонку, письма первыми */
+  body.split #main[data-v=my]{display:flex;flex-direction:column;gap:12px}body.split #main[data-v=my]>*{width:100%;box-sizing:border-box;margin:0}
+  body.split #main[data-v=my]>.myr{order:1}body.split #main[data-v=my]>.myl{order:2}body.split #main[data-v=my]>.upd{order:3}
+  body.split #main[data-v=my]>#mylc>.lcc{flex-wrap:wrap;position:relative;padding-right:236px}body.split #main[data-v=my]>#mylc>.lcc h2{flex:1 1 100%}
+  body.split #main[data-v=my]>#mylc>.lcc .btns{position:absolute;right:12px;top:50%;margin:0;transform:translateY(-50%)}
+  body.split .chead{flex-wrap:wrap}
+  body.split .dcvt{display:block}body.split .dcvb{margin-top:12px}
+  body.split .cnp{flex-direction:column;gap:18px}body.split .cnq{width:auto;flex-direction:row;justify-content:flex-start;text-align:left;padding:18px 0 0;border-left:0;border-top:1px solid var(--line)}
+}
+@media (min-width:900px) and (max-width:1439px){
+  /* «Это вы?»: кнопки справа по центру, подробности переносятся рядом и под кнопки не заходят */
+  #main[data-v=my]>#mylc>.lcc{position:relative;padding-right:236px}
+  #main[data-v=my]>#mylc>.lcc h2{margin-bottom:0}
+  #main[data-v=my]>#mylc>.lcc .btns{position:absolute;right:12px;top:50%;margin:0;transform:translateY(-50%)}
+}
+.cnc button,.dcvb button{white-space:nowrap}
+@media (max-width:599px){
+  /* «Обновления»: кнопка под списком изменений — тексту вся ширина */
+  .vti.new{flex-wrap:wrap}.vti.new .vtt{flex:1 1 calc(100% - 60px)}.vti.new>button{margin-left:48px;flex:1 1 auto;justify-content:center}
+}
+@media (max-width:374px){
+  .dcvb{gap:8px;flex-wrap:wrap}.dcvb button{padding:10px 11px;font-size:13px}
+  .sfbn2{padding:9px 6px;font-size:12.5px;gap:5px}
+  .feed h2 .mlrd{font-size:0;gap:0;padding:6px 9px}
+  .legend{gap:8px;font-size:11.5px}
+}

@@ -125,7 +125,7 @@ async function boxSheet(a, quiet) {
     '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + '<div id="bmua"></div></div>' +
     ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
     '<div class="agrid">' +
-    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
+    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения" + (b.napp ? " · " + b.napp : "") + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
     '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
     '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +

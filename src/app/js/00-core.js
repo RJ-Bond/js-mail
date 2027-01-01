@@ -11,6 +11,8 @@ document.addEventListener("error", (ev) => { const t = ev.target; if (t && t.tag
 window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button data-reload>Повторить</button></div></div>'; });
 function unsplash() { const s = $("#splash"); if (!s) return; s.classList.add("out"); setTimeout(() => s.remove(), 400); }
 const wide = () => !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
+// Хватает ли места показать страницу справа рядом с разделом; если нет — она ложится поверх
+const roomy = () => !!(window.matchMedia && window.matchMedia("(min-width: 1600px)").matches);
 // Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
 const store = (kind) => { try { const s = window[kind]; s.getItem("x"); return s; } catch (x) { return null; } };
 const SS = store("sessionStorage"), LS = store("localStorage");

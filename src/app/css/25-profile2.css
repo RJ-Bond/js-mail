@@ -97,6 +97,7 @@
   .sgrid2:has(>div:empty){display:block}
   .sgrid2 .card{margin-top:0}.sgrid2>div>*+.card,.sgrid2>div>*+div{margin-top:16px}
 }
+@media (min-width:900px) and (max-width:1199px){.cnca{display:none}}@media (max-width:1799px){body.split .cnca{display:none}}
 @media (max-width:1250px){.cnq{width:250px;flex-direction:column;justify-content:center;text-align:center;gap:10px}}
 @media (max-width:899px){
   .cnc{flex-wrap:wrap;gap:14px;padding:18px 16px}.cnca{display:none}

@@ -409,8 +409,8 @@ async function vMy() {
   if (nwN && d.news.pin) h = '<div id="mypin">' + nwN + "</div>" + h;
   else nwH = nwN;
   hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
-  // Телефон: свежие письма — сразу под приветствием, а не под кнопками и подсказками
-  if (!wide()) {
+  // Одна колонка (телефон, узкое окно): свежие письма — сразу под приветствием, а не под кнопками и подсказками
+  if (!TWO) {
     const fh = '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>";
     hr = hr.replace(fh, "");
     h += fh;

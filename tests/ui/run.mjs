@@ -56,6 +56,11 @@ const SAFE_W = '; await new Promise((r) => setTimeout(r, 1400))',
   SAFE_A = SAFE_M + '; document.querySelector("[data-att=\\"1\\"]").click(); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector(".sfl")) throw new Error("нет предупреждения о вложении")',
   SAFE_C = SAFE_W + '; window.CP = __f.call("adm_pass", { addr: "anna@example.com" }); await new Promise((r) => setTimeout(r, 400)); const x = document.querySelector("#sfx"); x.value = "111111"; x.dispatchEvent(new Event("input")); await new Promise((r) => setTimeout(r, 500)); if (!document.querySelector("#sfs.bad")) throw new Error("неверный код не отмечен"); const y = document.querySelector("#sfx"); y.value = "222222"; y.dispatchEvent(new Event("input")); if ((await window.CP).password !== "Dem0-Passw0rd") throw new Error("действие не повторилось"); window.CP = __f.call("adm_pass", { addr: "anna@example.com" }).catch(() => 0); await new Promise((r) => setTimeout(r, 300))';
 const SC = [
+  // Средняя ширина (планшет, половина экрана) и раздел рядом с открытой справа страницей
+  ...[["dash", A("dash")], ["guard", A("c_guard")], ["dns", A("c_dns")], ["bkp", A("c_backup")], ["stats", A("r_stats")], ["my", U("my")], ["prof", U("prof")], ["setup", U("setup")]].map(([n, a]) => ["mw-" + n, "", [905, 900], a]),
+  ["mw-my-ny", "fest=1", [1100, 900], U("my")], ["mw-dash-pg", "", [1600, 900], A("dash") + '; await new Promise((r) => setTimeout(r, 1500)); __f.newsPage()'], ["mw-guard-pg", "", [1100, 900], A("c_guard") + '; await new Promise((r) => setTimeout(r, 1500)); __f.newsPage(); await new Promise((r) => setTimeout(r, 400)); if (document.body.classList.contains("split")) throw new Error("раздел сжат открытой страницей")'],
+  ["mw-dash-340", "", [340, 740], A("dash")], ["mw-upd-340", "", [340, 740], A("c_upd")],
+  ["mw-tab-m", "", W, A("people") + '; await new Promise((r) => setTimeout(r, 900)); const s = document.querySelector("#main .seg"); [...s.querySelectorAll("button")].pop().click(); await new Promise((r) => setTimeout(r, 900)); const a = document.querySelector("#main .seg .on").getBoundingClientRect(); if (a.right > innerWidth || a.left < 0) throw new Error("выбранная вкладка за краем")'],
   ["adm-cfg", "", D, A("c_backup")], ["adm-cfg-dns", "", D, A("c_dns")], ["adm-cfg-m", "", W, A("c_more")], ["adm-cfg-upd-m", "", W, A("c_upd")],
   ["adm-cfg-cl", "", D, A("c_ssl") + '; document.querySelector("[data-sg=cfg]").click(); await new Promise((r) => setTimeout(r, 400))'],
   ["my-links", "", W, U("prof") + '; await new Promise((r) => setTimeout(r, 1300)); document.querySelector("#mylnk").click(); await new Promise((r) => setTimeout(r, 700))'],
@@ -405,6 +410,7 @@ const LAY_RUN = `(() => {
   for (const x of document.body.querySelectorAll("*")) {
     if (x.closest("svg,script,style,iframe,.mbody,.mhtml,.mci,.blur") || !vis(x)) continue;
     const s = cs(x), b = x.getBoundingClientRect();
+    for (const n of x.childNodes) if (n.nodeType === 3 && /\\bundefined\\b|\\bNaN\\b|\\[object /.test(n.nodeValue)) out.add("МУСОР: " + nm(x) + " — " + n.nodeValue.trim().slice(0, 60));
     if (x.tagName === "A" && /^rgb\\((0, 0, 238|158, 158, 255)\\)$/.test(s.color) && x.textContent.trim()) add("синяя ссылка", x);
     const boxed = s.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(s.borderLeftWidth) > 0;
     let prev = null;
@@ -484,14 +490,14 @@ async function shoot([name, qs, [w, h], act]) {
       const r = await cmd("Runtime.evaluate", { expression: I18N_RUN, returnByValue: true });
       const v = r.result && r.result.result && r.result.result.value;
       for (const t of v ? JSON.parse(v) : []) { const b = t.replace(/^(placeholder|title|aria-label): /, ""); // Подставные имена, темы и инициалы — не перевод; слова панели, которые просто встретились в mock.js, — считаются
-        const ini = /^[А-ЯЁ]{1,2}$/.test(b) || /^(Good afternoon, Админ!?|· Отдел продаж|Дежурные|Книжный клуб, .*|Что нового в почте ✨|«С уважением.*|Reply to Анна.*|(Админ|Мария) [a-z].*|me, Иван Петров.*|Do not send to: Дежурные)$/.test(b), kid = b.split(" · ").every((x) => !/[а-яё]/i.test(x) || MOCKTXT.includes('"' + x + '"') || /Админ Админов|С уважением/.test(x));
+        const ini = /^[А-ЯЁ]{1,2}$/.test(b) || /^(Good afternoon, Админ!?|· Отдел продаж|Дежурные|Request: Пётр .*|Книжный клуб, .*|Что нового в почте ✨|«С уважением.*|Reply to Анна.*|(Админ|Мария) [a-z].*|me, Иван Петров.*|Do not send to: Дежурные)$/.test(b), kid = b.split(" · ").every((x) => !/[а-яё]/i.test(x) || MOCKTXT.includes('"' + x + '"') || /Админ Админов|С уважением/.test(x));
         if (!ini && !(kid && !UIW.has(b))) { if (!I18N.has(t)) I18N.set(t, []); I18N.get(t).push(name); } }
     }
     const shot = await cmd("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(OUT, name + ".png"), Buffer.from(shot.result.data, "base64"));
     {
       const r = await cmd("Runtime.evaluate", { expression: LAY_RUN, returnByValue: true }), v = r.result && r.result.result && r.result.result.value;
-      if (v) for (const t of JSON.parse(v)) { LAYOUT.push([t, name]); if (t.startsWith("ПУСТО")) errs.push("пустое окно — " + t.slice(7)); } else errs.push("проверка вёрстки: " + JSON.stringify(r.result).slice(0, 300));
+      if (v) for (const t of JSON.parse(v)) { LAYOUT.push([t, name]); if (t.startsWith("ПУСТО")) errs.push("пустое окно — " + t.slice(7)); if (t.startsWith("МУСОР")) errs.push("в тексте страницы — " + t.slice(7)); } else errs.push("проверка вёрстки: " + JSON.stringify(r.result).slice(0, 300));
     }
     if (AXE) {
       await cmd("Runtime.evaluate", { expression: AXE });

@@ -21,7 +21,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # ============================================================================
 # Константы
 # ============================================================================
-JS_VERSION="1.40.0"
+JS_VERSION="1.40.1"
 # Открытые ключи подписи обновлений (Ed25519, DER в base64, через пробел — при смене ключа здесь на время два).
 # Закрытый ключ есть только у автора и в репозиторий не попадает: взломанный GitHub не подсунет чужой код
 SIGN_PUBS="MCowBQYDK2VwAyEAc+15d9lv9NrqP3P3Sv7DzZ0QRKK6cQZQOAksKk8SIf4="
@@ -9485,6 +9485,7 @@ iframe.prf{position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0}
   .sgrid2:has(>div:empty){display:block}
   .sgrid2 .card{margin-top:0}.sgrid2>div>*+.card,.sgrid2>div>*+div{margin-top:16px}
 }
+@media (min-width:900px) and (max-width:1199px){.cnca{display:none}}@media (max-width:1799px){body.split .cnca{display:none}}
 @media (max-width:1250px){.cnq{width:250px;flex-direction:column;justify-content:center;text-align:center;gap:10px}}
 @media (max-width:899px){
   .cnc{flex-wrap:wrap;gap:14px;padding:18px 16px}.cnca{display:none}
@@ -9703,6 +9704,64 @@ iframe.prf{position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0}
 .btns.bkb{flex-direction:row;flex-wrap:nowrap;margin:2px 0 0}.btns.bkb button{flex:1;width:auto;min-width:0}
 [data-tone=dark] .dcv{--v1:color-mix(in srgb,var(--accb,var(--acc)) 34%,#0b0d18);--v2:color-mix(in srgb,var(--accb,var(--acc)) 52%,#0b0d18)}
 .lnkc.webc{color:color-mix(in srgb,#3b82f6 62%,var(--ink))}
+/* ---------- Средняя ширина (планшет, половина экрана ноутбука, открытая справа страница) и узкие телефоны ---------- */
+/* Верхняя строка: поиск сжимается, а не выталкивает «Создать» за край */
+.hx{min-width:0}.hs{flex:0 1 auto;min-width:0}.hs input{min-width:0}
+/* Подсказка снизу занимает строку, а не половину экрана */
+.toast{width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box}
+/* Четыре плитки: по четыре или по две, без одинокой второй строки */
+@media (min-width:600px){.ckp:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.ckp:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1100px){body:not(.split) .ckp:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.split .gsc:not(:has(.card)){grid-template-columns:auto minmax(0,1fr)}
+/* Страница справа на окнах до 1600 px ложится поверх: основная часть не сжимается (класс split ставит roomy) */
+@media (min-width:900px) and (max-width:1599px){.page:not(.full):not(.cwin){width:min(560px,62vw);box-shadow:-30px 0 70px -24px rgba(15,23,42,.5)}}
+/* Единственный домен — во всю ширину */
+.dmc:only-child{max-width:none}
+/* Карточки ящиков: кнопки на одной линии */
+.bxq{margin-top:auto;padding-top:10px}
+@media (min-width:900px) and (max-width:1199px){
+  /* Обложка «Обзора»: кнопки под текстом, а не вместо него */
+  .dcvt{display:block}.dcvb{margin-top:12px}
+  .pth{gap:10px;padding:16px}.pths{flex:1 1 0;gap:11px}.pth .pthl{display:none}.pthi{width:42px;height:42px}
+  .stt>div{padding-left:10px;padding-right:8px}.stt span{white-space:nowrap}
+  body:not(.split) #main[data-v=my]>#mylc{margin-bottom:12px}
+  .mcf,.winter .mcf:has(.xtr){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:18px 20px}.mcf .mct{padding-right:0}.mct .h{font-size:22px}.mcdt{white-space:nowrap}
+  .mcst{grid-template-columns:repeat(3,minmax(0,1fr))}.mcst .mcs1{min-width:0}.mcst .mcgo{grid-column:1/-1}.mcs1 b,.mcs0 b{font-size:22px}
+  .mcf .sky.sky .orb{left:30%;right:auto}.mcf .sky.sky .cld{left:36%;right:auto}
+  .wmc{grid-template-columns:minmax(180px,240px) minmax(0,1fr)}
+  /* Рисунки уступают место тексту и кнопкам */
+  .pfh::after{content:none}
+  .cnp{flex-direction:column;gap:18px}.cnq{width:auto;flex-direction:row;justify-content:flex-start;text-align:left;gap:16px;padding:18px 0 0;border-left:0;border-top:1px solid var(--line)}
+}
+@media (min-width:900px) and (max-width:999px){.mcdt{white-space:normal}.mct .h{font-size:19px}.mcst .mcs1{padding:8px 9px}.mcs1 small{font-size:11px}}
+@media (min-width:1600px) and (max-width:1799px){
+  body.split .pfh::after{content:none}
+  /* «Мой ящик» рядом с открытой страницей — в одну колонку, письма первыми */
+  body.split #main[data-v=my]{display:flex;flex-direction:column;gap:12px}body.split #main[data-v=my]>*{width:100%;box-sizing:border-box;margin:0}
+  body.split #main[data-v=my]>.myr{order:1}body.split #main[data-v=my]>.myl{order:2}body.split #main[data-v=my]>.upd{order:3}
+  body.split #main[data-v=my]>#mylc>.lcc{flex-wrap:wrap;position:relative;padding-right:236px}body.split #main[data-v=my]>#mylc>.lcc h2{flex:1 1 100%}
+  body.split #main[data-v=my]>#mylc>.lcc .btns{position:absolute;right:12px;top:50%;margin:0;transform:translateY(-50%)}
+  body.split .chead{flex-wrap:wrap}
+  body.split .dcvt{display:block}body.split .dcvb{margin-top:12px}
+  body.split .cnp{flex-direction:column;gap:18px}body.split .cnq{width:auto;flex-direction:row;justify-content:flex-start;text-align:left;padding:18px 0 0;border-left:0;border-top:1px solid var(--line)}
+}
+@media (min-width:900px) and (max-width:1439px){
+  /* «Это вы?»: кнопки справа по центру, подробности переносятся рядом и под кнопки не заходят */
+  #main[data-v=my]>#mylc>.lcc{position:relative;padding-right:236px}
+  #main[data-v=my]>#mylc>.lcc h2{margin-bottom:0}
+  #main[data-v=my]>#mylc>.lcc .btns{position:absolute;right:12px;top:50%;margin:0;transform:translateY(-50%)}
+}
+.cnc button,.dcvb button{white-space:nowrap}
+@media (max-width:599px){
+  /* «Обновления»: кнопка под списком изменений — тексту вся ширина */
+  .vti.new{flex-wrap:wrap}.vti.new .vtt{flex:1 1 calc(100% - 60px)}.vti.new>button{margin-left:48px;flex:1 1 auto;justify-content:center}
+}
+@media (max-width:374px){
+  .dcvb{gap:8px;flex-wrap:wrap}.dcvb button{padding:10px 11px;font-size:13px}
+  .sfbn2{padding:9px 6px;font-size:12.5px;gap:5px}
+  .feed h2 .mlrd{font-size:0;gap:0;padding:6px 9px}
+  .legend{gap:8px;font-size:11.5px}
+}
 </style>
 </head>
 <body>
@@ -9729,6 +9788,8 @@ document.addEventListener("error", (ev) => { const t = ev.target; if (t && t.tag
 window.addEventListener("error", (ev) => { unsplash(); const m = $("#main"); if (m && /Загрузка/.test(m.textContent)) m.innerHTML = '<div class="card center">Ошибка в панели: ' + e(ev.message) + '<div class="btns" style="justify-content:center"><button data-reload>Повторить</button></div></div>'; });
 function unsplash() { const s = $("#splash"); if (!s) return; s.classList.add("out"); setTimeout(() => s.remove(), 400); }
 const wide = () => !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
+// Хватает ли места показать страницу справа рядом с разделом; если нет — она ложится поверх
+const roomy = () => !!(window.matchMedia && window.matchMedia("(min-width: 1600px)").matches);
 // Внутри MAX хранилище браузера может быть запрещено — тогда просто не запоминаем
 const store = (kind) => { try { const s = window[kind]; s.getItem("x"); return s; } catch (x) { return null; } };
 const SS = store("sessionStorage"), LS = store("localStorage");
@@ -10901,14 +10962,14 @@ function page(html, title, quiet, win) {
     if (fast) m.remove(); else setTimeout(() => m.remove(), 230);
     const rest = [...document.querySelectorAll(".page")];
     document.body.classList.toggle("noscroll", rest.length > 0);
-    document.body.classList.toggle("split", wide() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
+    document.body.classList.toggle("split", roomy() && rest.some((p) => !p.classList.contains("full") && !p.classList.contains("cwin")));
     if (m.onclose) m.onclose();
     if (!rest.length && TAB) markTab(TAB);
   };
   m.close = close; m.bg = bg;
   m.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) close(); });
   if (bg) { document.body.appendChild(bg); bg.addEventListener("mousedown", (ev) => { ev.preventDefault(); close(); }); }
-  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", wide()); BACK.push(close); syncBack();
+  document.body.appendChild(m); document.body.classList.add("noscroll"); if (!win) document.body.classList.toggle("split", roomy()); BACK.push(close); syncBack();
   return m;
 }
 // Страница-заглушка со скелетом, пока грузятся данные; gone() — её уже закрыли
@@ -11700,7 +11761,7 @@ const ENR = [
   [/^(\d+) вход(?:а|ов)? · последний (.+)$/, (m, n, x) => enPl(n, "вход") + " · last " + enTr(x)], [/^панель и проверки · (\d+) вход(?:а|ов)?$/, (m, n) => "panel and checks · " + enPl(n, "вход")],
   [/^Это не человек: панель и проверки JS Mail обращаются к почтовому серверу изнутри, с адресов (.+)\.$/, "Not a person: the JS Mail panel and checks talk to the mail server from inside, from $1."],
   [/^Страны и провайдеры — по базе от (.+)\. Поиск идёт на вашем сервере, адреса наружу не отправляются\.$/, "Countries and providers: database of $1. Lookups run on your server, addresses are not sent anywhere."],
-  [/^ещё (\d+) (?:день|дня|дней)$/, (m, n) => n + (n === "1" ? " day left" : " days left")], [/^(\d+) (?:день|дня|дней)$/, (m, n) => n + (n === "1" ? " day" : " days")], [/^(\S+@\S+) · с (\d\d\.\d\d\.\d{4})( ·)?$/, (m, x, y, z) => x + " · since " + y + (z || "")], [/^Служебные ящики \((\d+)\) не показаны — они во вкладке «Ящики»\.$/, "Service mailboxes ($1) are not shown — see the Mailboxes tab."], [/^Пользователей MAX: (\d+)$/, "MAX users: $1"], [/^Продлить (\S+\.\S+)$/, "Renew $1"], [/^(\S+\.\S+) — ещё (\d+) дн\.$/, "$1 — $2 days left"], [/^Ещё (\d+) (?:день|дня|дней)$/, "$1 days left"], [/^(Выберите домен ниже · ящик|Ящик) создастся сразу, без ожидания · мест: (\d+) · до (.+)$/, (m, a, n, d) => (a === "Ящик" ? "The mailbox" : "Pick a domain below · the mailbox") + " is created right away · places left: " + n + " · until " + d], [/^Служебные отчёты: (\d+)$/, "Service reports: $1"], [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
+  [/^ещё (\d+) (?:день|дня|дней)$/, (m, n) => n + (n === "1" ? " day left" : " days left")], [/^(\d+) (?:день|дня|дней)$/, (m, n) => n + (n === "1" ? " day" : " days")], [/^(\S+@\S+) · с (\d\d\.\d\d\.\d{4})( ·)?$/, (m, x, y, z) => x + " · since " + y + (z || "")], [/^Служебные ящики \((\d+)\) не показаны — они во вкладке «Ящики»\.$/, "Service mailboxes ($1) are not shown — see the Mailboxes tab."], [/^Пользователей (?:в )?MAX: (\d+)$/, "MAX users: $1"], [/^Продлить (\S+\.\S+)$/, "Renew $1"], [/^(\S+\.\S+) — ещё (\d+) дн\.$/, "$1 — $2 days left"], [/^Ещё (\d+) (?:день|дня|дней)$/, "$1 days left"], [/^(Выберите домен ниже · ящик|Ящик) создастся сразу, без ожидания · мест: (\d+) · до (.+)$/, (m, a, n, d) => (a === "Ящик" ? "The mailbox" : "Pick a domain below · the mailbox") + " is created right away · places left: " + n + " · until " + d], [/^Служебные отчёты: (\d+)$/, "Service reports: $1"], [/^писем без подписи: (\d+)$/, "emails without a signature: $1"], [/^Последнее письмо из этой программы — (.+)$/, (m, x) => "Last email from this app: " + enTr(x)], [/^Показать все · (\d+)$/, "Show all · $1"], [/^ещё (\d+)$/, "$1 more"],
   [/^Ещё (\d+) в порядке$/, (m, n) => n + " more OK"],
   [/^(MX|SPF|DKIM|DMARC|PTR|SSL) — (.+): (.+)$/, (m, k, d, v) => k + " — " + ({ "куда приходит почта": "where mail arrives", "кто может отправлять от имени домена": "who may send for the domain", "подпись писем": "email signature", "что делать с подделками": "what to do with forgeries", "обратная запись IP": "reverse IP record", "сертификат почтового сервера": "mail server certificate" }[d] || d) + ": " + ({ "в порядке": "OK", "не найдена": "not found", "отличается": "differs" }[v] || enDur(v.replace(/^ещё /, "")))],
   [/^Доступны обновления: (\d+)$/, "Updates available: $1"], [/^Требуют внимания: (\d+)$/, "Need attention: $1"], [/^Остановлено: (\d+)$/, "Stopped: $1"], [/^Ждут решения: (\d+)$/, "Awaiting decision: $1"],
@@ -11728,7 +11789,7 @@ const ENR = [
   [/^от (\S+@\S+)$/, "from $1"], [/^в очереди с (.+)$/, "queued since $1"], [/^следующая попытка (.+)$/, "next attempt $1"], [/^мне, (.+)$/, "me, $1"],
   [/^(январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь) (\d{4})$/, (m, x, y) => ENMF[["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"].indexOf(x)] + " " + y],
   [/^(\S+) (создал|удалил|изменил размер|разблокировал|заблокировал|сменил пароль)(?: (ящик|ящика|IP))?$/, (m, w, v, o) => w + " " + { "создал": "created", "удалил": "deleted", "изменил размер": "changed the size of", "разблокировал": "unblocked", "заблокировал": "blocked", "сменил пароль": "changed the password of" }[v] + (o ? (o === "IP" ? " an IP" : " a mailbox") : "")],
-  [/^Вход в (\S+@\S+)$/, "Sign-in to $1"], [/^Заблокирован IP (.+)$/, "IP $1 blocked"], [/^Спам-листы: (\d+) подключено\.$/, "Blocklists: $1 connected."], [/^(\d+(?:[.,]\d+)?) ?(ГБ|МБ|КБ|Б) за (\d+) (с|мин)$/, (m, n, u, t, w) => n + " " + ENU[u] + " in " + t + " " + ENT[w]],
+  [/^Вход в (\S+@\S+)$/, "Sign-in: $1"], [/^Заблокирован IP (.+)$/, "IP $1 blocked"], [/^Спам-листы: (\d+) подключено\.$/, "Blocklists: $1 connected."], [/^(\d+(?:[.,]\d+)?) ?(ГБ|МБ|КБ|Б) за (\d+) (с|мин)$/, (m, n, u, t, w) => n + " " + ENU[u] + " in " + t + " " + ENT[w]],
   // Части, начинающиеся или кончающиеся точкой-разделителем: переводится то, что между
   [/^· (.+)$/, (m, x) => "· " + enTr(x)], [/^(.+) ·$/, (m, x) => enTr(x) + " ·"],
   [/^(\d+) ([а-яё]+)$/, (m, n, w) => enPl(n, w) || m], [/^(\d+) ([а-яё]+): (.+)$/, (m, n, w, x) => (enPl(n, w) ? enPl(n, w) + ": " + enTr(x) : m)],
@@ -11912,7 +11973,7 @@ ENR.push([/^В порядке: (\d+)$/, "Fine: $1"], [/^Есть опасное:
   [/^Удаление запрещено на (\d+) (?:день|дня|дней)( · .*)?$/, (m, n, r) => "Deletion blocked for " + n + " days" + (r || "").replace("защищено файлов", "files protected").replace("защита ставится", "being applied")],
   [/^Есть посторонние программы с открытыми портами: (\d+)$/, "Other programs with open ports: $1"], [/^Есть второй root: (.+)$/, "There is a second root: $1"], [/^Пользователи без пароля: (.+)$/, "Users without a password: $1"], [/^Файлы с паролями доступны всем: (\d+)$/, "Password files readable by everyone: $1"],
   [/^Ждут исправления безопасности: (\d+)$/, "Security fixes waiting: $1"], [/^Вышла JS Mail (\S+)$/, "JS Mail $1 is out"], [/^Администраторы без второго фактора: (\d+)$/, "Administrators without two-factor: $1"], [/^Помощники без второго фактора: (\d+)$/, "Helpers without two-factor: $1"], [/^Изменения на сервере за неделю: (\d+)$/, "Changes on the server this week: $1"], [/^Правил, уводящих или прячущих письма: (\d+)$/, "Rules that forward or hide mail: $1"]);
-Object.assign(EN, {"письма без мыши: открыть, ответить, удалить": "mail without a mouse: open, reply, delete", "Код скопирован": "Code copied", "Что осталось": "What is left", "Сайт в браузере": "Website in a browser", "Телефоны и программы": "Phones and apps", "Изменить срок": "Change the period", "К сведению": "For your information", "Посмотреть и исправить": "Review and fix", "Все проверки": "All checks", "К пользователям": "Open users", "Кто входит в панель и как": "Who can sign in and how", "Заявки, приглашения и люди — в «Пользователях»": "Requests, invitations and people are in Users", "кто просит ящик, кого вы позвали и у кого он уже есть": "who asks for a mailbox, whom you invited and who already has one", "быстро": "fast", "бывает медленно": "sometimes slow", "медленно": "slow", "За месяц без изменений": "No change this month", "столько же": "same", "Стрелки — к прошлому месяцу за столько же дней, в среднем": "Arrows compare with the same number of days last month, on average", "Стрелки — к прошлому месяцу": "Arrows compare with last month", "Обновлений и бэкапов не было": "No updates or backups", "За три дня сервер не обновлялся и копии не делались.": "No updates or backups in the last three days.", "Событий не было": "No events", "За три дня на сервере ничего не произошло.": "Nothing happened on the server in the last three days.", "Проверяю копии — итог придёт в MAX": "Checking the backups. The result will come to MAX", "Есть проблемы — смотрите «Проверку»": "There are problems: see the check", "Повторить": "Retry", "Не получилось загрузить": "Could not load", "с сайта": "from the site", "за 1 · 5 · 15 мин": "over 1 · 5 · 15 min", "Аа": "Aa", "Дополнительная защита": "Extra protection", "Загрузить логотип (SVG)": "Upload a logo (SVG)", "Заменить логотип": "Replace the logo", "Логотип BIMI": "BIMI logo", "Логотип BIMI есть": "BIMI logo is set", "Логотип домена подключён": "Domain logo is connected", "Ключ подписи DKIM": "DKIM signing key", "Сменить ключ": "Change the key", "Переключить подпись": "Switch the signature", "Отменить смену": "Cancel the change", "Смена ключей отменена": "Key change cancelled", "Создать ключи": "Create keys", "Частями": "In parts", "Скопировать вес": "Copy the weight", "Скопировать значение": "Copy the value", "Скопировать значение частями": "Copy the value in parts", "Скопировать порт": "Copy the port", "Скопировать приоритет": "Copy the priority", "Скопировать текст": "Copy the text", "Скопировать тип": "Copy the type", "DNSSEC: не хватает DS-записи": "DNSSEC: the DS record is missing", "DNSSEC включён": "DNSSEC is on", "DNSSEC выключен": "DNSSEC is off", "DMARC не найден": "DMARC not found", "Зона подписана, но регистратор не получил DS-запись — защита не действует. Скопируйте DS из панели DNS-хостинга в панель регистратора (или включите DNSSEC там, где куплен домен).": "The zone is signed, but the registrar has no DS record, so the protection does not work. Copy the DS record from your DNS host to the registrar (or turn on DNSSEC where the domain was bought).", "Ответы DNS подписаны — подменить адрес сервера или MX-запись по дороге нельзя.": "DNS answers are signed: the server address or MX record cannot be replaced on the way.", "Подпись ответов DNS. Включается у регистратора или DNS-хостинга одной настройкой; на доставку писем не влияет, но защищает от подмены записей.": "Signed DNS answers. One setting at the registrar or DNS host; it does not affect delivery but protects records from being replaced.", "Gmail и Apple показывают логотип только с платным сертификатом (VMC или CMC); остальные службы решают сами.": "Gmail and Apple show the logo only with a paid certificate (VMC or CMC); other services decide for themselves.", "Почтовые программы могут показывать ваш логотип рядом с письмами. Загрузите квадратный логотип в SVG — сервер разместит его и даст готовую запись для DNS.": "Mail apps can show your logo next to messages. Upload a square SVG logo: the server will host it and give you a ready DNS record.", "(хост, поддомен) — как в карточке;": "(host, subdomain): as in the card;", "— сам домен. Домен к имени дописывать не нужно.": "means the domain itself. Do not add the domain to the name.", "— целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).": ": the whole string, no quotes. No trailing dot (add one if the panel asks for it).", "У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.": "MX and SRV have separate fields for priority, weight and port. Any TTL will do.", "Новые записи видны через 5–60 минут, иногда до суток.": "New records appear in 5–60 minutes, sometimes within a day.", "Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.": "If the registrar rejects strings longer than 255 characters, paste this whole value with the quotes.", "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга. Это не у регистратора домена.": "In the VPS panel (“PTR”, “rDNS”, “Reverse zone”) or through hosting support. Not at the domain registrar.", "Делает интернет-провайдер (владелец IP): напишите в поддержку. Это не у регистратора домена.": "Your internet provider (the IP owner) does this: contact their support. Not at the domain registrar.", "Рег.ру": "Reg.ru", "Рег.ру:": "Reg.ru:", "«Домены» → домен → «DNS-серверы и управление зоной» → «Добавить запись».": "“Домены” → domain → “DNS-серверы и управление зоной” → “Добавить запись”.", "Пора сменить: ключи подписи принято менять раз в год.": "Time to change them: signing keys are usually changed once a year.", "Менять ключи принято раз в год — js-mail напомнит.": "Keys are usually changed once a year; js-mail will remind you."});
+Object.assign(EN, {"письма без мыши: открыть, ответить, удалить": "mail without a mouse: open, reply, delete", "Код скопирован": "Code copied", "Что осталось": "What is left", "Сайт в браузере": "Website in a browser", "Телефоны и программы": "Phones and apps", "Изменить срок": "Change the period", "К сведению": "For your information", "Посмотреть и исправить": "Review and fix", "Все проверки": "All checks", "К пользователям": "Open users", "регистрация, помощники, бот и оповещения": "registration, helpers, bot and alerts", "Заявки, приглашения и люди — в «Пользователях»": "Requests, invitations and people are in Users", "кто просит ящик, кого вы позвали и у кого он уже есть": "who asks for a mailbox, whom you invited and who already has one", "быстро": "fast", "бывает медленно": "sometimes slow", "медленно": "slow", "За месяц без изменений": "No change this month", "столько же": "same", "Стрелки — к прошлому месяцу за столько же дней, в среднем": "Arrows compare with the same number of days last month, on average", "Стрелки — к прошлому месяцу": "Arrows compare with last month", "Обновлений и бэкапов не было": "No updates or backups", "За три дня сервер не обновлялся и копии не делались.": "No updates or backups in the last three days.", "Событий не было": "No events", "За три дня на сервере ничего не произошло.": "Nothing happened on the server in the last three days.", "Проверяю копии — итог придёт в MAX": "Checking the backups. The result will come to MAX", "Есть проблемы — смотрите «Проверку»": "There are problems: see the check", "Повторить": "Retry", "Не получилось загрузить": "Could not load", "с сайта": "from the site", "за 1 · 5 · 15 мин": "over 1 · 5 · 15 min", "Аа": "Aa", "Дополнительная защита": "Extra protection", "Загрузить логотип (SVG)": "Upload a logo (SVG)", "Заменить логотип": "Replace the logo", "Логотип BIMI": "BIMI logo", "Логотип BIMI есть": "BIMI logo is set", "Логотип домена подключён": "Domain logo is connected", "Ключ подписи DKIM": "DKIM signing key", "Сменить ключ": "Change the key", "Переключить подпись": "Switch the signature", "Отменить смену": "Cancel the change", "Смена ключей отменена": "Key change cancelled", "Создать ключи": "Create keys", "Частями": "In parts", "Скопировать вес": "Copy the weight", "Скопировать значение": "Copy the value", "Скопировать значение частями": "Copy the value in parts", "Скопировать порт": "Copy the port", "Скопировать приоритет": "Copy the priority", "Скопировать текст": "Copy the text", "Скопировать тип": "Copy the type", "DNSSEC: не хватает DS-записи": "DNSSEC: the DS record is missing", "DNSSEC включён": "DNSSEC is on", "DNSSEC выключен": "DNSSEC is off", "DMARC не найден": "DMARC not found", "Зона подписана, но регистратор не получил DS-запись — защита не действует. Скопируйте DS из панели DNS-хостинга в панель регистратора (или включите DNSSEC там, где куплен домен).": "The zone is signed, but the registrar has no DS record, so the protection does not work. Copy the DS record from your DNS host to the registrar (or turn on DNSSEC where the domain was bought).", "Ответы DNS подписаны — подменить адрес сервера или MX-запись по дороге нельзя.": "DNS answers are signed: the server address or MX record cannot be replaced on the way.", "Подпись ответов DNS. Включается у регистратора или DNS-хостинга одной настройкой; на доставку писем не влияет, но защищает от подмены записей.": "Signed DNS answers. One setting at the registrar or DNS host; it does not affect delivery but protects records from being replaced.", "Gmail и Apple показывают логотип только с платным сертификатом (VMC или CMC); остальные службы решают сами.": "Gmail and Apple show the logo only with a paid certificate (VMC or CMC); other services decide for themselves.", "Почтовые программы могут показывать ваш логотип рядом с письмами. Загрузите квадратный логотип в SVG — сервер разместит его и даст готовую запись для DNS.": "Mail apps can show your logo next to messages. Upload a square SVG logo: the server will host it and give you a ready DNS record.", "(хост, поддомен) — как в карточке;": "(host, subdomain): as in the card;", "— сам домен. Домен к имени дописывать не нужно.": "means the domain itself. Do not add the domain to the name.", "— целиком, без кавычек. Точка в конце не нужна (если панель просит — поставьте).": ": the whole string, no quotes. No trailing dot (add one if the panel asks for it).", "У MX и SRV приоритет, вес и порт — отдельными полями. TTL — любой.": "MX and SRV have separate fields for priority, weight and port. Any TTL will do.", "Новые записи видны через 5–60 минут, иногда до суток.": "New records appear in 5–60 minutes, sometimes within a day.", "Если регистратор не принимает строку длиннее 255 символов — вставьте это значение целиком, с кавычками.": "If the registrar rejects strings longer than 255 characters, paste this whole value with the quotes.", "В панели VPS («PTR», «rDNS», «Обратная зона») или через поддержку хостинга. Это не у регистратора домена.": "In the VPS panel (“PTR”, “rDNS”, “Reverse zone”) or through hosting support. Not at the domain registrar.", "Делает интернет-провайдер (владелец IP): напишите в поддержку. Это не у регистратора домена.": "Your internet provider (the IP owner) does this: contact their support. Not at the domain registrar.", "Рег.ру": "Reg.ru", "Рег.ру:": "Reg.ru:", "«Домены» → домен → «DNS-серверы и управление зоной» → «Добавить запись».": "“Домены” → domain → “DNS-серверы и управление зоной” → “Добавить запись”.", "Пора сменить: ключи подписи принято менять раз в год.": "Time to change them: signing keys are usually changed once a year.", "Менять ключи принято раз в год — js-mail напомнит.": "Keys are usually changed once a year; js-mail will remind you."});
 const ENMON = { января: "January", февраля: "February", марта: "March", апреля: "April", мая: "May", июня: "June", июля: "July", августа: "August", сентября: "September", октября: "October", ноября: "November", декабря: "December" };
 ENR.unshift([/^обычно (.+)$/, (m, x) => "usually " + enDur(x)], [/^дольше всего (.+)$/, (m, x) => "longest " + enDur(x)],
   [/^(\d+)\u00a0(?:день|дня|дней)$/, (m, n) => n + "\u00a0" + (n === "1" ? "day" : "days")],
@@ -13775,7 +13836,7 @@ async function boxSheet(a, quiet) {
     '<div class="seen"><h2 style="font-size:15px;margin:12px 0 2px">' + ic("clock") + " Где входил" + "</h2>" + seenHtml(b.seen) + '<div id="bmua"></div></div>' +
     ((b.gh || []).length ? '<div class="row"><span class="k">Рост за месяц</span><span class="v">' + growHtml(b) + "</span></div>" + ((b.gh || []).length > 1 ? '<div class="bgm">' + b.gh.concat([["", b.used]]).map((x, i, A) => { const mx = Math.max(...A.map((y) => y[1]), 1); return '<span title="' + e(fmtB(x[1])) + '"><i style="height:' + Math.max(4, Math.round((x[1] / mx) * 44)) + 'px"></i><small>' + (x[0] ? MON[Number(x[0].slice(5)) - 1].slice(0, 3).toLowerCase() : "сейчас") + "</small></span>"; }).join("") + "</div>" : "") : "") +
     '<div class="agrid">' +
-    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения · " + b.napp + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
+    '<button data-x="pass"><b>' + ic("lock") + '</b>Пароль</button><button data-x="apps"><b>' + ic("key") + "</b>Приложения" + (b.napp ? " · " + b.napp : "") + '</button><button data-x="alias"><b>' + ic("tag") + "</b>Псевдонимы</button>" +
     '<button data-x="quota"><b>' + ic("gauge") + '</b>Квота</button><button data-x="log"><b>' + ic("list") + '</b>Журнал</button><button data-x="copy"><b>' + ic("copy") + "</b>Копировать</button></div>" +
     '<div class="tgs">' + tgl("fwd", "Пересылка", b.fw ? e(b.fw) + ' · <a href="#" data-ed="fwd">изменить</a>' : "выключена", !!b.fw, "fwd") +
     tgl("vac", "Автоответ", b.vac ? 'включён · <a href="#" data-ed="vac">изменить</a>' : "выключен", !!b.vac, "sun") +
@@ -14674,7 +14735,7 @@ function cfgInfo(k, d) {
     case "c_access": {
       const pp = d.people || {};
       // Заявки и приглашения — в «Пользователях», здесь о них не повторяем
-      return ["acc", "Кто входит в панель и как · пользователей MAX: " + (pp.users || 0), 0, ""];
+      return ["acc", "Пользователей в MAX: " + (pp.users || 0) + " · регистрация, помощники, бот и оповещения", 0, ""];
     }
     case "c_wm": {
       if (!d.wm || !d.wm.url) return ["mute", "Веб-почта не установлена", 0, ""];
@@ -19390,8 +19451,8 @@ async function vMy() {
   if (nwN && d.news.pin) h = '<div id="mypin">' + nwN + "</div>" + h;
   else nwH = nwN;
   hr += (TWO ? "" : nwH) + '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>" + (TWO || !acc ? USE : "");
-  // Телефон: свежие письма — сразу под приветствием, а не под кнопками и подсказками
-  if (!wide()) {
+  // Одна колонка (телефон, узкое окно): свежие письма — сразу под приветствием, а не под кнопками и подсказками
+  if (!TWO) {
     const fh = '<div id="myfeed"><div class="card">' + SK.mrows(3) + "</div></div>";
     hr = hr.replace(fh, "");
     h += fh;
@@ -20784,7 +20845,7 @@ function posInd(quiet) {
   i.style.width = b.offsetWidth + "px"; i.style.height = b.offsetHeight + "px"; i.style.transform = "translate(" + b.offsetLeft + "px," + b.offsetTop + "px)";
   if (quiet) { void i.offsetWidth; i.style.transition = ""; }
 }
-window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", wide() && !!document.querySelector(".page:not(.cwin)")); });
+window.addEventListener("resize", () => { sbFolders(); if (TAB) markTab(markTab.t || TAB, true); else posInd(true); document.body.classList.toggle("split", roomy() && !!document.querySelector(".page:not(.cwin)")); });
 // Подсветка пункта меню; «Почта» — страница поверх вкладки, после неё подсветка возвращается
 function markTab(t, quiet) {
   markTab.t = t;
@@ -20912,11 +20973,18 @@ function hsfUpd(el) {
   const l = el.scrollLeft > 2, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
   el.classList.toggle("hsl", l); el.classList.toggle("hsr", r);
 }
+// Выбранная кнопка видна целиком, вместе с отступом под затухание
+function hsfOn(el, smooth) {
+  const on = el.querySelector(":scope > .on"); if (!on || el.scrollWidth <= el.clientWidth + 2) return;
+  const a = on.getBoundingClientRect(), b = el.getBoundingClientRect(), r = a.right - b.right + 44, l = a.left - b.left - 44, d = r > 0 ? r : l < 0 ? l : 0;
+  if (d) el.scrollBy({ left: d, behavior: smooth && !RMO() ? "smooth" : "instant" });
+}
+document.addEventListener("click", (ev) => { const el = ev.target.closest && ev.target.closest(HSF); if (el) requestAnimationFrame(() => { if (el.isConnected) hsfOn(el, true); }); });
 function hsfScan() {
   document.querySelectorAll(HSF).forEach((el) => {
     if (!el.dataset.hsf) { el.dataset.hsf = "1"; el.addEventListener("scroll", () => hsfUpd(el), { passive: true });
       // Выбранная кнопка — сразу на виду, а не за краем
-      const on = el.querySelector(":scope > .on"); if (on) { const d = on.getBoundingClientRect().right - el.getBoundingClientRect().right; if (d > 0) el.scrollLeft += d + 12; } }
+      hsfOn(el); }
     hsfUpd(el);
   });
 }
